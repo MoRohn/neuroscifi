@@ -1679,6 +1679,12 @@ def compare(a, b, question: str | None = None) -> Relation:
             # word is never enough
             decide = [k for k in legacy if _names_measure_and_where(pairs[k], q_tokens)]
             scope = "the comparison the question names, with where it is read from"
+    if question and _counted_kinds(A, B) and not (asked or q_aggs) and any(pairs[k].a.kind == "count" for k in decide):
+        # lane FX7 (the fourth review's M2; a DECLINE rule only): between an archive, a drawing or a sound and a
+        # document, a count decides a question only when the question asks for that count or an aggregate; a question
+        # about which members, links or times ("are the files the ones the list names?") is a withdrawn comparison
+        rel.reason = WITHDRAWN
+        return rel
     if question and decide:
         # lane FX4 (R1): a quantity the question names that the deciding comparison does not measure (a pitch,
         # a date, a distance, a direction, a member's content...) makes it "cannot", whatever else agrees
@@ -1745,7 +1751,9 @@ def compare(a, b, question: str | None = None) -> Relation:
     else:
         rel.reason = f"cannot tell: {scope} cannot be compared fully"
     if rel.answer is not None:
-        rel.notes = [NOT_RECORDED] + list(rel.notes)
+        counts_only = [COUNTS_ONLY] if not question and _counted_kinds(A, B) and \
+            any(pairs[k].a.kind == "count" for k in decide) else []
+        rel.notes = [NOT_RECORDED] + counts_only + list(rel.notes)
     return rel
 
 
@@ -1871,7 +1879,10 @@ def _dangling(A: Side, B: Side, pairs: list) -> list:
 # An archive's members against a listing, a drawing's links against a text, a sound's tone times against a cue sheet
 # were built three times and broken three times by fresh reviewers (24 of 27, 30 of 56, 31 of 63 pairs wrong). They
 # are removed (git history keeps them). A question of those kinds, between artifacts of those kinds, gets "cannot"
-# with this reason, and no other comparison answers it in their place.
+# with this reason. Until lane FX7 an older COUNT comparison still answered such a question when it held none of
+# the words below (the fourth review: 9 of 11 such answers wrong, shown only); since lane FX7 a count decides between
+# those kinds only a question that asks for a count or an aggregate, and with no question its answer carries
+# COUNTS_ONLY. Other comparisons between those kinds (a sound's duration, sizes) are as before.
 
 WITHDRAWN = ("cannot tell: this comparison was withdrawn: it could not be made reliable (an archive's members "
              "against a listing, a drawing's links against a text, a sound's tone times against a cue sheet)")
@@ -1886,6 +1897,16 @@ _WITHDRAWN_WORDS = {
     "signal": frozenset("time times timing timings onset onsets start starts started starting begin begins began "
                         "timestamp timestamps cue cues when".split()),
 }
+
+
+# Lane FX7: the one plain line a question-less answer between those kinds carries when a count decided it.
+COUNTS_ONLY = ("only counts were compared (how many files, shapes or tones): which files, which links and which "
+               "times they are was not compared")
+
+
+def _counted_kinds(A: Side, B: Side) -> bool:
+    """An archive, a drawing or a sound on one side and a document or tree on the other (lane FX7)."""
+    return any(X.kind in _WITHDRAWN_WORDS and Y.kind in ("document", "tree") for X, Y in ((A, B), (B, A)))
 
 
 def _withdrawn_question(A: Side, B: Side, question: str | None) -> bool:

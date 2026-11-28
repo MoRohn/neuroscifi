@@ -7020,3 +7020,71 @@ step `PYTHONPATH=src python scripts/omnimind_fx3/links_decided_by.py --db PATH -
 nothing) and removed with `--remove`; the removal writes no event, so the history keeps their "linked" entries.
 Links that the first version's changed older rules stored cannot be told apart from others by any field; `--by any`
 removes every verdict link, which covers them.
+
+*Correction (2026-11-27, lane FX7, after the fourth security review):* two sentences above were not true at 4f66291.
+"No older comparison answers it in their place": an older COUNT comparison still answered a members, links or times
+question that held none of the withdrawn words (next addition). "63 ordinary PDFs keep their outcomes": read **63
+well-formed PDFs**; damaged ones other readers repair are refused (next addition, L1).
+
+## ADR-081, addition (2026-11-27, lane FX7): the fourth security review; the chain walk's cost bounded, counts decline
+
+**What the fourth check found.** (M1) The PDF cross-reference chain walk (`xref_chain_state`) ran before the decode
+deadline existed and charged only some of its scans to its budget: a 1.1 MB file cost 40 s and a 4.2 MB file
+144.8 s in the walk alone (the review's figures; rebuilt here: 33.8 s at 1 MiB and 156.8 s at 4 MiB for 4000 /Prev
+keys into a run of digits; a `startxref` flood 1.9 s / 36.0 s; behind a binary header 3.7 s / 47.8 s). Through the
+product's guard a 1 MB file used the whole time limit and was refused for time, not by the named rule; an unguarded
+caller (`adapters.decode` without the guard) waited the whole walk. A /Prev or `startxref` number thousands of digits
+long raised a `ValueError` (found by this lane). (M2) Between an archive, a drawing or a sound and a document, a
+question about members, links or times that held none of the withdrawn words ("Are the files in the archive the ones
+the list names?", "Are the beeps where the sheet says?") was answered by an older COUNT comparison: **9 of the
+review's 11 such answers wrong**, shown only (nothing stored), the same before the wave (06a6b30).
+
+**What changed.** (F1) Every scan of the walk is charged to one budget (4 bytes per byte of the file plus 1 MiB)
+before it is made, and each is bounded where a real file is bounded: a section starts within 256 white-space bytes
+of the offset that names it; an object head is at most 10 digits, white space, at most 5 digits, white space, `obj`;
+the trailer search and every dictionary search stop where the budget stops; every Python-level step (a token, an
+escape, a comment, an escaped name, a section) costs 128 bytes of it. One dictionary yields at most **8** chain
+offsets (a real trailer has one /Prev and at most one /XRefStm; 8 leaves room for a repeated key and for the nested
+dictionaries lane FX5 counts); more is `xref_unreadable`. More than **4096** `startxref` keywords in a file is
+`xref_unreadable` (one per incremental update in a real file). `_startxrefs` is one pass from the end of the file. A
+number longer than 19 significant digits is an offset past the end (no conversion). The decode's deadline is created
+before the check and checked per section; running out is `xref_unreadable`, for the product and for an unguarded
+caller alike. (F2) A DECLINE rule only: between those kinds, when a question is asked and a count would decide, the
+question must ask for a count (`_counts_asked`: "how many files", "the number of beeps") or an aggregate the code
+already recognises; any other question gets the WITHDRAWN "cannot". With no question the count comparison answers
+as before, and its answer carries one fixed line, shown in the command's text, its `--json` and the made document's
+"How the sources relate": "only counts were compared (how many files, shapes or tones): which files, which links and
+which times they are was not compared". Other kind pairs (table against document, image sizes, durations) are
+untouched.
+
+**Measured** (`docs/quality/evidence/omnimind_fx7.json`; `scripts/omnimind_fx7/evidence.py`): 19 flood
+constructions (the review's four rebuilt and fifteen of this lane's: nested dictionaries open and closed, escaped
+names, string escapes, nested parentheses, comments, hex strings, many starts sharing one far trailer, `startxref`
+lines over and over, 64 starts along a 4000-section chain, long numbers after /Prev and `startxref`, a long object
+head, a long run before the section, a trailer that never comes), each at 1, 4 and 64 MiB in a capped child: the
+slowest at 64 MiB takes 0.72 s in the walk (a trailer of hex strings; before, the review's digit flood took 33.8 s
+at 1 MiB); time grows with the size, not faster (`tests/artifacts/test_fx7_pdf_cost.py` bounds each at 4 MiB by the
+work counted). The review's loop set rebuilt (20 loop spellings, which it counts as 19; 3 controls; 4 malformed
+chains): unchanged (loops `self_reference`, controls read, malformed `xref_unreadable`). 142 ordinary PDFs (30 made
+here with LibreOffice, qpdf, Ghostscript, ImageMagick, groff, Graphviz and pypdf incremental updates; lane FX5's 63;
+the review's 49): chain state and decode outcome identical before and after. The relater: development cross 70 of
+72; opened cross 70 / 28 / 0 of 98 (decidable 52 of 80) and 44 / 34 / 0 of 78 (both case by case); the earlier
+reviews' 206 pairs 0 wrong, 6 answered: all unchanged. The review's 11
+answered pairs rebuilt (`tests/artifacts/test_fx7_counts.py`; ten of them answered before with this construction):
+every questioned one "cannot", the question-less ones keep their answer and carry the line, a "how many files"
+question still answers.
+
+**What remains, not fixed.** Question-less count answers between those kinds: the review's question-less cases still
+show "they agree" on the count (2 = 2 files while a member differs; 8 = 8 shapes while a link differs), now with the
+line saying only counts were compared. (L1) `xref_unreadable` refuses damaged PDFs other readers repair: 6 of the
+review's 12 unusual files that were read before (a stale `startxref` +1 or -3 bytes, offsets shifted by an inserted
+comment line, classic and object-stream, CR LF conversion of a QDF file, `startxref 0`); the flood constructions that
+the walk once passed to the reader (a trailer of comments, strings or nested dictionaries filling the file, a section
+behind more than 256 white-space bytes, a `startxref` flood on the header line) are now `xref_unreadable` too. (L3)
+Older comparisons under adversarial wording: 5 of 19 answered wrong (shown only: a unit dropped, a Total row summed
+into its column, a stated speech length compared with the file's duration, a rate question answered by a duration).
+(L5) Verdict words persist as text inside made documents and as `answer` in the production record, labelled "not
+evidence", by lane FX5's design.
+
+**Rollback.** Revert lane FX7's two code commits: the walk returns to lane FX5's (slow on the floods above) and
+question-less count answers lose the line; no store, setting or schema is involved.

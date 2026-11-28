@@ -69,7 +69,10 @@ def test_pdf_page_bound_marks_partial(b1reg):
 
 
 @needs_pypdf
-def test_pdf_deadline_stops_the_parse(b1reg):
+def test_pdf_deadline_stops_the_parse(b1reg, monkeypatch):
+    # lane FX7: the deadline starts before the cross-reference chain check, which a zero limit stops first (by name,
+    # xref_unreadable: test_fx7_pdf_cost.py); with the check out of the way, the trace guard stops pypdf itself
+    monkeypatch.setattr(pdfmod, "xref_chain_state", lambda data, deadline=None: None)
     with pytest.raises(T.Refused) as err:
         b1reg.decode(build_pdf(["x"] * 3), name="s.pdf", limits=T.Limits(max_seconds=0.0))
     assert err.value.reason == "timeout"
