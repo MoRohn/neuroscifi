@@ -297,6 +297,79 @@ def test_a_sound_and_an_unreadable_file_are_described(console):
     assert item["export"] == f"nsf artifact export {oid} FILE"
 
 
+def workbook_bytes(rows, sheet="Budget"):
+    """A one-sheet .xlsx assembled here (inline strings and numbers), independent of the decoder under test."""
+    import zipfile
+    ns = ('xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
+    def cell(ref, v):
+        return (f'<c r="{ref}" t="inlineStr"><is><t>{v}</t></is></c>' if isinstance(v, str)
+                else f'<c r="{ref}"><v>{v}</v></c>')
+    data = "".join(f'<row r="{i + 1}">' + "".join(cell(f"{'AB'[j]}{i + 1}", v) for j, v in enumerate(row)) + "</row>"
+                   for i, row in enumerate(rows))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("xl/workbook.xml", f'<?xml version="1.0"?><workbook {ns}><sheets><sheet name="{sheet}" '
+                                      'sheetId="1" r:id="rId1"/></sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.'
+                   'openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="worksheet" '
+                   'Target="worksheets/sheet1.xml"/></Relationships>')
+        z.writestr("xl/worksheets/sheet1.xml", f'<?xml version="1.0"?><worksheet {ns}><sheetData>{data}'
+                                               '</sheetData></worksheet>')
+    return buf.getvalue()
+
+
+def test_a_workbook_is_called_a_workbook_and_its_first_sheet_is_shown_as_a_table(console):
+    import zipfile
+    srv, client, path = console
+    wid = keep(path, workbook_bytes([("item", "cost"), ("paper", 40), ("ink", 65), ("chairs", 320)]), "budget.xlsx")
+    status, item = client.get(f"/api/artifacts/{wid}")
+    assert status == 200 and item["what"] == "a spreadsheet workbook of 1 sheet"
+    assert client.get("/api/artifacts")[1]["items"][0]["what"] == "a spreadsheet workbook of 1 sheet"
+    assert item["view"] == "table" and item["sheet"] == {"name": "Budget", "sheets": 1}
+    assert [c["name"] for c in item["table"]["columns"]] == ["item", "cost"]
+    assert item["table"]["rows"] == [["paper", 40], ["ink", 65], ["chairs", 320]] and item["table"]["n_rows"] == 3
+    # a real archive keeps its words and is not shown as a table
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("a.txt", "hello")
+        z.writestr("b.csv", "n\n1\n")
+    zid = keep(path, buf.getvalue(), "bits.zip")
+    status, item = client.get(f"/api/artifacts/{zid}")
+    assert item["what"] == "an archive of 2 files" and item["view"] == "facts" and "sheet" not in item
+
+
+def test_a_stored_relation_reads_from_its_source_on_both_pages_and_notes_carry_their_kind(console):
+    from neuroscifi.artifacts import relate_cli
+    srv, client, path = console
+    tid = keep(path, WEEK, "week.csv")
+    rid = keep(path, b"# Calls\n\nThe daily counts are in week.csv.\n", "calls-report.md")
+    db = store.open_existing(path)
+    try:
+        relate_cli.relate(db, rid, tid, now=T0)
+        stored = db.execute("SELECT relation, src, dst_id FROM artifact_links WHERE relation IN ('describes', "
+                            "'same_subject')").fetchall()
+    finally:
+        db.close()
+    assert sorted(stored) == [("describes", rid, tid), ("same_subject", rid, tid)]
+    report, table = client.get(f"/api/artifacts/{rid}")[1], client.get(f"/api/artifacts/{tid}")[1]
+    # the relater stores "the report describes the table" (and same_subject, symmetric), from the report's side
+    assert {(r["relation"], r["from_this"], r["other"]["id"]) for r in report["relations"]} == \
+        {("describes", True, tid), ("same_subject", True, tid)}
+    assert {(r["relation"], r["from_this"], r["other"]["id"]) for r in table["relations"]} == \
+        {("describes", False, rid), ("same_subject", False, rid)}
+    # the CSV decoder's notes say what it established; `nsf artifact show` labels them "read", as the page now does
+    assert table["notes"] and len(table["note_kinds"]) == len(table["notes"])
+    assert dict(zip(table["notes"], table["note_kinds"])) == {n: "read" for n in table["notes"]}
+    assert any(n.startswith("delimiter ','") for n in table["notes"])
+    wid = keep(path, workbook_bytes([("item", "cost"), ("paper", 40)]), "small.xlsx")
+    book = client.get(f"/api/artifacts/{wid}")[1]
+    kinds = dict(zip(book["notes"], book["note_kinds"]))
+    assert kinds["formulas are never evaluated; charts, pivot tables, comments and formatting are not read"] == \
+        "not recovered"
+
+
 def test_upload_is_off_by_default_and_chunked_bounded_and_stored_through_the_store_when_on(console):
     srv, client, path = console
     status, out = client.post("/api/artifacts/uploads", {"name": "week.csv", "size": len(WEEK)})
