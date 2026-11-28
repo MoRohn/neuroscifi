@@ -13,7 +13,7 @@
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
 
-**[Overview](#overview)** · **[See it](#see-it-in-action)** · **[Architecture](#architecture)** · **[Requirements](#requirements)** · **[Quick start](#quick-start)** · **[Optional services](#optional-services)** · **[Privacy & trust](#privacy-security-and-trust)** · **[Testing](#testing-and-verification)** · **[Docs](#documentation)** · **[OMNIMIND](#project-omnimind)**
+**[Overview](#overview)** · **[See it](#see-it-in-action)** · **[Architecture](#architecture)** · **[Requirements](#requirements)** · **[Quick start](#quick-start)** · **[Optional services](#optional-services)** · **[Files in, results out](#files-in-results-out-project-omnimind)** · **[Privacy & trust](#privacy-security-and-trust)** · **[Testing](#testing-and-verification)** · **[Docs](#documentation)**
 
 </div>
 
@@ -49,7 +49,8 @@ Web research enters memory only as dated, cited evidence that passes verificatio
 | 🔏 **Signed research nodes** | The owner enrols a paired device after comparing key fingerprints. Nodes sign their requests and can hand off research sessions; Pocket checks the Spark's signature on every reply. |
 | ⚖️ **Resource scheduling** | One pressure level from memory and GPU data, audio first. Opt-in idle unloading of the model, speech, search and memory services; a reload is refused if it would not fit, and never holds a call past its timeout. |
 | 🧾 **Governed forgetting** | `nsf forget` cascades through every derived record, in-memory indexes included, and a checkpoint restore replays every forget, so forgotten records do not come back. |
-| 🔬 **Measured cognitive mechanisms** | Project Cognitive Genesis, Wave 1: an internal-state record, a self-description (`nsf self`) with each field's source and age, exact what-if and forecast commands on a private copy (`nsf imagine`), a monitoring record per research answer, knowledge premises and re-check marks. On by default only where they record or display; whatever would change research, answers or beliefs is off until the owner turns it on ([Wave 1](docs/genesis/WAVE1.md)). Waves 2 to 4 measured further mechanisms (Waves 3 and 4 also once on withheld worlds at the end); most mechanisms they built ship off, and telling independent sources from copies, or from the individual's own earlier answers, is still unsolved at the shipped defaults ([Genesis overview](docs/genesis/README.md), [Wave 4](docs/genesis/WAVE4.md)). |
+| 📂 **Files in, results out** | Project OMNIMIND: hand over a file and NeuroSciFi says what it is and what it could read, in a guarded child process with hard limits. Ask for a result and it decides the form (a chart, a diagram, a document, a table, a sound, a solid or words), makes it, has an independent reader check the bytes, and keeps it marked "made by the system, not evidence". Off by default except viewing ([below](#files-in-results-out-project-omnimind)). |
+| 🔬 **Measured cognitive mechanisms** | Project Cognitive Genesis: an internal-state record, a self-description with each field's source and age (`nsf self`), exact what-if and forecast commands on a private copy (`nsf imagine`), a monitoring record per research answer, knowledge premises and re-check marks. They are on by default only where they record or display; whatever would change research, answers or beliefs is off until the owner turns it on. Four waves were measured, the last two also once on withheld worlds ([overview](docs/genesis/README.md), [Wave 1](docs/genesis/WAVE1.md), [Wave 4](docs/genesis/WAVE4.md)). |
 | 🩺 **Health checks** | `nsf doctor` checks dependencies, file modes, WAL mode, schema, integrity, free space, disk encryption and swap. |
 
 The **[34-page architecture brief](NeuroSciFi_Architecture.pdf)** (editable as [`Architecture.md`](Architecture.md)) covers reanalyses of human brain and behavioural data, controlled simulations, CPU benchmarks, the TufaZip evaluation, the DGX Spark plan and the mobile field runtime.
@@ -523,6 +524,74 @@ nsf web mcp                                      # read-mostly MCP tool server o
 
 Pages are read four at a time, with identical outcomes to one at a time; a cancel, web-off or deny is honoured before every request of every kind, and unused read-ahead traffic has a small allowance of its own (`nsf web config --set read_ahead=1` reads one page at a time). Read the [architecture](docs/web-cortex/ARCHITECTURE.md), [claim verification](docs/knowledge/CLAIM_VERIFICATION.md), the [security model](docs/web-cortex/SECURITY_MODEL.md) and the [measured results](docs/web-cortex/TEST_RESULTS.md).
 
+## Files in, results out (Project OMNIMIND)
+
+Hand NeuroSciFi a file and it says what the file is and what it could read from it. Ask for a result and it decides the form, makes it and checks it. This is part of `main` (schema 21). Everything is off by default except viewing in the console; upload from the console page stays off until `nsf config --console-artifact-upload on`.
+
+```sh
+nsf inspect report.pdf                                   # what the file is and what can be read; nothing is kept
+nsf artifact add visitors.csv report.md                  # kept beside your individual, where forget and restore reach it
+nsf artifact make visitors.csv -r "compare visitors by month"    # a made result, checked and kept with why
+nsf artifact relate visitors.csv report.md --question "how many rows?"   # shown only, never stored
+nsf artifact forget ID                                   # gone, with everything made from it
+```
+
+- **Take in a file.** It is identified by its content, decoded within limits in a guarded child process (66 readers: tables, documents, trees, code, notebooks, archives, SQLite, lossless images, uncompressed sound, MIDI, meshes, maps, arrays) and kept beside the individual. Compressed images, compressed audio and video are identified and their structure reported; their content is not decoded, and no model sees or hears.
+- **Make a result.** The form is decided first and the reason is kept. An independent reader of the made bytes checks every result before it is kept, and whatever the system makes is never evidence and can never be cited in a claim.
+- **Relate two files.** What one file measures is compared with what the other states. The answer is shown and never stored.
+- **Stay safe with hostile files.** An attack on the reader refuses the whole file. A file that points outside itself, or carries a macro or script, is read with a plain note; nothing is ever fetched or run.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/omnimind-table-dark.png">
+  <img src="docs/assets/screenshots/omnimind-table-light.png" alt="A table the owner handed over, shown in the console as it was read: 12 months and 2 columns, what was made from it, the report that describes it, and one plain line per column">
+</picture>
+<br><b>A file, taken in.</b> The table as it was read, what was made from it, the report that describes it, and what the reader measured in each column.
+</td>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/omnimind-chart-dark.png">
+  <img src="docs/assets/screenshots/omnimind-chart-light.png" alt="A bar chart of visitors by month that NeuroSciFi made from the table, marked Made by NeuroSciFi, not evidence, with the line that an independent reader checked it">
+</picture>
+<br><b>A result, made and checked.</b> Asked to "compare visitors by month", it made a bar chart, marked it "not evidence" and had an independent reader check the file.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/omnimind-relate-dark.png">
+  <img src="docs/assets/screenshots/omnimind-relate-light.png" alt="A document NeuroSciFi made from the table and the report: its section How the sources relate says the two agree on 12 rows, with the line that such answers are shown only and never stored">
+</picture>
+<br><b>Two sources, compared by measurement.</b> The report states 12 rows and the reader counted 12. The answer is shown only, never stored.
+</td>
+<td valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/omnimind-refused-dark.png">
+  <img src="docs/assets/screenshots/omnimind-refused-light.png" alt="An upload refused in the console: the page says the picture was not kept because its markup declares an entity, and below it a workbook is shown as a table with the note that its macro was not run">
+</picture>
+<br><b>A hostile file, refused in plain words.</b> The picture's markup declares an entity, so it is not kept. Below it, a workbook's sheet is read and its macro is not run.
+</td>
+</tr>
+</table>
+
+Every screenshot is the real console on a seeded scratch instance ([how they are made](docs/assets/screenshots/README.md)).
+
+Every examination was written before the code it tests, on synthetic files. Each unseen set is looked at once, under a rule committed beforehand.
+
+| Measured | Result | Standing |
+|---|---|---|
+| Intake, honest "cannot", compound files, made results, transforms | First unseen set, all seven families: 629 right, 17 "cannot", 6 wrong, 0 failed of 652. None of the 6 wrong were in these five | **Supported** on unseen cases |
+| Disguised or unknown files | First unseen set: 3 answered falsely. Second, after a fix: 158 right, 8 "cannot", 5 wrong of 171 | **Not supported.** Since fixed by class of failure; a third unseen set is written and its one look is not yet taken |
+| Hostile files | First unseen set: 3 answered instead of refused. Second, after a fix: 51 of 62 refused, 11 answered | **Not supported.** Since fixed by class of failure; the same third look decides |
+| Relating two files | First unseen set: 6 wrong of 78. Second: right on 47 of 80 decidable cases. Three new comparisons were then built three times and each was broken by a fresh reviewer (24 of 27, 30 of 56 and 31 of 63 new pairs wrong) | **Not supported.** The three comparisons are withdrawn; every answer is shown only |
+| Form planner, learner | Looked at once, but two controls were not run | **Void** by the rule: establishes nothing |
+
+After the fixes, the two used sets give 170 of 171 right with 0 wrong (disguised files) and 62 of 62 refused (hostile files). Those sets were opened to make the fixes, so the figures are practice results and prove nothing about new files. The third look is passed only with at least 190 of 207 right and 0 wrong for disguised files, and at least 66 of 72 refused with 0 wrong for hostile files; "hostile files are refused" is claimed only at 72 of 72.
+
+Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.md) · [benchmark and rules](docs/quality/OMNIMIND_BENCHMARK.md) · [final report](docs/omnimind/FINAL_REPORT.md).
+
 ## Privacy, security and trust
 
 | Principle | How it holds |
@@ -626,6 +695,7 @@ neuroscifi/
 │   ├── instance/        persistent individual: beliefs, executive, governance, memory, graphs, checkpoints
 │   ├── webcortex/       governed web research, claim verification, knowledge evolution, autonomy, nodes
 │   ├── inference/       model-independent OpenAI-compatible inference gateway
+│   ├── artifacts/       files in, results out: detection, guarded readers, relating, making, checking, the store
 │   ├── voice/           Voice Cortex: engines, bridge, capture hub, transcripts, Voice check
 │   ├── presence/        Presence Cortex: state aggregator and renderer
 │   ├── resources/       memory and GPU monitoring, scheduling policy, idle unloading
@@ -662,29 +732,6 @@ neuroscifi/
 | **Cognitive Genesis** | [Overview](docs/genesis/README.md) · [Architecture audit](docs/genesis/COGNITIVE_ARCHITECTURE_AUDIT.md) · [Research assessment](docs/genesis/RESEARCH_ASSESSMENT.md) · [Gap matrix](docs/genesis/COGNITIVE_GAP_MATRIX.md) · [Roadmap](docs/genesis/IMPLEMENTATION_ROADMAP.md) · [Wave 0](docs/genesis/WAVE0.md) · [Cognitive benchmark](docs/quality/COGNITIVE_BENCHMARK.md) |
 | **Project OMNIMIND** | [Overview](docs/omnimind/README.md) · [Capability audit](docs/omnimind/CAPABILITY_AUDIT.md) · [Architecture](docs/omnimind/ARTIFACT_ARCHITECTURE.md) · [Benchmarks](docs/omnimind/BENCHMARKS.md) · [Runbook](docs/omnimind/RUNBOOK.md) · [Final report](docs/omnimind/FINAL_REPORT.md) |
 | **QA and research** | [0.7.0 release acceptance](docs/qa/V0.7.0_RELEASE_ACCEPTANCE.md) · [Release decisions](docs/qa/RELEASE_DECISIONS.md) · [Known limitations](docs/qa/KNOWN_LIMITATIONS.md) · [Acceptance criteria](docs/quality/ACCEPTANCE_CRITERIA.md) · [Research workflow](research/README.md) |
-
-## Project OMNIMIND
-
-Project OMNIMIND lets NeuroSciFi take in files and make results that are not only text. It is built on the branch `omnimind` (draft pull request #9, schema 21 there) and is not part of 0.7.0: whether it merges is the owner's decision, after one more test on unseen files.
-
-- **Take in a file** (`nsf inspect`, `nsf artifact add`). The file is identified by its content, decoded within limits in a guarded child process (66 readers: tables, documents, trees, code, notebooks, archives, SQLite, lossless images, uncompressed sound, MIDI, meshes, maps, arrays) and kept beside the individual, where forget and restore reach it.
-- **Make a result** (`nsf artifact make`). The form is decided first (a chart, a diagram, a document, a table, a sound, a solid, an explorable model or words), the result is made, checked by an independent reader of its bytes, and kept marked "made by the system, not evidence".
-- **Relate two files** (`nsf artifact relate`). What one file measures is compared with what the other states. The answer is shown and never stored.
-- **Stay safe with hostile files.** An attack on the reader refuses the whole file. A file that points outside itself, or carries a macro or script, is read with a plain note; nothing is ever fetched or run.
-
-Every examination was written before the code it tests, on synthetic files. Each unseen set is looked at once, under a rule committed beforehand.
-
-| Measured | Result | Standing |
-|---|---|---|
-| Intake, honest "cannot", compound files, made results, transforms | First unseen set, all seven families: 629 right, 17 "cannot", 6 wrong, 0 failed of 652. None of the 6 wrong were in these five | **Supported** on unseen cases |
-| Disguised or unknown files | First unseen set: 3 answered falsely. Second, after a fix: 158 right, 8 "cannot", 5 wrong of 171 | **Not supported.** Since fixed by class of failure; a third unseen set is written and its one look is not yet taken |
-| Hostile files | First unseen set: 3 answered instead of refused. Second, after a fix: 51 of 62 refused, 11 answered | **Not supported.** Since fixed by class of failure; the same third look decides |
-| Relating two files | First unseen set: 6 wrong of 78. Second: right on 47 of 80 decidable cases. Three new comparisons were then built three times and each was broken by a fresh reviewer (24 of 27, 30 of 56 and 31 of 63 new pairs wrong) | **Not supported.** The three comparisons are withdrawn; every answer is shown only |
-| Form planner, learner | Looked at once, but two controls were not run | **Void** by the rule: establishes nothing |
-
-After the fixes, the two used sets give 170 of 171 right with 0 wrong (disguised files) and 62 of 62 refused (hostile files). Those sets were opened to make the fixes, so the figures are practice results and prove nothing about new files. The third look is passed only with at least 190 of 207 right and 0 wrong for disguised files, and at least 66 of 72 refused with 0 wrong for hostile files; "hostile files are refused" is claimed only at 72 of 72.
-
-Not built: nothing decodes JPEG, MP3 or video frames, no model sees or hears, answers in conversation are still sentences, and nothing is on by default except viewing in the console. Details: [overview](docs/omnimind/README.md) · [benchmark and rules](docs/quality/OMNIMIND_BENCHMARK.md) · [final report](docs/omnimind/FINAL_REPORT.md).
 
 ## License
 
