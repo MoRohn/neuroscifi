@@ -158,7 +158,20 @@ def test_the_view_in_both_themes_and_at_phone_width_with_axe(console, new_page, 
     no_overflow(page)
     show(page, console, "document")
     expect(page.locator("#artifactPane .art-doc")).to_contain_text("How the sources relate")
-    expect(page.locator("#artifactPane .art-doc")).to_contain_text("They DISAGREE")
+    # the relater's answer as it is now (ADR-081, C6(b): a stated total beside a table is no longer compared without
+    # a question that names it, so this pair is "Cannot tell"; it said "They DISAGREE" before), labelled not evidence;
+    # no verdict, so no "not recorded" line goes with it (relate.py adds that line to answers only); nothing is stored
+    doc = page.locator("#artifactPane .art-doc")
+    expect(doc).to_contain_text("week-copy.csv and report.mdCannot tell: with no question, a stated number is compared")
+    expect(doc).to_contain_text("These comparisons were made by the system; they are not evidence.")
+    expect(doc).not_to_contain_text("They DISAGREE")
+    expect(doc).not_to_contain_text("They agree")
+    db = store.open_existing(console.path)
+    try:
+        assert db.execute("SELECT count(*) FROM artifact_links WHERE relation IN ('consistent_with', 'contradicts')"
+                          ).fetchone()[0] == 0
+    finally:
+        db.close()
     expect(page.locator("#artifactPane .art-doc figure svg.art-svg").first).to_be_visible()
     page.locator("#artifactPane details.art-why summary").click()
     expect(page.locator("#artifactPane details.art-why")).to_contain_text("Related week-copy.csv and report.md")
