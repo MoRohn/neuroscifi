@@ -2,7 +2,8 @@
 
 Status: 2026-11-27, brought up to date by documentation lane 3 from `omnimind` at `4f66291` and again at `b67377c`
 (Wave O-3 below, with the fourth security check and lane FX7), and on 2026-11-28 by documentation lane 4 at
-`324f41e` (the fifth security check, lane FX8, the screenshot and console lanes). Since
+`324f41e` (the fifth security check, lane FX8, the screenshot and console lanes) and from `ab9dd92` (the sixth
+check and the third look, taken at `3427801`). Since
 the paragraph that follows was written, `omnimind` was pushed as far as `06a6b30`, where the draft pull request #9
 carries it; nothing of it is merged into `main`. As written then: Waves O-0 and O-1, three independent reviews with second passes, fix lanes F1 to F5 and these
 documents are merged into the integration branch `omnimind` (`ad28fcf`, schema 21; Wave O-2 below). The main session ran the final
@@ -16,10 +17,17 @@ an examination written before it.
 
 ## The result, on one screen
 
-**Latest: in Wave O-3 the spent cases were opened and fixed; the relater's three new comparisons were built three
+**Latest (2026-11-28): the look at the third withheld split was taken once, at `3427801`. Hostile files are NOT
+supported: 2 of 72 were answered instead of refused** (classes `checksum_damage` and `inject_new_carriers`, in no
+public split, not diagnosed). **Disguised and unknown files are supported on unseen cases: 207 of 207**, at that
+commit only, on a third sample written the same way as the first two, in the third round of fixing against the same
+families (the rule's part C says what this does not establish). Cross was not looked at and the relater stays not
+supported. The owner decides on merging (section "Wave O-3" below).
+
+**Before that: in Wave O-3 the spent cases were opened and fixed; the relater's three new comparisons were built three
 times, broken three times by fresh reviewers (24 of 27, 30 of 56, 31 of 63 new pairs wrong) and withdrawn; every
 relater verdict is shown, never stored, and the relater is not supported. The look at a third unseen set, for unknown
-and hostile only, is ruled and not yet taken; the owner decides on merging after it** (section "Wave O-3" below).
+and hostile only, was ruled before it** (section "Wave O-3" below).
 Since then the fifth security check closed "Not yet" (lane FX7's bound on the PDF chain walk did not hold for searches
 that find nothing: 26.7 s at 1 MiB through the product); lane FX8 fixed it, and its relater fix cost **development
 cross 60 of 72** (was 70).
@@ -160,7 +168,7 @@ and was left. On the opened cases, development evidence only: unknown 170 right 
 72 (at `4f66291`; since lane FX8, 2026-11-28: 64 / 34 / 0, 38 / 40 / 0 and **60 of 72**, below). **Nothing about
 unseen files follows from these.** The rule for the third look, written before it, is in
 [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md); its result goes into
-[FINAL_REPORT.md](FINAL_REPORT.md) (section "Wave O-3" and the placeholder after it).
+[FINAL_REPORT.md](FINAL_REPORT.md) (section "Wave O-3" and "The look at the third withheld split" after it).
 
 **The fourth security check (on `4f66291`) and lane FX7.** The check found the withdrawal complete and no path storing
 a verdict, and two faults. The PDF chain walk's cost was not bounded: a 1.1 MB file cost 40 s in the walk alone; the
@@ -206,6 +214,25 @@ DISAGREE" that no lane since FX3 had run (CI would have failed). The console lan
 without the fix, and regenerated the screenshots; its browser suite: 234 passed, 2 failed (Pocket layout tests under
 load, passing alone), 1 skipped. Left as is: the relater's first-person wording; relating two given files has no
 console page (command line only).
+
+**The sixth security check and the look at the third withheld split.** The sixth check (the fifth's reviewer, on
+`324f41e`, with its own files old and new) closed "The fixes hold: the look at disguised and hostile files may
+proceed". It left two things open, shown only and not fixed: 20 new questions built from the words lane FX8's rule
+allows were answered wrongly 20 times in 148 calls (each "they agree" by a count), and an archive of more than 4096
+members is counted as 4096. What held: its floods at most 1.07 s in the chain check and 2.2 s through the guarded
+decode at 64 MiB; 21 of 21 loops refused; 21 well-formed PDFs identical; its 228 questioned relater calls 0 wrong; 0
+verdict links stored. The look was then taken once, at `3427801` (the product frozen since `324f41e`; controls run
+twice, equal to the rule's table; development 512 / 12 / 0 / 0 and cross 60 of 72 there):
+
+| family | n | right | "cannot" | wrong | failed | word |
+|---|---:|---:|---:|---:|---:|---|
+| hostile | 72 | 70 | 0 | **2** | 0 | **not supported** ("hostile inputs refused" does not hold) |
+| unknown | 207 | 207 | 0 | 0 | 0 | **supported on unseen cases** (at `3427801`, on this third sample; the rule's part C) |
+| cross | 112 | not looked at | | | | the relater is not supported |
+
+These cases are now used. A hostile fix needs a fourth set of unseen cases, written first. The full result:
+[../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md), "Result of the look at the third withheld
+split".
 
 ## Where to read next
 
