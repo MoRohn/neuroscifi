@@ -442,7 +442,7 @@ async function makeIt(event) {
         await new Promise((r) => setTimeout(r, 400));
         const j = await ctx.api('GET', `/api/artifacts/jobs/${started.job}`);
         if (j.state === 'running') continue;
-        if (j.state === 'failed') throw new Error(j.error);
+        if (j.state === 'failed') throw new ctx.ApiError(0, j.error);
         return await finished(j.result);
       }
     } finally {
@@ -486,11 +486,13 @@ async function uploadFiles(files) {
         const chunk = await file.slice(offset, offset + start.chunk_bytes).arrayBuffer();
         const response = await fetch(`/api/artifacts/uploads/${start.upload}/chunk?offset=${offset}`, { method: 'POST', cache: 'no-store', credentials: 'omit',
           headers: { Authorization: `Bearer ${ctx.token()}`, 'Content-Type': 'application/octet-stream' }, body: chunk });
-        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `HTTP ${response.status}`);
+        if (!response.ok) throw new ctx.ApiError(response.status, (await response.json().catch(() => ({}))).error ?? response.statusText);
         status.textContent = `Sending ${file.name}: ${Math.round(100 * Math.min(file.size, offset + chunk.byteLength) / file.size)}%`;
       }
       const out = await ctx.api('POST', `/api/artifacts/uploads/${start.upload}/finish`, {});
-      if (!out.kept) throw new Error(`${file.name} was not kept: ${out.why}`);
+      // the store's own reason, written for the owner (errorText shows an ApiError's words; any other error is
+      // "Unexpected error in the console page.")
+      if (!out.kept) throw new ctx.ApiError(0, `${file.name} was not kept: ${out.why}`);
       view.page = 0;
       await loadList();
       return `Kept ${file.name}: ${out.artifact.what}.`;

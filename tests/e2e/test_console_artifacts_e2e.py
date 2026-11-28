@@ -272,6 +272,16 @@ def test_upload_is_off_by_default_and_works_when_turned_on(console, new_page, tm
     page.locator("#uploadFile").set_input_files(str(sample))
     expect(page.locator("#uploadStatus")).to_contain_text("Kept rain.csv: a table of 3 rows and 2 columns")
     expect(page.locator("#artifactList .art-item").first).to_contain_text("rain.csv")
+    # a file the store refuses: the page says it was not kept and the store's own reason, as text
+    poster = tmp_path / "<b>poster.svg"
+    poster.write_bytes(b'<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY name "a word">]>'
+                       b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>&name;</text></svg>')
+    page.locator("#uploadFile").set_input_files(str(poster))
+    expect(page.locator("#uploadStatus.error")).to_contain_text("<b>poster.svg was not kept:")
+    expect(page.locator("#uploadStatus")).to_contain_text("entity")
+    expect(page.locator("#uploadStatus")).not_to_contain_text("Unexpected error")
+    expect(page.locator("#uploadStatus b")).to_have_count(0)
+    expect(page.locator("#artifactList .art-item").first).to_contain_text("rain.csv")      # nothing was kept
     console.set(console_artifact_upload=False)
     page.locator("#refreshArtifacts").click()
     expect(page.locator("#uploadBox")).to_be_hidden()
