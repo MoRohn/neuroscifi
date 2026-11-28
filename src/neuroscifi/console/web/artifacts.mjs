@@ -389,7 +389,8 @@ function details(x) {
     parts.push(ctx.technical(facts.length ? ctx.kv(facts) : null,
       columns.length ? h('div', { class: 'art-columns' }, h('p', { class: 'sub', text: 'Columns, as the reader measured them (smallest, largest and mean of the numbers; different values of text):' }),
         h('ul', { class: 'reasons' }, columns.map((f) => h('li', { text: columnLine(f.value) })))) : null,
-      notes.length ? h('ul', { class: 'reasons' }, notes.map((n) => h('li', { text: n }))) : null,
+      notes.length ? h('div', { class: 'art-notes' }, h('p', { class: 'sub', text: 'The reader’s notes:' }),
+        h('ul', { class: 'reasons' }, notes.map((n) => h('li', { text: n })))) : null,
       h('p', { class: 'sub' }, ctx.rich(`Format ${x.format} (${x.media_type}), ${ctx.fmtBytes(x.size)}. To write it to a file: \`${x.export}\`.`))));
   }
   if (x.feedback) parts.push(feedbackBlock(x));

@@ -349,7 +349,8 @@ def test_relations_read_from_both_ends_detail_is_in_words_and_a_workbook_is_show
     expect(tech.locator(".art-columns li")).to_have_text(["day: text, none missing, 5 different values",
                                                           "calls: whole numbers, none missing, from 75 to 130, mean 100"])
     expect(tech).not_to_contain_text("{")                                        # no raw JSON
-    expect(tech.locator("li").filter(has_text="delimiter ','")).not_to_contain_text("Not recovered")
+    expect(tech.locator(".art-notes")).to_contain_text("The reader’s notes:")
+    expect(tech.locator(".art-notes li").filter(has_text="delimiter ','")).not_to_contain_text("Not recovered")
     shot(page, "detail-wide", page.locator("#artifactCard"))
     item = page.locator(f"#artifactList .art-item[data-id='{book}']")
     expect(item).to_contain_text("A spreadsheet workbook of 1 sheet")
