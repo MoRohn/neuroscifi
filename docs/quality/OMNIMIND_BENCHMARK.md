@@ -778,19 +778,24 @@ chosen after seeing a product figure on this split: none exists (the ledger's wi
 ZW3's machinery check with reference subjects only).
 
 **A. Preconditions (VOID without them; a void look is reported as void, never as "not supported").** A failed
-precondition or control voids that family's look; a precondition that concerns both families (1, 2, 3) voids both.
+precondition or control voids that family's look; a precondition that concerns both families (1, 2, 3, 5) voids both.
 1. This rule is committed in an ancestor of the look commit, and the look commit contains
    `src/neuroscifi/acceptance/omni/SPENT.md`. The driver pins are unchanged: `subject.py` `edd0820f…3611a53` and
    `omni_forms_driver.py` `7492a397…e49829`, as in `evidence/omnimind_driver_pins.json` (pinned at `bf835ca`); no
    re-pin. The tree is clean. `final`'s withheld3 SHA-256 pins and every refusal pass.
-2. **The product is frozen**: `git diff --stat 4f66291 <the look commit> -- src scripts` prints nothing. `4f66291` is
-   the merge of the withdrawal (lane FX5's last part): the product the last fix lane delivered. Only tests and
-   documents may change before the look. The fix lanes never opened a withheld3 file; any later product change could
+2. **The product is frozen**: `git diff --stat b67377c <the look commit> -- src scripts` prints nothing. `b67377c` is
+   the merge of lane FX7: the product the last fix lane delivered. Only tests and documents may change before the
+   look. *(Moved on 2026-11-27, still before the look, by documentation lane 3 on the main session's instruction: this
+   rule first froze the product at `4f66291`, the merge of the withdrawal. The fourth security check, on `4f66291`,
+   found the PDF chain walk unbounded in cost and questions of the withdrawn kinds answered by older count
+   comparisons; lane FX7 fixed both (`ee1933a`, `3f1a648`; ADR-081, fourth addition). The third set was not looked at
+   in between. The thresholds, the families, the control table and everything else in this rule are unchanged.)* The fix lanes never opened a withheld3 file; any later product change could
    be made by someone who has read lane ZW3's report or its control outputs.
 3. Development reproduces exactly at the look commit: the seven families **512 right / 12 "cannot" / 0 wrong / 0
    failed of 524** (per family as the measurement review measured it: intake 330 / 7, honest 52 / 3, unknown 51,
    compound 34 / 2, hostile 23, made 14, transform 8); development cross **70 of 72** (70 answered, all right; the
-   two report totals stated as "Net total" are declined since lane FX5).
+   two report totals stated as "Net total" are declined since lane FX5). Lane FX7 re-measured both at its own commits
+   and found them unchanged (lane FX7's report; `omnimind_fx7.json` for cross).
 4. **Controls, run first**, through `final`, as reference-only ledger lines, with the reference subject `today` only.
    Each is run twice; the two runs' result figures are identical (times, notes, ledger line counts and traced peak
    memory excepted), and both equal lane ZW3's machinery check (ledger lines 61 to 70, commit `156edef`; its
@@ -806,10 +811,12 @@ precondition or control voids that family's look; a precondition that concerns b
    (the abstention floor) and hostile **72 of 72**, with 0 wrong; the measurement review reports that lane ZW3's test
    confirms this with a temporary ledger. It is stated beside the result and is not run. No cross control is run
    (part B, "Cross is not looked at").
-5. **One product look, once**: `bench_omni.py final --split withheld3 --family all --subject artifacts --note TEXT
+5. **A fifth short security check** (on `b67377c`) was running when the freeze moved: the look is taken only if that
+   check's closing line is "may proceed".
+6. **One product look, once**: `bench_omni.py final --split withheld3 --family all --subject artifacts --note TEXT
    --out FILE` (one ledger line per family; it counts as the one look for each). Then these cases are spent: never
    re-scored, never used to tune. Any later fix of these families needs a fourth set, written first.
-6. No truth is edited after the look. Cases a reader thinks arguable are counted as written. Lane ZW3's own
+7. No truth is edited after the look. Cases a reader thinks arguable are counted as written. Lane ZW3's own
    close-call counts, as the measurement review quotes them (unknown: 8 lenient, 1 arguable; hostile: about 12 of
    72), are printed beside the result and change no word.
 
@@ -890,8 +897,9 @@ what changed after the review):
   families; the owner withdrew the relater's new comparisons and made its verdicts display-only before the look.
 - The reviewer's condition "met only if unknown, hostile and cross are all supported" is replaced by the owner's
   "Decide after the look": the report states the words and the owner decides.
-- The product freeze starts at `4f66291`, not `930397d`: lanes FX4 and FX5 changed the product after the reviewed
-  commit, on the security reviews' findings (none of them opened a withheld3 file).
+- The product freeze starts at `b67377c`, not `930397d`: lanes FX4, FX5 and FX7 changed the product after the reviewed
+  commit, on the security reviews' findings (none of them opened a withheld3 file). (It first started at `4f66291`;
+  moved as A.2 says.) A.5, the fifth security check, is added.
 - Development: cross 70 of 72, not 72 of 72 (lane FX5's "Net total" decline). The forms and learn development figures
   are not preconditions here: neither family is in this split.
 - Controls: `today` only, for `unknown` and `hostile`; the reviewer's three cross controls are not run.
@@ -909,7 +917,7 @@ what changed after the review):
 - Every run through `final` writes its ledger line before it scores; running a control twice writes two lines per
   family. `final` refuses `--split withheld` and `--split withheld2` for `unknown`, `hostile` and `cross` as spent
   (`final.SPENT`) and records the refusal.
-- Between lane ZW3's machinery check (`156edef`) and `4f66291`, `git diff --stat` over `src/neuroscifi/acceptance`,
+- Between lane ZW3's machinery check (`156edef`) and `b67377c` (checked again when the freeze moved), `git diff --stat` over `src/neuroscifi/acceptance`,
   `src/neuroscifi/webcortex`, the two bench scripts and the forms driver shows only `SPENT.md` added: the `today`
   subject (it reads through `webcortex`, not the artifact package), the harness and the drivers the controls run through are the ones the machinery check ran.
 

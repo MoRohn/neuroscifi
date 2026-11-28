@@ -1,6 +1,7 @@
 # Project OMNIMIND
 
-Status: 2026-11-27, brought up to date by documentation lane 3 from `omnimind` at `4f66291` (Wave O-3 below). Since
+Status: 2026-11-27, brought up to date by documentation lane 3 from `omnimind` at `4f66291` and again at `b67377c`
+(Wave O-3 below, with the fourth security check and lane FX7). Since
 the paragraph that follows was written, `omnimind` was pushed as far as `06a6b30`, where the draft pull request #9
 carries it; nothing of it is merged into `main`. As written then: Waves O-0 and O-1, three independent reviews with second passes, fix lanes F1 to F5 and these
 documents are merged into the integration branch `omnimind` (`ad28fcf`, schema 21; Wave O-2 below). The main session ran the final
@@ -138,7 +139,8 @@ opened; `withheld_cases.py` stayed sealed, so the first split's 3 unknown and 3 
 a text, a sound's cue times against a cue sheet) were built three times, by cue words, then by required words, then by
 a closed grammar over plain sources; each version was broken by a fresh security reviewer with new pairs: 24 of 27, 30
 of 56, 31 of 63 answered wrongly, where the code before the wave said "cannot" to almost all of them. By the owner's
-decision they are withdrawn: those questions get "cannot", every relater verdict is shown with a fixed "not recorded"
+decision they are withdrawn: those questions get "cannot" (since lane FX7 also when an older count comparison
+would have answered them, unless a count is asked), every relater verdict is shown with a fixed "not recorded"
 line, **no path stores `consistent_with` or `contradicts`**, and `derived_from`, `describes`, `same_subject` are
 recorded as before. The hostile fixes were shown narrow by two reviews and reworked, the PDF loop class once more after
 a third. Two of the main session's rulings were wrong or costly: question-less links between a production's sources
@@ -154,6 +156,22 @@ and was left. On the opened cases, development evidence only: unknown 170 right 
 72. **Nothing about unseen files follows from these.** The rule for the third look, written before it, is in
 [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md); its result goes into
 [FINAL_REPORT.md](FINAL_REPORT.md) (section "Wave O-3" and the placeholder after it).
+
+**The fourth security check (on `4f66291`) and lane FX7.** The check found the withdrawal complete and no path storing
+a verdict, and two faults. The PDF chain walk's cost was not bounded: a 1.1 MB file cost 40 s in the walk alone; the
+product's guard cut it at its time limit and refused it for time, while a caller without the guard waited the whole
+walk. And questions of the withdrawn kinds that used none of the withdrawn words were answered by older count
+comparisons: **9 of 11 such answers wrong** (shown only, the same before the wave). **Correction: this record said, as
+ADR-081's third addition did, that no older comparison answers those questions in their place; that was false** (the
+main session's and lane FX5's error). It also found that `xref_unreadable` refuses 6 of its 12 damaged-but-repairable
+PDFs that were read before (a cost of the rule, kept: lane FX5's "63 ordinary PDFs" are 63 well-formed PDFs), that
+the older comparisons answered 5 of 19 adversarially worded pairs wrongly (shown only), and that verdict words stay
+as text in made documents. Lane FX7 bounded the walk (one budget for every scan; the slowest of 19 flood
+constructions at 64 MiB now 0.722 s; 142 ordinary PDFs unchanged) and let a count decide between those kinds only
+when the question asks a count; every relater figure stayed the same (development cross 70 of 72). Still open: with
+no question, a matching count still shows "they agree", now with a line saying only counts were compared; a deadline
+that runs out in the chain check is named `xref_unreadable`, not a timeout. The rule's product freeze moved to
+`b67377c`, and the look waits for a fifth short check to close with "may proceed".
 
 ## Where to read next
 

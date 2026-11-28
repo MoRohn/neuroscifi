@@ -1,7 +1,7 @@
 # Implementation matrix, with outcomes (deliverable 5)
 
 Status: 2026-11-27, brought up to date by documentation lane 3 from `omnimind` at `4f66291` (Wave O-3 rows and decisions
-added). Earlier: written by documentation lane 2 on `omnimind` at `09bfff6` with fix lanes F4 (`1aa7eb6`) and F5 (`bf3dac6`) merged. The first version (2026-11-26, in git
+added) and at `b67377c` (lane FX7). Earlier: written by documentation lane 2 on `omnimind` at `09bfff6` with fix lanes F4 (`1aa7eb6`) and F5 (`bf3dac6`) merged. The first version (2026-11-26, in git
 at `abc6be4`) ranked 54 changes by a score of benefit, value, impact, confidence, complexity, risk and cost, with
 each row's acceptance criterion; that ranking and its details stay in git history. This version gives every row its
 actual outcome, the lane that did it and the evidence, adds the rows the later waves created, and restates the
@@ -15,7 +15,7 @@ or evidence file gives a figure), **dropped** (not done, with the reason), **ope
 - 51 of the 54 first-version rows are built (L4 and L5 for the console only); 35 of them are built and measured. Not
   done: the answer path's use of the planner (L3), durable jobs (L6), optional engines on the system's own bytes (L9),
   and Pocket's view and upload (the Pocket half of L4 and L5). The withheld looks (L8) were taken once each: three are not supported (unknown, hostile, cross).
-- **Wave O-3**: the spent cases of unknown, hostile and cross opened and fixed by class (ADR-081); the relater's three
+- **Wave O-3** (with the fourth security check and lane FX7, `b67377c`): the spent cases of unknown, hostile and cross opened and fixed by class (ADR-081); the relater's three
   new comparisons built three times, broken three times (24 of 27, 30 of 56, 31 of 63 new pairs wrong) and withdrawn;
   every relater verdict display-only; the relater not supported; the look at a third unseen set (unknown and hostile
   only) ruled and not yet taken.
@@ -91,8 +91,9 @@ or evidence file gives a figure), **dropped** (not done, with the reason), **ope
 | the make summary after a partial read (N3), `--partial` on a large archive drawn as its folders (N4), `make` and `remake` exit codes through `outcome.of_production` (N2), plain words with no rule names or raw timings, `--why` naming the form made instead, `nsf form plan -r` (L3), the `artifact_max_bytes` help (N-new-2) | built | F5, `bf3dac6` | `tests/artifacts/test_f5_plain.py`; development unchanged (512 / 12 / 0 / 0; forms, cross, learn identical) |
 
 | Wave O-3: identification by class (a binary signature at the start of text yields to the structure test; Python by parse; Markdown by headings; a ZIP after unclaimed leading bytes) | built and measured (development evidence only) | FX3, `c993873` | opened unknown 158 / 8 / 5 to 170 / 1 / 0 of 171 (`omnimind_fx3.json`); the 1 is the driver's single-level descent, left |
-| Wave O-3: refusal by class (document nesting 256; the artifacts-only AI-address screen; PDF chain loops and unfollowable chains, `self_reference`, `xref_unreadable`; duplicate names; local and central names; UTF-8 flag; WAV zero divisors), reworked after two reviews and the PDF class after a third | built and measured (development evidence only) | FX3 `5e9667d`; FX4 `048ea3a`; FX5 `7f9824b`, `946793e` | opened hostile 51 / 62 to 62 / 62; 63 ordinary PDFs keep their outcomes; the screen best effort, 5 of 12 fresh lines; costs in ADR-081 |
+| Wave O-3: refusal by class (document nesting 256; the artifacts-only AI-address screen; PDF chain loops and unfollowable chains, `self_reference`, `xref_unreadable`; duplicate names; local and central names; UTF-8 flag; WAV zero divisors), reworked after two reviews and the PDF class after a third | built and measured (development evidence only) | FX3 `5e9667d`; FX4 `048ea3a`; FX5 `7f9824b`, `946793e`; FX7 `ee1933a` (the chain walk's cost bounded after the fourth check measured 40 s for a 1.1 MB file) | opened hostile 51 / 62 to 62 / 62; 63 well-formed PDFs keep their outcomes, 6 of the fourth check's 12 damaged-but-repairable PDFs refused `xref_unreadable` (kept); the slowest of 19 floods at 64 MiB 0.722 s after FX7 (`omnimind_fx7.json`); the screen best effort, 5 of 12 fresh lines; costs in ADR-081 |
 | Wave O-3: three new relater comparisons (archive members, drawn links, sound cue times) | **dropped** (withdrawn by the owner's decision: three constructions broken by fresh reviewers, 24 of 27, 30 of 56, 31 of 63 new pairs wrong) | FX3 `37d7e10`, FX4 `e7412ad`, FX5 `4eb7ba8`; withdrawn `8faa632` | `omnimind_fx5.json`; those questions now "cannot" |
+| Wave O-3: between an archive, drawing or sound and a document, a count decides only a question that asks a count (the fourth check: older counts had answered 11 of its withdrawn-kind pairs, 9 wrongly, shown only) | built and measured (development evidence only) | FX7, `3f1a648` | `tests/artifacts/test_fx7_counts.py`; relater figures unchanged (development cross 70 of 72); question-less count answers keep "they agree" with the line "only counts were compared ..." |
 | Wave O-3: every relater verdict display-only; the owner's removal step for earlier verdict links (`scripts/omnimind_fx3/links_decided_by.py --by members\|links\|times\|any [--remove]`, a dry run by default, a removal writes no history entry) | built | FX4 `b191f5a`, `38cfe0d`; FX5 `8faa632` | `tests/artifacts/test_fx4_link_rollback.py`, `test_fx5_links.py`, `test_fx5_withdrawn.py` |
 | Wave O-3: a third withheld split (unknown 207 tasks, hostile 72, cross 112) and `final` refusing the spent splits | built; the look **not yet taken** | ZW3, `156edef` (machinery check) | ledger lines 61 to 70 (references only); the rule in `OMNIMIND_BENCHMARK.md` |
 

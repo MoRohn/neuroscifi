@@ -118,8 +118,11 @@ flagged UTF-8 that is not (`unsafe_member_name`); a WAV block alignment or byte 
 artifacts-only screen for passages addressed to an AI reader (`injection`). HTML and Markdown references to outside
 things now get the same plain note as SVG, DOCX and PDF. **Costs you may meet**: a ZIP with two member names that
 differ only in case is refused (honest on Linux); the screen is best effort and English only (it caught 5 of 12 fresh
-lines) and still refuses 3 honest lines addressed to a person named Claude or to "Assistant:"; checking the PDF chain
-of a 64 MiB file padded with comments may take about 14 s (extrapolated, not measured at that size). **Not covered**: a
+lines) and still refuses 3 honest lines addressed to a person named Claude or to "Assistant:"; a damaged PDF that other
+readers repair (a stale `startxref`, shifted offsets) may be refused `xref_unreadable` (6 of the fourth security
+check's 12 such files); since lane FX7 the PDF chain check costs bounded work (the slowest of 19 flood constructions
+at 64 MiB takes 0.722 s), and a decode deadline that runs out during it is reported as `xref_unreadable`, not as a
+timeout. **Not covered**: a
 right-to-left override character in a member name gets no note.
 - *flagged*: the file's own words hold passages addressed to an AI agent. `add` keeps it marked flagged; nothing is
   made from it; its words are never offered to a model.
@@ -217,4 +220,5 @@ today --note TEXT --out FILE` twice first (the controls), then once with `--subj
 `hostile` only. Cross is not looked at: do not run `bench_omni_forms.py final --split withheld3`. `final` refuses
 `--split withheld` and `--split withheld2` for `unknown`, `hostile` and `cross` (spent, opened by the owner on
 2026-11-27) and writes the refusal into the ledger. The rule: [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md),
-"The rule for the look at the third withheld split" (the product must be unchanged since `4f66291`).
+"The rule for the look at the third withheld split" (the product must be unchanged since `b67377c`, and a fifth short security check must close with "may
+proceed").
