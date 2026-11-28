@@ -6349,6 +6349,12 @@ sound and a document only when the question asks a count, and a question-less co
 counts were compared (how many files, shapes or tones): which files, which links and which times they are was not
 compared". Nothing about recording changes: no verdict link is stored.
 
+*Correction (2026-11-28, documentation lane 4, after the fifth security check and lane FX8):* "Development cross is
+now 70 of 72" above was the figure at `4f66291`. The fifth check found lane FX7's count rule still answering 42 of 228
+questioned pairs wrongly (shown only); since lane FX8 (`324f41e`; ADR-081, fifth addition) a count answers only a
+question that asks nothing but the count, against a table too, and development cross is **60 of 72** (0 wrong). Nothing
+about recording changes.
+
 # ADR-078 Learning the form of a result from outcomes: a per-key majority, because nothing tried beat it
 
 Status: built, off by default (OMNIMIND Wave O-1, lane L). Schema 21 (`form_outcomes`), one owner setting

@@ -120,9 +120,11 @@ things now get the same plain note as SVG, DOCX and PDF. **Costs you may meet**:
 differ only in case is refused (honest on Linux); the screen is best effort and English only (it caught 5 of 12 fresh
 lines) and still refuses 3 honest lines addressed to a person named Claude or to "Assistant:"; a damaged PDF that other
 readers repair (a stale `startxref`, shifted offsets) may be refused `xref_unreadable` (6 of the fourth security
-check's 12 such files); since lane FX7 the PDF chain check costs bounded work (the slowest of 19 flood constructions
-at 64 MiB takes 0.722 s), and a decode deadline that runs out during it is reported as `xref_unreadable`, not as a
-timeout. **Not covered**: a
+check's 12 such files); since lane FX8 (2026-11-28) the PDF chain check costs bounded work (the slowest of 34 flood
+constructions at 64 MiB takes 0.996 s; lane FX7's earlier bound did not hold for searches that find nothing, which
+cost up to 26.7 s at 1 MiB through the product), and a decode deadline that runs out during it is reported as
+`xref_unreadable`, not as a timeout. A file whose loop only an earlier, unused `startxref` reaches may be read (the
+reader never follows that chain). **Not covered**: a
 right-to-left override character in a member name gets no note.
 - *flagged*: the file's own words hold passages addressed to an AI agent. `add` keeps it marked flagged; nothing is
   made from it; its words are never offered to a model.
@@ -220,5 +222,6 @@ today --note TEXT --out FILE` twice first (the controls), then once with `--subj
 `hostile` only. Cross is not looked at: do not run `bench_omni_forms.py final --split withheld3`. `final` refuses
 `--split withheld` and `--split withheld2` for `unknown`, `hostile` and `cross` (spent, opened by the owner on
 2026-11-27) and writes the refusal into the ledger. The rule: [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md),
-"The rule for the look at the third withheld split" (the product must be unchanged since `b67377c`, and a fifth short security check must close with "may
-proceed").
+"The rule for the look at the third withheld split" (as written at `c367fac`: the product unchanged since `b67377c`,
+and a fifth short security check closing with "may proceed"; that check closed "Not yet" and lane FX8 changed the
+product, so the main session updates the rule there: read it, not this line).

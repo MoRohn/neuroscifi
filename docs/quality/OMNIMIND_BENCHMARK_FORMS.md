@@ -435,3 +435,12 @@ are now declined); the opened second split 70 right / 28 cannot / 0 wrong of 98 
 "cannot" 18 of 18; archive_checksums, audio_cues and diagram_text all "cannot"); the opened first split 44 / 34 / 0 of
 78 (archive_manifest and route_stops "cannot"). The relater's held-out figures above (66 / 6 / 0) were taken before
 these changes and are not re-run.
+
+*Since lane FX8 (`324f41e`, 2026-11-28; `docs/quality/evidence/omnimind_fx8.json`), the current figures:* development
+cross **60 of 72** (was 70; 0 wrong): between an archive, a drawing or a sound and a document, a tree or a table, a
+count now answers only a question that asks nothing but the count, so five cases in both twins, each a sound against
+a CSV table asked "one tone per row" in words beyond the count, are "cannot". The opened second split 64 / 34 / 0 of
+98 (decidable 46 of 80), the opened first split 38 / 40 / 0 of 78; the twelve lost there are all tones against rows.
+The rule was not changed to keep them; the main session accepted the cost and reports it to the owner. It followed
+the fifth security check, which found 42 of 228 questioned count answers wrong under lane FX7's rule (shown only,
+none new); lane FX8's rule answers those 228 with 0 wrong.
