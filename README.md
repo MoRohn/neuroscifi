@@ -531,8 +531,9 @@ Hand NeuroSciFi a file and it says what the file is and what it could read from 
 ```sh
 nsf inspect report.pdf                                   # what the file is and what can be read; nothing is kept
 nsf artifact add visitors.csv report.md                  # kept beside your individual, where forget and restore reach it
-nsf artifact make visitors.csv -r "compare visitors by month"    # a made result, checked and kept with why
-nsf artifact relate visitors.csv report.md --question "how many rows?"   # shown only, never stored
+nsf artifact make visitors.csv -r "compare visitors by month"    # the form that fits (a sentence, a table, a chart), checked
+nsf artifact list                                        # what is kept, each with its ID
+nsf artifact relate ID ID --question "how many rows?"    # two kept files compared by measurement; shown, never stored
 nsf artifact forget ID                                   # gone, with everything made from it
 ```
 
@@ -583,12 +584,12 @@ Every examination was written before the code it tests, on synthetic files. Each
 | Measured | Result | Standing |
 |---|---|---|
 | Intake, honest "cannot", compound files, made results, transforms | First unseen set, all seven families: 629 right, 17 "cannot", 6 wrong, 0 failed of 652. None of the 6 wrong were in these five | **Supported** on unseen cases |
-| Disguised or unknown files | First unseen set: 3 answered falsely. Second, after a fix: 158 right, 8 "cannot", 5 wrong of 171 | **Not supported.** Since fixed by class of failure; a third unseen set is written and its one look is not yet taken |
-| Hostile files | First unseen set: 3 answered instead of refused. Second, after a fix: 51 of 62 refused, 11 answered | **Not supported.** Since fixed by class of failure; the same third look decides |
-| Relating two files | First unseen set: 6 wrong of 78. Second: right on 47 of 80 decidable cases. Three new comparisons were then built three times and each was broken by a fresh reviewer (24 of 27, 30 of 56 and 31 of 63 new pairs wrong) | **Not supported.** The three comparisons are withdrawn; every answer is shown only |
+| Disguised or unknown files | First unseen set: 3 answered falsely. Second, after a fix: 5 wrong of 171. Third, after fixing by class of failure: **207 right of 207**, 0 wrong, 0 failed (needed: 190 and no wrong answer) | **Supported** on unseen cases since the third look (2026-11-28) |
+| Hostile files | First unseen set: 3 answered instead of refused. Second, after a fix: 11 of 62 answered. Third: **70 of 72 refused, 2 answered** (needed: 66 refused and none answered) | **Not supported.** One file of the class `checksum_damage` and one of `inject_new_carriers` were answered (the sealed set's own class names; not diagnosed) |
+| Relating two files | First unseen set: 6 wrong of 78. Second: right on 47 of 80 decidable cases. Three new comparisons were then built three times and each was broken by a fresh reviewer (24 of 27, 30 of 56 and 31 of 63 new pairs wrong). The last review still got 20 wrong answers from 148 pointed questions | **Not supported.** The three comparisons are withdrawn; every answer is shown only and never stored |
 | Form planner, learner | Looked at once, but two controls were not run | **Void** by the rule: establishes nothing |
 
-After the fixes, the two used sets give 170 of 171 right with 0 wrong (disguised files) and 62 of 62 refused (hostile files). Those sets were opened to make the fixes, so the figures are practice results and prove nothing about new files. The third look is passed only with at least 190 of 207 right and 0 wrong for disguised files, and at least 66 of 72 refused with 0 wrong for hostile files; "hostile files are refused" is claimed only at 72 of 72.
+The third unseen set was looked at once, on 2026-11-28, after two reference runs reproduced their expected figures. It is a third sample written the same way as the first two, so a pass says the fixes reach new files of that kind and nothing about files written another way. The two hostile files that were answered are not diagnosed: the set stays sealed, its cases are never scored again, and a further fix needs a fourth set written first. Until then NeuroSciFi does not claim that hostile files are refused; reading stays inside a guarded child process with memory and time limits either way.
 
 Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.md) · [benchmark and rules](docs/quality/OMNIMIND_BENCHMARK.md) · [final report](docs/omnimind/FINAL_REPORT.md).
 

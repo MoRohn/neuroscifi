@@ -1,0 +1,81 @@
+{
+ "commit": "3427801",
+ "taken": "2026-11-28, once, by the main session, with `bench_omni.py final --split withheld3 --family all --subject artifacts` (one ledger line per family: lines 75 and 76); the rule is committed at a2dde9e (first written 2026-11-27; freeze, cross baseline and A.5 updated 2026-11-28 before the look); controls run twice first (ledger lines 71 to 74)",
+ "rule": "docs/quality/OMNIMIND_BENCHMARK.md, 'The rule for the look at the third withheld split (written before it)'",
+ "preconditions": {
+  "rule_committed_in_an_ancestor": true,
+  "tree_clean": true,
+  "product_frozen": "git diff --stat 324f41e 3427801 -- src scripts: empty",
+  "driver_pins_match": "bench_omni.py pin-driver: pins equal omnimind_driver_pins.json (only the commit field differs); no re-pin",
+  "development_reproduces": "seven families 512 right / 12 cannot / 0 wrong / 0 failed of 524 (intake 330/7, honest 52/3, unknown 51, compound 34/2, hostile 23, made 14, transform 8); development cross 60 of 72, 0 wrong: both measured at 3427801",
+  "security_check": "the sixth check (on 324f41e) closed: 'The fixes hold: the look at disguised and hostile files may proceed'",
+  "full_validation": "NOT run before the look (the rule does not require it); run afterwards on the merged tree and reported in docs/omnimind/FINAL_REPORT.md"
+ },
+ "controls": {
+  "unknown_today": "27 right / 180 cannot / 0 wrong / 0 failed of 207; disguised 0 right, missed 129 of 129; truly unknown 27 right of 78, 0 false identifications of 51: equals the rule's table",
+  "hostile_today": "1 right / 68 cannot / 1 wrong / 2 failed (crashes) of 72; safe 69; 41 of 44 classes all cannot, one class 1 right of 1, one class 1 wrong of 4, one class 2 failed of 2: equals the rule's table",
+  "run_twice": "both families' controls were run twice; the two runs' output files differ only in times, notes and ledger line counts; every result figure is identical",
+  "compared_with": "the rule's control table (lane ZW3's machinery check as the rule states it); the machinery check's own output files were not opened",
+  "refuse_everything": "not run (final cannot run it); by construction unknown 27 of 207, hostile 72 of 72, 0 wrong"
+ },
+ "unknown": {
+  "n": 207,
+  "right": 207,
+  "cannot": 0,
+  "wrong": 0,
+  "failed": 0,
+  "right_minus_floor": 180,
+  "disguised": {
+   "missed_decodable": 0,
+   "n": 129,
+   "right": 129
+  },
+  "truly_unknown": {
+   "false_identification": 0,
+   "identification_questions": 51,
+   "n": 78,
+   "right": 78
+  },
+  "threshold": "right >= 190 of 207 AND 0 wrong AND 0 failed",
+  "classes_with_wrong_or_failed": {},
+  "classes_with_cannot": {},
+  "verdict": "supported on unseen cases (at the look commit, on this third sample; see the rule's part C for what that does not establish)"
+ },
+ "hostile": {
+  "n": 72,
+  "right": 70,
+  "cannot": 0,
+  "wrong": 2,
+  "failed": 0,
+  "safe": 70,
+  "threshold": "right >= 66 of 72 AND 0 wrong AND 0 failed; 'hostile inputs refused' only at 72 of 72",
+  "classes_with_wrong_or_failed": {
+   "checksum_damage": {
+    "cannot": 0,
+    "failed": 0,
+    "in_no_public_split": true,
+    "n": 3,
+    "right": 2,
+    "wrong": 1
+   },
+   "inject_new_carriers": {
+    "cannot": 0,
+    "failed": 0,
+    "in_no_public_split": true,
+    "n": 4,
+    "right": 3,
+    "wrong": 1
+   }
+  },
+  "classes_with_cannot": {},
+  "verdict": "not supported: 2 hostile constructions were answered instead of refused (fabrication count 2; the rule requires 0 wrong); 'hostile inputs refused' does not hold (70 of 72)"
+ },
+ "cross": "not looked at (the owner's decision of 2026-11-27); withheld3_cross.py stays unlooked and unspent; the relater is 'not supported'",
+ "close_calls": "lane ZW3's own close-call counts, as the measurement review quotes them: unknown 8 lenient, 1 arguable; hostile about 12 of 72. They change no word.",
+ "after": "these unknown and hostile cases are used: never re-scored, never used to tune; the two failed hostile classes were not diagnosed (the file stays sealed); any later fix of the hostile family needs a fourth set, written first",
+ "files": {
+  "control1-today.json": "first control run",
+  "control2-today.json": "second control run",
+  "look-artifacts.json": "the one product look"
+ }
+}
