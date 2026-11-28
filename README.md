@@ -8,8 +8,8 @@
 ![Version](https://img.shields.io/badge/version-0.7.0-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-6397%20passed-3A3437)
-![Browser](https://img.shields.io/badge/browser%20e2e-216%20passed-3A3437)
+![Tests](https://img.shields.io/badge/tests-9245%20passed-3A3437)
+![Browser](https://img.shields.io/badge/browser%20e2e-236%20passed-3A3437)
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
 
@@ -676,12 +676,12 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **6397 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs), 0 failed |
-| Browser end-to-end (`tests/e2e`) | **216 passed**, 1 skipped (opt-in degraded-voice test) |
+| Quality gate (`bash scripts/check.sh`) | **9245 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs), 0 failed |
+| Browser end-to-end (`tests/e2e`) | **236 passed**, 1 skipped (opt-in degraded-voice test) |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |
-| Two-account install (`scripts/two_account_check.py`) | 55 of 55 checks with two real accounts, planted-link attacks included |
+| Two-account install (`scripts/two_account_check.py`) | 56 of 56 checks with two real accounts, planted-link attacks included |
 
 CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. Verified on the reference host without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results)), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
 

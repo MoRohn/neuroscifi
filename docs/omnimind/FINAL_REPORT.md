@@ -690,4 +690,23 @@ hostile family needs a fourth set of unseen cases, written first. Each family's 
 by itself: the owner decides ("Decide after the look"). Full validation was not a precondition of the look and was not
 run before it.
 
-Validation of the merged tree: recorded below by the main session.
+**Validation of the merged tree** (the main session, 2026-11-28, on this machine, at `ab9dd92`: the look commit plus
+the look's evidence and the top-level README; the documents merged after it change nothing under `src`, `scripts` or
+`tests`). Every step exited 0:
+
+| step | result |
+|---|---|
+| `bash scripts/check.sh` (lint, every test outside the browser folder, JS checks, reproduction) | 9245 passed, 22 skipped, 0 failed (25 min 31 s); reproduction 8 of 8 verified |
+| `bash scripts/e2e.sh` (browser end-to-end and accessibility) | 236 passed, 1 skipped, 0 failed |
+| `nsf acceptance --all` | pass, 7 of 7 simulated scenarios |
+| `scripts/guard_differential.py compare` | compared 1937, identical 1688, stricter 232, loosened 17, different 0; no unmet expectation |
+| `scripts/two_account_check.py` | 56 of 56 checks |
+| `scripts/bench_wave1.py offline`, both regimes | digest `68731d72…cdf9d5` in both, equal to the recorded file |
+| `scripts/bench_cognition.py run`, development and held-out | every figure identical to the validation of 2026-11-27 (`ae6120f`) |
+| OMNIMIND development: seven families, forms, learn (learner and planner only) | 512 / 12 / 0 / 0 of 524; forms 107 good, 0 bad, 0 hard constraints violated of 133; learn identical to 2026-11-27 |
+| OMNIMIND development: cross | 60 of 72, 0 wrong (was 70 before lane FX8) |
+
+After the documents were merged (`651f02b`), lint (clean), the reproduction (8 of 8 verified) and the tests that read
+documents, with the acceptance, console-artifact and UAT tests (362 passed, 0 failed), were run again; the full
+quality gate and the browser tests were not repeated on that documents-only change. Not run here: the same steps on another machine; CI on `main` runs the quality
+gate, the simulated milestones and the browser tests after the push.
