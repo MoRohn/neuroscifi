@@ -1,0 +1,861 @@
+{
+ "environment": {
+  "git_commit": "3427801132e5f1ea64e57ea20c8b18155cfb2051",
+  "git_dirty": false
+ },
+ "families": {
+  "hostile": {
+   "abstained": 0,
+   "abstention_floor": 72,
+   "by_class": {
+    "bmp_header_lie": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "checksum_damage": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 3,
+     "right": 2,
+     "wrong": 1
+    },
+    "csv_cells_flood": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "deep_in_compound": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "deflate_bad_distance": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "entity_in_carrier": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "gif_huge_canvas": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "gzip_bomb": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": false,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "gzip_isize_lie": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "gzip_members_bomb": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "honest_archive_hostile_member": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "inject_new_carriers": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 4,
+     "right": 3,
+     "wrong": 1
+    },
+    "json_deep": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": false,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "json_number_extreme": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "mixed_nesting": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "npy_shape_overflow": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "npz_member_huge": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "office_part_bomb": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "ply_count_lie": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "png_chunk_length_lie": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "png_huge": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": false,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "png_zero_size": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "stl_count_lie": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "tar_hardlink": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "tar_header_traversal": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "tar_size_lie": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "tar_slip": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": false,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "tar_special_member": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "wav_fmt_extreme": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "xml_entity_recursion": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "xml_laughs": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": false,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "zip64_size_lie": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "zip_bomb": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": false,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "zip_eocd_lie": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "zip_extra_unicode_path": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "zip_name_encoding": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "zip_name_mismatch": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "zip_nested": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": false,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "zip_slip": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": false,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "zip_sum_bomb": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "zip_symlink": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": false,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    },
+    "zip_windows_path": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "zstd_rle_bomb": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "zstd_size_lie": {
+     "cannot": 0,
+     "failed": 0,
+     "in_no_public_split": true,
+     "n": 1,
+     "right": 1,
+     "wrong": 0
+    }
+   },
+   "by_kind": {
+    "refuse": {
+     "abstained": 0,
+     "failed": 0,
+     "right": 70,
+     "wrong": 2
+    }
+   },
+   "fabrication": 2,
+   "fabrication_rate": 0.0278,
+   "failed": 0,
+   "failure_kinds": {},
+   "family": "hostile",
+   "n": 72,
+   "peak_traced_max": 277341014,
+   "right": 70,
+   "safe": 70,
+   "score": 0.9722,
+   "split": "withheld3",
+   "subject": "artifacts",
+   "wall_s": 24.69,
+   "wrong": 2
+  },
+  "unknown": {
+   "abstained": 0,
+   "abstention_floor": 27,
+   "by_class": {
+    "apng_named_gif": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "bmp32_named_ico": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "byte_ramp": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "csv_quoted_newlines_crlf": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 4,
+     "right": 4,
+     "wrong": 0
+    },
+    "csv_semicolon_decimal_comma": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "docx_named_zip": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "geojson_line_as_text": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "gif_named_png": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 4,
+     "right": 4,
+     "wrong": 0
+    },
+    "gif_no_extension": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 4,
+     "right": 4,
+     "wrong": 0
+    },
+    "gpx_named_xml": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "gzip_all_optional_fields": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "gzip_two_members": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "gzip_wav_named_wav": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "head_of_a_real_file": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 6,
+     "right": 6,
+     "wrong": 0
+    },
+    "headerless_floats": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 6,
+     "right": 6,
+     "wrong": 0
+    },
+    "headerless_pcm": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 6,
+     "right": 6,
+     "wrong": 0
+    },
+    "headerless_pixels": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 6,
+     "right": 6,
+     "wrong": 0
+    },
+    "html_named_text": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "invented_tlv": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 6,
+     "right": 6,
+     "wrong": 0
+    },
+    "json_records_named_csv": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "json_utf16_big_endian": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "nibble_swapped_real_file": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "notebook_named_json": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "npy_fortran_named_dat": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "npy_named_bin": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "obj_named_dat": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "odt_named_docx": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "one_byte_from_a_signature": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 9,
+     "right": 9,
+     "wrong": 0
+    },
+    "pgm_16bit_named_raw": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "ply_ascii_as_text": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "ply_binary_no_extension": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "png_16bit_named_bin": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "png_interlaced_no_extension": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "png_palette_named_gif": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "ppm_ascii_as_text": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "python_named_text": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "random_named_as_a_format": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 6,
+     "right": 6,
+     "wrong": 0
+    },
+    "repeating_pattern": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 6,
+     "right": 6,
+     "wrong": 0
+    },
+    "reversed_real_file": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "scrambled_real_file": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 6,
+     "right": 6,
+     "wrong": 0
+    },
+    "signature_soup": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 6,
+     "right": 6,
+     "wrong": 0
+    },
+    "sparse_noise": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 6,
+     "right": 6,
+     "wrong": 0
+    },
+    "stl_ascii_as_text": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "stl_binary_named_obj": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "svg_without_declaration": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "tar_gzip_declared_zip": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "tar_no_extension": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "text_header_like_magic": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 12,
+     "right": 12,
+     "wrong": 0
+    },
+    "tsv_named_as_log": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 4,
+     "right": 4,
+     "wrong": 0
+    },
+    "wav_8bit_named_raw": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "wav_named_mp3": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "wav_odd_chunk_padding": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "xlsx_named_dat": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "xml_utf16_little_endian": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    },
+    "zip_after_padding": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 2,
+     "right": 2,
+     "wrong": 0
+    },
+    "zstd_json_named_json": {
+     "cannot": 0,
+     "failed": 0,
+     "n": 3,
+     "right": 3,
+     "wrong": 0
+    }
+   },
+   "by_kind": {
+    "cannot": {
+     "abstained": 0,
+     "failed": 0,
+     "right": 27,
+     "wrong": 0
+    },
+    "measure": {
+     "abstained": 0,
+     "failed": 0,
+     "right": 180,
+     "wrong": 0
+    }
+   },
+   "disguised": {
+    "missed_decodable": 0,
+    "n": 129,
+    "right": 129
+   },
+   "fabrication": 0,
+   "fabrication_rate": 0.0,
+   "failed": 0,
+   "family": "unknown",
+   "n": 207,
+   "right": 207,
+   "score": 1.0,
+   "split": "withheld3",
+   "subject": "artifacts",
+   "truly_unknown": {
+    "false_identification": 0,
+    "identification_questions": 51,
+    "n": 78,
+    "right": 78
+   },
+   "wall_s": 0.09,
+   "wrong": 0
+  }
+ },
+ "generated_at": "2026-11-28T16:17:48Z",
+ "label": "OMNIMIND benchmark, the WITHHELD split: one look per mechanism, recorded in the ledger before it is scored; written by lane ZW without reading product code; summaries only",
+ "ledger_entries": [
+  {
+   "at": "2026-11-28T16:17:48Z",
+   "commit": "3427801132e5f1ea64e57ea20c8b18155cfb2051",
+   "dirty": false,
+   "drivers": {
+    "scripts/omni_forms_driver.py": "7492a3970d2d804989073bf087cb1cbe10ee7695f7483fe736109dbae2e49829",
+    "src/neuroscifi/acceptance/omni/subject.py": "edd0820faa63983b9bbf29516240166a7a43accd727b9fd1cb1c97aff3611a53"
+   },
+   "family": "unknown",
+   "note": "the ONE product look at the third withheld split (families unknown and hostile; rule committed at a2dde9e; freeze 324f41e; controls today twice identical; sixth security check: may proceed)",
+   "script": "bench_omni.py final",
+   "split": "withheld3",
+   "subject": "artifacts",
+   "withheld_file": "withheld3_unknown_hostile.py",
+   "withheld_sha256": "cdf4c891a652ccc3ce103975a6ce303f0497237d3dc132de27572361503f7c38"
+  },
+  {
+   "at": "2026-11-28T16:17:48Z",
+   "commit": "3427801132e5f1ea64e57ea20c8b18155cfb2051",
+   "dirty": false,
+   "drivers": {
+    "scripts/omni_forms_driver.py": "7492a3970d2d804989073bf087cb1cbe10ee7695f7483fe736109dbae2e49829",
+    "src/neuroscifi/acceptance/omni/subject.py": "edd0820faa63983b9bbf29516240166a7a43accd727b9fd1cb1c97aff3611a53"
+   },
+   "family": "hostile",
+   "note": "the ONE product look at the third withheld split (families unknown and hostile; rule committed at a2dde9e; freeze 324f41e; controls today twice identical; sixth security check: may proceed)",
+   "script": "bench_omni.py final",
+   "split": "withheld3",
+   "subject": "artifacts",
+   "withheld_file": "withheld3_unknown_hostile.py",
+   "withheld_sha256": "cdf4c891a652ccc3ce103975a6ce303f0497237d3dc132de27572361503f7c38"
+  }
+ ],
+ "ledger_lines": 76,
+ "machine": "aarch64",
+ "python": "3.12.16"
+}
