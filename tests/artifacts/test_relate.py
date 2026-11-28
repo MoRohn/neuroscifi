@@ -137,8 +137,17 @@ def test_code_and_trace_pairs():
 
 # ---- comparing: kinds of pairing the public splits do not have --------------------------------------------------
 
+# Lane FX8 (the fifth security review's M2): between an archive, a drawing or a sound and a document, tree or table, a
+# count answers only a question that asks nothing but the count; these two ask more ("as the letter says", "one tone
+# per note") and are now the withdrawn "cannot" in both twins (the rule was not changed to keep them).
+DECLINED_FX8 = {"doc_count_zip", "midi_wav_count"}
+
+
 @pytest.mark.parametrize("kind, question, matching, other", RP.pairs(), ids=[p[0] for p in RP.pairs()])
 def test_own_pairs_matching_and_non_matching(kind, question, matching, other):
+    if kind in DECLINED_FX8:
+        assert run(matching, question).reason == run(other, question).reason == R.WITHDRAWN
+        return
     assert run(matching, question).answer is True
     rel = run(other, question)
     assert rel.answer is False
