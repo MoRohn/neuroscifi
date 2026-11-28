@@ -388,3 +388,59 @@ supported" on the first withheld split; counts and rules only. Nobody else opens
   `wrong` (answered and not correct) in every block. `run --split withheld2` is refused.
 - The pass rule for its look is to be committed before any product look. The ledger's first withheld2 cross lines are
   lane ZW2's machinery check with the references (`today`, `always_consistent`, `always_inconsistent`).
+
+## The third withheld split: cross (lane ZW3)
+
+Written by lane ZW3 (2026-11-27) after the owner opened the first two withheld splits of `cross` as development cases,
+without opening them, product code or the fix lane's work; counts and rules only. Nobody else opens
+`acceptance/omni/withheld3_cross.py`.
+
+- 56 pairs (112 cases), seeds from `omni.WITHHELD3_SEEDS`: 24 pairs of the six public kinds (new values, file names and
+  questions) and 32 pairs of eight kinds no public split has and no earlier look named. For each kind the module states
+  whether a relater that only measures structure and samples can decide it: five of the new kinds can; three (12 pairs,
+  24 cases) cannot, because one side's meaning is not measurable from bytes. On those the expected answer on BOTH twins
+  is "cannot" and any answer is wrong. Decidable: 44 pairs, 88 cases (44 matching, 44 non-matching).
+- The twins of every pair differ in exactly one file and one value (in the undecidable kinds, one short value); truths
+  are re-derived from the bytes in `test_omni_withheld3.py` (the public kinds with `test_omni_cross_bench.py`'s readers,
+  the new kinds with readers of its own); a reader built from those parsers scores 112 of 112.
+- **The look**: `scripts/bench_omni_forms.py final --split withheld3 --family cross --subject S --note TEXT --out FILE`,
+  scored by `final.score_cross3` with `score_cross2`'s blocks and rule. `run --split withheld3` is refused. `final`
+  refuses `--split withheld` and `--split withheld2` for `cross` ("spent and opened on 2026-11-27 by the owner's
+  decision") and records the refusal in the ledger.
+- The pass rule for its look is to be committed before any product look. The ledger's first withheld3 cross lines are
+  lane ZW3's machinery check with the references (`today`, `always_consistent`, `always_inconsistent`), each run twice.
+
+## Cross after Wave O-3: the relater withdrawn, the third split's cross cases not looked at
+
+Written by documentation lane 3 on 2026-11-27. **No pass rule is committed for the third split's cross cases, and
+none is looked at**: by the owner's decision of 2026-11-27 (verbatim label "Withdraw them") the relater's three new
+comparisons (an archive's members against a listing, a drawing's links against a text, a sound's tone start times
+against a cue sheet) were removed and every relater verdict made display-only, and the relater is reported **not
+supported** (ADR-081, third addition). The three comparisons were built three times and each version was broken by a
+fresh security reviewer with new pairs of known truth: 24 of 27, 30 of 56 and 31 of 63 answered wrongly. The third
+look's rule ([OMNIMIND_BENCHMARK.md](OMNIMIND_BENCHMARK.md), "The rule for the look at the third withheld split")
+covers `unknown` and `hostile` only; no cross control is run, and `withheld3_cross.py` stays **unlooked and unspent**
+(ledger lines 61 to 66 are lane ZW3's reference-only machinery check, not a product look).
+
+What the relater does now: only the older comparisons answer, each answer shown with the fixed line "not recorded:
+the relater's answers are shown only, never stored as links, until a relater passes an examination (ADR-081)"; a
+question only a withdrawn comparison could decide is "cannot: this comparison was withdrawn: it could not be made
+reliable". (Correction, 2026-11-27, documentation lane 3: at `4f66291` an older count comparison still answered such
+questions, 9 of the fourth security check's 11 wrongly, shown only; since lane FX7, `b67377c`, a count decides there
+only when the question asks a count.) No path stores `consistent_with` or `contradicts`.
+
+Figures since then, all **development evidence** (`docs/quality/evidence/omnimind_fx5.json`; the fixes saw the opened
+cases): development cross **70 of 72** (70 answered, all right; was 72 of 72: two report totals stated as "Net total"
+are now declined); the opened second split 70 right / 28 cannot / 0 wrong of 98 (decidable 52 of 80; undecidable
+"cannot" 18 of 18; archive_checksums, audio_cues and diagram_text all "cannot"); the opened first split 44 / 34 / 0 of
+78 (archive_manifest and route_stops "cannot"). The relater's held-out figures above (66 / 6 / 0) were taken before
+these changes and are not re-run.
+
+*Since lane FX8 (`324f41e`, 2026-11-28; `docs/quality/evidence/omnimind_fx8.json`), the current figures:* development
+cross **60 of 72** (was 70; 0 wrong): between an archive, a drawing or a sound and a document, a tree or a table, a
+count now answers only a question that asks nothing but the count, so five cases in both twins, each a sound against
+a CSV table asked "one tone per row" in words beyond the count, are "cannot". The opened second split 64 / 34 / 0 of
+98 (decidable 46 of 80), the opened first split 38 / 40 / 0 of 78; the twelve lost there are all tones against rows.
+The rule was not changed to keep them; the main session accepted the cost and reports it to the owner. It followed
+the fifth security check, which found 42 of 228 questioned count answers wrong under lane FX7's rule (shown only,
+none new); lane FX8's rule answers those 228 with 0 wrong.

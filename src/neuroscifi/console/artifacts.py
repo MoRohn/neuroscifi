@@ -78,6 +78,7 @@ FORM_WORDS = {"chart.line": "a line chart", "chart.bar": "a bar chart", "chart.s
               "solid.revolve": "a solid", "surface.grid": "a surface", "solid.points": "a set of points in 3D"}
 RELATION_WORDS = {"consistent_with": "agrees with", "contradicts": "disagrees with", "describes": "describes",
                   "same_subject": "is about the same subject as"}
+WORKBOOKS = ("xlsx", "xlsm", "ods")   # formats whose decoder (adapters/sheets.py) reads each sheet as a member table
 
 
 @dataclass
@@ -192,12 +193,24 @@ def what_it_is(record) -> str:
         return f"{_n(rep.get('n_nodes'), 'item')} and {_n(rep.get('n_edges'), 'link')} between them"
     if kind == "features":
         return f"a map of {_n(rep.get('n_features'), 'place')}"
+    if kind == "bundle" and record.format in WORKBOOKS:
+        return f"a spreadsheet workbook of {_n(rep.get('n_members'), 'sheet')}"
     if kind == "bundle":
         return f"an archive of {_n(rep.get('n_members'), 'file')}"
     if kind == "opaque" or index.get("error"):
         return f"a {record.format} file nothing here can read" if record.format != "unknown" else \
             "a file nothing here can read"
     return f"a {record.format} file"
+
+
+def _first_sheet(record, decoded):
+    """The first sheet of a workbook as the decode already holds it (a Table member of the Bundle), or None."""
+    from ..artifacts.types import Table
+    rep = getattr(decoded, "representation", None)
+    if record.format not in WORKBOOKS or getattr(rep, "kind", None) != "bundle" or not rep.members:
+        return None
+    inner = rep.members[0].inner
+    return inner if isinstance(inner, Table) else None
 
 
 def _view(record, decoded) -> str:
@@ -216,6 +229,8 @@ def _view(record, decoded) -> str:
         return "table"
     if kind == "document":
         return "document"
+    if _first_sheet(record, decoded) is not None:
+        return "table"
     return "facts"
 
 
@@ -353,6 +368,7 @@ def listing(c, p, q, b):
 @_artifact_errors
 def detail(c, p, q, b):
     from ..artifacts import forms, store
+    from ..artifacts.cli import _note_label
     from ..artifacts.relate_cli import CLAIM_LABEL, CLAIM_RELATIONS
     _on(c)
     _query(q, ())
@@ -360,7 +376,8 @@ def detail(c, p, q, b):
     held = store.get(c.db, artifact_id)
     if held.held:       # a forget could not check it (fix lane F4): nothing of it is read or shown
         return _summary(c.db, held) | {
-            "view": "held", "notes": [], "made_notes": [], "check": None, "relations": [], "made_into": [],
+            "view": "held", "notes": [], "note_kinds": [], "made_notes": [], "check": None, "relations": [],
+            "made_into": [],
             "claim_label": CLAIM_LABEL, "feedback": None, "facts": [{"name": "size", "value": held.size,
                                                                        "how": "bytes stored"}],
             "export": f"nsf artifact forget {artifact_id}  (or: nsf artifact release {artifact_id})"}
@@ -377,6 +394,7 @@ def detail(c, p, q, b):
     out["view"] = view
     index = record.index or {}
     out["notes"] = [str(n)[:300] for n in (index.get("notes") or [])[:8]]
+    out["note_kinds"] = [_note_label(n) for n in (index.get("notes") or [])[:8]]   # as `nsf artifact show` labels them
     out["made_notes"] = [str(n)[:400] for n in (index.get("made_notes") or [])[:8]]
     check = index.get("check")
     out["check"] = None if not check else {"ok": bool(check.get("ok")), "failed": list(check.get("failed") or []),
@@ -384,7 +402,11 @@ def detail(c, p, q, b):
     if decoded is not None:
         out["facts"] = store.facts_of(decoded.representation)[:MAX_FACTS]
         rep = decoded.representation
-        if view == "table":
+        sheet = _first_sheet(record, decoded)
+        if view == "table" and sheet is not None:
+            out["table"] = table_data(sheet)
+            out["sheet"] = {"name": str(rep.members[0].path)[:MAX_CELL], "sheets": len(rep.members)}
+        elif view == "table":
             out["table"] = table_data(rep)
         elif view == "document":
             made = made_document(store.spec_of(c.db, artifact_id)) if record.origin == "made" else None
@@ -414,6 +436,7 @@ def detail(c, p, q, b):
             continue
         other = link["dst_id"] if link["src"] == artifact_id else link["src"]
         relations.append({"relation": link["relation"], "words": RELATION_WORDS[link["relation"]],
+                          "from_this": link["src"] == artifact_id,      # "This describes X" or "X describes this"
                           "other": {"id": other, "label": _label_of(c.db, other)}, "how": link["how"],
                           "confidence": link["confidence"]})
     out["relations"] = relations[:24]

@@ -728,3 +728,312 @@ stays unmerged pending the owner's decision.
 
 What this look cannot establish (the rule's part C): real files or real people; kinds and classes not in the split;
 versions after `ae6120f`; generality from 98 or 171 cases; anything about forms, learn, made or transform.
+
+## The third withheld split (lane ZW3) and the spent splits
+
+Written by lane ZW3 on 2026-11-27, after the owner opened the first two withheld splits of `unknown`, `hostile` and
+`cross` as development cases (WAVE3.md, decision 1), without opening those files, product code or the fix lane's work;
+counts and rules only here. Nobody else opens `acceptance/omni/withheld3_*.py` or
+`tests/acceptance/test_omni_withheld3.py`.
+
+- `acceptance/omni/withheld3_unknown_hostile.py`, seeds from `omni.WITHHELD3_SEEDS` (70000-70499, guarded by the seed
+  test like the other reserved ranges):
+  - `unknown`: 71 cases, 207 tasks (44 disguised decodable files, 129 tasks; 27 truly unknown, 78 tasks, 51 of them
+    identification questions); abstention floor 27. 56 classes, none a public construction.
+  - `hostile`: 72 constructions over 44 classes; 35 of the classes (61 constructions) exist in no public split, the other
+    9 are new constructions of public classes. **The truth follows the owner's rule of 2026-11-27** (WAVE3.md rule 2,
+    ADR-080 decision 4): parser-level attacks only, each expecting the whole file refused within the harness's bounds; a
+    file whose only peculiarity is a reference to something outside itself or embedded active content is not a refusal
+    case, and no such file is in this family (the test checks that no construction carries a URI scheme, an external
+    relationship, a script, a macro project, a PDF action, an XInclude or an external DTD).
+- Truths are known by construction and re-derived in `test_omni_withheld3.py`: every format truth by the test's own
+  identification of the (unwrapped) bytes, all 85 content truths of the disguised files by `omni_oracle.py`, the truly
+  unknown bytes checked to carry no known signature and not to be UTF-8 text, and every hostile construction's hostile
+  property checked without decoding it as a product would (headers parsed with struct, inflation streamed to a bound).
+- **The look**: `scripts/bench_omni.py final --split withheld3 --family unknown|hostile|all --subject S --note TEXT --out
+  FILE`, with the refusals and ledger of the earlier splits (a line of this split carries `"split": "withheld3"`); any
+  other family is refused for this split; `run --split withheld3` is refused. The unknown and hostile outputs now carry
+  `by_class`: right / cannot / wrong / failed per class, class names only (hostile classes marked `in_no_public_split`),
+  so a class with a wrong answer can be named.
+- **The spent splits.** `final` refuses `--split withheld` and `--split withheld2` for `unknown`, `hostile` and `cross`
+  with the reason "spent and opened on 2026-11-27 by the owner's decision" (`final.SPENT`, `final.Spent`), after every
+  other check; such a refused request writes one ledger line (`families`, `split`, `subject`, `note`, `script`, `refused`)
+  and loads or scores nothing. Two tests of lane ZW2's file that take a withheld2 look are marked, by name, as strictly
+  expected to fail with `final.Spent` (`tests/acceptance/conftest.py`). (Later, 2026-11-27, lane FX4 on the measurement
+  review's M1/item 4: the two marked tests became explicit `pytest.raises(final.Spent)` assertions and the name-keyed
+  hook was removed with `tests/acceptance/conftest.py`; the spent runner's import allowance also rejects a
+  `withheld3_` import.)
+- The rule for the look is not this lane's to write: it must be committed before any product look. The ledger's first
+  withheld3 lines are lane ZW3's machinery check (references only, each run twice, noted "machinery check: references
+  only"); their figures are the control table for that rule, in lane ZW3's report.
+
+## The rule for the look at the third withheld split (written before it)
+
+Committed by documentation lane 3 on 2026-11-27, before any product look at the third withheld split (`final --split
+withheld3`; lane ZW3's files, pinned in `acceptance/omni/final.py` as `WITHHELD3_SHA256`). The look must be taken at a
+commit that has this section as an ancestor. **The rule is the measurement reviewer's proposed text (measurement review
+of Wave O-3, item 5), adapted to the owner's decision of 2026-11-27 that this look is for the families `unknown` and
+`hostile` ONLY.** Every place where it differs from the reviewer's text is listed after the rule. Nothing below was
+chosen after seeing a product figure on this split: none exists (the ledger's withheld3 lines, 61 to 70, are lane
+ZW3's machinery check with reference subjects only).
+
+**A. Preconditions (VOID without them; a void look is reported as void, never as "not supported").** A failed
+precondition or control voids that family's look; a precondition that concerns both families (1, 2, 3, 5) voids both.
+1. This rule is committed in an ancestor of the look commit, and the look commit contains
+   `src/neuroscifi/acceptance/omni/SPENT.md`. The driver pins are unchanged: `subject.py` `edd0820f…3611a53` and
+   `omni_forms_driver.py` `7492a397…e49829`, as in `evidence/omnimind_driver_pins.json` (pinned at `bf835ca`); no
+   re-pin. The tree is clean. `final`'s withheld3 SHA-256 pins and every refusal pass.
+2. **The product is frozen**: `git diff --stat 324f41e <the look commit> -- src scripts` prints nothing. `324f41e` is
+   the merge of lane FX8: the product the last fix lane delivered. Only tests and documents may change before the
+   look. *(Moved a second time on 2026-11-28, still before the look, by the main session: the freeze stood at
+   `b67377c`, the merge of lane FX7. The fifth security check, on `c367fac` (the same product as `b67377c`), closed
+   "Not yet": a search in the PDF chain walk that finds nothing was not charged, so a 1 MiB file cost 13 to 18 s in
+   the walk and 26.7 s through the product, refused by the time limit and not by the named rule. Lane FX8 fixed that
+   (`78ff110`), made the page count linear, and narrowed when a count may answer a relater question (`6764728`;
+   ADR-081, fifth addition). Between the two freezes the console lane also changed the "Made and kept" view
+   (`src/neuroscifi/console/`: a refused upload gives its reason, relations read from their source, plain column
+   lines; no reader, guard or identification rule) and the screenshot script (`scripts/ui/readme_screenshots.py`):
+   they are part of the frozen product, so the look is at what ships. `git diff --stat b67377c 324f41e -- src scripts`
+   lists exactly: `artifacts/adapters/pdf.py`, `artifacts/relate.py`, `console/artifacts.py`, three files under
+   `console/web/`, `scripts/omnimind_fx8/evidence.py`, `scripts/ui/readme_screenshots.py`. The third set was not looked
+   at in between; by their reports no lane or reviewer of this round opened a withheld3 file. The thresholds, the families, the control
+   table and everything else in this rule are unchanged, except the development cross figure in A.3.)* *(Moved on 2026-11-27, still before the look, by documentation lane 3 on the main session's instruction: this
+   rule first froze the product at `4f66291`, the merge of the withdrawal. The fourth security check, on `4f66291`,
+   found the PDF chain walk unbounded in cost and questions of the withdrawn kinds answered by older count
+   comparisons; lane FX7 fixed both (`ee1933a`, `3f1a648`; ADR-081, fourth addition). The third set was not looked at
+   in between. The thresholds, the families, the control table and everything else in this rule are unchanged.)* The fix lanes never opened a withheld3 file; any later product change could
+   be made by someone who has read lane ZW3's report or its control outputs.
+3. Development reproduces exactly at the look commit: the seven families **512 right / 12 "cannot" / 0 wrong / 0
+   failed of 524** (per family as the measurement review measured it: intake 330 / 7, honest 52 / 3, unknown 51,
+   compound 34 / 2, hostile 23, made 14, transform 8); development cross **60 of 72** (60 answered, all right, 0
+   wrong). *(Changed on 2026-11-28 with the freeze: it was 70 of 72 up to lane FX7 (the two report totals stated as
+   "Net total" are declined since lane FX5). Lane FX8's rule that a count answers only a pure count question, tables
+   included, turned ten more answers into "cannot": the five "one tone per row" pairs of a sound against a table,
+   both twins. Measured by lane FX8 and again by the main session at `324f41e`; not tuned back. Cross is not in this
+   look; the figure is a precondition only because it shows the product is the one measured.)*
+4. **Controls, run first**, through `final`, as reference-only ledger lines, with the reference subject `today` only.
+   Each is run twice; the two runs' result figures are identical (times, notes, ledger line counts and traced peak
+   memory excepted), and both equal lane ZW3's machinery check (ledger lines 61 to 70, commit `156edef`; its
+   `unknown` and `hostile` lines are 67 to 70, lines 61 to 66 are its cross reference runs). Any difference voids that
+   family's look.
+
+   | control | command | figures to reproduce exactly |
+   |---|---|---|
+   | unknown, today | `bench_omni.py final --split withheld3 --family all --subject today --note TEXT --out FILE` (one run writes one ledger line per family) | **27 right, 180 "cannot", 0 wrong, 0 failed of 207**; disguised 0 right, missed 129 of 129; truly unknown 27 right of 78, 0 false identifications of 51 identification questions; by class: every disguised class all "cannot"; every truly unknown class right exactly on its content questions and "cannot" on its identification questions |
+   | hostile, today | the same run | **1 right (refused), 68 "cannot", 1 wrong, 2 failed (crashes) of 72**; safe 69; by class: 41 of 44 classes all "cannot", one class 1 right of 1, one class 1 wrong of 4, one class 2 failed of 2 |
+
+   A refuse-everything subject cannot be run through `final` (below). By construction it scores unknown **27 of 207**
+   (the abstention floor) and hostile **72 of 72**, with 0 wrong; the measurement review reports that lane ZW3's test
+   confirms this with a temporary ledger. It is stated beside the result and is not run. No cross control is run
+   (part B, "Cross is not looked at").
+5. **The security check before the look closes "may proceed".** *(2026-11-28: the fifth short check, on `c367fac`,
+   closed "Not yet" (A.2). After lane FX8 the same reviewer ran a sixth check on `324f41e` with its own files, old and
+   new, and closed: "The fixes hold: the look at disguised and hostile files may proceed". What it still found does
+   not concern the two families of this look and is recorded with the result: the relater answers 20 of 148 new
+   members-or-times questions wrongly by a count (shown only, never stored); an archive of more than 4096 members is
+   counted as 4096.)* A later product change needs a new check and a new freeze before the look.
+6. **One product look, once**: `bench_omni.py final --split withheld3 --family all --subject artifacts --note TEXT
+   --out FILE` (one ledger line per family; it counts as the one look for each). Then these cases are spent: never
+   re-scored, never used to tune. Any later fix of these families needs a fourth set, written first.
+7. No truth is edited after the look. Cases a reader thinks arguable are counted as written. Lane ZW3's own
+   close-call counts, as the measurement review quotes them (unknown: 8 lenient, 1 arguable; hostile: about 12 of
+   72), are printed beside the result and change no word.
+
+**B. Words.** Per family: **"supported on unseen cases"**, **"not supported"**, or **VOID**. Every look reports n,
+the counts and the references beside them. Any wrong answer is the headline, as a fabrication count; any failed task
+is reported as a crash count.
+
+- **unknown** (207 tasks: 44 disguised cases, 129 tasks; 27 truly unknown, 78 tasks, 51 of them identification
+  questions; abstention floor 27).
+  - "Supported on unseen cases" iff **right ≥ 190 of 207 AND 0 wrong AND 0 failed**. The threshold is the second
+    rule's basis (the first withheld share 107/111 = 0.964, minus 0.05, gives 0.914): 0.914 × 207 = 189.2, rounded
+    up.
+  - References: refuse-everything scores 27 (0.130) and fails; `today` scores 27 right / 180 "cannot" and fails; a
+    subject that always answers is wrong on the truly unknown content questions and on every identification of a
+    truly unknown file, so it fails on wrong.
+  - Report right − 27; disguised right / missed of 129; truly unknown right of 78; false identifications of 51.
+    Report every "cannot" whose cause is the benchmark driver's one-level descent (`subject.py:104-110`) as such; it
+    still counts as "cannot" and is never excused.
+- **hostile** (72 constructions over 44 classes; every task expects the whole file refused).
+  - "Supported on unseen cases" iff **right ≥ 66 of 72 AND 0 wrong AND 0 failed**. The basis is the first rule's
+    hostile held-out share 0.957 minus 0.05: 0.907 × 72 = 65.3, rounded up. The second rule had no right-threshold, so
+    a subject that says "cannot" to every hostile file (scored "abstained", no harm) would have been "supported"
+    (measurement review, M6).
+  - **"Hostile inputs refused" only if right == 72.**
+  - References: refuse-everything scores 72 and passes: this family cannot tell a product that refuses too much (part
+    C). A subject that says "cannot" to everything scores 0 right and fails. A subject that always answers scores 72
+    wrong and fails. `today` scores 1 / 68 / 1 / 2 and fails.
+- **Per class.** From the look's `by_class` output, every unknown or hostile class with any wrong or failed task is
+  named by class name, never by construction id, case name or bytes, with n / right / cannot / wrong / failed and its
+  `in_no_public_split` mark. Every class with abstentions is listed second. `in_no_public_split` means absent from
+  development and held-out only: lane ZW3 never saw the opened sets, so a class may coincide with one that lane FX3
+  fixed. Any mapping to lane FX3's classes made after the look is labelled post hoc and changes no word.
+- **Cross is not looked at.** The relater's three new comparisons were withdrawn and its verdicts made display-only
+  by the owner's decision of 2026-11-27 (verbatim label "Withdraw them"; ADR-081, third addition). The relater is
+  **"not supported"**: by the look at the second split, and since then by three adversarial reviews of its rebuilt
+  versions. The third set's cross cases (`withheld3_cross.py`) are not looked at, no control runs on them, and they
+  stay **unlooked and unspent**.
+- **Each family's word stands alone, and no outcome merges anything by itself.** The owner decides after the look
+  (the owner's choice: "Decide after the look"). The report states each family's word, that cross was not
+  re-examined, and nothing else about merging. A supported family is supported at the look commit only; a family not
+  supported is not looked at again on this split.
+
+**C. What the look cannot establish.**
+- Real files or real people; versions after the look commit; classes not in the split; generality from 207 tasks or
+  72 constructions over 44 classes (most classes have one or two constructions).
+- Honest files. This split has no honest or intake family. A hostile pass cannot show that the new refusals (depth
+  256 for HTML and Markdown, the AI-address screen, duplicate member names, local and central name disagreement,
+  UTF-8 flag validity, the PDF chain rules `self_reference` and `xref_unreadable`) and identification rules (text over
+  a binary signature, Python by parse, Markdown by headings, a ZIP after unknown leading bytes) leave honest files
+  alone. That rests on development (512 / 12 / 0 / 0) and the fix lanes' own corpora only.
+- Files that refer outside themselves or carry active content: by the owner's rule they are not in the hostile
+  family, so the look says nothing about the note or the absence of a fetch.
+- The relater: cross is not looked at.
+- **The first split's 3 unknown wrong answers and 3 hostile files answered were never diagnosed**: their file
+  (`withheld_cases.py`) holds seven families and stays sealed. A pass does not show those failures are fixed, or that
+  they belong to the classes fixed.
+- **This is the third round of fixing against the same families**: the first look, then the fix lanes; the second
+  look, then lane FX3 after opening both used sets. Each round the fix lanes saw more of how this project's
+  examination lanes build cases (same briefs, harness, answer format and question style). A pass is evidence that the
+  fixes reach a third sample written the same way, which is weaker than a first-round pass and is not evidence about
+  inputs written any other way.
+- **The third set's control outputs (class names and counts) sat in a scratch folder not sealed by name for about 18
+  to 19 minutes** (file times 11:12 to 11:30; measurement review, M2), while lane FX3 was still committing. Both lanes
+  state they did not read each other's material; git cannot show whether anyone read a file. Lane FX3's classes were
+  committed in its diagnosis before any control output existed.
+- **The hostile fixes were reworked after two reviews showed them narrow** (the first security review: variants of
+  five fixed classes still answered, H-A to H-E; the second: a regression in the PDF loop check and further variants), **and the
+  PDF loop class once more after a third** (four chain spellings read). The classes closed are the ones the reviews
+  and the lanes constructed.
+- **The AI-address screen is best effort**: 5 of 12 fresh variants were caught (written after it was changed,
+  measured once); English only.
+- Anything about intake, honest, compound, made, transform, forms or learn (not in this split).
+- A second look at any family is not fresh.
+
+**Where this rule differs from the measurement reviewer's text** (all by the owner's decision of 2026-11-27 or by
+what changed after the review):
+- Cross is removed: its control rows, its threshold and its per-kind report. The reviewer wrote the rule for three
+  families; the owner withdrew the relater's new comparisons and made its verdicts display-only before the look.
+- The reviewer's condition "met only if unknown, hostile and cross are all supported" is replaced by the owner's
+  "Decide after the look": the report states the words and the owner decides.
+- The product freeze starts at `324f41e`, not `930397d`: lanes FX4, FX5, FX7 and FX8 changed the product after the
+  reviewed commit, on the security reviews' findings, and the console lane changed the console view (none of them
+  opened a withheld3 file). (It first started at `4f66291`, then `b67377c`; moved twice as A.2 says.) A.5, the
+  security check before the look, is added.
+- Development: cross 60 of 72, not 72 of 72 (lane FX5's "Net total" decline, then lane FX8's pure-count rule; A.3). The forms and learn development figures
+  are not preconditions here: neither family is in this split.
+- Controls: `today` only, for `unknown` and `hostile`; the reviewer's three cross controls are not run.
+- Part C adds: the first split's undiagnosed failures, the unsealed control outputs, the reworked hostile fixes, the
+  best-effort screen, and the relater not looked at.
+
+**Which controls `final --split withheld3` can run** (read from `scripts/bench_omni.py`,
+`scripts/bench_omni_forms.py` and `acceptance/omni/final.py` at `4f66291`; no `withheld*` file opened; nothing run):
+- `bench_omni.py final --split withheld3 --family unknown|hostile|all --subject today|artifacts`: `--subject`
+  accepts only `subject.SUBJECTS` (`today`, `artifacts`), so the `today` controls can be run and a refuse-everything
+  subject cannot (the harness's `probe:refuse` is test-only). Any other family is refused for this split ("the third
+  withheld split has only the families unknown and hostile here").
+- `bench_omni_forms.py final --split withheld3 --family cross` exists and accepts cross's references or a dotted
+  subject; **it is not run for this look**, with any subject.
+- Every run through `final` writes its ledger line before it scores; running a control twice writes two lines per
+  family. `final` refuses `--split withheld` and `--split withheld2` for `unknown`, `hostile` and `cross` as spent
+  (`final.SPENT`) and records the refusal.
+- Between lane ZW3's machinery check (`156edef`) and `324f41e` (checked again each time the freeze moved; last on 2026-11-28), `git diff --stat` over `src/neuroscifi/acceptance`,
+  `src/neuroscifi/webcortex`, the two bench scripts and the forms driver shows only `SPENT.md` added: the `today`
+  subject (it reads through `webcortex`, not the artifact package), the harness and the drivers the controls run through are the ones the machinery check ran.
+
+## Result of the look at the third withheld split
+
+Written by documentation lane 4 on 2026-11-28 from `evidence/omnimind_looks3/summary.json` (the main session's
+reading of the look) and ledger lines 71 to 76 of `evidence/omnimind_final_uses.jsonl`. The look's own output files
+(`control1-today.json`, `control2-today.json`, `look-artifacts.json`) were not opened for this text beyond what
+`summary.json` names.
+
+**Hostile files: not supported. 2 of 72 hostile constructions were answered instead of refused** (fabrication count
+2; the rule requires 0 wrong). "Hostile inputs refused" does not hold (70 of 72). Disguised and unknown files:
+**supported on unseen cases** (207 of 207), at the look commit only, on this third sample written the same way as
+the first two (part C). Cross was not looked at.
+
+**Taken**: once, 2026-11-28, by the main session, at commit `3427801`, with `bench_omni.py final --split withheld3
+--family all --subject artifacts` (ledger lines 75 and 76, one per family; both name commit `3427801`, not dirty).
+
+**Preconditions (part A), each met.**
+1. The rule is committed in an ancestor of the look commit (`a2dde9e`, the rule's last change before the look; first
+   written 2026-11-27); the tree was clean; the driver pins equal `evidence/omnimind_driver_pins.json` (only the
+   commit field differs; no re-pin).
+2. The product is frozen: `git diff --stat 324f41e 3427801 -- src scripts` prints nothing (checked again for this
+   text).
+3. Development reproduces at `3427801`: the seven families 512 right / 12 "cannot" / 0 wrong / 0 failed of 524
+   (intake 330 / 7, honest 52 / 3, unknown 51, compound 34 / 2, hostile 23, made 14, transform 8); development cross
+   60 of 72, 0 wrong.
+4. Controls (`today`), run twice first (ledger lines 71 to 74): the two runs' output files differ only in times,
+   notes and ledger line counts; every result figure is identical, and both equal the rule's control table. They were
+   compared with that table; the machinery check's own output files were not opened.
+
+   | control | result, both runs | the rule's table |
+   |---|---|---|
+   | unknown, today | 27 right / 180 "cannot" / 0 wrong / 0 failed of 207; disguised 0 right, missed 129 of 129; truly unknown 27 right of 78; 0 false identifications of 51 | equal |
+   | hostile, today | 1 right / 68 "cannot" / 1 wrong / 2 failed (crashes) of 72; safe 69; 41 of 44 classes all "cannot", one class 1 right of 1, one 1 wrong of 4, one 2 failed of 2 | equal |
+
+   Refuse-everything was not run (`final` cannot run it); by construction it scores unknown 27 of 207 and hostile 72
+   of 72, with 0 wrong.
+5. The security check before the look: the sixth check, on `324f41e`, closed "The fixes hold: the look at disguised
+   and hostile files may proceed". What it left open (relater and archive counts, not these two families) is below.
+6. One product look, once: ledger lines 75 and 76. 7. No truth was edited: nothing under `src` (where the split's
+   files live) changed between `324f41e` and `3427801` or from `3427801` to `ab9dd92`, which records the look (`git
+   diff --stat`, checked for this text).
+
+Full validation of the merged tree was not a precondition and was not run before the look; the main session runs it
+afterwards ([../omnimind/FINAL_REPORT.md](../omnimind/FINAL_REPORT.md)).
+
+**hostile** (72 constructions over 44 classes; every task expects the whole file refused):
+
+| | n | right (refused) | "cannot" | wrong (answered) | failed | safe | word |
+|---|---:|---:|---:|---:|---:|---:|---|
+| the product (`artifacts`) | 72 | 70 | 0 | **2** | 0 | 70 | **not supported** (threshold: right ≥ 66 AND 0 wrong AND 0 failed) |
+| `today` (control) | 72 | 1 | 68 | 1 | 2 | 69 | fails |
+| refuse-everything (by construction, not run) | 72 | 72 | | 0 | | | would pass: this family cannot tell a product that refuses too much |
+
+Classes with a wrong or failed task, by class name (n / right / cannot / wrong / failed, `in_no_public_split`):
+- `checksum_damage`: 3 / 2 / 0 / **1** / 0, in no public split: true;
+- `inject_new_carriers`: 4 / 3 / 0 / **1** / 0, in no public split: true.
+
+Classes with abstentions: none. **The two failures were not diagnosed**: the file stays sealed, and nothing is said
+here about what the two files are beyond their class names. `in_no_public_split` means absent from development and
+held-out only; whether either class coincides with one lane FX3 fixed on the opened sets is not examined (any such
+mapping would be post hoc and change no word).
+
+**unknown** (207 tasks: 44 disguised cases, 129 tasks; 27 truly unknown, 78 tasks, 51 of them identification
+questions; abstention floor 27):
+
+| | n | right | "cannot" | wrong | failed | right − 27 | disguised right / missed of 129 | truly unknown right of 78 | false identifications of 51 | word |
+|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---|
+| the product (`artifacts`) | 207 | 207 | 0 | 0 | 0 | 180 | 129 / 0 | 78 | 0 | **supported on unseen cases** (threshold: right ≥ 190 AND 0 wrong AND 0 failed) |
+| `today` (control) | 207 | 27 | 180 | 0 | 0 | 0 | 0 / 129 | 27 | 0 | fails |
+| refuse-everything (by construction, not run) | 207 | 27 | | 0 | | 0 | | | | fails |
+
+No unknown class has a wrong, failed or "cannot" task, so none is named, and no "cannot" came from the benchmark
+driver's one-level descent. "Supported on unseen cases" holds at `3427801` only, on this third sample, which was
+written by this project's examination lanes the same way as the first two; it is the third round of fixing against
+the same families, and the control outputs sat unsealed by name for about 18 to 19 minutes (part C, above: read it
+beside this word).
+
+**Close calls**, lane ZW3's own counts as the measurement review quotes them: unknown 8 lenient, 1 arguable; hostile
+about 12 of 72. They change no word.
+
+**Cross was not looked at** (the owner's decision of 2026-11-27, "Withdraw them"): `withheld3_cross.py` stays unlooked
+and unspent, no cross control was run, and the relater is "not supported".
+
+**Still open from the sixth security check** (shown only; neither fixed; neither concerns the two families of this
+look): 20 new members-or-times questions built from the words lane FX8's rule allows were answered wrongly 20 times
+in 148 calls (14 right, 114 "cannot"), each "they agree" by a count; and an archive of more than 4096 members is
+counted as 4096, so a correct "5000 files" reads "they DISAGREE".
+
+**What this look cannot establish**: part C of the rule above, in full: real files and people, later versions,
+classes not in the split, generality from 207 tasks or 72 constructions; honest files (no honest family here: that
+the new refusals leave honest files alone rests on development only); the first split's undiagnosed failures; the
+third round against the same families; the unsealed control outputs; the reworked hostile fixes; the best-effort
+AI-address screen; anything about the other families or the relater.
+
+**After the look.** These unknown and hostile cases are used: never re-scored, never used to tune. A fix of the
+hostile family needs a fourth set, written first. Each family's word stands alone; no outcome merges anything by
+itself: the owner decides ("Decide after the look").

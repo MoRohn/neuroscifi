@@ -3199,7 +3199,7 @@ const LOADERS = { overview: loadOverview, teach: loadTeach, evidence: loadEviden
 // helpers, so it requests, reports and confirms the way every other view does.
 let artifactView = null;
 function loadArtifacts() {
-  const ctx = { api, load, act, fill, empty, table, technical, kv, badge, rich, say, errorText, confirmAction, fmtBytes, ago,
+  const ctx = { api, load, act, fill, empty, table, technical, kv, badge, rich, say, errorText, confirmAction, fmtBytes, ago, ApiError,
                 h: (...a) => h(...a), token: () => state.token, offline: () => state.offline };
   import('/artifacts.mjs').then((m) => { artifactView = m; return m.show(ctx); })
     .catch((error) => { fill($('artifactList'), h('p', { class: 'msg error', text: `This view could not load: ${errorText(error)}` })); });

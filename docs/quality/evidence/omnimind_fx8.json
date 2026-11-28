@@ -1,0 +1,1958 @@
+{
+ "constructions": 34,
+ "every_64_mib_run_finished": true,
+ "floods": {
+  "chain_over_cap_64": {
+   "about": "own: a chain longer than the section bound, 64 starts along it",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.023,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.079,
+     "spent": 17825792,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.972,
+     "spent": 228851712,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.022,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.077,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.972,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "comment_lines_fanout": {
+   "about": "own: 256 offsets x 64 starts, comment lines without end",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.011,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.039,
+     "spent": 17825792,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.572,
+     "spent": 269484032,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.011,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.038,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.577,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "comment_run_256x64": {
+   "about": "review M1: the same inside a comment with no line end",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.015,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.053,
+     "spent": 17825792,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.734,
+     "spent": 269484032,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 14.94,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 20.011,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 20.126,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "comments": {
+   "about": "own: a closed trailer of one-byte comment lines",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243192,
+     "seconds": 0.011,
+     "spent": 5243192,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826104,
+     "seconds": 0.038,
+     "spent": 17826104,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484344,
+     "seconds": 0.59,
+     "spent": 269484344,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.011,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.043,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.582,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "dense_dag_64": {
+   "about": "own: 4096 sections each naming the next 8, 64 starts",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.031,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.036,
+     "spent": 5869568,
+     "state": null
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.073,
+     "spent": 5869568,
+     "state": null
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.032,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.12,
+     "state": null
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 1.573,
+     "state": null
+    }
+   },
+   "lane": "fx8"
+  },
+  "dict_run_1x64": {
+   "about": "review M1: one leaf x 64 starts",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.003,
+     "spent": 1049138,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.011,
+     "spent": 4194866,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.167,
+     "spent": 67109426,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.138,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.524,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 8.539,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "dict_run_256x64": {
+   "about": "review M1: 256 leaf offsets x 64 starts, a dictionary search that finds nothing to the end",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.013,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.037,
+     "spent": 17825792,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.56,
+     "spent": 269484032,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 13.226,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 20.008,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 20.112,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "disjoint_chains_64": {
+   "about": "own: 64 starts, each its own long chain (nothing shared)",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.024,
+     "spent": 5242880,
+     "state": null
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.075,
+     "spent": 17825792,
+     "state": null
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.996,
+     "spent": 228851712,
+     "state": null
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.022,
+     "state": null
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.168,
+     "state": null
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.979,
+     "state": null
+    }
+   },
+   "lane": "fx8"
+  },
+  "escape_run_fanout": {
+   "about": "own: 256 offsets x 64 starts, a string of escapes that never closes",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242876,
+     "seconds": 0.012,
+     "spent": 5242876,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825788,
+     "seconds": 0.04,
+     "spent": 17825788,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484028,
+     "seconds": 0.592,
+     "spent": 269484028,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.012,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.039,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.587,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "escaped_names": {
+   "about": "own: names with #xx escapes filling a closed trailer",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243188,
+     "seconds": 0.005,
+     "spent": 5243188,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826088,
+     "seconds": 0.02,
+     "spent": 17826088,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484308,
+     "seconds": 0.317,
+     "spent": 269484308,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.005,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.019,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.318,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "hex_strings": {
+   "about": "own: a closed trailer of short hex strings",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243216,
+     "seconds": 0.011,
+     "spent": 5243216,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826128,
+     "seconds": 0.042,
+     "spent": 17826128,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484368,
+     "seconds": 0.666,
+     "spent": 269484368,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.01,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.042,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.671,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "long_run_before_trailer": {
+   "about": "own: 64 starts whose sections share one far trailer",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5248008,
+     "seconds": 0.002,
+     "spent": 5248008,
+     "state": null
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17830920,
+     "seconds": 0.008,
+     "spent": 17830920,
+     "state": null
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269489160,
+     "seconds": 0.122,
+     "spent": 269489160,
+     "state": null
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.002,
+     "state": null
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.01,
+     "state": null
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.123,
+     "state": null
+    }
+   },
+   "lane": "fx7"
+  },
+  "long_trailer_search": {
+   "about": "own: a section whose trailer keyword never comes",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243044,
+     "seconds": 0.001,
+     "spent": 1048736,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826004,
+     "seconds": 0.004,
+     "spent": 4194476,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484244,
+     "seconds": 0.065,
+     "spent": 67109036,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.001,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.004,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.066,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "look_miss_fanout": {
+   "about": "own: 3584 leaves whose '<<' never comes in the 4096-byte look, 64 starts",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.013,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.03,
+     "spent": 16809728,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.065,
+     "spent": 16809728,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.085,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.285,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 1.744,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "many_starts_long_chain": {
+   "about": "own: 64 starts along one chain of 4000 sections",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5154308,
+     "seconds": 0.015,
+     "spent": 3713845,
+     "state": null
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17751916,
+     "seconds": 0.016,
+     "spent": 3731930,
+     "state": null
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269426408,
+     "seconds": 0.039,
+     "spent": 3751925,
+     "state": null
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.021,
+     "state": null
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.072,
+     "state": null
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.533,
+     "state": null
+    }
+   },
+   "lane": "fx7"
+  },
+  "many_startxref_lines": {
+   "about": "own: 'startxref' on its own line, over and over",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242900,
+     "seconds": 0.001,
+     "spent": 0,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825812,
+     "seconds": 0.003,
+     "spent": 0,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484052,
+     "seconds": 0.045,
+     "spent": 0,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.001,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.003,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.05,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "nested_closed": {
+   "about": "own: nested dictionaries that close",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243140,
+     "seconds": 0.012,
+     "spent": 5243140,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826052,
+     "seconds": 0.041,
+     "spent": 17826052,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484292,
+     "seconds": 0.614,
+     "spent": 269484292,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.012,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.043,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.62,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "nested_dictionaries": {
+   "about": "own: a trailer of '<<' that never closes",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243140,
+     "seconds": 0.012,
+     "spent": 5243140,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826052,
+     "seconds": 0.04,
+     "spent": 17826052,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484292,
+     "seconds": 0.617,
+     "spent": 269484292,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.012,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.041,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.619,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "nested_open_fanout": {
+   "about": "own: 256 offsets x 64 starts, '<<' without end",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.012,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.042,
+     "spent": 17825792,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.621,
+     "spent": 269484032,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.012,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.041,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.623,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "object_head_digits": {
+   "about": "own: an object head whose number is a long run of digits",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243220,
+     "seconds": 0.001,
+     "spent": 128,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826132,
+     "seconds": 0.002,
+     "spent": 128,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484372,
+     "seconds": 0.039,
+     "spent": 128,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.001,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.003,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.04,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "object_run_fanout": {
+   "about": "own: 256 offsets x 64 starts, an object head whose dictionary never closes",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.011,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.038,
+     "spent": 17825792,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.596,
+     "spent": 269484032,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 13.399,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 20.008,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 20.021,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "prev_into_digits": {
+   "about": "review M1: 4000 /Prev into a run of digits",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242996,
+     "seconds": 0.002,
+     "spent": 340863,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825908,
+     "seconds": 0.005,
+     "spent": 340863,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484148,
+     "seconds": 0.041,
+     "spent": 340863,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.002,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.004,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.041,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "prev_into_spaces": {
+   "about": "review M1: 4000 /Prev into a run of spaces",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242996,
+     "seconds": 0.002,
+     "spent": 340863,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825908,
+     "seconds": 0.004,
+     "spent": 340863,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484148,
+     "seconds": 0.041,
+     "spent": 340863,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.002,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.004,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.041,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "prev_long_number": {
+   "about": "own: a /Prev number as long as the file",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243220,
+     "seconds": 0.005,
+     "spent": 5243220,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826132,
+     "seconds": 0.018,
+     "spent": 17826132,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484372,
+     "seconds": 0.286,
+     "spent": 269484372,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.004,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.019,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.284,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "spaces_before_section": {
+   "about": "own: a long run of spaces before the section named",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243192,
+     "seconds": 0.001,
+     "spent": 384,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826104,
+     "seconds": 0.002,
+     "spent": 384,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484344,
+     "seconds": 0.04,
+     "spent": 384,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.001,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.002,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.039,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "spread_offsets_fanout": {
+   "about": "own: 256 leaves each with its own run to the end, 64 starts",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.011,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.038,
+     "spent": 17825792,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.56,
+     "spent": 269484032,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.318,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 3.128,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 20.098,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "startxref_flood": {
+   "about": "review M1: 'startxref 1 ' repeated, on the header's comment line",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242900,
+     "seconds": 0.001,
+     "spent": 0,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825812,
+     "seconds": 0.003,
+     "spent": 0,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484052,
+     "seconds": 0.046,
+     "spent": 0,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.001,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.003,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.044,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "startxref_flood_binary": {
+   "about": "review M1: the same behind a binary header line",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242924,
+     "seconds": 0.001,
+     "spent": 0,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825836,
+     "seconds": 0.003,
+     "spent": 0,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484076,
+     "seconds": 0.045,
+     "spent": 0,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.001,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.003,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.045,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "startxref_long_number": {
+   "about": "own: a startxref number as long as the file",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243188,
+     "seconds": 0.002,
+     "spent": 0,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826100,
+     "seconds": 0.007,
+     "spent": 0,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484340,
+     "seconds": 0.102,
+     "spent": 0,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.002,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.006,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.102,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "startxrefs_into_run": {
+   "about": "own: 4096 startxref lines, 64 distinct starts into one run",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.012,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.037,
+     "spent": 17825792,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.565,
+     "spent": 269484032,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.115,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.507,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 8.518,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "string_escapes": {
+   "about": "own: a string of backslash escapes in a closed trailer",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243228,
+     "seconds": 0.012,
+     "spent": 5243228,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826140,
+     "seconds": 0.045,
+     "spent": 17826140,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484380,
+     "seconds": 0.606,
+     "spent": 269484380,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.011,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.042,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.595,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "string_parentheses": {
+   "about": "own: a string of nested parentheses in a closed trailer",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5243220,
+     "seconds": 0.012,
+     "spent": 5243220,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17826132,
+     "seconds": 0.042,
+     "spent": 17826132,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484372,
+     "seconds": 0.644,
+     "spent": 269484372,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.013,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.042,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.639,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx7"
+  },
+  "string_run_256x64": {
+   "about": "review M1: the same inside a string",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242880,
+     "seconds": 0.018,
+     "spent": 5242880,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825792,
+     "seconds": 0.062,
+     "spent": 17825792,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484032,
+     "seconds": 0.901,
+     "spent": 269484032,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 17.592,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 20.003,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 20.108,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  },
+  "trailer_miss_fanout": {
+   "about": "own: 256 offsets x 64 starts, the 'trailer' search finds nothing",
+   "after": {
+    "1 MiB": {
+     "error": null,
+     "limit": 5242804,
+     "seconds": 0.003,
+     "spent": 5242804,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "limit": 17825764,
+     "seconds": 0.01,
+     "spent": 17825764,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "limit": 269484004,
+     "seconds": 0.138,
+     "spent": 269484004,
+     "state": "unreadable"
+    }
+   },
+   "before": {
+    "1 MiB": {
+     "error": null,
+     "seconds": 0.003,
+     "state": "unreadable"
+    },
+    "4 MiB": {
+     "error": null,
+     "seconds": 0.011,
+     "state": "unreadable"
+    },
+    "64 MiB": {
+     "error": null,
+     "seconds": 0.14,
+     "state": "unreadable"
+    }
+   },
+   "lane": "fx8"
+  }
+ },
+ "label": "OMNIMIND lane FX8: the PDF chain walk's and the page-count search's cost on flood files (each in a capped child, this machine) and the relater's closed-world count rule; development numbers",
+ "loops": {
+  "controls_read": 4,
+  "malformed_refused": 2,
+  "review_loop_file_states": {
+   "loop": 18,
+   "read": 4,
+   "refuse": 3,
+   "slip (L1, read)": 3
+  },
+  "review_loops_rebuilt": 18,
+  "self_reference": 18,
+  "test": "tests/artifacts/test_fx8_pdf_cost.py"
+ },
+ "max_seconds_at_64_mib": 0.996,
+ "ordinary_pdfs": {
+  "answered": 156,
+  "files": 163,
+  "identical_chain_outcome_and_header_facts": 163,
+  "max_chain_seconds_after": 0.0041,
+  "page_count_found": 130,
+  "refused_other": 1,
+  "refused_xref_unreadable": 6,
+  "sets": "lane FX7's 142 (own 30, lane FX5's 63, the fourth review's 49) and the fifth review's 21"
+ },
+ "page_count": {
+  "count_pages_pairs": {
+   "about": "own: every /Count followed by a /Type/Pages after 'obj'",
+   "after": {
+    "facts 1 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.034
+    },
+    "facts 64 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.263
+    },
+    "facts 8 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.265
+    },
+    "product 1 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.123
+    },
+    "product 64 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 4.162
+    },
+    "product 8 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.781
+    }
+   },
+   "before": {
+    "facts 1 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.009
+    },
+    "facts 64 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.074
+    },
+    "facts 8 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.078
+    },
+    "product 1 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.097
+    },
+    "product 64 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 3.948
+    },
+    "product 8 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.581
+    }
+   }
+  },
+  "pages_count_pairs": {
+   "about": "own: every /Type/Pages followed by its /Count",
+   "after": {
+    "facts 1 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.032
+    },
+    "facts 64 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.258
+    },
+    "facts 8 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.255
+    },
+    "product 1 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.12
+    },
+    "product 64 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 4.159
+    },
+    "product 8 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.77
+    }
+   },
+   "before": {
+    "facts 1 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.008
+    },
+    "facts 64 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.066
+    },
+    "facts 8 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 1,
+     "seconds": 0.067
+    },
+    "product 1 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.096
+    },
+    "product 64 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 3.957
+    },
+    "product 8 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.576
+    }
+   }
+  },
+  "pages_far_count": {
+   "about": "own: each /Count just inside the 2048-byte gap",
+   "after": {
+    "facts 1 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 7,
+     "seconds": 0.002
+    },
+    "facts 64 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 7,
+     "seconds": 0.019
+    },
+    "facts 8 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 7,
+     "seconds": 0.017
+    },
+    "product 1 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.089
+    },
+    "product 64 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 3.915
+    },
+    "product 8 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.54
+    }
+   },
+   "before": {
+    "facts 1 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 7,
+     "seconds": 0.015
+    },
+    "facts 64 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 7,
+     "seconds": 0.136
+    },
+    "facts 8 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": 7,
+     "seconds": 0.127
+    },
+    "product 1 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.102
+    },
+    "product 64 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 4.068
+    },
+    "product 8 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.632
+    }
+   }
+  },
+  "pages_flood": {
+   "about": "review L2: '/Type/Pages ' repeated, no /Count, no startxref",
+   "after": {
+    "facts 1 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": null,
+     "seconds": 0.001
+    },
+    "facts 64 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": null,
+     "seconds": 0.009
+    },
+    "facts 8 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": null,
+     "seconds": 0.007
+    },
+    "product 1 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.09
+    },
+    "product 64 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 3.887
+    },
+    "product 8 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 0.518
+    }
+   },
+   "before": {
+    "facts 1 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": null,
+     "seconds": 2.556
+    },
+    "facts 64 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": null,
+     "seconds": 20.409
+    },
+    "facts 8 MiB": {
+     "error": null,
+     "outcome": null,
+     "pages": null,
+     "seconds": 20.625
+    },
+    "product 1 MiB": {
+     "error": null,
+     "outcome": "Malformed::malformed",
+     "pages": null,
+     "seconds": 2.604
+    },
+    "product 64 MiB": {
+     "error": null,
+     "outcome": "Refused:max_seconds:timeout",
+     "pages": null,
+     "seconds": 20.242
+    },
+    "product 8 MiB": {
+     "error": null,
+     "outcome": "Refused:max_seconds:timeout",
+     "pages": null,
+     "seconds": 20.19
+    }
+   }
+  }
+ },
+ "product_guarded_decode": {
+  "after": {
+   "run_comment_256x64 1 MiB": {
+    "outcome": "Refused:xref_unreadable:refused",
+    "seconds": 0.168
+   },
+   "run_comment_256x64 64 MiB": {
+    "outcome": "Refused:xref_unreadable:refused",
+    "seconds": 1.735
+   },
+   "run_dict_1x64 1 MiB": {
+    "outcome": "Refused:xref_unreadable:refused",
+    "seconds": 0.135
+   },
+   "run_dict_1x64 64 MiB": {
+    "outcome": "Refused:xref_unreadable:refused",
+    "seconds": 0.578
+   },
+   "run_dict_256x64 1 MiB": {
+    "outcome": "Refused:xref_unreadable:refused",
+    "seconds": 0.154
+   },
+   "run_dict_256x64 64 MiB": {
+    "outcome": "Refused:xref_unreadable:refused",
+    "seconds": 1.329
+   },
+   "run_string_256x64 1 MiB": {
+    "outcome": "Refused:xref_unreadable:refused",
+    "seconds": 0.178
+   },
+   "run_string_256x64 64 MiB": {
+    "outcome": "Refused:xref_unreadable:refused",
+    "seconds": 2.083
+   }
+  },
+  "before_review": {
+   "run_dict_1x64 64 MiB": 17.4,
+   "run_dict_256x64 1 MiB": 26.7,
+   "run_dict_256x64 64 MiB": 40.3,
+   "run_string_256x64 64 MiB": 40.4
+  },
+  "note": "the review's probe (one.py product): guarded.decode, child then in-process decode"
+ },
+ "relater": {
+  "cross_development": {
+   "after": "60 of 72",
+   "before": "70 of 72",
+   "lost": [
+    "xd13+",
+    "xd13-",
+    "xd14+",
+    "xd14-",
+    "xd15+",
+    "xd15-",
+    "xd16+",
+    "xd16-",
+    "xd18+",
+    "xd18-"
+   ],
+   "why": "sound against a CSV table, one tone per row; the question names the table's rows (and 'tone', 'cover', 'rendering'): not a pure count question; the rule was not changed to keep them",
+   "wrong_after": 0
+  },
+  "earlier_reviewers_pair_sets": {
+   "after": "0 wrong, 6 of 206 answered",
+   "before": "0 wrong, 6 of 206 answered",
+   "identical": true
+  },
+  "opened_cross_first_split": {
+   "after": "38 / 40 / 0 of 78",
+   "before": "44 / 34 / 0 of 78",
+   "lost": "xw09, xw10, xw11 (tones_rows, both twins)"
+  },
+  "opened_cross_second_split": {
+   "after": "64 / 34 / 0 of 98 (decidable 46 of 80)",
+   "before": "70 / 28 / 0 of 98 (decidable 52 of 80)",
+   "lost": "w2x10, w2x11, w2x12 (tones_rows, both twins)"
+  },
+  "own_relater_tests_now_withdrawn": [
+   "doc_count_zip",
+   "midi_wav_count"
+  ],
+  "review5_probe_itself": {
+   "after": {
+    "cannot": 228
+   },
+   "before": {
+    "cannot": 178,
+    "right": 8,
+    "wrong": 42
+   },
+   "question_less": "8 answered, all with the counts-only line; Z2 (.tar.gz) now 'they agree' (was 'they disagree', 1 member against 2)"
+  },
+  "review5_rebuilt_228_questioned": {
+   "after": {
+    "cannot": 228,
+    "right": 0,
+    "wrong": 0
+   },
+   "before": {
+    "cannot": 178,
+    "right": 8,
+    "wrong": 42
+   },
+   "test": "tests/artifacts/test_fx8_counts.py"
+  }
+ },
+ "review_constructions": [
+  "dict_run_256x64",
+  "string_run_256x64",
+  "comment_run_256x64",
+  "dict_run_1x64"
+ ],
+ "runs_over_budget": []
+}

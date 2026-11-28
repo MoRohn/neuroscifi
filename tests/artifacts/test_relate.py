@@ -137,8 +137,17 @@ def test_code_and_trace_pairs():
 
 # ---- comparing: kinds of pairing the public splits do not have --------------------------------------------------
 
+# Lane FX8 (the fifth security review's M2): between an archive, a drawing or a sound and a document, tree or table, a
+# count answers only a question that asks nothing but the count; these two ask more ("as the letter says", "one tone
+# per note") and are now the withdrawn "cannot" in both twins (the rule was not changed to keep them).
+DECLINED_FX8 = {"doc_count_zip", "midi_wav_count"}
+
+
 @pytest.mark.parametrize("kind, question, matching, other", RP.pairs(), ids=[p[0] for p in RP.pairs()])
 def test_own_pairs_matching_and_non_matching(kind, question, matching, other):
+    if kind in DECLINED_FX8:
+        assert run(matching, question).reason == run(other, question).reason == R.WITHDRAWN
+        return
     assert run(matching, question).answer is True
     rel = run(other, question)
     assert rel.answer is False
@@ -258,7 +267,8 @@ def test_relate_imports_nothing_beyond_the_default_path():
         tree = ast.parse((root / name).read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                assert all(a.name.split(".")[0] in ("re", "math", "itertools", "numpy", "datetime")
+                # hashlib (standard library): lane FX3's member digests against a checksum listing
+                assert all(a.name.split(".")[0] in ("re", "math", "itertools", "numpy", "datetime", "hashlib")
                            for a in node.names), name
             if isinstance(node, ast.ImportFrom) and node.level == 0:
                 assert node.module.split(".")[0] in ("__future__", "dataclasses", "datetime", "math", "re"), name

@@ -609,6 +609,11 @@ def quantities(representation, *, unit: Unit | None = None, unit_how: str = "", 
                 mg.counts(r).get("by_geometry"), dict) else []:
             out.append(_q("count", f"features.{geom}", n, nouns=(rr.singular(geom.lower()),), aggregate="count",
                           how=f"features of geometry {geom}"))
+        waypoints = sum(1 for f in r.features if f.properties.get("_kind") == "waypoint")
+        if waypoints:
+            # lane FX3 (class X-H): a GPX waypoint is a named place on the route (a stop, a point of interest)
+            out.append(_q("count", "features.waypoints", waypoints, nouns=("waypoint", "stop"), aggregate="count",
+                          how="GPX waypoints (wpt elements)"))
         length = mg.lengths_m(r).get("total_m")
         if length is not None:
             out.append(_q("number", "features.length", float(length) * 1000.0, unit=unit_of("mm"),
@@ -625,7 +630,11 @@ def quantities(representation, *, unit: Unit | None = None, unit_how: str = "", 
                           detail=(("absolute", True),)))
         return out
     if kind == "bundle":
-        return [_q("count", "bundle.members", len(r.members), nouns=("file", "member", "entry", "document"),
+        members = r.members
+        if len(members) == 1 and members[0].path == "" and getattr(members[0].inner, "kind", "") == "bundle" and \
+                members[0].detected is not None and members[0].detected.format == "tar":
+            members = members[0].inner.members   # lane FX8 (the fifth review's L3): a compressed tar's members are the tar's
+        return [_q("count", "bundle.members", len(members), nouns=("file", "member", "entry", "document"),
                    aggregate="count", primary=True, how="members listed"),
                 _q("number", "bundle.size", float(sum(m.size for m in r.members)), unit=unit_of("bytes"),
                    words=("size", "total"), aggregate="sum", how="sum of the members' sizes")]
@@ -716,6 +725,9 @@ class Side:
     names: dict                     # normalised name -> shown name
     words: str                      # the artifact's own words, for mentions (untrusted)
     notes: list = field(default_factory=list)
+    raw: bytes | None = field(default=None, repr=False)  # the file's bytes (lane FX4: hidden text a reader drops)
+    fmt: str = ""                   # the decoder's format name (lane FX4: which lines a reader sees)
+    source_notes: tuple = ()        # the decoder's notes (lane FX4: hidden elements a reader dropped)
 
 
 def side(source, *, name: str | None = None, data: bytes | None = None) -> Side:
@@ -732,7 +744,9 @@ def side(source, *, name: str | None = None, data: bytes | None = None) -> Side:
     if kind == "mesh" and declared:
         notes.append(f"the mesh's unit ({declared.symbol}) is the one its own comment states")
     facts = (qs + said)[:MAX_FACTS]
-    return Side(name, kind, facts, _names(rep, name, facts), _own_words(rep, data), notes)
+    detected = getattr(source, "detected", None)
+    return Side(name, kind, facts, _names(rep, name, facts), _own_words(rep, data), notes, data,
+                str(getattr(detected, "format", "") or ""), tuple(getattr(source, "notes", ()) or ()))
 
 
 def _own_words(rep, data) -> str:
@@ -944,11 +958,27 @@ def _cmp_extent(fa: Fact, fb: Fact) -> Pair | None:
     if not isinstance(stmt, Statement) or isinstance(meas, Statement):
         return None
     sv, mv = tuple(stmt.value), tuple(meas.value)
+    axes = tuple(stmt.get("axes") or ())
+    pixels_both = meas.unit is not None and meas.unit.dim == "pixels" and (stmt.unit is None or stmt.unit.dim ==
+                                                                          "pixels")
+    if meas.get("ordered") and axes and len(axes) == len(sv) and set(axes) <= {"width", "height"} \
+            and len(set(axes)) == len(axes) and pixels_both:
+        # lane FX3 (class X-F): lengths tied to an axis by their word ("120 pixels wide", "210 px tall") against
+        # the measured width x height, axis by axis
+        picked = tuple(mv[{"width": 0, "height": 1}[a]] for a in axes)
+        tol = stmt.tolerance
+        ok = all(_close(x, y, tol) for x, y in zip(sv, picked))
+        a_val, b_val = (sv, picked) if stmt is fa else (picked, sv)
+        return Pair("consistent" if ok else "inconsistent", fa, fb, a_val, b_val, tol, True,
+                    " and ".join(axes) + " as stated, against the measured size",
+                    unit=(meas.unit or stmt.unit).symbol if (meas.unit or stmt.unit) else None)
     if not 2 <= len(sv) <= len(mv):
         return None
     if stmt.unit is not None and meas.unit is not None and stmt.unit.dim != meas.unit.dim:
         return None
-    if meas.get("ordered") and (stmt.unit is None or stmt.unit.dim == "pixels") and len(sv) == len(mv):
+    if meas.get("ordered") and (stmt.unit is None or pixels_both) and len(sv) == len(mv):
+        # lane FX4 (R4): pixels stated are compared only with pixels measured (a drawing's size is in its own
+        # units, which may be millimetres)
         tol = stmt.tolerance
         ok = all(_close(s, m, tol) for s, m in zip(sv, mv))
         return Pair("consistent" if ok else "inconsistent", fa, fb, sv if stmt is fa else mv, mv if stmt is fa
@@ -1254,6 +1284,7 @@ def _cmp_pairs(fa: Fact, fb: Fact) -> Pair | None:
                 + (" (the stated pairs read in reverse)" if rev > fwd else ""), note)
 
 
+PER_ITEM_WORDS = frozenset("each every per apiece average typical".split())
 _KIND_PAIRS = {("number", "number"), ("count", "count"), ("extent", "extent"), ("box", "box"), ("range", "range"),
                ("series", "series"), ("sequence", "events"), ("events", "sequence"), ("events", "events"),
                ("sequence", "sequence"), ("pairs", "pairs")}
@@ -1265,6 +1296,22 @@ def _candidates(A: Side, B: Side, q_aggs) -> list:
     explicit = {f.ref for f in A.facts + B.facts if f.kind == "number" and f.aggregate}
     for fa in A.facts:
         for fb in B.facts:
+            if len(q_aggs) == 1 and {fa.kind, fb.kind} == {"count", "number"}:
+                # lane FX3 (class X-I): "Swimmers completed 943 laps" beside a column named Laps, when the question
+                # names the aggregate (the season's total): the stated count is that column's aggregate
+                cnt, num = (fa, fb) if fa.kind == "count" else (fb, fa)
+                per_item = set(rr.tokens(cnt.sentence)) & PER_ITEM_WORDS     # lane FX4 (R4): "each swimmer
+                #                                                                     completed 40 laps" is per item
+                if isinstance(cnt, Statement) and isinstance(num, Quantity) and num.aggregate == q_aggs[0] \
+                        and set(cnt.nouns) & set(num.words) and not cnt.get("bound") and not cnt.get("approx") \
+                        and not per_item:
+                    as_number = replace(cnt, kind="number", value=float(cnt.value), aggregate=None)
+                    p = _cmp_number(as_number, num, q_aggs, explicit) if cnt is fa else \
+                        _cmp_number(num, as_number, q_aggs, explicit)
+                    if p is not None:
+                        p.note = "; ".join(x for x in (p.note, "a stated count of what the column holds") if x)
+                        out.append(p)
+                continue
             if (fa.kind, fb.kind) not in _KIND_PAIRS:
                 continue
             if isinstance(fa, Quantity) and isinstance(fb, Quantity) and fa.kind not in (
@@ -1390,8 +1437,9 @@ def _focus(p: Pair, q_words: set, q_aggs) -> int:
 # What a question must name for a comparison of each kind to answer it (lane FX, item 3, ADR-080): a comparison
 # decides only when the question names its aggregate, its count, its subject's words, or its kind by one of these.
 KIND_CUES = {
+    # "reading(s)": a measured value, the plain word for what a series holds (lane FX4: general vocabulary)
     "series": frozenset("series value values number numbers point points data plotted plot line lines bar bars chart "
-                        "charts graph graphs drawn".split()),
+                        "charts graph graphs drawn reading readings".split()),
     "pairs": frozenset("trace traces call calls called calling".split()),
     "sequence": frozenset("order ordered sequence event events step steps timeline before after chronology first last "
                           "then earlier later happened when".split()),
@@ -1416,6 +1464,89 @@ MEASURED_ONLY = ("raster", "frames", "signal")
 
 def _named_kind(p, q_tokens: set) -> bool:
     return bool((KIND_CUES.get(p.a.kind, frozenset()) | KIND_CUES.get(p.b.kind, frozenset())) & q_tokens)
+
+
+# ---- lane FX4 (R1): what a question must name before a comparison decides it -------------------------------------
+# WHERE: words that name an artifact or the structure a quantity is read from (an archive's members, a drawing, a
+# sound, a list, a sheet). QUANTITY_WORDS: general English words for quantities a comparison might measure, grouped by
+# quantity; they are neither a case's words nor sufficient: a comparison decides only when the question names one of
+# ITS quantities AND a WHERE word, and a quantity the question names that the comparison does not measure makes the
+# answer "cannot" (`_foreign`).
+WHERE_WORDS = ARTIFACT_WORDS | frozenset(
+    "archive archives zip zips bundle bundles package packages member members folder folders directory diagram "
+    "diagrams chart charts graph graphs plot plots sheet sheets list lists listing listings manifest manifests module "
+    "modules source sources script scripts program programs timeline timelines route routes track "
+    "tracks gpx cue cues workbook catalogue catalog inventory memo memos".split())
+QUANTITY_WORDS = {
+    "size": frozenset("size sizes byte bytes".split()),
+    "digest": frozenset("checksum checksums hash hashes hashed digest digests sha256 sha1 sha512 md5".split()),
+    "link": frozenset("link links linked linking connection connections connected connect connects edge edges join "
+                      "joins joined relation relations relationship relationships".split()),
+    "time": frozenset("time times timing timings onset onsets start starts started begin begins moment moments "
+                      "timestamp timestamps".split()),
+    "pitch": frozenset("pitch pitches frequency frequencies hz tuned".split()),
+    "date": frozenset("date dates dated modified created".split()),
+    "distance": frozenset("distance distances length lengths km kilometre kilometres kilometer kilometers mile "
+                          "miles".split()),
+    "direction": frozenset("direction directions whom directed arrow arrows reverse reversed".split()),
+    "content": frozenset("content contents".split()),
+    "colour": frozenset("colour colours color colors coloured colored".split()),
+    "weight": frozenset("weight weights heavy heavier".split()),
+}
+_QUANTITY_OF = {w: q for q, words in QUANTITY_WORDS.items() for w in words}
+_DIM_QUANTITY = {"duration": "time", "length": "distance", "data": "size", "mass": "weight", "pixels": "size"}
+# what each kind of comparison measures
+_KIND_MEASURES = {"box": {"distance", "size"}, "extent": {"distance", "size"}, "events": {"time", "date"},
+                  "sequence": {"time", "date"}, "times": {"time"}}
+# words of judgement that name no quantity ("is it right", "as the caption says")
+JUDGEMENT_WORDS = frozenset("right correct correctly wrong true false agree agrees match matches matching same say "
+                            "says said state states stated give gives given claim claims really exactly accurate "
+                            "accurately consistent".split())
+SIZE_WORDS = frozenset("size sizes width height wide tall high dimension dimensions pixel pixels resolution frame "
+                       "frames big".split()) - frozenset(("big",))
+
+
+def _measures(p) -> set:
+    out = set()
+    for f in (p.a, p.b):
+        out |= _KIND_MEASURES.get(f.kind, set())
+        if f.kind == "number" and f.unit is not None and f.unit.dim in _DIM_QUANTITY:
+            out.add(_DIM_QUANTITY[f.unit.dim])
+    return out
+
+
+def _foreign(p, q_tokens: set) -> set:
+    """The quantities the question names that this comparison does not measure."""
+    own = _measures(p)
+    return {_QUANTITY_OF[w] for w in q_tokens if w in _QUANTITY_OF} - own
+
+
+def _names_measure_and_where(p, q_tokens: set) -> bool:
+    """R1: the question names one of the comparison's quantities AND where it is read from."""
+    cues = (KIND_CUES.get(p.a.kind, frozenset()) | KIND_CUES.get(p.b.kind, frozenset())) - WHERE_WORDS
+    return bool(cues & q_tokens) and bool(WHERE_WORDS & q_tokens)
+
+
+def _only_a_size_asked(q_words: set, q_tokens: set) -> bool:
+    """R4: the question's content words are all artifact, judgement or size words, and one is a size word."""
+    rest = set(q_words) - ARTIFACT_WORDS - JUDGEMENT_WORDS - SIZE_WORDS - DEPICTION_CUES
+    return not rest and bool(SIZE_WORDS & q_tokens)
+
+
+def _hidden_text(S) -> bool:
+    """R2: a document that holds text its reader does not show (an HTML or Markdown comment, an RTF hidden group, an
+    HTML element hidden by its style)."""
+    if S.kind != "document":
+        return False
+    raw = S.raw or b""
+    # the format is not known when a side is built from a bare representation (the production's sources): then a
+    # text file's bytes are looked at as they are (lane FX4)
+    textual = S.fmt in ("markdown", "html", "xhtml", "text", "md") or (not S.fmt and b"\x00" not in raw[:4096])
+    if textual and b"<!--" in raw:
+        return True
+    if (S.fmt == "rtf" or (not S.fmt and raw[:5] == b"{\\rtf")) and re.search(rb"\\v(?![a-z])", raw):
+        return True
+    return any("hidden element" in str(n) for n in S.source_notes)
 
 
 @dataclass
@@ -1443,7 +1574,7 @@ class Relation:
         return out
 
     def basis(self) -> str:
-        """Machine-readable basis of the overall answer, for a link's `how` (no artifact text in it)."""
+        """Machine-readable basis of the overall answer (no artifact text in it)."""
         parts = [self.pairs[i].basis() for i in self.decided_by[:4]]
         text = ";".join(parts) or "none"
         return re.sub(r"[^a-z0-9_.:=,;/+-]", "-", text.lower())[:200]
@@ -1509,30 +1640,97 @@ def compare(a, b, question: str | None = None) -> Relation:
     strong = [k for k, p in enumerate(pairs) if p.strong]
     named_counts = {n for f in A.facts + B.facts if f.kind == "count" and f.primary for n in f.nouns} & q_words \
         if set(rr.tokens(question or "")) & rr.COUNT_CUES else set()
+    asked = _counts_asked(question or "")
+    hidden = [S for S in (A, B) if _hidden_text(S)]
+    if hidden:                         # with or without a question (lane FX4: the production's question-less path)
+        # lane FX4 (R2): only what a reader sees is evidence; a comment or a hidden group is not, and whether it
+        # agrees with what is shown is not known
+        rel.reason = ("cannot tell: one of them holds text a reader does not see (a comment or a hidden group); "
+                      "hidden text is not evidence, and it is not known whether it agrees with what is shown")
+        return rel
+    if _withdrawn_question(A, B, question):
+        rel.reason = WITHDRAWN
+        return rel
+    decide = None
     if q_aggs:
         # the question asks about an aggregate: only a comparison of that aggregate may answer it
         decide = [k for k in strong if pairs[k].a.aggregate in q_aggs or pairs[k].b.aggregate in q_aggs]
         scope = "what the question asks about (" + ", ".join(q_aggs) + ")"
+    elif asked:
+        # lane FX3 (class X-B): "how many squares", "the number of stops": only a comparison of counts of that
+        # thing answers it; a size or another count that agrees never stands in for it
+        decide = [k for k in strong if pairs[k].a.kind == "count" and asked & _counted(pairs[k])]
+        scope = "the count the question asks for (" + ", ".join(sorted(asked)) + ")"
+        if not decide:
+            rel.reason = ("cannot tell: the question asks for a count (" + ", ".join(sorted(asked)) + "); nothing "
+                          "measured in one artifact counts that to compare with the other")
+            return rel
     elif named_counts:
         decide = [k for k in strong if pairs[k].a.kind == "count" and
                   (set(pairs[k].a.nouns) | set(pairs[k].b.nouns)) & named_counts]
         scope = "the counts the question names"
-    else:
-        top = max((pairs[k].focus for k in strong), default=0)
-        decide = [k for k in strong if pairs[k].focus == top] if top > 0 else strong
+        if not decide:
+            decide = None       # lane FX3 (class X-G): "citation counts" names data, not a count to compare
+    general = decide is None           # nothing in particular asked: the document as a whole against the other
+    if decide is None:
+        legacy = list(strong)
+        top = max((pairs[k].focus for k in legacy), default=0)
+        decide = [k for k in legacy if pairs[k].focus == top] if top > 0 else legacy
         scope = "what the question names" if top > 0 else "everything the two artifacts let me compare"
         if question and top == 0:
-            # lane FX, item 3: a question is answered only by a comparison it names (its kind, by KIND_CUES); one it
-            # does not name never stands in for it
-            decide = [k for k in decide if _named_kind(pairs[k], q_tokens)]
-            scope = "the kind of comparison the question names"
+            # lane FX4 (R1): a comparison decides only when the question names BOTH what it measures (a quantity
+            # word of its kind) and where it is read from (a word naming an artifact or its structure); one cue
+            # word is never enough
+            decide = [k for k in legacy if _names_measure_and_where(pairs[k], q_tokens)]
+            scope = "the comparison the question names, with where it is read from"
+    if question and _counted_kinds(A, B) and any(pairs[k].a.kind == "count" for k in decide) and \
+            (not (asked or q_aggs) or q_words - asked - _PURE_COUNT_WORDS):
+        # lane FX7 (the fourth review's M2; a DECLINE rule only): between an archive, a drawing or a sound and a
+        # document, a count decides a question only when the question asks for that count or an aggregate; a question
+        # about which members, links or times ("are the files the ones the list names?") is a withdrawn comparison.
+        # Lane FX8 (the fifth review's M2): closed-world, and tables too: the question may hold nothing but the count
+        # it asks ("how many files are in the archive?"); any other word ("... and their names", "... where the sheet
+        # says") makes it withdrawn. _PURE_COUNT_WORDS only lets a pure count question through; it decides nothing.
+        rel.reason = WITHDRAWN
+        return rel
+    if question and decide:
+        # lane FX4 (R1): a quantity the question names that the deciding comparison does not measure (a pitch,
+        # a date, a distance, a direction, a member's content...) makes it "cannot", whatever else agrees
+        unmeasured = sorted(set().union(*(_foreign(pairs[k], q_tokens) for k in decide)))
+        if unmeasured:
+            rel.decided_by = []
+            rel.reason = ("cannot tell: the question also asks about " + ", ".join(unmeasured) + ", which the "
+                          "comparison that could answer it does not measure")
+            return rel
     measured_only = [s for s in (A, B) if s.kind in MEASURED_ONLY]
-    if question and measured_only and q_tokens & DEPICTION_CUES:
+    if question and measured_only and q_tokens & DEPICTION_CUES and not _only_a_size_asked(q_words, q_tokens):
+        # lane FX4 (R4): a depiction question stays "cannot" whatever size adjective it carries; only a question
+        # whose every content word names an artifact or a size ("does the caption describe the image's size")
+        # is a question about a measurement
         rel.decided_by = []
         rel.reason = ("cannot tell: the question asks what " + ("an image depicts" if measured_only[0].kind != "signal"
                                                                else "a sound says") +
                       "; here an image or a sound gives only its measurements (sizes, durations, measured "
                       "statistics), never what it shows or says")
+        return rel
+    if not question and decide:
+        # lane FX5 (C6b): with no question, a word inside a sentence never selects an aggregate ("last year's" is not
+        # the column's last value, "total" not its sum), and a stated number is compared only with a measured number
+        # that its own sentence names by the same words (a duration, a rate); anything else decides nothing
+        untied = [k for k in decide if not _tied_without_question(pairs[k])]
+        if untied:
+            decide = [k for k in decide if k not in untied]
+            if not decide:
+                rel.reason = ("cannot tell: with no question, a stated number is compared only with a measured "
+                              "number its own sentence names, never with a total, mean or extreme a word in it "
+                              "suggests")
+                return rel
+    scoped = _out_of_scope(A, B, [pairs[k] for k in decide])
+    if scoped:
+        # lane FX5 (C4, the review's M4): a stated number whose own sentence narrows or denies it, whose document
+        # excludes something from it, or that the document states twice with two values is not compared
+        rel.decided_by = []
+        rel.reason = "cannot tell: " + scoped
         return rel
     verdicts = [pairs[k].verdict for k in decide]
     rel.decided_by = decide
@@ -1551,12 +1749,119 @@ def compare(a, b, question: str | None = None) -> Relation:
         st = _dangling(A, B, pairs)[0]
         rel.reason = ("cannot tell: what could be compared agrees, but a statement about the same subject could not "
                       f"be compared ({st.how}: it does not say which total, mean or extreme it is)")
+    elif all(v == "consistent" for v in verdicts) and general and _unread_about_table(A, B, pairs):
+        st = _unread_about_table(A, B, pairs)[0]
+        rel.reason = ("cannot tell: what could be compared agrees, but the document states a number about the table "
+                      f"that could not be compared ({st.how}: it does not say which total, mean or extreme it is)")
     elif all(v == "consistent" for v in verdicts):
         rel.answer = True
         rel.reason = f"they agree ({len(decide)} comparison(s) of {scope}, each within its stated tolerance)"
     else:
         rel.reason = f"cannot tell: {scope} cannot be compared fully"
+    if rel.answer is not None:
+        counts_only = [COUNTS_ONLY] if not question and _counted_kinds(A, B) and \
+            any(pairs[k].a.kind == "count" for k in decide) else []
+        rel.notes = [NOT_RECORDED] + counts_only + list(rel.notes)
     return rel
+
+
+# ---- lane FX5 (ADR-081): what is shown, and that it is never recorded ---------------------------------------------
+
+# The owner's decision of 2026-11-27: every relater verdict is shown only, never stored as a link, until a relater
+# passes an examination. This one plain line goes with every answer.
+NOT_RECORDED = ("not recorded: the relater's answers are shown only, never stored as links, until a relater passes "
+                "an examination (ADR-081)")
+
+# Words with which a sentence narrows, denies, conditions or moves in time what it states (C4, the review's M4: "not
+# counting the silence", "it is not true that", "before the refund", "the full photo is ..."). A stated number whose
+# own sentence holds one is not compared: a closed list of a decline rule, never of an answer.
+_SCOPE_WORDS = frozenset("""not no never none nor neither without cannot except excepting excluding exclude excludes
+excluded apart besides aside other minus plus including include includes included only just alone counting net gross
+subtotal before after until till since prior previous previously earlier later formerly once originally initially
+then now currently yet if unless would could should might may expected expect expects planned plan plans budget
+budgeted target targets forecast forecasts projected estimate estimated estimates each every per apiece first last
+full""".split())
+# Words with which a document excludes something from what it states, wherever they stand in it.
+_EXCLUDING = frozenset("except excepting excluding exclude excludes excluded apart besides aside minus counting".split())
+_SCOPED_KINDS = ("number", "count", "extent", "box", "range")
+
+
+def _out_of_scope(A: Side, B: Side, deciding: list) -> str | None:
+    """Why the older comparisons that would decide must not (C4), or None."""
+    seen: dict[int, list] = {}
+    for p in deciding:
+        for f, other in ((p.a, p.b), (p.b, p.a)):
+            if not isinstance(f, Statement) or f.kind not in _SCOPED_KINDS or not f.sentence:
+                continue
+            toks = set(rr.tokens(f.sentence))
+            if toks & _SCOPE_WORDS or any(t.endswith("n't") for t in toks):
+                return ("a number compared is stated in a sentence that narrows, denies or conditions it (\""
+                        + clean(f.sentence, 80) + "\")")
+            owner = A if any(x is f for x in A.facts) else B if any(x is f for x in B.facts) else None
+            if owner is not None and owner.kind == "document" and set(rr.tokens(owner.words)) & _EXCLUDING:
+                return "the document excludes something from what it states, and what is not read"
+            value = p.a_value if f is p.a else p.b_value
+            seen.setdefault(id(other), []).append((value, p.tolerance or 0.0))
+    for values in seen.values():
+        for (v1, t1), (v2, _) in itertools.combinations(values, 2):
+            same = v1 == v2
+            if not same and isinstance(v1, (int, float)) and isinstance(v2, (int, float)):
+                same = abs(float(v1) - float(v2)) <= t1 + REL_EPS * max(1.0, abs(float(v1)))
+            if not same:
+                return "the document states the quantity compared more than once, with different values"
+    return None
+
+
+def _tied_without_question(p: Pair) -> bool:
+    """Lane FX5 (C6b): whether a comparison may decide with no question. Number and range comparisons only when
+    neither side is an aggregate (a word in a sentence never selects one) and the statement's own words name the
+    measured quantity (beyond a unit); every other kind as before."""
+    if p.a.kind not in ("number", "range"):
+        return True
+    stmt, meas = (p.a, p.b) if isinstance(p.a, Statement) else (p.b, p.a)
+    if stmt.aggregate is not None or meas.aggregate is not None or p.note:
+        return False
+    return bool(set(stmt.words) & set(meas.words))
+
+
+_COUNT_ASKED = re.compile(r"\b(?:number|count|amount)\s+of\s+(?:the\s+|all\s+)?([a-z][a-z-]{2,})"
+                          r"|\bhow\s+many\s+([a-z][a-z-]{2,})|\bas\s+many\s+([a-z][a-z-]{2,})", re.I)
+
+
+def _counts_asked(question: str) -> set:
+    """What a question asks to be counted ("the number of squares", "how many stops", "as many beeps"), singular."""
+    out = set()
+    for m in _COUNT_ASKED.finditer(question or ""):
+        word = next(g for g in m.groups() if g)
+        if word.lower() not in ("the", "them", "these", "those", "times"):
+            out.add(rr.singular(word.lower()))
+    return out
+
+
+def _counted(p: Pair) -> set:
+    """What a count comparison counts: its nouns only (lane FX4: the other words of a stated count's sentence, "7
+    shapes, 5 of them squares", are not what that count counts)."""
+    return set(p.a.nouns) | set(p.b.nouns)
+
+
+def _unread_about_table(A: Side, B: Side, pairs: list) -> list:
+    """Lane FX3 (class X-A): number statements of a document that no comparison used, beside a table whose numeric
+    columns they could be about (a unit of the same dimension, or a unit on one side only): "Fuel bought: 778.54
+    litres" when nothing says which aggregate it is. While one exists, the agreement of the other comparisons is not
+    the document's agreement with the table."""
+    used = {id(p.a) for p in pairs} | {id(p.b) for p in pairs}
+    out = []
+    for S, O in ((A, B), (B, A)):
+        if S.kind != "document" or O.kind not in ("table", "tree"):
+            continue
+        columns = [q for q in O.facts if q.kind == "number" and q.aggregate and isinstance(q, Quantity)]
+        for st in S.facts:
+            if st.kind != "number" or not isinstance(st, Statement) or st.get("derived") or id(st) in used or \
+                    _yearlike(st):
+                continue
+            if any(rr.compatible(st.unit, q.unit) for q in columns):
+                out.append(st)
+    return out
 
 
 def _dangling(A: Side, B: Side, pairs: list) -> list:
@@ -1576,6 +1881,64 @@ def _dangling(A: Side, B: Side, pairs: list) -> list:
                     out.append(st)
                     break
     return out
+
+
+# ---- the three structure comparisons of lanes FX3-FX5: WITHDRAWN (owner's decision, 2026-11-27; ADR-081) -------
+# An archive's members against a listing, a drawing's links against a text, a sound's tone times against a cue sheet
+# were built three times and broken three times by fresh reviewers (24 of 27, 30 of 56, 31 of 63 pairs wrong). They
+# are removed (git history keeps them). A question of those kinds, between artifacts of those kinds, gets "cannot"
+# with this reason. Until lane FX7 an older COUNT comparison still answered such a question when it held none of
+# the words below (the fourth review: 9 of 11 such answers wrong, shown only); since lane FX7 a count decides between
+# those kinds only a question that asks for a count or an aggregate, and with no question its answer carries
+# COUNTS_ONLY. The fifth review found 42 of 228 questioned answers still wrong (a count word smuggled into a question
+# about members or times; a listing or cue sheet written as a table); since lane FX8 a count decides only a question
+# that asks nothing but the count (`_PURE_COUNT_WORDS`), tables included. Other comparisons between those kinds (a
+# sound's duration, sizes) are as before.
+
+WITHDRAWN = ("cannot tell: this comparison was withdrawn: it could not be made reliable (an archive's members "
+             "against a listing, a drawing's links against a text, a sound's tone times against a cue sheet)")
+# The words with which a question asks one of those comparisons, per pair of kinds. A closed list of a DECLINE rule:
+# a question holding one of them is never answered between those kinds; it decides nothing.
+_WITHDRAWN_WORDS = {
+    "bundle": frozenset("size sizes sized byte bytes checksum checksums hash hashes hashed digest digests md5 sha sha1 "
+                        "sha256 sha512 crc".split()),
+    "drawing": frozenset("link links linked linking connection connections connected connect connects edge edges join "
+                         "joins joined joining arrow arrows relation relations relationship relationships reporting "
+                         "reports depends dependency dependencies".split()),
+    "signal": frozenset("time times timing timings onset onsets start starts started starting begin begins began "
+                        "timestamp timestamps cue cues when".split()),
+}
+
+
+# Lane FX7: the one plain line a question-less answer between those kinds carries when a count decided it.
+COUNTS_ONLY = ("only counts were compared (how many files, shapes or tones): which files, which links and which "
+               "times they are was not compared")
+
+
+def _counted_kinds(A: Side, B: Side) -> bool:
+    """An archive, a drawing or a sound on one side and a document, tree (lane FX7) or table (lane FX8: a listing or
+    a cue sheet written as CSV) on the other."""
+    return any(X.kind in _WITHDRAWN_WORDS and Y.kind in ("document", "tree", "table") for X, Y in ((A, B), (B, A)))
+
+
+# Lane FX8: the words a pure count question between those kinds may hold besides what it counts: the count words of
+# `_COUNT_ASKED`, a verb of holding ("how many files does the archive hold?"), a word naming an artifact or where it
+# is read from, and a word asking whether it is right. A closed list that only ALLOWS: a question holding any other
+# word is not answered by a count.
+_PURE_COUNT_WORDS = frozenset("number count amount many contain contained containing hold held holding include "
+                              "included including".split()) | WHERE_WORDS | JUDGEMENT_WORDS
+
+
+def _withdrawn_question(A: Side, B: Side, question: str | None) -> bool:
+    """Whether the question asks one of the withdrawn comparisons of these two artifacts."""
+    if not question:
+        return False
+    toks = set(rr.tokens(question))
+    for X, Y in ((A, B), (B, A)):
+        words = _WITHDRAWN_WORDS.get(X.kind)
+        if words and Y.kind in ("document", "tree") and toks & words:
+            return True
+    return False
 
 
 # ---- names, mentions, timing -------------------------------------------------------------------------------------------

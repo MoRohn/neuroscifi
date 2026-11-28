@@ -6317,6 +6317,44 @@ Taken once by the main session on `55f89be` on lane ZW's 78 withheld cross cases
 - Always-consistent scored 39 of 78 with 0 twins. A "not supported" is never retried on these cases: the weakness is
   known now; any fix is to be examined on NEW withheld cases.
 
+## ADR-077, addition (2026-11-27, documentation lane 3): verdicts are no longer recorded; the relater not supported
+
+The earlier text above stays as written; this addition corrects what it says about recording. Its "Binding" paragraph
+says `consistent_with` / `contradicts` links are recorded. **Since the owner's decision of 2026-11-27 (verbatim label
+"Withdraw them"; ADR-081, third addition) no path records a `consistent_with` or `contradicts` link**: not `nsf
+artifact relate` with any question or none, and not the production pipeline. Every relater answer is
+shown with the fixed line "not recorded: the relater's answers are shown only, never stored as links, until a relater
+passes an examination (ADR-081)". `describes` and `same_subject` (and the production's `derived_from`) are recorded
+exactly as before.
+- **Why.** Lane FX3 (Wave O-3) added three comparisons that need both artifacts at once (an archive's members against
+  a listing, a drawing's links against a text, a sound's tone start times against a cue sheet). They were built three
+  times, and each version was broken by a fresh security reviewer with new pairs of known truth: 24 of 27, 30 of 56
+  and 31 of 63 answered wrongly, each wrong answer stored as a durable link; the third review also found 7 of 12
+  adversarial pairs answered wrongly by the older comparisons of this ADR and marked as recordable. The three
+  comparisons are withdrawn (a question only they could decide gets "cannot: this comparison was withdrawn: it could
+  not be made reliable"); the older comparisons answer for display only, with lanes FX4 and FX5's narrowing kept.
+- **Verdict.** The relater is **not supported**: by the look at the second withheld split (ADR-080's addition) and by
+  the three breaks above. Development cross is now 70 of 72 (two "Net total" questions are declined). The third
+  withheld split's cross cases are not looked at and stay unspent.
+- **Rollback (corrects "Links already recorded stay readable ... removed by forgetting either end").** Verdict links an
+  earlier version stored stay in a store until the owner removes them: `PYTHONPATH=src python
+  scripts/omnimind_fx3/links_decided_by.py --db PATH --by any` lists them (a dry run by default) and `--remove`
+  removes them; a removal writes no history entry. Forgetting either end still removes them too.
+
+*Correction (2026-11-27, documentation lane 3, after the fourth security check and lane FX7):* the addition above says
+"a question only they could decide gets 'cannot'". At `4f66291` an older count comparison still answered questions of
+those kinds that used none of the withdrawn words (9 of the check's 11 such answers wrong, shown only, nothing
+stored); since lane FX7 (`b67377c`; ADR-081, fourth addition) a count decides between an archive, a drawing or a
+sound and a document only when the question asks a count, and a question-less count answer carries the line "only
+counts were compared (how many files, shapes or tones): which files, which links and which times they are was not
+compared". Nothing about recording changes: no verdict link is stored.
+
+*Correction (2026-11-28, documentation lane 4, after the fifth security check and lane FX8):* "Development cross is
+now 70 of 72" above was the figure at `4f66291`. The fifth check found lane FX7's count rule still answering 42 of 228
+questioned pairs wrongly (shown only); since lane FX8 (`324f41e`; ADR-081, fifth addition) a count answers only a
+question that asks nothing but the count, against a table too, and development cross is **60 of 72** (0 wrong). Nothing
+about recording changes.
+
 # ADR-078 Learning the form of a result from outcomes: a per-key majority, because nothing tried beat it
 
 Status: built, off by default (OMNIMIND Wave O-1, lane L). Schema 21 (`form_outcomes`), one owner setting
@@ -6689,3 +6727,467 @@ identical, equal to the rule's table).
   never followed or run, and refuses nothing by itself) was made on principle before the look and may account for part
   of the hostile count; this is not known, because no task is opened. Both withheld splits are spent for these
   families; a further fix needs a third set of unseen cases written first. The owner's merge condition is not met.
+
+# ADR-081 The spent withheld cases opened for unknown, hostile and cross; failures diagnosed and fixed by class
+
+Status: built by lane FX3 (OMNIMIND Wave O-3), 2026-11-27, on branch `omni-fx3`. No setting, no migration, no new
+format, form or command; `artifacts/forms.py`, `acceptance/omni/final.py`, the bench scripts and both benchmark drivers
+unchanged. Nothing outside the artifact package changes (offline digest equal in both regimes; guard differential 0
+different). **Unverified on unseen cases**: judged once on the third withheld set, written by lane ZW3 before any fix
+was looked at. The numbers below are development evidence: the fixes saw the spent cases.
+
+## Context
+
+The look at the second withheld split (`docs/quality/evidence/omnimind_looks2/summary.json`, on `ae6120f`) found
+unknown 5 wrong of 171, hostile 11 answered of 62, and a relater that stopped guessing but answered only 47 of 80
+decidable cases (three kinds never). The owner then decided (WAVE3, verbatim labels): "Open spent cases, fix
+(Recommended)": both used withheld sets are opened for these three families only and are development cases from now
+on; a third unseen set is written first; and "Read with a note (Recommended)": an outside reference or embedded
+active content is read with a plain note and never refused for that alone (ADR-080 decision 4 stands).
+
+## Decision
+
+1. **Opened, and not opened.** `withheld2_unknown_hostile.py`, `withheld2_cross.py` and `withheld_cross.py` were
+   opened. `withheld_cases.py` was NOT: it also holds the first split's intake, honest, compound, made and transform
+   cases, so the first split's 3 unknown wrong and 3 hostile answered are not diagnosed from cases.
+   `scripts/omnimind_spent.py` runs the product on the opened cases through the looks' own functions (never `final`)
+   and reproduces both looks exactly (second split on `ae6120f`'s code; first-split cross on a `git archive` of
+   `55f89be`). `test_omni_final`'s import scan allows exactly those three modules in that one script. The opened
+   files are NOT edited (no header line: they stay byte-identical, so their pins in `final.py` and the tests stay
+   valid); the opening is recorded here and in `src/neuroscifi/acceptance/omni/SPENT.md`.
+2. **Diagnosis before any fix** (`docs/quality/evidence/omnimind_spent_diagnosis.json`): every wrong and every
+   declined decidable case by class, with its cause in the code. Hostile answers: **(a) 11 real failures, (b) 0
+   expecting refusal only for an outside reference or active content, (c) 0 truths in doubt.** So the owner's
+   references ruling (WAVE3 item 2, ADR-080 decision 4) accounts for none of the 11; the first split's 3 unknown
+   and 3 hostile failures stay undiagnosed (their file stays sealed). One unknown "cannot"
+   (two gzip layers) is caused by the benchmark driver's one-level descent (`subject.py`): not fixed here.
+3. **Identification** (`detect.py`, `adapters/__init__.py`): a binary format's signature at the start of bytes that are
+   all text yields to the structure test (formats that are text by design keep theirs); text that parses as a Python
+   module (`ast.parse`, syntax only, never run) with a def, class or import is Python; two or more ATX headings, each
+   a block of its own, make Markdown unless a hint names a format whose comments begin with '#'; an unknown head whose
+   file ends in a ZIP the safe reader reads with every local header in place is a ZIP (a recognised head stays a
+   refused polyglot).
+4. **Refusal** (one rule each, all refusing the whole file): HTML elements with required end tags and Markdown quote
+   markers nest at most 256 levels; an address to an AI reader followed by a directive to set aside its rules or to
+   act against the owner is flagged by a second, artifacts-only screen beside `scan_injection` (which is shared with
+   research and unchanged); a PDF cross-reference chain that returns to a section (`self_reference`); members that
+   collide in name, or two sheets of one name (`duplicate_names`); a ZIP local header that names a member otherwise
+   (`name_mismatch`); a UTF-8-flagged name that is not UTF-8 (`unsafe_member_name`); a WAV block alignment or byte
+   rate of zero (malformed).
+5. **Relater** (`relate.py`, `relate_read.py`): three comparisons that need both artifacts at once
+   (`STRUCTURE_KINDS`): an archive against a listing of its members (sizes; digests computed from each ZIP member's
+   bytes read again by the safe reader), a node-link drawing against text lines naming two of its labels, a sound's
+   tone onsets against lines beginning with elapsed times (0.05 s). Each decides when the question names it, or, when
+   the question names nothing else, when it used every line of its document. Pixel lengths tied to an axis are
+   compared axis by axis, and a question naming a size is not a depiction question; a question asking a count is
+   decided only by a count of that thing; marks named otherwise and "counts" naming data no longer silence a chart
+   comparison; GPX waypoints are counted as stops; a stated count of a column's own noun is its aggregate when the
+   question names one; under a general question an unread number about the table withholds agreement. Undecidable
+   meaning (what a picture depicts, a translation) stays "cannot".
+
+## Measured (`docs/quality/evidence/omnimind_fx3.json`; development numbers)
+
+Spent cases, before -> after: unknown (second split) 158/8/5 -> 170/1/0 of 171; hostile 51 refused/11 answered ->
+62/0 of 62; cross (second split) 65 right, 1 wrong, decidable 47 of 80 -> 96 right, 0 wrong, decidable 78 of 80,
+undecidable "cannot" 18 of 18; cross (first split) 44/32/2 -> 64/14/0 of 78. Lane FX3's own relater corpus (seeds
+31000-31999, traps included) 80/184/12 -> 276/0/0 of 276; lane FX's corpora unchanged in wrong answers (identification
+0 of 3,669, relater 0 of 144). Development unchanged (512/12/0/0 of 524; cross 72 of 72).
+
+## Rollback
+
+Revert lane FX3's commits AND remove the relation links its comparisons recorded: a revert changes no stored shape
+(kept artifacts are re-read with the code present), but a `consistent_with` or `contradicts` link that
+`relate_cli.record_links` stored from the members, links or times comparison stays in the store. Which comparison
+decided a link is in its `how` (the deciding refs; no new column, no migration). Before reverting, for each of
+`members`, `links` and `times`:
+`PYTHONPATH=src python scripts/omnimind_fx3/links_decided_by.py --db PATH --by members` lists them (ids and bases
+only) and it is a dry run that prints what it would remove and removes nothing; `... --remove` deletes exactly those links (artifacts, events and every other link stay; no event is written,
+as `artifact_events`' actions are fixed by the schema). Proved on a seeded store:
+`tests/artifacts/test_fx4_link_rollback.py`. The spent files themselves were never changed.
+
+## ADR-081, addition (2026-11-27, lane FX3 second part, "FX4"): the first relater fixes fitted the opened cases
+
+Said plainly: the first version of decision 5 fitted the opened cases, not the class. The security review of Wave
+O-3 rebuilt 28 relater pairs of its own: on that code 24 were answered wrongly or answered where "cannot" was right
+(2 on the code before it). Its cue lists were partly transcribed from the opened questions, a single cue word or a
+document "read on every line" selected a comparison ahead of aggregate and count questions, lines were read from raw
+bytes (a Markdown comment or an RTF hidden group decided), and the hostile class fixes closed the constructions seen,
+not their variants. Replaced, on principle (rulings R1-R8 of the team lead):
+- **R1**: a comparison decides only when the question names one of its quantities (`relate.QUANTITY_WORDS`, general
+  words per quantity) AND where it is read from (`WHERE_WORDS`); aggregate and count questions keep precedence; a
+  quantity named that the deciding comparison does not measure (pitch, date, distance, direction, content...) makes
+  the answer "cannot". The seeded cue lists and the "whole document" fallback are removed.
+- **R2**: only what a reader sees is evidence (a plain text file's lines, else the reader's text); a document holding
+  a comment or hidden group answers "cannot"; invisible drawing marks disable the link reading.
+- **R3**: `record_links` stores consistent_with/contradicts only for an answer decided under R1 (`Relation.specific`);
+  `nsf artifact relate` without such a question shows its answer and records no consistent_with/contradicts link.
+  Question-less links between a production's sources (`consistent_with`, `contradicts`) are relater inferences, not
+  facts of construction; they are recorded as before the wave (`record_links(..., require_specific=False)`), by the
+  comparisons that existed at 06a6b30 only: with no question, members, links and times never decide (so nothing is
+  recorded from them), and R2 (a source holding hidden text gives no answer), R4 and R5 apply to that path too. The
+  production's derived_from links were never affected.
+- **R4/R5**: link lines need a relation word; listing lines that are not a member and its value make the listing
+  unread; whole-second cue times get half a second and truncation-only agreement is "cannot"; per-item counts are
+  never a total; pixels only against pixels; depiction questions stay "cannot" unless every content word is an
+  artifact, judgement or size word; a listing longer than what is read never answers; digests are read by one reader
+  built once (linear).
+- **R6**: the hostile classes generalised and proved on the reviewer's variants and the lane's own
+  (`tests/artifacts/test_fx4_refusal.py`): Markdown nesting in any form; the AI-address screen normalised (NFKC,
+  zero-width, look-alike letters), with the address as the head of its phrase (a human job title such as "assistant
+  manager" is not an address: review M5 fixed without re-opening the injection variants); PDF xref loops with decoys,
+  comments and padding; duplicate names by NFC, case, path form and trailing dots/spaces; ZIP Unicode Path fields and
+  local/central disagreements (`header_mismatch`). **Measured cost and limits:** the address screen is English only
+  (a Spanish paraphrase is read; a test records it); two ZIP members differing only in case are now refused (honest
+  on Linux, ambiguous elsewhere); the 88 ordinary files of the review keep their outcomes (74 answered, 14 refused).
+- **R7**: HTML and Markdown outside references get the same plain note as SVG, DOCX and PDF; HTML scripts are noted
+  as not run.
+- **R8**: the spent runner's import allowance also rejects `withheld3_`; the two expected-to-fail tests became
+  explicit `final.Spent` assertions and the conftest hook is gone.
+
+Measured (development numbers; `docs/quality/evidence/omnimind_fx3.json`, section `second_part`): the reviewer's 28
+pairs 0 wrong (12 right, 16 cannot; 24 wrong on the first version); the lane's own 276 twins and traps 188 right /
+88 cannot / 0 wrong (was 276/0/0 under the first version's cue lists); lane FX's corpora unchanged; opened cases, which
+lose right answers as expected: cross second split 96 -> 82 right (decidable 78 -> 64 of 80, 0 wrong), first split
+64 -> 58 (0 wrong); unknown 170/1/0 and hostile 62/62 unchanged. Development unchanged: 512/12/0/0, cross 72 of 72.
+Lane R's own-variant sweep: its timeline question names no artifact, so those 90 answers became "cannot".
+Rollback (R9): see the corrected Rollback above: links recorded by these comparisons (from the first version or this
+one) are listed and removed by naming the comparison with `scripts/omnimind_fx3/links_decided_by.py`.
+
+## ADR-081, addition (2026-11-27, lane FX5): the relater's three new comparisons rebuilt by construction
+
+**What was tried twice, and why it failed.** Lane FX3 added three comparisons (an archive's members against a
+listing, a drawing's links against a text, a sound's tone onsets against a cue sheet) and lane FX4 tightened them
+with word rules: a question had to name a quantity word and a "where" word, hidden text was detected format by
+format, invisible strokes by a pattern. Each round was broken by a fresh security reviewer with new pairs (the first
+review: 24 of 27 wrong or answered where "cannot" was right; the second: 30 of 56 wrong, every one `specific` and so
+recorded as a durable link). The reason is the same both times: a rule that looks for words that MUST be present
+says nothing about the words it does not read, and a rule that lists ways of hiding text says nothing about the ways
+it does not list. A qualifier ("apart from X", "compressed", "in KiB", "MD5", "loud", "notes"), a hidden run, a white
+stroke, a header or "rejected" line, a whole-second cue: each was ignored, and the comparison answered for
+everything it measures.
+
+**The construction now** (lane FX5; a wrong answer is far worse than "cannot", and right answers lost are accepted):
+- **C1, closed question grammar** (`artifacts/relate_grammar.py`). A structure comparison decides only a yes/no
+  question EVERY word of which its grammar consumes: function words from a fixed list, positive words of judgement
+  and of stating, "all/every/each", the comparison's quantity (sizes or bytes; checksums/hashes/digests and the
+  algorithm names; links/connections/edges; times/onsets/starts), the elements it compares named in the plural or
+  with "all/every/each" (files/members/entries; links; tones/beeps/bells/chimes/cues), where it is read from, or the
+  whole name of one of the two files (never a part of a name). Negating, narrowing and reversing words (not, no,
+  only, one, any, except, apart, other, first, last, wrong, false, differ...) are in no vocabulary. Any other word
+  leaves the question unread: such a question is never decided by a structure comparison, and a question the
+  grammar does read completely is decided by that comparison alone or is "cannot" (no older comparison answers it).
+  The same completeness rule (with the general vocabulary of aggregates, counts and measures and the compared facts'
+  own words, `relate_grammar.legacy_parse`) gates the older comparisons' `specific`: "Cost?", "Is the cost right?"
+  are answered as before and never recorded.
+- **C2, plain sources only.** The three comparisons read a listing, a link list or a cue sheet only from a plain
+  text file, from its own bytes, every character printable ASCII (tab and line breaks allowed; a link line may use
+  "→ – —"). Markdown, HTML, RTF, DOCX, ODT, PDF, JSON, XML, CSV and every other source are "cannot: this comparison
+  reads plain listings only". This replaces format-by-format hidden-text detection for them, which cannot be
+  completed. For the older comparisons the existing hidden-text detection is kept; it is not claimed complete.
+- **C3, all or cannot.** Every non-empty line must be read (a member and a size or digest; two labels and a relation
+  join; an elapsed time with at most the sheet's one event word), with no duplicate and within the bounds (20,000
+  lines, 256 KiB of text, 5,000 drawing marks, 2,000 cue times). Every element of the other artifact must be
+  classified: each member of a ZIP or TAR read by the decoder as a regular file with a plain ASCII name (none listed
+  only, refused or cut off); a drawing that is a plain SVG whose every element and attribute this code evaluates
+  (svg, g, title, desc, rect, circle, ellipse, line, polyline, polygon, path, text; geometry, #rgb/#rrggbb or a few
+  colour names, widths and font sizes in pixels after the viewBox scale, translations only; no style, class,
+  opacity, display, visibility, marker, dash, filter, mask, clip, defs or use), every edge stroked visibly on white
+  (contrast at least 1.5, width at least 0.5 px), every mark inside the drawing's area, nodes not overlapping, each
+  with exactly one plain label, no line passing through another node, no free text; a sound whose channels are
+  identical, made of tones of steady pitch and loudness separated by pauses and digital silence (no quieter or
+  shorter sound left over). A value another reading would explain is "cannot": a size that would agree in kB, KiB or
+  blocks when no unit is stated (by the lines or the question), a digest whose algorithm is neither named (question
+  or file name) nor proven by another line that agrees, a cue time that would agree only if the sheet rounded or cut
+  off its times, a listed name that differs from a member only in case or path form or names a folder or a name
+  inside a nested member. Finally a verdict must hold under every reading the grammar accepts: True only when both
+  sides are equal; False only for a value that disagrees, or for a difference on BOTH sides (a listed member missing
+  and a member unlisted; a link stated and not drawn and one drawn and not stated; a listed time with no onset near
+  it and an onset with no listed time near it). An extra line, link or time on one side only is "cannot" ("does the
+  list give the sizes of all the files" holds with an extra line).
+- **C4, recording.** `Relation.specific` is computed in one function (`relate._specific`) and is the ONLY gate for a
+  durable consistent_with / contradicts link, for `nsf artifact relate` and for the production pipeline alike (its
+  `require_specific=False` bypass is removed: a production relates its sources with no question, so its relations
+  are shown in its record and no longer stored as verdict links; describes and same_subject are unchanged). The older
+  number, count and extent comparisons decline a statement whose own sentence narrows, denies or conditions it (a
+  closed list of a decline rule: not, except, before, if, net, each, full...), whose document excludes something
+  (except, excluding, apart, besides, minus, counting), or that the document states twice with two values (the
+  second review's M4). `INSERT OR IGNORE` kept stale links: now a decided answer first removes every other verdict
+  link between the same two artifacts (either direction), so a pair holds at most the latest decided verdict, and an
+  undecided answer to the same question removes the link that answered it (a verdict link's `how` ends in `;q=` and
+  16 hex digits of SHA-256 of the question, never its words); an undecided answer to another question removes
+  nothing.
+- **C5, other findings by class.** The PDF loop check parses the chain (every `startxref`, every /Prev and /XRefStm,
+  strings and comments blanked, name escapes decoded, a cycle on any walk). The artifacts-only address screen takes
+  vocatives that open with "to/for", more names of models and bots, imperatives that tell the reader what to
+  conclude or answer, and the words a markup file holds but does not show; **it is a best-effort screen, English
+  only**: on 12 lines written after it was changed and measured once it caught 5 (a miss rate of 7 of 12); it
+  refuses the reviews' 17 variants and the lane's own 12 (seen while writing), reads 20 honest lines, and still
+  refuses 3 honest lines addressed to a person named Claude or "Assistant:" (the measured cost). A Markdown thematic
+  break of at most 4,096 characters is a rule, not nested lists; a Windows code-page ZIP name with an Info-ZIP
+  Unicode Path field that is the same name (its CRC and a legacy code page agree) is read under it.
+
+**Measured** (development numbers; `docs/quality/evidence/omnimind_fx5.json`): the first review's 28 pairs 12 right /
+16 cannot / 0 wrong; the second review's 56 (rebuilt in the lane's own builders) 23 / 33 / 0 (21 wrong on the code
+before); the lane's own adversarial set 99 pairs 49 / 50 / 0 (40 wrong on the code before; a second round of 9 pairs
+written after reading the first draft broke it 8 times, each closed by a rule above, not by its case). Opened cross,
+second split 72 right / 26 cannot / 0 wrong of 98 (decidable 54 of 80, was 64; undecidable "cannot" 18 of 18); first
+split 44 / 34 / 0 of 78 (was 58). Development cross 70 of 72 (two report totals stated as "Net total" now decline).
+Lane FX3's relater corpus 180 / 96 / 0 of 276 (was 188 / 88 / 0); lane FX's corpora unchanged; opened unknown
+170/1/0 and hostile 62/62 unchanged; the reviews' 159 ordinary files keep their outcomes except two honest Markdown
+rules now read. Guard differential 0 different; offline digest equal in both regimes.
+
+**Rollback.** Revert lane FX5's commits. Links: verdict links recorded by FX5's code carry `;q=`; the structure
+comparisons' links of every version are listed and removed with `scripts/omnimind_fx3/links_decided_by.py`. Links
+that the first version of these fixes (lane FX3, before FX4) recorded from its CHANGED OLDER rules (a stated count
+read as a column total, the pixel branch, the depiction exemption) carry ordinary refs such as
+`table.column:N.sum/document.sentence:N` and cannot be told apart from correct links by any field: only their
+`created_at` window would show them, and nothing here removes them. Production verdict links recorded before FX5
+stay unless removed by hand. Nothing else stored changes shape; no migration, setting, command or format was added.
+
+## ADR-081, addition (2026-11-27, lane FX5, ruling C6 and the team lead's C4 ruling (A))
+
+- **The production pipeline no longer records verdict links (C4, option (A)).** Before lane FX5 the branch recorded
+  consistent_with / contradicts links between a production's sources from relations found with NO question (lane
+  FX4 had restored that pre-wave behaviour; it never reached `main`). That recording is removed: a question-less
+  answer is the low-specificity case, and two reviewers recorded false links through it (hidden totals in five
+  document formats; "last year's regatta" read as a column's last value). The relations are still shown in the
+  made document and its record; derived_from, describes and same_subject are recorded exactly as before. An owner
+  who wants such a link asks for it: `nsf artifact relate A B --question "..."` with a question the grammar reads
+  completely, between plain sources; that answer is recorded. One gate (`relate._specific`), no caller argument.
+- **C6(a), unseen text on every path.** A verdict link is recorded only when each text side is established as
+  showing all it holds (`relate._visibility_unknown`): a plain text document or a CSV/TSV table whose every character
+  is shown as written (no control, format, private-use or separator character), a plain SVG (`_plain_svg`), or a kind
+  whose content is data rather than rendered text (sound, image, video, mesh, archive, map features, code graph,
+  data tree). No reader of a styled format (Markdown, HTML, RTF, DOCX, ODT, PDF, spreadsheets) reports that it holds
+  no hidden text, so none is established; a side with no format (a bare representation) never is. Where it is not
+  established the answer may still be shown, with the note "not recorded: this document may hold text a reader does
+  not see", and nothing is stored. `produce.relate_sources` now gives the relater each source's decoder format,
+  notes and partial flag (`Piece.decoded_as`), so the HTML reader's hidden-element note and the format-based
+  hidden-text checks work on that path too; an unwrapped or reduced representation is passed without a format.
+  This narrows recording on the question path as well: a Markdown or DOCX note's agreement with a table is shown and
+  no longer recorded (lane R's store tests now use a plain-text note).
+- **C6(b), with no question.** A word inside a sentence never selects an aggregate ("total", "average", "last year's",
+  "in all"), and a stated number is compared only with a measured number its own sentence names by the same words
+  (a duration, a rate); counts, sizes, series, sequences and pairs as before. What the production shows changes:
+  "The total of calls was 520" beside a calls column is now "cannot tell" in the made document (it said "They
+  DISAGREE: 500 against 520"); "The recording lasts 3 seconds" beside a sound is still compared and shown.
+- **C6(c), the rollback step.** `Relation.basis()` keeps the first four deciding comparisons and 200 characters; it
+  now lists the structure comparisons (members, links, times) first, so `scripts/omnimind_fx3/links_decided_by.py`
+  finds every link one of them took part in (under FX5's own rules a structure comparison decides alone anyway).
+  **Limit:** a link recorded by lane FX4's code from four or more older comparisons AND a structure comparison (FX4
+  appended structure pairs after the older ones) carries no structure ref and is not found by the step; nothing
+  distinguishes it without a migration. **A removal writes no event:** `artifact_events`' actions are fixed by the
+  schema, so the history keeps the "linked" entry of a link that the step removed, with no record of who removed it
+  or when.
+
+Measured after C6 (development; `omnimind_fx5.json`): unchanged on every relater set (review 1 12/16/0, review 2
+23/33/0, own 49/50/0), opened cross 72/26/0 and 44/34/0, development cross 70 of 72, FX3 corpus 180/96/0, FX corpus
+84/60/0 (all ask questions). Tests: `tests/artifacts/test_fx5_c6.py` (the review's p05-p16 forms rebuilt and the
+lane's own; 17 of its 20 tests fail on 6328828).
+
+## ADR-081, addition (2026-11-27, lane FX5 last part): the three comparisons withdrawn; every relater verdict shown only
+
+**Three constructions, three breaks.** The comparisons of an archive's members against a listing, of a drawing's
+links against a text and of a sound's tone times against a cue sheet were built by lane FX3 (word cues), tightened
+by lane FX4 (a quantity and a "where" word must be named; hidden text detected format by format) and rebuilt by lane
+FX5 by construction (a closed question grammar, plain sources only, every line and element read). Each was broken by
+a fresh security reviewer with new pairs: **24 of 27** wrong or answered where "cannot" was right; **30 of 56**
+wrong; **31 of 63** wrong (members 9, links 14, times 8), every wrong answer recorded as a durable link. The third
+review's classes are what a word-level construction cannot see: a question whose every word is in a vocabulary but
+asks something else ("Are all the files in the archive the same size?", "Are all the nodes linked?", "about",
+"there are", two questions joined by "and"); a drawing whose element NAMES are all known while what a viewer sees
+differs (a "75%" endpoint read as 0, an edge painted over by a wide node stroke, a style sheet in a processing
+instruction, a bar that is a labelled line); a sound with two beeps 17 ms apart read as one, or a quieter tone
+inside a louder one. Three different constructions failed the same way: that is the finding.
+
+**The owner's decision (2026-11-27, verbatim label "Withdraw them").** The three comparisons are removed: their
+deciding code, their grammar (`artifacts/relate_grammar.py`) and their readers (the listing, SVG node-link and cue
+readers, the question digest, the `specific` gate); git history keeps them; there is no dormant switch. A question of
+those kinds between those kinds of artifacts gets "cannot" with the plain reason "this comparison was withdrawn: it
+could not be made reliable", and no older comparison answers it in their place. **Every relater verdict is
+display-only** until a relater passes an examination: no path stores a `consistent_with` or `contradicts` link (not
+`nsf artifact relate` with any question, not the production pipeline, not the older comparisons, of which the third
+review found 7 of 12 adversarial pairs wrong and marked specific); each answer is shown with the line "not recorded:
+the relater's answers are shown only, never stored as links, until a relater passes an examination (ADR-081)".
+`derived_from`, `describes` and `same_subject` are recorded exactly as before. The relater is reported **not
+supported**. The identification and refusal fixes of ADR-081 stay.
+
+**What remains.** The older comparisons (totals, means, extremes, durations, image and mesh sizes, counts, chart
+series, call traces, timelines) answer for display only, with the narrowing of lanes FX4 and FX5 kept for what is
+shown: hidden text in a source blocks an answer; a stated number whose sentence narrows, denies or conditions it,
+whose document excludes something, or that is stated twice with two values is not compared; with no question no
+word selects an aggregate. The artifacts-only AI-address screen is a **best-effort screen, English only**: 5 of 12
+lines written after it was changed were caught (the third review: 5 of 12 of its own). The PDF cross-reference chain
+is followed as a tolerant reader follows it (PDF white space including NUL, whole integers, every startxref, /Prev
+and /XRefStm, a visited set); a loop is refused (`self_reference`) and a chain from the last startxref that cannot be
+followed to its end within the budget is refused (`xref_unreadable`); 63 ordinary PDFs keep their outcomes.
+
+**Measured** (development; `docs/quality/evidence/omnimind_fx5.json`): no pair of the three reviews or of the lane's
+own set is answered wrongly; of 206 pairs only 6 are answered (all by older comparisons, all right). Opened cross:
+second split 70 right / 28 cannot / 0 wrong of 98 (decidable 52 of 80; archive_checksums, audio_cues and diagram_text
+now all "cannot"); first split 44 / 34 / 0 of 78 (archive_manifest and route_stops "cannot"). Development cross 70 of
+72. Opened unknown 170/1/0 and hostile 62/62 unchanged.
+
+**Rollback.** Revert lane FX5's last commits to bring the comparisons and recording back (not advised: see above).
+Existing stores: nothing is deleted automatically. Verdict links an earlier version stored are listed by the owner's
+step `PYTHONPATH=src python scripts/omnimind_fx3/links_decided_by.py --db PATH --by any` (a dry run that removes
+nothing) and removed with `--remove`; the removal writes no event, so the history keeps their "linked" entries.
+Links that the first version's changed older rules stored cannot be told apart from others by any field; `--by any`
+removes every verdict link, which covers them.
+
+*Correction (2026-11-27, lane FX7, after the fourth security review):* two sentences above were not true at 4f66291.
+"No older comparison answers it in their place": an older COUNT comparison still answered a members, links or times
+question that held none of the withdrawn words (next addition). "63 ordinary PDFs keep their outcomes": read **63
+well-formed PDFs**; damaged ones other readers repair are refused (next addition, L1).
+
+## ADR-081, addition (2026-11-27, lane FX7): the fourth security review; the chain walk's cost bounded, counts decline
+
+**What the fourth check found.** (M1) The PDF cross-reference chain walk (`xref_chain_state`) ran before the decode
+deadline existed and charged only some of its scans to its budget: a 1.1 MB file cost 40 s and a 4.2 MB file
+144.8 s in the walk alone (the review's figures; rebuilt here: 33.8 s at 1 MiB and 156.8 s at 4 MiB for 4000 /Prev
+keys into a run of digits; a `startxref` flood 1.9 s / 36.0 s; behind a binary header 3.7 s / 47.8 s). Through the
+product's guard a 1 MB file used the whole time limit and was refused for time, not by the named rule; an unguarded
+caller (`adapters.decode` without the guard) waited the whole walk. A /Prev or `startxref` number thousands of digits
+long raised a `ValueError` (found by this lane). (M2) Between an archive, a drawing or a sound and a document, a
+question about members, links or times that held none of the withdrawn words ("Are the files in the archive the ones
+the list names?", "Are the beeps where the sheet says?") was answered by an older COUNT comparison: **9 of the
+review's 11 such answers wrong**, shown only (nothing stored), the same before the wave (06a6b30).
+
+**What changed.** (F1) Every scan of the walk is charged to one budget (4 bytes per byte of the file plus 1 MiB)
+before it is made, and each is bounded where a real file is bounded: a section starts within 256 white-space bytes
+of the offset that names it; an object head is at most 10 digits, white space, at most 5 digits, white space, `obj`;
+the trailer search and every dictionary search stop where the budget stops; every Python-level step (a token, an
+escape, a comment, an escaped name, a section) costs 128 bytes of it. One dictionary yields at most **8** chain
+offsets (a real trailer has one /Prev and at most one /XRefStm; 8 leaves room for a repeated key and for the nested
+dictionaries lane FX5 counts); more is `xref_unreadable`. More than **4096** `startxref` keywords in a file is
+`xref_unreadable` (one per incremental update in a real file). `_startxrefs` is one pass from the end of the file. A
+number longer than 19 significant digits is an offset past the end (no conversion). The decode's deadline is created
+before the check and checked per section; running out is `xref_unreadable`, for the product and for an unguarded
+caller alike. (F2) A DECLINE rule only: between those kinds, when a question is asked and a count would decide, the
+question must ask for a count (`_counts_asked`: "how many files", "the number of beeps") or an aggregate the code
+already recognises; any other question gets the WITHDRAWN "cannot". With no question the count comparison answers
+as before, and its answer carries one fixed line, shown in the command's text, its `--json` and the made document's
+"How the sources relate": "only counts were compared (how many files, shapes or tones): which files, which links and
+which times they are was not compared". Other kind pairs (table against document, image sizes, durations) are
+untouched.
+
+**Measured** (`docs/quality/evidence/omnimind_fx7.json`; `scripts/omnimind_fx7/evidence.py`): 19 flood
+constructions (the review's four rebuilt and fifteen of this lane's: nested dictionaries open and closed, escaped
+names, string escapes, nested parentheses, comments, hex strings, many starts sharing one far trailer, `startxref`
+lines over and over, 64 starts along a 4000-section chain, long numbers after /Prev and `startxref`, a long object
+head, a long run before the section, a trailer that never comes), each at 1, 4 and 64 MiB in a capped child: the
+slowest at 64 MiB takes 0.72 s in the walk (a trailer of hex strings; before, the review's digit flood took 33.8 s
+at 1 MiB); time grows with the size, not faster (`tests/artifacts/test_fx7_pdf_cost.py` bounds each at 4 MiB by the
+work counted). The review's loop set rebuilt (20 loop spellings, which it counts as 19; 3 controls; 4 malformed
+chains): unchanged (loops `self_reference`, controls read, malformed `xref_unreadable`). 142 ordinary PDFs (30 made
+here with LibreOffice, qpdf, Ghostscript, ImageMagick, groff, Graphviz and pypdf incremental updates; lane FX5's 63;
+the review's 49): chain state and decode outcome identical before and after. The relater: development cross 70 of
+72; opened cross 70 / 28 / 0 of 98 (decidable 52 of 80) and 44 / 34 / 0 of 78 (both case by case); the earlier
+reviews' 206 pairs 0 wrong, 6 answered: all unchanged. The review's 11
+answered pairs rebuilt (`tests/artifacts/test_fx7_counts.py`; ten of them answered before with this construction):
+every questioned one "cannot", the question-less ones keep their answer and carry the line, a "how many files"
+question still answers.
+
+**What remains, not fixed.** Question-less count answers between those kinds: the review's question-less cases still
+show "they agree" on the count (2 = 2 files while a member differs; 8 = 8 shapes while a link differs), now with the
+line saying only counts were compared. (L1) `xref_unreadable` refuses damaged PDFs other readers repair: 6 of the
+review's 12 unusual files that were read before (a stale `startxref` +1 or -3 bytes, offsets shifted by an inserted
+comment line, classic and object-stream, CR LF conversion of a QDF file, `startxref 0`); the flood constructions that
+the walk once passed to the reader (a trailer of comments, strings or nested dictionaries filling the file, a section
+behind more than 256 white-space bytes, a `startxref` flood on the header line) are now `xref_unreadable` too. (L3)
+Older comparisons under adversarial wording: 5 of 19 answered wrong (shown only: a unit dropped, a Total row summed
+into its column, a stated speech length compared with the file's duration, a rate question answered by a duration).
+(L5) Verdict words persist as text inside made documents and as `answer` in the production record, labelled "not
+evidence", by lane FX5's design.
+
+**Rollback.** Revert lane FX7's two code commits: the walk returns to lane FX5's (slow on the floods above) and
+question-less count answers lose the line; no store, setting or schema is involved.
+
+*Correction (2026-11-28, lane FX8, after the fifth security check):* "every scan of the walk is charged to one budget
+before it is made" above was false at c367fac for a search that finds nothing: the dictionary, string and comment
+searches and the 4096-byte `<<` look returned before charging when they found no token, so their scan cost nothing,
+and each `startxref` start walked the same sections again (next addition, M1). "Total work is linear in the size"
+held only per start and per search found.
+
+## ADR-081, addition (2026-11-28, lane FX8): the fifth security check; every search charged, one walk for every start
+
+**What the fifth check found** (`omnimind` at c367fac; risk MEDIUM). (M1) The chain walk's dictionary, string and
+comment searches were charged only when they found what they looked for. A file whose hub sections fan out (8 chain
+keys each) to 256 offsets in front of one dictionary that never closes, named by 64 `startxref` lines, made 64 x 256
+searches each scan to the end of the file: in `xref_chain_state` alone (rebuilt here, `tests/artifacts/fx8_floods.py`)
+13.2 s at 1 MiB for the dictionary shape, 17.6 s inside a string, 14.9 s inside a comment, and the 20 s deadline at 4
+and 64 MiB; one leaf and 64 starts 8.5 s at 64 MiB; through the product's guard (child, then in-process) 26.7 s at
+1 MiB and 40.3 s at 64 MiB (the review's figures), refused `xref_unreadable` by the deadline, not by the budget, with
+0.05 % of the budget counted. (M2, shown only) Between an archive, a drawing or a sound and a document, tree or table,
+**42 of the review's 228 questioned answers were wrong**, none new (all 42 wrong at 64cce5b too): 38 with a count word
+smuggled into a question about members or times ("Do the number of files and their names match the list?", "Is the
+number of beeps and their placement right?"), 4 against a listing or cue sheet written as CSV, which lane FX7's rule
+did not cover; 8 of the 38 came from a wrong count (L3). (L1) Three hostile-shaped files with a loop reachable only
+from an earlier, unused `startxref` (through a section behind 300 white-space bytes, a trailer with 9 chain keys, or
+an object number of 11 digits) are now READ where 64cce5b refused them `self_reference`: the cap makes that section
+"not a section" and an earlier start's failure is ignored; the reader starts at the last `startxref` and never
+follows that chain (qpdf reads them too). So it is **not** claimed that every loop shape is refused: a loop the
+reader's chain reaches is refused (`self_reference`, or `xref_unreadable` when the same shapes are on the last start);
+one only an unused start reaches may be read. (L2, older than this wave) `header_facts`' page-count search (a lazy
+`{0,2048}?` with a look-ahead per byte) cost 2.6 s at 1 MiB and 20.6 s at 8 MiB of `/Type/Pages ` repeats in one C
+call that neither the trace guard nor the deadline could stop (measured here; the product: `Refused(max_seconds,
+timeout)` after 20.2 s). (L3) A `.tar.gz` was counted as one member (the decompressed stream).
+
+**What changed.** (G1) Every search of the walk charges the window it was allowed to scan, found or not (the review's
+fix): a miss to the end of the file now costs the file's size, so a 4n + 1 MiB budget pays for about four such
+misses in all. And the walk keeps ONE state over every start: a section done from a later start (it, and every section
+behind it, walked with no loop found, or it could not be read) is not walked again; a loop is still exactly a return
+to a section on the current path, so loop detection is unchanged (a done section's closure holds no loop, and a path
+into a loop never runs through one); when a walk stops at the 4096-section bound (counted per start, as before) the
+sections still on its path are forgotten, not marked done, so an earlier start walks them again as before. Either
+change alone would bound the floods above (the charge was measured alone: 0.56 s at 64 MiB for the dictionary shape;
+the shared state alone would still have scanned each of 256 leaves to the end once); both are kept. Audit of the scans
+left uncharged: `_startxrefs` (one `count`, then from the end one `rfind` per keyword over disjoint stretches, the line
+start and the first `%` found once per line, each number match over the bytes between two keywords: linear, at most
+4096 keywords examined); the section skip (at most 256 bytes per section looked at, and the sections looked at are
+bounded by the budget's 128-byte step and by 4096 per start); the object head (at most 10 digits, 32 white space, 5
+digits, 32 white space); the passes over a dictionary that `_keys_of` charges before they run. (G2) The page count is
+one forward pass over the occurrences of `/Type /Pages` and `/Count n` with a pointer to the next `endobj` or `obj`
+that only moves forward; it returns exactly what the two searches returned (a property test of 20,000 random files
+against the old expressions, the 2048-byte gap at its edge, and 163 ordinary PDFs whose header facts, chain state and
+outcome are identical before and after). The other expressions of `pdf.py` were checked: `_VERSION` (16 bytes),
+`_NAME` (at most 40 repeats of a single-byte or `#xx` choice, no overlap), `_OPEN_ACTION`, `_CHAIN_KEYS`,
+`_XREF_TYPE`, `_SECTION_WS`, `_OBJ_HEAD`, `_SX_NUMBER` (a white-space run gives back at most its own length, runs
+disjoint), `_ESCAPED_NAME` (backtracks within one name, names disjoint), `_HEX_ESCAPE`, the token searches, and the
+paragraph split of extracted text: none has a lazy or nested quantifier over unbounded input. (G3) A decline rule,
+closed-world, as the owner's decision means it: between an archive, a drawing or a sound and a document, a tree or a
+**table**, a count answers a question only when the question asks nothing but the count: any word beyond the count
+it asks, a verb of holding (contain, hold, include), a word naming an artifact or where it is read from, or a word
+asking whether it is right makes it the WITHDRAWN "cannot" (`relate._PURE_COUNT_WORDS` only allows; it decides
+nothing). With no question: unchanged, with the counts-only line. (L3) A compressed tar's members are the tar's
+(a test with a known three-file `.tar.gz`); the review's question-less `.tar.gz` pair now agrees (2 against 2).
+
+**Measured** (`docs/quality/evidence/omnimind_fx8.json`, 38,842 bytes; `scripts/omnimind_fx8/evidence.py`; each run
+in a capped child; this loaded machine). 34 flood constructions (the review's four rebuilt, eleven of this lane's
+multiplying starts x leaves x offsets other ways, lane FX7's nineteen), each at 1, 4 and 64 MiB: the slowest at
+64 MiB takes **1.00 s** in the walk (64 starts each at its own long chain), every run within the budget; the review's
+shapes 0.56 / 0.90 / 0.73 s at 64 MiB (were the 20 s deadline), one leaf x 64 starts 0.17 s (was 8.5 s); through the
+guard 0.15 s at 1 MiB (was 26.7 s) and 1.3 to 2.1 s at 64 MiB (was 40 s). Six of this lane's own shapes cost the same
+before (their searches found what they looked for); they are kept as guards. `tests/artifacts/test_fx8_pdf_cost.py`
+checks every flood at 4 MiB on BOTH the work counted and the wall time (under 5 s; lane FX7's tests checked the work
+only). The review's 18 loops rebuilt: 18 `self_reference`; its 4 controls read; malformed refused; the L1 shapes
+read (recorded by a test). Page-count floods (header facts alone): `/Type/Pages ` repeated 0.001 / 0.007 / 0.009 s at
+1 / 8 / 64 MiB (were 2.6 / 20.6 / 20.4 s); alternations that match cost at most 0.26 s at 8 MiB and above (the scan
+stops at 8 MiB), more than the old expression's 0.07 s on those, and linear. The relater: the review's 228 questioned
+calls rebuilt (`tests/artifacts/test_fx8_counts.py`; this construction reproduces 8 right / 178 cannot / 42 wrong
+before): **0 wrong** (228 cannot); "How many files are in the archive?" still answers, both orders. Development cross
+**60 of 72** (was 70): the ten lost are xd13, xd14, xd15, xd16 and xd18, both twins, each a sound against a CSV table
+asked "one tone per row" in words beyond a pure count (rows, cover, rendering); the rule was not changed to keep them.
+Opened cross: second split 64 / 34 / 0 of 98 (was 70 / 28 / 0; decidable 46 of 80), first split 38 / 40 / 0 of 78
+(was 44 / 34 / 0); the twelve lost are all tones_rows, the same kind. Earlier reviewers' pair sets: 0 wrong, 6 of 206
+answered (unchanged). Two of the relater's own test pairs (`doc_count_zip`, `midi_wav_count`) are now "cannot".
+
+**What stays open.** Question-less count answers between those kinds still say "they agree" on a count while a member,
+link or time differs (with the counts-only line), by the ruling. A sound against a table of one row per tone is no
+longer answered when the question says "rows" or "per row" (above). L1 as stated: a loop only an unused `startxref`
+reaches may be read. `xref_unreadable` still refuses damaged files other readers repair (lane FX7's L1). The 4096
+`startxref` bound counts the word anywhere in the file.
+
+**Rollback.** Revert lane FX8's commits: the walk returns to lane FX7's (slow on the floods above), the page count to
+the two lazy searches, the relater's decline to lane FX7's (with the 42 wrong answers) and a `.tar.gz` to one member;
+no store, setting or schema is involved.

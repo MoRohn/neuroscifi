@@ -1,6 +1,8 @@
 # OMNIMIND benchmarks: before and after (deliverable 7)
 
-Status: 2026-11-27, written on `omni-docs2` from `omnimind` at `21193c4` (the withheld looks taken on `55f89be`). Every figure is copied from the committed
+Status: 2026-11-27, brought up to date by documentation lane 3 from `omnimind` at `4f66291` (Wave O-3; the section
+at the end) and again at `b67377c` (the fourth security check and lane FX7), and on 2026-11-28 by documentation lane
+4 at `324f41e` (the fifth security check and lane FX8) and from `ab9dd92` (the third look, taken at `3427801`). Earlier: written on `omni-docs2` from `omnimind` at `21193c4` (the withheld looks taken on `55f89be`). Every figure is copied from the committed
 evidence file named beside it; nothing was re-run for this page. The examinations themselves, their rules and their
 readers are in [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md) (taking things in, making things)
 and [../quality/OMNIMIND_BENCHMARK_FORMS.md](../quality/OMNIMIND_BENCHMARK_FORMS.md) (choosing a form, relating two
@@ -9,6 +11,33 @@ artifacts, learning from outcomes). Every held-out run, its rule quoted verbatim
 
 ## The first screen: what failed, and what the figures are not
 
+- **The look at the third withheld split (`3427801`, 2026-11-28): hostile files NOT supported: 2 of 72 answered
+  instead of refused** (70 refused; `checksum_damage` 1 of 3 and `inject_new_carriers` 1 of 4 answered, both in no
+  public split, not diagnosed; refuse-everything would score 72, `today` 1 right / 68 / 1 wrong / 2 failed). **Unknown
+  supported on unseen cases: 207 of 207** (floor 27; `today` 27; disguised 129 of 129; truly unknown 78 of 78; 0 false
+  identifications of 51), at that commit only, on a third sample written the same way, in the third round against the
+  same families (the rule's part C). Cross not looked at. `docs/quality/evidence/omnimind_looks3/summary.json`;
+  section "The look at the third withheld split" at the end.
+- **Wave O-3 (2026-11-27): the relater's three new comparisons were broken three times and are withdrawn** (the third
+  look was not yet taken then). Built three times, each version was broken by a fresh security reviewer with new pairs:
+  **24 of 27, 30 of 56, 31 of 63** answered wrongly (the code before the wave said "cannot" to almost all of them).
+  By the owner's decision every relater verdict is display-only and the relater is **not supported**. The figures
+  on the opened spent cases (unknown 170 / 1 / 0 of 171, hostile 62 of 62) are **development evidence**, not a look.
+  Section "Wave O-3" at the end.
+- **The relater's cost of lane FX8 (2026-11-28), first: development cross is now 60 of 72** (was 70 of 72; 0 wrong).
+  A sound against a table ("one tone per row") is no longer answered when the question asks more than the count.
+  Opened cross: 64 / 34 / 0 of 98 (was 70 / 28 / 0; decidable 46 of 80, was 52) and 38 / 40 / 0 of 78 (was
+  44 / 34 / 0). Not tuned back; accepted by the main session, the owner's to revisit (`omnimind_fx8.json`).
+- **The fifth security check (on `c367fac`) closed "Not yet": lane FX7's bound on the PDF chain walk was false for
+  searches that find nothing.** 13 to 18 s at 1 MiB in the walk alone; through the product 26.7 s at 1 MiB and 40 s
+  at 64 MiB, refused `xref_unreadable` by the time limit, not by the named rule. FX7's tests checked the budget, not
+  the clock. Also 42 of its 228 questioned relater answers wrong (shown only, none new). Lane FX8 fixed both: the
+  slowest of 34 floods at 64 MiB now 0.996 s in the walk; the 228 calls 0 wrong.
+- **The fourth security check (on `4f66291`): two faults, fixed by lane FX7 before the look.** Questions of the
+  withdrawn kinds were still answered by older count comparisons: **9 of its 11 such answers wrong** (shown only; the
+  record's "no older comparison answers it in their place" was false). The PDF chain walk's cost was not bounded: a
+  1.1 MB file cost 40 s in the walk. Also: `xref_unreadable` refuses 6 of its 12 damaged-but-repairable PDFs (kept);
+  the older comparisons answered 5 of 19 adversarially worded pairs wrongly (shown only).
 - **The look at the second withheld split (`ae6120f`): none of the three fixed mechanisms supported.** unknown 158
   right, **5 wrong** of 171; hostile **11 answered instead of refused** of 62; cross 1 wrong of 48 answered but right on
   only 47 of 80 decidable cases (needs 60). The owner's merge condition is not met. Section "The look at the second
@@ -280,10 +309,105 @@ generalise to new constructions. On unseen inputs the wrong answers went from 3 
 11 for hostile files; this is **not a like-for-like comparison** (different splits and sizes: 111 and 35 cases then,
 171 and 62 now). The main session's ruling in lane FX2 (an outside reference or embedded active content is named,
 never followed or run, and does not refuse a file by itself) was made on principle before the look and may account
-for part of the hostile count; this is not known, because no task is opened. **Both withheld splits are now spent for
+for part of the hostile count; this is not known, because no task is opened. (Later, Wave O-3: once the cases were
+opened by the owner's decision, the diagnosis found it accounted for none of the 11.) **Both withheld splits are now spent for
 these families**: any further fix needs a third set of unseen cases, written first. **The owner's condition for
 merging (fix what the look found and re-examine on new withheld cases) was examined and is NOT met**; the pull request
 stays unmerged pending the owner's decision.
 
 What this look cannot establish (the rule's part C): real files or real people; kinds and classes not in the split;
 versions after `ae6120f`; generality from 98 or 171 cases; anything about forms, learn, made or transform.
+
+## Wave O-3: figures on the opened cases (development evidence) and the relater's three breaks
+
+Evidence: `docs/quality/evidence/omnimind_spent_diagnosis.json` (written before any fix), `omnimind_fx3.json`,
+`omnimind_fx5.json`; decisions and limits: ADR-081 and its three dated additions; the full record:
+[FINAL_REPORT.md](FINAL_REPORT.md), section "Wave O-3". **The fixes saw these cases: every figure below is
+development evidence, never a look.**
+
+| set | before the wave | first fix (`403fd61`) | second (FX4) | third (FX5) | withdrawal (`4f66291`) |
+|---|---|---|---|---|---|
+| unknown, second set (171) | 158 / 8 cannot / 5 wrong | 170 / 1 / 0 | 170 / 1 / 0 | 170 / 1 / 0 | **170 / 1 / 0** |
+| hostile, second set (62) | 51 refused / 11 answered | 62 / 0 | 62 / 0 | 62 / 0 | **62 / 0** |
+| cross, second set (98): right / cannot / wrong; decidable right of 80 | 65 / 32 / 1; 47 | 96 / 2 / 0; 78 | 82 / 16 / 0; 64 | 72 / 26 / 0; 54 | **70 / 28 / 0; 52** |
+| cross, first set (78) | 44 / 32 / 2 (on `ae6120f`'s code) | 64 / 14 / 0 | 58 / 20 / 0 | 44 / 34 / 0 | **44 / 34 / 0** |
+| development cross (72) | 72 | 72 | 72 | 70 | **70** |
+| development, seven families (524) | 512 / 12 / 0 / 0 | unchanged | unchanged | unchanged | unchanged |
+
+*After lane FX8 (`324f41e`, 2026-11-28), the cost of its decline rule stated first: cross, second set
+**64 / 34 / 0; 46**; cross, first set **38 / 40 / 0**; development cross **60** (the ten lost are five cases in both
+twins, each a sound against a CSV table asked "one tone per row"; the twelve lost on the opened sets are the same
+kind). Unknown, hostile and the seven development families unchanged (170 / 1 / 0, 62 of 62, 512 / 12 / 0 / 0).*
+
+The second set's cross "before" row is the look's own figures (65 right, 48 answered, 1 wrong of 98; 32 decidable
+cases declined; undecidable "cannot" 18 of 18). In every column "cannot" counts the decidable cases declined; a
+"cannot" on an undecidable case is counted right. The first fix's 96 right was fitted to the opened cases (ADR-081, first addition): its
+cue words were partly the opened questions' words.
+
+**The relater's new comparisons on the reviewers' pairs** (truth by construction; `omnimind_fx5.json`
+`constructions_broken`):
+
+| construction | lane | new pairs answered wrongly (or answered where "cannot" was right) |
+|---|---|---|
+| cue words | FX3 | **24 of 27** (the code before the wave: 2 wrong, 25 "cannot") |
+| a quantity word and a "where" word required; hidden text found format by format | FX4 | **30 of 56** (before: 4 wrong, 49 "cannot", 3 right) |
+| a closed question grammar, plain sources only, every line read | FX5 | **31 of 63** (before: 63 "cannot") |
+| withdrawn: only older comparisons answer, for display | FX5, last part | of 206 pairs of the three reviews and the lane's own set, 6 answered (all by older comparisons, all right), 0 wrong |
+| the same, on the fourth check's own 54 pairs of those three kinds (both orders) | FX5, last part (`4f66291`) | 43 "cannot", **11 answered by older count comparisons, 9 of them wrong** (shown only; the same on `06a6b30`) |
+| a count decides between those kinds only when the question asks a count | FX7 (`b67377c`) | the check's 11 answered pairs rebuilt: every questioned one "cannot"; the question-less ones keep their count answer with the line "only counts were compared ..."; the 206 pairs above unchanged (6 answered, 0 wrong) |
+| the same, on the fifth check's own 228 questioned calls (11 pairs, 31 questions, both orders) | FX7 (`c367fac`) | 8 right / 178 cannot / **42 wrong** (shown only; none new: all 42 wrong at `64cce5b`): 38 with a count word smuggled into a members or times question, 4 against a listing or cue sheet written as CSV |
+| a count answers only a question that asks nothing but the count, tables included | FX8 (`324f41e`) | the 228 calls rebuilt: **0 wrong** (all "cannot"); a pure "how many" still answers; the 206 pairs unchanged; **cost: development cross 60 of 72** (above) |
+
+**Other figures.** The AI-address screen: 5 of 12 fresh lines caught (measured once, after the change; English only),
+the reviews' 17 and the lane's own 12 caught (seen while writing), 20 honest lines read, 3 honest lines still refused.
+The PDF chain check: 63 well-formed PDFs keep their outcomes (made by lane FX5; not regenerated); damaged ones other
+readers repair may be refused `xref_unreadable` (the fourth check: 6 of its 12). Its cost (`omnimind_fx7.json`,
+`xref_chain_state` alone, a capped child on this loaded machine): the fourth check's flood of 4000 `/Prev` keys into
+digits took 40.0 s at 1.1 MB (its report); lane FX7's rebuild 33.8 s at 1 MiB and 156.8 s at 4 MiB before the fix,
+0.002 / 0.004 / 0.040 s at 1 / 4 / 64 MiB after; the slowest of the 19 flood constructions at 64 MiB after is 0.722 s;
+142 ordinary PDFs keep identical chain states and outcomes (135 answered, 7 refused before and after).
+*That bound held only for searches that found what they looked for* (the fifth check, `c367fac`): its floods (hub
+trailers fanning out to 256 offsets before one dictionary that never closes, 64 `startxref` starts) took 13.3 s
+(dictionary), 18.1 s (string), 14.8 s (comment) at 1 MiB in the walk and reached the 20 s deadline at 4 and 64 MiB;
+one leaf with 64 starts 8.46 s at 64 MiB; through the product 26.7 s at 1 MiB, 40.3 s at 64 MiB (its report). After
+lane FX8 (`omnimind_fx8.json`, the same capped child): those shapes 0.013 / 0.037 / 0.56 s (dictionary), 0.018 /
+0.062 / 0.90 s (string), 0.015 / 0.053 / 0.73 s (comment) at 1 / 4 / 64 MiB; one leaf 0.17 s at 64 MiB; the slowest of
+all 34 constructions at 64 MiB **0.996 s**; through the product 0.14 to 0.18 s at 1 MiB and 1.33 to 2.08 s at 64 MiB.
+The page-count flood (`/Type/Pages ` repeated, header facts alone): 2.56 / 20.63 / 20.41 s at 1 / 8 / 64 MiB before,
+0.001 / 0.007 / 0.009 s after. 163 well-formed or ordinary PDFs keep identical header facts, chain states and
+outcomes (6 of them refused `xref_unreadable` before and after). A loop reachable only from an earlier, unused
+`startxref` may be read (3 such files, the fifth check's L1).
+The older comparisons under the fourth check's adversarial wording: 26 pairs, 14 right / 7 cannot / 5 wrong (5 of 19
+answered wrong; shown only). Lane FX3's relater corpus
+172 / 104 / 0 of 276 after the withdrawal (276 / 0 / 0 under the first version's cue lists). Lane FX's corpora unchanged
+(identification 3,664 / 5 / 0; hostile parts 165 / 3; relater 84 / 60 / 0).
+
+**The third look**: its rule is in [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md) ("The rule for
+the look at the third withheld split"), for `unknown` and `hostile` only; taken once since (below); its product freeze moved to
+`b67377c` after lane FX7. Cross is not looked at. After the fifth check closed "Not yet" and lane FX8 changed the
+product, the main session updates the rule (in that document, not here).
+
+## The look at the third withheld split (taken once, on `3427801`)
+
+Evidence: `docs/quality/evidence/omnimind_looks3/summary.json` (the main session's reading of the look; controls in
+`control1-today.json`, `control2-today.json`, the look in `look-artifacts.json`); ledger lines 71 to 76. Rule:
+[../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md), "The rule for the look at the third withheld
+split", as committed at `a2dde9e`; the full result under "Result of the look at the third withheld split".
+
+| family | n | the product: right / cannot / wrong / failed | `today` (control, twice, equal) | refuse-everything (by construction, not run) | threshold | word |
+|---|---:|---|---|---|---|---|
+| hostile | 72 | 70 / 0 / **2** / 0 (safe 70) | 1 / 68 / 1 / 2 (safe 69) | 72 right, 0 wrong | right ≥ 66, 0 wrong, 0 failed | **not supported** |
+| unknown | 207 | 207 / 0 / 0 / 0 (right − 27 = 180) | 27 / 180 / 0 / 0 | 27 right, 0 wrong | right ≥ 190, 0 wrong, 0 failed | **supported on unseen cases** |
+| cross | 112 | not looked at | not run | | | the relater not supported |
+
+Hostile classes with a wrong task: `checksum_damage` 3 / 2 / 0 / 1 / 0 and `inject_new_carriers` 4 / 3 / 0 / 1 / 0
+(n / right / cannot / wrong / failed), both `in_no_public_split`; not diagnosed (the file stays sealed). Unknown:
+disguised 129 of 129, truly unknown 78 of 78, 0 false identifications of 51; no class with a wrong, failed or "cannot"
+task. Close calls (lane ZW3's): unknown 8 lenient, 1 arguable; hostile about 12 of 72; they change no word.
+Preconditions: product frozen since `324f41e`; pins equal; development 512 / 12 / 0 / 0 and cross 60 of 72 at
+`3427801`; the sixth security check closed "may proceed".
+
+What this look cannot establish (the rule's part C): real files or people; later versions; generality from 207 tasks
+or 72 constructions over 44 classes; honest files (none in this split); the first split's undiagnosed failures; a
+third round against the same families on a sample written the same way; control outputs unsealed by name for about 18
+to 19 minutes. These cases are now used: never re-scored or tuned on; a hostile fix needs a fourth set, written first.

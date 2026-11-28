@@ -1,6 +1,7 @@
 # OMNIMIND runbook, for the owner (deliverable 11)
 
-Status: 2026-11-27, written by documentation lane 2 on `omnimind` at `09bfff6` with fix lane F4 (`1aa7eb6`) merged. It applies to the branch `omnimind`
+Status: 2026-11-27, brought up to date by documentation lane 3 from `omnimind` at `4f66291` (Wave O-3: new refusal
+rules, the relater's verdicts shown only, the third look). Earlier: written by documentation lane 2 on `omnimind` at `09bfff6` with fix lane F4 (`1aa7eb6`) merged. It applies to the branch `omnimind`
 (schema 21), **which is not merged into `main`**: on an installed 0.7.0 none of these commands exists. The general
 runbook is `docs/operations/RUNBOOK.md`; upgrades and rollback of the file are `docs/operations/MIGRATIONS.md`
 section 2. Fix lane F5 (`bf3dac6`) is merged too.
@@ -60,7 +61,7 @@ clean child, the file is refused ("external_unguarded") and kept unread, never d
 | `nsf artifact add FILE...` | the file kept beside your individual, with what could be read |
 | `nsf artifact list`, `show ID [--why]`, `facts ID` | what is kept; one artifact in detail; measurements with how each was computed |
 | `nsf artifact make FILE\|ID... -r "what you want to know"` | a made result (or an answer in words when words serve), checked and kept with why |
-| `nsf artifact relate A B --question "does the total match?"` | what one measures against what the other states; recorded as the system's claim, not evidence |
+| `nsf artifact relate A B --question "does the total match?"` | what one measures against what the other states; the verdict is shown only, never stored (not evidence). Verdicts an earlier version stored: `PYTHONPATH=src python scripts/omnimind_fx3/links_decided_by.py --db PATH --by any` lists them, `--remove` removes them |
 | `nsf artifact export ID PATH` | the bytes in a new file only you can read (never overwrites) |
 | `nsf artifact forget ID` | gone, with everything made from it |
 | `nsf artifact release ID` | a file a forget held is usable again (your statement that it does not name what was forgotten) |
@@ -107,6 +108,24 @@ a PDF action inside a compressed stream other than the catalog is not found (wit
 only); a text note that quotes the ZIP signature bytes is left unknown; ODF outside links are not counted. Lane FX's own
 refusal corpus now reads 165 refused, 3 answered of 168: the 3 are the SVG-with-an-outside-image class, answered with
 its note as ruled (its truth file still says "refused").
+
+**Since Wave O-3** (ADR-081; each refuses the whole file): HTML elements or Markdown quotes and lists nested more than
+256 deep (`max_depth`); a PDF whose cross-reference chain returns to a section (`self_reference`) or cannot be followed
+to its end within the budget (`xref_unreadable`, a new rule); two archive members, or two workbook sheets, under one
+name, including names that differ only in case, path form or Unicode form (`duplicate_names`); a ZIP whose local
+header names or describes a member otherwise than its directory (`name_mismatch`, `header_mismatch`); a member name
+flagged UTF-8 that is not (`unsafe_member_name`); a WAV block alignment or byte rate of zero (malformed); and a second,
+artifacts-only screen for passages addressed to an AI reader (`injection`). HTML and Markdown references to outside
+things now get the same plain note as SVG, DOCX and PDF. **Costs you may meet**: a ZIP with two member names that
+differ only in case is refused (honest on Linux); the screen is best effort and English only (it caught 5 of 12 fresh
+lines) and still refuses 3 honest lines addressed to a person named Claude or to "Assistant:"; a damaged PDF that other
+readers repair (a stale `startxref`, shifted offsets) may be refused `xref_unreadable` (6 of the fourth security
+check's 12 such files); since lane FX8 (2026-11-28) the PDF chain check costs bounded work (the slowest of 34 flood
+constructions at 64 MiB takes 0.996 s; lane FX7's earlier bound did not hold for searches that find nothing, which
+cost up to 26.7 s at 1 MiB through the product), and a decode deadline that runs out during it is reported as
+`xref_unreadable`, not as a timeout. A file whose loop only an earlier, unused `startxref` reaches may be read (the
+reader never follows that chain). **Not covered**: a
+right-to-left override character in a member name gets no note.
 - *flagged*: the file's own words hold passages addressed to an AI agent. `add` keeps it marked flagged; nothing is
   made from it; its words are never offered to a model.
 - *"guard unavailable"*: the limited child process could not start; the file is kept and not read. Check memory and
@@ -197,3 +216,12 @@ their pins in `docs/quality/evidence/omnimind_driver_pins.json` (pinned in `55f8
 appends a line to `docs/quality/evidence/omnimind_final_uses.jsonl` before it loads anything, writes summaries only,
 and never into the checkout. The rule each look is judged by, written before them:
 [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md), "The rule for the withheld looks".
+
+**The third look (Wave O-3; taken once on 2026-11-28 at `3427801`; these cases are now used: do not run it again).** `scripts/bench_omni.py final --split withheld3 --family all --subject
+today --note TEXT --out FILE` twice first (the controls), then once with `--subject artifacts`: families `unknown` and
+`hostile` only. Cross is not looked at: do not run `bench_omni_forms.py final --split withheld3`. `final` refuses
+`--split withheld` and `--split withheld2` for `unknown`, `hostile` and `cross` (spent, opened by the owner on
+2026-11-27) and writes the refusal into the ledger. The rule: [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md),
+"The rule for the look at the third withheld split" (as written at `c367fac`: the product unchanged since `b67377c`,
+and a fifth short security check closing with "may proceed"; that check closed "Not yet" and lane FX8 changed the
+product, so the main session updates the rule there: read it, not this line).
