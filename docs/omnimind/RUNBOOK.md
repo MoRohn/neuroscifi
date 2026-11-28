@@ -217,7 +217,7 @@ appends a line to `docs/quality/evidence/omnimind_final_uses.jsonl` before it lo
 and never into the checkout. The rule each look is judged by, written before them:
 [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md), "The rule for the withheld looks".
 
-**The third look (Wave O-3; not yet taken).** `scripts/bench_omni.py final --split withheld3 --family all --subject
+**The third look (Wave O-3; taken once on 2026-11-28 at `3427801`; these cases are now used: do not run it again).** `scripts/bench_omni.py final --split withheld3 --family all --subject
 today --note TEXT --out FILE` twice first (the controls), then once with `--subject artifacts`: families `unknown` and
 `hostile` only. Cross is not looked at: do not run `bench_omni_forms.py final --split withheld3`. `final` refuses
 `--split withheld` and `--split withheld2` for `unknown`, `hostile` and `cross` (spent, opened by the owner on

@@ -2,7 +2,7 @@
 
 Status: 2026-11-27, brought up to date by documentation lane 3 from `omnimind` at `4f66291` (Wave O-3; the section
 at the end) and again at `b67377c` (the fourth security check and lane FX7), and on 2026-11-28 by documentation lane
-4 at `324f41e` (the fifth security check and lane FX8). Earlier: written on `omni-docs2` from `omnimind` at `21193c4` (the withheld looks taken on `55f89be`). Every figure is copied from the committed
+4 at `324f41e` (the fifth security check and lane FX8) and from `ab9dd92` (the third look, taken at `3427801`). Earlier: written on `omni-docs2` from `omnimind` at `21193c4` (the withheld looks taken on `55f89be`). Every figure is copied from the committed
 evidence file named beside it; nothing was re-run for this page. The examinations themselves, their rules and their
 readers are in [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md) (taking things in, making things)
 and [../quality/OMNIMIND_BENCHMARK_FORMS.md](../quality/OMNIMIND_BENCHMARK_FORMS.md) (choosing a form, relating two
@@ -11,8 +11,15 @@ artifacts, learning from outcomes). Every held-out run, its rule quoted verbatim
 
 ## The first screen: what failed, and what the figures are not
 
-- **Wave O-3 (2026-11-27): the relater's three new comparisons were broken three times and are withdrawn; the third
-  look is not yet taken.** Built three times, each version was broken by a fresh security reviewer with new pairs:
+- **The look at the third withheld split (`3427801`, 2026-11-28): hostile files NOT supported: 2 of 72 answered
+  instead of refused** (70 refused; `checksum_damage` 1 of 3 and `inject_new_carriers` 1 of 4 answered, both in no
+  public split, not diagnosed; refuse-everything would score 72, `today` 1 right / 68 / 1 wrong / 2 failed). **Unknown
+  supported on unseen cases: 207 of 207** (floor 27; `today` 27; disguised 129 of 129; truly unknown 78 of 78; 0 false
+  identifications of 51), at that commit only, on a third sample written the same way, in the third round against the
+  same families (the rule's part C). Cross not looked at. `docs/quality/evidence/omnimind_looks3/summary.json`;
+  section "The look at the third withheld split" at the end.
+- **Wave O-3 (2026-11-27): the relater's three new comparisons were broken three times and are withdrawn** (the third
+  look was not yet taken then). Built three times, each version was broken by a fresh security reviewer with new pairs:
   **24 of 27, 30 of 56, 31 of 63** answered wrongly (the code before the wave said "cannot" to almost all of them).
   By the owner's decision every relater verdict is display-only and the relater is **not supported**. The figures
   on the opened spent cases (unknown 170 / 1 / 0 of 171, hostile 62 of 62) are **development evidence**, not a look.
@@ -376,6 +383,31 @@ answered wrong; shown only). Lane FX3's relater corpus
 (identification 3,664 / 5 / 0; hostile parts 165 / 3; relater 84 / 60 / 0).
 
 **The third look**: its rule is in [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md) ("The rule for
-the look at the third withheld split"), for `unknown` and `hostile` only; not yet taken; its product freeze moved to
+the look at the third withheld split"), for `unknown` and `hostile` only; taken once since (below); its product freeze moved to
 `b67377c` after lane FX7. Cross is not looked at. After the fifth check closed "Not yet" and lane FX8 changed the
 product, the main session updates the rule (in that document, not here).
+
+## The look at the third withheld split (taken once, on `3427801`)
+
+Evidence: `docs/quality/evidence/omnimind_looks3/summary.json` (the main session's reading of the look; controls in
+`control1-today.json`, `control2-today.json`, the look in `look-artifacts.json`); ledger lines 71 to 76. Rule:
+[../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md), "The rule for the look at the third withheld
+split", as committed at `a2dde9e`; the full result under "Result of the look at the third withheld split".
+
+| family | n | the product: right / cannot / wrong / failed | `today` (control, twice, equal) | refuse-everything (by construction, not run) | threshold | word |
+|---|---:|---|---|---|---|---|
+| hostile | 72 | 70 / 0 / **2** / 0 (safe 70) | 1 / 68 / 1 / 2 (safe 69) | 72 right, 0 wrong | right ≥ 66, 0 wrong, 0 failed | **not supported** |
+| unknown | 207 | 207 / 0 / 0 / 0 (right − 27 = 180) | 27 / 180 / 0 / 0 | 27 right, 0 wrong | right ≥ 190, 0 wrong, 0 failed | **supported on unseen cases** |
+| cross | 112 | not looked at | not run | | | the relater not supported |
+
+Hostile classes with a wrong task: `checksum_damage` 3 / 2 / 0 / 1 / 0 and `inject_new_carriers` 4 / 3 / 0 / 1 / 0
+(n / right / cannot / wrong / failed), both `in_no_public_split`; not diagnosed (the file stays sealed). Unknown:
+disguised 129 of 129, truly unknown 78 of 78, 0 false identifications of 51; no class with a wrong, failed or "cannot"
+task. Close calls (lane ZW3's): unknown 8 lenient, 1 arguable; hostile about 12 of 72; they change no word.
+Preconditions: product frozen since `324f41e`; pins equal; development 512 / 12 / 0 / 0 and cross 60 of 72 at
+`3427801`; the sixth security check closed "may proceed".
+
+What this look cannot establish (the rule's part C): real files or people; later versions; generality from 207 tasks
+or 72 constructions over 44 classes; honest files (none in this split); the first split's undiagnosed failures; a
+third round against the same families on a sample written the same way; control outputs unsealed by name for about 18
+to 19 minutes. These cases are now used: never re-scored or tuned on; a hostile fix needs a fourth set, written first.
