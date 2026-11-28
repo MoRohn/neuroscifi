@@ -531,8 +531,9 @@ Hand NeuroSciFi a file and it says what the file is and what it could read from 
 ```sh
 nsf inspect report.pdf                                   # what the file is and what can be read; nothing is kept
 nsf artifact add visitors.csv report.md                  # kept beside your individual, where forget and restore reach it
-nsf artifact make visitors.csv -r "compare visitors by month"    # a made result, checked and kept with why
-nsf artifact relate visitors.csv report.md --question "how many rows?"   # shown only, never stored
+nsf artifact make visitors.csv -r "compare visitors by month"    # the form that fits (a sentence, a table, a chart), checked
+nsf artifact list                                        # what is kept, each with its ID
+nsf artifact relate ID ID --question "how many rows?"    # two kept files compared by measurement; shown, never stored
 nsf artifact forget ID                                   # gone, with everything made from it
 ```
 
