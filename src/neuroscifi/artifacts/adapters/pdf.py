@@ -41,8 +41,12 @@ from . import Adapter
 from .documents import _finish
 
 _VERSION = re.compile(rb"%PDF-(\d\.\d)")
-_PAGES = re.compile(rb"/Type\s*/Pages\b(?:(?!endobj).){0,2048}?/Count\s+(\d{1,9})", re.S)
-_PAGES_REV = re.compile(rb"/Count\s+(\d{1,9})(?:(?!endobj|obj).){0,2048}?/Type\s*/Pages\b", re.S)
+# Lane FX8 (the fifth review's L2): the page count is found by one forward pass over the occurrences of the two
+# patterns below (`_page_counts`), not by a lazy search with a look-ahead per byte, which costs 2048 steps per
+# `/Type/Pages` in one C call nothing can stop.
+_TYPE_PAGES = re.compile(rb"/Type\s*/Pages\b")
+_COUNT = re.compile(rb"/Count\s+(\d{1,9})")
+PAGES_GAP = 2048
 SCAN_BYTES = 8 << 20
 _NAME = re.compile(rb"/((?:[A-Za-z0-9]|#[0-9A-Fa-f]{2}){1,40})")
 # name -> ("active" | "outside", plain words); OpenAction counts only when it is an action (a dictionary), not a view
@@ -159,13 +163,16 @@ def _dictionary_at(data: bytes, start: int, budget: list) -> bytes | None:
     counted), or None when it does not close within the budget. One pass; every search is bounded by what is left of
     the budget before it is made, and every token costs STEP."""
     n = len(data)
-    at = data.find(b"<<", start, min(n, start + 4096))     # a bounded look: charged for what it scanned
-    if at < 0 or not _charge(budget, at - start + STEP):
+    look = min(n, start + 4096)
+    at = data.find(b"<<", start, look)                     # a bounded look: charged for what it scanned
+    if not _charge(budget, (at if at >= 0 else look) - start + STEP) or at < 0:
         return None
     depth, i = 0, at
     while True:
-        m = _DICT_TOKEN.search(data, i, min(n, i + budget[0]))
-        if m is None or not _charge(budget, m.end() - i + STEP):
+        # lane FX8 (the fifth review's M1): each search is charged the window it was allowed to scan, found or not
+        stop = min(n, i + budget[0])
+        m = _DICT_TOKEN.search(data, i, stop)
+        if not _charge(budget, (m.end() if m is not None else stop) - i + STEP) or m is None:
             return None
         tok, i = m.group(), m.end()
         if tok == b"<<":
@@ -177,8 +184,9 @@ def _dictionary_at(data: bytes, start: int, budget: list) -> bytes | None:
         elif tok == b"(":                                 # a literal string: to its balancing parenthesis
             level = 1
             while level:
-                k = _STRING_TOKEN.search(data, i, min(n, i + budget[0]))
-                if k is None or not _charge(budget, k.end() - i + STEP):
+                stop = min(n, i + budget[0])
+                k = _STRING_TOKEN.search(data, i, stop)
+                if not _charge(budget, (k.end() if k is not None else stop) - i + STEP) or k is None:
                     return None
                 i = k.end()
                 if k.group() == b"\\":
@@ -186,8 +194,9 @@ def _dictionary_at(data: bytes, start: int, budget: list) -> bytes | None:
                 else:
                     level += 1 if k.group() == b"(" else -1
         else:                                            # a comment: to the end of its line
-            k = _LINE_END.search(data, i, min(n, i + budget[0]))
-            if k is None or not _charge(budget, k.end() - i + STEP):
+            stop = min(n, i + budget[0])
+            k = _LINE_END.search(data, i, stop)
+            if not _charge(budget, (k.end() if k is not None else stop) - i + STEP) or k is None:
                 return None
             i = k.end()
 
@@ -287,16 +296,26 @@ def _walk(data: bytes, deadline: Deadline, budget: list) -> str | None:
     if starts is None:
         return UNREADABLE
     unreadable = False
+    # Lane FX8 (the fifth review's M1): one state over every start, so the work does not multiply by the number of
+    # starts: 1 on the current path, 2 done (a section that could not be read, or one whose every section behind it
+    # was walked with no loop found). A done section is not walked again from an earlier start: nothing behind it
+    # loops, so a loop is still exactly a return to a section on the current path. When a walk stops at
+    # MAX_XREF_SECTIONS (counted per start, as before), the sections still on its path are forgotten, not done, so an
+    # earlier start walks them again as it did before.
+    state: dict[int, int] = {}
     for n, start in enumerate(reversed(starts)):
         last = n == 0
         if deadline.remaining() < 0:
             return UNREADABLE
-        state: dict[int, int] = {}                        # 1 on the current path, 2 done
+        if start in state:
+            continue                                      # done from a later start
         edges = _chain_edges(data, start, budget) if 0 <= start < len(data) else None
         if edges is None:
             unreadable = unreadable or last
+            state[start] = 2
             continue
         state[start] = 1
+        walked = 1
         stack = [(start, iter(edges))]
         while stack:
             node, it = stack[-1]
@@ -309,12 +328,15 @@ def _walk(data: bytes, deadline: Deadline, budget: list) -> str | None:
                 return LOOP                               # a loop is named first, wherever it was found
             if nxt in state:
                 continue
-            if len(state) >= MAX_XREF_SECTIONS:
+            if walked >= MAX_XREF_SECTIONS:
                 unreadable = unreadable or last
+                for on_path, _ in stack:
+                    del state[on_path]
                 break
             if deadline.remaining() < 0:
                 return UNREADABLE
             more = _chain_edges(data, nxt, budget) if 0 <= nxt < len(data) else None
+            walked += 1
             if more is None:
                 unreadable = unreadable or last
                 state[nxt] = 2
@@ -359,9 +381,58 @@ def header_facts(data: bytes) -> dict:
     facts["encrypted"] = b"/Encrypt" in tail or b"/Encrypt" in data[:SCAN_BYTES][-65536:]
     facts["linearized"] = b"/Linearized" in data[:2048]
     head = data[:SCAN_BYTES]
-    counts = [int(x) for x in _PAGES.findall(head)] + [int(x) for x in _PAGES_REV.findall(head)]
+    counts = _page_counts(head)
     facts["pages"] = max(counts) if counts else None
     return facts
+
+
+def _page_counts(head: bytes) -> list[int]:
+    """The `/Count` values next to a `/Type /Pages`: the same values, in the same order, as the two searches used
+    before lane FX8 found (`/Type/Pages` then, within PAGES_GAP bytes holding no "endobj", the first `/Count n`; and
+    `/Count n` then, within PAGES_GAP bytes holding no "obj", the first `/Type/Pages`; each search's matches not
+    overlapping), in time linear in `head`: each pattern's occurrences are read once, in order, and the next
+    "endobj" or "obj" is found once per stretch of bytes (a pointer that only moves forward)."""
+    end = len(head)
+    out: list[int] = []
+
+    def next_at(word: bytes, frm: int, known: int) -> int:
+        # the first `word` at or after `frm`, given `known` (a value from an earlier, smaller `frm`; end if none)
+        if known >= frm:
+            return known
+        at = head.find(word, frm)
+        return end if at < 0 else at
+
+    # /Type /Pages, then its /Count
+    counts = _COUNT.finditer(head)
+    cur, pos, nend = next(counts, None), 0, -1
+    for t in _TYPE_PAGES.finditer(head):
+        if t.start() < pos:
+            continue                                      # inside the previous match
+        q = t.end()
+        while cur is not None and cur.start() < q:
+            cur = next(counts, None)
+        if cur is None:
+            break
+        nend = next_at(b"endobj", q, nend)
+        if cur.start() - q <= PAGES_GAP and nend >= cur.start():
+            out.append(int(cur.group(1)))
+            pos = cur.end()
+    # /Count, then its /Type /Pages
+    pages = _TYPE_PAGES.finditer(head)
+    cur, pos, nobj = next(pages, None), 0, -1
+    for c in _COUNT.finditer(head):
+        if c.start() < pos:
+            continue
+        g = c.end()
+        while cur is not None and cur.start() < g:
+            cur = next(pages, None)
+        if cur is None:
+            break
+        nobj = next_at(b"obj", g, nobj)
+        if cur.start() - g <= PAGES_GAP and nobj >= cur.start():
+            out.append(int(c.group(1)))
+            pos = cur.end()
+    return out
 
 
 def _active(data: bytes, reader=None) -> tuple[list[str], list[str]]:

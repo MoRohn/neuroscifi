@@ -630,7 +630,11 @@ def quantities(representation, *, unit: Unit | None = None, unit_how: str = "", 
                           detail=(("absolute", True),)))
         return out
     if kind == "bundle":
-        return [_q("count", "bundle.members", len(r.members), nouns=("file", "member", "entry", "document"),
+        members = r.members
+        if len(members) == 1 and members[0].path == "" and getattr(members[0].inner, "kind", "") == "bundle" and \
+                members[0].detected is not None and members[0].detected.format == "tar":
+            members = members[0].inner.members   # lane FX8 (the fifth review's L3): a compressed tar's members are the tar's
+        return [_q("count", "bundle.members", len(members), nouns=("file", "member", "entry", "document"),
                    aggregate="count", primary=True, how="members listed"),
                 _q("number", "bundle.size", float(sum(m.size for m in r.members)), unit=unit_of("bytes"),
                    words=("size", "total"), aggregate="sum", how="sum of the members' sizes")]
@@ -1679,10 +1683,14 @@ def compare(a, b, question: str | None = None) -> Relation:
             # word is never enough
             decide = [k for k in legacy if _names_measure_and_where(pairs[k], q_tokens)]
             scope = "the comparison the question names, with where it is read from"
-    if question and _counted_kinds(A, B) and not (asked or q_aggs) and any(pairs[k].a.kind == "count" for k in decide):
+    if question and _counted_kinds(A, B) and any(pairs[k].a.kind == "count" for k in decide) and \
+            (not (asked or q_aggs) or q_words - asked - _PURE_COUNT_WORDS):
         # lane FX7 (the fourth review's M2; a DECLINE rule only): between an archive, a drawing or a sound and a
         # document, a count decides a question only when the question asks for that count or an aggregate; a question
-        # about which members, links or times ("are the files the ones the list names?") is a withdrawn comparison
+        # about which members, links or times ("are the files the ones the list names?") is a withdrawn comparison.
+        # Lane FX8 (the fifth review's M2): closed-world, and tables too: the question may hold nothing but the count
+        # it asks ("how many files are in the archive?"); any other word ("... and their names", "... where the sheet
+        # says") makes it withdrawn. _PURE_COUNT_WORDS only lets a pure count question through; it decides nothing.
         rel.reason = WITHDRAWN
         return rel
     if question and decide:
@@ -1882,7 +1890,10 @@ def _dangling(A: Side, B: Side, pairs: list) -> list:
 # with this reason. Until lane FX7 an older COUNT comparison still answered such a question when it held none of
 # the words below (the fourth review: 9 of 11 such answers wrong, shown only); since lane FX7 a count decides between
 # those kinds only a question that asks for a count or an aggregate, and with no question its answer carries
-# COUNTS_ONLY. Other comparisons between those kinds (a sound's duration, sizes) are as before.
+# COUNTS_ONLY. The fifth review found 42 of 228 questioned answers still wrong (a count word smuggled into a question
+# about members or times; a listing or cue sheet written as a table); since lane FX8 a count decides only a question
+# that asks nothing but the count (`_PURE_COUNT_WORDS`), tables included. Other comparisons between those kinds (a
+# sound's duration, sizes) are as before.
 
 WITHDRAWN = ("cannot tell: this comparison was withdrawn: it could not be made reliable (an archive's members "
              "against a listing, a drawing's links against a text, a sound's tone times against a cue sheet)")
@@ -1905,8 +1916,17 @@ COUNTS_ONLY = ("only counts were compared (how many files, shapes or tones): whi
 
 
 def _counted_kinds(A: Side, B: Side) -> bool:
-    """An archive, a drawing or a sound on one side and a document or tree on the other (lane FX7)."""
-    return any(X.kind in _WITHDRAWN_WORDS and Y.kind in ("document", "tree") for X, Y in ((A, B), (B, A)))
+    """An archive, a drawing or a sound on one side and a document, tree (lane FX7) or table (lane FX8: a listing or
+    a cue sheet written as CSV) on the other."""
+    return any(X.kind in _WITHDRAWN_WORDS and Y.kind in ("document", "tree", "table") for X, Y in ((A, B), (B, A)))
+
+
+# Lane FX8: the words a pure count question between those kinds may hold besides what it counts: the count words of
+# `_COUNT_ASKED`, a verb of holding ("how many files does the archive hold?"), a word naming an artifact or where it
+# is read from, and a word asking whether it is right. A closed list that only ALLOWS: a question holding any other
+# word is not answered by a count.
+_PURE_COUNT_WORDS = frozenset("number count amount many contain contained containing hold held holding include "
+                              "included including".split()) | WHERE_WORDS | JUDGEMENT_WORDS
 
 
 def _withdrawn_question(A: Side, B: Side, question: str | None) -> bool:
