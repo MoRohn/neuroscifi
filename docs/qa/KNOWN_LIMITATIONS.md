@@ -12,3 +12,17 @@ Release status: [0.7.0 release acceptance](V0.7.0_RELEASE_ACCEPTANCE.md).
 - **Owner-side checks not run here:** root-only hardening and systemd/polkit acting on the installed units; the CA, Pocket and push on physical phones; a real remote provider; days of wall-clock autonomy; a person using a screen reader. Calibration's evidence is simulated: no individual has settled predictions yet.
 - **Wave 1's cognitive mechanisms are measured on synthetic, offline worlds only.** No answer confidence is shown (not enough development data); predictive regulation is a simulated-plant result; nothing was measured on the open web, a live model or real hardware ([Wave 1](../genesis/WAVE1.md), "What stays open").
 - **No worker federation.** Nodes submit, own and hand off research, but the Spark that runs `nsf web work` is the only executing node.
+
+## OMNIMIND (files in, results out)
+
+Added 2026-11-28 by documentation lane 4, from the record at `324f41e` on the `omnimind` branch (not merged into
+`main`). Each is stated with its evidence in [the OMNIMIND final report](../omnimind/FINAL_REPORT.md).
+
+- **Relating two files is not supported.** Its answers are shown only, never stored; it was not supported on either withheld split, and its three new comparisons were built three times, broken each time by a fresh reviewer, and withdrawn.
+- **A count answers only a pure count question.** Between an archive, a drawing or a sound and a document or table, "How many files are in the archive?" is answered; a question that asks anything more ("one tone per row") is "cannot".
+- **With no question, a count answer compares counts only.** An archive of two files and a list naming two files "agree" even when the names differ; the answer says that only counts were compared.
+- **Some damaged PDFs that other readers repair are refused** (for example a `startxref` a few bytes off).
+- **A PDF loop that only an earlier, unused `startxref` reaches may be read.** The reader never follows that chain; a loop on the chain it follows is refused.
+- **No model sees or hears.** What a picture shows or a sound says is not read; JPEG, MP3 and video frames are not decoded.
+- **The results for choosing a form and for learning the owner's preferred form are void** on unseen cases: two required controls were not run.
+- **The screen for text addressed to an AI is best effort and English only.** It caught 5 of 12 fresh lines and still refuses some honest lines addressed to a person named Claude.
