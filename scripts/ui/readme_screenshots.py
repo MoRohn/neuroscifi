@@ -6,7 +6,9 @@
 Everything runs in this process on 127.0.0.1 with free ports and a temporary directory: an owner console with its
 embedded research worker (offline: FixtureWeb `.example` hosts + CorpusProvider, the e2e helpers of tests/e2e), a
 local deterministic OpenAI-compatible stand-in for the model (tests/inference/fake_openai.py), a Pocket bridge with a
-paired phone and a linked tablet, and the Voice view with in-process scripted speech engines (no speech services).
+paired phone and a linked tablet, the Voice view with in-process scripted speech engines (no speech services), and
+the console's "Made and kept" view (OMNIMIND) on a scratch individual whose artifact store is seeded with small synthetic
+files through the functions `nsf artifact add|relate|make` call (`--only artifacts`; artifact ids are masked too).
 No shared service on the host is contacted. The entity's state is never set by script: it is whatever the presence
 endpoint reports for the seeded work (a slow FixtureWeb page read keeps a research task in "Reading"). Contexts
 emulate reduced motion, so the entity is drawn in each state's static key pose (deterministic captures); the one
@@ -32,6 +34,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from contextlib import closing
 from pathlib import Path
@@ -584,6 +587,178 @@ def voice(browser, tmp, raw):
     return shots
 
 
+# ---- console: OMNIMIND's "Made and kept" view (lane U, ADR-079) ----------------------------------------------------
+# Small synthetic files (no real person's data): a table of monthly figures, a short report that names it, a picture,
+# a tone, a workbook holding a macro project, and a picture whose markup declares an entity (refused by rule).
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+VISITORS = [1180, 1240, 1420, 1510, 1630, 1820, 2140, 2060, 1700, 1490, 1260, 1150]
+VISITORS_CSV = ("month,visitors\n" + "".join(f"{m},{v}\n" for m, v in zip(MONTHS, VISITORS))).encode()
+VISITORS_MD = (b"# Library visitors in 2025\n\nThe monthly counts are in visitors-2025.csv.\n\n"
+               b"The table has 12 rows. July was the busiest month.\n")
+HOSTILE_SVG = (b'<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY name "a word repeated">]>'
+               b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>&name;</text></svg>')
+OMNI_TOKEN = "readme-shots-token-" + "b" * 28
+OMNI_VIEW = (1440, 1100)       # tall enough for a table of 12 rows with its technical detail
+ART_ID_JS = r"""() => {   // artifact ids in visible text ("artifact-" and 32 hex digits): the words around them stay
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const t = n.textContent.replace(/artifact-[0-9a-f]{32}/g, 'ID');
+    if (t !== n.textContent) n.textContent = t;
+  }
+}"""
+
+
+def bars_png(values, w=360, h=180):
+    """A grayscale PNG of one bar per value (8-bit, filter 0), assembled by hand."""
+    import struct
+    import zlib
+    top = max(values)
+    slot = w // len(values)
+    rows = []
+    for y in range(h):
+        row = bytearray([0])
+        for x in range(w):
+            i, inside = x // slot, slot * 0.15 < x % slot < slot * 0.85
+            row.append(60 if i < len(values) and inside and h - y <= values[i] / top * (h - 12) else 238)
+        rows.append(bytes(row))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b""))
+
+
+def macro_xlsx():
+    """A one-sheet workbook (inline strings, numbers) that also holds `xl/vbaProject.bin`: the macro is never read."""
+    import io
+    import zipfile
+    ns = ('xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
+    rows = [("item", "cost"), ("paper", 40), ("ink", 65), ("chairs", 320)]
+    cell = lambda ref, v: (f'<c r="{ref}" t="inlineStr"><is><t>{v}</t></is></c>' if isinstance(v, str)  # noqa: E731
+                           else f'<c r="{ref}"><v>{v}</v></c>')
+    sheet = (f'<?xml version="1.0"?><worksheet {ns}><sheetData>' + "".join(
+        f'<row r="{i + 1}">' + "".join(cell(f"{'AB'[j]}{i + 1}", v) for j, v in enumerate(row)) + "</row>"
+        for i, row in enumerate(rows)) + "</sheetData></worksheet>")
+    parts = [("[Content_Types].xml", "<Types/>"),
+             ("xl/workbook.xml", f'<?xml version="1.0"?><workbook {ns}><sheets><sheet name="Budget" sheetId="1" '
+                                 'r:id="rId1"/></sheets></workbook>'),
+             ("xl/_rels/workbook.xml.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats'
+                                            '.org/package/2006/relationships"><Relationship Id="rId1" Type="worksheet" '
+                                            'Target="worksheets/sheet1.xml"/></Relationships>'),
+             ("xl/worksheets/sheet1.xml", sheet)]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, text in parts:
+            z.writestr(name, text)
+        z.writestr("xl/vbaProject.bin", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 1000)
+    return buf.getvalue()
+
+
+def omnimind_instance(folder):
+    """A scratch individual whose artifact store holds the files above (`nsf artifact add`), the relation of the report
+    to the table (`nsf artifact relate`), a chart made from the table and a document made from both
+    (`nsf artifact make`): the store functions those commands call."""
+    from test_console_artifacts_e2e import wav_bytes
+    from neuroscifi.artifacts import produce, relate_cli, store as astore
+    path = folder / "owner.sqlite"
+    now = time.time()
+    db = store.create(path, now)
+    try:
+        ids = {"table": astore.add(db, VISITORS_CSV, name="visitors-2025.csv", now=now).id,
+               "report": astore.add(db, VISITORS_MD, name="visitors-report.md", now=now).id,
+               "picture": astore.add(db, bars_png(VISITORS), name="visitors-chart.png", now=now).id,
+               "sound": astore.add(db, wav_bytes(), name="tone.wav", now=now).id,
+               "macro": astore.add(db, macro_xlsx(), name="budget.xlsx", now=now).id}
+        relate_cli.relate(db, ids["report"], ids["table"], now=now)
+        ids["chart"] = produce.produce(db, "compare visitors by month", [ids["table"]], now=now).artifact
+        ids["document"] = produce.produce(db, "a report of the year", [ids["table"], ids["report"]],
+                                          form="document", now=now).artifact
+    finally:
+        db.close()
+    if not all(ids.values()):
+        raise RuntimeError(f"seeding the artifact store failed: {ids}")
+    return path, ids
+
+
+def omnimind(browser, tmp, raw):
+    """The console's "Made and kept" view on a seeded scratch individual: the kept list, a table taken in (with its
+    technical details), a chart NeuroSciFi made, a made document's "How the sources relate", a workbook read with
+    its note about a macro, and an upload refused by rule (upload turned on for that capture only)."""
+    from neuroscifi.console.server import ConsoleServer
+    folder = tmp / "omnimind"
+    folder.mkdir()
+    path, ids = omnimind_instance(folder)
+    server = ConsoleServer(path, 0, token=OMNI_TOKEN)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    hostile = folder / "poster.svg"
+    hostile.write_bytes(HOSTILE_SVG)
+    shots = {}
+
+    def prepare(page):
+        mask(page, [["#instanceId", "demo"]])
+        page.evaluate(ART_ID_JS)
+
+    def open_item(page, which):
+        page.locator(f"#artifactList .art-item[data-id='{ids[which]}'] .art-open").click()
+        expect(page.locator(f"#artifactList .art-item.current[data-id='{ids[which]}']")).to_have_count(1)
+        expect(page.locator("#artifactPane[aria-busy='true']")).to_have_count(0)
+        expect(page.locator("#artifactPane .art-details")).to_be_visible()
+
+    def capture(page, name, top, height=OMNI_VIEW[1]):
+        page.set_viewport_size({"width": OMNI_VIEW[0], "height": height})
+        for theme in THEMES:
+            page.emulate_media(color_scheme=theme)
+            prepare(page)
+            page.locator(top).first.evaluate("e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 24)")
+            settle(page, 700)
+            out = raw / f"omnimind-{name}-{theme}.png"
+            snap(page, out, out.stem)
+            shots[(name, theme)] = out
+        page.set_viewport_size({"width": OMNI_VIEW[0], "height": OMNI_VIEW[1]})
+
+    try:
+        ctx = context(browser, *OMNI_VIEW, "light")
+        page = ctx.new_page()
+        page.goto(server.url)
+        expect(page.locator("#h-overview")).to_be_visible()
+        page.locator("#nav").get_by_role("link", name="Made and kept").click()
+        expect(page.locator("html[data-view='artifacts'][data-inflight='0']")).to_have_count(1)
+        expect(page.locator("#artifactList .art-item")).to_have_count(7)
+        wait_activity(page, "idle", 30_000)
+        if os.environ.get("NSF_SHOTS_DEBUG"):
+            page.screenshot(path=str(raw / "omnimind-full.png"), full_page=True)
+        capture(page, "kept", "#artifacts .interact", 1400)   # the entity and the whole list
+        open_item(page, "table")
+        page.locator("#artifactPane details.tech").evaluate_all("els => els.forEach(e => e.open = true)")
+        capture(page, "table", "#artifactCard")
+        open_item(page, "chart")
+        capture(page, "chart", "#artifactCard")
+        open_item(page, "document")
+        expect(page.locator("#artifactPane .art-doc")).to_contain_text("How the sources relate")
+        capture(page, "relate", "#artifactPane .art-doc h3:text-is('How the sources relate')")
+        open_item(page, "macro")
+        page.locator("#artifactPane details.tech").evaluate_all("els => els.forEach(e => e.open = true)")
+        expect(page.locator("#artifactPane")).to_contain_text("a macro project: not run")
+        capture(page, "macro", "#artifactCard")
+        with closing(store.open_existing(path)) as db:
+            store.set_config(db, {"console_artifact_upload": True}, time.time())
+        page.locator("#refreshArtifacts").click()
+        expect(page.locator("#uploadBox")).to_be_visible()
+        page.locator("#uploadFile").set_input_files(str(hostile))
+        # the refusal as the page reports it, whatever its words (they are printed, and the image shows them)
+        expect(page.locator("#uploadStatus.error")).to_have_count(1)
+        print(f"  the refused upload says: {page.locator('#uploadStatus').inner_text()!r}")
+        capture(page, "refused", "#artifacts .interact")
+        if os.environ.get("NSF_SHOTS_DEBUG"):
+            page.screenshot(path=str(raw / "omnimind-full-end.png"), full_page=True)
+        ctx.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+    return shots
+
+
 # ---- hero: one product image across devices -----------------------------------------------------------------------
 HERO_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
   html, body { margin: 0; width: 1200px; height: 650px; overflow: hidden; background: %(bg)s; }
@@ -643,8 +818,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--only", default="",
-                    help="comma-separated subset of console,pocket,hero,voice,entity,setup (hero also captures console "
-                         "and pocket)")
+                    help="comma-separated subset of console,pocket,hero,voice,entity,setup,artifacts (hero also "
+                         "captures console and pocket)")
     ap.add_argument("--keep-raw", type=Path, help="also keep the device-scale-2 PNG captures here")
     a = ap.parse_args()
     only = set(filter(None, a.only.split(",")))
@@ -676,6 +851,9 @@ def main():
                 if want("voice"):
                     for theme, path in voice(browser, tmp, raw).items():
                         written += encode(path, a.out, f"voice-{theme}", 1600)
+                if want("artifacts"):
+                    for (which, theme), path in omnimind(browser, tmp, raw).items():
+                        written += encode(path, a.out, f"omnimind-{which}-{theme}", 1600)
                 if want("setup"):
                     for (which, theme), path in add_a_phone(browser, tmp, raw).items():
                         written += encode(path, a.out, f"setup-{which}-{theme}", 1280 if which == "console" else 640)
