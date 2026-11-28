@@ -210,6 +210,7 @@ async function render(x, body, ticket) {
   try {
     if (x.view === 'held') body.append(h('p', { class: 'empty' }, ctx.rich(`${cap(x.held)}. Nothing of it is read or shown until you decide: \`nsf artifact forget ${x.id}\` removes it; \`nsf artifact release ${x.id}\` ends the hold if it does not name what you forgot.`)));
     else if (x.view === 'svg') await showSvg(x, body);
+    else if (x.view === 'table' && x.sheet) body.append(ctx.h('p', { class: 'sub', text: x.sheet.sheets === 1 ? `Its only sheet, “${x.sheet.name}”:` : `The first of its ${x.sheet.sheets} sheets, “${x.sheet.name}”:` }), tableOf(x.table, x.sheet.name));
     else if (x.view === 'table') body.append(tableOf(x.table, x.label));
     else if (x.view === 'document') await showDocument(x, body, ticket);
     else if (x.view === 'sound') body.append(soundBlock(x));
@@ -368,23 +369,61 @@ function details(x) {
   if (x.relations.length) {
     parts.push(h('section', { class: 'art-rel', 'aria-labelledby': 'h-artrel' }, h('h3', { id: 'h-artrel', text: 'How it relates to other files' }),
       h('p', { class: 'sub', text: `Each line is ${x.claim_label}.` }),
-      h('ul', {}, x.relations.map((r) => h('li', {}, `This ${r.words} `, h('button', { type: 'button', class: 'linkish', onclick: () => open(r.other.id), text: r.other.label ?? r.other.id }),
-        ` (${r.relation === 'contradicts' || r.relation === 'consistent_with' ? 'measured' : 'estimated'} with confidence ${Math.round(r.confidence * 100)}%).`)))));
+      h('ul', {}, x.relations.map((r) => {
+        const other = h('button', { type: 'button', class: 'linkish', onclick: () => open(r.other.id), text: r.other.label ?? r.other.id });
+        const how = ` (${r.relation === 'contradicts' || r.relation === 'consistent_with' ? 'measured' : 'estimated'} with confidence ${Math.round(r.confidence * 100)}%).`;
+        // a stored link reads from its source: "This describes X" on the source's page, "X describes this" on X's
+        return h('li', {}, ...(r.from_this === false ? [other, ` ${r.words} this`, how] : [`This ${r.words} `, other, how]));
+      }))));
   }
   if (x.why) {
     parts.push(h('details', { class: 'tech art-why' }, h('summary', { text: 'Why it has this form' }),
       h('ul', { class: 'reasons' }, x.why.map((line) => h('li', { class: line.startsWith('  ') ? 'indent' : null, text: line.trim() })))));
   }
-  const facts = (x.facts ?? []).map((f) => [f.name.replaceAll('_', ' '), `${typeof f.value === 'object' ? JSON.stringify(f.value) : f.value} (${f.how})`]);
-  if (facts.length || x.notes.length) {
+  const columns = (x.facts ?? []).filter((f) => f.name === 'column' && f.value && typeof f.value === 'object');
+  const facts = (x.facts ?? []).filter((f) => !columns.includes(f))
+    .map((f) => [f.name.replaceAll('_', ' '), `${typeof f.value === 'object' ? JSON.stringify(f.value) : f.value} (${f.how})`]);
+  // a note is "Not recovered" only when `nsf artifact show` labels it so (note_kinds); the rest say what was read
+  const notes = x.notes.map((n, i) => ((x.note_kinds ?? [])[i] === 'read' ? n : `Not recovered: ${n}`));
+  if (facts.length || columns.length || notes.length) {
     parts.push(ctx.technical(facts.length ? ctx.kv(facts) : null,
-      x.notes.length ? h('ul', { class: 'reasons' }, x.notes.map((n) => h('li', { text: `Not recovered: ${n}` }))) : null,
+      columns.length ? h('div', { class: 'art-columns' }, h('p', { class: 'sub', text: 'Columns, as the reader measured them (smallest, largest and mean of the numbers; different values of text):' }),
+        h('ul', { class: 'reasons' }, columns.map((f) => h('li', { text: columnLine(f.value) })))) : null,
+      notes.length ? h('ul', { class: 'reasons' }, notes.map((n) => h('li', { text: n }))) : null,
       h('p', { class: 'sub' }, ctx.rich(`Format ${x.format} (${x.media_type}), ${ctx.fmtBytes(x.size)}. To write it to a file: \`${x.export}\`.`))));
   }
   if (x.feedback) parts.push(feedbackBlock(x));
   const forget = h('button', { type: 'button', class: 'danger', id: 'artForget', onclick: (ev) => forgetIt(x, ev.currentTarget), text: 'Forget' });
   parts.push(h('div', { class: 'buttons art-actions' }, forget));
   return h('div', { class: 'art-details' }, parts);
+}
+
+const KIND_WORDS = { number: 'numbers', integer: 'whole numbers', text: 'text', time: 'dates and times', boolean: 'yes or no' };
+
+// One column's measurements in a line: its name, its kind, how many are missing, then the range and mean of numbers
+// (dates for a time column), the different values of text, or the count of yes. Only what was measured is said.
+function columnLine(c) {
+  const parts = [KIND_WORDS[c.kind] ?? c.kind, c.missing ? `${c.missing.toLocaleString('en')} missing` : 'none missing'];
+  const exact = (v) => (c.kind === 'time' ? dateOf(v) : v.toLocaleString('en', { maximumSignificantDigits: 8 }));
+  if (c.count === 0) parts.push('no value that is a number');
+  if (typeof c.min === 'number' && typeof c.max === 'number') parts.push(c.min === c.max ? `all ${exact(c.min)}` : `from ${exact(c.min)} to ${exact(c.max)}`);
+  if (typeof c.mean === 'number' && c.min !== c.max) parts.push(`mean ${c.kind === 'time' ? dateOf(c.mean) : rounded(c.mean)}`);
+  if (typeof c.distinct === 'number') parts.push(c.distinct === 1 ? 'one value' : `${c.distinct.toLocaleString('en')} different values`);
+  if (typeof c.true === 'number') parts.push(`${c.true.toLocaleString('en')} yes`);
+  return `${c.column}: ${parts.join(', ')}`;
+}
+
+// A mean to four significant digits (whole digits are kept): 1550 stays 1,550; 317.4376 becomes 317.4.
+function rounded(v) {
+  const a = Math.abs(v);
+  if (a === 0 || a < 1) return v.toLocaleString('en', { maximumSignificantDigits: 4 });
+  return v.toLocaleString('en', { maximumFractionDigits: Math.max(0, 3 - Math.floor(Math.log10(a))) });
+}
+
+// A time column's value (seconds since 1970, UTC, as the table view shows it): the date, and the time when it has one.
+function dateOf(v) {
+  const t = new Date(v * 1000).toISOString().replace('T', ' ').slice(0, 19);
+  return t.endsWith(' 00:00:00') ? t.slice(0, 10) : t;
 }
 
 function feedbackBlock(x) {

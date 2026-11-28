@@ -301,6 +301,74 @@ def test_upload_is_off_by_default_and_works_when_turned_on(console, new_page, tm
     assert page.problems == []
 
 
+def workbook(rows, sheet="Budget"):
+    """A one-sheet .xlsx assembled here (inline strings and numbers), independent of the decoder."""
+    import zipfile
+    ns = ('xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
+    def cell(ref, v):
+        return (f'<c r="{ref}" t="inlineStr"><is><t>{v}</t></is></c>' if isinstance(v, str)
+                else f'<c r="{ref}"><v>{v}</v></c>')
+    data = "".join(f'<row r="{i + 1}">' + "".join(cell(f"{'AB'[j]}{i + 1}", v) for j, v in enumerate(row)) + "</row>"
+                   for i, row in enumerate(rows))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("xl/workbook.xml", f'<?xml version="1.0"?><workbook {ns}><sheets><sheet name="{sheet}" '
+                                      'sheetId="1" r:id="rId1"/></sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.'
+                   'openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="worksheet" '
+                   'Target="worksheets/sheet1.xml"/></Relationships>')
+        z.writestr("xl/worksheets/sheet1.xml", f'<?xml version="1.0"?><worksheet {ns}><sheetData>{data}'
+                                               '</sheetData></worksheet>')
+    return buf.getvalue()
+
+
+def test_relations_read_from_both_ends_detail_is_in_words_and_a_workbook_is_shown_as_its_sheet(console, new_page):
+    from neuroscifi.artifacts import relate_cli
+    now = time.time()
+    db = store.open_existing(console.path)
+    try:
+        report = astore.add(db, b"# Calls\n\nThe daily counts are in week.csv.\n", name="calls-report.md", now=now).id
+        relate_cli.relate(db, report, console.ids["week"], now=now)       # stores "calls-report.md describes week.csv"
+        book = astore.add(db, workbook([("item", "cost"), ("paper", 40), ("ink", 65), ("chairs", 320)]),
+                          name="budget.xlsx", now=now).id
+    finally:
+        db.close()
+    console.ids |= {"report": report, "book": book}
+    page = new_page(1280, 900, bypass_csp=True)       # bypass only so axe can be injected
+    go(page, console)
+    rel = page.locator("#artifactPane .art-rel li")
+    show(page, console, "report")
+    expect(rel.filter(has_text="describes")).to_have_text("This describes week.csv (estimated with confidence 60%).")
+    show(page, console, "week")
+    expect(rel.filter(has_text="describes")).to_have_text("calls-report.md describes this (estimated with confidence 60%).")
+    expect(rel.filter(has_text="same subject")).to_contain_text("calls-report.md is about the same subject as this")
+    page.locator("#artifactPane details.tech summary").click()
+    tech = page.locator("#artifactPane details.tech")
+    expect(tech.locator(".art-columns li")).to_have_text(["day: text, none missing, 5 different values",
+                                                          "calls: whole numbers, none missing, from 75 to 130, mean 100"])
+    expect(tech).not_to_contain_text("{")                                        # no raw JSON
+    expect(tech.locator("li").filter(has_text="delimiter ','")).not_to_contain_text("Not recovered")
+    shot(page, "detail-wide", page.locator("#artifactCard"))
+    item = page.locator(f"#artifactList .art-item[data-id='{book}']")
+    expect(item).to_contain_text("A spreadsheet workbook of 1 sheet")
+    expect(item).not_to_contain_text("archive")
+    show(page, console, "book")
+    expect(page.locator("#artifactPane .art-what")).to_have_text("A spreadsheet workbook of 1 sheet.")
+    expect(page.locator("#artifactPane .art-body")).to_contain_text("Its only sheet, “Budget”:")
+    expect(page.locator("#artifactPane .art-body table tbody tr")).to_have_count(3)
+    expect(page.locator("#artifactPane .art-body table tbody tr").last).to_contain_text("chairs")
+    expect(page.locator("#artifactPane")).not_to_contain_text("This view cannot show it")
+    page.locator("#artifactPane details.tech summary").click()
+    expect(page.locator("#artifactPane details.tech li").filter(has_text="formulas are never evaluated")).to_contain_text(
+        "Not recovered: formulas are never evaluated")
+    shot(page, "workbook-wide", page.locator("#artifactCard"))
+    bad = axe(page)
+    assert bad == [], bad
+    assert page.problems == []
+
+
 def test_forget_asks_first(console, new_page):
     page = new_page(1280, 900)
     go(page, console)
