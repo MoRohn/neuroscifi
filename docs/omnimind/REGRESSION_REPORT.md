@@ -1,7 +1,8 @@
 # Preservation of existing behaviour (deliverable 9: "Complete Regression Report")
 
 Status: 2026-11-27, written on `omni-docs2` from `omnimind` at `21193c4`; Wave O-3's rows (lanes FX3 to FX7 and the
-four security checks) added by documentation lane 3 at `b67377c`. This page collects what each lane, each
+four security checks) added by documentation lane 3 at `b67377c`; the fifth check, lane FX8 and the screenshot and
+console lanes added by documentation lane 4 at `324f41e` (2026-11-28). This page collects what each lane, each
 reviewer and finally the main session measured about the system that existed before OMNIMIND: the offline research
 digest, the sentence guard's differential, the test suites, the acceptance scenarios, the two-account check and the
 browser suite, each with its commit and counts. **The main session's final validation ran on `55f89be`** (the clean
@@ -24,6 +25,11 @@ session's log (`.omc/handoffs/omnimind.md`); none of these is tracked by git. Th
 - **Deliberate changes to existing behaviour** (each a fix, listed below): the audit's defects closed by lane S, the
   console heat map's colours (now gray, the owner's palette rule), the gateway's handling of dict content and tool-call
   arguments, the bound on `nsf archive unpack`, and a new console view that is on by default.
+- **The browser suite was not run from lane FX3 to lane FX7, and 4 of its tests had gone stale** (they expected "They
+  DISAGREE" in a made document where the relater says "Cannot tell" since lane FX5's ruling C6): the screenshot lane
+  found them failing on `c367fac`; CI would have failed on them. The console lane updated them to the relater's
+  current answer and ran the whole browser suite: 234 passed, 2 failed (Pocket layout tests under load; both pass
+  alone), 1 skipped.
 - **Not run anywhere in OMNIMIND**: CI (it needs a push, which is the owner's decision; the code reviewer estimates
   the added test time at about 2.3 minutes locally and says the check job fits its 40-minute cap only if CI is no
   more than about 2.2 times slower than this host); x86_64; macOS and Windows (the decode guard's memory limit is
@@ -54,6 +60,10 @@ session's log (`.omc/handoffs/omnimind.md`); none of these is tracked by git. Th
 | Wave O-3, lane FX5 last part (withdrawal) | `ec1b8bc` | artifacts 2,161; acceptance 543 (4 skipped); console 116; top-level 740; instance 697 + 376 (webcortex, voice, presence, inference, uat not re-run) | not run | byte-identical both | 1,937 compared, 0 different | not run | not run |
 | Wave O-3, lane FX7 | `781f037` | artifacts 2,234; acceptance 543 (4 skipped; sealed and final files left out); console 116; instance 1,073; webcortex 2,484 (9 skipped) + 1 failure under parallel load (`test_soak_sim.py::test_three_simulated_days_stay_inside_the_budgets_with_no_stuck_leases`, passed alone); development 512 / 12 / 0 / 0 (not the whole suite as one run; e2e, JS and `reproduce.py` not run) | not run | byte-identical both | 1,937 compared, 0 different | not run | not run |
 | Wave O-3, the four security checks | `f2efbea`, `ec46b71`, `252786a`, `4f66291` | not run | not run | `68731d72...` both, at each | 1,937 compared, 0 different, at each | not run | not run |
+| Wave O-3, the fifth security check | `c367fac` | not run | not run | byte-identical to the recorded file, both | 1,937 compared, 0 different | not run | not run |
+| Wave O-3, the screenshot lane | `fdb1d73` | not run (no `src` or `tests` change) | `test_console_artifacts_e2e.py`: 7 passed, **4 failed** (stale: "They DISAGREE" expected, "Cannot tell" shown) | not run | not run | not run | not run |
+| Wave O-3, the console lane | `a1403fe` | `tests/console` 118; `tests/artifacts -k "console or view or artifact_page"` 66; `test_f4_forget_hold.py`, `test_f4_guard_once.py`, `test_launch_sites.py` 15; `test_uat_wave0_equivalence.py`, `test_uat_rollback.py` 48 (not the whole suite); `node tests/js/*.mjs` 8 of 8 | all of `tests/e2e`: **234 passed, 2 failed, 1 skipped** (18 min); the 2 (`test_presence.py::test_small_screens_console_and_pocket[390]`, `test_ui_matrix.py::test_pocket_matrix[dark]`) pass alone (5 passed) | not run | 1,937 compared, 0 different | not run | not run |
+| Wave O-3, lane FX8 | `ac2f4f9` (merged at `324f41e`) | `tests/artifacts`, `tests/acceptance` (sealed and final files left out) and `tests/console`: run by the main session, figures not in this record's sources yet (**unverified** here); development 512 / 12 / 0 / 0; opened unknown 170 / 1 / 0 of 171, hostile 62 of 62; `reproduce.py` 8 verified; ruff clean | not run (nothing in the browser's path touched) | byte-identical both | 1,937 compared, 0 different | not run | not run |
 | fix lane F5 | `bf3dac6` | the suites its brief names: artifacts 1,602, console + uat 363, acceptance 233 (omni) + 347 (4 skipped; the rest); the whole suite not re-run as one run (instance, webcortex, presence and others not re-run; nothing they import changed but one help string) | `test_console_artifacts_e2e.py` 11 passed (the rest not run) | 4,116 leaves, 0 differing, both | 1,937 compared, 0 different | not run | not run |
 
 `scripts/reproduce.py`: 8 of 8 verified at every lane that ran it (integration lanes, U, F1, F3). `node` on
@@ -77,6 +87,7 @@ zstandard; both are default dependencies.
 | `nsf archive unpack` stops at 16 GiB of output, checked before each block is decoded; nothing is written | F3 (`30fe2f9`) | honest archives unchanged | `tests/test_files_cli.py` |
 | The console's heat map is a gray ramp with a slash on negative cells (was white, blue and rust) | U (`51c5a5d`) | an existing view looks different | `tests/e2e/test_console.py` (assertion deliberately updated), `tests/console/test_palette_rule.py` |
 | The console shows a new view, "Made and kept" (`console_artifacts`, default **on**); existing routes and the security headers unchanged to the character | U | a new view at the defaults | `test_console_artifacts.py::test_every_route_needs_the_session_token_and_sends_the_unchanged_headers`; ADR-079 |
+| The "Made and kept" view says a refused upload's reason, reads a relation from its source, calls a workbook a workbook, gives technical detail in words; its example request is "how do they compare?"; `GET /api/artifacts/<id>` gains two fields (`from_this`, `note_kinds`; for a workbook `sheet`, `table`) | the console lane (`6a07fee` to `a1403fe`) | display only; no setting, store, decoder or relater change; one browser test's expectation updated (stale, above) | `tests/console/test_console_artifacts.py`, `tests/e2e/test_console_artifacts_e2e.py` |
 | Schema 19 to 21 (artifact tables; `form_outcomes`): forward-only; an upgraded file cannot be opened by an older build | A, L | the individual's file is upgraded when opened | `docs/operations/MIGRATIONS.md` §2; `test_migrations.py::test_rollback_facts` |
 
 Everything else OMNIMIND added is reached only through new owner commands (`nsf inspect`, `nsf artifact ...`, `nsf
@@ -95,6 +106,8 @@ form ...`) or settings that are off by default.
 | two console subprocess tests (20 s timeouts) | FX5, under parallel load | `tests/console/test_console_api.py` alone 33 passed | no |
 | `tests/webcortex/test_cli.py::test_ask_inline_then_inspect_review_refresh_and_forget` | FX5 (failing identically on `6328828`) | not a flake: a fixed-date test the real clock passed; fixed in pull request #10 (tests only, merged into `main` as `1f7ad1c`, into `omnimind` as `25b6081`); not seen in FX7's webcortex run | no |
 | `tests/webcortex/test_soak_sim.py::test_three_simulated_days_stay_inside_the_budgets_with_no_stuck_leases` | FX7, while `tests/instance` ran beside it | passed alone (61 s) | no |
+| `tests/e2e/test_presence.py::test_small_screens_console_and_pocket[390]` (the Pocket root not visible in time) and `tests/e2e/test_ui_matrix.py::test_pocket_matrix[dark]` (layout read mid-scroll) | the console lane, whole browser suite on the shared machine | passed alone (5 passed) | no (Pocket pages the lane did not touch) |
+| `tests/e2e/test_console_artifacts_e2e.py::test_the_view_in_both_themes_and_at_phone_width_with_axe` (4 parametrisations) | the screenshot lane, on `c367fac` | not a flake: a stale expectation ("They DISAGREE") after lane FX5's ruling C6; updated by the console lane to assert the current answer and that no verdict link is stored | yes (updated) |
 
 ## Final validation at the final commit (the main session, on `55f89be`)
 
