@@ -6341,6 +6341,14 @@ exactly as before.
   scripts/omnimind_fx3/links_decided_by.py --db PATH --by any` lists them (a dry run by default) and `--remove`
   removes them; a removal writes no history entry. Forgetting either end still removes them too.
 
+*Correction (2026-11-27, documentation lane 3, after the fourth security check and lane FX7):* the addition above says
+"a question only they could decide gets 'cannot'". At `4f66291` an older count comparison still answered questions of
+those kinds that used none of the withdrawn words (9 of the check's 11 such answers wrong, shown only, nothing
+stored); since lane FX7 (`b67377c`; ADR-081, fourth addition) a count decides between an archive, a drawing or a
+sound and a document only when the question asks a count, and a question-less count answer carries the line "only
+counts were compared (how many files, shapes or tones): which files, which links and which times they are was not
+compared". Nothing about recording changes: no verdict link is stored.
+
 # ADR-078 Learning the form of a result from outcomes: a per-key majority, because nothing tried beat it
 
 Status: built, off by default (OMNIMIND Wave O-1, lane L). Schema 21 (`form_outcomes`), one owner setting

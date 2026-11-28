@@ -425,7 +425,9 @@ covers `unknown` and `hostile` only; no cross control is run, and `withheld3_cro
 What the relater does now: only the older comparisons answer, each answer shown with the fixed line "not recorded:
 the relater's answers are shown only, never stored as links, until a relater passes an examination (ADR-081)"; a
 question only a withdrawn comparison could decide is "cannot: this comparison was withdrawn: it could not be made
-reliable". No path stores `consistent_with` or `contradicts`.
+reliable". (Correction, 2026-11-27, documentation lane 3: at `4f66291` an older count comparison still answered such
+questions, 9 of the fourth security check's 11 wrongly, shown only; since lane FX7, `b67377c`, a count decides there
+only when the question asks a count.) No path stores `consistent_with` or `contradicts`.
 
 Figures since then, all **development evidence** (`docs/quality/evidence/omnimind_fx5.json`; the fixes saw the opened
 cases): development cross **70 of 72** (70 answered, all right; was 72 of 72: two report totals stated as "Net total"

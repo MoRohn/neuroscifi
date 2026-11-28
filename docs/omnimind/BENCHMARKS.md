@@ -1,7 +1,7 @@
 # OMNIMIND benchmarks: before and after (deliverable 7)
 
 Status: 2026-11-27, brought up to date by documentation lane 3 from `omnimind` at `4f66291` (Wave O-3; the section
-at the end). Earlier: written on `omni-docs2` from `omnimind` at `21193c4` (the withheld looks taken on `55f89be`). Every figure is copied from the committed
+at the end) and again at `b67377c` (the fourth security check and lane FX7). Earlier: written on `omni-docs2` from `omnimind` at `21193c4` (the withheld looks taken on `55f89be`). Every figure is copied from the committed
 evidence file named beside it; nothing was re-run for this page. The examinations themselves, their rules and their
 readers are in [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md) (taking things in, making things)
 and [../quality/OMNIMIND_BENCHMARK_FORMS.md](../quality/OMNIMIND_BENCHMARK_FORMS.md) (choosing a form, relating two
@@ -16,6 +16,11 @@ artifacts, learning from outcomes). Every held-out run, its rule quoted verbatim
   By the owner's decision every relater verdict is display-only and the relater is **not supported**. The figures
   on the opened spent cases (unknown 170 / 1 / 0 of 171, hostile 62 of 62) are **development evidence**, not a look.
   Section "Wave O-3" at the end.
+- **The fourth security check (on `4f66291`): two faults, fixed by lane FX7 before the look.** Questions of the
+  withdrawn kinds were still answered by older count comparisons: **9 of its 11 such answers wrong** (shown only; the
+  record's "no older comparison answers it in their place" was false). The PDF chain walk's cost was not bounded: a
+  1.1 MB file cost 40 s in the walk. Also: `xref_unreadable` refuses 6 of its 12 damaged-but-repairable PDFs (kept);
+  the older comparisons answered 5 of 19 adversarially worded pairs wrongly (shown only).
 - **The look at the second withheld split (`ae6120f`): none of the three fixed mechanisms supported.** unknown 158
   right, **5 wrong** of 171; hostile **11 answered instead of refused** of 62; cross 1 wrong of 48 answered but right on
   only 47 of 80 decidable cases (needs 60). The owner's merge condition is not met. Section "The look at the second
@@ -326,12 +331,22 @@ cue words were partly the opened questions' words.
 | a quantity word and a "where" word required; hidden text found format by format | FX4 | **30 of 56** (before: 4 wrong, 49 "cannot", 3 right) |
 | a closed question grammar, plain sources only, every line read | FX5 | **31 of 63** (before: 63 "cannot") |
 | withdrawn: only older comparisons answer, for display | FX5, last part | of 206 pairs of the three reviews and the lane's own set, 6 answered (all by older comparisons, all right), 0 wrong |
+| the same, on the fourth check's own 54 pairs of those three kinds (both orders) | FX5, last part (`4f66291`) | 43 "cannot", **11 answered by older count comparisons, 9 of them wrong** (shown only; the same on `06a6b30`) |
+| a count decides between those kinds only when the question asks a count | FX7 (`b67377c`) | the check's 11 answered pairs rebuilt: every questioned one "cannot"; the question-less ones keep their count answer with the line "only counts were compared ..."; the 206 pairs above unchanged (6 answered, 0 wrong) |
 
 **Other figures.** The AI-address screen: 5 of 12 fresh lines caught (measured once, after the change; English only),
 the reviews' 17 and the lane's own 12 caught (seen while writing), 20 honest lines read, 3 honest lines still refused.
-The PDF chain check: 63 ordinary PDFs keep their outcomes (made by the lane; not regenerated). Lane FX3's relater corpus
+The PDF chain check: 63 well-formed PDFs keep their outcomes (made by lane FX5; not regenerated); damaged ones other
+readers repair may be refused `xref_unreadable` (the fourth check: 6 of its 12). Its cost (`omnimind_fx7.json`,
+`xref_chain_state` alone, a capped child on this loaded machine): the fourth check's flood of 4000 `/Prev` keys into
+digits took 40.0 s at 1.1 MB (its report); lane FX7's rebuild 33.8 s at 1 MiB and 156.8 s at 4 MiB before the fix,
+0.002 / 0.004 / 0.040 s at 1 / 4 / 64 MiB after; the slowest of the 19 flood constructions at 64 MiB after is 0.722 s;
+142 ordinary PDFs keep identical chain states and outcomes (135 answered, 7 refused before and after).
+The older comparisons under the fourth check's adversarial wording: 26 pairs, 14 right / 7 cannot / 5 wrong (5 of 19
+answered wrong; shown only). Lane FX3's relater corpus
 172 / 104 / 0 of 276 after the withdrawal (276 / 0 / 0 under the first version's cue lists). Lane FX's corpora unchanged
 (identification 3,664 / 5 / 0; hostile parts 165 / 3; relater 84 / 60 / 0).
 
 **The third look**: its rule is in [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md) ("The rule for
-the look at the third withheld split"), for `unknown` and `hostile` only; not yet taken. Cross is not looked at.
+the look at the third withheld split"), for `unknown` and `hostile` only; not yet taken; its product freeze moved to
+`b67377c` after lane FX7. Cross is not looked at.

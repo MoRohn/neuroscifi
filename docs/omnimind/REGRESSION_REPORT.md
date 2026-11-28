@@ -1,6 +1,7 @@
 # Preservation of existing behaviour (deliverable 9: "Complete Regression Report")
 
-Status: 2026-11-27, written on `omni-docs2` from `omnimind` at `21193c4`. This page collects what each lane, each
+Status: 2026-11-27, written on `omni-docs2` from `omnimind` at `21193c4`; Wave O-3's rows (lanes FX3 to FX7 and the
+four security checks) added by documentation lane 3 at `b67377c`. This page collects what each lane, each
 reviewer and finally the main session measured about the system that existed before OMNIMIND: the offline research
 digest, the sentence guard's differential, the test suites, the acceptance scenarios, the two-account check and the
 browser suite, each with its commit and counts. **The main session's final validation ran on `55f89be`** (the clean
@@ -47,6 +48,12 @@ session's log (`.omc/handoffs/omnimind.md`); none of these is tracked by git. Th
 | code review, second pass | `09bfff6` | `tests/artifacts` 1,526 (80 s); `tests/console` (63 s against 49 s on `main`); `tests/test_no_home.py` 3 passed | not run | 0 differing leaves, both | 1,937 compared, 0 different (232 stricter, 17 loosened, as before) | not run | 56 of 56 |
 | measurement review, second pass | `09bfff6` | benchmark tests 160 passed | not run | not run | not run | not run | not run |
 | fix lane F4 | `1aa7eb6` | chunks: acceptance 580 (4 skipped; withheld-cases and final run as tests), instance 1,073, artifacts 1,588, console 134 (with the guard tests), presence + inference + voice + data 1,620 (9 skipped), uat 246 + 1 failure (`test_artifact_adapters`, adapted in `1aa7eb6`; `test_uat_rollback.py` then 42 passed; the whole uat chunk not re-run), top-level 740, webcortex 2,485 | all of `tests/e2e` in 4 chunks: 73 + 60 + 49 passed, last chunk 52 passed, 1 skipped, 1 failure that did not recur on a re-run (its name not captured: **unverified as a flake**) | 4,116 leaves, 0 differing, both | 1,937 compared, 0 different | 7 of 7 | 56 of 56 |
+| Wave O-3, lane FX3 | `403fd61` | artifacts (+ withheld2 test) 1,784; acceptance 568 (4 skipped; sealed and final files left out); console 116; artifact-touching others 210 (not the whole suite) | not run | `68731d72...` both | 1,937 compared, 0 different | not run | not run |
+| Wave O-3, lane FX4 | `83a2453` and follow-ups | artifacts 1,845; acceptance 568 (4 skipped); console + references + packaging 281 (not the whole suite) | not run | `68731d72...` both | 1,937 compared, 0 different | not run | not run |
+| Wave O-3, lane FX5 (C1 to C6) | `07c7688` | artifacts 2,155; acceptance 543 (4 skipped); top-level 740; console + inference + presence + uat 1,773 + 2 failures (console subprocess 20 s timeouts under parallel load; `test_console_api.py` alone 33 passed); voice 208; instance 697 + 376; webcortex 582 + 536 + 899 + 467 + 1 failure (`test_cli.py::test_ask_inline_then_inspect_review_refresh_and_forget`, failing identically on `6328828`) | not run | byte-identical both | 1,937 compared, 0 different | not run | not run |
+| Wave O-3, lane FX5 last part (withdrawal) | `ec1b8bc` | artifacts 2,161; acceptance 543 (4 skipped); console 116; top-level 740; instance 697 + 376 (webcortex, voice, presence, inference, uat not re-run) | not run | byte-identical both | 1,937 compared, 0 different | not run | not run |
+| Wave O-3, lane FX7 | `781f037` | artifacts 2,234; acceptance 543 (4 skipped; sealed and final files left out); console 116; instance 1,073; webcortex 2,484 (9 skipped) + 1 failure under parallel load (`test_soak_sim.py::test_three_simulated_days_stay_inside_the_budgets_with_no_stuck_leases`, passed alone); development 512 / 12 / 0 / 0 (not the whole suite as one run; e2e, JS and `reproduce.py` not run) | not run | byte-identical both | 1,937 compared, 0 different | not run | not run |
+| Wave O-3, the four security checks | `f2efbea`, `ec46b71`, `252786a`, `4f66291` | not run | not run | `68731d72...` both, at each | 1,937 compared, 0 different, at each | not run | not run |
 | fix lane F5 | `bf3dac6` | the suites its brief names: artifacts 1,602, console + uat 363, acceptance 233 (omni) + 347 (4 skipped; the rest); the whole suite not re-run as one run (instance, webcortex, presence and others not re-run; nothing they import changed but one help string) | `test_console_artifacts_e2e.py` 11 passed (the rest not run) | 4,116 leaves, 0 differing, both | 1,937 compared, 0 different | not run | not run |
 
 `scripts/reproduce.py`: 8 of 8 verified at every lane that ran it (integration lanes, U, F1, F3). `node` on
@@ -85,6 +92,9 @@ form ...`) or settings that are off by default.
 | `tests/e2e/test_ui_matrix.py::test_pocket_matrix[dark]` (geometry), once `console overview 320 light` | F3 | fails 1 of 3 at the base `29aeee6` too, 2 of 4 at F3 | no |
 | `tests/console/test_console_artifacts.py::test_make_is_bounded_and_one_at_a_time` | F1, F3 | a race in lane U's own test: fixed (`bb113ab`, `a0c7491`) | yes (fixed) |
 | one test of the e2e chunk with pocket UAT, phone setup and voice (name not captured) | F4 | the same chunk re-run: no failure | unknown (**unverified as a flake**) |
+| two console subprocess tests (20 s timeouts) | FX5, under parallel load | `tests/console/test_console_api.py` alone 33 passed | no |
+| `tests/webcortex/test_cli.py::test_ask_inline_then_inspect_review_refresh_and_forget` | FX5 (failing identically on `6328828`) | not a flake: a fixed-date test the real clock passed; fixed in pull request #10 (tests only, merged into `main` as `1f7ad1c`, into `omnimind` as `25b6081`); not seen in FX7's webcortex run | no |
+| `tests/webcortex/test_soak_sim.py::test_three_simulated_days_stay_inside_the_budgets_with_no_stuck_leases` | FX7, while `tests/instance` ran beside it | passed alone (61 s) | no |
 
 ## Final validation at the final commit (the main session, on `55f89be`)
 
