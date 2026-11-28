@@ -7096,3 +7096,92 @@ evidence", by lane FX5's design.
 
 **Rollback.** Revert lane FX7's two code commits: the walk returns to lane FX5's (slow on the floods above) and
 question-less count answers lose the line; no store, setting or schema is involved.
+
+*Correction (2026-11-28, lane FX8, after the fifth security check):* "every scan of the walk is charged to one budget
+before it is made" above was false at c367fac for a search that finds nothing: the dictionary, string and comment
+searches and the 4096-byte `<<` look returned before charging when they found no token, so their scan cost nothing,
+and each `startxref` start walked the same sections again (next addition, M1). "Total work is linear in the size"
+held only per start and per search found.
+
+## ADR-081, addition (2026-11-28, lane FX8): the fifth security check; every search charged, one walk for every start
+
+**What the fifth check found** (`omnimind` at c367fac; risk MEDIUM). (M1) The chain walk's dictionary, string and
+comment searches were charged only when they found what they looked for. A file whose hub sections fan out (8 chain
+keys each) to 256 offsets in front of one dictionary that never closes, named by 64 `startxref` lines, made 64 x 256
+searches each scan to the end of the file: in `xref_chain_state` alone (rebuilt here, `tests/artifacts/fx8_floods.py`)
+13.2 s at 1 MiB for the dictionary shape, 17.6 s inside a string, 14.9 s inside a comment, and the 20 s deadline at 4
+and 64 MiB; one leaf and 64 starts 8.5 s at 64 MiB; through the product's guard (child, then in-process) 26.7 s at
+1 MiB and 40.3 s at 64 MiB (the review's figures), refused `xref_unreadable` by the deadline, not by the budget, with
+0.05 % of the budget counted. (M2, shown only) Between an archive, a drawing or a sound and a document, tree or table,
+**42 of the review's 228 questioned answers were wrong**, none new (all 42 wrong at 64cce5b too): 38 with a count word
+smuggled into a question about members or times ("Do the number of files and their names match the list?", "Is the
+number of beeps and their placement right?"), 4 against a listing or cue sheet written as CSV, which lane FX7's rule
+did not cover; 8 of the 38 came from a wrong count (L3). (L1) Three hostile-shaped files with a loop reachable only
+from an earlier, unused `startxref` (through a section behind 300 white-space bytes, a trailer with 9 chain keys, or
+an object number of 11 digits) are now READ where 64cce5b refused them `self_reference`: the cap makes that section
+"not a section" and an earlier start's failure is ignored; the reader starts at the last `startxref` and never
+follows that chain (qpdf reads them too). So it is **not** claimed that every loop shape is refused: a loop the
+reader's chain reaches is refused (`self_reference`, or `xref_unreadable` when the same shapes are on the last start);
+one only an unused start reaches may be read. (L2, older than this wave) `header_facts`' page-count search (a lazy
+`{0,2048}?` with a look-ahead per byte) cost 2.6 s at 1 MiB and 20.6 s at 8 MiB of `/Type/Pages ` repeats in one C
+call that neither the trace guard nor the deadline could stop (measured here; the product: `Refused(max_seconds,
+timeout)` after 20.2 s). (L3) A `.tar.gz` was counted as one member (the decompressed stream).
+
+**What changed.** (G1) Every search of the walk charges the window it was allowed to scan, found or not (the review's
+fix): a miss to the end of the file now costs the file's size, so a 4n + 1 MiB budget pays for about four such
+misses in all. And the walk keeps ONE state over every start: a section done from a later start (it, and every section
+behind it, walked with no loop found, or it could not be read) is not walked again; a loop is still exactly a return
+to a section on the current path, so loop detection is unchanged (a done section's closure holds no loop, and a path
+into a loop never runs through one); when a walk stops at the 4096-section bound (counted per start, as before) the
+sections still on its path are forgotten, not marked done, so an earlier start walks them again as before. Either
+change alone would bound the floods above (the charge was measured alone: 0.56 s at 64 MiB for the dictionary shape;
+the shared state alone would still have scanned each of 256 leaves to the end once); both are kept. Audit of the scans
+left uncharged: `_startxrefs` (one `count`, then from the end one `rfind` per keyword over disjoint stretches, the line
+start and the first `%` found once per line, each number match over the bytes between two keywords: linear, at most
+4096 keywords examined); the section skip (at most 256 bytes per section looked at, and the sections looked at are
+bounded by the budget's 128-byte step and by 4096 per start); the object head (at most 10 digits, 32 white space, 5
+digits, 32 white space); the passes over a dictionary that `_keys_of` charges before they run. (G2) The page count is
+one forward pass over the occurrences of `/Type /Pages` and `/Count n` with a pointer to the next `endobj` or `obj`
+that only moves forward; it returns exactly what the two searches returned (a property test of 20,000 random files
+against the old expressions, the 2048-byte gap at its edge, and 163 ordinary PDFs whose header facts, chain state and
+outcome are identical before and after). The other expressions of `pdf.py` were checked: `_VERSION` (16 bytes),
+`_NAME` (at most 40 repeats of a single-byte or `#xx` choice, no overlap), `_OPEN_ACTION`, `_CHAIN_KEYS`,
+`_XREF_TYPE`, `_SECTION_WS`, `_OBJ_HEAD`, `_SX_NUMBER` (a white-space run gives back at most its own length, runs
+disjoint), `_ESCAPED_NAME` (backtracks within one name, names disjoint), `_HEX_ESCAPE`, the token searches, and the
+paragraph split of extracted text: none has a lazy or nested quantifier over unbounded input. (G3) A decline rule,
+closed-world, as the owner's decision means it: between an archive, a drawing or a sound and a document, a tree or a
+**table**, a count answers a question only when the question asks nothing but the count: any word beyond the count
+it asks, a verb of holding (contain, hold, include), a word naming an artifact or where it is read from, or a word
+asking whether it is right makes it the WITHDRAWN "cannot" (`relate._PURE_COUNT_WORDS` only allows; it decides
+nothing). With no question: unchanged, with the counts-only line. (L3) A compressed tar's members are the tar's
+(a test with a known three-file `.tar.gz`); the review's question-less `.tar.gz` pair now agrees (2 against 2).
+
+**Measured** (`docs/quality/evidence/omnimind_fx8.json`, 38,842 bytes; `scripts/omnimind_fx8/evidence.py`; each run
+in a capped child; this loaded machine). 34 flood constructions (the review's four rebuilt, eleven of this lane's
+multiplying starts x leaves x offsets other ways, lane FX7's nineteen), each at 1, 4 and 64 MiB: the slowest at
+64 MiB takes **1.00 s** in the walk (64 starts each at its own long chain), every run within the budget; the review's
+shapes 0.56 / 0.90 / 0.73 s at 64 MiB (were the 20 s deadline), one leaf x 64 starts 0.17 s (was 8.5 s); through the
+guard 0.15 s at 1 MiB (was 26.7 s) and 1.3 to 2.1 s at 64 MiB (was 40 s). Six of this lane's own shapes cost the same
+before (their searches found what they looked for); they are kept as guards. `tests/artifacts/test_fx8_pdf_cost.py`
+checks every flood at 4 MiB on BOTH the work counted and the wall time (under 5 s; lane FX7's tests checked the work
+only). The review's 18 loops rebuilt: 18 `self_reference`; its 4 controls read; malformed refused; the L1 shapes
+read (recorded by a test). Page-count floods (header facts alone): `/Type/Pages ` repeated 0.001 / 0.007 / 0.009 s at
+1 / 8 / 64 MiB (were 2.6 / 20.6 / 20.4 s); alternations that match cost at most 0.26 s at 8 MiB and above (the scan
+stops at 8 MiB), more than the old expression's 0.07 s on those, and linear. The relater: the review's 228 questioned
+calls rebuilt (`tests/artifacts/test_fx8_counts.py`; this construction reproduces 8 right / 178 cannot / 42 wrong
+before): **0 wrong** (228 cannot); "How many files are in the archive?" still answers, both orders. Development cross
+**60 of 72** (was 70): the ten lost are xd13, xd14, xd15, xd16 and xd18, both twins, each a sound against a CSV table
+asked "one tone per row" in words beyond a pure count (rows, cover, rendering); the rule was not changed to keep them.
+Opened cross: second split 64 / 34 / 0 of 98 (was 70 / 28 / 0; decidable 46 of 80), first split 38 / 40 / 0 of 78
+(was 44 / 34 / 0); the twelve lost are all tones_rows, the same kind. Earlier reviewers' pair sets: 0 wrong, 6 of 206
+answered (unchanged). Two of the relater's own test pairs (`doc_count_zip`, `midi_wav_count`) are now "cannot".
+
+**What stays open.** Question-less count answers between those kinds still say "they agree" on a count while a member,
+link or time differs (with the counts-only line), by the ruling. A sound against a table of one row per tone is no
+longer answered when the question says "rows" or "per row" (above). L1 as stated: a loop only an unused `startxref`
+reaches may be read. `xref_unreadable` still refuses damaged files other readers repair (lane FX7's L1). The 4096
+`startxref` bound counts the word anywhere in the file.
+
+**Rollback.** Revert lane FX8's commits: the walk returns to lane FX7's (slow on the floods above), the page count to
+the two lazy searches, the relater's decline to lane FX7's (with the 42 wrong answers) and a `.tar.gz` to one member;
+no store, setting or schema is involved.
