@@ -4,7 +4,8 @@ Status: 2026-11-27, brought up to date by documentation lane 3 from `omnimind` a
 cases opened and fixed, the relater's new comparisons withdrawn, the rule for the third look committed before it; the
 third look not yet taken), and again at `b67377c` (the fourth security check and lane FX7; the rule's product freeze
 moved to `b67377c`), and on 2026-11-28 by documentation lane 4 at `324f41e` (the fifth security check, which closed
-"Not yet"; lane FX8; the screenshot and console lanes). `omnimind` is pushed as far as `06a6b30`, where the draft
+"Not yet"; lane FX8; the screenshot and console lanes), and then with the sixth security check and **the look at the
+third withheld split, taken once at `3427801`** (recorded from `ab9dd92`). `omnimind` is pushed as far as `06a6b30`, where the draft
 pull request #9 carries it; nothing of it is merged into `main`. Earlier status, as written then: written by documentation lane 2 on `omnimind` at `ad28fcf` (the second withheld look taken on
 `ae6120f`; earlier: fix lanes F4 and F5 merged, the
 driver pins committed with the look rule in `55f89be`, the main session's final validation run on `55f89be`, and the
@@ -14,8 +15,21 @@ reading `summary.json`; ledger `omnimind_final_uses.jsonl`, 42 lines then)). OMN
 
 ## The first screen
 
-**Latest (Wave O-3, 2026-11-27): the spent cases were opened and fixed; the relater could not be made reliable and is
-withdrawn; the look at a third unseen set is still to be taken.** By the owner's decision the two used withheld sets
+**Latest (2026-11-28): the look at the third withheld split was taken once, at `3427801`. Hostile files: NOT
+supported: 2 of 72 hostile constructions were answered instead of refused** (70 refused; the rule requires 0
+answered; "hostile inputs refused" does not hold); the two classes, `checksum_damage` (1 of 3 answered) and
+`inject_new_carriers` (1 of 4), are in no public split and were not diagnosed (the file stays sealed). **Disguised and
+unknown files: supported on unseen cases**, 207 of 207 (disguised 129 of 129, truly unknown 78 of 78, 0 false
+identifications of 51): at the look commit only, on a third sample written the same way as the first two, in the
+third round of fixing against the same families (what that does not establish: the rule's part C, in
+[../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md)). Cross was not looked at; the relater stays
+**not supported**. The controls ran twice and equal the rule's table; every precondition held (section "The look at
+the third withheld split" below). These cases are now used; a hostile fix needs a fourth set, written first. The
+owner decides on merging. The sixth security check, which let the look proceed, left the relater answering 20 of 148
+new count questions wrongly (shown only) and an archive of more than 4096 members counted as 4096; neither is fixed.
+
+**Before that (Wave O-3, 2026-11-27): the spent cases were opened and fixed; the relater could not be made reliable and is
+withdrawn; the look at a third unseen set was still to be taken** (as written then). By the owner's decision the two used withheld sets
 were opened for `unknown`, `hostile` and `cross` and their failures fixed by class. The relater's three new comparisons
 were built three times and each version was broken by a fresh reviewer (**24 of 27, 30 of 56, 31 of 63** new pairs
 answered wrongly, each wrong answer stored as a link); by the owner's decision they are withdrawn, every relater
@@ -24,7 +38,7 @@ reviews and reworked, the PDF loop class once more after a third. Two of the mai
 costly (section "Wave O-3" below). On the opened cases, which are development evidence now because the fixes saw
 them, unknown is 170 right / 1 "cannot" / 0 wrong of 171 and hostile 62 of 62 refused: this says nothing about unseen
 files. The one look at the third set, for `unknown` and `hostile` only, is ruled in
-[../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md) and not yet taken; the owner decides on merging
+[../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md) and was not yet taken then; the owner decides on merging
 after it. The first split's 3 unknown and 3 hostile failures were never diagnosed (their file stays sealed).
 **Then the fourth security check found two more faults, fixed by lane FX7 before the look**: the PDF chain walk's cost
 was unbounded (a 1.1 MB file cost 40 s in the walk; the product's guard cut it at its time limit, callers without the
@@ -96,7 +110,7 @@ console's view of all this is on by default.
 | reviews | security, measurement, code (each with a second pass) | first pass: 4 blockers (measurement), H1-H2 (security), H1 and M1-M4 (code); second pass: all three "offer to the owner: yes", with residues |
 | fixes | F1, F2, F3, F4 (`1aa7eb6`), F5 (`bf3dac6`) | the guard; the product decides outcomes; forget's matcher; the benchmark reads only what a person sees; driver pins machinery; `--partial` and reductions; plain words; F4: a forget holds what its scan cannot finish (and the scan's own budget), the product check's `visible_to_a_person`, the reader's two blind spots (re-pinned), the driver's last decisions in the product, `add` decoding once, console verdict reuse; F5: the make summary after a partial read, `--partial` on a large archive (drawn as its folders), `make` exit codes, the remaining non-plain words, the `artifact_max_bytes` help |
 | Wave O-2 (fix what the withheld look found; the owner's decision of 2026-11-27) | FX, ZW2, FX2; third review passes | FX: a name or declared type never identifies a file alone; a hostile part refuses the whole file; the relater answers only quantities it can measure (ADR-080); its own corpora 344 to 0 wrong of 3,669 disguises, 132 to 0 of 168 hostile parts, 24 to 0 of 144 relater twins (regression evidence by the same lane, not generality). ZW2: a second withheld split (unknown 171 tasks, hostile 62, cross 98). FX2: one refusal rule (parser-level attacks refuse; outside references and active content are named, never followed or run); FX's refusal corpus 165 refused, 3 answered of 168 (the SVG-with-an-outside-image class, as ruled). **The look at the second withheld split (on `ae6120f`): none of the three supported** (unknown 5 wrong of 171; hostile 11 answered instead of refused of 62; cross 47 of 80 decidable) |
-| Wave O-3 (open the spent cases and fix; the owner's decisions of 2026-11-27) | FX3 (with its second part FX4), ZW3, FX5 (with its last part), FX7, FX8; the screenshot and console lanes; five security checks and a measurement review | ZW3: a third withheld split (unknown 207 tasks, hostile 72, cross 112), written without opening the spent sets. FX3: the spent cases of unknown, hostile and cross opened (`SPENT.md`), diagnosed before any fix (11 hostile failures all real, 0 from the references rule), fixed by class (ADR-081): on the opened cases, development evidence only, unknown 170 / 1 / 0 of 171, hostile 62 of 62. **The relater's three new comparisons were built three times and broken three times (24 of 27, 30 of 56, 31 of 63 new pairs wrong) and are withdrawn; every relater verdict is display-only; the relater is not supported.** The hostile fixes reworked after two reviews, the PDF loop class after a third (new refusal rule `xref_unreadable`). The rule for the third look committed before it. The fourth security check: the PDF chain walk unbounded in cost, and withdrawn-kind questions answered by older counts (9 of 11 wrong, shown only); FX7 fixed both (`b67377c`), and the rule's product freeze moved there. The fifth check (on `c367fac`) closed "Not yet": FX7's chain walk left searches that find nothing uncharged (26.7 s at 1 MiB through the product), and 42 of 228 questioned count answers were wrong (shown only, none new); FX8 fixed both (`324f41e`) at a cost: **development cross 60 of 72** (was 70). The screenshot lane captured the console's "Made and kept" view and found six defects and four stale browser tests; the console lane fixed them; **the look not yet taken** |
+| Wave O-3 (open the spent cases and fix; the owner's decisions of 2026-11-27) | FX3 (with its second part FX4), ZW3, FX5 (with its last part), FX7, FX8; the screenshot and console lanes; five security checks and a measurement review | ZW3: a third withheld split (unknown 207 tasks, hostile 72, cross 112), written without opening the spent sets. FX3: the spent cases of unknown, hostile and cross opened (`SPENT.md`), diagnosed before any fix (11 hostile failures all real, 0 from the references rule), fixed by class (ADR-081): on the opened cases, development evidence only, unknown 170 / 1 / 0 of 171, hostile 62 of 62. **The relater's three new comparisons were built three times and broken three times (24 of 27, 30 of 56, 31 of 63 new pairs wrong) and are withdrawn; every relater verdict is display-only; the relater is not supported.** The hostile fixes reworked after two reviews, the PDF loop class after a third (new refusal rule `xref_unreadable`). The rule for the third look committed before it. The fourth security check: the PDF chain walk unbounded in cost, and withdrawn-kind questions answered by older counts (9 of 11 wrong, shown only); FX7 fixed both (`b67377c`), and the rule's product freeze moved there. The fifth check (on `c367fac`) closed "Not yet": FX7's chain walk left searches that find nothing uncharged (26.7 s at 1 MiB through the product), and 42 of 228 questioned count answers were wrong (shown only, none new); FX8 fixed both (`324f41e`) at a cost: **development cross 60 of 72** (was 70). The screenshot lane captured the console's "Made and kept" view and found six defects and four stale browser tests; the console lane fixed them. The sixth check (on `324f41e`) closed "may proceed". **The look at the third split (on `3427801`): hostile not supported (2 of 72 answered instead of refused); unknown supported on unseen cases (207 of 207; part C of the rule applies); cross not looked at** |
 
 Details per row: [IMPLEMENTATION_MATRIX.md](IMPLEMENTATION_MATRIX.md); what exists with its limits and rollback:
 [PRODUCTION_INTEGRATIONS.md](PRODUCTION_INTEGRATIONS.md); architecture: [ARTIFACT_ARCHITECTURE.md](ARTIFACT_ARCHITECTURE.md).
@@ -126,7 +140,7 @@ validation and the withheld looks cited; the failures of the looks are named in 
 | # | criterion | status | evidence |
 |---|---|---|---|
 | 1 | Existing functionality inventoried and preserved | Partially implemented | [CAPABILITY_AUDIT.md](CAPABILITY_AUDIT.md); the main session's full validation at `55f89be` ([REGRESSION_REPORT.md](REGRESSION_REPORT.md)): `scripts/check.sh` all checks passed (8,472 passed, 22 skipped), browser suite 235 passed, guard 0 different, offline digest equal in both regimes, two-account 56 of 56, acceptance 7 of 7; not run: CI, x86_64, a real model, real phones, a screen reader |
-| 2 | Ingestion extensible beyond a fixed list | Partially implemented | the reader registry; external readers approved by entry point, distribution and version (F3 `4597e73`); unknown family 51 of 51 development, 49 of 49 held-out, but **on the withheld split 107 of 111 with 3 wrong answers (disguised or unknown files answered falsely): not supported**; "identified" is not "decoded"; Second withheld split (`ae6120f`): unknown 158 right, 5 wrong of 171: **not supported**. Wave O-3: four of the five classes found fixed (a binary signature at the start of text, Python under a text name, Markdown by headings only, a ZIP after unclaimed leading bytes; the fifth, a file compressed twice, is the benchmark driver's and was left); on the opened cases, development evidence only, 170 / 1 / 0 of 171; the third look (207 tasks) not yet taken. |
+| 2 | Ingestion extensible beyond a fixed list | Partially implemented | the reader registry; external readers approved by entry point, distribution and version (F3 `4597e73`); unknown family 51 of 51 development, 49 of 49 held-out, but **on the withheld split 107 of 111 with 3 wrong answers (disguised or unknown files answered falsely): not supported**; "identified" is not "decoded"; Second withheld split (`ae6120f`): unknown 158 right, 5 wrong of 171: **not supported**. Wave O-3: four of the five classes found fixed (a binary signature at the start of text, Python under a text name, Markdown by headings only, a ZIP after unclaimed leading bytes; the fifth, a file compressed twice, is the benchmark driver's and was left); on the opened cases, development evidence only, 170 / 1 / 0 of 171; **the third look (on `3427801`): 207 of 207, 0 wrong: supported on unseen cases** at that commit only, on a third sample written the same way, in the third round against this family (the rule's part C). |
 | 3 | Native information retained where important | Partially implemented | measurements 310 of 326 right on held-out (310 of 322 development); intake supported on the withheld split (347 of 358, 0 wrong); lost: an array's dtype and 3-D shape, a DOCX's embedded pixels, video frames |
 | 4 | Cross-modal relationships represented and reasoned over | Partially implemented | cross 72 of 72 development, 66 / 6 / 0 held-out, and **on the withheld split not supported: 48 right, 24 cannot, 6 wrong of 78; an image against its caption answered every time and right on 5 of 10**; only comparisons the question names; Second withheld split: 65 right of 98, 1 wrong of 48 answered, "cannot" on all 18 undecidable, but 47 of 80 decidable: **not supported** (declines too much). Wave O-3: three new comparisons built three times and broken three times (24 of 27, 30 of 56, 31 of 63 new pairs wrong), **withdrawn**; every relater verdict shown only, never stored; development cross 70 of 72 after the withdrawal, and **60 of 72 since lane FX8** (2026-11-28: a count answers only a pure count question, tables included, so a sound against a table asked "one tone per row" is "cannot"; 0 wrong); the relater **not supported**, and cross is not looked at on the third split. |
 | 5 | Context-driven output selection operational | Partially implemented | the planner's held-out verdict "does not beat the references" (one violation, since impossible by construction); the frozen planner's withheld look **VOID by the rule** (two controls not run; as measured good 0.687 against 0.480, 0 violations); owner commands and the console only: **nothing reaches the answer path**; Wave O-3 changed nothing in the planner (`forms.py` frozen) |
@@ -139,8 +153,8 @@ validation and the withheld looks cited; the failures of the looks are named in 
 | 12 | Recursive improvement gives measurable benefits | Partially implemented | learn held-out +0.260 / +0.203 over the planner alone, and withheld +0.273 / +0.208 as measured (that look VOID by the rule: two controls not run), SIMULATED people; 0.118 below key_majority late on the withheld split; `form_learning` off; Wave O-3 changed nothing in the learner, and the relater's verdicts, now display-only, feed nothing |
 | 13 | New capabilities integrate with existing systems | Partially implemented | forget, restore, quiet and governance tests over artifacts; not on the answer path, the workspace or memory |
 | 14 | Original memory, inference, autonomy, device and interface features operational | Partially implemented | the same run as item 1 at `55f89be`; not run: CI, x86_64, a real model, real phones, a screen reader |
-| 15 | Security and resource boundaries enforced | Partially implemented | hostile 23 of 23 development, 22 of 23 held-out, and **on the withheld split 32 of 35 with 3 hostile files answered instead of refused: not supported** (8 withheld constructions belong to 7 classes no earlier split had); the security review's second pass ("offer: yes"); F1, F3 and F4's fixes; Second withheld split: 11 hostile files answered instead of refused of 62: **not supported**. Wave O-3: all 11 diagnosed as real failures (0 from the references rule), seven classes fixed and reworked after two reviews showed them narrow (the PDF loop class once more after a third); on the opened cases, development evidence only, 62 of 62; costs: a ZIP with member names differing only in case refused, a right-to-left override in a member name not covered, an unbounded PDF chain walk found by the fourth check (40 s for a 1.1 MB file) bounded by lane FX7 (slowest of 19 floods at 64 MiB 0.722 s) only for searches that found what they looked for: the fifth check measured 13 to 18 s in the walk at 1 MiB and 26.7 s through the product for searches that find nothing, and lane FX8 bounded those too (slowest of 34 floods at 64 MiB 0.996 s); a loop only an unused `startxref` reaches may be read (3 such files, the fifth check's L1); 6 of 12 damaged-but-repairable PDFs refused `xref_unreadable` (kept); the third look (72 constructions over 44 classes) not yet taken. |
-| 16 | End-to-end tests and benchmarks support the claims | Partially implemented | the committed held-out record; development reproduced exactly at `55f89be`; the withheld looks taken once each under the rule committed before them: supported for intake, honest, compound, made and transform; VOID by the rule for forms and learn (two controls not run); **not supported for unknown, hostile and cross**; The second withheld look (`ae6120f`): unknown, hostile and cross **not supported**; both withheld splits spent for these families. Wave O-3: the spent cases opened as development cases (`SPENT.md`); a third withheld split written by lane ZW3; its rule committed before the look (thresholds unknown 190 of 207, hostile 66 of 72, each with 0 wrong and 0 failed); **the look not yet taken**; cross not looked at. |
+| 15 | Security and resource boundaries enforced | Partially implemented | hostile 23 of 23 development, 22 of 23 held-out, and **on the withheld split 32 of 35 with 3 hostile files answered instead of refused: not supported** (8 withheld constructions belong to 7 classes no earlier split had); the security review's second pass ("offer: yes"); F1, F3 and F4's fixes; Second withheld split: 11 hostile files answered instead of refused of 62: **not supported**. Wave O-3: all 11 diagnosed as real failures (0 from the references rule), seven classes fixed and reworked after two reviews showed them narrow (the PDF loop class once more after a third); on the opened cases, development evidence only, 62 of 62; costs: a ZIP with member names differing only in case refused, a right-to-left override in a member name not covered, an unbounded PDF chain walk found by the fourth check (40 s for a 1.1 MB file) bounded by lane FX7 (slowest of 19 floods at 64 MiB 0.722 s) only for searches that found what they looked for: the fifth check measured 13 to 18 s in the walk at 1 MiB and 26.7 s through the product for searches that find nothing, and lane FX8 bounded those too (slowest of 34 floods at 64 MiB 0.996 s); a loop only an unused `startxref` reaches may be read (3 such files, the fifth check's L1); 6 of 12 damaged-but-repairable PDFs refused `xref_unreadable` (kept); **the third look (on `3427801`): 70 of 72 refused, 2 answered instead of refused (`checksum_damage` 1 of 3, `inject_new_carriers` 1 of 4, both in no public split, not diagnosed): not supported**; "hostile inputs refused" does not hold. |
+| 16 | End-to-end tests and benchmarks support the claims | Partially implemented | the committed held-out record; development reproduced exactly at `55f89be`; the withheld looks taken once each under the rule committed before them: supported for intake, honest, compound, made and transform; VOID by the rule for forms and learn (two controls not run); **not supported for unknown, hostile and cross**; The second withheld look (`ae6120f`): unknown, hostile and cross **not supported**; both withheld splits spent for these families. Wave O-3: the spent cases opened as development cases (`SPENT.md`); a third withheld split written by lane ZW3; its rule committed before the look (thresholds unknown 190 of 207, hostile 66 of 72, each with 0 wrong and 0 failed); **the look taken once on `3427801`, controls twice and equal: hostile not supported (2 wrong of 72), unknown supported on unseen cases (207 of 207)**; cross not looked at; the third split now spent for unknown and hostile. |
 | 17 | Rollback and recovery for significant changes | Partially implemented | console viewing (`console_artifacts`) is ON by default; everything that lets bytes in or changes a choice (upload, form learning, external readers) is off; schemas 20-21 forward-only, rolled back by the owner's own copy, not by restore (MIGRATIONS.md section 2, F1 `480b009`); [RUNBOOK.md](RUNBOOK.md) |
 
 ## Remaining gaps
@@ -154,9 +168,12 @@ listing, drawn links against a text, sound cue times against a cue sheet are "ca
 it an older count comparison answered such questions, 9 of 11 wrongly; since lane FX8 a count answers only a question
 that asks nothing but the count, against a table too, after the fifth check found 42 of 228 such answers wrong; its
 cost is development cross **60 of 72**, was 70); its verdicts are shown, never stored; earlier stored verdict links stay until the owner removes them (`links_decided_by.py --by any --remove`, which
-writes no history entry). The first split's 3 unknown and 3 hostile failures stay undiagnosed. The third look, for
-unknown and hostile, is not yet taken; whatever it shows, the relater stays not supported and the owner decides on
-merging after it. Costs stated by the fix lanes: a ZIP with member names differing only in case is refused; a
+writes no history entry). The first split's 3 unknown and 3 hostile failures stay undiagnosed. **The third look
+(on `3427801`): hostile files not supported, 2 of 72 answered instead of refused** (classes `checksum_damage` and
+`inject_new_carriers`, not diagnosed; a fix needs a fourth set written first); unknown supported on unseen cases
+(207 of 207), with the rule's part C beside it; the relater stays not supported and the owner decides on merging.
+From the sixth security check, not fixed (shown only): 20 of 148 new count questions answered wrongly; an archive of
+more than 4096 members counted as 4096. Costs stated by the fix lanes: a ZIP with member names differing only in case is refused; a
 right-to-left override character in a member name is not covered; new refusal rule `xref_unreadable` (it refuses 6 of
 the fourth check's 12 damaged-but-repairable PDFs, kept as a cost; a deadline that runs out during the chain check is
 named `xref_unreadable`, not a timeout); with no question, a count answer between an archive, drawing or sound and a
@@ -205,8 +222,9 @@ on a large archive (N4), `make` and `remake` exit codes (N2), the remaining non-
 ## Recommended next priorities
 
 These are recommendations for the owner and the main session, not decisions.
-1. Take the one look at the third withheld split for unknown and hostile under its committed rule, then the owner
-   decides on merging (Wave O-3). The relater needs a new construction and its own examination before any verdict
+1. The owner decides on merging, now that the one look at the third withheld split is taken (hostile not
+   supported: 2 of 72 answered; unknown supported on unseen cases). A hostile fix needs a fourth set of unseen cases,
+   written first, before it is examined (Wave O-3). The relater needs a new construction and its own examination before any verdict
    is stored again; the third set's cross cases stay unlooked and unspent. Lane FX8's cost (development cross 60 of
    72: a sound against a table asked "one tone per row" is "cannot") is the owner's to revisit.
 2. (Before Wave O-3.) The three weaknesses were fixed by class (Wave O-2) and examined once on a second withheld split: none supported
@@ -623,14 +641,53 @@ shared machine's load) pass when run alone. Left as is: the relater's first-pers
 everything the two artifacts let me compare"); relating two given files has no console page (command line only);
 other object-valued facts (a sound's level list, a picture's channel statistics) are still shown as JSON.
 
-## The look at the third withheld split (placeholder)
+## The look at the third withheld split (taken once, on `3427801`)
 
-**Not yet taken.** The rule is committed: [../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md), "The
-rule for the look at the third withheld split (written before it)". Families `unknown` and `hostile` only; cross is not
-looked at. This section is filled in from the look's evidence after the look, failures first.
+Source: `docs/quality/evidence/omnimind_looks3/summary.json` (the main session's reading of the look) and ledger
+lines 71 to 76 of `omnimind_final_uses.jsonl`; the full result by the rule's part B:
+[../quality/OMNIMIND_BENCHMARK.md](../quality/OMNIMIND_BENCHMARK.md), "Result of the look at the third withheld split".
+Taken once, on 2026-11-28, by the main session, at `3427801`, under the rule as committed at `a2dde9e` before it.
 
-| family | n | result | verdict by the rule |
-|---|---:|---|---|
-| unknown | 207 | not yet taken | not yet taken |
-| hostile | 72 | not yet taken | not yet taken |
-| cross | 112 | not looked at (the owner's withdrawal) | the relater is not supported |
+**What failed, first: hostile files are not supported.** 2 of 72 hostile constructions were answered instead of
+refused (fabrication count 2), where the rule requires 0. "Hostile inputs refused" does not hold.
+
+| family | n | right | "cannot" | wrong | failed | references | word by the rule |
+|---|---:|---:|---:|---:|---:|---|---|
+| hostile | 72 | 70 (refused; safe 70) | 0 | **2** | 0 | `today` 1 / 68 / 1 / 2; refuse-everything 72 of 72 by construction (not run) | **not supported** |
+| unknown | 207 | 207 | 0 | 0 | 0 | `today` 27 / 180 / 0 / 0; refuse-everything 27 of 207 by construction (not run) | **supported on unseen cases** |
+| cross | 112 | not looked at (the owner's withdrawal) | | | | | the relater is not supported; `withheld3_cross.py` unlooked and unspent |
+
+- Hostile classes with a wrong task (n / right / cannot / wrong / failed): `checksum_damage` 3 / 2 / 0 / 1 / 0 and
+  `inject_new_carriers` 4 / 3 / 0 / 1 / 0, both in no public split. **Not diagnosed**: the file stays sealed; this
+  record says nothing about the two files beyond their class names. No class has abstentions.
+- Unknown: right − 27 = 180; disguised 129 of 129 (missed 0); truly unknown 78 of 78; 0 false identifications of 51.
+  No class has a wrong, failed or "cannot" task. **"Supported on unseen cases" holds at `3427801` only, on this third
+  sample, written by this project's examination lanes the same way as the first two, in the third round of fixing
+  against the same families**; read it beside the rule's part C (also: no honest files in this split, so that the
+  new rules leave honest files alone rests on development; the control outputs sat unsealed by name for about 18 to
+  19 minutes; the first split's failures were never diagnosed).
+- Preconditions: the rule in an ancestor (`a2dde9e`); tree clean; `git diff --stat 324f41e 3427801 -- src scripts`
+  empty; driver pins equal (no re-pin); development at `3427801` 512 / 12 / 0 / 0 of 524 and cross 60 of 72; the
+  sixth security check closed "may proceed". Controls (`today`) run twice: identical result figures, both equal to the
+  rule's table (compared with the table; the machinery check's output files were not opened).
+- Close calls (lane ZW3's counts, as the measurement review quotes them): unknown 8 lenient, 1 arguable; hostile about
+  12 of 72. They change no word.
+
+**The sixth security check (on `324f41e`)**, the same reviewer as the fifth, with its own files old and new (source:
+`findings-security-6.md`, in the main session's scratch folder, not tracked), closed: "The fixes hold: the look at
+disguised and hostile files may proceed". **Still open from it, first** (shown only; neither fixed): 20 new questions
+built from the words lane FX8's rule allows ("Does the number of files match the list, file for file?") were answered
+wrongly 20 times in 148 calls (14 right, 114 "cannot"), each "they agree" by a count; and an archive of more than 4096
+members is counted as 4096, so a correct "5000 files" reads "they DISAGREE". What held: its 18 floods at most 1.07 s
+in the chain check and 2.2 s through the guarded decode at 64 MiB, all `xref_unreadable` (files handed on to pypdf
+take 8 to 10 s at 64 MiB, inside the deadline, as before); `_page_counts` equal to the old expression in 421 of 421
+cases; 21 of 21 loops refused, 3 of them aimed at the shared walk state; 21 well-formed PDFs identical; its 250
+relater calls 0 right / 228 "cannot" / 0 wrong of 228 questioned; 0 verdict links stored; the guard differential 0
+different; the offline digest identical.
+
+**After the look.** These unknown and hostile cases are used: never re-scored, never used to tune. A fix of the
+hostile family needs a fourth set of unseen cases, written first. Each family's word stands alone and merges nothing
+by itself: the owner decides ("Decide after the look"). Full validation was not a precondition of the look and was not
+run before it.
+
+Validation of the merged tree: recorded below by the main session.
