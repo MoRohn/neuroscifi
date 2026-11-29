@@ -13,7 +13,7 @@ colour scheme the app was given.
 | `voice-light`, `voice-dark` | 1280 × 900 → 1600 × 1125 | Console Voice view: a text-only voice session with an answered research question and a second question in progress, and the Voice check panel open. |
 | `setup-console-light`, `setup-console-dark` | 1280 × 860 → 1280 × 860 | The console's Add a phone (ADR-043): code 1 (trust your Spark) and code 2 (pair this phone), waiting for the phone. |
 | `setup-phone-light`, `setup-phone-dark` | 390 × 844, touch, iPhone user agent, full page → 640 px wide | The phone setup page that code 1 opens, with the iPhone steps, before the phone trusts the Spark. |
-| `entity-alive-light`, `entity-alive-dark` (`.webp`, animated) | 1440 × 900, stage region → 480 px wide, 20 fps, about 14 s | The entity alive on the console's research stage: at rest it follows the pointer round it, answers each typed keystroke, then morphs through the real stages of the question it was asked. |
+| `entity-alive-light`, `entity-alive-dark` (`.webp`, animated) | 640 × 560, stage region → 480 px wide, 20 fps, about 37 s | The entity morphing through all 23 Presence Cortex compositions (18 canonical, 5 system) in a shuffled order, each named under it. It ends on the composition it began with, so the loop has no jump. |
 | `omnimind-kept-light`, `omnimind-kept-dark` | 1440 × 1400 → 1600 × 1556 | OMNIMIND in the console's Made and kept view: five files the owner handed over (a table, a short report, a picture, a recording, a workbook), each with what it is, and two things NeuroSciFi made from them, each marked "Made by NeuroSciFi, not evidence". |
 | `omnimind-table-light`, `omnimind-table-dark` | 1440 × 1100 → 1600 × 1222 | A table the owner handed over, shown as it was read (12 months, 2 columns), what was made from it, how it relates to the report ("visitors-report.md describes this", labelled the system's claim, not evidence) and the technical detail in words: one line per column and the reader's notes. |
 | `omnimind-chart-light`, `omnimind-chart-dark` | 1440 × 1100 → 1600 × 1222 | A bar chart NeuroSciFi made from that table when asked to "compare visitors by month", labelled "Made by NeuroSciFi, not evidence" and checked afterwards by an independent reader of the file. |
@@ -42,11 +42,16 @@ directory, from the end-to-end test helpers in `tests/e2e`:
 - **Add a phone**: the helper of `tests/e2e/test_phone_setup_e2e.py`: a bridge with a scratch CA, its setup page and
   control socket, and a console pointed at it. The codes encode that scratch instance's addresses and a one-use code
   that expires with it.
-- **Entity clip**: the console setup without the model stand-in, motion ON. The real pointer circles the figure for
-  four seconds, the question is typed (55 ms per key) and asked, and seven seconds of the run follow. Frames come
-  from Chromium's screencast (`Page.startScreencast`, device pixels) as they are painted, each with its real
-  timestamp; ffmpeg's concat demuxer keeps those durations, crops the stage region, resamples to 20 fps and writes a
-  looping animated WebP (`libwebp_anim`, quality 78, about 1 MB).
+- **Entity clip**: the presence gallery (`/presence/gallery`, the console's development page) of the console setup,
+  motion ON. Its live harness sets one synthetic state per composition, for every name the gallery itself lists, in
+  an order shuffled once with a fixed seed (`REEL_SEED`; the same order in both themes and on every regeneration, as
+  a README cannot shuffle when it is viewed). Each is held 1.6 seconds, the morph into it included. The interpreter,
+  planner, motion engine and renderer are the production ones; the script checks after each step that the harness
+  drew the composition it was asked for. The page is restyled for the capture with a constructed style sheet (its
+  Content Security Policy stays in force): the figure at 300 px with its light, on the README page colour, and the
+  composition's name under it. Frames come from Chromium's screencast (`Page.startScreencast`, device pixels) as
+  they are painted, each with its real timestamp; ffmpeg's concat demuxer keeps those durations, crops the stage
+  region, resamples to 20 fps and writes a looping animated WebP (`libwebp_anim`, quality 78, about 2.8 MB).
 - **Made and kept (OMNIMIND)**: a scratch individual whose artifact store is seeded before the console starts,
   with the store functions that `nsf artifact add`, `nsf artifact relate` and `nsf artifact make` call: a CSV of
   monthly visitor counts, a short Markdown report that names it and says "The table has 12 rows.", a grayscale PNG
@@ -57,8 +62,9 @@ directory, from the end-to-end test helpers in `tests/e2e`:
   on` does) and an SVG whose markup declares an entity is uploaded through the page; the store refuses it by rule.
   Artifact ids in visible text are masked as "ID".
 
-The entity's state is never scripted. It shows what the presence endpoint reports for the seeded work. For the still
-images the browsers emulate reduced motion, so the entity is drawn in each state's static key pose. Captures are
+In the still images the entity's state is never scripted. It shows what the presence endpoint reports for the seeded
+work, and the browsers emulate reduced motion, so the entity is drawn in each state's static key pose. The entity
+clip is the one exception: its states are set by the gallery's harness, to show every composition. Captures are
 taken at device scale 2 and downscaled with ImageMagick: WebP at quality 82, PNG8 with 256 colours and no
 dithering.
 
@@ -74,7 +80,7 @@ PYTHONPATH=src python scripts/ui/readme_screenshots.py --out DIR --only console,
 ```
 
 `--only` takes any of `console`, `pocket`, `hero`, `voice`, `setup`, `entity` and `artifacts`. `hero` also
-captures `console` and `pocket`. A full run takes about four minutes.
+captures `console` and `pocket`. A full run takes about nine minutes, five of them encoding the entity clip.
 
 Requirements:
 
