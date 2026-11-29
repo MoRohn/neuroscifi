@@ -1,9 +1,11 @@
 # NeuroSciFi memory search: the reranker (Qwen3-Reranker-0.6B via vLLM's pooling runner, loopback 127.0.0.1:18442).
 # Docker container from deploy/memory (the digest-pinned vLLM image of the answer model), published on loopback
 # only, read-only weights, read-only root filesystem, no capabilities, generated API key outside git
-# (~/.config/neuroscifi/memory/api_key, 0600). Optional: without it memory is ranked by the embedding model alone
-# (nothing is cut), and without both by its words (docs/web-cortex/MEMORY_INTEGRATION.md §5.1). Installed (disabled)
-# by `deploy/install.sh --memory --memory-user USER`, which sets User= and NSF_REPO=; or by hand:
+# (~/.config/neuroscifi/memory/api_key, 0600). Part of the standard install with NSF_MEMORY_SERVER=vllm; left out by
+# `deploy/install.sh --core`: without it memory is ranked by the embedding model alone (nothing is cut), and without
+# both by its words (docs/web-cortex/MEMORY_INTEGRATION.md §5.1). Installed (disabled) by
+# `deploy/install.sh --llm-user USER` (or `--memory --memory-user USER` alone), which sets User= and NSF_REPO=; or by
+# hand:
 #   sed -e "s#@NSF_USER@#$USER#" -e "s#@NSF_REPO@#$PWD#" deploy/systemd/neuroscifi-memory-rerank.service \
 #     | sudo install -m 0644 /dev/stdin /etc/systemd/system/neuroscifi-memory-rerank.service
 #   (the template's @NSF_USER@ / @NSF_REPO@ placeholders fail safe: the unit does not start until they are set)

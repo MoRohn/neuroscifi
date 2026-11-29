@@ -33,6 +33,7 @@ def free_port():
 def home(tmp_path, monkeypatch):
     """A private config home and a short runtime folder (AF_UNIX paths are limited)."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     monkeypatch.setenv("NSF_SEARCH_KEY_DIR", str(tmp_path / "search"))
     monkeypatch.setenv("NSF_INFERENCE_KEY_FILE", str(tmp_path / "no-inference-key"))
     monkeypatch.delenv("NSF_DB", raising=False)
@@ -51,7 +52,7 @@ def home(tmp_path, monkeypatch):
 
 
 def setup(home, capsys, *extra):
-    code = cli.main(["setup", "--db", str(home / "ind.sqlite"), "--no-model", "--ip", "127.0.0.1", "--bind",
+    code = cli.main(["setup", "--core", "--db", str(home / "ind.sqlite"), "--no-model", "--ip", "127.0.0.1", "--bind",
                      "127.0.0.1", *extra, "--json"])
     report = json.loads(capsys.readouterr().out)
     assert code == 0, report
@@ -151,7 +152,7 @@ def test_setup_dry_run_writes_no_record_and_setup_port_zero_turns_the_page_off(h
 
 
 def test_setup_says_what_to_do_next_in_plain_words(home, capsys):
-    cli.main(["setup", "--db", str(home / "ind.sqlite"), "--no-model"])
+    cli.main(["setup", "--core", "--db", str(home / "ind.sqlite"), "--no-model"])
     out = capsys.readouterr().out
     assert "1. Start it:     nsf start" in out and 'choose "Add a phone"' in out and "nsf add-phone" in out
     assert "No typing" in out
@@ -314,7 +315,7 @@ def test_terminal_qr_is_black_on_white_with_colour_and_keeps_two_rows_per_line()
 
 def test_start_without_setup_and_dry_run(home, capsys):
     assert cli.main(["start"]) == 2
-    assert "run `nsf setup --db PATH` once" in capsys.readouterr().err
+    assert "run `nsf setup` once" in capsys.readouterr().err
     report = setup(home, capsys)
     record = Path(report["record"])
     record.chmod(0o666)

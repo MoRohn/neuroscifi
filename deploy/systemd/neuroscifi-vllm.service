@@ -1,6 +1,7 @@
 # NeuroSciFi local model server (ADR-036 draft; docs/architecture/COGNITIVE_INFERENCE.md). vLLM in Docker, bound to
 # 127.0.0.1:8811 only, pinned image digest, read-only model mount, generated API key outside git.
-# Installed (disabled) by `deploy/install.sh --llm --llm-user USER`, which sets User= and NSF_REPO=; or by hand:
+# Part of the standard install; left out by `deploy/install.sh --core`. Installed (disabled) by
+# `deploy/install.sh --llm-user USER` (or `--llm --llm-user USER` alone), which sets User= and NSF_REPO=; or by hand:
 #   sed -e "s#@NSF_USER@#$USER#" -e "s#@NSF_REPO@#$PWD#" deploy/systemd/neuroscifi-vllm.service \
 #     | sudo install -m 0644 /dev/stdin /etc/systemd/system/neuroscifi-vllm.service
 #   (the template's @NSF_USER@ / @NSF_REPO@ placeholders fail safe: the unit does not start until they are set)

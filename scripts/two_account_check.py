@@ -512,14 +512,16 @@ def inside(repo, prefix, site, rel_python):
           not wrong and {p: mode(p) for p in victims.values()} == before_attack,
           {"runs": len(outcomes), "changed": sum(1 for o in outcomes if o[0] != 0), "wrong": wrong[:2]})
 
-    # 3c. A plain run of the installer later (an upgrade, without --idle) keeps the arrangement (review F7).
-    plain = sh("bash", f"{repo}/deploy/install.sh", "--dry-run", "--unit-dir", f"{MNT}/units", check=False)
+    # 3c. A later run of the installer without --idle (an upgrade: the full stack, the standard install, or the core
+    # alone) keeps the arrangement (review F7).
     wake_rw = f"ReadWritePaths=%S/neuroscifi -{WAKE}"
-    keeps = [line for line in plain.stdout.splitlines() if line.startswith("+ sed") and wake_rw in line]
-    check("a plain run of the installer keeps the entrance and the units' request folder",
-          plain.returncode == 0 and f"+ install -d -m 0710 -o {SVC} -g {SVC} {STATE}\n" in plain.stdout
-          and "is kept" in plain.stdout and len(keeps) == 3,
-          [line for line in plain.stdout.splitlines() if STATE in line or "kept" in line][:4] + [len(keeps)])
+    for label, extra in (("the full stack", ("--llm-user", OPS)), ("the core", ("--core",))):
+        plain = sh("bash", f"{repo}/deploy/install.sh", "--dry-run", "--unit-dir", f"{MNT}/units", *extra, check=False)
+        keeps = [line for line in plain.stdout.splitlines() if line.startswith("+ sed") and wake_rw in line]
+        check(f"a run of the installer for {label} keeps the entrance and the units' request folder",
+              plain.returncode == 0 and f"+ install -d -m 0710 -o {SVC} -g {SVC} {STATE}\n" in plain.stdout
+              and "is kept" in plain.stdout and len(keeps) == 3,
+              [line for line in plain.stdout.splitlines() if STATE in line or "kept" in line][:4] + [len(keeps)])
 
     # 4. What the idle account may and may not do with the individual.
     probe = run(OPS, "probe")

@@ -4,9 +4,11 @@
 # deploy/memory/forward.py with no model and no key, publishes its two Unix sockets as ports and is started and
 # removed with it), both ports published on loopback only (127.0.0.1:18441 embeddings, :18442 reranker),
 # read-only weights, read-only root filesystem, no capabilities, generated API key outside git
-# (~/.config/neuroscifi/memory/api_key, 0600, mounted read-only). Optional: memory is ranked by its words without
-# it (docs/web-cortex/MEMORY_INTEGRATION.md §5.1). With NSF_MEMORY_SERVER=vllm use neuroscifi-memory-embed.service
-# and neuroscifi-memory-rerank.service instead: never enable both kinds, they hold the same two ports. By hand:
+# (~/.config/neuroscifi/memory/api_key, 0600, mounted read-only). Part of the standard install; left out by
+# `deploy/install.sh --core`: memory is ranked by its words without it (docs/web-cortex/MEMORY_INTEGRATION.md §5.1).
+# With NSF_MEMORY_SERVER=vllm use neuroscifi-memory-embed.service and neuroscifi-memory-rerank.service instead: never
+# enable both kinds, they hold the same two ports. Installed (disabled) by `deploy/install.sh --llm-user USER` (or
+# `--memory --memory-user USER` alone), whichever kind NSF_MEMORY_SERVER names, with User= and NSF_REPO= set. By hand:
 #   sed -e "s#@NSF_USER@#$USER#" -e "s#@NSF_REPO@#$PWD#" deploy/systemd/neuroscifi-memory.service \
 #     | sudo install -m 0644 /dev/stdin /etc/systemd/system/neuroscifi-memory.service
 #   (the template's @NSF_USER@ / @NSF_REPO@ placeholders fail safe: the unit does not start until they are set)

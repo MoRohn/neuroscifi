@@ -1,5 +1,6 @@
 # SearXNG for NeuroSciFi Web Cortex (ADR-034): the pinned image under docker, published on 127.0.0.1 only.
-# Installed disabled, like every unit here. It does not run SearXNG itself: `nsf web searxng start` prepares the
+# Part of the standard install; left out by `deploy/install.sh --core`. Installed disabled, like every unit here.
+# It does not run SearXNG itself: `nsf web searxng start` prepares the
 # config directory (secret, settings, honest-User-Agent patch verified by sha256), runs the container with its own
 # hardening (read-only root, no capabilities, no-new-privileges, unprivileged user, memory/CPU/pid limits,
 # healthcheck, bounded JSON logs) and `--restart unless-stopped`, then checks /healthz and the header probe.

@@ -9,11 +9,12 @@ local deterministic OpenAI-compatible stand-in for the model (tests/inference/fa
 paired phone and a linked tablet, the Voice view with in-process scripted speech engines (no speech services), and
 the console's "Made and kept" view (OMNIMIND) on a scratch individual whose artifact store is seeded with small synthetic
 files through the functions `nsf artifact add|relate|make` call (`--only artifacts`; artifact ids are masked too).
-No shared service on the host is contacted. The entity's state is never set by script: it is whatever the presence
-endpoint reports for the seeded work (a slow FixtureWeb page read keeps a research task in "Reading"). Contexts
-emulate reduced motion, so the entity is drawn in each state's static key pose (deterministic captures); the one
-exception is the entity clip (`--only entity`), recorded with motion on from the research view's stage while the
-pointer moves around it and a question is typed and asked, then encoded by ffmpeg as a looping animated WebP. Before each
+No shared service on the host is contacted. In the still images the entity's state is never set by script: it is
+whatever the presence endpoint reports for the seeded work (a slow FixtureWeb page read keeps a research task in
+"Reading"). Contexts emulate reduced motion, so the entity is drawn in each state's static key pose (deterministic
+captures); the one exception is the entity clip (`--only entity`), recorded with motion on from the presence gallery's
+live harness, which sets one synthetic state per composition, all of them in a shuffled order, through the production
+interpreter, planner, motion engine and renderer; ffmpeg encodes it as a looping animated WebP. Before each
 capture the console's instance id, Pocket's hand-off code and key fingerprints are masked (text only), and a capture
 whose visible text shows a host path, the host name, a loopback address, an e-mail address or a long hex id fails.
 
@@ -26,7 +27,6 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
-import math
 import os
 import re
 import shutil
@@ -287,16 +287,44 @@ def console_research(browser, tmp, raw):
     return shots
 
 
-# ---- the entity, alive: an animated clip of the console's interaction stage -----------------------------------------
+# ---- the entity, alive: an animated clip of every composition, in a shuffled order ---------------------------------
 CLIP_FPS = 20
-CLIP_VIEW = (1440, 900)
+CLIP_VIEW = (640, 560)
+REEL_SEED = 20261129        # the shuffle: the same order in both themes, and on every regeneration
+REEL_DWELL = 1.6            # seconds a composition is held (the morph into it included)
+REEL_SIZE = 300             # the figure, CSS pixels
+REEL_CSS = """
+body > header, #gcontent > :not(.gharness), .gharness > :not(#live) { display: none !important; }
+#live { position: fixed; inset: 0; z-index: 9; display: grid; align-content: center; justify-items: center; gap: 14px;
+  background: %(bg)s; }
+#live .pc-toggle { display: block; min-height: 0; padding: 0; border: 0; background: none; cursor: default; }
+#live .pc-svg { width: %(size)dpx; height: %(size)dpx; }
+#live .pc-halo { display: inline; }
+#live .pc-word { display: none; }
+#reelName { margin: 0; font: 600 15px/1.3 system-ui, sans-serif; letter-spacing: .01em; color: var(--pc-panel-muted); }
+"""
+REEL_SHOW_JS = """(name) => {
+  let cap = document.getElementById('reelName');
+  if (!cap) { cap = document.createElement('p'); cap.id = 'reelName'; document.getElementById('live').append(cap); }
+  cap.textContent = name;
+  window.__presenceGallery.set('idle', { concept: name });
+}"""
+
+
+def reel_order(names):
+    """Every composition once, shuffled with REEL_SEED."""
+    import random
+    order = sorted(names)
+    random.Random(REEL_SEED).shuffle(order)
+    return order
 
 
 def entity_clip(browser, tmp, raw, theme):
-    """The research view's stage with motion ON: the entity at rest follows the pointer round it, the owner types and
-    asks a question (each keystroke reaches the entity), and it morphs through the run's real stages (its state is
-    whatever the presence endpoint reports). Frames come from Chromium's screencast as they are painted, each with
-    its real timestamp; the stage region is cropped out at encoding."""
+    """The presence gallery's live harness with motion ON: the one figure morphs through every canonical and system
+    composition (the names the gallery page itself lists) in the order of reel_order, each named under it. The states
+    are synthetic, set through the harness; the interpreter, planner, motion engine and renderer are the production
+    ones. The clip starts and ends on the same composition, so it loops without a jump. Frames come from Chromium's
+    screencast as they are painted, each with its real timestamp; the stage region is cropped out at encoding."""
     import base64
     folder = tmp / f"clip-{theme}"
     folder.mkdir()
@@ -307,19 +335,24 @@ def entity_clip(browser, tmp, raw, theme):
         ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, color_scheme=theme,
                                   timezone_id="UTC", locale="en-US")
         page = ctx.new_page()
-        page.goto(r.url)
-        console_go(page, "research", "Research")
-        tcr.enable_web(page)
-        slow_down(r.web, PYTHON, SLOW_READ)
-        page.locator("#askMode").select_option("auto")
-        mask(page, [["#instanceId", "demo"]])
+        page.goto(r.url.split("#", 1)[0] + "presence/gallery#token=" + tcr.TOKEN)
+        expect(page.locator("#gcontent")).to_be_visible()
+        names = page.locator("#aLight figure").evaluate_all("fs => fs.map(f => f.dataset.concept)")
+        if len(names) < 20 or len(set(names)) != len(names):
+            raise RuntimeError(f"the gallery lists {len(names)} compositions; expected every canonical and system one")
+        order = reel_order(names)
+        # a constructed style sheet: the page keeps its Content Security Policy (no inline style)
+        page.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); "
+                      "document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }",
+                      REEL_CSS % {"bg": PAGE_BG[theme], "size": REEL_SIZE})
+        page.evaluate(REEL_SHOW_JS, order[0])
+        page.wait_for_timeout(2500)                          # the first composition, settled, before recording
         leak_check(page, f"entity-{theme}")
-        fig = page.locator("#research [data-presence-dock] .pc-svg").bounding_box()
-        cx, cy = fig["x"] + fig["width"] / 2, fig["y"] + fig["height"] / 2
+        fig = page.locator("#live .pc-svg").bounding_box()
+        cap = page.locator("#reelName").bounding_box()
         side = fig["width"] * 1.3
-        region = (cx - side / 2, fig["y"] - fig["height"] * 0.16, side, fig["height"] * 1.34)
-        page.mouse.move(cx + 420, cy + 60)
-        page.wait_for_timeout(1500)
+        top = fig["y"] - fig["height"] * 0.1
+        region = (fig["x"] + fig["width"] / 2 - side / 2, top, side, cap["y"] + cap["height"] + 22 - top)
         cdp = ctx.new_cdp_session(page)
 
         def on_frame(ev):
@@ -330,25 +363,24 @@ def entity_clip(browser, tmp, raw, theme):
         cdp.on("Page.screencastFrame", on_frame)
         cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 92, "everyNthFrame": 1,   # device pixels
                                           "maxWidth": w * 2, "maxHeight": h * 2})
-        t0 = time.monotonic()
-        while (t := time.monotonic() - t0) < 4.0:          # attention: the pointer circles the figure once
-            a = t / 4.0 * 2 * math.pi
-            page.mouse.move(cx + 420 * math.cos(a), cy + 60 + 260 * math.sin(a))
-            page.wait_for_timeout(30)
-        box = page.locator("#askObjective").bounding_box()
-        page.mouse.move(box["x"] + box["width"] * 0.6, box["y"] + box["height"] / 2)
-        page.locator("#askObjective").focus()
-        page.keyboard.type(PYTHON_Q, delay=55)               # typing: each keystroke reaches the entity
-        page.locator("#askBtn").click()
-        page.wait_for_timeout(7000)                          # the run's real stages: queued, planning, searching, reading
+        shown = []
+        for name in order[1:] + order[:1]:                   # back to the first one: the loop closes where it began
+            page.evaluate(REEL_SHOW_JS, name)
+            page.wait_for_timeout(int(REEL_DWELL * 1000))
+            shown.append(page.evaluate("window.__nsfPresence.scene()"))
         cdp.send("Page.stopScreencast")
         page.wait_for_timeout(300)
         ctx.close()
     finally:
         r.close()
+    wrong = [s for s, name in zip(shown, order[1:] + order[:1])
+             if s["concept"] != name or s["tier"] not in ("A", "A-system")]
+    if wrong:
+        raise RuntimeError(f"the harness drew something else than asked: {wrong[:3]}")
     if len(frames) < 50:
         raise RuntimeError(f"the screencast delivered only {len(frames)} frames")
-    print(f"  recorded {len(frames)} frames of the entity ({theme}, {frames[-1][1] - frames[0][1]:.1f} s)")
+    print(f"  recorded {len(frames)} frames of the entity ({theme}, {len(order)} compositions, "
+          f"{frames[-1][1] - frames[0][1]:.1f} s): {', '.join(order)}")
     return frames, region
 
 

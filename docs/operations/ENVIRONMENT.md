@@ -42,7 +42,7 @@ Copied from `--help`.
 
 | Variable | Read by | Meaning |
 |---|---|---|
-| `NSF_DB` | every instance command | Instance database path when `--db` is absent. Default `./neuroscifi.sqlite` in the current folder. The `--db` flag wins over it. |
+| `NSF_DB` | every instance command | Instance database path when `--db` is absent. Default `./neuroscifi.sqlite` in the current folder. The `--db` flag wins over it. `nsf setup` and `nsf services` read it only when no setup record names the individual, and `nsf setup`'s own default is under `XDG_DATA_HOME` (below). |
 | `NSF_CHROMIUM` | `scripts/e2e.sh` tests only | Path of a system Chromium for the browser tests. |
 | `PYTHON` | `scripts/check.sh`, `scripts/e2e.sh` | Interpreter for the checks (default `.venv/bin/python`). |
 | `NSF_INFERENCE_KEY_FILE` | the inference gateway (`nsf llm`, the research worker, `nsf setup`) | The answer model's API key file when `nsf llm config --key-file` names none. Then the default `~/.config/neuroscifi/inference/api_key`. A memory model never falls back to either: it uses only the key file set for it. |
@@ -59,12 +59,14 @@ Copied from `--help`.
 | `NSF_RESOURCE_ELEVATED_GIB`, `NSF_RESOURCE_CRITICAL_GIB` | every command that reads the pressure level (`nsf resources`, the worker, the console) | Replace the absolute floors of free memory under which the level is `elevated` or `critical` (GiB, positive numbers; defaults and the relative floors: [RESOURCE_SCHEDULING §2](../architecture/RESOURCE_SCHEDULING.md)). |
 | `NSF_WAKE_DIR` | the console, the worker, every command that uses a model service; `nsf resources wake` | The folder of wake requests. Set it where the process may not start services itself (the installed units): a reload on demand is then left as a request file for `neuroscifi-wake.path` ([RESOURCE_SCHEDULING §3(c)](../architecture/RESOURCE_SCHEDULING.md)). The folder belongs to the account that serves the requests and must let the asking account create a file (`deploy/install.sh --idle` makes `/var/lib/neuroscifi-wake`, mode 3770, group `neuroscifi`: sticky, so a request is removed by whoever left it or by the folder's owner); a process that asks never creates it. Unset: the process starts the reload itself. |
 | `NSF_WAIT_GONE_GRACE` | `deploy/*/run.sh wait` | Seconds a wait treats a container that does not exist yet as "not ready" (default 60). |
-| `NSF_REPO` | the idle policy (`nsf resources tick`, on-demand reloads) | The source folder whose `deploy/*/run.sh` stop and start the model services (default: the folder the package was imported from). The idle unit sets it. |
+| `NSF_REPO` | the idle policy (`nsf resources tick`, on-demand reloads); `nsf setup`, `nsf services`, `nsf start` | The source folder whose `deploy/*/run.sh` stop and start the model services (default: the folder the package was imported from). The idle unit sets it. |
 | `NSF_SEARCH_KEY_DIR` | `nsf web provider`, the research worker, `nsf setup` | The folder of search-provider API keys (default `$XDG_CONFIG_HOME/neuroscifi/search`, then `~/.config/neuroscifi/search`). |
 | `NSF_SEARXNG_SETTINGS` | `nsf web searxng` | The SearXNG settings template when the package was installed without the source tree. |
 | `NSF_POCKET_CA_DIR` | `nsf pocket tls`, `nsf setup` | The private CA's key folder (default `~/.config/neuroscifi/pocket-ca`). |
 | `NSF_POCKET_CONTROL_DIR` | `nsf pocket serve`, `nsf pocket invite`, `nsf add-phone` | The folder of the bridge's control socket (the unit sets `/run/neuroscifi`; else `$XDG_RUNTIME_DIR/neuroscifi`). |
-| `XDG_CONFIG_HOME` | `nsf setup`, `nsf start`, `nsf add-phone` | Where the setup record `neuroscifi/setup.json` and the Pocket files are kept (default `~/.config`). |
+| `XDG_CONFIG_HOME` | `nsf setup`, `nsf start`, `nsf add-phone`, `nsf services` | Where the setup record `neuroscifi/setup.json` and the Pocket files are kept (default `~/.config`). |
+| `XDG_DATA_HOME` | `nsf setup` | Where a new individual is kept when neither `--db`, an earlier setup record nor `NSF_DB` names one: `neuroscifi/individual.sqlite` (default `~/.local/share`). The model weights stay in `~/.local/share/neuroscifi/models`, where the deploy scripts look for them. |
+| `XDG_STATE_HOME` | `nsf setup`, `nsf services` | Where the memory of the weights check is kept: `neuroscifi/weights-verified.json` (default `~/.local/state`). A weights file that matched its pinned sha256 and has not been replaced or changed since is not read again; a stamp or weights folder that others could have written is not believed. |
 
 Pocket does not read `NSF_DB`; it has its own `--db`. The two databases are separate on purpose (ADR-005).
 

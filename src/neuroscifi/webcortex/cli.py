@@ -279,9 +279,9 @@ def _config(db, a, now):
         if not sep or not key.strip():
             raise ValidationError(f"--set expects KEY=JSON, got {item!r}")
         changes[key.strip()] = _json_arg(raw, f"--set {key.strip()}")
-    before = state.get_config(db).autonomous
     cfg = state.set_config(db, changes, now, by="owner:cli") if changes else state.get_config(db)
-    if "autonomous" in changes and (changes["autonomous"] or before):   # the owner's switch is recorded (D4)
+    if "autonomous" in changes:     # the owner's switch is recorded (D4), an off too when it was off already: setup
+        # then keeps it off
         from . import autonomy
         autonomy.record_switch(db, bool(changes["autonomous"]), now, by="owner:cli")
     out = {"config": cfg.to_json(), "changed": sorted(changes)}

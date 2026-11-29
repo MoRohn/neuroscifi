@@ -217,11 +217,22 @@ SITES = {
     ("neuroscifi.pocket.tls:lan_addresses", "process"):
         (1, "owner", "`ip -o addr show` once, for the certificate of `nsf pocket serve`"),
     ("neuroscifi.start_cli:_start", "process"): (1, "owner", "`nsf start`: the services the owner starts"),
-    ("neuroscifi.start_cli:_start", "thread"): (1, "owner", "`nsf start`: one reader per service's output"),
+    ("neuroscifi.start_cli:_start", "thread"):
+        (2, "owner", "`nsf start`: one reader per service's output, and the watcher that starts the stack services"),
+    ("neuroscifi.start_cli:_watch", "loop"):
+        (1, "owner", "`nsf start`: watches, bounded, the stack services it started until each is ready"),
+    ("neuroscifi.start_cli:_spawn_tick", "process"):
+        (1, "registered", "`nsf start`'s timer passes, in place of the systemd timers: `nsf web tick --queue` "
+                          "(activities tick.monitors, tick.prediction_refresh, tick.curiosity) and `nsf resources "
+                          "tick` (activity resources.idle_unload); each pass checks quiet itself"),
     ("neuroscifi.start_cli:_start", "loop"): (1, "owner", "`nsf start`: waits until the owner stops it"),
     ("neuroscifi.start_cli:_add_phone", "loop"): (1, "owner", "`nsf start`: waits for the phone the owner adds"),
     ("neuroscifi.start_cli:_wait_for_url", "loop"): (1, "owner", "`nsf start`: waits, bounded, for the console"),
     ("neuroscifi.lab.cli:_reproduce", "process"): (1, "owner", "`nsf reproduce`: runs scripts/reproduce.py"),
+    ("neuroscifi.stack.services:_run", "process"):
+        (1, "owner", "`nsf services`, `nsf setup`, `nsf start`: one docker, systemctl or deploy command, with a timeout"),
+    ("neuroscifi.stack.services:wait", "loop"):
+        (1, "owner", "`nsf services wait` and the bring-up of `nsf setup`: waits, bounded, for the search engine"),
     ("neuroscifi.webcortex.cli:node_info", "process"): (1, "owner", "`nsf web status`: `node --version` once"),
     ("neuroscifi.webcortex.fixtureweb:FixtureWeb.start", "thread"):
         (1, "owner", "the offline benchmark's local fixture web server (127.0.0.1, measurement only)"),

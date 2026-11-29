@@ -219,8 +219,29 @@ def test_idle_access_arranges_what_the_two_accounts_share_and_nothing_else():
     assert "+ install -d -m 0710 -o neuroscifi -g neuroscifi /var/lib/neuroscifi\n" in full.stdout
     assert "Environment=NSF_DB=/var/lib/neuroscifi/ind.sqlite" in full.stdout
     assert "does not arrange" not in full.stdout
-    plain = _dry()
-    assert "gpasswd" not in plain.stdout and "0710" not in plain.stdout and "polkit" not in plain.stdout
+    for plain in (_dry("--core"), _dry("--llm-user", "nsfmodels")):     # the core alone, and the full stack
+        assert plain.returncode == 0, plain.stderr
+        assert "gpasswd" not in plain.stdout and "0710" not in plain.stdout and "polkit" not in plain.stdout
+        assert "+ install -d -m 0700 -o neuroscifi -g neuroscifi /var/lib/neuroscifi\n" in plain.stdout
+
+
+def test_the_full_stack_with_the_idle_policy_is_every_service_flag_and_idle():
+    """--idle is never part of the default (it needs --db and a second account). Named with every service flag, the
+    model services and the idle pass run as the one Docker account, SearXNG through the two-account drop-in, and the
+    polkit rule is the same as for the idle policy alone."""
+    every = ("--web", "--websearch", "--searxng", "--llm", "--memory", "--voice")
+    done = _dry(*every, "--llm-user", "nsfmodels", "--idle", "--db", "/var/lib/neuroscifi/ind.sqlite")
+    assert done.returncode == 0, done.stderr
+    out = done.stdout
+    for name in ("neuroscifi-vllm.service", "neuroscifi-memory.service", "neuroscifi-voice-asr.service",
+                 "neuroscifi-voice-tts.service"):
+        row = next(r for r in out.splitlines() if r.startswith("+ sed") and f"/{name} >" in r)
+        assert "'s#^User=.*#User=nsfmodels#'" in row, name
+    assert "#   User=nsfmodels\n#   Environment=NSF_DB=/var/lib/neuroscifi/ind.sqlite\n" in out
+    assert "+ install -d -m 3770 -o nsfmodels -g neuroscifi /var/lib/neuroscifi-wake\n" in out
+    alone = _dry("--idle", "--idle-user", "nsfmodels").stdout
+    assert re.findall(r"\[(\"neuroscifi-[^\]]*)\]", out) == re.findall(r"\[(\"neuroscifi-[^\]]*)\]", alone)
+    assert _dry("--idle", "--db", "/var/lib/neuroscifi/ind.sqlite").returncode == 1    # no account named: refused
 
 
 def test_with_two_accounts_searxng_runs_as_the_idle_account_and_the_owner_is_told_the_one_write():

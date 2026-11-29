@@ -23,6 +23,9 @@
 #   deploy/memory/run.sh key                        print the key file path (creating the key if missing)
 #   deploy/memory/run.sh print embed|rerank         print the docker command (key redacted) and change nothing
 #
+# The image is never pulled here (--pull=never): `docker pull NSF_MEMORY_IMAGE` gets it, as `nsf setup` and
+# `nsf services fetch memory` do; start and foreground stop with that command when the image is not on this computer.
+#
 # Then tell the individual where they are (off until configured). `nsf setup` does it when both answer; by hand:
 #   nsf web memory config --enable --key-file ~/.config/neuroscifi/memory/api_key \
 #       --embed-url http://127.0.0.1:18441/v1 --embed-model qwen3-embedding-0.6b \
@@ -130,7 +133,7 @@ single_args() {
     listen=(--unix-dir /run/nsf-memory)
     health="curl -fsS -m 5 --unix-socket /run/nsf-memory/embed.sock http://localhost/health && curl -fsS -m 5 --unix-socket /run/nsf-memory/rerank.sock http://localhost/health || exit 1"
     # shellcheck disable=SC2046
-    PORT_ARGS=(--name "$NSF_MEMORY_PORTS_CONTAINER" $(network_args)
+    PORT_ARGS=(--pull=never --name "$NSF_MEMORY_PORTS_CONTAINER" $(network_args)
       -p "$NSF_MEMORY_BIND:$NSF_MEMORY_EMBED_PORT:8000" -p "$NSF_MEMORY_BIND:$NSF_MEMORY_RERANK_PORT:8001"
       --user "$(id -u):$(id -g)"
       --read-only --cap-drop ALL --security-opt no-new-privileges
@@ -147,7 +150,7 @@ single_args() {
     health="curl -fsS -m 5 http://127.0.0.1:8000/health && curl -fsS -m 5 http://127.0.0.1:8001/health || exit 1"
     PORT_ARGS=()
   fi
-  ARGS=(--name "$NSF_MEMORY_CONTAINER" "${where[@]}"
+  ARGS=(--pull=never --name "$NSF_MEMORY_CONTAINER" "${where[@]}"
     --device nvidia.com/gpu=all
     --user "$(id -u):$(id -g)"
     --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=1g,mode=1777
@@ -177,6 +180,11 @@ others() {
   else echo "$NSF_MEMORY_CONTAINER $NSF_MEMORY_PORTS_CONTAINER"; fi
 }
 other_mode() { if single; then echo vllm; else echo single; fi; }
+# The image must be here already: docker run --pull=never would otherwise stop with a less plain message.
+need_image() {
+  docker image inspect "$NSF_MEMORY_IMAGE" >/dev/null 2>&1 \
+    || die "the image is not on this computer; get it with: docker pull $NSF_MEMORY_IMAGE   (or: nsf services fetch memory)"
+}
 exists() { docker inspect -f '{{.Name}}' "$1" >/dev/null 2>&1; }
 drop_other() {
   local c
@@ -213,7 +221,7 @@ single_start() {
   if running "$NSF_MEMORY_CONTAINER" && { ! isolated || running "$NSF_MEMORY_PORTS_CONTAINER"; }; then
     echo "$NSF_MEMORY_CONTAINER already runs (embed on $NSF_MEMORY_BIND:$NSF_MEMORY_EMBED_PORT, rerank on $NSF_MEMORY_BIND:$NSF_MEMORY_RERANK_PORT); run.sh restart replaces it"
   else
-    single_args; drop_other; ensure_network
+    single_args; need_image; drop_other; ensure_network
     if ! running "$NSF_MEMORY_CONTAINER"; then         # a running model server is kept: only what is missing starts
       docker rm -f "$NSF_MEMORY_CONTAINER" >/dev/null 2>&1 || true
       docker run -d --restart unless-stopped "${ARGS[@]}" >/dev/null
@@ -248,7 +256,7 @@ docker_args() {   # $1: embed | rerank
   [ -f "$dir/config.json" ] || die "no $s model at $dir (config.json missing)"
   mkdir -p "$NSF_MEMORY_CACHE_DIR/$s"
   # shellcheck disable=SC2046
-  ARGS=(--name "$(container "$s")" $(network_args) -p "$NSF_MEMORY_BIND:$(port "$s"):8000"
+  ARGS=(--pull=never --name "$(container "$s")" $(network_args) -p "$NSF_MEMORY_BIND:$(port "$s"):8000"
     --device nvidia.com/gpu=all
     --user "$(id -u):$(id -g)"
     --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=2g,mode=1777
@@ -318,7 +326,7 @@ case "$cmd" in
     [ "$cmd" = restart ] && stop_all "${2:-all}" >/dev/null
     if single; then single_start
     else
-      drop_other; ensure_network
+      need_image; drop_other; ensure_network
       for s in $(services "${2:-all}"); do
         docker_args "$s"
         docker rm -f "$(container "$s")" >/dev/null 2>&1 || true
@@ -332,7 +340,7 @@ case "$cmd" in
       # One container for both models, so one unit (neuroscifi-memory.service runs `foreground all`). The two
       # per-model units would each replace the other's container: they belong to NSF_MEMORY_SERVER=vllm.
       case "$s" in ""|all) ;; *) die "with NSF_MEMORY_SERVER=single both models run in one container: use neuroscifi-memory.service (foreground all), not the unit of one model" ;; esac
-      ensure_key; single_args; drop_other; ensure_network
+      ensure_key; single_args; need_image; drop_other; ensure_network
       if isolated; then
         # The forwarder runs beside the unit's container (removed by `run.sh stop`, the unit's ExecStop).
         docker rm -f "$NSF_MEMORY_PORTS_CONTAINER" >/dev/null 2>&1 || true
@@ -340,7 +348,7 @@ case "$cmd" in
       fi
     else
       [ "$s" = embed ] || [ "$s" = rerank ] || die "foreground needs embed or rerank"
-      ensure_key; docker_args "$s"; drop_other; ensure_network
+      ensure_key; docker_args "$s"; need_image; drop_other; ensure_network
     fi
     docker rm -f "$(container "$s")" >/dev/null 2>&1 || true
     exec docker run --rm --init "${ARGS[@]}" ;;

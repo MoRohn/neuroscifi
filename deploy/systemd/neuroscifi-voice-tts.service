@@ -1,8 +1,10 @@
 # NeuroSciFi Voice Cortex speech synthesis (Kokoro-82M, loopback 127.0.0.1:18432).
 # Docker container from deploy/voice (image built by `deploy/voice/run.sh build` FROM the digest-pinned vLLM image),
 # published on loopback only, read-only weights, read-only root filesystem, no capabilities, generated API key
-# outside git (~/.config/neuroscifi/voice/api_key, 0600). Optional: voice is off unless the owner uses it, and text
-# keeps working without it. Not installed by deploy/install.sh. Install by hand:
+# outside git (~/.config/neuroscifi/voice/api_key, 0600). Part of the standard install; left out by
+# `deploy/install.sh --core`. Text keeps working without it. Installed (disabled) by `deploy/install.sh --llm-user USER`
+# (or `--voice --voice-user USER` alone), which sets User= and NSF_REPO=; the unit runs the image that
+# `deploy/voice/run.sh build` makes, as that user. By hand instead:
 #   deploy/voice/run.sh build
 #   sed -e "s#@NSF_USER@#$USER#" -e "s#@NSF_REPO@#$PWD#" deploy/systemd/neuroscifi-voice-tts.service \
 #     | sudo install -m 0644 /dev/stdin /etc/systemd/system/neuroscifi-voice-tts.service

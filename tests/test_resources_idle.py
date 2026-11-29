@@ -1194,7 +1194,14 @@ def test_memory_settings_are_read_as_run_sh_resolves_them_and_nothing_is_evaluat
     env = {"NSF_MEMORY_DIR": str(folder), "NSF_MEMORY_EMBED_PORT": "1"}       # the script ignores this port too
     assert idle.memory_settings(env, repo) == {"dir": folder, "key_file": folder / "api_key", "bind": "127.0.0.1",
                                                "embed_port": 18441, "rerank_port": 18442, "server": "single",
-                                               "container": "neuroscifi-memory", "ignored": [], "error": None}
+                                               "container": "neuroscifi-memory", "egress": "none",
+                                               "ports_container": "neuroscifi-memory-ports", "ignored": [],
+                                               "error": None,
+                                               # no file sets which server or container: run.sh refuses to start
+                                               "unsure": {"NSF_MEMORY_SERVER": "it is '', which deploy/memory/run.sh "
+                                                                               "refuses",
+                                                          "NSF_MEMORY_CONTAINER": "it is '', which deploy/memory/"
+                                                                                  "run.sh refuses"}}
     marker = tmp_path / "evaluated"
     (folder / "memory.env").write_text(                                   # the owner's override
         f"NSF_MEMORY_EMBED_PORT=28441\nNSF_MEMORY_RERANK_PORT=$(touch {marker})\n"

@@ -540,10 +540,16 @@ Browser test: `tests/e2e/test_reasoning_console.py` (fake OpenAI-compatible serv
 
 ## 4. Deployment on the DGX Spark (measured 2026-11-21)
 
+Part of the standard install (ADR-082): `nsf setup` downloads the weights and the image (after the owner's yes, or
+`--yes`; `nsf services fetch model` downloads and starts nothing), starts the server with `deploy/vllm/run.sh start`, waits until it answers and configures the individual's
+endpoint; `nsf services start|stop|restart model` controls it; `nsf setup --core` or `--without model` leaves it
+out, and answers then stay extractive.
+
 Server: `deploy/vllm/run.sh` (settings `deploy/vllm/vllm.env`, owner overrides in
-`~/.config/neuroscifi/inference/vllm.env`), optional unit `deploy/systemd/neuroscifi-vllm.service`, installed
-disabled by `sudo bash deploy/install.sh --llm --llm-user USER` (sets `User=` and `NSF_REPO=`; `--dry-run` prints
-the plan; `--searxng` likewise installs `neuroscifi-searxng.service` and its settings template).
+`~/.config/neuroscifi/inference/vllm.env`), unit `deploy/systemd/neuroscifi-vllm.service`, installed
+disabled by `sudo bash deploy/install.sh --llm-user USER` (the full stack) or `--llm --llm-user USER` (sets `User=`
+and `NSF_REPO=`; `--dry-run` prints the plan; `--searxng` likewise installs `neuroscifi-searxng.service` and its
+settings template).
 
 ```
 docker run -d --restart unless-stopped --name neuroscifi-vllm --device nvidia.com/gpu=all \
@@ -612,6 +618,7 @@ serving technologies were assessed for this stack, and why vLLM stays:
 ## 5. Run, configure, recover
 
 ```
+docker pull vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700   # once: run.sh never pulls (--pull=never) and stops with this line when the image is missing
 deploy/vllm/run.sh start && deploy/vllm/run.sh wait          # start, wait for /health (first start ~3 min)
 nsf llm config --url http://127.0.0.1:8811/v1 --model qwen3-30b-a3b-instruct-2507-fp8
 nsf llm status --probe                                       # state ready + a one-word generation
@@ -835,8 +842,8 @@ nsf llm usage                                                 # token ledger
   (`accel_vllm_flags.json`).
 - Token counts in the ledger are the server's; the context budget before sending is an estimate (3.5 characters per
   token).
-- `deploy/install.sh --llm` installs the vLLM unit but neither enables it nor provides Docker or the weights (host
-  choices, §5).
+- `deploy/install.sh --llm` (and the full install) installs the vLLM unit but neither enables it nor provides Docker
+  or the weights (host choices, §5); `nsf services fetch`, run as the unit's account, downloads the weights and pulls the image (the unit's `run.sh` never pulls).
 - Remote providers: the remote code path is verified live against the local vLLM rehearsed as a remote provider
   (§8). A real external provider is owner-side: `tests/inference/test_inference_remote_live.py` runs against one.
 - Not done in this release: no per-sentence semantic entailment check (the SEC-G-E1 check is lexical coverage, above);
