@@ -4,6 +4,7 @@ can stop services, and they read files the service account writes. Each test fai
 import fcntl
 import json
 import os
+import subprocess
 from pathlib import Path
 import sqlite3
 import sys
@@ -241,7 +242,8 @@ def test_a_fifo_beside_the_database_is_reported_and_never_opened(tmp_path, name)
     path = tmp_path / "i.sqlite"
     store.create(path, time.time()).close()
     os.mkfifo(f"{path}{name}")
-    p = idle.Idle(path)
+    # no real docker (tests/conftest.py): the pass asks whether the container runs before it weighs the blockers
+    p = idle.Idle(path, runner=lambda argv, timeout: subprocess.CompletedProcess(argv, 1, "", ""))
     assert _within(5, p.running_tasks) is None
     assert name.lstrip("-") in p.db_problem and "not a plain file" in p.db_problem
     p.configure({"vllm": 1800.0})

@@ -125,14 +125,14 @@ case "$cmd" in
     for s in $(services "${2:-all}"); do
       check_image "$(image "$s")"; "${s}_args"
       docker rm -f "$(container "$s")" >/dev/null 2>&1 || true
-      docker run -d --restart unless-stopped "${ARGS[@]}" >/dev/null
+      docker run -d --restart unless-stopped --pull=never "${ARGS[@]}" >/dev/null
       echo "started $(container "$s") on http://$NSF_VOICE_BIND:$(port "$s")"
     done ;;
   foreground)
     s="${2:-}"; [ "$s" = asr ] || [ "$s" = tts ] || die "foreground needs asr or tts"
     ensure_key; check_image "$(image "$s")"; "${s}_args"
     docker rm -f "$(container "$s")" >/dev/null 2>&1 || true
-    exec docker run --rm --init "${ARGS[@]}" ;;
+    exec docker run --rm --init --pull=never "${ARGS[@]}" ;;
   stop)
     for s in $(services "${2:-all}"); do
       docker stop -t 20 "$(container "$s")" >/dev/null 2>&1 || true

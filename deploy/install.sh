@@ -6,13 +6,26 @@
 # Safe to run again: existing users, directories, an existing env file and a root-owned venv are reused;
 # a venv not owned by root is refused, and an existing env file is only chmod'ed to 0640.
 #
-#   sudo bash deploy/install.sh [--dry-run] [--source DIR | --wheel FILE] [--wheelhouse DIR]
-#                               [--prefix DIR] [--python PYTHON] [--unit-dir DIR] [--web] [--websearch]
-#                               [--searxng] [--llm [--llm-user USER]]
+#   sudo bash deploy/install.sh --llm-user USER [options]      the full stack, the standard install
+#   sudo bash deploy/install.sh --core [options]               the core alone, for a host that cannot run the rest
+#   sudo bash deploy/install.sh [--web] [--websearch] [--searxng] [--llm [--llm-user USER]]
 #                               [--memory [--memory-user USER] [--memory-server single|vllm]]
-#                               [--idle [--idle-user USER] [--db FILE]]
+#                               [--voice [--voice-user USER]] [--idle [--idle-user USER] [--db FILE]] [options]
 #   sudo bash deploy/install.sh --idle-access [--idle-user USER] [--db FILE] [--dry-run]
 #
+# options: [--dry-run] [--source DIR | --wheel FILE] [--wheelhouse DIR] [--prefix DIR] [--python PYTHON]
+#          [--unit-dir DIR]
+#
+# With no service flag it installs the full stack: the core (the package and the units of Pocket, the console, the
+# worker, the checkpoints and the Web Cortex) and the Web Cortex extras, the open-webSearch daemon, SearXNG, the local
+# model, the memory models and voice, as --web --websearch --searxng --llm --memory --voice would. The model services
+# run as an account that may use Docker, named with --llm-user USER (the memory models and voice use it too, unless
+# --memory-user or --voice-user name another); without it the full install stops before it changes anything.
+# --core installs the core alone. One or more service flags install the core and those services only. --idle is
+# never part of the default (it needs --db and a second account): with the full stack, name every service flag and
+# --idle.
+#
+# --core        install the core alone: none of --web, --websearch, --searxng, --llm, --memory, --voice; not with them
 # --dry-run     print every action and change nothing; allowed without root so the plan can be reviewed
 # --source DIR  project folder to install from (default: the folder above this script)
 # --wheel FILE  install this wheel instead of the source
@@ -38,6 +51,11 @@
 #               neuroscifi-memory-embed.service and neuroscifi-memory-rerank.service
 # --memory-server single|vllm  overrides that setting for the units installed
 # --memory-user U  the account the memory units run as (default: --llm-user, then $SUDO_USER); same conditions
+# --voice       also install neuroscifi-voice-asr.service and neuroscifi-voice-tts.service (speech recognition and
+#               speech synthesis), in docker on 127.0.0.1:18431 and :18432 through deploy/voice/run.sh in the source
+#               folder (NSF_REPO); needs docker, the weights and the two images (`deploy/voice/run.sh build`)
+# --voice-user U  the account the voice units run as (default: --llm-user, then --memory-user, then $SUDO_USER); same
+#               conditions
 # --idle        also install the idle policy's units (RESOURCE_SCHEDULING.md §3c): neuroscifi-idle.service and .timer
 #               (the pass that unloads a model service nobody uses; every timeout is off until the owner sets one)
 #               and neuroscifi-wake.service and .path (reload on request, for the console and the worker, which may
@@ -46,8 +64,8 @@
 #               lets the console, worker and Pocket units write there. Then arranges what the two accounts share
 #               (--idle-access, below). Set NSF_DB in a drop-in for both services and NSF_WAKE_DIR in
 #               /etc/neuroscifi/neuroscifi.env (the closing message says how).
-# --idle-user U  the account those units run as (default: --llm-user, then --memory-user, then $SUDO_USER): the one
-#               that runs the model services; it must be in the docker group
+# --idle-user U  the account those units run as (default: --llm-user, then --memory-user, then --voice-user, then
+#               $SUDO_USER): the one that runs the model services; it must be in the docker group
 # --idle-access  only arrange what the service account and the idle account share, and stop (no package, no units):
 #               run it again after `nsf init`, because the database does not exist before. It
 #                 - adds the idle account to the group neuroscifi (it can then read /etc/neuroscifi as well; it is in
@@ -67,7 +85,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCE="$(cd "$HERE/.." && pwd)"
 WHEEL="" WHEELHOUSE="" PREFIX=/opt/neuroscifi PYTHON="" UNIT_DIR=/etc/systemd/system DRY=0 WEB=0 WEBSEARCH=0
 SEARXNG=0 LLM=0 LLM_USER="${SUDO_USER:-}" MEMORY=0 MEMORY_USER="" MEMORY_SERVER="" IDLE=0 IDLE_USER="" ACCESS_ONLY=0
-IDLE_DB=""
+IDLE_DB="" VOICE=0 VOICE_USER="" CORE=0 FULL=0 LLM_USER_NAMED=""
 SVC_USER=neuroscifi
 STATE_DIR=/var/lib/neuroscifi
 WAKE_DIR=/var/lib/neuroscifi-wake      # beside the state folder, not inside it: the service account owns that one
@@ -95,10 +113,13 @@ while [ $# -gt 0 ]; do
     --websearch) WEBSEARCH=1 ;;
     --searxng) SEARXNG=1 ;;
     --llm) LLM=1 ;;
-    --llm-user) [ $# -ge 2 ] || die "--llm-user needs a value"; LLM_USER="$2"; shift ;;
+    --llm-user) [ $# -ge 2 ] || die "--llm-user needs a value"; LLM_USER="$2"; LLM_USER_NAMED="$2"; shift ;;
     --memory) MEMORY=1 ;;
     --memory-user) [ $# -ge 2 ] || die "--memory-user needs a value"; MEMORY_USER="$2"; shift ;;
     --memory-server) [ $# -ge 2 ] || die "--memory-server needs a value"; MEMORY_SERVER="$2"; shift ;;
+    --voice) VOICE=1 ;;
+    --voice-user) [ $# -ge 2 ] || die "--voice-user needs a value"; VOICE_USER="$2"; shift ;;
+    --core) CORE=1 ;;
     --idle) IDLE=1 ;;
     --idle-user) [ $# -ge 2 ] || die "--idle-user needs a value"; IDLE_USER="$2"; shift ;;
     --idle-access) ACCESS_ONLY=1 ;;
@@ -109,6 +130,20 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+# Which services: the ones named, else (no service flag, no --core) the full stack. Its model services need an
+# account that may use Docker, and the installer does not guess one ($SUDO_USER is whoever ran sudo).
+if [ "$ACCESS_ONLY" -eq 0 ]; then
+  if [ "$CORE" -eq 1 ]; then
+    [ $(( WEB | WEBSEARCH | SEARXNG | LLM | MEMORY | VOICE | IDLE )) -eq 0 ] \
+      || die "--core installs the core alone, so it does not go with --web, --websearch, --searxng, --llm, --memory, --voice or --idle"
+  elif [ $(( WEB | WEBSEARCH | SEARXNG | LLM | MEMORY | VOICE | IDLE )) -eq 0 ]; then
+    [ -z "$IDLE_DB" ] || die "--db goes with --idle or --idle-access"
+    [ -n "$LLM_USER_NAMED" ] \
+      || die "the full install runs the local model, the memory models and voice as an account that may use Docker: name it with --llm-user USER, or pass --core to install without them."
+    FULL=1 WEB=1 WEBSEARCH=1 SEARXNG=1 LLM=1 MEMORY=1 VOICE=1
+  fi
+fi
+
 # PREFIX is spliced into unit files with sed, so allow only plain absolute paths.
 [[ "$PREFIX" =~ ^/[A-Za-z0-9._/-]+$ ]] || die "--prefix must match ^/[A-Za-z0-9._/-]+\$ (got: $PREFIX)"
 case "$PREFIX/" in */../*) die "--prefix must not contain '..'" ;; esac
@@ -116,7 +151,18 @@ if [ "$LLM" -eq 1 ]; then
   # LLM_USER and SOURCE are spliced into the vLLM unit with sed, like PREFIX.
   [[ "$LLM_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "--llm needs --llm-user USER (a plain account name; got: '$LLM_USER')"
   [ "$LLM_USER" != root ] || die "--llm-user must not be root"
+  [ "$LLM_USER" != "$SVC_USER" ] || die "--llm-user must not be $SVC_USER: that account has no Docker access; name the one that runs the model services"
   [[ "$SOURCE" =~ ^/[A-Za-z0-9._/-]+$ ]] || die "--llm: the source folder path has unexpected characters: $SOURCE"
+fi
+
+if [ "$VOICE" -eq 1 ]; then
+  # VOICE_USER and SOURCE are spliced into the voice units with sed, like PREFIX. Resolved before the memory
+  # account takes its own default, so that an account named with --memory-user counts here as named.
+  VOICE_USER="${VOICE_USER:-${LLM_USER_NAMED:-${MEMORY_USER:-${SUDO_USER:-}}}}"
+  [[ "$VOICE_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "--voice needs --voice-user USER (a plain account name; got: '$VOICE_USER')"
+  [ "$VOICE_USER" != root ] || die "--voice-user must not be root"
+  [ "$VOICE_USER" != "$SVC_USER" ] || die "--voice-user must not be $SVC_USER: that account has no Docker access; name the one that runs the model services"
+  [[ "$SOURCE" =~ ^/[A-Za-z0-9._/-]+$ ]] || die "--voice: the source folder path has unexpected characters: $SOURCE"
 fi
 
 if [ "$MEMORY" -eq 1 ]; then
@@ -124,6 +170,7 @@ if [ "$MEMORY" -eq 1 ]; then
   MEMORY_USER="${MEMORY_USER:-$LLM_USER}"
   [[ "$MEMORY_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "--memory needs --memory-user USER (a plain account name; got: '$MEMORY_USER')"
   [ "$MEMORY_USER" != root ] || die "--memory-user must not be root"
+  [ "$MEMORY_USER" != "$SVC_USER" ] || die "--memory-user must not be $SVC_USER: that account has no Docker access; name the one that runs the model services"
   [[ "$SOURCE" =~ ^/[A-Za-z0-9._/-]+$ ]] || die "--memory: the source folder path has unexpected characters: $SOURCE"
   if [ -z "$MEMORY_SERVER" ]; then
     # The setting as run.sh resolves it for MEMORY_USER (review F10: the owner's override was ignored, and the unit
@@ -152,7 +199,7 @@ fi
 if [ "$IDLE" -eq 1 ] || [ "$ACCESS_ONLY" -eq 1 ]; then
   # IDLE_USER, SOURCE and WAKE_DIR are spliced into the idle and wake units with sed, like PREFIX; IDLE_USER also
   # into the polkit rule.
-  IDLE_USER="${IDLE_USER:-${LLM_USER:-$MEMORY_USER}}"
+  IDLE_USER="${IDLE_USER:-${LLM_USER:-${MEMORY_USER:-$VOICE_USER}}}"
   [[ "$IDLE_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "--idle needs --idle-user USER (a plain account name; got: '$IDLE_USER')"
   [ "$IDLE_USER" != root ] || die "--idle-user must not be root"
   [ "$IDLE_USER" != "$SVC_USER" ] || die "--idle-user must not be $SVC_USER: that account has no Docker access; name the one that runs the model services"
@@ -169,6 +216,34 @@ if [ "$DRY" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
   die "must run as root (use sudo). Use --dry-run to review the plan without root."
 fi
 [ "$DRY" -eq 1 ] && echo "# dry run: nothing below is executed"
+
+# Checked before anything is changed, so that a run that cannot finish stops before its first step: Node.js for the
+# open-webSearch daemon, and the accounts the model services run as.
+# Node.js for the optional open-webSearch daemon. The unit names /usr/bin/node; rewrite it when node lives elsewhere.
+NODE="$(command -v node 2>/dev/null || true)"
+[ -z "$NODE" ] || NODE="$(readlink -f "$NODE")"
+[[ -z "$NODE" || "$NODE" =~ ^/[A-Za-z0-9._/-]+$ ]] || die "node path has unexpected characters: $NODE"
+case "$NODE" in
+  /home/*|/root/*|/run/user/*)
+    # ProtectHome=yes and DynamicUser hide home directories from the daemon, so such a node cannot run there.
+    echo "# warning: node is at $NODE (a home directory); the websearch unit keeps /usr/bin/node. Install a system Node.js."
+    NODE="" ;;
+esac
+if [ "$WEBSEARCH" -eq 1 ]; then
+  if [ -z "$NODE" ] || ! command -v npm >/dev/null 2>&1; then
+    if [ "$FULL" -eq 1 ]; then
+      [ "$DRY" -eq 1 ] || die "the full install needs node and npm on PATH for the open-webSearch daemon: install Node.js, or pass --core to install without it."
+    else
+      [ "$DRY" -eq 1 ] || die "--websearch needs node and npm on PATH"
+    fi
+    echo "# warning: node or npm not found on this host; a real run would stop here"
+  fi
+fi
+if [ "$DRY" -eq 0 ]; then
+  [ "$LLM" -eq 0 ] || getent passwd "$LLM_USER" >/dev/null || die "--llm-user $LLM_USER does not exist"
+  [ "$MEMORY" -eq 0 ] || getent passwd "$MEMORY_USER" >/dev/null || die "--memory-user $MEMORY_USER does not exist"
+  [ "$VOICE" -eq 0 ] || getent passwd "$VOICE_USER" >/dev/null || die "--voice-user $VOICE_USER does not exist"
+fi
 
 # Run a command, or print it in a dry run.
 act() { if [ "$DRY" -eq 1 ]; then printf '+'; printf ' %q' "$@"; printf '\n'; else "$@"; fi; }
@@ -387,22 +462,8 @@ else
   act "$PREFIX/venv/bin/python" -m pip install "${PIPARGS[@]}" "$TARGET"
 fi
 
-# Node.js for the optional open-webSearch daemon. The unit names /usr/bin/node; rewrite it when node lives elsewhere.
-NODE="$(command -v node 2>/dev/null || true)"
-[ -z "$NODE" ] || NODE="$(readlink -f "$NODE")"
-[[ -z "$NODE" || "$NODE" =~ ^/[A-Za-z0-9._/-]+$ ]] || die "node path has unexpected characters: $NODE"
-case "$NODE" in
-  /home/*|/root/*|/run/user/*)
-    # ProtectHome=yes and DynamicUser hide home directories from the daemon, so such a node cannot run there.
-    echo "# warning: node is at $NODE (a home directory); the websearch unit keeps /usr/bin/node. Install a system Node.js."
-    NODE="" ;;
-esac
 if [ "$WEBSEARCH" -eq 1 ]; then
   note "open-webSearch daemon into $PREFIX/open-websearch (pinned lock file, no install scripts)"
-  if [ -z "$NODE" ] || ! command -v npm >/dev/null 2>&1; then
-    [ "$DRY" -eq 1 ] || die "--websearch needs node and npm on PATH"
-    echo "# warning: node or npm not found on this host; a real run would stop here"
-  fi
   act install -d -m 0755 "$PREFIX/open-websearch"
   act install -m 0644 "$SOURCE/deploy/open-websearch/package.json" "$SOURCE/deploy/open-websearch/package-lock.json" \
       "$PREFIX/open-websearch/"
@@ -462,8 +523,8 @@ for unit in neuroscifi-pocket.service neuroscifi-console.service neuroscifi-chec
     *) install_unit "$unit" "$NODE_SED" ;;
   esac
 done
-if [ "$SEARXNG" -eq 1 ] || [ "$LLM" -eq 1 ] || [ "$MEMORY" -eq 1 ]; then
-  command -v docker >/dev/null 2>&1 || echo "# warning: docker not found on this host; --searxng/--llm/--memory units need it"
+if [ "$SEARXNG" -eq 1 ] || [ "$LLM" -eq 1 ] || [ "$MEMORY" -eq 1 ] || [ "$VOICE" -eq 1 ]; then
+  command -v docker >/dev/null 2>&1 || echo "# warning: docker not found on this host; --searxng/--llm/--memory/--voice units need it"
 fi
 if [ "$SEARXNG" -eq 1 ]; then
   note "SearXNG (ADR-034): settings template into $PREFIX/searxng, unit neuroscifi-searxng.service"
@@ -484,7 +545,6 @@ fi
 if [ "$LLM" -eq 1 ]; then
   note "local model server (ADR-036): unit neuroscifi-vllm.service runs $SOURCE/deploy/vllm/run.sh as $LLM_USER"
   if [ "$DRY" -eq 0 ]; then
-    getent passwd "$LLM_USER" >/dev/null || die "--llm-user $LLM_USER does not exist"
     [ -f "$SOURCE/deploy/vllm/run.sh" ] || die "no deploy/vllm/run.sh in $SOURCE"
   fi
   id -nG "$LLM_USER" 2>/dev/null | tr ' ' '\n' | grep -qx docker \
@@ -496,13 +556,24 @@ if [ "$MEMORY" -eq 1 ]; then
   else MEMORY_UNITS="neuroscifi-memory-embed.service neuroscifi-memory-rerank.service"; fi
   note "memory models (MEMORY_INTEGRATION.md §5.1, NSF_MEMORY_SERVER=$MEMORY_SERVER): $MEMORY_UNITS run $SOURCE/deploy/memory/run.sh as $MEMORY_USER"
   if [ "$DRY" -eq 0 ]; then
-    getent passwd "$MEMORY_USER" >/dev/null || die "--memory-user $MEMORY_USER does not exist"
     [ -f "$SOURCE/deploy/memory/run.sh" ] || die "no deploy/memory/run.sh in $SOURCE"
   fi
   id -nG "$MEMORY_USER" 2>/dev/null | tr ' ' '\n' | grep -qx docker \
     || echo "# warning: $MEMORY_USER is not in the docker group; the units' docker run would fail"
   for unit in $MEMORY_UNITS; do
     install_unit "$unit" "s#^User=.*#User=$MEMORY_USER#" "s#^Environment=NSF_REPO=.*#Environment=NSF_REPO=$SOURCE#"
+  done
+fi
+VOICE_UNITS="neuroscifi-voice-asr.service neuroscifi-voice-tts.service"
+if [ "$VOICE" -eq 1 ]; then
+  note "voice (speech recognition and speech synthesis): $VOICE_UNITS run $SOURCE/deploy/voice/run.sh as $VOICE_USER"
+  if [ "$DRY" -eq 0 ]; then
+    [ -f "$SOURCE/deploy/voice/run.sh" ] || die "no deploy/voice/run.sh in $SOURCE"
+  fi
+  id -nG "$VOICE_USER" 2>/dev/null | tr ' ' '\n' | grep -qx docker \
+    || echo "# warning: $VOICE_USER is not in the docker group; the units' docker run would fail"
+  for unit in $VOICE_UNITS; do
+    install_unit "$unit" "s#^User=.*#User=$VOICE_USER#" "s#^Environment=NSF_REPO=.*#Environment=NSF_REPO=$SOURCE#"
   done
 fi
 if [ "$IDLE" -eq 1 ]; then
@@ -532,6 +603,23 @@ Nothing is enabled or running. Next steps are in docs/operations/RUNBOOK.md:
 Web Cortex stays off until the owner runs \`nsf web config --enable\`; its units (neuroscifi-webcortex.service,
 neuroscifi-webcortex-tick.timer, neuroscifi-websearch.service) are installed disabled like the others.
 MSG
+LEFT_OUT="the Web Cortex extras, the open-webSearch daemon, the search engine (SearXNG), the local model, the memory models and voice"
+if [ "$FULL" -eq 1 ]; then
+  cat <<MSG
+The full stack is installed disabled. First get the weights and the images, once, as $LLM_USER (it downloads them
+after a yes and starts nothing):  sudo -u $LLM_USER -H env NSF_REPO=$SOURCE $PREFIX/venv/bin/nsf services fetch
+Then enable it in this order:
+  1. the search engine: set User= (an account that may use Docker) and Environment=NSF_DB=$STATE_DIR/instance.sqlite
+     with  sudo systemctl edit neuroscifi-searxng.service
+  2. sudo systemctl enable --now neuroscifi-searxng.service neuroscifi-websearch.service
+  3. sudo systemctl enable --now neuroscifi-vllm.service
+  4. sudo systemctl enable --now $MEMORY_UNITS
+  5. sudo systemctl enable --now $VOICE_UNITS
+\`--core\` leaves out $LEFT_OUT.
+MSG
+  exit 0
+fi
+[ "$CORE" -eq 0 ] || echo "This is the core install: it leaves out $LEFT_OUT (run it again with --llm-user USER instead of --core to add them)."
 if [ "$SEARXNG" -eq 1 ] && [ "$IDLE" -eq 1 ]; then
   cat <<MSG
 neuroscifi-searxng.service is installed disabled and runs as $IDLE_USER for $IDLE_DB (a drop-in), which only reads
@@ -543,6 +631,7 @@ elif [ "$SEARXNG" -eq 1 ]; then
   echo "neuroscifi-searxng.service is installed disabled: set User= and NSF_DB (systemctl edit), then enable it."
 fi
 [ "$LLM" -eq 0 ] || echo "neuroscifi-vllm.service is installed disabled: enable it after the weights are in place (COGNITIVE_INFERENCE.md §5)."
+[ "$VOICE" -eq 0 ] || echo "$VOICE_UNITS are installed disabled: enable them after the weights are in place and the images are built (deploy/voice/run.sh build, as $VOICE_USER)."
 if [ "$IDLE" -eq 1 ]; then
   cat <<MSG
 The idle policy's units are installed disabled and do nothing until an idle timeout is set. To use them:

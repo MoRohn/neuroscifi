@@ -1,5 +1,6 @@
 # open-webSearch 2.2.0 daemon (ADR-025): key-free multi-engine search for the Web Cortex, REST on loopback only.
-# Installed disabled. install.sh copies the pinned deploy/open-websearch/package.json + package-lock.json to
+# Part of the standard install; left out by `deploy/install.sh --core`. Installed disabled. install.sh copies the
+# pinned deploy/open-websearch/package.json + package-lock.json to
 # /opt/neuroscifi/open-websearch and installs them with `npm ci --ignore-scripts` (no install scripts run).
 # Only GET /health, GET /status and POST /search are used (providers/openwebsearch.py). Its /mcp and SSE modes
 # bind 0.0.0.0 without authentication and are never started; the host is fixed to 127.0.0.1 here.

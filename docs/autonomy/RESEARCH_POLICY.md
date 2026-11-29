@@ -10,9 +10,11 @@ migration 10 (`instance/schema.py`). Tests: `tests/webcortex/test_autonomy.py`, 
 
 ## 1. Policy
 
-- Autonomous research is off by default. It needs the `autonomous` switch and a recorded owner enable (who and
-  when, plus a `decision` event). The recording paths are `nsf web autonomy enable`, `nsf web config --autonomous`,
-  the console switch (`POST /api/web/config` or `POST /api/web/autonomy {"enabled": true}`) and `autonomy.enable()`.
+- Autonomous research is off in a bare individual (`nsf init`); `nsf setup` turns it on unless `--no-autonomy`
+  (ADR-082), and keeps it off once the owner has turned it off (the record has `disabled_at`). It needs the
+  `autonomous` switch and a recorded owner enable (who and when, plus a `decision` event). The recording paths are
+  `nsf web autonomy enable`, `nsf web config --autonomous`, the console switch (`POST /api/web/config` or
+  `POST /api/web/autonomy {"enabled": true}`), `autonomy.enable()` and `nsf setup` (`by="owner:setup"`).
   If code sets the switch without a record, the timer keeps its 0.6 behaviour, but the idle investigator stays off.
 - Autonomous research means the tasks whose origin is `curiosity` or `refresh:<id>`. Every other origin counts as
   user research: console, CLI, Pocket, node, owner monitor and MCP.

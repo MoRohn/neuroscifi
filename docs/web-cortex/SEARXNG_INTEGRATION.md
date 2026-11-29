@@ -10,6 +10,11 @@ discovery provider when `searxng_url` is set; open-webSearch is its fallback; st
 
 ## 1. Deploy
 
+Part of the standard install (ADR-082): `nsf setup` pulls the pinned image (after the owner's yes, or `--yes`; so does
+`nsf services fetch search`) and runs `nsf web searxng start` for the individual, which never pulls (it runs the image with
+`--pull=never` and, when it is missing, stops with the `docker pull` line); `nsf start` starts it when it is not running, and `nsf services
+start|stop|restart search` controls it. `nsf setup --core` or `--without search` leaves it out. By hand, as below.
+
 Requirements: docker (rootful; tested with Docker Compose 5.6.0 present but not used — a single container needs no
 compose file) and the pinned image already pulled:
 
@@ -21,7 +26,8 @@ compose file) and the pinned image already pulled:
 | Config dir | `~/.config/neuroscifi/searxng/` (`$XDG_CONFIG_HOME` respected), mode 0700 |
 
 ```
-nsf web config --enable --db DB          # web access is off by default
+docker pull searxng/searxng@sha256:fc1d81d7e9d04d3c8b3e23c7162feddf5c3d6aecd32e67a56eaabcb8d8747f79   # once; start never pulls
+nsf web config --enable --db DB          # web access is off in a bare individual (nsf setup turns it on)
 nsf web searxng start --db DB            # prepares config, runs the container, probes headers, sets searxng_url
 nsf web searxng status --db DB           # container + provider view
 nsf web searxng health --probe --db DB   # one real query per category; refreshes the 'healthy' evidence
@@ -56,8 +62,8 @@ Container hardening (`Container.run_args`):
 | `--env-file secret.env` | secret outside git and outside settings.yml |
 
 systemd: `deploy/systemd/neuroscifi-searxng.service` (installed disabled) is a oneshot wrapper around
-`nsf web searxng start|stop`. `sudo bash deploy/install.sh --searxng` (dry run: `--dry-run --searxng`) installs it
-and copies `deploy/searxng/settings.yml` to `PREFIX/searxng/settings.yml`, the path in `NSF_SEARXNG_SETTINGS`; then
+`nsf web searxng start|stop`. `sudo bash deploy/install.sh --searxng` (dry run: `--dry-run --searxng`), or the full install
+`--llm-user USER`, installs it and copies `deploy/searxng/settings.yml` to `PREFIX/searxng/settings.yml`, the path in `NSF_SEARXNG_SETTINGS`; then
 set `User=` (a docker user) and `NSF_DB` with `systemctl edit neuroscifi-searxng.service`. Docker's restart policy keeps the container up between boots either way.
 
 ## 2. Configuration

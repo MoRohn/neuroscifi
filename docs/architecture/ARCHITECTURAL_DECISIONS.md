@@ -75,6 +75,8 @@ privacy posture asks that no network path exist unless the owner wants it. Decis
 defaults to false and every network entry point calls `state.require_enabled`. Autonomous research, Pocket
 research and JavaScript rendering are three further switches, also off. Respecting robots.txt and the private-address
 block are constants, not settings. Consequence: a fresh individual behaves exactly as 0.5.
+Since ADR-082 (2026-11-29): these defaults still hold for an individual made with `nsf init`; `nsf setup` turns
+autonomous research on as the owner's recorded enable, unless `--no-autonomy`.
 
 **ADR-022 No model in the loop: extractive synthesis and lexical ranking. R** (extended by ADR-036)
 There is no language model, embedding encoder or reranker on the host or in the package (ADR-009 still holds).
@@ -545,6 +547,8 @@ between devices. RD-11 asked for a multi-node scope decision before any implemen
 3. **Opt-in with a record.**
    - The idle investigator needs the `autonomous` switch and a recorded owner enable (CLI, console or API).
    - The 0.6 timer behaviour stays keyed on the switch.
+   - Since ADR-082 (2026-11-29), `nsf setup` makes that recorded enable (`by="owner:setup"`) unless
+     `--no-autonomy`; a fresh individual still starts with it off.
 4. **What to research comes from the records.**
    - Candidates come from `curiosity.rank` and from open hypotheses with open predictions.
    - Priority is info_gain x (1 + sum of weight x signal) / cost.
@@ -7191,3 +7195,145 @@ reaches may be read. `xref_unreadable` still refuses damaged files other readers
 **Rollback.** Revert lane FX8's commits: the walk returns to lane FX7's (slow on the floods above), the page count to
 the two lazy searches, the relater's decline to lane FX7's (with the 42 wrong answers) and a `.tar.gz` to one member;
 no store, setting or schema is involved.
+
+# ADR-082 The full stack is the standard install: `nsf setup` brings up the four services and turns research on its own on. R
+
+Status: the owner's decision of 2026-11-29, built on branch `services-included`. Code: `src/neuroscifi/setup_cli.py`
+(the wizard), `src/neuroscifi/stack/` (`services.py`: what each service is now, whether it can run here, bringing it
+up; `weights.py` and `catalog.json`: the pinned weights and their downloader; `cli.py`: `nsf services`),
+`src/neuroscifi/start_cli.py` (`nsf start`), `deploy/install.sh`. No schema change; the setup record becomes version 2.
+
+## Context
+
+Until now the search engine (SearXNG), the local model (vLLM), memory by meaning (the embedding model and reranker)
+and voice (Whisper and Kokoro) were each set up by hand, and the README listed them as "Optional services". The
+earlier records said so in these words:
+
+- ADR-021: "Autonomous research, Pocket research and JavaScript rendering are three further switches, also off."
+- ADR-039 decision 3: "Opt-in with a record."
+- RD-05 (docs/qa/RELEASE_DECISIONS.md): "Keep both opt-in", Pocket research and autonomous research.
+- RD-36: "Controlled autonomous research: opt-in", acceptance "Off by default".
+
+Following the Quick start alone therefore gave an individual whose answers stayed extractive, whose memory was
+ranked by its words, that could not be spoken to and that never researched on its own; each of those needed a further
+README section and its commands.
+
+## Decision (the owner's, 2026-11-29)
+
+1. **The four services are part of the standard install.** `nsf setup` installs, configures and starts the search
+   engine, the local model, memory by meaning and voice by default; `nsf start` starts any that is not running and
+   says when each is ready; `nsf services` shows and controls them. `deploy/install.sh` installs their units by
+   default (it then needs `--llm-user USER`).
+2. **Full by default, core when the host cannot.** A host that cannot run a service (no Docker, Docker not usable by
+   the account, no NVIDIA CDI GPU, not enough free memory or disk) gets a plain "needs attention" line with the
+   reason and the one command that fixes it, and setup goes on. `nsf setup --core` (and `install.sh --core`) is the
+   reduced install, chosen explicitly. The stack is not a hard requirement.
+3. **Research on its own is turned on by `nsf setup`**, unless `--no-autonomy` (or `--without autonomy`). It needs
+   web access on, which setup also turns on. It applies to `--core` too.
+4. **Setup reads well for non-technical people.** In a terminal it asks at most three things (where to keep the
+   individual, only when nothing names it; whether to go ahead, after a screen saying what it will do, download and
+   hold; a Brave key, only when none is stored). Technical detail is behind `--json`.
+5. **What is left out stays out.** The setup record stores the profile (`full` or `core`), the services included and
+   the parts left out; a later `nsf setup` keeps them ("left out as you chose"). `--with NAME` brings one back,
+   `--full` brings everything back.
+
+## What stays as it was
+
+- **The configuration defaults of a bare individual.** `nsf init` still makes an individual with web access,
+  Pocket research, autonomy, the model endpoint and memory by meaning off (ADR-021, ADR-036). Only `nsf setup`
+  turns things on, as the owner's act.
+- **The recorded enable.** Setup calls `autonomy.enable(db, now, by="owner:setup")`: the switch and the record of who
+  and when, as `nsf web autonomy enable` writes them. An owner who turned it off (the record has `disabled_at`) keeps
+  it off: setup says "kept off as you set it" and never turns it on again.
+- **The budgets** of ADR-039 and D4: 20 searches, 60 pages, 30 minutes, $1 and 2 concurrent tasks per UTC day for
+  research on its own, separate from the owner's. `nsf quiet` (ADR-050) still stops everything done unasked.
+- **The consent rule for the network.** Whatever comes from the internet (model weights from huggingface.co,
+  container images) needs a yes: the plan screen's, or `--yes`. A run without a terminal and without `--yes`
+  fetches nothing and reports the part as "needs attention" with its size and `nsf setup --yes`. The weights are
+  pinned per revision, every file checked by size and sha256; the downloader sends no token and no telemetry.
+- **Labelled fallbacks.** When a service is missing or down, discovery falls back to open-webSearch and the
+  structured APIs, answers to the extractive summary, memory to its word ranking and voice to text, each saying so.
+  The test suite and hosts without a GPU keep working.
+- **Units installed disabled.** `deploy/install.sh` still never enables or starts a unit; its closing message gives
+  the order to enable them.
+- **Bringing a service up never restarts a healthy one**, and a setting the owner made by hand (a model endpoint, a
+  memory setting) is never changed.
+
+## Consequences
+
+- A host running the full stack holds about 54 GiB for the four services (the figures `resources/idle.py` records:
+  the local model 44.1, memory by meaning 4.4, speech recognition 4.1, speech synthesis 1.5), and the first setup
+  downloads 35.6 GB of weights and the container images. Setup starts a service only when memory above the critical
+  threshold stays free.
+- Research on its own runs after setup unless declined: the worker's idle investigation and, under `nsf start` or
+  the installed timer, the refreshes and curiosity research of the 15-minute timer pass.
+- The actions reachable on the LAN do not change: Pocket research was already turned on by `nsf setup` (its `web`
+  step, unchanged); research on its own adds no route.
+- The service containers run with Docker's `--restart unless-stopped`, as they did when started by hand: a running
+  one comes back when Docker starts, until `nsf services stop`.
+- A setup record of version 1 is read by `nsf start` and `nsf add-phone` as a core install, with one line suggesting
+  `nsf setup`.
+
+## Alternatives not taken
+
+- **A hard requirement** (setup fails without Docker and a GPU): rejected, because the core and its tests must keep
+  working on any Linux host and in CI, and one missing service must not stop the rest.
+- **The wizard asks about autonomy**: rejected by the owner; it is on with a flag to decline, and the plan screen
+  says it will be turned on and that it can be turned off at any time.
+
+## Rollback
+
+On one host: `nsf services stop` stops the services, `nsf web autonomy disable` turns research on its own off (a
+later `nsf setup` keeps it off), and `nsf setup --core` leaves the services out from then on. In the code: revert the
+branch's commits; no schema or stored setting of the individual changes shape.
+
+## ADR-082, addition (2026-11-29, after the fix pass): fetching is its own command, and setup keeps what the owner set
+
+No decision of the owner above changes. What the review of the first build made plain:
+
+- **`nsf services fetch [NAME…] [--yes]` downloads the missing weights and images and nothing else**: it asks once
+  (or takes `--yes`), starts nothing and needs no individual. `nsf services verify [NAME…]` checks every weights
+  file in place against its pinned sha256. `nsf services start` never downloads and says so. Ctrl-C in `nsf setup`
+  or `nsf services` is one plain line and exit code 130; a partial download continues on the next run.
+- **No deploy script and no `nsf web searxng start` pulls an image any more.** `deploy/vllm/run.sh`,
+  `deploy/memory/run.sh`, `deploy/voice/run.sh` (start and foreground) and the SearXNG container run with `--pull=never` and, when the image is missing, stop with
+  the exact `docker pull …` line (or `nsf services fetch NAME`). An image is pulled only when pinned by digest, and
+  only by `docker pull`. (`deploy/voice/run.sh build` pulls its base image when it is absent: the consented path of `nsf setup` and `nsf services fetch`; by hand it is the owner's own command.)
+- **Weights already on disk are checked once.** Setup checks the sha256 of weights it did not download itself and
+  remembers the result under `${XDG_STATE_HOME:-~/.local/state}/neuroscifi/weights-verified.json`; a file replaced
+  since is checked again, and a stamp or folder that others could have written is not believed. A mismatch is "needs attention" and the service is not started. Measured on the reference host,
+  2026-11-29: 35.6 GB in under a minute.
+- **Setup keeps what the owner turned off by hand**: web access and Pocket research ("web access is kept off as you
+  set it"), and research on its own, which is never turned on while web access is off; every explicit turn-off,
+  from `nsf web autonomy disable`, `nsf web config --no-autonomous` or the console, is recorded. The setup record
+  stores `"without"`, and a later plain `nsf setup` keeps the profile and the parts left out.
+- **A setting that cannot be read for certain** (a shell substitution in a deploy env override, for example) makes
+  the service "not installed (missing a setting it can read)", naming the line; nothing is fetched or started for it.
+- **The installer** checks Node and npm and the accounts before it changes anything, refuses the services' own
+  account (`neuroscifi`) as `--llm-user`, `--memory-user` or `--voice-user`, and its closing message names
+  `nsf services fetch`, run as the services' account, as the way to get the weights and images. That command puts
+  the weights in the home of the account that runs it, so a different `--memory-user` or `--voice-user` account runs
+  it itself.
+
+## ADR-082, addition (2026-11-29, second review round): what setup keeps, and what it refuses to trust
+
+Decisions of behaviour:
+
+- **The search step respects the owner.** It is skipped, and does not count against a complete setup, when web
+  access is off as the owner set it, and when the owner emptied the search address by hand and the container is
+  stopped. It writes the individual's search address only when the `neuroscifi-searxng` container publishes that
+  address; otherwise it needs attention ("the search engine runs on another port"; `nsf services restart search`).
+  `nsf start` does not start the search engine while web access is off, and says so in one line.
+- **`nsf services fetch` decides from what is missing**, not from whether the service can run here: the weights come
+  down even without Docker or an NVIDIA GPU, and the image is reported as needing Docker. The disk check counts the
+  weights and the image together on one disk. Ctrl-C ends an image download or the voice image build; a start that
+  has begun runs to its end.
+- **The fix for a missing download** is `nsf setup --yes` when a setup record exists and `nsf services fetch NAME
+  --yes` when there is none (a system install).
+- **A setup record is not believed** when it does not belong to this user or others can write it: `nsf services` and
+  `nsf setup` refuse it, as `nsf start` already did, with one line ("the setup record is not used: PATH must belong
+  to this user and be writable only by it (chmod 600)").
+- **A core install configures a model or memory server that already answers**, even one an earlier run recorded as
+  left out; only `--without model|memory`, `--no-model` or `--no-memory` in that run skips it.
+- **Memory whose containers run but whose settings file has a line that cannot be read for certain** shows as
+  "ready" with a note and is not started, stopped or fetched until the line is written plainly.

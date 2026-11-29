@@ -1,22 +1,43 @@
-"""`nsf setup`: every one-time step of a multi-device install, in order, each idempotent.
+"""`nsf setup`: everything NeuroSciFi needs on this computer, set up once, in order; every step can run again.
 
-1 individual   create it at --db / $NSF_DB when missing
-2 web          turn on web access and Pocket research
-3 model        configure the local model when one answers at --model-url (skipped otherwise, or with --no-model)
-4 pocket TLS   the private CA and a server certificate for this host's names and every LAN address; the CA exported
-               as DER (Android) and PEM (iOS) with its SHA-256 fingerprint
-5 brave        store a Brave Search API key, only with --brave-key-file or --brave-key-stdin (never on argv, never
-               printed); --brave-daily-cap sets daily_provider_queries
-6 push         create the Pocket VAPID key, only with --push
-7 memory       let memory find a fact asked in other words, when the memory models of deploy/memory answer on this
-               computer (their key file exists and both, or the embedding model alone, pass a real request); skipped
-               otherwise, or with --no-memory. A memory setting the owner made by hand is never changed
+By default it also sets up and starts the four services NeuroSciFi uses beside it: the search engine, the local
+model, memory by meaning and voice. In a terminal it asks at most three things: where to keep your individual (only
+when nothing names it), whether to go ahead once it has shown what it will do, and an optional Brave Search key.
 
-Each step reports "done", "already done" or "skipped" (with --dry-run: "would do"). The run records what it chose
-in ~/.config/neuroscifi/setup.json (0600), so `nsf start` runs everything with one command and `nsf add-phone` finds
-the Pocket bridge; `--json` also lists the exact command of each service, for running them separately. Every step
-reuses the function the matching `nsf` command runs, so the rules (file modes, name constraints, key checks) are the
-same.
+ 1 individual  create it: --db, else the setup record's, else $NSF_DB, else
+               ${XDG_DATA_HOME:-~/.local/share}/neuroscifi/individual.sqlite
+ 2 web         turn on web access and Pocket research. Kept off when you turned it off
+ 3 pocket_tls  the private CA and a server certificate for this host's names and every LAN address
+ 4 ca_export   the CA for phones, as DER (Android) and PEM (iOS), with its SHA-256 fingerprint
+ 5 search      the search engine (SearXNG): start it, and let research use it
+ 6 model       the local model (vLLM): start it, then configure it when it answers at --model-url
+ 7 memory      memory by meaning: start the memory models, then let memory find a fact asked in other words when
+               both (or the embedding model alone) pass a real request. A memory setting made by hand is never changed
+ 8 voice       speech recognition and speech synthesis: start them
+ 9 brave       store a Brave Search API key: asked in a terminal, or --brave-key-file / --brave-key-stdin (never on
+               argv, never printed); --brave-daily-cap sets daily_provider_queries
+10 push        create the Pocket push (VAPID) key, only with --push
+11 autonomy    turn on research on its own (nsf web autonomy), unless --no-autonomy. Kept off when you turned it off,
+               and while web access is off
+12 idle        only with --idle: unload the model servers when they are not used (the suggested timeouts of
+               nsf resources idle)
+
+Starting a service never restarts one that runs and answers. What comes from the internet (model weights from
+huggingface.co, container images) is fetched only after a yes: the question in a terminal, or --yes. Without it, or
+where a service cannot run (no Docker, no NVIDIA GPU, too little memory or disk), that part "needs attention", with
+the reason and the command that fixes it; the other steps go on. --core leaves the four services as they are: the
+model and memory are configured when they already answer, nothing is started. Files of the weights that setup did not
+download itself are checked against their pinned sha256 once (remembered under ~/.local/state/neuroscifi).
+
+What you leave out is remembered: a later `nsf setup` keeps the core install, and every part left out with --without
+or --no-autonomy, until --with NAME brings one back or --full brings back everything.
+
+Each step reports "done", "already done", "skipped" or "needs attention" (with --dry-run: "would do"). Exit code 0:
+everything included is done; 3: NeuroSciFi is set up and can be started, but a part needs attention; 2: an error.
+The run records what it chose in ~/.config/neuroscifi/setup.json (0600), so `nsf start` runs everything with one
+command and `nsf add-phone` finds the Pocket bridge; `--json` also lists the exact command of each service, for
+running them separately. Every step reuses the function the matching `nsf` command runs, so the rules (file modes,
+name constraints, key checks) are the same.
 """
 from __future__ import annotations
 
@@ -40,10 +61,38 @@ MEMORY_PROBE_SECONDS = 5.0     # one real request per memory model (its first on
 MEMORY_SETUP_KEY = "semantic_setup"     # meta: what this command wrote, so a later run can tell the owner's edits
 MEMORY_START = "bash deploy/memory/run.sh start"
 RENEW_DAYS = 30
+WITHOUT = ("search", "model", "memory", "voice", "autonomy")
+DOWNLOAD_RATE = 25e6           # bytes per second the plan screen's time assumes (about 200 Mbit/s)
 
 
 class SetupError(Exception):
     pass
+
+
+class Ask:
+    """The wizard's questions (tests replace them): a line typed, and a secret typed without echo."""
+
+    @staticmethod
+    def line(prompt):
+        return input(prompt)
+
+    @staticmethod
+    def secret(prompt):
+        import getpass
+        return getpass.getpass(prompt)
+
+
+ASK = Ask()
+
+
+def _tty() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def stack_host():
+    """The computer the stack services run on (tests give a Host a fake runner)."""
+    from . import stack
+    return stack.Host()
 
 
 def _cap(text):
@@ -57,15 +106,32 @@ def _cap(text):
 
 
 def register(sub):
-    p = sub.add_parser("setup", help="guided one-time setup: individual, web, model, Pocket HTTPS, optional Brave "
-                                     "key and push; prints the commands that start NeuroSciFi",
+    p = sub.add_parser("setup", help="guided one-time setup: the individual, web, Pocket HTTPS, the search engine, "
+                                     "the local model, memory by meaning, voice and research on its own",
                        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--db", type=Path, help="the individual's database (default $NSF_DB; one of them is required); "
-                                           "for real use, a path on an encrypted volume")
+    p.add_argument("--db", type=Path, help="the individual's database (default: the setup record's, else $NSF_DB, "
+                                           "else ~/.local/share/neuroscifi/individual.sqlite); for real use, a path "
+                                           "on an encrypted volume")
+    p.add_argument("--yes", action="store_true", help="accept every default without asking, downloads included")
+    profile = p.add_mutually_exclusive_group()
+    profile.add_argument("--core", action="store_true", help="set up NeuroSciFi without the search engine, the local "
+                                                             "model, memory by meaning and voice (nothing is started); "
+                                                             "later runs keep it so until --full or --with NAME")
+    profile.add_argument("--full", action="store_true", help="set up everything, bringing back every part left out "
+                                                             "before (what a first setup does)")
+    p.add_argument("--without", action="append", choices=WITHOUT, metavar="NAME", default=[],
+                   help="leave one part out: search, model, memory, voice or autonomy (repeatable; later runs keep it "
+                        "out until --with NAME or --full)")
+    p.add_argument("--with", dest="with_", action="append", choices=WITHOUT, metavar="NAME", default=[],
+                   help="bring back one part left out before: search, model, memory, voice or autonomy (repeatable)")
+    p.add_argument("--no-autonomy", action="store_true", help="do not turn on research on its own (= --without "
+                                                              "autonomy)")
+    p.add_argument("--idle", action="store_true", help="also unload the model servers when they are not used, with "
+                                                       "the suggested timeouts of nsf resources idle")
     model = p.add_mutually_exclusive_group()
     model.add_argument("--model-url", default=DEFAULT_MODEL_URL,
                        help=f"local model endpoint to probe and configure (default {DEFAULT_MODEL_URL})")
-    model.add_argument("--no-model", action="store_true", help="skip the model step")
+    model.add_argument("--no-model", action="store_true", help="skip the model step (= --without model)")
     p.add_argument("--name", action="append", metavar="HOST",
                    help="host name phones use (repeatable); default: this host's name and NAME.local")
     p.add_argument("--ip", action="append", metavar="ADDR",
@@ -82,7 +148,7 @@ def register(sub):
                                                    "key (default ~/.config/neuroscifi/pocket)")
     p.add_argument("--pocket-db", type=Path, help="the Pocket pairing database (default: next to the individual, "
                                                   "DB_NAME.pocket.sqlite)")
-    p.add_argument("--no-memory", action="store_true", help="skip the memory step")
+    p.add_argument("--no-memory", action="store_true", help="skip the memory step (= --without memory)")
     p.add_argument("--memory-embed-url", metavar="URL", help="the embedding model's endpoint (default: deploy/memory "
                                                              "on this computer, http://127.0.0.1:18441/v1)")
     p.add_argument("--memory-rerank-url", metavar="URL", help="the reranker's endpoint (default: deploy/memory on "
@@ -125,26 +191,78 @@ def _individual(report, a, db_path):
         instance_id = store.inventory(db)["birth"]["instance_id"]
     finally:
         db.close()
-    _step(report, "individual", "done", f"created {db_path}", instance_id=instance_id)
+    note = _disk_note(db_path)
+    _step(report, "individual", "done", f"created {db_path}", instance_id=instance_id, **({"note": note} if note else {}))
 
 
-def _web(report, a, db):
+def _disk_note(path) -> str | None:
+    """One plain line on whether the individual's folder is on an encrypted disk, when `nsf doctor`'s kernel check
+    can tell (dm-crypt or not); None when it cannot (no mount information, a memory-backed folder)."""
+    try:
+        from .acceptance import doctor
+        check = doctor._encryption(path)[1]
+    except Exception:              # a check that cannot run must never stop setup
+        return None
+    if check["status"] == "ok":
+        return "Its folder is on an encrypted disk."
+    if check["detail"].startswith("unknown: no dm-crypt evidence"):
+        return ("Its folder is not on a disk this computer shows as encrypted; for real use keep it on one "
+                "(nsf doctor checks it).")
+    return None
+
+
+def _changed_by(db, name) -> str | None:
+    """Who changed a web setting last (the deletion log holds each change with who made it: webcortex.state.set_config,
+    `by`); None when it was never changed, "unknown" when the entry cannot be read."""
+    from .webcortex import state
+    row = db.execute("SELECT effects FROM deletion_log WHERE target_kind=? AND target_id=? ORDER BY id DESC LIMIT 1",
+                     (state.SETTING_KIND, name)).fetchone()
+    if row is None:
+        return None
+    try:
+        return (json.loads(row[0]) or {}).get("by") or "unknown"
+    except (ValueError, TypeError, AttributeError):
+        return "unknown"
+
+
+def _turned_off(db) -> set:
+    """The web switches (enabled, pocket_research) that are off because someone other than setup turned them off. A
+    switch never changed is off by default, and setup turns it on."""
+    from .webcortex import state
+    cfg = state.get_config(db)
+    return {name for name in ("enabled", "pocket_research")
+            if not getattr(cfg, name) and _changed_by(db, name) not in (None, "owner:setup")}
+
+
+def _web(report, a, db, ctx):
     from .webcortex import state
     cfg = state.get_config(db) if db is not None else None
-    if cfg is not None and cfg.enabled and cfg.pocket_research:
-        _step(report, "web", "already done", "web access and Pocket research are on")
+    kept = _turned_off(db) if db is not None else set()
+    if "enabled" in kept:
+        ctx["web_on"] = False
+        _step(report, "web", "already done", "web access is kept off as you set it; turn it on: nsf web config "
+              "--enable", enabled=False)
+        return
+    ctx["web_on"] = True
+    want = {"enabled": True, **({} if "pocket_research" in kept else {"pocket_research": True})}
+    said = "web access and Pocket research are on" if "pocket_research" not in kept else \
+        ("web access is on; Pocket research is kept off as you set it (turn it on: nsf web config "
+         "--pocket-research)")
+    if cfg is not None and all(getattr(cfg, name) for name in want):
+        _step(report, "web", "already done", said)
     elif a.dry_run:
-        _step(report, "web", "would do", "turn on web access and Pocket research")
+        _step(report, "web", "would do", "turn on " + ("web access and Pocket research" if len(want) == 2 else
+                                                     "web access (Pocket research is kept off as you set it)"))
     else:
-        state.set_config(db, {"enabled": True, "pocket_research": True}, time.time(), by="owner:setup")
-        _step(report, "web", "done", "web access and Pocket research are on")
+        state.set_config(db, want, time.time(), by="owner:setup")
+        _step(report, "web", "done", said)
 
 
 def _model(report, a, db):
     from .inference import config as iconfig
     from .inference.gateway import Gateway, InferenceError
     if a.no_model:
-        _step(report, "model", "skipped", "--no-model")
+        _step(report, "model", "skipped", getattr(a, "skip_why", {}).get("model", "--no-model"))
         return
     current = iconfig.get_config(db) if db is not None else None
     if current is not None and current.configured:
@@ -250,13 +368,16 @@ def _export_ca(report, a, ca_dir, pocket_dir):
     return fingerprint
 
 
-def _brave(report, a, db):
+def _brave(report, a, db, pasted=None):
+    """`pasted`: the key the wizard's question was answered with (checked already), else None."""
     from .webcortex import state
     from .webcortex.cli import KEY_SOURCE_MAX, _read_key_source
     from .webcortex.providers import keys
-    if a.brave_key_file or a.brave_key_stdin:
+    if a.brave_key_file or a.brave_key_stdin or pasted:
         if a.brave_key_stdin and a.dry_run:
             text = None
+        elif pasted:
+            text = pasted
         elif a.brave_key_file:
             text = _read_key_source(a.brave_key_file)      # the same checks as `nsf web provider set-key`
         elif sys.stdin.isatty():
@@ -402,7 +523,7 @@ def _memory_touched(db) -> bool:
 
 def _memory(report, a, db):
     if a.no_memory:
-        _step(report, "memory", "skipped", "--no-memory")
+        _step(report, "memory", "skipped", getattr(a, "skip_why", {}).get("memory", "--no-memory"))
         return
     where = memory_defaults(a)
     _memory_step(report, a, db, where)
@@ -489,6 +610,470 @@ def _memory_step(report, a, db, where):
     _step(report, "memory", "done", did, models=todo, key_file=str(key_file))
 
 
+# ---- the stack services (neuroscifi.stack: the search engine, the local model, memory by meaning, voice) ----------
+
+def _size(n) -> str:
+    return f"about {max(1, round(n / 1e9))} GB" if n >= 1e9 else f"about {max(1, round(n / 1e6))} MB"
+
+
+def _cap_first(text) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def _look(name, host, db, run=None) -> dict:
+    """What setup would do for one service, read only: {"status", "detail", "fix", "state", "todo" (the plan
+    screen's words), "download" (bytes), "weights" (bytes of it that are weights), "images" ({ref: bytes}: one image
+    several services run is downloaded once), "memory" (bytes it holds once up)}. `run`: shared by the looks of one
+    run (stack.preflight: the disk earlier services take, each image counted once)."""
+    from . import stack
+    label = stack.STACK[name].label
+    now = stack.status(name, host, db=db)
+    state = now["state"]
+    out = {"service": name, "state": state, "fix": None, "download": 0, "weights": 0, "images": {},
+           "memory": now.get("memory_bytes") or 0,
+           "now": now["plain"] if state == "not_installed" else stack.STATES[state],
+           **({"reason": now["reason"]} if now.get("reason") else {})}
+    if state == "ready":
+        out.update(status="already done", detail=f"{label} runs and answers", todo="nothing to do")
+    elif state == "unloaded":
+        out.update(status="already done", detail=now["detail"], todo="nothing to do (it starts again when it is used)")
+    elif state == "starting":
+        out.update(status="would do", detail=f"wait until {label} answers", todo="will wait until it answers")
+    elif state == "stopped":
+        out.update(status="would do", detail=f"start {label}", todo="will start it")
+    elif state == "not_installed" and now.get("unsure"):
+        out.update(status="needs attention", detail=f"{label} is not started: {now['unsure']}",
+                   todo="leaves it as it is (a setting cannot be read)", memory=0)
+    elif state == "not_installed":
+        check = stack.preflight(name, host, db=db, run=run)
+        if not check["ok"]:
+            out.update(status="needs attention", detail=f"{label} cannot be installed here: {check['detail']}",
+                       fix=check["fix"], todo="leaves it out for now; NeuroSciFi works without it", memory=0,
+                       reason=check["code"])
+        else:
+            size = now["missing"]["download_bytes"] + now["missing"]["image_bytes"]
+            out.update(status="would do", download=size, weights=now["missing"]["download_bytes"],
+                       images=dict(now["missing"].get("image_sizes") or {}),
+                       todo=f"will download {_size(size)}, then start it",
+                       detail=f"download {_size(size)} from the internet (after your yes), then start {label}")
+    elif state == "failing":
+        out.update(status="needs attention", detail=now["detail"], fix=now["fix"], todo="leaves it as it is")
+    else:
+        out.update(status="needs attention", detail=f"{label} cannot run here: {now['detail']}", fix=now["fix"],
+                   todo="leaves it out for now; NeuroSciFi works without it", memory=0)
+        out["now"] = f"{out['now']} ({now['detail']})"
+    return out
+
+
+class _Progress:
+    """One line per service while it comes up, fed by stack.ensure's progress events: updated in place on a
+    terminal, plain lines otherwise (a download only every tenth of the way)."""
+
+    def __init__(self, stream, tty):
+        self.stream, self.tty = stream, tty
+        self.name, self.shown, self.last = None, False, None
+
+    def begin(self, name):
+        self.name, self.shown, self.last = name, False, None
+
+    def _write(self, text, end=False):
+        line = f"  {self.name:<7} {text}"
+        if self.tty:
+            self.stream.write("\r\x1b[K" + line + ("\n" if end else ""))
+        else:
+            self.stream.write(line + "\n")
+        self.stream.flush()
+
+    def __call__(self, event):
+        total = event.get("total_bytes") or 0
+        key = (event.get("stage"), event.get("folder"), int(10 * event.get("done_bytes", 0) / total) if total else 0)
+        if not self.tty and key == self.last:
+            return
+        self.last = key
+        self._write(event.get("text") or "")
+        self.shown = True
+
+    def end(self, result):
+        if self.shown:
+            self._write(f"{result['status']}: {result['detail']}", end=True)
+
+
+def _bring_up(name, a, ctx) -> dict:
+    """The service brought up (stack.ensure), or with --dry-run what would be done (_look). Never raises: a service
+    that fails needs attention, and the other steps go on."""
+    from . import stack
+    try:
+        if a.dry_run:
+            return _look(name, ctx["host"], str(ctx["db_path"]) if ctx["db_path"].exists() else None,
+                         ctx.setdefault("run", {}))
+        ctx["progress"].begin(name)
+        # weights setup did not download itself are checked against the catalog's sha256 first (once: remembered),
+        # where the service can run at all
+        checked = None
+        if stack.weights.folders(name) and stack.status(name, ctx["host"])["state"] != "cannot_run":
+            checked = stack.verify(name, ctx["host"], progress=ctx["progress"])
+        if checked is not None and checked.get("bad"):
+            ctx["progress"].end(checked)
+            return {**checked, "state": None}
+        out = stack.ensure(name, ctx["host"], db=str(ctx["db_path"]), consent=ctx["consent"],
+                           progress=ctx["progress"])
+        ctx["progress"].end(out)
+        return out
+    except (OSError, ValueError, stack.WeightsError) as error:
+        return {"service": name, "status": "needs attention", "state": None, "fix": f"nsf services start {name}",
+                "detail": f"{stack.STACK[name].label} could not be brought up: {type(error).__name__}: {error}"}
+
+
+def _fix(fix, ctx) -> str | None:
+    """A fix that reruns setup keeps the parts this run left out."""
+    if not fix or not fix.startswith("nsf setup"):
+        return fix
+    words = fix.split()
+    for name in ctx["left_out"]:
+        if f"--without {name}" not in fix:
+            words += ["--without", name]
+    return " ".join(words)
+
+
+def _service_step(report, name, result, ctx, **extra):
+    attention = result["status"] == "needs attention"
+    _step(report, name, result["status"], result["detail"], service=result.get("state"),
+          **({"fix": _fix(result.get("fix"), ctx)} if attention else {}),
+          **({"reason": result["reason"]} if attention and result.get("reason") else {}), **extra)
+
+
+def _stack_step(report, a, name, ctx):
+    """voice: the service only (nothing of the individual to configure)."""
+    if name not in ctx["included"]:
+        _step(report, name, "skipped", ctx["why"][name])
+        return
+    _service_step(report, name, _bring_up(name, a, ctx), ctx)
+
+
+SEARCH_OFF = ("web access is off, as you set it, so the search engine is not started (turn it on: nsf web config "
+              "--enable, then nsf setup)")
+
+
+def _search_left(db, web_on) -> str | None:
+    """Why setup leaves the search engine as it is, decided before anything is started: "web_off" (web access is
+    off as the owner set it, and `nsf web searxng start` refuses then), "emptied" (the owner emptied searxng_url by
+    hand: research does not use it, and starting the container would write the address again); else None."""
+    from .webcortex import state
+    if not web_on:
+        return "web_off"
+    if db is not None and not state.get_config(db).searxng_url and \
+            _changed_by(db, "searxng_url") not in (None, "owner:setup"):
+        return "emptied"
+    return None
+
+
+def _search_step(report, a, db, ctx):
+    """search: bring the service up, then point the individual's research at it. `nsf web searxng start` writes that
+    setting only when it starts the container itself, so a search engine that already runs would otherwise be left
+    unused; it is pointed at only when the container publishes the address research would use. An address the
+    individual has is kept; so is an empty one the owner set by hand (the container is then not started), and with
+    web access kept off nothing is started."""
+    if "search" not in ctx["included"]:
+        _step(report, "search", "skipped", ctx["why"]["search"])
+        return
+    from . import stack
+    from .webcortex import state
+    from .webcortex.cli import _searxng_container
+    from .webcortex.providers.searxng import CONTAINER_NAME
+    left = _search_left(db, ctx.get("web_on", True))
+    if left == "web_off":
+        _step(report, "search", "skipped", SEARCH_OFF)
+        return
+    if left == "emptied":
+        if stack.status("search", ctx["host"])["state"] == "ready":
+            _step(report, "search", "already done", "the search engine runs and answers; research does not use it, "
+                  "as you set it (use it: nsf web searxng start)", service="ready", searxng_url="")
+        else:
+            _step(report, "search", "skipped", "left as you set it: research does not use the search engine, so "
+                  "setup does not start it (use it: nsf web searxng start)", searxng_url="")
+        return
+    result = _bring_up("search", a, ctx)
+    cfg = state.get_config(db) if db is not None else None
+    if result["status"] == "needs attention" or (cfg is not None and cfg.searxng_url):
+        _service_step(report, "search", result, ctx, **({"searxng_url": cfg.searxng_url} if cfg is not None else {}))
+        return
+    if a.dry_run or cfg is None:
+        _service_step(report, "search", {**result, "status": "would do",
+                                         "detail": f"{result['detail']}, and let research use it"}, ctx)
+        return
+    container = _searxng_container(cfg)
+    published = (ctx["host"].containers([CONTAINER_NAME]).get(CONTAINER_NAME) or {}).get("published") or []
+    if f"{container.host}:{container.port}" not in published:
+        _service_step(report, "search", {**result, "status": "needs attention", "detail": "the search engine runs on "
+                                         "another port; research is not pointed at it",
+                                         "fix": "nsf services restart search"}, ctx,
+                      published=published, searxng_url="")
+        return
+    url = container.base_url
+    state.set_config(db, {"searxng_url": url}, time.time(), by="owner:setup")
+    _service_step(report, "search", {**result, "status": "done", "detail": f"{result['detail']}; research now uses it"},
+                  ctx, searxng_url=url)
+
+
+def _configured_step(report, a, db, name, ctx, configure):
+    """model and memory: bring the service up, then the existing configure logic, against whatever answers (with
+    --core, or the service left out, the configure logic alone, as before the stack existed)."""
+    if name not in ctx["included"]:
+        configure(report, a, db)
+        return
+    from . import stack
+    label = stack.STACK[name].label
+    service = _bring_up(name, a, ctx)
+    configure(report, a, db)
+    conf = report["steps"].pop()
+    status, detail, fix, warnings = conf["status"], conf["detail"], None, list(conf.get("warnings") or ())
+    if service["status"] == "needs attention":         # the included part is not there, whatever was configured
+        status, detail, fix = "needs attention", service["detail"], service.get("fix")
+        if conf["status"] in ("done", "already done", "would do"):
+            warnings.append(f"the individual's setting: {conf['detail']}")
+    elif conf["status"] in ("done", "already done", "would do"):
+        if service["status"] != "already done":
+            status = "would do" if a.dry_run else "done"
+            detail = f"{service['detail']}; {conf['detail']}"
+    elif service["status"] == "would do":
+        status, detail = "would do", f"{service['detail']}, then set it up for NeuroSciFi"
+    elif service.get("state") == "ready":
+        status, detail, fix = "needs attention", f"{label} runs, but NeuroSciFi could not use it: {conf['detail']}", \
+            "nsf setup"
+    else:
+        status, detail = service["status"], f"{service['detail']}; {conf['detail']}"
+    extra = {k: v for k, v in conf.items() if k not in ("step", "status", "detail", "warnings")}
+    _service_step(report, name, {**service, "status": status, "detail": detail, "fix": fix}, ctx,
+                  **extra, **({"warnings": warnings} if warnings else {}))
+
+
+# ---- research on its own and idle unloading -------------------------------------------------------------------
+
+def _autonomy_what(db) -> str:
+    from .webcortex import autonomy
+    searches = autonomy.policy(db)["autonomous_daily"]["searches"] if db is not None else \
+        autonomy.DEFAULTS["autonomous_daily"]["searches"]
+    return (f"when NeuroSciFi is idle it looks into open questions from your own records, at most {searches} "
+            "searches a day")
+
+
+def _autonomy(report, a, db, ctx):
+    from .webcortex import autonomy
+    off = "Turn it off: nsf web autonomy disable"
+    if "autonomy" not in ctx["wanted"]:
+        now = db is not None and autonomy.enabled(db)
+        _step(report, "autonomy", "skipped", f"{ctx['why']['autonomy']}: research on its own is left "
+              f"{'on' if now else 'off'}" + ("" if now else " (turn it on: nsf web autonomy enable)"), enabled=now)
+        return
+    if db is not None and autonomy.policy(db)["record"].get("disabled_at"):
+        _step(report, "autonomy", "already done", "research on its own is kept off as you set it (turn it on: nsf "
+              "web autonomy enable)", enabled=False)
+    elif db is not None and autonomy.enabled(db):
+        _step(report, "autonomy", "already done", f"research on its own is on: {_autonomy_what(db)}. {off}",
+              enabled=True)
+    elif not ctx.get("web_on", True):        # never turned on while web access is off
+        _step(report, "autonomy", "skipped", "research on its own is kept off: web access is off (turn both on: nsf "
+              "web config --enable, then nsf web autonomy enable)", enabled=False)
+    elif a.dry_run:
+        _step(report, "autonomy", "would do", f"turn on research on its own: {_autonomy_what(db)}")
+    else:
+        autonomy.enable(db, time.time(), by="owner:setup")
+        _step(report, "autonomy", "done", f"research on its own is on: {_autonomy_what(db)}. {off}", enabled=True)
+
+
+def _idle(report, a, db_path, ctx):
+    """--idle: the suggested idle timeouts (resources.idle) for the parts of the included services that have one,
+    set as `nsf resources idle --set` sets them; a timeout already set (by the owner or a run before) is kept."""
+    from . import stack
+    from .resources import idle
+    services = idle._services()
+    wanted = {}
+    for name in ctx["included"]:
+        for part in stack.STACK[name].parts:
+            if services[part].suggested_minutes:
+                wanted[part] = (name, services[part].suggested_minutes)
+    if not wanted:
+        _step(report, "idle", "skipped", f"{'--core' if a.core else 'no model server is included'}: nothing to "
+              "unload")
+        return
+    policy = idle.Idle(db_path)
+    current = policy.timeouts()
+    todo = {part: minutes * 60.0 for part, (_, minutes) in wanted.items() if current.get(part) is None}
+    by_minutes = {}
+    for part, (name, minutes) in wanted.items():
+        minutes = round((current.get(part) or minutes * 60.0) / 60)
+        label = stack.STACK[name].label
+        if label not in by_minutes.setdefault(minutes, []):
+            by_minutes[minutes].append(label)
+    said = ", ".join(f"{' and '.join(labels)} after {minutes} minutes"
+                     for minutes, labels in sorted(by_minutes.items(), reverse=True))
+    detail = (f"unused model servers are unloaded: {said}; each loads again when it is next used. Change it: nsf "
+              "resources idle")
+    if not todo:
+        _step(report, "idle", "already done", detail)
+    elif a.dry_run:
+        _step(report, "idle", "would do", detail)
+    else:
+        policy.configure(todo)
+        _step(report, "idle", "done", detail, timeouts=todo)
+
+
+# ---- the wizard's questions -------------------------------------------------------------------------------------
+
+def _default_db() -> Path:
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return data_home / "neuroscifi" / "individual.sqlite"
+
+
+def _db_path(a, interactive) -> Path:
+    """--db, else the setup record's, else $NSF_DB, else the usual place (asked in a terminal)."""
+    from .stack.cli import read_record
+    if a.db:
+        return a.db.expanduser().absolute()
+    found = read_record(setup_record_path())["db"]
+    if found:
+        return Path(found).expanduser().absolute()
+    if os.environ.get("NSF_DB"):
+        return Path(os.environ["NSF_DB"]).expanduser().absolute()
+    default = _default_db()
+    if not interactive:
+        return default
+    shown = str(default).replace(str(Path.home()), "~", 1)
+    print("Your individual is the one file that holds everything NeuroSciFi learns and remembers.")
+    try:
+        answer = ASK.line(f"Where should it be kept? Press Enter for the usual place ({shown}), or type another: ")
+    except EOFError:
+        answer = ""
+    print()
+    answer = answer.strip()
+    if not answer:
+        return default
+    path = Path(answer).expanduser().absolute()
+    return path / "individual.sqlite" if answer.endswith("/") or path.is_dir() else path
+
+
+def _read_only(db_path, read, default):
+    """`read(connection)` of the individual for the plan screen, through a read-only connection: before the owner's
+    yes nothing is changed, not even the schema version an ordinary open brings up to date. `default` when there is
+    no individual yet or it cannot be read."""
+    if not db_path.is_file():
+        return default
+    try:
+        db = sqlite3.connect(f"{db_path.as_uri()}?mode=ro", uri=True)
+        try:
+            return read(db)
+        finally:
+            db.close()
+    except (sqlite3.Error, InstanceError, ValueError):
+        return default
+
+
+def _autonomy_now(db_path) -> tuple[bool, bool, bool]:
+    """(turned off by the owner, on, web access kept off by the owner) for the plan screen (read only)."""
+    from .webcortex import autonomy
+    return _read_only(db_path, lambda db: (bool(autonomy.policy(db)["record"].get("disabled_at")),
+                                           autonomy.enabled(db), "enabled" in _turned_off(db)), (False, False, False))
+
+
+def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
+    """The plan screen's lines and the services' looks (read only)."""
+    from . import stack
+    lines = ["This is what setup will do:", "",
+             "  NeuroSciFi itself: your individual, the owner console and Pocket for your phones.",
+             "      Setup: " + ("will check it." if ctx["db_path"].exists() else "will set it up.")]
+    looks, run = [], {}
+    search_left = _read_only(ctx["db_path"], lambda conn: _search_left(conn, "enabled" not in _turned_off(conn)),
+                             None)
+    for name in stack.NAMES:
+        if name not in ctx["included"]:
+            continue
+        if name == "search" and search_left:        # decided before anything is started (_search_step)
+            why = "web access is off, as you set it" if search_left == "web_off" else \
+                "research does not use it, as you set it"
+            look = {"service": name, "state": None, "status": "skipped", "download": 0, "weights": 0, "images": {},
+                    "memory": 0, "now": stack.status(name, ctx["host"])["plain"],
+                    "todo": f"leaves it as it is ({why})"}
+        else:
+            look = _look(name, ctx["host"], db, run)
+        looks.append(look)
+        lines += [f"  {_cap_first(stack.STACK[name].label)}: {stack.STACK[name].gives}.",
+                  f"      Now: {look['now']}. Setup: {look['todo']}."]
+    left = [stack.STACK[name].label for name in stack.NAMES if name not in ctx["included"]]
+    if left:
+        lines.append(f"  Left out ({'the core install' if a.core else 'as you chose'}): {', '.join(left)}"
+                     " (nsf setup --with NAME brings one back, --full all).")
+    if "autonomy" in ctx["wanted"]:
+        kept_off, on, web_off = _autonomy_now(ctx["db_path"])
+        lines.append(f"  Research on its own: {_autonomy_what(None)}.")
+        lines.append("      Setup: " + ("keeps it off, as you set it." if kept_off else "nothing to do, it is on."
+                                       if on else "keeps it off: web access is off, as you set it." if web_off
+                                       else "will turn it on (you can turn it off at any time)."))
+    images = {}
+    for look in looks:
+        images.update(look["images"])
+    download = sum(look["weights"] for look in looks) + sum(images.values())     # one image is downloaded once
+    memory = sum(look["memory"] for look in looks)
+    lines.append("")
+    lines.append(f"  To download: {_size(download)} from the internet." if download else "  Nothing to download.")
+    if memory:
+        free = None
+        try:
+            free = (ctx["host"].read_memory() or {}).get("available_bytes")
+        except Exception:          # a measurement must never stop the plan
+            pass
+        to_load = sum(look["memory"] for look in looks if look["status"] == "would do")
+        if to_load:
+            lines.append(f"  Memory: all of them together hold {_size(memory)}. What setup starts now needs "
+                         f"{_size(to_load)}" + (f"; {_size(free).removeprefix('about ')} is free." if free else "."))
+        else:
+            lines.append(f"  Memory: all of them together hold {_size(memory)}, and they are loaded already.")
+    starts = any(look["status"] == "would do" for look in looks)
+    # the one-time sha256 check of the weights already here (_bring_up), where it is due; no duration is guessed
+    checks = any(look["state"] not in (None, "cannot_run") and stack.unverified(look["service"], ctx["host"])
+                 for look in looks)
+    also = "; it also checks the model files already here, once" if checks else ""
+    if download:
+        minutes = download / DOWNLOAD_RATE / 60 + 5
+        took = "about an hour" if 55 <= minutes < 90 else f"about {round(minutes / 60)} hours" if minutes >= 90 \
+            else f"about {max(10, round(minutes / 10) * 10)} minutes"
+        lines.append(f"  Time: {took}, most of it the download{also}.")
+    else:
+        lines.append(f"  Time: {'a few minutes' if starts else 'about a minute'}{also}.")
+    return lines, looks
+
+
+def _ask_plan(a, ctx) -> bool:
+    """The plan screen and its one question; True to go ahead."""
+    db = str(ctx["db_path"]) if ctx["db_path"].exists() else None
+    lines, _ = _plan_screen(a, ctx, db)
+    print("\n".join(lines) + "\n", flush=True)
+    try:
+        answer = ASK.line("Continue? [Y/n] ")
+    except EOFError:
+        return False
+    return answer.strip().lower() in ("", "y", "yes")
+
+
+def _ask_brave(a) -> str | None:
+    """The Brave key question, only when no key is stored and no --brave-key-* option was given; Enter skips."""
+    from .webcortex.providers import keys
+    if a.brave_key_file or a.brave_key_stdin or keys.key_state("brave")["key"] == "configured":
+        return None
+    print("\nOptional: a Brave Search API key lets research also search with Brave.")
+    try:
+        text = ASK.secret("Paste it and press Enter (it is not shown), or just press Enter to skip: ")
+    except EOFError:
+        return None
+    if not text.strip():
+        return None
+    try:
+        return keys.normalise_key(text)
+    except keys.KeyProblem as exc:
+        print(f"That is not a Brave key ({exc.detail}); it was not stored. Add it later with: nsf web provider "
+              "set-key brave --stdin")
+        return None
+
+
 # ---- the run ---------------------------------------------------------------------------------------------------
 
 def _q(path) -> str:
@@ -499,6 +1084,24 @@ def setup_record_path() -> Path:
     """Where `nsf setup` records its choices for `nsf start` and `nsf add-phone`."""
     config_home = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     return config_home / "neuroscifi" / "setup.json"
+
+
+class RecordRefused(Exception):
+    """A setup record that is not used: not a file of this account, or one others may write to."""
+
+
+def read_setup_record(path):
+    """The setup record's JSON, read only from a regular file of this account that others cannot write: `nsf start`
+    runs the commands in it, and `nsf setup` and `nsf services` take the profile, the parts left out and the
+    individual's database from it. RecordRefused says why one is not used; reading raises as os.open and json do
+    (FileNotFoundError for none)."""
+    import stat
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    with os.fdopen(fd, "r", encoding="utf-8") as fh:
+        info = os.fstat(fh.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o022:
+            raise RecordRefused(f"{path} must belong to this user and be writable only by it (chmod 600)")
+        return json.loads(fh.read())
 
 
 def _next(report, a, paths, cert_names, fingerprint):
@@ -531,8 +1134,9 @@ def _next(report, a, paths, cert_names, fingerprint):
     if bind == "127.0.0.1" and not a.bind:
         report["next"]["note"] = ("no LAN address was found, so the bridge listens on this computer only; give the "
                                   "address phones use with --ip ADDR")
-    record = {"version": 1, "db": db, "pocket_db": str(paths["pocket_db"]),
-              "console_url_file": str(paths["console_url"]), "services": services}
+    record = {"version": 2, "db": db, "pocket_db": str(paths["pocket_db"]),
+              "console_url_file": str(paths["console_url"]), "services": services, "profile": report["profile"],
+              "stack": list(report["stack"]), "without": list(report["without"])}
     report["record"] = str(setup_record_path())
     if not a.dry_run:
         _write_record(setup_record_path(), record)
@@ -574,14 +1178,66 @@ def _is_ip(text) -> bool:
     return True
 
 
-def _run(a, report):
+def _context(a) -> dict:
+    """The run's choices: the services it includes, why each other part is left out, and the parts of the
+    individual's own settings it turns on. A later run keeps what the setup record (version 2) chose, the core
+    install and the parts left out, unless --full (everything back), --with NAME (one back), --core or --without
+    say otherwise; a record of an earlier version chose nothing."""
+    from . import stack
+    from .stack.cli import read_record
+    found = read_record(setup_record_path())
+    flag_core = a.core
+    chosen = found["version"] == 2 and not found.get("problem")
+    recorded = [name for name in (found["without"] or ()) if name in WITHOUT] if chosen else []
+    back = set(a.with_)
+    for name in back & set(a.without):
+        raise SetupError(f"--with {name} and --without {name} do not go together")
+    if a.full:
+        core, kept = False, []
+    elif a.core:                   # --with NAME brings back its step of the core install (the model and memory are
+        core, kept = True, recorded    # configured when they answer); no service is started
+    else:
+        core, kept = chosen and found["profile"] == "core", recorded
+        if core and back & set(stack.NAMES):     # one service added to a core install: the others stay left out
+            core, kept = False, sorted(set(kept) | (set(stack.NAMES) - back))
+    kept = [name for name in kept if name not in back]
+    flags = {"model": "--no-model" if a.no_model else None, "memory": "--no-memory" if a.no_memory else None,
+             "autonomy": "--no-autonomy" if a.no_autonomy else None}
+    why = {}                       # a part left out: its step is skipped
+    for name in WITHOUT:
+        if name in a.without:
+            why[name] = f"--without {name}"
+        elif flags.get(name):
+            if name in back:
+                raise SetupError(f"--with {name} and {flags[name]} do not go together")
+            why[name] = flags[name]
+        elif name in kept and not (core and name in ("model", "memory")):
+            # a core install configures the model and memory when they answer, as it always did: only this run's
+            # --without (or --no-model, --no-memory) skips that, not a service left out of an earlier full install
+            why[name] = f"left out as you chose (nsf setup --with {name} brings it back)"
+    a.core = core
+    a.no_model, a.no_memory = "model" in why, "memory" in why
+    a.skip_why = dict(why)
+    # recorded: later runs keep them out (a core install still records the model and memory left out before)
+    without = [name for name in WITHOUT if name in why or (core and name in kept)]
+    left_out = [name for name in stack.NAMES if name in why]
+    if core:                       # the model and memory are still configured when they answer
+        said = "--core: not part of the core install" if flag_core else "not part of the core install you chose"
+        why.update({name: f"{said} (nsf setup --full adds it, or nsf setup --with {name})"
+                    for name in ("search", "voice") if name not in why})
+    included = [] if core else [name for name in stack.NAMES if name not in why]
+    host = stack_host() if included else None
+    if host is not None:
+        host.has_record = True     # this run writes the record: a missing download's fix is `nsf setup --yes`
+    return {"included": included, "wanted": [] if "autonomy" in why else ["autonomy"], "why": why,
+            "without": without, "left_out": [] if core else left_out, "consent": bool(a.yes),
+            "host": host, "brave": None, "record_problem": found.get("problem")}
+
+
+def _run(a, report, ctx):
     from .instance import store
     from .pocket import tls
-    db_path = a.db or (Path(os.environ["NSF_DB"]) if os.environ.get("NSF_DB") else None)
-    if db_path is None:
-        raise SetupError("name the individual's database: --db PATH, or export NSF_DB=PATH. For real use choose a "
-                         "path on an encrypted volume; `nsf doctor --db PATH` checks it")
-    db_path = db_path.expanduser().absolute()
+    db_path = ctx["db_path"]
     config_home = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     pocket_dir = (a.pocket_dir or config_home / "neuroscifi" / "pocket").expanduser().absolute()
     paths = {"db": db_path, "ca_dir": (a.ca_dir or tls.DEFAULT_CA_DIR).expanduser().absolute(),
@@ -597,39 +1253,70 @@ def _run(a, report):
         db = store.open_existing(db_path) if db_path.exists() else None
         try:
             current = "web"
-            _web(report, a, db)
-            current = "model"
-            _model(report, a, db)
+            _web(report, a, db, ctx)
             current = "pocket_tls"
             if not a.dry_run:
                 pocket_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
             names = _tls(report, a, paths["ca_dir"], paths["tls"])
             current = "ca_export"
             fingerprint = _export_ca(report, a, paths["ca_dir"], pocket_dir)
+            current = "search"
+            _search_step(report, a, db, ctx)
+            current = "model"
+            _configured_step(report, a, db, "model", ctx, _model)
+            current = "memory"
+            _configured_step(report, a, db, "memory", ctx, _memory)
+            current = "voice"
+            _stack_step(report, a, "voice", ctx)
             current = "brave"
-            _brave(report, a, db)
+            _brave(report, a, db, ctx["brave"])
             current = "push"
             _push(report, a, paths["push_key"])
-            current = "memory"
-            _memory(report, a, db)
+            current = "autonomy"
+            _autonomy(report, a, db, ctx)
+            if a.idle:
+                current = "idle"
+                _idle(report, a, db_path, ctx)
         finally:
             if db is not None:
                 db.close()
     except (InstanceError, OSError, sqlite3.Error, tls.TLSError) as exc:
         raise SetupError(f"{current}: {exc}") from None
+    from . import stack
+    report["idle_hint"] = not a.idle and any(stack.STACK[name].gpu for name in ctx["included"])
     _next(report, a, paths, names, fingerprint)
 
 
 def _print_human(report):
     print(f"nsf setup{' --dry-run' if report['dry_run'] else ''}: {report.get('db', '')}")
     for i, step in enumerate(report["steps"], 1):
-        print(f"  {i}. {step['step']:<11} {step['status']:<13} {step['detail']}")
+        print(f"  {i:>2}. {step['step']:<11} {step['status']:<16}{step['detail']}")
+        if step.get("note"):
+            print(f"      {step['note']}")
         for warning in step.get("warnings") or ():
-            print(f"     warning: {warning}")
+            print(f"      warning: {warning}")
     nxt = report.get("next")
     if not nxt:
         return
-    print("\nNeuroSciFi is set up. Next:")
+    attention = [step for step in report["steps"] if step["status"] == "needs attention"]
+    if report["dry_run"]:
+        print("\nNothing was changed (--dry-run)." + (" These parts would need attention:" if attention else ""))
+    elif attention:
+        print("\nNeuroSciFi is set up, and you can start it now. These parts need attention:")
+    else:
+        print("\nNeuroSciFi is set up.", end="")
+    host_wide = _host_wide(report, attention)
+    for step in attention:
+        if host_wide and step["step"] in host_wide["steps"]:
+            continue
+        print(f"  {step['step']:<9} {step['detail']}")
+        if step.get("fix"):
+            print(f"            Run: {step['fix']}")
+    if host_wide:
+        print(f"  {_cap_first(host_wide['labels'])}: {host_wide['detail']}.")
+        print(f"            {host_wide['fix']}")
+        print("            Or set NeuroSciFi up without them: nsf setup --core")
+    print(" Next:" if not attention and not report["dry_run"] else "Next:")
     print("  1. Start it:     nsf start")
     print("                   (runs the research worker, the owner console and Pocket, and opens the console)")
     print("  2. Add a phone:  in the console choose \"Add a phone\" (or run: nsf add-phone) and scan its two codes")
@@ -637,23 +1324,82 @@ def _print_human(report):
     print("                   code 2 pairs it. No typing, no files to copy.")
     if nxt.get("note"):
         print(f"  Note: {nxt['note']}.")
+    if report.get("idle_hint"):
+        print("  The model servers stay loaded while NeuroSciFi is idle. To unload them when they are not used:")
+        print("                   nsf setup --idle")
     print("\nTo run the services separately (for example as system services), use these commands:")
     for item in nxt["commands"]:
         print(f"  {item['what']}:\n    {item['command']}")
 
 
+HOST_WIDE = {"no_docker": "Install Docker, then run: nsf setup",
+             "docker_denied": "Run: sudo usermod -aG docker $USER   (then log out and in again, and run: nsf setup)",
+             "docker_down": "Run: sudo systemctl start docker   (then: nsf setup)"}
+
+
+def _host_wide(report, attention) -> dict | None:
+    """When one reason of this computer (no Docker, Docker closed to this account, or not running) stops every
+    included stack service, one fix for all of them: {"steps", "labels", "detail", "fix"}; None otherwise (a reason
+    of one service, such as no GPU, memory or disk, keeps its own `nsf setup --without NAME`)."""
+    from . import stack
+    included = list(report.get("stack") or ())
+    steps = {step["step"]: step for step in attention if step["step"] in included}
+    reasons = {step.get("reason") for step in steps.values()}
+    if len(included) < 2 or set(steps) != set(included) or len(reasons) != 1 or not reasons <= set(HOST_WIDE):
+        return None
+    reason = reasons.pop()
+    first = steps[included[0]]["detail"]
+    detail = first.split(": ", 1)[1] if ": " in first else first
+    return {"steps": set(steps), "labels": _and_words([stack.STACK[name].label for name in included]),
+            "detail": detail, "fix": HOST_WIDE[reason]}
+
+
+def _and_words(words) -> str:
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
 def _main(a):
-    report = {"ok": True, "dry_run": bool(a.dry_run), "steps": []}
+    from . import stack
     try:
-        _run(a, report)
+        ctx = _context(a)
     except SetupError as exc:
-        report.update(ok=False, error=str(exc))
+        print(f"nsf setup: {exc}", file=sys.stderr)
+        return 2
+    report = {"ok": True, "dry_run": bool(a.dry_run), "steps": [], "profile": "core" if a.core else "full",
+              "stack": ctx["included"], "without": ctx["without"]}
+    if ctx["record_problem"]:
+        report["record_problem"] = ctx["record_problem"]
+        print(f"nsf setup: {ctx['record_problem']}; what it chose is not kept", file=sys.stderr)
+    interactive = not (a.yes or a.json or a.dry_run) and _tty()
+    tty = sys.stdout.isatty() if not a.json else sys.stderr.isatty()
+    ctx["progress"] = _Progress(sys.stderr if a.json else sys.stdout, tty)
+    try:
+        ctx["db_path"] = _db_path(a, interactive)
+        if interactive:
+            if not _ask_plan(a, ctx):
+                print("Setup stopped. Nothing was changed.")
+                return 0
+            ctx["consent"] = True
+            ctx["brave"] = _ask_brave(a)
+            print(flush=True)
+        _run(a, report, ctx)
+    except SetupError as exc:
+        report.update(ok=False, error=str(exc), complete=False)
         if a.json:
             print(json.dumps(report, indent=2, sort_keys=True))
         print(f"nsf setup: {exc}", file=sys.stderr)
         return 2
+    except stack.WeightsError as exc:      # never expected outside a service's step; said plainly all the same
+        report.update(ok=False, error=str(exc), complete=False)
+        print(f"nsf setup: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:              # at a question or during a download: one line, what is done is kept
+        print("\nnsf setup: stopped (Ctrl-C). What was done is kept, and a download continues where it stopped "
+              "when you run nsf setup again.", file=sys.stderr, flush=True)
+        return 130
+    report["complete"] = not any(step["status"] == "needs attention" for step in report["steps"])
     if a.json:
-        print(json.dumps(report, indent=2, sort_keys=True))
+        print(json.dumps(report, indent=2, sort_keys=True, default=str))
     else:
         _print_human(report)
-    return 0
+    return 0 if report["complete"] else 3

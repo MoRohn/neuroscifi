@@ -91,8 +91,10 @@ def _port(env, default):
 
 
 _MEMORY_NAMES = ("NSF_MEMORY_DIR", "NSF_MEMORY_BIND", "NSF_MEMORY_EMBED_PORT", "NSF_MEMORY_RERANK_PORT",
-                 "NSF_MEMORY_SERVER", "NSF_MEMORY_CONTAINER")
-_MEMORY_LINE = re.compile(r"^(?:export\s+)?(NSF_MEMORY_(?:DIR|BIND|EMBED_PORT|RERANK_PORT|SERVER|CONTAINER))=(.*)$")
+                 "NSF_MEMORY_SERVER", "NSF_MEMORY_CONTAINER", "NSF_MEMORY_EGRESS", "NSF_MEMORY_PORTS_CONTAINER")
+_MEMORY_LINE = re.compile(r"^(?:export\s+)?(NSF_MEMORY_(?:DIR|BIND|EMBED_PORT|RERANK_PORT|SERVER|CONTAINER|EGRESS|"
+                          r"PORTS_CONTAINER))=(.*)$")
+_MEMORY_MENTION = re.compile(r"(?<![$\w{])(NSF_MEMORY_(?:SERVER|CONTAINER|EGRESS|PORTS_CONTAINER))(?!\w)")
 _MEMORY_CONTAINER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$")
 _MEMORY_PLAIN = re.compile(r"^[0-9A-Za-z_.:/\[\]@%+,=~-]*$")       # what a value may hold once it is expanded
 _LOOPBACK = ("127.0.0.1", "::1", "[::1]", "localhost")
@@ -131,7 +133,8 @@ def _memory_value(raw, found, environ):
 
 
 def memory_settings(environ=None, repo=None) -> dict:
-    """{"dir", "key_file", "bind", "embed_port", "rerank_port", "server", "container", "ignored", "error"}: where
+    """{"dir", "key_file", "bind", "embed_port", "rerank_port", "server", "container", "egress", "ports_container",
+    "ignored", "unsure", "error"}: where
     deploy/memory/run.sh puts the two memory models and their key, and which server holds them ("single": one
     process and one container, `container`, for both; "vllm": a vLLM server and a container each), read the way
     the script resolves them (review F8: `nsf setup` and the idle
@@ -145,11 +148,14 @@ def memory_settings(environ=None, repo=None) -> dict:
     $HOME, ${NAME:-default}); a line whose value needs anything else is skipped and listed in "ignored"
     ("file:line"). "error" is set, and the bind address reset to 127.0.0.1, when the files name an address that is
     not loopback: the script refuses to start there, and nothing here may contact such an address. Never raises:
-    an account without a home folder gets the defaults."""
+    an account without a home folder gets the defaults. "unsure" ({name: why}) names each setting that decides which
+    containers the memory models are (server, container, egress, the ports forwarder) and that cannot be told for
+    certain: a line in another form, or a value the script refuses. The policy itself still uses the defaults
+    then; neuroscifi.stack starts nothing while one is unsure."""
     environ = os.environ if environ is None else environ
     found = {name: environ.get(name) or "" for name in _MEMORY_NAMES}
     found["NSF_MEMORY_DIR"] = found["NSF_MEMORY_DIR"] or os.path.join(_home(environ), ".config", "neuroscifi", "memory")
-    ignored = []
+    ignored, unsure = [], {}
 
     def read(path):
         try:
@@ -159,12 +165,17 @@ def memory_settings(environ=None, repo=None) -> dict:
         for number, line in enumerate(lines, 1):
             match = _MEMORY_LINE.match(line.strip())
             if match is None:
+                mention = _MEMORY_MENTION.search(line) if not line.strip().startswith("#") else None
+                if mention:              # set or changed in another form (unset, two on one line): not known
+                    unsure[mention.group(1)] = f"line {number} of {path}"
                 continue
             value = _memory_value(match.group(2), found, environ)
             if value is None:
                 ignored.append(f"{path}:{number}")
+                unsure[match.group(1)] = f"line {number} of {path}"
             elif value or match.group(1) != "NSF_MEMORY_DIR":
                 found[match.group(1)] = value
+                unsure.pop(match.group(1), None)
 
     read(Path(repo or REPO) / "deploy" / "memory" / "memory.env")
     read(Path(found["NSF_MEMORY_DIR"]) / "memory.env")
@@ -178,9 +189,20 @@ def memory_settings(environ=None, repo=None) -> dict:
     server = found["NSF_MEMORY_SERVER"] if found["NSF_MEMORY_SERVER"] in ("single", "vllm") else "single"
     shared = found["NSF_MEMORY_CONTAINER"] if _MEMORY_CONTAINER.match(found["NSF_MEMORY_CONTAINER"]) \
         else "neuroscifi-memory"
+    egress = found["NSF_MEMORY_EGRESS"] or "none"
+    ports = found["NSF_MEMORY_PORTS_CONTAINER"] or "neuroscifi-memory-ports"
+    for name, value, fine in (("NSF_MEMORY_SERVER", found["NSF_MEMORY_SERVER"], server == found["NSF_MEMORY_SERVER"]),
+                              ("NSF_MEMORY_CONTAINER", found["NSF_MEMORY_CONTAINER"],
+                               shared == found["NSF_MEMORY_CONTAINER"]),
+                              ("NSF_MEMORY_EGRESS", egress, egress in ("none", "bridge")),
+                              ("NSF_MEMORY_PORTS_CONTAINER", ports, bool(_MEMORY_CONTAINER.match(ports)))):
+        if not fine and name not in unsure:
+            unsure[name] = f"it is {value[:64]!r}, which deploy/memory/run.sh refuses"
     return {"dir": folder, "key_file": folder / "api_key", "bind": bind,
             "embed_port": port("NSF_MEMORY_EMBED_PORT", 18441), "rerank_port": port("NSF_MEMORY_RERANK_PORT", 18442),
-            "server": server, "container": shared, "ignored": ignored, "error": error}
+            "server": server, "container": shared, "egress": egress,
+            "ports_container": ports if _MEMORY_CONTAINER.match(ports) else "neuroscifi-memory-ports",
+            "ignored": ignored, "unsure": unsure, "error": error}
 
 
 def _build_services() -> dict:
@@ -216,8 +238,8 @@ def _build_services() -> dict:
         # started as a unit when it is active, like the others: `nsf web searxng` writes the instance database,
         # which the account that runs the idle pass in an installed deployment may only read.
         "searxng": Service("searxng", "the search engine", "neuroscifi-searxng",
-                           ("{py}", "-m", "neuroscifi.cli", "web", "searxng", "start", "--db", "{db}"),
-                           ("{py}", "-m", "neuroscifi.cli", "web", "searxng", "stop", "--db", "{db}"),
+                           ("{py}", "-P", "-m", "neuroscifi.cli", "web", "searxng", "start", "--db", "{db}"),
+                           ("{py}", "-P", "-m", "neuroscifi.cli", "web", "searxng", "stop", "--db", "{db}"),
                            unit="neuroscifi-searxng.service", ready=("8080/tcp", "/healthz")),
         # The memory models (deploy/memory; webcortex/semantic.py). Measured on the reference host as two vLLM
         # servers, each: 18 to 31 s from start to ready with warm files, 4.4 GiB

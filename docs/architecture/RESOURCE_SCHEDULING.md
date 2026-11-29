@@ -91,7 +91,8 @@ continues without rendering. At `elevated`, nothing is refused: Presence shows `
 reasons appear in `nsf resources`.
 
 **(c) Idle unload: opt-in, per service.** Code: `src/neuroscifi/resources/idle.py`. Every idle timeout is off by
-default, so nothing is unloaded until the owner sets one:
+default, so nothing is unloaded until the owner sets one, here or with `nsf setup --idle` (the suggested timeouts
+below, for the services setup included; a timeout already set is kept):
 
 ```sh
 nsf resources idle --set vllm=30m --set asr=15m --set tts=15m   # suggested; searxng too; `=off` turns one off
@@ -380,7 +381,8 @@ again. Before 2026-11-23 the reload looked only at whether the unit was active, 
 `run.sh start`: a second, unsupervised container beside the unit
 (`test_an_active_systemd_unit_is_stopped_and_started_with_systemctl`, whose fake systemd now reports a stopped unit
 as inactive).
-Install the timer by hand (`deploy/systemd/neuroscifi-idle.{service,timer}`, header comments).
+`sudo bash deploy/install.sh --idle` installs the timer (`deploy/systemd/neuroscifi-idle.{service,timer}`, disabled).
+Without it, `nsf start` runs the same pass every minute while it runs and a timeout is set.
 
 **Events.** Every load, unload and timeout change is one line in `<db>.resources/idle-events.jsonl`: time, service,
 action, reason, who (`idle policy`, `on demand`, `owner`), success, seconds, shape (`docker` or `systemd`) and, for

@@ -74,3 +74,20 @@ def test_research_nodes_enrol_by_fingerprint_reject_and_revoke(tmp_path):
         assert c.ok("GET", "/api/web/nodes")["spark"]["fingerprint"] == spark.fingerprint
     finally:
         stop_console(c)
+
+
+def test_an_off_from_the_console_is_recorded_even_when_the_switch_was_off(tmp_path):
+    """Security L1: the console recorded a switch only when it went on or had been on, so the owner's explicit off of
+    a switch already off left no `disabled_at`, and `nsf setup` then turned research on its own on."""
+    path = tmp_path / "individual.sqlite"
+    db = store.create(path, T0)
+    state.set_config(db, {"enabled": True}, T0)
+    db.close()
+    c = start_console(path, None, worker=False)
+    try:
+        assert c.ok("POST", "/api/web/config", {"autonomous": False})["config"]["autonomous"] is False
+        with closing(store.connect(path)) as db:
+            record = autonomy.policy(db)["record"]
+        assert record["disabled_at"] and record["disabled_by"] == "owner:console"
+    finally:
+        stop_console(c)

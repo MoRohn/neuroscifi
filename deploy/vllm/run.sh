@@ -10,6 +10,9 @@
 #   deploy/vllm/run.sh key          print the key file path (creating the key if missing); never prints the key
 #   deploy/vllm/run.sh print        print the docker command (key redacted) and change nothing
 #
+# The image is never pulled here (--pull=never): `docker pull NSF_VLLM_IMAGE` gets it, as `nsf setup` and
+# `nsf services fetch model` do; start and foreground stop with that command when the image is not on this computer.
+#
 # Settings: deploy/vllm/vllm.env, then ~/.config/neuroscifi/inference/vllm.env (owner overrides, not in git).
 # Security: binds 127.0.0.1 only; an API key generated on first use is stored 0600 in NSF_INFERENCE_DIR (outside
 # git) and passed through a 0600 env file; model weights are mounted read-only; the root filesystem is read-only;
@@ -49,7 +52,7 @@ docker_args() {
   local mount="/models/$NSF_VLLM_SERVED_NAME"
   [ -f "$NSF_VLLM_MODEL_DIR/config.json" ] || die "no model at $NSF_VLLM_MODEL_DIR (config.json missing)"
   mkdir -p "$NSF_VLLM_CACHE_DIR"
-  ARGS=(--name "$NSF_VLLM_CONTAINER"
+  ARGS=(--pull=never --name "$NSF_VLLM_CONTAINER"
     --device nvidia.com/gpu=all
     -p "$NSF_VLLM_BIND:$NSF_VLLM_PORT:8000"
     --user "$(id -u):$(id -g)"
@@ -82,6 +85,12 @@ docker_args() {
   return 0
 }
 
+# The image must be here already: docker run --pull=never would otherwise stop with a less plain message.
+need_image() {
+  docker image inspect "$NSF_VLLM_IMAGE" >/dev/null 2>&1 \
+    || die "the image is not on this computer; get it with: docker pull $NSF_VLLM_IMAGE   (or: nsf services fetch model)"
+}
+
 url() { echo "http://$NSF_VLLM_BIND:$NSF_VLLM_PORT"; }
 # Whether Docker reports the container running and publishing its port on the loopback address. While it does, no
 # other process can hold that port, so what answers there is the container.
@@ -99,12 +108,12 @@ GONE_GRACE="${NSF_WAIT_GONE_GRACE:-60}"
 cmd="${1:-status}"
 case "$cmd" in
   start)
-    ensure_key; docker_args
+    ensure_key; docker_args; need_image
     docker rm -f "$NSF_VLLM_CONTAINER" >/dev/null 2>&1 || true
     docker run -d --restart unless-stopped "${ARGS[@]}"
     echo "started $NSF_VLLM_CONTAINER on $(url) (key file $KEY_FILE); wait with: $0 wait" ;;
   foreground)
-    ensure_key; docker_args
+    ensure_key; docker_args; need_image
     docker rm -f "$NSF_VLLM_CONTAINER" >/dev/null 2>&1 || true
     exec docker run --rm --init "${ARGS[@]}" ;;
   stop)

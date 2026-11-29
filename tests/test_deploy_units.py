@@ -102,11 +102,17 @@ def test_install_sh_follows_the_owners_override_of_the_memory_server(tmp_path):
     assert installed(me)[0] == list(INSTALLED_BY_MEMORY_FLAG["single"])
 
 
-def test_install_sh_installs_the_memory_units_only_when_asked_and_renders_their_placeholders(tmp_path):
+def test_install_sh_installs_the_memory_units_by_default_or_when_asked_never_with_core_and_renders_them(tmp_path):
     import subprocess
     script = str(ROOT / "deploy" / "install.sh")
-    plain = subprocess.run(["bash", script, "--dry-run", "--unit-dir", str(tmp_path)], capture_output=True, text=True)
-    assert plain.returncode == 0 and "neuroscifi-memory-" not in plain.stdout
+    core = subprocess.run(["bash", script, "--dry-run", "--unit-dir", str(tmp_path), "--core"], capture_output=True,
+                          text=True)
+    assert core.returncode == 0 and "neuroscifi-memory" not in core.stdout
+    full = subprocess.run(["bash", script, "--dry-run", "--unit-dir", str(tmp_path), "--llm-user", "nsfmodels"],
+                          capture_output=True, text=True)
+    assert full.returncode == 0, full.stderr
+    assert any(row.startswith("+ sed") and "'s#^User=.*#User=nsfmodels#'" in row and "/neuroscifi-memory" in row
+               for row in full.stdout.splitlines())
     shipped = re.search(r"^NSF_MEMORY_SERVER=(\w+)", (ROOT / "deploy" / "memory" / "memory.env").read_text(), re.M)[1]
     for server, extra in ((shipped, []), ("single", ["--memory-server", "single"]), ("vllm", ["--memory-server", "vllm"])):
         asked = subprocess.run(["bash", script, "--dry-run", "--unit-dir", str(tmp_path), "--memory", "--memory-user",
@@ -278,9 +284,11 @@ def test_install_sh_installs_the_idle_and_wake_units_only_when_asked_with_their_
     let the service user ask and the docker user serve."""
     import subprocess
     script = str(ROOT / "deploy" / "install.sh")
-    plain = subprocess.run(["bash", script, "--dry-run", "--unit-dir", str(tmp_path)], capture_output=True, text=True)
-    assert plain.returncode == 0
-    assert "neuroscifi-idle" not in plain.stdout and "neuroscifi-wake" not in plain.stdout     # also: no wake folder
+    for plain in (["--core"], ["--llm-user", "nsfmodels"]):          # neither the core nor the full stack has them
+        done = subprocess.run(["bash", script, "--dry-run", "--unit-dir", str(tmp_path), *plain], capture_output=True,
+                              text=True)
+        assert done.returncode == 0, done.stderr
+        assert "neuroscifi-idle" not in done.stdout and "neuroscifi-wake" not in done.stdout     # also: no wake folder
     asked = subprocess.run(["bash", script, "--dry-run", "--unit-dir", str(tmp_path), "--idle", "--idle-user",
                             "nsfmodels"], capture_output=True, text=True)
     assert asked.returncode == 0, asked.stderr
@@ -314,6 +322,211 @@ def test_install_sh_installs_the_idle_and_wake_units_only_when_asked_with_their_
         assert "@NSF_" not in "".join(line for line in text.splitlines() if not line.startswith("#")), name
     for name in ("neuroscifi-console.service", "neuroscifi-webcortex.service", "neuroscifi-pocket.service"):
         assert re.search(r"^ReadWritePaths=%S/neuroscifi$", (units / name).read_text(), re.M), name
+
+
+# ---- the standard install: the full stack by default, the core on request -------------------------------------------
+
+CORE_UNITS = ("neuroscifi-pocket.service", "neuroscifi-console.service", "neuroscifi-checkpoint.service",
+              "neuroscifi-checkpoint.timer", "neuroscifi-webcortex.service", "neuroscifi-webcortex-tick.service",
+              "neuroscifi-webcortex-tick.timer", "neuroscifi-websearch.service")
+VOICE_UNITS = ("neuroscifi-voice-asr.service", "neuroscifi-voice-tts.service")
+# The units the full stack adds to the core, the memory models' with the shipped NSF_MEMORY_SERVER (single).
+STACK_UNITS = ("neuroscifi-searxng.service", "neuroscifi-vllm.service", "neuroscifi-memory.service", *VOICE_UNITS)
+FULL_NEEDS_AN_ACCOUNT = ("install.sh: the full install runs the local model, the memory models and voice as an "
+                         "account that may use Docker: name it with --llm-user USER, or pass --core to install "
+                         "without them.\n")
+
+
+def _install_dry(tmp_path, *args, env=None):
+    """`deploy/install.sh --dry-run` into a unit folder of its own, with no $SUDO_USER unless `env` names one."""
+    import os
+    import subprocess
+    units = tmp_path / "units"
+    units.mkdir(exist_ok=True)
+    env = {"PATH": os.environ["PATH"], **(env or {})}
+    done = subprocess.run(["bash", str(ROOT / "deploy" / "install.sh"), "--dry-run", "--unit-dir", str(units), *args],
+                          capture_output=True, text=True, env=env, timeout=60)
+    assert not list(units.iterdir())                                # a dry run writes nothing
+    return done
+
+
+def _installed(out):
+    """{unit: its sed line} for every unit the dry run would install."""
+    rows = {}
+    for row in out.splitlines():
+        found = re.search(r"/deploy/systemd/(\S+) > \S+/(\S+) \(mode 0644\)$", row)
+        if row.startswith("+ sed") and found:
+            rows[found[2]] = row
+    return rows
+
+
+def _acts(out):
+    """The commands a real run would execute (`+ ...` lines), never the closing message's advice."""
+    return [row for row in out.splitlines() if row.startswith("+ ")]
+
+
+def test_with_no_service_flag_the_installer_installs_the_full_stack_disabled(tmp_path):
+    done = _install_dry(tmp_path, "--llm-user", "nsfmodels")
+    assert done.returncode == 0, done.stderr
+    out, units = done.stdout, _installed(done.stdout)
+    assert sorted(units) == sorted(CORE_UNITS + STACK_UNITS)
+    for name in ("neuroscifi-vllm.service", "neuroscifi-memory.service", *VOICE_UNITS):
+        assert "'s#^User=.*#User=nsfmodels#'" in units[name] and \
+            f"'s#^Environment=NSF_REPO=.*#Environment=NSF_REPO={ROOT}#'" in units[name], name
+    acts = _acts(out)
+    assert any("-m pip install" in row and row.endswith("[web\\]") for row in acts)        # the Web Cortex extras
+    assert any(row.startswith("+ npm ci --ignore-scripts --omit=dev") for row in acts)     # the open-webSearch daemon
+    assert "+ install -m 0644 " + f"{ROOT}/deploy/searxng/settings.yml /opt/neuroscifi/searxng/settings.yml" in acts
+    # installed disabled, never started: no systemctl verb but daemon-reload is among the actions
+    assert not [row for row in acts if "systemctl" in row and "daemon-reload" not in row]
+    assert "Nothing is enabled or running." in out
+    # the closing message: the commands that enable the full stack, in order, and what --core leaves out
+    steps = ["sudo systemctl edit neuroscifi-searxng.service",
+             "sudo systemctl enable --now neuroscifi-searxng.service neuroscifi-websearch.service",
+             "sudo systemctl enable --now neuroscifi-vllm.service",
+             "sudo systemctl enable --now neuroscifi-memory.service",
+             "sudo systemctl enable --now neuroscifi-voice-asr.service neuroscifi-voice-tts.service"]
+    at = [out.index(step) for step in steps]
+    fetch = (f"sudo -u nsfmodels -H env NSF_REPO={ROOT} /opt/neuroscifi/venv/bin/nsf services fetch")
+    assert at == sorted(at) and out.index(fetch) < at[0]       # the weights and images first, as the model account
+    assert out.rstrip("\n").splitlines()[-1] == (
+        "`--core` leaves out the Web Cortex extras, the open-webSearch daemon, the search engine (SearXNG), the local "
+        "model, the memory models and voice.")
+    # never the idle policy's units, request folder or polkit rule: --idle stays a flag of its own
+    assert "neuroscifi-idle" not in out and "polkit" not in out and "gpasswd" not in out
+
+
+def test_the_full_install_names_its_account_or_stops_before_it_changes_anything(tmp_path):
+    """The installer does not guess the account that runs the model services: not even $SUDO_USER, whoever ran
+    sudo. One plain sentence names the flag to pass, or --core."""
+    for args in ((), ("--memory-user", "nsfmodels"), ("--voice-user", "nsfmodels"), ("--prefix", "/srv/nsf")):
+        done = _install_dry(tmp_path, *args, env={"SUDO_USER": "alice"})
+        assert done.returncode == 1 and done.stderr == FULL_NEEDS_AN_ACCOUNT, (args, done.stderr)
+        assert done.stdout == ""                                   # stopped before the plan, not half-way
+    done = _install_dry(tmp_path, "--llm-user", "root")
+    assert done.returncode == 1 and "--llm-user must not be root" in done.stderr
+
+
+def test_core_installs_what_a_plain_run_installed_before_the_full_stack_became_the_default(tmp_path):
+    done = _install_dry(tmp_path, "--core", env={"SUDO_USER": "alice"})
+    assert done.returncode == 0, done.stderr
+    out = done.stdout
+    assert sorted(_installed(out)) == sorted(CORE_UNITS)           # the websearch unit file, as before; no daemon
+    acts = _acts(out)
+    assert [row for row in acts if "-m pip install" in row] == [
+        f"+ /opt/neuroscifi/venv/bin/python -m pip install --disable-pip-version-check {ROOT}"]
+    assert not any("npm" in row or "searxng" in row for row in acts)
+    assert "Nothing is enabled or running." in out and "enable --now" not in out
+    assert out.rstrip("\n").splitlines()[-1] == (
+        "This is the core install: it leaves out the Web Cortex extras, the open-webSearch daemon, the search engine "
+        "(SearXNG), the local model, the memory models and voice (run it again with --llm-user USER instead of --core "
+        "to add them).")
+    for flag in ("--web", "--websearch", "--searxng", "--llm", "--memory", "--voice", "--idle"):
+        refused = _install_dry(tmp_path, "--core", flag)
+        assert refused.returncode == 1 and refused.stderr.startswith("install.sh: --core installs the core alone"), flag
+
+
+@pytest.mark.parametrize("args,stack", [
+    (("--searxng",), ("neuroscifi-searxng.service",)),
+    (("--llm", "--llm-user", "nsfmodels"), ("neuroscifi-vllm.service",)),
+    (("--memory", "--memory-user", "nsfmodels"), ("neuroscifi-memory.service",)),
+    (("--voice", "--voice-user", "nsfmodels"), VOICE_UNITS),
+    (("--web", "--websearch"), ()),
+    (("--searxng", "--voice", "--llm-user", "nsfmodels"), ("neuroscifi-searxng.service", *VOICE_UNITS)),
+])
+def test_service_flags_install_the_core_and_those_services_only(tmp_path, args, stack):
+    done = _install_dry(tmp_path, *args)
+    assert done.returncode == 0, done.stderr
+    assert sorted(_installed(done.stdout)) == sorted(CORE_UNITS + stack)
+    acts = _acts(done.stdout)
+    assert any(row.endswith("[web\\]") for row in acts if "-m pip install" in row) == ("--web" in args)
+    assert any(row.startswith("+ npm ci") for row in acts) == ("--websearch" in args)
+    assert "The full stack is installed" not in done.stdout and "This is the core install" not in done.stdout
+
+
+def test_voice_installs_both_units_as_its_account_with_the_placeholders_rendered(tmp_path):
+    """The headers' by-hand steps, done by the installer: User= and NSF_REPO= set, disabled, never started."""
+    done = _install_dry(tmp_path, "--voice", "--voice-user", "nsfvoice")
+    assert done.returncode == 0, done.stderr
+    units = _installed(done.stdout)
+    for name in VOICE_UNITS:
+        assert "'s#^User=.*#User=nsfvoice#'" in units[name] and \
+            f"'s#^Environment=NSF_REPO=.*#Environment=NSF_REPO={ROOT}#'" in units[name]
+        # what those expressions make of the template: the directives set, no placeholder left outside comments
+        rendered = subprocess_sed(units[name], ROOT / "deploy" / "systemd" / name)
+        assert "User=nsfvoice\n" in rendered and f"Environment=NSF_REPO={ROOT}\n" in rendered
+        assert "@NSF_" not in "".join(line for line in rendered.splitlines() if not line.startswith("#")), name
+        service = name.removeprefix("neuroscifi-voice-").removesuffix(".service")
+        assert f"ExecStart=/usr/bin/env bash ${{NSF_REPO}}/deploy/voice/run.sh foreground {service}\n" in rendered
+    assert not [row for row in _acts(done.stdout) if "systemctl" in row and "daemon-reload" not in row]
+    assert ("neuroscifi-voice-asr.service neuroscifi-voice-tts.service are installed disabled: enable them after the "
+            "weights are in place and the images are built (deploy/voice/run.sh build, as nsfvoice).") in done.stdout
+    script = (ROOT / "deploy" / "voice" / "run.sh").read_text()
+    assert re.search(r"^  foreground\)$", script, re.M) and 'exec docker run --rm --init --pull=never "${ARGS[@]}"' in script
+
+
+def subprocess_sed(row, template):
+    """Apply the -e expressions of a dry run's `+ sed` line to `template`, as a real run would."""
+    import shlex
+    import subprocess
+    words = shlex.split(row[2:].split(f" {template} > ", 1)[0])
+    assert words[0] == "sed"
+    return subprocess.run([*words, str(template)], capture_output=True, text=True, check=True).stdout
+
+
+@pytest.mark.parametrize("args,env,user", [
+    (("--voice", "--llm-user", "nsfllm", "--memory-user", "nsfmem"), {"SUDO_USER": "alice"}, "nsfllm"),
+    (("--voice", "--memory-user", "nsfmem"), {"SUDO_USER": "alice"}, "nsfmem"),
+    (("--voice",), {"SUDO_USER": "alice"}, "alice"),
+    (("--llm-user", "nsfllm", "--voice-user", "nsfvoice"), {}, "nsfvoice"),
+    (("--llm-user", "nsfllm"), {"SUDO_USER": "alice"}, "nsfllm"),
+])
+def test_the_voice_account_is_named_or_follows_the_model_accounts(tmp_path, args, env, user):
+    done = _install_dry(tmp_path, *args, env=env)
+    assert done.returncode == 0, done.stderr
+    for name in VOICE_UNITS:
+        assert f"'s#^User=.*#User={user}#'" in _installed(done.stdout)[name]
+
+
+@pytest.mark.parametrize("user", ["root", "two words", ""])
+def test_voice_refuses_an_account_it_cannot_use(tmp_path, user):
+    done = _install_dry(tmp_path, "--voice", "--voice-user", user)
+    assert done.returncode == 1 and "--voice" in done.stderr and done.stdout == ""
+
+
+def test_voice_with_the_idle_policy_lets_the_idle_account_start_and_stop_its_units(tmp_path):
+    done = _install_dry(tmp_path, "--voice", "--voice-user", "nsfmodels", "--idle")
+    assert done.returncode == 0, done.stderr
+    assert "'s#@NSF_USER@#nsfmodels#g'" in _installed(done.stdout)["neuroscifi-idle.service"]   # the voice account
+    rule = done.stdout.split("49-neuroscifi-idle.rules (mode 0644):\n", 1)[1]
+    assert '"neuroscifi-voice-asr.service", "neuroscifi-voice-tts.service"' in rule and 'subject.user == "nsfmodels"' in rule
+
+
+@pytest.mark.parametrize("name", ["neuroscifi-searxng.service", "neuroscifi-websearch.service", "neuroscifi-vllm.service",
+                                  "neuroscifi-memory.service", "neuroscifi-memory-embed.service",
+                                  "neuroscifi-memory-rerank.service", *VOICE_UNITS])
+def test_the_stack_units_say_they_are_part_of_the_standard_install(name):
+    head = "".join(line + " " for line in (ROOT / "deploy" / "systemd" / name).read_text().splitlines()
+                   if line.startswith("#")).replace("# ", "")
+    assert "Part of the standard install" in head and "left out by `deploy/install.sh --core`" in head
+    assert "Optional" not in head and "Not installed by" not in head
+
+
+def test_the_memory_settings_say_they_are_part_of_the_standard_install():
+    text = (ROOT / "deploy" / "memory" / "memory.env").read_text()
+    assert "Both are part of the standard install; left out by\n# `deploy/install.sh --core`" in text
+    assert "optional" not in text.lower()
+
+
+def test_install_sh_help_shows_the_full_core_and_subset_forms():
+    import subprocess
+    done = subprocess.run(["bash", str(ROOT / "deploy" / "install.sh"), "--help"], capture_output=True, text=True)
+    assert done.returncode == 0
+    for form in ("sudo bash deploy/install.sh --llm-user USER [options]      the full stack, the standard install",
+                 "sudo bash deploy/install.sh --core [options]               the core alone",
+                 "[--voice [--voice-user USER]]", "--voice-user U  the account the voice units run as"):
+        assert form in done.stdout, form
+    assert "set -euo" not in done.stdout and not done.stdout.startswith("#!")
 
 
 def test_memory_status_prints_one_line_per_service_running_or_not(tmp_path):

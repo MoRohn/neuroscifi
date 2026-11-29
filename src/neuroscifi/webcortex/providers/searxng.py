@@ -594,8 +594,11 @@ class Container:
                                   "to deploy/searxng/settings.yml)")
         _write(self._path("settings.yml"), Path(self.template).read_text(), 0o644)
         _write(self._path("useragents.json"), honest_useragents(), 0o644)
-        pristine = self._docker("run", "--rm", "--network", "none", "--entrypoint", "cat", IMAGE, CLIENT_PATH)
+        # --pull=never: `docker pull` (nsf setup, nsf services fetch) is the only way the image is fetched
+        pristine = self._docker("run", "--pull=never", "--rm", "--network", "none", "--entrypoint", "cat", IMAGE,
+                                CLIENT_PATH)
         if getattr(pristine, "returncode", 1) != 0:
+            self._image_present()
             raise ValidationError(f"cannot read {CLIENT_PATH} from {IMAGE}: {getattr(pristine, 'stderr', '')}"[:400])
         _write(self._path("client.py"), honest_client(pristine.stdout), 0o644)
         marker = {"image": IMAGE, "version": IMAGE_VERSION, "user_agent": HONEST_UA,
@@ -635,9 +638,16 @@ class Container:
                     HONEST_SUFFIX in str({k.lower(): v for k, v in h.items()}.get("user-agent", ""))
                     for h in data["requests"].values())}
 
+    def _image_present(self) -> None:
+        """Raise the plain error of a missing image (the containers run with --pull=never)."""
+        done = self._docker("image", "inspect", "--format", "{{.Id}}", IMAGE, timeout=30)
+        if getattr(done, "returncode", 1) != 0:
+            raise ProviderError("searxng", f"the search engine's image is not on this computer; get it with: docker "
+                                f"pull {IMAGE}   (or run: nsf services fetch search)", code="image_missing")
+
     def run_args(self) -> list[str]:
         cfg = Path(self.config_dir)
-        return ["run", "--detach", "--name", CONTAINER_NAME, "--label", "neuroscifi.component=searxng",
+        return ["run", "--pull=never", "--detach", "--name", CONTAINER_NAME, "--label", "neuroscifi.component=searxng",
                 "--restart", "unless-stopped",
                 "--publish", f"{self.host}:{int(self.port)}:8080",
                 "--user", CONTAINER_USER, "--read-only", "--cap-drop", "ALL",
@@ -695,6 +705,7 @@ class Container:
             raise ValidationError("the honest-User-Agent patch for SearXNG could not be verified; not starting")
         done = self._docker(*self.run_args(), timeout=120)
         if getattr(done, "returncode", 1) != 0:
+            self._image_present()
             raise ProviderError("searxng", f"docker run failed: {getattr(done, 'stderr', '')}"[:500],
                                 code="container_failed")
         deadline = time.monotonic() + timeout

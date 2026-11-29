@@ -37,6 +37,7 @@ where = ["src"]
 "neuroscifi.artifacts" = ["web/*"]
 "neuroscifi.webcortex" = ["bench/*.json", "data/*.txt", "data/*.json"]
 "neuroscifi.vendor_tufazip" = ["LICENSE", "NOTICE"]
+"neuroscifi.stack" = ["catalog.json"]
 
 [tool.ruff]
 src = ["src", "tests"]
@@ -49,3 +50,6 @@ select = ["E9", "F"]
 testpaths = ["tests"]
 norecursedirs = ["e2e", "js"]
 markers = ["live: contacts the real internet; runs only with NSF_LIVE=1"]
+# A thread that dies of an exception fails the test it ran in (a guard of tests/conftest.py reached from a thread,
+# such as nsf start's watcher, would otherwise only warn).
+filterwarnings = ["error::pytest.PytestUnhandledThreadExceptionWarning"]

@@ -517,7 +517,7 @@ def test_prepare_writes_a_private_secret_and_a_verified_patch(tmp_path, monkeypa
     monkeypatch.setattr(sx, "CLIENT_SHA256", hashlib.sha256(original.encode()).hexdigest())
 
     def runner(argv, **kw):
-        assert argv[:3] == ["docker", "run", "--rm"] and sx.IMAGE in argv
+        assert argv[:4] == ["docker", "run", "--pull=never", "--rm"] and sx.IMAGE in argv     # docker pull fetches it
         return subprocess.CompletedProcess(argv, 0, original, "")
     c = sx.Container(config_dir=tmp_path / "cfg", runner=runner)
     out = c.prepare()

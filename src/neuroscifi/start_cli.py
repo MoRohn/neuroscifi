@@ -1,14 +1,19 @@
 """Everyday use after `nsf setup` (ADR-043).
 
 nsf start       run everything `nsf setup` configured (research worker, owner console, Pocket bridge with its phone
-                setup page) in one terminal, open the console in the browser, and stop all of it with Ctrl-C
+                setup page) in one terminal, open the console in the browser, and stop all of it with Ctrl-C. The stack
+                services setup included (the search engine, the local model, memory by meaning, voice) are started
+                when they are not running, beside the three, and keep running after Ctrl-C (`nsf services stop`
+                stops them). While it runs it also does what two systemd timers do for an installed deployment: the
+                research timer pass (`nsf web tick --queue`, every 15 minutes) and, while an idle timeout is set, the
+                idle-unloading pass (`nsf resources tick`, every minute)
 nsf add-phone   print the two QR codes of the console's "Add a phone" in the terminal and wait until the phone pairs
 
-Both read the setup record `nsf setup` writes (~/.config/neuroscifi/setup.json); `--record PATH` names another.
+Both read the setup record `nsf setup` writes (~/.config/neuroscifi/setup.json); `--record PATH` names another. A
+record of version 1 (written before the stack services were part of setup) is read as a core install.
 """
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 import re
@@ -21,6 +26,15 @@ import webbrowser
 
 SERVICES = ("research", "console", "pocket")
 STOP_GRACE = 8.0
+WEB_TICK = 15 * 60.0      # neuroscifi-webcortex-tick.timer: OnCalendar=*:0/15
+IDLE_TICK = 60.0          # neuroscifi-idle.timer: OnUnitActiveSec=1min
+FIRST_TICK = 120.0        # neuroscifi-idle.timer: OnBootSec=2min; the first research pass waits as long (worker up)
+TICK_GRACE = 5.0
+WATCH_POLL = 5.0          # seconds between two looks at a stack service that is starting
+WATCH_LIMIT = 1800.0      # the longest a stack service is watched (the local model's own wait is 20 minutes)
+WATCH_GRACE = 60.0        # a unit's container may not exist yet this long after `systemctl start` (stack.START_GRACE)
+OLD_RECORD = ("this setup is from an earlier version, without the search engine, the local model, memory by meaning "
+              "and voice: run `nsf setup` to add them")
 # The bridge's start-up code line: in this terminal the QR codes of Add a phone replace it.
 _CODE_LINE = re.compile(r"^One-use pairing code \(5 minutes\): \S+$")
 
@@ -32,22 +46,254 @@ class StartError(Exception):
 def load_record(path=None) -> dict:
     """The setup record. `nsf start` runs the commands in it, so it must be a file of this user that others cannot
     write."""
-    import stat
-    from .setup_cli import setup_record_path
+    from .setup_cli import RecordRefused, read_setup_record, setup_record_path
     path = Path(path) if path else setup_record_path()
     try:
-        info = os.stat(path)
-        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o022:
-            raise StartError(f"{path} must belong to this user and be writable only by it (chmod 600)")
-        record = json.loads(path.read_text())
+        record = read_setup_record(path)
+    except RecordRefused as error:
+        raise StartError(str(error)) from None
     except FileNotFoundError:
-        raise StartError("NeuroSciFi is not set up yet: run `nsf setup --db PATH` once (about a minute), then "
-                         "`nsf start`") from None
+        raise StartError("NeuroSciFi is not set up yet: run `nsf setup` once, then `nsf start`") from None
     except (OSError, ValueError) as error:
         raise StartError(f"cannot read the setup record {path}: {error}") from None
-    if not isinstance(record, dict) or record.get("version") != 1 or not isinstance(record.get("services"), list):
+    if not isinstance(record, dict) or record.get("version") not in (1, 2) or \
+            not isinstance(record.get("services"), list):
         raise StartError(f"{path} is not a setup record of this version; run `nsf setup` again")
     return record
+
+
+def stack_of(record) -> list[str]:
+    """The stack services a record includes: its "stack" (version 2); none for version 1 (a core install)."""
+    from .stack import NAMES
+    stack = record.get("stack") if record.get("version") == 2 else None
+    return [name for name in NAMES if isinstance(stack, list) and name in stack]
+
+
+def _and(words) -> str:
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+# ---- the stack services and the timer passes under nsf start ----------------------------------------------------
+def _watch(names, db, say, stop, *, host=None, poll=None, limit=None, monotonic=time.monotonic, seen=None):
+    """Start each stack service of the record that is not running, never downloading and never one the idle policy
+    unloaded (stack.ensure without consent or wake), the model servers first, each one's preflight counting the
+    memory of those started before it; then say once per service when it is ready, or what is wrong and the command
+    that fixes it. `say(name, text)`; `stop` (an Event) ends the watch; `seen` ({name: state}) is kept up to date
+    with what was last seen of each (ready, starting, or what else). An error never ends the watch unsaid."""
+    from . import stack
+    from .setup_cli import stack_host
+    seen = {} if seen is None else seen
+    try:
+        host = host or stack_host()
+        if hasattr(host, "has_record"):
+            host.has_record = True     # nsf start runs from the setup record: a missing download's fix is setup's
+    except Exception as error:     # a computer that cannot be asked: one line, the three services run on
+        for name in names:
+            seen[name] = "unknown"
+            say(name, f"{stack.STACK[name].label} could not be checked ({type(error).__name__}: {error}). See: nsf "
+                "services")
+        return
+    poll = WATCH_POLL if poll is None else poll
+    limit = WATCH_LIMIT if limit is None else limit
+    pending, reserved, grace = [], 0, {}
+    for name in sorted(names, key=lambda n: not stack.STACK[n].gpu):
+        if stop.is_set():
+            return
+        label = stack.STACK[name].label
+        if name == "search" and db and not _web_on(db):     # `nsf web searxng start` refuses then: not tried
+            seen[name] = "skipped"
+            say(name, f"{label} is not started: web access is off, as you set it (turn it on: nsf web config "
+                "--enable)")
+            continue
+        if name == "search" and db and _address_emptied(db) and _stopped(name, host, db):
+            # its start command writes the individual's search address whenever that is empty: an address the owner
+            # emptied by hand would come back (nsf setup leaves it alone for the same reason)
+            seen[name] = "skipped"
+            say(name, f"{label} is not started: research does not use it, as you set it (use it: nsf web searxng "
+                "start)")
+            continue
+        try:
+            out = stack.ensure(name, host, db=db, consent=False, wait_ready=False, reserved=reserved)
+        except Exception as error:
+            out = {"status": "needs attention", "detail": f"{label} could not be started ({type(error).__name__}: "
+                   f"{error})", "fix": f"nsf services start {name}"}
+        seen[name] = out.get("state") or "unknown"
+        if out["status"] == "needs attention":
+            say(name, out["detail"] + (f". Run: {out['fix']}" if out.get("fix") else ""))
+        elif out.get("state") == "ready":
+            say(name, f"{label} is ready: {stack.STACK[name].gives}")
+        elif out.get("state") == "unloaded":
+            say(name, out["detail"])
+        else:
+            reserved += out.get("held_bytes") or 0
+            if out.get("by_unit"):     # its unit creates the container a moment after it was asked to start
+                grace[name] = monotonic() + WATCH_GRACE
+            pending.append(name)
+    began = monotonic()
+    while pending and not stop.wait(poll):
+        for name in list(pending):
+            label = stack.STACK[name].label
+            try:
+                now = stack.status(name, host, db=db)
+            except Exception as error:
+                pending.remove(name)
+                seen[name] = "unknown"
+                say(name, f"{label} could not be checked ({type(error).__name__}: {error}). See: nsf services")
+                continue
+            if now["state"] == "starting" or (now["state"] == "stopped" and monotonic() < grace.get(name, 0)):
+                continue
+            pending.remove(name)
+            seen[name] = now["state"]
+            if now["state"] == "ready":
+                say(name, f"{label} is ready: {stack.STACK[name].gives}")
+            else:
+                said = now["detail"] if now["detail"].startswith(label) else f"{label} is {now['plain']}: " \
+                    f"{now['detail']}"
+                say(name, said + (f". Run: {now['fix']}" if now.get("fix") else ""))
+        if pending and monotonic() - began > limit:
+            for name in pending:
+                say(name, f"{stack.STACK[name].label} is still starting after {int(limit // 60)} minutes. See: nsf "
+                    "services")
+            return
+
+
+def _web_on(db) -> bool:
+    """Whether the individual's web access is on, read through a read-only connection (the watcher changes
+    nothing); True when it cannot be told (the search engine's own start then says what is wrong)."""
+    import sqlite3
+    from .webcortex import state
+    try:
+        conn = sqlite3.connect(f"{Path(db).absolute().as_uri()}?mode=ro", uri=True)
+        try:
+            return bool(state.get_config(conn).enabled)
+        finally:
+            conn.close()
+    except Exception:              # an unreadable individual: not this check's to report
+        return True
+
+
+def _address_emptied(db) -> bool:
+    """Whether the owner emptied the individual's search address by hand (setup_cli._search_left), read through a
+    read-only connection; False when it cannot be told."""
+    import sqlite3
+    from .setup_cli import _search_left
+    try:
+        conn = sqlite3.connect(f"{Path(db).absolute().as_uri()}?mode=ro", uri=True)
+        try:
+            return _search_left(conn, True) == "emptied"
+        finally:
+            conn.close()
+    except Exception:              # an unreadable individual: not this check's to report
+        return False
+
+
+def _stopped(name, host, db) -> bool:
+    """Whether the service would have to be started (a running one is left as it is, and nothing is written)."""
+    from . import stack
+    try:
+        return stack.status(name, host, db=db)["state"] not in ("ready", "starting")
+    except Exception:
+        return True
+
+
+def _spawn_tick(argv):
+    """One timer pass as a process of its own (its own session: Ctrl-C reaches the supervisor, which stops it); its
+    error output is kept for the one line a failure gets."""
+    import tempfile
+    errors = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
+    try:
+        proc = subprocess.Popen([sys.executable, "-P", "-m", "neuroscifi.cli", *argv], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=errors, start_new_session=True)
+    except OSError:
+        errors.close()
+        raise
+    proc.errors = errors
+    return proc
+
+
+def _idle_on(db) -> bool:
+    """Whether an idle timeout is set (the idle-unloading pass does nothing otherwise)."""
+    from .resources import idle
+    try:
+        return any(seconds is not None for seconds in idle.Idle(db).timeouts().values())
+    except Exception:              # an unreadable policy file: the pass is not run, nothing else is affected
+        return False
+
+
+class _Ticks:
+    """The timer passes `nsf start` runs while it supervises, where systemd timers run them for an installed
+    deployment: `nsf web tick --queue` at the cadence of neuroscifi-webcortex-tick.timer (the owner's due monitors and,
+    with research on its own on, prediction refreshes and curiosity research, queued for the research worker it runs),
+    and `nsf resources tick` at the cadence of neuroscifi-idle.timer while an idle timeout is set. Each pass checks the
+    owner's quiet itself (background.py). One that fails is one line; the next comes at its time."""
+
+    def __init__(self, record, say, *, clock=time.monotonic, spawn=None, idle_on=_idle_on):
+        db = record.get("db")
+        names = {s.get("name") for s in record["services"] if isinstance(s, dict)}
+        self.say, self.clock, self.spawn = say, clock, spawn or _spawn_tick
+        self.jobs = []
+        if isinstance(db, str) and db:
+            if "research" in names:
+                self.jobs.append({"what": "research timer pass", "argv": ["web", "tick", "--queue", "--db", db],
+                                  "every": WEB_TICK, "when": None})
+            self.jobs.append({"what": "idle-unloading pass", "argv": ["resources", "tick", "--db", db],
+                              "every": IDLE_TICK, "when": lambda: idle_on(db)})
+        first = clock() + FIRST_TICK
+        for job in self.jobs:
+            job.update(next=first, proc=None)
+
+    def lines(self) -> list[str]:
+        return [f"{job['what']}: nsf {' '.join(job['argv'])}, every "
+                + ("15 minutes" if job["every"] == WEB_TICK else "minute while an idle timeout is set")
+                for job in self.jobs]
+
+    def _finished(self, job, proc):
+        job["proc"] = None
+        if proc.returncode == 0:
+            return
+        last = ""
+        errors = getattr(proc, "errors", None)
+        if errors is not None:
+            try:
+                errors.seek(0)
+                text = errors.read()[-4000:].strip()
+                last = text.splitlines()[-1][:200] if text else ""
+            except (OSError, ValueError):
+                pass
+            errors.close()
+        self.say("timer", f"the {job['what']} did not finish (exit {proc.returncode})" + (f": {last}" if last else "")
+                 + f". It runs again in {'15 minutes' if job['every'] == WEB_TICK else 'a minute'}; to see it now: "
+                 f"nsf {' '.join(job['argv'])}")
+
+    def poll(self):
+        now = self.clock()
+        for job in self.jobs:
+            proc = job["proc"]
+            if proc is not None:
+                if proc.poll() is None:
+                    continue
+                self._finished(job, proc)
+            if now < job["next"]:
+                continue
+            job["next"] = now + job["every"]
+            if job["when"] is not None and not job["when"]():
+                continue
+            try:
+                job["proc"] = self.spawn(job["argv"])
+            except OSError as error:
+                self.say("timer", f"the {job['what']} could not start ({error}); it is tried again at its next time")
+
+    def stop(self):
+        running = [job["proc"] for job in self.jobs if job["proc"] is not None and job["proc"].poll() is None]
+        for proc in running:
+            proc.terminate()
+        deadline = time.monotonic() + TICK_GRACE
+        for proc in running:
+            try:
+                proc.wait(max(0.1, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
 
 
 # ---- nsf start -------------------------------------------------------------------------------------------------
@@ -140,16 +386,31 @@ def _start(a):
     except StartError as error:
         print(f"nsf start: {error}", file=sys.stderr)
         return 2
+    if record.get("version") == 1:
+        print(f"nsf start: {OLD_RECORD}", file=sys.stderr)
     services = [s for s in record["services"] if s.get("name") in SERVICES and isinstance(s.get("argv"), list)]
+    names = stack_of(record)
+    lock = threading.Lock()
+
+    def say(name, text):
+        with lock:
+            print(f"[{name}] {text}", flush=True)
+    ticks = _Ticks(record, say)
     if a.dry_run:
         import shlex
+        from .stack import STACK
         for s in services:
             print(f"{s['name']}: nsf {shlex.join(s['argv'])}")
+        for name in names:
+            print(f"{name}: {STACK[name].label}, started when it is not running (nsf services start {name})")
+        for line in ticks.lines():
+            print(line)
         return 0
     url_file = Path(record["console_url_file"])
-    lock = threading.Lock()
     procs, opener = [], None
     started = time.time()
+    watching = threading.Event()
+    seen = {}               # what the watcher last saw of each stack service
     try:
         # a closed terminal, `kill` or a service manager's stop end the services as Ctrl-C does (no orphans)
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
@@ -167,6 +428,9 @@ def _start(a):
             procs.append((s, p))
         for s, p in procs:   # reader threads only after every fork (preexec_fn and threads do not mix)
             threading.Thread(target=_pump, args=(s["name"], p.stdout, lock), daemon=True).start()
+        if names:            # the stack services are started beside the three, never delaying them
+            threading.Thread(target=_watch, args=(names, record.get("db"), say, watching), kwargs={"seen": seen},
+                             daemon=True).start()
         url = _wait_for_url(url_file, procs, started) if any(s["name"] == "console" for s in services) else None
         with lock:
             print("\nNeuroSciFi is running.")
@@ -185,13 +449,23 @@ def _start(a):
                     print(f"nsf start: the {s['what']} stopped (exit {p.returncode}); stopping the others. Its "
                           f"messages are above, marked [{s['name']}].", file=sys.stderr)
                     return 1
+            ticks.poll()
             time.sleep(0.5)
     except KeyboardInterrupt:
         print("\nStopping NeuroSciFi…", flush=True)
         return 0
     finally:
+        watching.set()
         try:
-            _stop(procs)
+            _stop(procs)           # first: it switches the signals off, so a second Ctrl-C cannot cut what follows
+            ticks.stop()
+            up = [name for name in names if seen.get(name) in ("ready", "starting")]
+            if up:
+                from .stack import STACK
+                with lock:
+                    print(f"{_and([STACK[name].label for name in up]).capitalize()} "
+                          f"{'keeps' if len(up) == 1 else 'keep'} running (a cold start of the local model takes "
+                          "minutes). To stop them too: nsf services stop", flush=True)
         finally:
             if opener is not None:
                 for path in (opener, opener.parent):
@@ -229,7 +503,10 @@ def _add_phone(a):
     db = a.pocket_db
     if db is None:
         try:
-            db = load_record(a.record)["pocket_db"]
+            record = load_record(a.record)
+            db = record["pocket_db"]
+            if record.get("version") == 1:
+                print(f"nsf add-phone: {OLD_RECORD}", file=sys.stderr)
         except StartError as error:
             print(f"nsf add-phone: {error} (or name the bridge's database with --pocket-db)", file=sys.stderr)
             return 2
@@ -282,7 +559,8 @@ def register(sub):
                                      "and open the console; Ctrl-C stops everything")
     p.add_argument("--record", type=Path, help="the setup record (default ~/.config/neuroscifi/setup.json)")
     p.add_argument("--no-browser", action="store_true", help="do not open the console in a browser")
-    p.add_argument("--dry-run", action="store_true", help="print the services it would run, and exit")
+    p.add_argument("--dry-run", action="store_true", help="print the services it would run (the stack services and "
+                                                          "timer passes too), and exit")
     p.set_defaults(handler=_start)
     q = sub.add_parser("add-phone", help="show the two QR codes that set up and pair a phone (the console's Add a "
                                          "phone, in this terminal), and wait until it has paired")

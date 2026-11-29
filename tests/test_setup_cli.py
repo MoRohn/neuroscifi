@@ -1,5 +1,9 @@
 """`nsf setup`: every one-time step, idempotent, with a dry run, the Brave key rules of `nsf web provider set-key`,
-a skipped model, LAN detection, and the printed next commands parsed by the real `nsf` parser."""
+a skipped model, LAN detection, and the printed next commands parsed by the real `nsf` parser.
+
+These run the core install (`--core`: the stack services left as they are, the model and memory configured when
+they answer), which is what setup did for them before the full install; tests/test_stack_setup.py covers the full
+install with a fake docker."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
@@ -35,6 +39,7 @@ def closed_url():
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("NSF_SEARCH_KEY_DIR", str(tmp_path / "search"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     monkeypatch.setenv("NSF_INFERENCE_KEY_FILE", str(tmp_path / "no-inference-key"))
     monkeypatch.delenv("NSF_DB", raising=False)
     monkeypatch.setattr(tls, "DEFAULT_CA_DIR", tmp_path / "ca")
@@ -45,7 +50,7 @@ def home(tmp_path, monkeypatch):
 
 def setup(capsys, home, *extra, model=None, json_out=True):
     model_args = [] if "--no-model" in extra else ["--model-url", model or closed_url()]
-    argv = ["setup", "--db", str(home / "ind.sqlite"), *model_args, *extra]
+    argv = ["setup", "--core", "--db", str(home / "ind.sqlite"), *model_args, *extra]
     code = cli.main(argv + (["--json"] if json_out else []))
     out = capsys.readouterr()
     return code, (json.loads(out.out) if json_out else out.out), out.err
@@ -53,6 +58,10 @@ def setup(capsys, home, *extra, model=None, json_out=True):
 
 def statuses(report):
     return {s["step"]: s["status"] for s in report["steps"]}
+
+
+def step(report, name):
+    return next(s for s in report["steps"] if s["step"] == name)
 
 
 def tree(root):
@@ -64,7 +73,11 @@ def test_a_fresh_run_does_every_step_and_names_every_lan_address(capsys, home):
     code, report, _ = setup(capsys, home)
     assert code == 0 and report["ok"]
     assert statuses(report) == {"individual": "done", "web": "done", "model": "skipped", "pocket_tls": "done",
-                                "ca_export": "done", "brave": "skipped", "push": "skipped", "memory": "skipped"}
+                                "ca_export": "done", "search": "skipped", "voice": "skipped", "brave": "skipped",
+                                "push": "skipped", "memory": "skipped", "autonomy": "done"}
+    assert [s["step"] for s in report["steps"]] == ["individual", "web", "pocket_tls", "ca_export", "search", "model",
+                                                    "memory", "voice", "brave", "push", "autonomy"]
+    assert report["profile"] == "core" and report["complete"] is True and report["stack"] == []
     db = store.open_existing(home / "ind.sqlite")
     try:
         cfg = state.get_config(db)
@@ -104,10 +117,18 @@ def test_dry_run_changes_nothing_before_or_after_setup(capsys, home):
     assert statuses(report)["push"] == statuses(report)["brave"] == statuses(report)["brave_cap"] == "would do"
 
 
-def test_without_a_database_it_stops_with_a_clear_message(capsys, home):
-    assert cli.main(["setup", "--no-model"]) == 2
-    err = capsys.readouterr().err
-    assert "--db PATH, or export NSF_DB=PATH" in err and "encrypted volume" in err and "nsf doctor" in err
+def test_without_db_it_takes_the_records_then_nsf_db_then_the_usual_place(capsys, home, monkeypatch):
+    """--db is optional: the setup record's database, else $NSF_DB, else ${XDG_DATA_HOME}/neuroscifi/individual.sqlite
+    (it used to stop and ask for --db or $NSF_DB)."""
+    usual = home / "data" / "neuroscifi" / "individual.sqlite"
+    assert cli.main(["setup", "--core", "--no-model", "--dry-run", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["db"] == str(usual)
+    monkeypatch.setenv("NSF_DB", str(home / "env.sqlite"))
+    assert cli.main(["setup", "--core", "--no-model", "--dry-run", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["db"] == str(home / "env.sqlite")
+    assert setup(capsys, home, "--no-model")[0] == 0                         # records ind.sqlite
+    assert cli.main(["setup", "--core", "--no-model", "--dry-run", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["db"] == str(home / "ind.sqlite")
 
 
 def test_brave_key_from_a_file_needs_0600_and_is_never_printed(capsys, home):
@@ -171,12 +192,14 @@ class Models(BaseHTTPRequestHandler):
 
 def test_a_model_is_configured_only_when_one_answers(capsys, home):
     code, report, _ = setup(capsys, home)
-    assert code == 0 and statuses(report)["model"] == "skipped" and "no model answered" in report["steps"][2]["detail"]
+    assert code == 0 and statuses(report)["model"] == "skipped" and "no model answered" in step(report, "model")["detail"]
     assert statuses(setup(capsys, home, "--no-model", model=None)[1])["model"] == "skipped"
     server = ThreadingHTTPServer(("127.0.0.1", 0), Models)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/v1"
     try:
+        # --core configures a model that answers whatever an earlier run left out: only this run's --no-model (or
+        # --without model) skips it (review N9)
         code, report, _ = setup(capsys, home, model=url)
         assert code == 0 and statuses(report)["model"] == "done"
         db = store.open_existing(home / "ind.sqlite")
@@ -197,12 +220,13 @@ def test_given_addresses_replace_detection_and_a_new_address_keeps_the_ca(capsys
         raise AssertionError("--ip replaces LAN detection")
     monkeypatch.setattr(tls, "lan_addresses", no_detection)
     code, report, _ = setup(capsys, home, "--ip", "198.51.100.7", "--name", "nsf-box")
-    assert code == 0 and set(report["steps"][3]["names"]) == {"nsf-box", "localhost", "198.51.100.7", "127.0.0.1"}
+    assert code == 0 and set(step(report, "pocket_tls")["names"]) == {"nsf-box", "localhost", "198.51.100.7",
+                                                                       "127.0.0.1"}
     ca_key = (home / "ca" / "ca.key").read_bytes()
     code, report, _ = setup(capsys, home, "--ip", "198.51.100.7", "--ip", "198.51.100.8", "--name", "nsf-box")
-    step = report["steps"][3]
-    assert code == 0 and step["status"] == "already done" and "198.51.100.8" in step["warnings"][0]
-    assert "--new-ca" in step["warnings"][0] and (home / "ca" / "ca.key").read_bytes() == ca_key
+    tls_step = step(report, "pocket_tls")
+    assert code == 0 and tls_step["status"] == "already done" and "198.51.100.8" in tls_step["warnings"][0]
+    assert "--new-ca" in tls_step["warnings"][0] and (home / "ca" / "ca.key").read_bytes() == ca_key
 
 
 def test_the_printed_commands_parse_with_the_real_nsf_parser(capsys, home):
@@ -244,7 +268,7 @@ def test_a_vllm_endpoint_gets_the_background_priority_and_setup_says_so(capsys, 
     url = f"http://127.0.0.1:{server.server_address[1]}/v1"
     try:
         code, report, _ = setup(capsys, home, model=url)
-        assert code == 0 and "priority 10, behind your questions" in report["steps"][2]["detail"]
+        assert code == 0 and "priority 10, behind your questions" in step(report, "model")["detail"]
         db = store.open_existing(home / "ind.sqlite")
         try:
             assert iconfig.get_config(db).background_priority == 10
@@ -348,7 +372,7 @@ def test_without_the_memory_models_setup_says_how_to_add_them_and_contacts_nothi
     monkeypatch.setattr(setup_cli, "_memory_probe", no_probe)
     code, report, _ = setup(capsys, home)
     step = memory_step(report)
-    assert code == 0 and step["status"] == "skipped" and report["steps"][-1] is step
+    assert code == 0 and step["status"] == "skipped"
     assert "memory is ranked by its words" in step["detail"] and "bash deploy/memory/run.sh start" in step["detail"]
     settings, embed, rerank = memory_of(home)
     assert not settings.enabled and not embed.configured and not rerank.configured
@@ -442,7 +466,7 @@ def test_a_memory_setting_the_owner_made_by_hand_is_never_changed(capsys, home, 
     finally:
         db.close()
     seen = len(memory_models["seen"])
-    step = memory_step(setup(capsys, home, *memory_models["args"])[1])
+    step = memory_step(setup(capsys, home, "--with", "memory", *memory_models["args"])[1])   # left out before
     assert step["status"] == "already done" and "kept as you set it (memory by meaning is off)" in step["detail"]
     settings, embed, rerank = memory_of(home)
     assert not settings.enabled and embed.model == "my-embedder" and not rerank.configured
@@ -484,7 +508,7 @@ def test_a_reranker_that_is_not_qwen3_is_given_the_plain_prompt_form(capsys, hom
 def test_the_human_report_names_the_memory_step_in_plain_words(capsys, home, memory_models):
     code, text, _ = setup(capsys, home, *memory_models["args"], json_out=False)
     import re
-    assert code == 0 and re.search(r"^  8\. memory +done +memory now finds a fact asked in other words", text, re.M)
+    assert code == 0 and re.search(r"^ +7\. memory +done +memory now finds a fact asked in other words", text, re.M)
     assert MEMORY_KEY not in text
 
 

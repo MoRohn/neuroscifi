@@ -12,7 +12,7 @@ Run from the project root with the virtual environment active (`. .venv/bin/acti
 | 4 | Numerical reproduction | `python scripts/reproduce.py` (or `nsf reproduce`) | Rebuilds the deterministic evidence and compares it with the supplied results to numerical tolerance. |
 | 5 | Browser end to end | `bash scripts/e2e.sh` | Chromium (Playwright; first run needs `playwright install chromium`, or set `NSF_CHROMIUM=/usr/bin/chromium`) against an in-process bridge: prototype journey, field session and vault, evening review, offline cold open, phone and tablet layouts, keyboard focus, and axe-core accessibility with no serious or critical findings. `npm ci` installs axe-core the first time. Screenshots go to `test-results/`. |
 | 6 | Acceptance | `nsf acceptance --all` *(available from 0.5.0)* | Simulated first-release milestones, labelled as simulated (ADR-014). |
-| 7 | Unit syntax and hardening | `systemd-analyze verify --man=no deploy/systemd/*`; `bash -n deploy/install.sh`; `bash deploy/install.sh --dry-run` | The units parse and the installer script parses and prints its plan. Not run in CI. |
+| 7 | Unit syntax and hardening | `systemd-analyze verify --man=no deploy/systemd/*`; `bash -n deploy/install.sh`; `bash deploy/install.sh --dry-run --llm-user $USER` (the full stack; `--core` for the core alone) | The units parse and the installer script parses and prints its plan. Not run in CI. |
 
 Focused runs: `pytest -q tests/test_pocket_invitation.py tests/test_mobile.py tests/test_mobile_http.py` for Pocket; `pytest -q tests/instance` for the instance.
 

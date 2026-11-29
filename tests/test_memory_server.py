@@ -409,6 +409,8 @@ def test_run_sh_starts_the_server_with_the_key_as_a_read_only_file_and_both_port
                           text=True, env={"PATH": os.environ["PATH"], "HOME": str(tmp_path)}, timeout=60)
     assert done.returncode == 0, done.stderr
     line, ports = done.stdout.splitlines()       # the model server; the forwarder that publishes its ports (§6.7)
+    assert line.startswith("docker run -d --restart unless-stopped --pull=never ") and \
+        ports.startswith("docker run -d --restart unless-stopped --pull=never ")       # docker pull fetches it
     assert " --network none " in line and " -p " not in line and "--unix-dir /run/nsf-memory " in line
     assert "/sockets:/run/nsf-memory:rw " in line and "--unix-socket\\ /run/nsf-memory/embed.sock" in line
     assert "/api_key:/run/neuroscifi/api_key:ro" in line and "--key-file /run/neuroscifi/api_key" in line

@@ -27,6 +27,11 @@ mic ─▶ AudioWorklet 16 kHz PCM ─▶ VAD ─▶ /api/voice/audio ─▶ Whi
 
 ## 2. Services (deployed and running)
 
+Part of the standard install (ADR-082): `nsf setup` downloads both models (after the owner's yes, or `--yes`; `nsf services fetch voice` does that and builds
+the two images, `deploy/voice/run.sh build`, and nothing else), starts them and waits until they answer; `nsf services
+start|stop|restart voice` controls them; `nsf setup --core` or `--without voice` leaves them out, and voice then falls
+back to text.
+
 | Service | Container | Bind | Image | Model (read-only mount) |
 |---|---|---|---|---|
 | ASR | `neuroscifi-voice-asr` | 127.0.0.1:18431 | `neuroscifi-voice-asr:0.7.0` (`sha256:965a968c…`) FROM `vllm/vllm-openai@sha256:48c0a41e…` + soundfile 0.13.1, librosa 0.11.0 | `~/.local/share/neuroscifi/models/whisper-large-v3-turbo` (rev `41f01f3f…`, sha256 of weights `542566a4…`) |
@@ -54,7 +59,8 @@ nsf voice selftest --db INSTANCE --report PATH   # guided mic/speaker/barge-in/e
 deploy/voice/run.sh stop all              # text keeps working; voice controls show "unavailable"
 ```
 
-systemd: `deploy/systemd/neuroscifi-voice-asr.service`, `neuroscifi-voice-tts.service` (`run.sh foreground`).
+systemd: `deploy/systemd/neuroscifi-voice-asr.service`, `neuroscifi-voice-tts.service` (`run.sh foreground`),
+installed disabled by `sudo bash deploy/install.sh --llm-user USER` (the full stack) or `--voice [--voice-user USER]`.
 
 ## 3. Speech engine interface (`src/neuroscifi/voice/engines.py`)
 

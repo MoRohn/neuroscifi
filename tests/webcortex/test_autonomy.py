@@ -536,3 +536,21 @@ def test_ledger_rows_hold_no_text(individual):
     start(db, task["id"], T0)
     with closing(db.execute("SELECT * FROM autonomy_ledger")) as cur:
         assert all("Zephyr" not in str(v) for row in cur for v in row)
+
+
+def test_an_explicit_off_on_the_command_line_is_recorded_when_the_switch_was_off(tmp_path, capsys):
+    """Security L1: `nsf web config --no-autonomous` of a switch already off recorded nothing (`disabled_at`), so a
+    later `nsf setup` took it for never set and turned research on its own on."""
+    from neuroscifi.cli import main
+    from neuroscifi.instance import store as _store
+    from neuroscifi.webcortex import autonomy as _autonomy
+    db = str(tmp_path / "individual.sqlite")
+    assert main(["init", "--db", db]) == 0
+    assert main(["web", "config", "--no-autonomous", "--db", db]) == 0
+    capsys.readouterr()
+    conn = _store.open_existing(db)
+    try:
+        record, on = _autonomy.policy(conn)["record"], _autonomy.enabled(conn)
+    finally:
+        conn.close()
+    assert record["disabled_at"] and record["disabled_by"] == "owner:cli" and on is False

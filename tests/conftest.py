@@ -35,6 +35,37 @@ def no_host_memory_models(request, monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def no_real_stack(monkeypatch, tmp_path_factory):
+    """The stack package runs docker and the deploy scripts (neuroscifi.stack.services._run) and downloads from
+    huggingface.co (neuroscifi.stack.weights._open); the idle policy runs the same commands (resources.idle._run) and
+    `nsf start` spawns its timer passes (start_cli._spawn_tick). This is the owner's host, with containers in use: a
+    test that reaches any real one fails loudly. A test gives a Host or an Idle its own runner, or replaces `_open`.
+    The weights stamp (weights.stamp_path) goes to a folder of the test run, never the real ~/.local/state."""
+    from neuroscifi import start_cli
+    from neuroscifi.resources import idle
+    from neuroscifi.stack import services, weights
+
+    def no_runner(argv, timeout, **kw):
+        pytest.fail(f"a test reached the real command runner of neuroscifi.stack: {argv}; give the Host a fake runner")
+
+    def no_idle_runner(argv, timeout):
+        pytest.fail(f"a test reached the real command runner of resources.idle: {argv}; give the Idle a runner")
+
+    def no_spawn(argv):
+        pytest.fail(f"a test reached the real timer-pass spawn of nsf start: {argv}; give _Ticks a spawn")
+
+    def no_network(request, timeout):
+        pytest.fail(f"a test reached the real network of neuroscifi.stack: {getattr(request, 'full_url', request)}; "
+                    "pass an opener or replace weights._open")
+    no_runner.real = services._run                 # for a test of the runner itself, with a fake Popen
+    monkeypatch.setattr(services, "_run", no_runner)
+    monkeypatch.setattr(idle, "_run", no_idle_runner)
+    monkeypatch.setattr(start_cli, "_spawn_tick", no_spawn)
+    monkeypatch.setattr(weights, "_open", no_network)
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path_factory.getbasetemp() / "state-home"))
+
+
+@pytest.fixture(autouse=True)
 def private_runtime_dir(monkeypatch, tmp_path_factory):
     folder = tmp_path_factory.getbasetemp() / "runtime"
     folder.mkdir(mode=0o700, exist_ok=True)
