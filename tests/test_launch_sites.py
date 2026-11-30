@@ -269,6 +269,15 @@ SITES = {
         (2, "owner", "the cognitive benchmark's environment record (measurement only; MEASUREMENT_ONLY)"),
     ("neuroscifi.acceptance.omni.final:environment", "process"):
         (2, "owner", "`bench_omni.py final`: git commit and status once per look at the withheld split"),
+    ("neuroscifi.acceptance.mcs.seal:_git", "process"):
+        (1, "owner", "`python -m neuroscifi.acceptance.mcs.seal open | complete | verify`: git, read only (status, "
+                     "history, ls-remote of the remote's branch head)"),
+    ("neuroscifi.acceptance.mcs.seal:_activity", "process"):
+        (1, "owner", "`... seal complete | verify`: gh api, read only, GitHub's push record of the open line (the "
+                     "witness)"),
+    ("neuroscifi.acceptance.mcs.seal:fetch_round", "loop"):
+        (1, "owner", "`... seal complete | verify`: asks a pinned drand relay for the committed round until it is "
+                     "published, bounded"),
 }
 
 

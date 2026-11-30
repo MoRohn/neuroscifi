@@ -4,6 +4,8 @@ fixed, unpressured memory sample unless a test replaces it (tests/test_resources
 the live ones, so no test builds a keyed provider or spends a paid query unless it stores a key of its own. Pocket
 bridges started by tests put their `nsf pocket invite` control sockets under a per-session XDG_RUNTIME_DIR, never
 the owner's."""
+from pathlib import Path
+
 import pytest
 
 GIB = 1024 ** 3
@@ -63,6 +65,29 @@ def no_real_stack(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(start_cli, "_spawn_tick", no_spawn)
     monkeypatch.setattr(weights, "_open", no_network)
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path_factory.getbasetemp() / "state-home"))
+
+
+@pytest.fixture(autouse=True)
+def no_drand_beacon(monkeypatch):
+    """The MCS seal fetches a public drand round (seal._fetch), asks GitHub for a repository's push activity
+    (seal._activity) and asks a remote for a branch's head (seal._ls_remote). No test reaches the network: a test of
+    the seal gives it fakes, and _ls_remote may ask only a remote that is a local path."""
+    from neuroscifi.acceptance.mcs import seal
+
+    def no_network(url, timeout):
+        pytest.fail(f"a test reached the drand beacon: {url}; replace seal._fetch")
+
+    def no_activity(repository, ref):
+        pytest.fail(f"a test reached GitHub's activity record of {repository}; replace seal._activity")
+    real_ls_remote = seal._ls_remote
+
+    def local_ls_remote(url, branch):
+        if not Path(url).is_dir():
+            pytest.fail(f"a test asked the remote {url} over the network; replace seal._ls_remote")
+        return real_ls_remote(url, branch)
+    monkeypatch.setattr(seal, "_fetch", no_network)
+    monkeypatch.setattr(seal, "_activity", no_activity)
+    monkeypatch.setattr(seal, "_ls_remote", local_ls_remote)
 
 
 @pytest.fixture(autouse=True)
