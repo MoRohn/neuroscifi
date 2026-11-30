@@ -7596,6 +7596,12 @@ initial, sparse usage."
    The measured rate is a gating condition of the evaluation. These are bounds under the model, per named
    candidate: beside a pool that disagrees with it, a scope at the default was moved wrongly in 11 to 12 % of
    simulated cases, about four times the no-pool rate, and outside the model no bound holds.
+   Amended 2026-11-30 after an independent review of the arithmetic (PREREGISTRATION, Corrections 34 and 35):
+   one reading can move the forward score by more than the design first said (0.76 nats for a two-step move up
+   from the default, at most 1.18 for a move the step allows), so the floors of two and three readings rest on
+   exact arithmetic and on the step of two grid indices, and the floor for a move from the default to 0.05 is
+   29 readings, not 30. A gate statistic within 1e-9 nats of its threshold is decided on the side that moves
+   less (`registry.BAND`, pinned), so that no gate decision depends on rounding.
 6. **The estimate never reaches a belief; only a profile revision does**, written by the lifecycle after the
    owner's approval and apply-time checks. With no revision in force for any scope of an epoch the arithmetic is
    today's, bit for bit, for belief arithmetic (compute, detect_change, match_epochs; explain apart from
@@ -7824,12 +7830,12 @@ inside the product, and it had already drifted from the benchmark's.
    envelope is a gating comparator (it is, when it meets the outcome conditions itself), and it calls a loss to
    the unchanged system harm and a loss to any other comparator, on any kind of condition, "unsupported".
 6. **Promotion** is the owner's `nsf mcs promote --ledger PATH --result DIGEST`. It writes a `retain` row through
-   `strategies.record` only if the named result line is unaltered and its verdict is exactly `"supported"` for
-   this mechanism in mode `propose`; its open, completing and `valid` lines are present and unaltered; a
-   replication result for the same look is also `"supported"` (a replication that does not confirm reads
-   `"not_replicated"`); no later result is `"harmful"` (which means a failed zero-tolerance counter, a breached
-   condition that names no comparator, or a loss to the unchanged system; a loss to any other comparator, on a
-   gain or on a non-inferiority condition, is "unsupported"); and the result's
+   `strategies.record` only if the named result line is unaltered and its verdict is exactly `"supported"` for this
+   mechanism in mode `propose`; its open, completing and `valid` lines are present and unaltered; a replication
+   result for the same look is also `"supported"` (a replication that does not confirm reads `"not_replicated"`,
+   and one whose controls failed reads `"void"`; neither promotes); no later result is `"harmful"` (which means a
+   failed zero-tolerance counter, a breached condition that names no comparator, or a loss to the unchanged system;
+   a loss to any other comparator, on a gain or on a non-inferiority condition, is "unsupported"); and the result's
    pinned digest of the mechanism's files equals the digest of the installed files. `strategies._final_run` is not
    reused.
 7. **Use needs both** the `retain` row and the owner's `mcs_plasticity` setting. The owner's revert resets every
@@ -7898,13 +7904,14 @@ The registry is code and tests; removing it removes a check, not a behaviour.
 # ADR-092 Sealed sets by construction: drawn at look time from the frozen commit and a public beacon round named before it exists. R
 
 Status: accepted, 2026-11-30, on the owner's answer of that day: "Need a better method for sealed test sets, that
-allows agents read capabilities". **The seal is built** in Wave 0 (`src/neuroscifi/acceptance/mcs/seal.py`: `open`, `complete`, `abandon`,
-`verify`, with the refusals of decision 3). **Not built, and required before the first look:** the look tool
-`final.py` (the `valid` and `result` lines, and the word "not_replicated" for a replication's result), the
-re-drawing of the set inside `verify`, and the statistics the plan names that `stats.py` lacks (Holm, the cluster
-bootstrap, the excess log loss). Design: `docs/mcs/ARCHITECTURE.md` section 16. Replaces, for MCS only, the house
-protocol of sealed files (ADR-075 and `docs/quality/COGNITIVE_BENCHMARK.md`); the earlier programmes' withheld
-files keep their own rule.
+allows agents read capabilities". **The seal is built** in Wave 0 (`src/neuroscifi/acceptance/mcs/seal.py`: `open`,
+`complete`, `abandon`, `verify`, with the refusals of decision 3), and so are the look tool `final.py` (the
+refusals, the draw, the `valid`, `void` and `result` lines), the re-drawing of the set inside `verify`, and in
+`stats.py` the Holm adjustment, the cluster bootstrap and the excess log loss. **Not built, and required before the
+first look:** the one list is in `docs/mcs/PREREGISTRATION.md` section 11 (its Corrections 1 to 29 of 2026-11-30);
+it covers every arm and the driver, and changes to the generator, the rule, the statistics, the seal and the look
+tool. Design: `docs/mcs/ARCHITECTURE.md` section 16. Replaces, for MCS only, the house protocol of sealed files
+(ADR-075 and `docs/quality/COGNITIVE_BENCHMARK.md`); the earlier programmes' withheld files keep their own rule.
 
 ## Context
 
@@ -7928,7 +7935,15 @@ The owner's answer rules that out as well: agents must be able to read.
    different organisations (`api.drand.sh`, `drand.cloudflare.com`) returning the same round, randomness and
    signature and previous signature; a look name from the four preregistered ones; and the numpy version the open
    line recorded (the tool compares with the line, not with a pin elsewhere). Without
-   them the open line is closed as abandoned and has spent its level. There is no unwitnessed look.
+   them nothing is drawn. A completion refused for a cause that cannot change the seed (a relay or the hosting
+   service not answering, the environment not yet the line's) may be retried until 7 days after the round; only
+   a missing or late push record, or relays that disagree, close the open line as abandoned. It has spent its
+   level either way. There is no unwitnessed look. Before the open line is written at all, the tool checks the
+   thresholds file at the freeze and the record of a rehearsal at the freeze, so that a look that could be known
+   to be wrong spends nothing (amended 2026-11-30 after an independent critic's review; PREREGISTRATION,
+   Correction 21). It also reads the go or no-go from a committed confirmation file, computes it again and
+   refuses unless it is "go"; and it pins every void rehearsal at the freeze, refusing when one failed for
+   anything but an arm failing twice (Corrections 32 and 33).
    The beacon's BLS signature is recorded so that any third party can verify it with a drand client; the tool
    itself does not verify the pairing (no pairing library is a dependency). A `verify` step lets a separate
    session or the owner re-fetch the round, re-read the activity record and regenerate the seed afterwards.
@@ -7940,7 +7955,8 @@ The owner's answer rules that out as well: agents must be able to read.
    freeze.
 5. **Every open line is a look and spends its alpha**, whether or not it is ever completed, scored or reported
    (the alpha function counts open lines). At most two looks per mechanism and one replication. A void counts. A
-   second look tests the same frozen mechanism.
+   void replication is not repeated, and an abandoned first look is not followed by a second. A second look tests
+   the same frozen mechanism.
 6. **Agents and people may read everything at all times.** No deny rule, no key, no reading rule.
 7. **The ledger** (`docs/quality/evidence/mcs_final_uses.jsonl`) is append-only JSON lines, each with a digest of
    its own content; anyone can regenerate a drawn set from the open and completing lines. The generator
@@ -7960,6 +7976,14 @@ owner**).
 It does not protect against overfitting to the generator family (it is public and may be drawn from without
 limit), so every claim's scope is stated as that family; nor against a convention in the generator that nobody
 thought to audit.
+
+Nor against a void made on demand. Once the round is published the seed is public, so an operator can run the
+frozen candidate on the drawn set privately and, on an adverse result, make the look void (an arm that fails
+twice is enough). Nothing in the tools prevents it. It cannot raise the chance of a false "supported" above the
+mechanism's level (the two looks' levels add to 0.0125 whatever chooses between them, and a replication is
+still required and is not repeated when void), but it could hide an adverse result behind a void. That rests on
+the record: the void line names the failed control, every control but an arm's repeated failure can be run
+again by anyone, and `verify` is meant for someone other than the operator.
 
 ## Alternatives rejected
 

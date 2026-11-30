@@ -426,13 +426,36 @@ Posterior odds against the value in force: Ω_s = (1 - P_s(c)) / P_s(c). In nats
 pooled prequential score of the registered alternatives (as a prior-weighted mixture) and that of the value in
 force.
 
-- A deficiency opens for scope s when **Ω_s ≥ 4** (ln 4 = 1.386 nats), the scope is not suspected of a change, has
-  no open question, is not held, and `change_allowed` permits (7.9).
-- It closes with reason `no_longer_holds` when Ω_s < 1; proposals resting on it are withdrawn.
+- A deficiency opens for scope s when **ln Ω_s > ln 4 + β** (odds of 4, ln 4 = 1.386 nats; β is the band below),
+  the scope is not suspected of a change, has no open question, is not held, and `change_allowed` permits (7.9).
+- It closes with reason `no_longer_holds` when ln Ω_s ≤ β (odds of 1 or less); proposals resting on it are
+  withdrawn.
+- **At a threshold, the side that moves less** (PREREGISTRATION, Correction 35). A gate statistic within 1e-9 nats
+  of its threshold is decided on the side that moves less: a deficiency does not open, a forward test is not
+  supported, and an unsupported forward test, the closing of a deficiency and a regret rollback do occur. The band
+  is a registered constant (`registry.BAND`, which is `ENVELOPE.band`, in the pinned digest). With β = 1e-9, the
+  five inequalities, which are exactly the code's: a deficiency opens when ln Ω_s > ln 4 + β and closes when ln Ω_s
+  ≤ β; a forward test is `supported` when F_s > ln 5 + β and `unsupported` when F_s ≤ -ln 5 + β (7.6); the sentinel
+  rolls back when R_s ≥ ln 8 - β (7.10). Each threshold is the float that makes comparing a computed double with it
+  agree with the exact comparison. The reason is one reachable state: ln(0.10/0.05) = ln 2 and ln 8 = 3 ln 2, so
+  with 0.05 applied and a long agreeing run, three disagreeing readings put R_s at ln 8 in the limit (the exact
+  difference is +6e-17 nats after 20 agreeing readings and +5e-36 after 40), and whether the product rolled back
+  depended on floating-point rounding.
+
+  Two families of reachable states lie inside the band, and the band decides both on the side that stops a
+  move. The first is that limit family of the regret check: 0.05 applied, and three readings of the minority
+  value after an agreeing run of 13 or more; all are exactly above ln 8 and all are rolled back. The second is a
+  scope with no pool and at most one reading: its Ω_s is exactly 1, which is the closing threshold, because a
+  first reading says nothing about e (ℓ(1, 0) = ℓ(0, 1) = ln ½ for every grid value). The band closes it, and
+  nothing can be open there. The mechanism lane's exact sweeps found nothing else inside the band: the
+  deficiency gates at counts up to 30 for each value in force, the forward test for every pair of values, and
+  the regret check at counts up to 24 plus 4. Apart from these two families the independent review found no
+  reachable state within 8e-5 nats of any threshold at counts up to 60.
 - The **candidate** is named when the deficiency opens and is then fixed. Take the grid values other than c in
   order of P_s(i), highest first (ties: nearer to c, then nearer to the default, then the lower index); the
   candidate is the first whose projection `project(c + clip(i - c, -2, +2))` is not excluded, and that projection
-  is the proposal's `to_index`. The counts (a0, b0) and the segment start at naming are stored in the proposal.
+  is the proposal's `to_index`. The counts (a0, b0) and the segment start at naming are stored in the proposal;
+  the named candidate (`Delta`) also records the variant it was named under.
 - **Excluded for the rest of the segment** is a to-index that was refuted by the forward test (7.6), rejected or
   rolled back by the owner, or rolled back twice by the regret check (7.10). The exclusions are read from the
   scope's own proposal rows of the segment. When every projection is excluded no candidate is named.
@@ -459,8 +482,8 @@ proposal is `inconclusive`; if it is rejected, counting resumes with the reading
 
 | Outcome of the proposal | Condition |
 |---|---|
-| `supported` | **F_s ≥ ln 5** (1.609 nats: the forward readings favour the candidate five to one) |
-| `unsupported` | F_s ≤ -ln 5: the candidate is refuted, and that index is not named again for this scope in this segment |
+| `supported` | **F_s > ln 5 + β** (ln 5 = 1.609 nats: the forward readings favour the candidate five to one; β = 1e-9, the band of 7.5) |
+| `unsupported` | F_s ≤ -ln 5 + β: the candidate is refuted, and that index is not named again for this scope in this segment |
 | `inconclusive` | the deficiency closed, the segment ended (a confirmed change), or a hold arrived, before either bound |
 | `harmful` | not produced for a scope. A proposal whose profile the sentinel rolls back is recorded as `rolled_back` with reason `regret`; that happens to about one correct move in ten (7.10), so it is not called harm |
 
@@ -471,12 +494,22 @@ basis goes away. A proposal is shown to the owner only when it is `supported`.
 
 Three statements, each checkable.
 
-1. **Arithmetic floor.** One reading changes F_s by at most max(|ln(e_to/e_c)|, |ln((1 - e_to)/(1 - e_c))|),
-   because each prediction q_t is a mixture of e and 1 - e. That is ln 2 for a two-step move up from the default,
-   and never more than ln 3 on this grid (0.05 to 0.15). So no move happens without forward readings of the scope
-   itself, whatever the rest of the individual shows: at least two in every case, at least three for a move up
-   from the default (2^2 < 5 ≤ 2^3), and at least thirty for a move from the default to 0.05
-   (ln 5 / ln(0.95/0.90)).
+1. **Arithmetic floor.** One reading changes F_s by at most the largest |ln q_t(to) − ln q_t(c)| over the
+   scope's state. This exceeds max(|ln(e_to/e_c)|, |ln((1 − e_to)/(1 − e_c))|), which is only its limit as the
+   readings settle, because the two predictions weight e and 1 − e differently. The largest change comes when
+   ones and zeros differ by 2 or 3: 0.7626 for a two-step move up from the default (0.10 to 0.20), and never
+   more than 1.1819 for a move the step allows (0.05 to 0.15, either way). So no move happens without forward
+   readings of the scope itself, whatever the rest of the individual shows: at least two in every case (one
+   reading gives at most 1.1819 < ln 5), at least three for a move up from the default (two give at most
+   1.4899 < ln 5), and at least 29 for a move from the default to 0.05 (30 when the candidate is named before
+   the scope's first reading). The table of floors is below.
+
+   The first version of this statement gave the settled limit as the bound (ln 2, and "never more than ln 3"), with
+   "at least thirty" for the move to 0.05. Its reasoning was false; an independent review with exact fractions and
+   60 to 80 digit arithmetic corrected it (PREREGISTRATION, Correction 34). "At least two" and "at least three"
+   stand. They depend on the step: a move from 0.05 to 0.30, which the step of 2 forbids, could be supported by a
+   single forward reading (one reading can move its score by 1.93 nats). **The step of two grid indices is what
+   keeps "at least two" true.**
 2. **Probability bound for the forward test.** If the scope's readings follow the model with the value in force,
    exp(F_s) is a non-negative martingale that starts at 1 when the candidate is named. By Ville's inequality the
    probability that it ever reaches 5 is at most **1/5**, for each named candidate, at any number of readings, and
@@ -502,8 +535,39 @@ bounds: a move is at most two grid steps, is exact to undo, and is watched on la
 - Outside the model (an abrupt change the owner has not confirmed, bursts, informative sampling, asymmetric or
   action-dependent noise) no bound holds. Those are test families, and condition MIS gates on them.
 
+**The fewest forward readings with which each move can be supported** (F_s reaching ln 5), checked exactly. The
+first number is from the most favourable state at naming; the second is for a candidate named before the scope's
+first reading. These are floors, not expectations: they need every forward reading to fall the right way.
+
+| From | To | Fewest forward readings | When named before any reading |
+|---|---|---|---|
+| 0.05 | 0.10 | 3 | 6 |
+| 0.05 | 0.15 | 2 | 4 |
+| 0.10 | 0.05 | 29 | 30 |
+| 0.10 | 0.15 | 4 | 10 |
+| 0.10 | 0.20 | 3 | 6 |
+| 0.15 | 0.05 | 14 | 15 |
+| 0.15 | 0.10 | 28 | 29 |
+| 0.15 | 0.20 | 6 | 16 |
+| 0.15 | 0.30 | 3 | 8 |
+| 0.20 | 0.10 | 13 | 14 |
+| 0.20 | 0.15 | 26 | 27 |
+| 0.20 | 0.30 | 4 | 12 |
+| 0.30 | 0.15 | 8 | 9 |
+| 0.30 | 0.20 | 12 | 13 |
+
+The fewest own readings in all (before naming plus forward) with which any revision can be supported:
+
+| Variant | With a pool | From the default, with a pool | With no pool | From the default, with no pool |
+|---|---|---|---|---|
+| V1, V2, V3, V5, V6 | 4 (0.05 to 0.15, a pool of (2, 2) naming it before the scope's first reading) | 6 (to 0.20) | 8 | 12 |
+| V4 (step 1) | 6 | 8 | 10 | 16 |
+
 Expected readings before a first move, by expected-score arithmetic (shown in EVALUATION_PLAN 5; a scope's true
-reading error in the first column):
+reading error in the first column). The arithmetic uses each reading's settled increment. A single reading of
+an unsettled scope adds something else, as statement 1 now says, but the sums used here are right to a small
+term (at most 0.31 nats at either end of a run, and below 0.08 once the counts there differ by 3 or more;
+EVALUATION_PLAN 5.1), so the table stands as the approximation it was and was not recomputed:
 
 | True e | Own readings until the deficiency opens (no pool) | Forward readings until `supported` | Total (no pool) | Total when the pool already opened it |
 |---|---|---|---|---|
@@ -597,7 +661,7 @@ five closed-form values per scope. No model, no GPU, no window scan.
 |---|---|---|
 | prior mass on the value in force | 1/2 | 7.3 |
 | pool strength m0 | 16 readings | 7.4 |
-| open odds | 4 | a deficiency opens (7.5); it closes below 1 |
+| open odds | 4 | a deficiency opens above 4 (7.5); it closes at 1 or below |
 | forward odds | 5 | `supported` at 5, `unsupported` at 1/5 (7.6) |
 | step | 2 grid indices per revision | 6.4 |
 | dwell | 8 readings after any revision of the scope before a new deficiency may open | 7.5 |
@@ -606,6 +670,7 @@ five closed-form values per scope. No model, no GPU, no window scan.
 | proposed revisions per scope | at most 3 in any 64 readings (rollbacks are counted and reported, never refused) | budget |
 | proposals awaiting the owner | at most 2 per individual at a time; at most 6 shown per individual per 30 days | the owner's attention |
 | regret odds | 8 | 7.10 |
+| band at a threshold (`registry.BAND`) | 1e-9 nats | a gate statistic within the band of its threshold is decided on the side that moves less (7.5) |
 | reversals | at most 1 change of direction between proposed revisions per scope in any 128 readings: a proposed revision that would be the second is refused and the scope is held. A sentinel rollback does not count as the first of a pair | 7.10 |
 | retained | 64 readings after apply with no finding | the proposal's last state |
 | expiry | a `supported` proposal the owner has not decided in 30 days | - |
@@ -624,18 +689,22 @@ segment; after a confirmed change the new segment counts from zero):
 
     R_s = [ ℓ_now(default) - ℓ_apply(default) ] - [ ℓ_now(applied) - ℓ_apply(applied) ]
 
-the forward log score of the shipped value against the applied one on the readings since the apply, under the
-model the product applies. When **R_s ≥ ln 8** the sentinel appends a revision `rolled_back` carrying the default
-index: the scope takes the constant path again, the proposal is recorded `rolled_back` with reason `regret`, and
-the cooldown starts. The reference is always the shipped default, not the previous profile, so a chain of
-accepted steps cannot move the baseline it is compared with. A rollback is never refused.
+the forward log score of the shipped value against the applied one on the readings since the apply, under the model
+the product applies. When **R_s ≥ ln 8 - β** (β = 1e-9, the band of 7.5) the sentinel appends a revision
+`rolled_back` carrying the default index: the scope takes the constant path again, the proposal is recorded
+`rolled_back` with reason `regret`, and the cooldown starts. The reference is always the shipped default, not the
+previous profile, so a chain of accepted steps cannot move the baseline it is compared with. A rollback is never
+refused.
 
 **How often a correct move is rolled back.** If the applied value is right, the probability of a rollback is at
-most 1/8. That bound is nearly reached: between neighbouring grid values a reading moves R_s by a few hundredths
-of a nat, so exp(R_s) behaves like a continuous martingale, for which Ville's inequality is close to an equality.
-The second review's simulation found 9 to 10 % of scopes at a true 0.20 or 0.30 rolled back at least once by 300
-readings, almost all of them correct moves. This is the price of a watch that fires on wrong moves; it is stated
-here because the first version of this section did not state it and attached an owner-cleared hold to it.
+most 1/8. The first version of this paragraph said that the bound is nearly reached because "between neighbouring
+grid values a reading moves R_s by a few hundredths of a nat". That is false for a disagreeing reading, which moves
+R_s by 0.32 to 0.74 nats; only agreeing readings move it by about a tenth of a nat or less (PREREGISTRATION,
+Correction 34). So exp(R_s) moves in jumps and passes 8 with some overshoot, and the true probability is somewhat
+below 1/8; how far below is a matter of measurement, not of that argument. The second review's simulation found 9
+to 10 % of scopes at a true 0.20 or 0.30 rolled back at least once by 300 readings, almost all of them correct
+moves. This is the price of a watch that fires on wrong moves; it is stated here because the first version of this
+section did not state it and attached an owner-cleared hold to it.
 
 **The rule after a regret rollback**, chosen so that a rolled-back scope never waits for the owner to clear
 anything:
@@ -739,10 +808,11 @@ sentence, chosen by its state. **The wording is proposed here and is to be confi
 | No profile in force, otherwise | "The standard setting fits this one so far." |
 | Every scope of the individual in the first state (said once, above the list) | "No source has enough readings yet to tune. NeuroSciFi is using its standard settings everywhere." |
 
-The numbers in the first sentence come from the table of 7.7: about 20 readings is the fastest expected first
-move with no pool (a true reading error of 0.35), and 260 to 350 the slowest (0.05 and 0.15); the count shown is
-the scope's own. The sentences are fixed text with one number; they name no scope other than the one they stand
-beside, and they are shown in the owner scope only.
+The numbers in the first sentence come from the table of 7.7: about 20 readings is the fastest expected first move
+with no pool (a true reading error of 0.35), and 260 to 350 the slowest (0.05 and 0.15); the count shown is the
+scope's own. Those are expectations; the fewest readings with which any change can be supported at all is 12 from
+the standard setting with no pool, and 6 with one (7.7). The sentences are fixed text with one number; they name no
+scope other than the one they stand beside, and they are shown in the owner scope only.
 
 ## 8. M2: change sensitivity (later, separate, not designed beyond its measure)
 
@@ -903,20 +973,25 @@ is the regret check.
 
 There is one implementation of a look's verdict: `acceptance/mcs/rule.py`. The product does not import it. The
 product checks its output. `lifecycle.promote(db, capability, ledger_path, result, now)`, reached only through the
-owner's `nsf mcs promote --ledger PATH --result DIGEST`, writes a `retain` row through `strategies.record` only when all
-of these hold (each failure is a fixed sentence, because the improvement ledger is permanent and takes no free
-text):
+owner's `nsf mcs promote --ledger PATH --result DIGEST`, writes a `retain` row through `strategies.record` only
+when all of these hold (each failure is a fixed sentence, because the improvement ledger is permanent and takes no
+free text):
 
 1. The line of the look ledger (section 16.2) with that digest is unaltered and is a result line whose `verdict`
    is exactly `"supported"`, whose `mechanism` is the capability and whose `mode` is `propose`.
 2. The open line it names, and that line's completing and `valid` lines, exist in the same file, are unaltered,
    and precede it.
 3. A second result line exists whose `replicates` is that look's open line and whose verdict is `"supported"`
-   (the replication look, section 16.6; a replication that does not confirm reads `"not_replicated"`).
+   (the replication look, section 16.6; a replication that does not confirm reads `"not_replicated"`, and one
+   whose controls failed reads `"void"`; neither promotes).
 4. No later result line for the capability is `"harmful"`.
-5. The result line's `pins.product_sha256` equals the sha256 of the installed files it lists (`mcs/registry.py`,
-   `mcs/plasticity.py`, `mcs/lifecycle.py`, `mcs/homeostasis.py`, `mcs/sentinel.py`, `instance/beliefs.py`): the
-   result is about the code that is installed.
+5. The result line's `pins.product_sha256` equals the sha256 of the installed files it lists: the result is about
+   the code that is installed. The pinned product files are every module of `src/neuroscifi/mcs/` that the
+   mechanism imports, `mcs/contracts.py` among them, and `instance/beliefs.py`; `final.PRODUCT_FILES` is that list.
+   By this design it is `mcs/contracts.py`, `mcs/registry.py`, `mcs/plasticity.py`, `mcs/lifecycle.py`,
+   `mcs/homeostasis.py` and `mcs/sentinel.py` (the last three are not built yet), with `instance/beliefs.py`. An
+   earlier version of this item listed the files without `mcs/contracts.py`, which `plasticity.py` and
+   `registry.py` import, so a change to it would not have been pinned (PREREGISTRATION, Correction 39).
 
 It does not reuse `strategies._final_run`: that check accepts a line recording `"not_worse": true`
 (`strategies.py:263`), which is weaker than "supported", and resolves the ledger relative to the source tree
@@ -1040,14 +1115,17 @@ earlier programmes' withheld files keep their own rule; MCS does not use them.)
 `docs/quality/evidence/mcs_final_uses.jsonl`: append-only JSON lines. Each line carries `digest`, the SHA-256 of
 its other fields in canonical JSON, and lines refer to each other by digest, so an altered line is detected. The
 tool is `acceptance/mcs/seal.py` (`open`, `complete`, `abandon`, `verify`; built in Wave 0 to the behaviour
-described here) and the look tool `acceptance/mcs/final.py` (not built). The preregistration fixes the same
-behaviour.
+described here) and the look tool `acceptance/mcs/final.py` (`look` and `rehearse`; built after it). The
+preregistration fixes the same behaviour, and where this section and it differ it governs: its Corrections 1 to
+17 of 2026-11-30 changed several statements of this section, each marked below.
 
-**Not yet built, and required before the first look:** `final.py`, which writes the `valid` and `result` lines
-and carries the word "not_replicated" for a replication's result (the verdict rule has no such word); the
-re-drawing of the set inside `verify` (16.5); and the statistics the evaluation plan names that `stats.py` lacks:
-the Holm adjustment, the ratio-of-sums cluster bootstrap, the excess log loss. No look is opened until they are
-in the freeze, with tests.
+**Built, and not yet built (2026-11-30).** Built, with tests: `seal.py` as above, with the re-drawing of the set
+inside `verify`; `final.py` (the refusals, the draw, the `valid`, `void` and `result` lines); in `stats.py` the
+excess log loss, the ratio-of-sums cluster bootstrap and the Holm adjustment. **Required before the first look,
+and not built:** the list is PREREGISTRATION 11's, and it is the only one (its Correction 29); this document
+keeps none of its own. In short it covers every arm and the driver, and changes to the generator, the rule, the
+statistics, the seal and the look tool that the corrections ask for. No look is opened until all of it is in the
+freeze, with tests.
 
 **Line 1, the open line** (`seal open`), written after the freeze is pushed and itself pushed before the beacon
 round exists:
@@ -1061,6 +1139,9 @@ round exists:
 | `repository`, `remote_url`, `branch`, `remote_head` | where F was found: the hosting service's repository, the remote, the branch, and the branch's head as `git ls-remote` reported it from the remote itself |
 | `preregistration`, `preregistration_sha256` | the file and the hash of its bytes as committed in F |
 | `generator` | path to SHA-256 for every file of the generator package at F |
+| `thresholds_sha256` | the SHA-256 of the thresholds file at F, after it passed every check of EVALUATION_PLAN 10.1 (PREREGISTRATION, Correction 21) |
+| `rehearsal` | the record of the rehearsal at F: the `digest`, `output_sha256` and `verdict` of its result line, the `set_digest` and `arm_digests` of its `valid` line, and `voids`, the failed controls of every rehearsal at F that ended void (PREREGISTRATION, Corrections 21 and 33) |
+| `confirmation_sha256` | the SHA-256 of the confirmation file at F, after `seal open` computed its decision again and found "go" (PREREGISTRATION, Correction 32) |
 | `numpy` | the numpy version running at open; `complete` refuses any other (the tool compares with this field; it does not read `pyproject.toml`) |
 | `chain_hash`, `round`, `round_at` | the beacon chain of 16.3; the round R the look commits to; its time |
 | `at`, `margin_seconds`, `push_by` | when the line was written (UTC); 3600; the latest time at which the push may be witnessed (60 s before `round_at`) |
@@ -1070,10 +1151,40 @@ round exists:
 committed in F; a blank note; a look name already in the ledger or outside the four preregistered names; a look
 opened while another is still open; a margin other than 3,600 s (it is a constant with no argument); a ledger
 other than the house ledger; a remote whose hosting service gives no push record (today the tool knows GitHub's);
-and a freeze that `git ls-remote origin` does not show on the branch (a local remote-tracking ref is never
-trusted: it can be set by hand, and it can be stale). The mode the claim covers (`propose`), the level, n, the
-families and the horizons are not in the line: they are in the preregistration and the thresholds file that F
-and `preregistration_sha256` bind.
+a freeze that `git ls-remote origin` does not show on the branch (a local remote-tracking ref is never
+trusted: it can be set by hand, and it can be stale); a thresholds file at F that fails a check of
+EVALUATION_PLAN 10.1; a freeze without a rehearsal record; and a confirmation file at F that does not read "go"
+by the checks of EVALUATION_PLAN 10.2. The mode the claim covers (`propose`), the level,
+n, the families and the horizons are not in the line: they are in the preregistration and the thresholds file
+that F, `preregistration_sha256` and `thresholds_sha256` bind.
+
+**Why `seal open` checks the thresholds file and the rehearsal** (PREREGISTRATION, Correction 21). An open line
+spends its level when it is written, and an abandoned first look ends the looks at the mechanism. So everything
+that can be known to be wrong before the round must be refused before the line exists: a look whose n is above the
+cap, a thresholds file whose fixed values are not the preregistration's, a harness that has not run to a result at
+F.
+
+The rehearsal (`final.rehearse`) runs at F on F's public rehearsal seed and writes a scratch ledger and an output
+file outside the checkout; they cannot be in F, because they are made from it. `seal open` is given both and
+refuses unless: the ledger holds a `valid` and then a `result` line for this look's name, marked `rehearsal`,
+digests intact; the result line's pins are the hashes at F of the product files, the rule, the thresholds file and
+the measurement package; its n is the thresholds file's; the `valid` line's `set_digest` is that of the rehearsal
+set drawn again by `seal open` (a draw only); and the output file hashes to `output_sha256`. A rehearsal that ended
+void has no `valid` line and does not pass. Every rehearsal run at F stays in the scratch ledger; the open line
+pins how many ended void and why; and a void for any cause other than an arm failing twice can be cleared only by a
+new freeze: `seal open` refuses when the ledger holds such a void at F (PREREGISTRATION, Correction 33). Otherwise
+a harness that sometimes fails its own controls could be rehearsed until it passed. The tool sees only the ledger
+it is given; that every run is in it rests on the operator's record. The record is pinned in the open line, the two
+files are committed with the look's result, and `verify` checks them.
+
+**The go or no-go is enforced the same way** (PREREGISTRATION, Correction 32). The confirmation's figures and its
+decision are written to `docs/quality/evidence/mcs_confirmation.json` and committed in F. `seal open` computes
+the decision again from the figures and refuses unless both read "go". A "go" that is not followed by an open
+line is reported as "no look: withdrawn after a go", with the rehearsal's verdict.
+
+This does not prove that the arms ran: running them again at open time would cost as much as a look. The guard
+is that the record is pinned before the round and published, and that the rehearsal is deterministic at F, so
+anyone can run it again and must get the same set, arm digests, conditions and verdict.
 
 The line is committed alone and **pushed to `origin`** before `round_at`.
 
@@ -1114,14 +1225,18 @@ and before anything is drawn**, unless all of the following hold:
 4. The open line is unaltered, is the last open look, names the pinned chain, and its round is at least 3,600 s
    after its own time.
 
-When any of these fails the tool derives no seed; the open line is closed by an `abandon` line (`seal abandon`)
-and has spent its level. **There is no unwitnessed look.**
+When any of these fails the tool derives no seed and writes nothing. A failure that cannot change the seed (a
+relay or the hosting service not answering, the environment not yet the line's) may be retried until the 7-day
+limit: the round and the push record are fixed, so a retry can choose nothing. Only a missing or late push
+record, or relays that disagree, close the open line by an `abandon` line (`seal abandon`). The line has spent
+its level either way (PREREGISTRATION, Correction 21). **There is no unwitnessed look.**
 
 **Line 2, the completing line** (`seal complete`), as the tool writes it: `event` `"complete"`, `look`, `opens`
 (the open line's digest), `round`, `round_at`, `randomness` (64 hex), `signature`, `previous_signature`,
 `chain_hash`, `relays`, `witness` (`service`, `repository`, `ref`, `line_commit`, `activity_id`, `activity_type`,
 `before`, `after`, `timestamp`), `seed`, `numpy`, `at`, `digest`. **An abandon line** (`seal abandon`): `event`
-`"abandon"`, `look`, `opens`, `note`, `at`, `digest`.
+`"abandon"`, `look`, `opens`, `note`, `at`, `digest`, and `output_sha256` when a look is abandoned after its
+output was computed (16.5).
 
 **The signature.** The beacon's BLS signature is recorded so that any third party can verify it with a drand
 client against the group public key above. The tool itself does not verify the pairing: no pairing library is a
@@ -1172,36 +1287,61 @@ name comes from a list of four, and F is bound by the witnessed push.
 - **One look per open line, and every open line is a look.** An open line spends its alpha when it is written,
   whether or not it is ever completed, scored or reported: the rule's alpha function counts open lines. An open
   line refused for want of a witness, or with no result line within 7 days of its round, is closed by an
-  `abandon` line and counts as a look whose verdict is "unsupported".
+  `abandon` line and counts as a look whose verdict is "unsupported". `final` checks the 7 days twice: before it
+  draws, and again before it writes the result line; past the limit at either point it writes no result line.
+  At the second check the output is already computed: it is written and published with the abandon line, which
+  records its SHA-256, and the look still counts as "unsupported". An abandoned first look is not followed by a
+  second look (PREREGISTRATION, Corrections 14, 15 and 28).
 - **At most two looks per mechanism** (levels 0.01 and 0.0025) and one replication of a supported look. The four
   names are the only ones the tool accepts. A void look counts as one of the two: a void is not cheaper than a
-  result.
+  result. A void replication is the one replication, and it is not repeated.
 - **Nothing moves between freeze and look.** `final` requires a clean tree whose difference from F is confined to
   the ledger file, and the preregistration's bytes to hash to the open line's value.
 - **No discretion inside the look.** Controls and comparators first, then a `valid` line, then the candidate
-  (EVALUATION_PLAN 9.4). Whether a look is worth opening at all is decided earlier, from confirmation data, by a
-  formula (EVALUATION_PLAN 10).
+  (EVALUATION_PLAN 9.4). No code of the candidate runs on the set before that line: its ablations and the
+  placebo-grid arm, which is the candidate's code with a grid that cannot move anything, run after it. Whether a
+  look is worth opening at all is decided earlier, from confirmation data, by a formula (EVALUATION_PLAN 10);
+  the decision is in the confirmation file, which `seal open` reads and checks (16.2).
+- **n is not chosen at the look.** `final` takes no n. It reads n and every threshold from the thresholds file
+  as committed in the freeze, checks that the fixed values are the preregistration's and that n is what the
+  formula gives from the recorded spreads, and refuses anything else (EVALUATION_PLAN 10.1).
 - **Rehearsal first.** The whole pipeline, candidate included, must have run to a result at F on the public
   rehearsal seed (`seal.derive_seed` with the look's name followed by `-rehearsal` and a randomness of 64 zeros),
-  written to a scratch ledger, so that a harness fault is found before a look is spent.
+  written to a scratch ledger, so that a harness fault is found before a look is spent. `seal open` refuses
+  without that record and pins it in the open line (16.2).
 
 **Line 3** (`event` `"valid"` or `"void"`, by `final.py`): written after the controls and every non-candidate arm,
-before the candidate is scored: `opens`, the control results, the oracle's headroom, whether P1 is admissible
-and on which conditions, the digest of the drawn set, the evidence digests. **Line 4** (`event` `"result"`):
-`opens`, `look`, `mechanism`, `mode`, `run`, `verdict` and `decided_by` from `rule.decide`, every condition's
-estimate, bounds and margin, `n`, `alpha`, `pins` (the SHA-256 of the product files of section 12.4 and of the
-rule and thresholds files), `scope_of_claim` (the generator family and its hash), `replicates` (the open-line
-digest of the look a replication repeats), and the SHA-256 of the full output file. All four lines are committed
-with the result.
+before the candidate is scored. `valid`: `look`, `opens`, `controls` (every control's result, the oracle's headroom
+among them), `comparators` (which gate) and `admissibility` (P1's own conditions), `expected` (the preregistered
+conditions), `n`, `instances`, `reruns`, `set_digest`, `evidence_digests`, `arm_digests`, `at`, `digest` (there is
+no `replaced` field: nothing is replaced). `void`: `look`, `opens`, `failed`, `reasons`, `problems`, `controls` and
+the same description of the set. **Line 4** (`event` `"result"`): `look`, `opens`, `mechanism`, `mode`, `verdict`
+and `decided_by` from `rule.decide`, `conditions` (every condition's estimate, bounds and margin), `n`, `alpha`,
+`pins` (the SHA-256 of the product files of section 12.4, of the rule and thresholds files and of every file of the
+measurement package), `scope_of_claim` (the generator family and its hashes), `replicates` (the open-line digest of
+the look a replication repeats), `output_sha256` (of the full output file), `at`, `digest`. An earlier version of
+this section listed a field `run`; there is none (PREREGISTRATION, Correction 5): the lines of a look are tied by
+`opens`, and the output file is identified by its hash. All four lines are committed with the result.
+
+**What voids, and that nothing is replaced** (PREREGISTRATION 10, Corrections 6 to 8 and 27). No instance is
+ever replaced. An instance whose 14- or 30-cycle draw is not the prefix of its 100-cycle draw, found before any
+arm runs, voids the look: the generator's tests hold that property and the rehearsal checks a whole set first,
+so a failure is a fault of the generator. The leak audit is a control on the set: a leak voids. An arm that was
+delivered other readings than the generator's voids the look before the `valid` line and is the candidate's
+fault after it. Each non-candidate and control arm needs two identical successful runs per instance, with one
+failed attempt allowed per arm and instance; the attempts are listed (`reruns`).
 
 **`seal verify`**, for a separate session or the owner, afterwards, on a fresh clone. It writes nothing to the
 ledger. For every look it checks that both lines are intact; re-fetches the round from the two pinned relays and
-compares it with the completing line; asks the hosting service for the push record again; recomputes the seed;
-and re-checks the preregistered name, the round arithmetic, the preregistration and the generator's hashes at
-the freeze. It prints "holds" or exactly what does not, so a line written by an altered copy of the tool is found
-there. **Not yet built:** regenerating the drawn set and comparing its digest with the `valid` line. Its report
-is committed beside the result. It should be run soon: how long the hosting service keeps its activity record
-was not checked.
+compares it with the completing line; asks the hosting service for the push record again; recomputes the seed; and
+re-checks the preregistered name, the round arithmetic, the preregistration and the generator's hashes at the
+freeze. For a look with a `valid` or `void` line it draws the set again from the seed, with the line's sizes, and
+compares its digest with the line's (`final.redraw_problems`). It prints "holds" or exactly what
+does not, so a line written by an altered copy of the tool is found there. **Not yet built:** recomputing the
+digests of the `valid`, `void` and `result` lines, comparing the committed output file's SHA-256 with the result
+line's, and checking the committed rehearsal ledger and output against the open line's `rehearsal` field. Its
+report is committed beside the result. It should be run soon: how long the hosting service keeps its
+activity record was not checked.
 
 ### 16.6 What the seal trusts, what it does not protect against, and the replication look
 
@@ -1223,23 +1363,45 @@ was not checked.
   **this family**, and nothing wider. Every claim states that scope (PREREGISTRATION 12).
 - **A convention in the generator** that a mechanism could exploit. The leak audit runs on the drawn set inside
   `final`; it checks only features someone thought of.
-- **Informal trials after the round.** Anyone can run the frozen candidate on the drawn set outside `final`. This
-  changes nothing: the open line is already a look, and the candidate cannot change.
+- **Private runs after the round, and a void on demand** (PREREGISTRATION, Correction 22; an earlier version of this
+  item said that such runs "change nothing", which claimed too much). Once the round is published the seed is
+  public, so anyone with the freeze can draw the set and run the frozen candidate on it outside `final`. The
+  candidate cannot change and the open line is already a look. But an operator who saw an adverse result that
+  way could then make the look void, for instance by making an arm fail twice, and so report "void" where
+  "unsupported" or "harmful" was due, and take the second look. **Nothing in the tools prevents this.** What
+  limits it: a void spends the look and its level, and a void replication is not repeated; the two looks' levels
+  add to 0.0125 whatever rule chooses between them, so the chance of a false "supported" stays within the
+  mechanism's level, and "supported" still needs the replication; the void line names the failed control and
+  its reasons, and every control but an arm's repeated failure is a deterministic function of the freeze and the
+  seed that anyone can run again. A void by an arm failing twice cannot be reproduced and rests on the
+  operator's record. What it would damage is the report: an adverse result hidden behind a void. That rests on
+  the record, and on `verify` being run by someone other than the operator.
 
 After a look the drawn set is ordinary development material.
 
 **A second look** is permitted only after a first look that was inconclusive or void. It tests the same frozen
 mechanism: the product files of section 12.4 hash as they did, and the new freeze may differ only in the harness
-repair a void required, the second look's n, and documents. It needs a new round and so draws a fresh set. A
-changed mechanism is a new mechanism with its own preregistration.
+repair a void required, the second look's n, and documents. Its thresholds file equals the first look's except for
+the added entries (EVALUATION_PLAN 10.1). Its n_M comes from the first-look formula at the level 0.0025: with the
+first look's spreads after an inconclusive first look, and with the part-2 spreads after a void one, where the
+candidate never ran and there is no first-look spread; at least the first look's n_M in both cases. Its n_S is the
+first look's (PREREGISTRATION, Correction 20). It needs a new round and so draws a fresh set. A changed mechanism
+is a new mechanism with its own preregistration. An abandoned first look counts as "unsupported", so it is not
+followed by a second.
 
 **The replication look.** After a `supported` first or second look, a new open line (`M1-L1-R1` or `M1-L2-R1`)
-commits a new future round with the same product source, rule and thresholds (`final` checks that the difference
-between the two freezes is confined to `docs/`). It draws a fresh set of the same size. Its primary gains are
-tested at the two-sided 0.05 level; every other condition is as in the look. It cannot turn any other verdict
-into "supported". Its own result line reads `"supported"` when it confirms and `"not_replicated"` otherwise.
-Promotion needs both lines to read "supported" (section 12.4). This is how the directive's "improvements persist
-across subsequent evaluations" is tested; a later reading inside the same run is not a subsequent evaluation.
+commits a new future round with the same product source, rule and thresholds. `final` checks three things: that the
+difference between the two freezes is confined to `docs/`; that the product files hash as pinned in the result line
+of the look that is repeated; and, because the thresholds file is itself under `docs/`, that it hashes as pinned
+there too. An earlier version of this section named only the first check, which let the thresholds change
+(PREREGISTRATION, Correction 4). It draws a fresh set of the same size. Its primary gains are tested at the
+two-sided 0.05 level; every other condition is as in the look. It cannot turn any other verdict into "supported".
+Its own result line reads `"supported"` when the rule says supported, `"void"` when a control failed and the
+candidate was not read, and `"not_replicated"` otherwise. A void replication is a failure of the harness: neither a
+confirmation nor evidence against the mechanism. It is the one replication, it is spent, and it is not repeated
+under this registration; what the owner is told is in PREREGISTRATION 12. Promotion needs both lines to read
+"supported" (section 12.4). This is how the directive's "improvements persist across subsequent evaluations" is
+tested; a later reading inside the same run is not a subsequent evaluation.
 
 ## 17. Threat review
 
@@ -1429,6 +1591,9 @@ Changed again after the second review of 2026-11-30:
 | Sparse use | safe, and silent | safe, and said in plain words to the owner | 7.14 |
 | The test worlds (rulings of 2026-11-30, after the generator was built) | a change hazard per reading; ranges drawn once per set; n powered at 2δ for every comparator | changes in time; ranges per instance with registered weights; C1 powered at 3δ | 16.4; EVALUATION_PLAN 4, 5.5, 8.2; PREREGISTRATION 5.1 |
 | Order of waves | 0 to 7 | 0, 1, 4, with 2 and 3 beside | section 19.2 |
+| The most one reading can move the forward score (an independent review with exact arithmetic, 2026-11-30) | the settled limit, ln 2 and at most ln 3; "at least thirty" readings to 0.05; a disagreeing reading said to move the regret score by hundredths of a nat | larger than the limit while a scope is unsettled: 0.7626 and at most 1.1819; at least 29; a disagreeing reading moves it by 0.32 to 0.74; a table of floors. "At least two" and "at least three" stand | 7.7, 7.10 |
+| A gate exactly on its threshold | decided by floating-point rounding | a band of 1e-9 nats, decided on the side that moves less | 7.5, 7.6, 7.9, 7.10 |
+| The look's rules, after the look tool was built (PREREGISTRATION, Corrections 1 to 39 of 2026-11-30, all but the first seventeen on an independent critic's review; before any arm existed) | no method for the false-move bound and 40 control instances, at which it could not hold; `run` in the result line; a replication's thresholds free to change; a void replication read "not_replicated"; the placebo-grid arm before the `valid` line; n given to the tool; a second look's n undefined after a void; the thresholds file checked only after the level was spent; three lists of what is to be built | a registered bound and 120 instances; the lines as the tool writes them; thresholds pinned and compared; "void", not repeated; the placebo-grid arm after the `valid` line as an exact condition; n and every threshold read from the thresholds file; the second look's n defined in both cases; `seal open` checks the thresholds file, the rehearsal and the go or no-go, which is recorded in a file; P1 counts in the go or no-go when projected admissible; a completion may be retried when the seed cannot change; no instance is replaced; one list, in the preregistration | 16.2, 16.3, 16.5, 16.6; EVALUATION_PLAN 8.3, 9.4, 10.1 |
 
 Open with the owner (none blocks Waves 0 and 1):
 

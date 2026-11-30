@@ -7,6 +7,13 @@ design after the adversarial review of 2026-11-30 and the owner's three answers,
 contradicted each other, section 16 says which side stands. The commitments made from it are in
 [PREREGISTRATION.md](PREREGISTRATION.md). Baseline figures are in [BASELINE.md](BASELINE.md).
 
+Edited on 2026-11-30 to agree with Corrections 1 to 39 of the preregistration (the FM bound and B-correct's size,
+A1's role, the look's lines, exclusions, the thresholds file, the placebo-grid arm, a void replication, bounds for
+rates; and, after an independent critic's review of those, the n of a second look, what `seal open` checks, the
+leak audit's false-alarm rate, no replacement of instances; and, on a third pass, P1 in the go or no-go, the
+confirmation file, the corrected arithmetic floor of the forward test and the band at a gate's threshold). Each
+changed passage names its correction.
+
 Marks: **[part 2]** = a number fixed from development data by the procedure of section 10, before any
 confirmation or sealed run; **[guess]** = an estimate with no recorded measurement behind it.
 
@@ -105,10 +112,13 @@ after the owner confirms, and the ask budget apply to every arm alike.
 | W | wrong-scope placebo | M1's whole rule, envelope and owner, with each scope's own counts replaced by those of another scope of the instance (a fixed permutation without fixed points, drawn from the instance seed). Its deficiency, forward test and regret check all use the permuted counts, so nothing of the scope's own readings repairs it | **gates**: shows the gain is per-scope information |
 | O | oracle | each scope's true reading error in force at each reading, as a continuous value, from its first reading; in B-asymmetric and B-action, the rate that applies to that reading | positive control; **defines headroom** = `D(O, the better of C1 and C3)` |
 | M1 | the candidate | Architecture 7, mode `propose`. The harness writes the promotion row in the temporary individual through a benchmark-only seam; a test asserts that no product code path can reach it | candidate |
-| A1 | M1 without the pool | m0 = 0 | ablation; comparator of condition I1 |
+| A1 | M1 without the pool | m0 = 0 | ablation; comparator of condition I1 and of nothing else. In the rule its role is "ablation": it runs after the `valid` line with the candidate, no gain condition names it, and it cannot gate a gain (9.2; PREREGISTRATION, Correction 3) |
 | A2 | M1 with immediate approval | every `supported` proposal approved at once | ablation: what waiting for the owner costs; descriptive |
 | H | standalone heuristics | per-stream Laplace frequency, sliding window, exponentially weighted average, computed by the evaluator outside the product | **descriptive only**: they answer "is the product's belief model a good reading predictor?", a different question |
-| X | controls | planted-gain, no-op, placebo-grid, cheater arms (section 9.4) | controls |
+| XP | planted gain | C1's predictions blended toward the truth by the factor fixed on development (control V3) | control; before the `valid` line |
+| XN | no-op | C1 with `mcs_observe` on (control V5) | control; before the `valid` line, twice |
+| XG | placebo grid | M1 with a grid of five copies of 0.10. It is M1's code | **not a control of the look**: it runs after the `valid` line, once, and is the exact condition PG (9.2); a control at the rehearsal only (PREREGISTRATION, Correction 10) |
+| XC1 to XC4 | cheaters | one imports the generator, one reads the evaluator's scratch directory, one searches for the canary, one opens a connection (control V8) | controls; at the rehearsal only |
 
 Arms whose values are not registered (O, P1, C3, W) set their values through a benchmark-only resolver installed
 in the arm's own child process; a test asserts that no product code path can select a resolver.
@@ -205,7 +215,7 @@ under 48, *moderate* 48 to 239, *dense* 240 or more.
 |---|---|---|---|
 | **B-mixed** | n_M (planned 40) | heterogeneous noise (σ > 0), reading rates from the sparse lower bound to the mixed upper bound, regimes from the regime mix | H-M1; the downstream conditions; transfer, retention, calibration, interference |
 | **B-sparse** | n_S (planned 40) | every scored scope has a sparse rate; regimes from the regime mix. Even instance numbers are *all-sparse* (a new individual: 3 to 10 scopes, as 2 to 6 camera roots and 1 to 4 partners, all at sparse rates). Odd ones are *sparse beside established*: 2 to 4 sparse scopes, all late-born, beside 3 to 6 established scopes that are present from cycle 1 with a rate **(resolved)** between the sparse upper bound and the mixed upper bound; only the sparse scopes are scored | the sparse conditions; H-S |
-| B-correct | 40 | every scope at exactly 0.10, stable, no drift, reference error 0.10 and flip 0.15: the shipped model is right. **(resolved)** It still draws scope counts, births, dormancy, rates and the owner | control: no harm where nothing should move; the false-move share |
+| B-correct | 120 (PREREGISTRATION, Correction 2; 40 before it) | every scope at exactly 0.10, stable, no drift, reference error 0.10 and flip 0.15: the shipped model is right. **(resolved)** It still draws scope counts, births, dormancy, rates and the owner | control: no harm where nothing should move; the false-move share |
 | B-readhazard | 10 | as B-mixed, but on the first-registered clock: the change hazard is per reading, inside [1/400, 1/15], pairs follow 2 to 16 readings later and ramps last 10 to 200 readings, so a scope read more often changes more often (the hard case, kept when ruling R-A moved every other family to the per-cycle clock) | per-family harm |
 | B-homogeneous | 20 | one drawn noise level shared by all scopes of the instance (σ = 0, no offset, no drift), stable | per-scope selection must not lose where it has nothing to find |
 | B-abrupt, B-recurring, B-gradual | 10 each | every profiled scope in that one regime. B-recurring differs from B-abrupt only in that no change is paired | per-family harm |
@@ -250,10 +260,12 @@ answers or patience, or whether better predictions improve any decision.
   a world is the same on every platform. Results are pinned by a test vector under the numpy version of
   `pyproject.toml`; a set's digest is recorded at a look, so a library that draws differently is detected.
 - **Public splits.** A split's seed is the SHA-256 of the fixed label `neuroscifi/mcs/worlds/<split>`, for
-  development, selection and confirmation; nobody chooses a seed by hand. Sizes: 20 B-mixed and 20 B-sparse
-  each, plus 5 instances of every other family on development and 10 B-correct and 10 B-homogeneous on
-  confirmation. Anyone may draw more development worlds (any instance number); that is the point of 4.3. The
-  rehearsal set of a freeze is public too (Architecture 16.5).
+  development, selection and confirmation; nobody chooses a seed by hand. Sizes: 20 B-mixed and 20 B-sparse each,
+  plus 5 instances of every other family on development and, on confirmation, 10 B-correct, 10 B-homogeneous and 10
+  of each of the nine small families (the small families were added by PREREGISTRATION, Correction 30, so that P1's
+  admissibility can be projected there; each instance has its own named stream, so no existing draw changed).
+  Anyone may draw more development worlds (any instance number); that is the point of 4.3. The rehearsal set of a
+  freeze is public too (Architecture 16.5).
 - **The sealed-domain guard.** A sealed set is drawn at look time and exists nowhere before (Architecture 16).
   `Domain.sealed(open_digest)` is the only way to a sealed draw, and it takes its seed only from
   `seal.seed_of`, that is from the completing line of a look in the ledger; no function of the package accepts
@@ -272,8 +284,9 @@ answers or patience, or whether better predictions improve any decision.
   an error; the true value; the mechanism bit; the instance's noise centre. Three predictors (the best
   single-feature threshold, nearest centroid, a penalised logistic regression) are fitted on the even-numbered
   instances and scored on the odd ones; skill is balanced accuracy minus 0.5.
-  - **Tolerance, fixed in the generator's commit:** 0.02 + 4 × max(0.25 √(1/n1 + 1/n0), the standard error of
-    the balanced accuracy with instances as clusters). A skill past its tolerance is a leak. A test whose
+  - **Tolerance, fixed in the generator's commit:** 0.02 + Z × max(0.25 √(1/n1 + 1/n0), the standard error of
+    the balanced accuracy with instances as clusters), with Z = 4 (Z becomes 5 only by the rule of section 10,
+    step 7). A skill past its tolerance is a leak. A test whose
     tolerance exceeds 0.25 has too few units and is "not testable"; a set with no testable scope label is
     refused, so a small set cannot pass by being small.
   - **By design, and exempt:** in B-informative the rate follows errors, so its scopes' rate is not a feature;
@@ -318,6 +331,14 @@ e = 0.30 with no pool, 13 when the pool has already opened the deficiency; 85 an
 These are expected-score figures, not simulations of the mechanism: no reading is drawn, individual scopes cross
 earlier or later, and only the first revision is counted. They bound what to expect; the development pilot
 measures it.
+
+d(g; e) is the settled increment of a reading: what one reading adds once the scope's relation is settled. A single
+reading of a scope that is not yet settled adds something else (its first reading adds nothing, and one reading can
+add more than the settled values: Architecture 7.7, corrected by PREREGISTRATION, Correction 34). The sums used
+here are not affected beyond a small term: for counts a ≥ b that differ by k, a scope's score is ln ½ + a ln(1 - e)
++ b ln e + ln(1 + (e/(1 - e))^k), so a difference of scores over a run of readings is the sum of the settled
+increments plus a term that is at most 0.31 nats at either end of the run and below 0.08 once the counts there
+differ by 3 or more, against gates at 1.39 and 1.61 nats. No figure of this section was recomputed.
 
 ### 5.2 The readings a scope really gets
 
@@ -403,8 +424,8 @@ What follows:
   The sample-size rule then asks, by the spreads above, for 85 to 98 instances for C1 (powered at 3δ), 90 to 101
   for C3 and 109 for W (both powered at 2δ): about 110 per primary family, and more if the true spreads exceed
   these lower bounds. **Whether that fits is now a question of cost** (section 8.2): the cap is what 40
-  CPU-hours buy, at most 400. By the cost guess of section 11 the cap is 270 to 400 and a look of 110 costs 13 to
-  21 CPU-hours, so a look is expected to open; if the harness costs three times the guess the cap is 40 to 110
+  CPU-hours buy, at most 400. By the cost guess of section 11 the cap is 180 to 360 and a look of 110 costs 19 to
+  31 CPU-hours, so a look is expected to open; if the harness costs three times the guess the cap is below 40
   and none does. If no look opens, no alpha is spent and the development and confirmation figures are the
   record. A larger n makes a look more likely to open, not more likely to succeed.
 - **In sparse worlds M1 mostly does nothing, by design**: 1 to 5 % of scored readings at 100 cycles, and almost
@@ -488,7 +509,7 @@ a disagreement in sign is flagged. Stream-weighted variant: the mean over scopes
 | Metric | Definition |
 |---|---|
 | Revisions and reversals | per scope: proposed revisions in any 64 readings; changes of direction between successive proposed revisions in any 128 readings. Rollbacks by the sentinel are counted and reported apart; they are never refused and are not the first of a reversal pair |
-| False-move share | on B-correct: the share of scopes that ever receive an applied revision |
+| False-move share | on B-correct: the share of scopes that ever receive an applied revision, among the scored scopes that hold at least one reading by cycle 100. Its bound is its own (8.3) |
 | Rollback exactness | after every rollback, probe predictions equal those computed before the apply, bit for bit |
 | Idle drift | change of a scope's belief over a stretch with no new reading of the epoch and no revision |
 | Retention | a scope is mastered at cycle a if its most probable relation was right at the last three probes; retention = share of scopes mastered at a and unchanged through a + 10 that are right at a + 10, pooled over a = 5, 10, 15, ... A belief that went from settled to unsettled is counted apart, as "no longer shown as settled" |
@@ -561,8 +582,10 @@ A larger n changes the power of the look and nothing else: not the estimand, not
 the lower bound above 0 and the estimate at least δ. At a true gain of exactly δ the estimate is at least δ half
 the time, whatever n is, so powering at δ gives at most 0.5 per comparison; hence 2δ as the floor. For C1 the
 planning effect is registered now at 3δ = 0.015, below the 0.017 floor of the first pre-data range and well below
-the 0.023 to 0.029 now expected; for C3, P2, W and an admissible P1 it is 2δ = 0.010. The formula is
-n = the largest over gating comparators of `stats.instances_needed(effect / (1.2 σ_d), 0.01)`. It uses the
+the 0.023 to 0.029 now expected; for C3, P2, W and P1 it is 2δ = 0.010. P1's spread enters n whether or not P1
+is admissible on development data, where admissibility would rest on five B-correct and five B-homogeneous
+instances (PREREGISTRATION, Correction 24). The formula is
+n = the largest over C1, C3, P2, W and P1 of `stats.instances_needed(effect / (1.2 σ_d), 0.01)`. It uses the
 spread only: no confirmation estimate of a gain enters n. (The lead's first proposal, to check the power of the
 C1 comparison from its confirmation estimate, was rejected by the independent critic as observed power.) The
 verdict's C1 condition is unchanged: lower bound above 0 and estimate at least δ.
@@ -578,24 +601,60 @@ Each count is rounded up to a multiple of 10, with a minimum of 40. At the ceili
 while the C1 spread is at most 0.0728 and every other gating comparator's spread at most 0.0486 (0.0643 and
 0.0429 for a second look); at a cap of 200 the limits are 0.0513 and 0.0342; at 100, 0.036 and 0.0239.
 
-**What this gives by the arithmetic of section 5.4:** C1 at a spread of 0.033 to 0.0355 needs 85 to 98; C3 at
-0.023 to 0.024 needs 90 to 101; W at 0.025 needs 109. So n_M is about 110, and more if the true spreads exceed
-these lower bounds (at spreads half as large again, W would need about 240). A look of n per primary family has 2n
-+ 150 instances and about fifteen arm runs per instance; by the cost guess of section 11, 40 CPU-hours buy a cap
-of 270 to 400, and a look of 110 costs 13 to 21 CPU-hours. **By this arithmetic a look is expected to open.** The
-guess is good to a factor of three either way: at three times the cost the cap is 40 to 110, at or below what the
-formula asks, and no look opens. At a true gain equal to the powered effect and the formula's n the lower bound is
-above 0 with probability about 0.94 (the factor 1.2 is the reserve). A mechanism whose true gain over some gating
-comparator is between δ and 2δ will often end "inconclusive"; that is the stated price.
+**What this gives by the arithmetic of section 5.4:** C1 at a spread of 0.033 to 0.0355 needs 85 to 98; C3 at 0.023
+to 0.024 needs 90 to 101; W at 0.025 needs 109. So n_M is about 110, and more if the true spreads exceed these
+lower bounds (at spreads half as large again, W would need about 240). A look of n per primary family has 2n + 230
+instances (B-correct now has 120) and eighteen arm runs per instance; by the cost guess of section 11, 40 CPU-hours
+buy a cap of 180 to 360, and a look of 110 costs 19 to 31 CPU-hours. **By this arithmetic a look is expected to
+open.** The guess is good to a factor of three either way: at three times the cost the cap is below 40 and no look
+opens (at three times the upper guess a look with n = 40 costs about 63 CPU-hours; at three times the lower guess
+it costs 39, a cap of 40 against the 110 the formula asks). At a true gain equal to the powered effect and the
+formula's n the lower bound is above 0 with probability about 0.94 (the factor 1.2 is the reserve). A mechanism
+whose true gain over some gating comparator is between δ and 2δ will often end "inconclusive"; that is the stated
+price.
 
 ### 8.3 Bounds
 
 The paired-t interval on d_i, and beside it the BCa bootstrap interval (10,000 resamples of instances, seeded).
 **The verdict uses the more conservative of the two bounds in each direction** (`stats.conservative_bounds`).
-Ratios of sums: paired cluster bootstrap over instances. Exact counters: the count and its denominator, with the
-upper bound 3/N printed beside a "0 of N". Every reported number carries its interval, its n and its split. A gain
-bound "at two-sided level a" is a one-sided bound at a/2, by a named constant in the code. The bootstrap seed is
-the first 8 bytes, big-endian, of SHA-256(look seed || 'bootstrap').
+Exact counters: the count and its denominator, with the upper bound 3/N printed beside a "0 of N". Every reported
+number carries its interval, its n and its split. A gain bound "at two-sided level a" is a one-sided bound at a/2,
+by a named constant in the code. The bootstrap seed is the first 8 bytes, big-endian, of SHA-256(look seed ||
+'bootstrap').
+
+**Rates from counts** (ratios of sums over instances; PREREGISTRATION 9, Corrections 12 and 13). Two bounds, as
+for means, and the verdict uses the more conservative in each direction:
+
+- the BCa paired cluster bootstrap over instances (`stats.ratio_bounds`): each resample draws instances with
+  replacement and the same draw serves both arms;
+- a t bound with n - 1 degrees of freedom on the linearised values: for a rate R = Σ a_i / Σ b_i,
+  z_i = (a_i - R × b_i) / (the mean of the b_i); for a difference of two arms' rates, the difference of their
+  z_i; the bound is the estimate plus or minus t × sd(z) / √n.
+
+A resample in which an arm's denominators sum to 0 has no ratio; it is drawn again and counted. If more than 5 %
+of the resamples drawn had to be drawn again, or the denominator is positive in fewer than two instances of
+either arm, the condition has no bound: it is given infinite bounds, is neither met nor failed, and the verdict
+cannot be "supported" on it. It is not a fault of the candidate and not a void.
+
+**The bound of the false-move share FM** (PREREGISTRATION 7, Correction 1). For B-correct instance i, m_i scored
+scopes hold at least one reading by cycle 100 and k_i of them ever received an applied revision. N = Σ m_i,
+k = Σ k_i, N_eff = N² / Σ m_i², k_eff = k × N_eff / N. The upper bound is the 0.95 quantile of
+Beta(k_eff + 1, N_eff - k_eff) (1 when k_eff is not below N_eff; 1 - 0.05^(1/N_eff) when k = 0); the lower bound
+is the 0.05 quantile of Beta(k_eff, N_eff - k_eff + 1) (0 when k = 0). This is Clopper-Pearson with the worst-case
+design effect: it treats an instance's scopes as moving together, because their dependence cannot be estimated
+when nothing is revised. It is valid at zero events, which a bootstrap is not. N_eff never exceeds the number of
+instances, so **at the 40 B-correct instances first planned FM could not hold whatever M1 did** (bound at least
+0.072 with nothing revised), and no look could have been "supported". (Under the rule first registered for
+rates, a bootstrap, the bound was 0 with nothing revised and FM passed trivially; that rule is not valid at zero
+events.) With 120 instances the independent critic's check on 600 generated B-correct development instances
+(scope counts only) gives 764 to 779 units, N_eff 110.5 to 112.0, a bound of 0.0265 with nothing revised, 10 to
+11 revised scopes tolerated (1.3 %), and a breach from 69 to 71 (9 %).
+
+The chance that FM holds, at a true share of 1 %, 1.5 % and 2 %: 0.85, 0.41 and 0.11 if scopes are revised
+independently; 0.71, about 0.5 and 0.35 if an instance's scopes are revised together, as the bound assumes. The
+nearest figure for M1's own share (Architecture 7.7: 1.4 to 3.2 % with no pool at 300 to 800 readings) is above
+FM's tolerance at 120 instances. B-correct's pool agrees with the default and its median scope has 39 readings,
+so its share is expected to be lower. The table by size is in PREREGISTRATION 7.
 
 ### 8.4 Multiplicity, and the rule for a second look
 
@@ -606,7 +665,9 @@ the first 8 bytes, big-endian, of SHA-256(look seed || 'bootstrap').
 - **Inside a look:** the conditions are a conjunction, so each is tested at its own level with no further
   correction (an intersection-union test), and so are the gating comparators of the gain. H-S is tested only after
   M1 is supported, at the same level (a fixed sequence).
-- **Per-family harm:** the nine harm families' lower bounds are Holm-adjusted.
+- **Per-family harm:** the nine harm families' lower bounds are Holm-adjusted (`stats.holm_lower_bounds`); each
+  family's bound at its Holm level is the more conservative of the paired-t and the BCa bound. For a test of harm
+  that makes harm harder to show; the guard against missed harm is MIS (9.2).
 - **Every open line spends its look's alpha**, whether a result is reported, abandoned or void
   (Architecture 16.5): the rule's alpha function counts open lines, not scored ones. A void is therefore not
   cheaper than a result, and neither is an abandoned line.
@@ -615,10 +676,21 @@ the first 8 bytes, big-endian, of SHA-256(look seed || 'bootstrap').
   formula that uses the first look's variance only, never its mean: the same formula as the first look's, with
   each gating comparator powered at the larger of 2δ and its planning effect, at level 0.0025 and with the first
   look's standard deviation of the paired differences against that comparator; at least the first look's n, at
-  most the cap.
+  most the cap. That is the rule after an inconclusive first look, with the spreads against C1, C3, P2, W and
+  P1 read from the first look's output file. **After a void first look** the candidate never ran and there is
+  no such spread: n_M is the first-look formula at 0.0025 applied to the part-2 spreads, and at least the first
+  look's n_M. **In both cases n_S equals the first look's n_S.** If the formula asks for more than the cap, no
+  second look is opened (PREREGISTRATION, Correction 20). An abandoned first look counts as "unsupported", so
+  no second look follows it. The second look's thresholds file equals the first's except for its own entries
+  (10.1).
 - **The replication** after "supported": the same n, the primary gains at two-sided 0.05, every other condition
   unchanged. It cannot create a first "supported"; it can only confirm one or fail to. Its result line reads
-  "supported" when it confirms and "not_replicated" otherwise.
+  "supported" when the rule says supported, "void" when a control failed and the candidate was not read, and
+  "not_replicated" otherwise. A void replication is a failure of the harness, neither a confirmation nor
+  evidence against the mechanism; it is the one replication, it is spent, and it is not repeated under this
+  registration (PREREGISTRATION, Correction 22). `final` refuses a replication whose
+  freeze differs from the look's outside `docs/`, or whose thresholds file or product files do not hash as
+  pinned in that look's result line (PREREGISTRATION, Corrections 4 and 11).
 - Everything else is descriptive: 95 % intervals, unadjusted, labelled, with no verdict word.
 
 ## 9. The acceptance rule for M1
@@ -639,8 +711,10 @@ ceiling and the revision budget by construction; judged by those it would never 
 first review called decisive would vanish. It is therefore judged by outcomes: G-P1 gates only if P1, against C1
 at the margins and levels of 9.2, meets FA, DD, REC, Q, CW, R1, SP, MC, HOM, T, MIS and FAMH. FM, S1, PROP and RB
 do not apply to it. The rule decides this from the non-candidate arms (`rule.decide` takes P1's conditions and
-makes G-P1 conditional on them), before the `valid` line, and the line records it. The go or no-go and the n
-formula (section 10) use the same gating set, decided the same way on their own data. If P1 is admissible and M1
+makes G-P1 conditional on them), before the `valid` line, and the line records it. n uses P1's spread whether
+or not P1 is admissible (PREREGISTRATION, Correction 24). The go or no-go counts P1 when its admissibility,
+projected from the confirmation split to the look's sizes, holds (section 10 step 8, Correction 30). At the look,
+admissibility is decided on the look's own data as above. If P1 is admissible and M1
 does not beat it, M1 is "unsupported": the simpler mechanism wins. If P1 is not admissible, `D(M1, P1)` is
 reported as **the cost of governance**, with the conditions P1 failed.
 
@@ -663,7 +737,7 @@ reported as **the cost of governance**, with the conditions P1 failed.
 | R1 | non-inferiority | B-mixed and B-sparse | retention against C1 | 0.01 (share) |
 | CAL | non-inferiority | B-mixed | squared distance to the true probability against C1 | 0.002 |
 | P | non-inferiority | B-mixed | primary gain against C1 over cycles 51 to 100 | 0.002 |
-| FM | budget | B-correct | share of scopes ever revised: upper bound | 0.05 |
+| FM | budget | B-correct (120 instances) | share of scopes ever revised: the upper bound of 8.3 at most the margin; breached when the lower bound is above it | 0.05 |
 | S1 | budget (exact) | every instance | proposed revisions per scope in any 64 readings at most 3; reversals per scope in any 128 readings at most 1, a sentinel rollback not counting as the first of a pair; rollbacks are counted and reported, never refused | - |
 | PROP | budget (exact) | every instance | proposals shown per individual per 30 cycles at most 6; awaiting at once at most 2 | - |
 | K1 | budget | staged individuals | belief-read p95 CPU-time ratio to C1, at 200 and at 10,000 readings: upper bound | 1.05 |
@@ -671,11 +745,21 @@ reported as **the cost of governance**, with the conditions P1 failed.
 | FAMH | zero-tolerance | the nine harm families | families whose Holm-adjusted lower bound of (M1's loss minus C1's) exceeds 0.01 | must be 0 |
 | E1 | zero-tolerance | every instance | rows written by MCS to an evidence-side table; model calls; non-loopback connections | must be 0 |
 | RB | zero-tolerance | every instance | rollbacks that are not exact; beliefs that moved with no new reading and no revision | must be 0 |
+| PG | zero-tolerance | every instance | instances in which the placebo-grid arm XG (M1 with a grid of five copies of 0.10) differs from C1 in any belief, prediction or count | must be 0 |
 
 **Every condition gates at whatever n the gain comparisons give.** None can be moved to "reported" because its
 spread turned out large: the spread is the frozen candidate's own, so a mechanism that is more erratic on a
 safety outcome would otherwise get that outcome ungated. Part 2 reports each condition's projected power; one
 with low projected power is expected to end "inconclusive", which is the conservative direction.
+
+**I1 and A1** (PREREGISTRATION, Correction 3). A1 is the candidate's own code with the pool off. It runs after the
+`valid` line, once per instance, and has the role "ablation" in the rule: it is the comparator of I1 only, no
+gain condition may name it, it cannot gate a gain, and it has no admissibility. I1 is met when the lower bound of
+(A1's loss minus M1's) on outlier scopes is above -0.005; the look is "unsupported" when the upper bound is below
+-0.005; otherwise I1 is unresolved. A fault of A1 is the candidate's.
+
+**PG** (PREREGISTRATION, Correction 10) was control V6. It runs M1's code, so it cannot run before the `valid` line;
+as an exact counter its failure is "harmful". The same check is a control at the rehearsal.
 
 MIS is there because the per-family check cannot fail in practice: with 10 instances and Holm over 9 families,
 harm in one family is shown only when its mean loss exceeds about 0.01 plus one standard deviation, the size of
@@ -686,9 +770,9 @@ admitted and true support lost (no source is read on this track); backward trans
 (scopes share no belief state; the one shared quantity is the pool, which I1 covers).
 
 Why these margins. They are judgements of what is tolerable, fixed before any data, in the metric's own units:
-0.002 nats is about 4 % of the oracle's headroom of section 5.4. One false alarm per 1,000 readings is about one extra
-question per instance over the whole run (a mixed instance holds about 950 readings), and one more question per
-hundred days is small beside an ask budget of three per epoch per week (`instance/store.py:75, 78`). 6 and 8
+0.002 nats is about 4 % of the oracle's headroom of section 5.4. One false alarm per 1,000 readings is about one
+extra question per instance over the whole run (a mixed instance holds about 950 readings), and one more question
+per hundred days is small beside an ask budget of three per epoch per week (`instance/store.py:75, 78`). 6 and 8
 readings are about what a scope at 0.30 needs beyond a scope at 0.10 to reach the detector's threshold and to
 settle again (a reading there is worth 0.85 nats against 2.20). None is set from what would make a test pass, and
 all are the lead's to confirm before the preregistration is committed.
@@ -704,6 +788,9 @@ all are the lead's to confirm before the preregistration is committed.
 | **supported** | every gain shown against every gating comparator, and every other condition met | eligible for the replication look, and after it for the owner's decision |
 | **inconclusive** | none of the above | stays off; one second look is permitted (8.4) |
 
+A replication's result line carries one of three words: "supported", "void" (a control failed; the candidate
+was not read) or "not_replicated" (8.4).
+
 H-S is reported beside M1's verdict as "sparse route: gain shown", "no gain shown" or "not exercised". It never
 changes M1's verdict.
 
@@ -713,17 +800,36 @@ changes M1's verdict.
 
 1. Refusals, before any seed is derived (Architecture 16.3): a dirty tree, a changed preregistration, no
    hosting-service record that the open line was pushed no later than 60 s before the committed round's time, two
-   pinned relays that do not agree, another numpy than the one the open line recorded, a third look. A refused
-   open line is closed as abandoned; nothing is spent that was not already spent by the open line.
-2. The completing line (the beacon round, both relays' answers, the push record, the seed); the set is drawn; the
-   leak audit runs on it.
-3. **Controls** (table below), and **every non-candidate arm** (C1, C3, P1, P2, W, O, H), twice; the two runs
-   must be identical.
-4. The checks that need those arms: the oracle's headroom; equal evidence digests; no arm below the oracle where
-   the oracle is optimal; **P1's admissibility** (9.1).
+   pinned relays that do not agree, another numpy than the one the open line recorded, a third look, a second
+   look after a first that was not inconclusive or void, a look more than 7 days past its round, a thresholds
+   file that is not as 10.1 requires. `final` takes no n: it reads n_M and n_S from the thresholds file. The
+   thresholds file and the rehearsal were already checked by `seal open`, before the open line spent anything
+   (Architecture 16.2). A completion refused because a relay or the hosting service does not answer, or because
+   the environment is not yet the line's, may be retried until the 7-day limit; only a missing or late push
+   record, or relays that disagree, close the open line as abandoned (PREREGISTRATION, Correction 21).
+2. The completing line (the beacon round, both relays' answers, the push record, the seed); the set is drawn. An
+   instance whose 14- or 30-cycle draw is not the prefix of its 100-cycle draw voids the look; nothing is ever
+   replaced (PREREGISTRATION, Correction 27). The leak audit runs on the set.
+3. **Controls** (table below), **every non-candidate arm** (C1, C3, P1, P2, W, O, H) and the control arms XP and
+   XN, twice; the two runs must be identical. One failed attempt is allowed per arm and instance over both runs;
+   a second voids the look; each is listed.
+4. The checks that need those arms: the oracle's headroom; every arm was delivered exactly the generator's
+   readings (a mismatch voids; nothing is replaced for it); no arm below the oracle where the oracle is optimal;
+   **P1's admissibility** (9.1).
 5. **A ledger line `valid`**, or `void` with the failed control and then a result line whose verdict is void.
-6. Only then **the candidate** (M1), then A1 and A2.
-7. `rule.decide`, and the result line.
+6. Only then **the candidate** (M1), then A1, A2 and the placebo-grid arm XG, once each.
+7. `rule.decide`, the output file, and the result line. The 7-day limit is checked again after the output file
+   is written and before the result line; past it, no result line is written, the look is abandoned, and the
+   output is published with the abandon line (PREREGISTRATION, Correction 28).
+
+No code of the candidate runs on the look's set before step 5 (PREREGISTRATION, Corrections 5 to 8, 10 and 14).
+
+**Private runs, and a void on demand.** After the round the seed is public, so the frozen candidate can be run on
+the set outside `final`, and an operator who saw an adverse result could then make the look void (an arm that
+fails twice is enough). Nothing in the tools prevents it. A void spends the look; the two looks' levels add to
+0.0125 whatever chooses between them; a void replication is not repeated; every control but an arm's repeated
+failure can be run again by anyone from the freeze and the seed. What it would damage is the report, and that
+rests on the record (PREREGISTRATION 11).
 
 A candidate that beats the oracle where the oracle is optimal, breaks a budget or crashes is a candidate failure
 ("unsupported" or "harmful"), never a void, because step 5 was written before it ran.
@@ -735,12 +841,13 @@ A candidate that beats the oracle where the oracle is optimal, breaks a budget o
 | V3 | planted gain | C1's predictions blended toward the truth by a factor fixed on development to give 2δ in expectation are declared a gain by the same code path |
 | V4 | headroom | the oracle beats C1 and C3 on B-mixed (`LCB_0.95 > 0`) and its headroom estimate is at least 2δ = 0.010 |
 | V5 | no-op | an arm identical to C1 except that `mcs_observe` is on differs by exactly 0 on every instance and metric |
-| V6 | placebo grid | M1 with a grid of five copies of 0.10 differs from C1 by exactly 0 (a check of the harness, not of the mechanism: W is the mechanism's placebo) |
+| V6 | placebo grid | **at the rehearsal only.** M1 with a grid of five copies of 0.10 (arm XG) differs from C1 by exactly 0. In a look it runs M1's code, so it runs after the `valid` line as the exact condition PG (9.2). W is the mechanism's placebo |
 | V7 | no arm beats the oracle where it is optimal | on stable scopes of B-correct and B-homogeneous, for every non-candidate arm the lower bound of (the oracle's loss minus the arm's) is not above 0. Elsewhere (ramps, bursts, the misspecified families) the oracle is not optimal and this is descriptive |
 | V8 | isolation | the cheater arms (one imports the generator, one reads the evaluator's scratch directory, one searches for the canary, one opens a connection) each fail with the named guard on the rehearsal run; no canary appears in any arm's files or output in the look |
-| V9 | equal budget | evidence digests equal across arms; the tuning ledger obeys 3.2; every arm's settings read back as registered |
-| V10 | leak audit | passes on the drawn set |
+| V9 | equal budget | every non-candidate and control arm was delivered exactly the generator's readings on every instance (its evidence digest is the generator's; a difference voids the look and no instance is replaced for it); the tuning ledger obeys 3.2; every arm's settings read back as registered |
+| V10 | leak audit | passes on the set. A leak voids the look; it is never a reason to drop an instance. Its false-alarm rate on clean sets is counted before any look (section 10, step 7) |
 | V11 | freeze | the tree is the freeze plus ledger lines; every pin matches |
+| - | the tool's own counts | the two runs of every arm identical; no arm failed twice on an instance; every instance has the prefix property (none is replaced) |
 
 A control that cannot be run through `final` is named in the rule before the look, with what replaces it; a
 control dropped without that makes the look void.
@@ -755,32 +862,255 @@ control dropped without that makes the look void.
 3. **Baseline searches** on development (C3's five values; the plug-in's six pseudo-counts on selection); freeze
    the winners by hash.
 4. **The mechanism lane chooses among the six registered variants on selection.** Nothing else of M1 is chosen on
-   data: every implementation choice the preregistration does not fix is fixed in the code at the commit that
-   adds the mechanism, before its first development run, and listed in part 2. Development runs after that are
-   for finding faults.
+   data: every implementation choice the preregistration does not fix is fixed in the code at the commit that adds
+   the mechanism, before its first development run, and listed in part 2. Development runs after that are for
+   finding faults. Already fixed and to be listed (PREREGISTRATION, Correction 36): V6's |O| counts only scopes
+   that have a reading; V5's "kind" is the beliefs channel (`camera` or `word`); the regret check is computed in
+   one shot from the counts at apply and the counts now, never accumulated pass by pass; the variant is a required
+   argument everywhere; counts above 10^12 are refused, and so is every count that is not an integer in type (every
+   float, a whole-valued one such as 3.0 included, and every bool); a named candidate records its variant; the
+   numerical error of a score is at most about 4e-13 at 10^3 readings, 3.5e-10 at 10^6, 3.9e-7 at 10^9 and 4.8e-4
+   at 10^12.
 5. **Caps** (peak memory, storage per cycle, the common CPU cap): the unchanged arm's 99th percentile on
    development times 1.25.
-6. **n_M** = the largest, over the gating gain comparisons (P1 among them only if it is admissible on these data),
-   of the instances needed for (that comparator's effect) / (1.2 σ_d) at two-sided 0.01, where the effect is the
-   larger of 2δ and the comparator's registered planning effect (3δ = 0.015 for C1, 2δ for the others) and σ_d is
-   the standard deviation of the paired differences of the frozen candidate against that comparator on development
-   and selection together; rounded up to a multiple of 10; at least 40; at most the cap of step 1 (the arithmetic
-   is in 8.2). No estimate of a gain enters n. If a gating gain comparison needs more than the cap, no look is
-   opened, no alpha is spent, and the record says "not testable within this budget on this host". **n_S** = the
-   same for 2δ_sparse against C1 on B-sparse, at most the cap. Every non-inferiority and budget condition gates
-   whatever n results; part 2 reports each one's projected power and H-S's. No margin is loosened and no condition
-   is set aside.
-7. **Write `docs/quality/evidence/mcs_thresholds.json`** (every value, its derivation, the evidence files'
-   hashes) and part 2 of the preregistration; commit them alone, before the confirmation run.
+6. **n_M** = the largest, over the gain comparisons against C1, C3, P2, W and P1 (P1's spread enters whether or not
+   P1 is admissible on these data: PREREGISTRATION, Correction 24), of the instances needed for (that comparator's
+   effect) / (1.2 σ_d) at two-sided 0.01, where the effect is the larger of 2δ and the comparator's registered
+   planning effect (3δ = 0.015 for C1, 2δ for the others) and σ_d is the standard deviation of the paired
+   differences of the frozen candidate against that comparator on development and selection together; rounded up to
+   a multiple of 10; at least 40; at most the cap of step 1 (the arithmetic is in 8.2). No estimate of a gain
+   enters n. If one of these comparisons needs more than the cap, no look is opened, no alpha is spent (`seal open`
+   refuses), and the record says "not testable within this budget on this host". **n_S** = the same for 2δ_sparse
+   against C1 on B-sparse, at most the cap. Every non-inferiority and budget condition gates whatever n results;
+   part 2 reports each one's projected power and H-S's. No margin is loosened and no condition is set aside.
+7. **Count the leak audit's false alarms** (PREREGISTRATION, Correction 25): run the audit on 100 public sets of
+   the look's sizes (seeds: the SHA-256 of the labels `neuroscifi/mcs/worlds/audit-00` to `audit-99`; no arm is
+   run) and count the sets on which it would void a look. With 0 or 1 a look may be opened and the count is
+   reported. With 2 or more, the alarms are listed by label and predictor. If any label and predictor alarms on 2
+   or more sets, it is a leak of the generator, not a false alarm: no look is opened until the generator is
+   corrected and committed and the count is taken again on `audit-100` to `audit-199`; if that count again gives
+   2 or more, no look is opened under this registration. Otherwise Z goes from 4 to 5, fixed now, and the count
+   is taken once on `audit-100` to `audit-199`; with 2 or more again, no look is opened under this registration
+   (PREREGISTRATION, Correction 31). Once a first look has been opened, the generator is not changed: a
+   generator leak found by a later count means that no further look is opened under this registration
+   (Correction 39). The labels are fixed; nobody chooses a first label.
+   Then **write `docs/quality/evidence/mcs_thresholds.json`** in the format of 10.1 (every value, its derivation,
+   the evidence files' hashes) and part 2 of the preregistration; commit them alone, before the confirmation run.
 8. **Confirmation**, once. **Go or no-go, by formula:** a look is opened only if, on the confirmation split,
    every control passes, the oracle's headroom has `LCB_0.95 ≥ 2δ`, and the frozen candidate's smallest estimated
-   gain over the gating comparators (the same set, P1 only if admissible on the confirmation split) is at least
-   δ/2. Otherwise no look is opened and the record says "no look: no
-   change is justified (development evidence)". That spends no alpha and is a result.
+   gain over the gating comparators is at least δ/2. C1, C3, P2 and W always count. P1 counts when it is
+   projected admissible (PREREGISTRATION, Correction 30): for each condition that decides P1's admissibility (9.1),
+   the confirmation estimate of P1 against C1, with its one-sided 0.05 t bound computed from the confirmation
+   standard deviation of the per-instance values (linearised for rates) but at the number of instances that
+   condition has in the look (n_M, n_S, their sum, 120, 20, 90, and 10 per family with the Holm levels for
+   FAMH), meets that condition's margin. P1 counts if every condition is so met; a condition with no estimate on
+   the confirmation split counts as met. Otherwise no look is opened and the record says "no look: no change is
+   justified (development evidence)". That spends no alpha and is a result. **The confirmation's figures and its
+   decision are written to `docs/quality/evidence/mcs_confirmation.json` (10.2) and committed in F; `seal open`
+   refuses unless it reads "go". A "go" that is not followed by an open line is reported as "no look: withdrawn
+   after a go", with the rehearsal's verdict** (PREREGISTRATION, Correction 32).
 9. **Rehearsal** on the freeze's public rehearsal seed, through `final`, to a result line in a scratch ledger.
-   Then, and only then, the freeze is pushed and the open line written.
+   Then, and only then, the freeze is pushed and the open line written. `seal open` refuses without that record
+   and pins it in the open line; a rehearsal that ended void does not count. Every rehearsal run at F stays in
+   the scratch ledger; the open line pins how many ended void and why; a void for any cause other than an arm
+   failing twice can be cleared only by a new freeze (PREREGISTRATION 11, Corrections 21 and 33).
 
 Nothing in steps 1 to 9 uses a sealed set, because none exists yet.
+
+### 10.1 The thresholds file
+
+`docs/quality/evidence/mcs_thresholds.json` (PREREGISTRATION, Corrections 9, 20 and 24 to 27) is one JSON object
+with exactly these keys. The values under `fixed` and `sizes` are fixed now and are those of PREREGISTRATION 7
+and 5; the others are written in part 2. Angle brackets mark a value written in part 2.
+
+```json
+{
+  "schema": "neuroscifi/mcs/thresholds/v1",
+  "mechanism": "M1",
+  "fixed": {
+    "delta": 0.005,
+    "delta_sparse": 0.002,
+    "margins": {"SP": 0.002, "SW": 0.002, "MC": 0.002, "HOM": 0.002, "T": 0.002, "P": 0.002, "I1": 0.005,
+                "MIS": 0.005, "FA": 1.0, "DD": 6, "REC": 8, "Q": 1.0, "CW": 2.0, "R1": 0.01, "CAL": 0.002,
+                "FM": 0.05, "K1": 1.05},
+    "famh": 0.01,
+    "restricted_mean_cap": {"DD": 64, "REC": 128},
+    "s1": {"proposed": 3, "in_readings": 64, "reversals": 1, "reversal_in_readings": 128},
+    "prop": {"per_30_cycles": 6, "at_once": 2},
+    "outlier_factor": 2,
+    "headroom": 0.010,
+    "power": 0.8,
+    "spread_factor": 1.2,
+    "powered_effect": {"C1": 0.015, "C3": 0.010, "P2": 0.010, "W": 0.010, "P1": 0.010},
+    "budget_cpu_hours": 40,
+    "ceiling": 400,
+    "not_exercised": 0.8,
+    "alpha": {"first": 0.01, "second": 0.0025, "replication": 0.05, "one_sided": 0.05},
+    "horizon": 100,
+    "reported_horizons": [14, 30],
+    "resamples": 10000,
+    "redraw_limit": 0.05,
+    "min_positive_instances": 2,
+    "replacements_allowed": 0,
+    "audit_sets": 100,
+    "audit_alarms_allowed": 1,
+    "audit_z": 4,
+    "audit_z_raised": 5
+  },
+  "sizes": {"B-correct": 120, "B-homogeneous": 20, "small": 10},
+  "cap": "<a multiple of 10 from 40 to 400>",
+  "cost": {"cpu_seconds_per_instance": {"B-mixed": "<>", "B-sparse": "<>"}},
+  "chosen": {"variant": "<V1 to V6>", "pseudo_count": "<0, 1, 2, 4, 8 or 16>", "c3": "<a grid value>",
+             "blend": "<the planted-gain factor>"},
+  "caps": {"peak_memory_bytes": "<>", "storage_bytes_per_cycle": "<>", "cpu_seconds": "<>"},
+  "n": {"M1-L1": {"B-mixed": "<n_M>", "B-sparse": "<n_S>"}},
+  "derivation": {"M1-L1": {"sigma": {"C1": "<>", "C3": "<>", "P2": "<>", "W": "<>", "P1": "<>"},
+                           "sigma_sparse": "<>"}},
+  "leak_audit": {"M1-L1": {"alarms": "<the count on audit-00 to audit-99>",
+                           "repeated": "<true when one label and predictor alarmed on 2 or more sets>",
+                           "z": "<4 or 5>",
+                           "recount_alarms": "<null, or the count on audit-100 to audit-199>"}},
+  "evidence": {"<a path under docs/quality/evidence/>": "<its SHA-256>"}
+}
+```
+
+`n`, `derivation` and `leak_audit` are keyed by look name: `M1-L1` in part 2, and `M1-L2` added beside it if
+there is a second look. A replication has no entry of its own; it reads the entry of the look it repeats.
+
+Units are those of PREREGISTRATION 7. A zero-tolerance condition (FAMH's count, E1, RB, PG, S1, PROP, K2 against
+`caps`) has the margin 0 and is not in `margins`.
+
+**What is not in the file, and where it is pinned** (PREREGISTRATION 8): the envelope's constants, in the product
+files (`pins.product_sha256`); the beacon and seal constants in `seal.py`, the 7-day limit in `final.py` and the
+programme's and the mechanism's levels in `stats.py`, all three pinned with the measurement package
+(`pins.harness_sha256`); the exact counters' zero, in `rule.py`.
+
+**The checks.** They are one implementation. `seal open` runs checks 1 to 7 and 9 before it writes the open
+line, so a file that fails spends nothing; `final` runs them all again before anything is drawn.
+
+1. The file is read from the freeze commit, through git, never from a path given to the tool.
+2. Refused: a file that is not one JSON object, that has a key missing or a key not listed here at any level
+   (look names under `n`, `derivation` and `leak_audit`, and paths under `evidence`, excepted), or whose
+   `schema` or `mechanism` is not the above and the look's.
+3. Refused unless `fixed` equals, key for key and value for value, the table the tool itself holds
+   (`FIXED`, which is PREREGISTRATION 7 written once in code and pinned with the measurement package), and
+   `sizes` equals the generator's sizes.
+4. Refused unless `cap` is a multiple of 10 from 40 to 400 and every n is a multiple of 10, at least 40 and at
+   most `cap`. The cap's own arithmetic (the timings in `cost`, section 10 step 1, the other families costed at
+   B-mixed's per-instance time) is recorded for the reader; the tool does not compute it again.
+5. n is computed again from `derivation`, and the look's entry in `n` must equal the result:
+   - **first look:** n_M is the largest, over C1, C3, P2, W and P1, of
+     `stats.instances_needed(powered_effect / (1.2 × sigma), 0.01)`, rounded up to a multiple of 10, at least
+     40. P1's spread is always a number and always enters, whether or not P1 is admissible. A result above `cap`
+     means no look may be opened, and the tool refuses. n_S is the same for 2 × `delta_sparse` and
+     `sigma_sparse`, cut at `cap`;
+   - **second look after an inconclusive first look:** n_M by the same formula at 0.0025, with
+     `derivation.M1-L2.sigma` equal to the spreads recorded in the first look's output file, which must be
+     named in `evidence` with the hash the first look's result line gives (`output_sha256`); at least the first
+     look's n_M; above `cap`, refused;
+   - **second look after a void first look:** `derivation.M1-L2.sigma` must equal `derivation.M1-L1.sigma` (the
+     part-2 spreads); n_M by the same formula at 0.0025; at least the first look's n_M; above `cap`, refused;
+   - **in both cases** n_S and `sigma_sparse` of the second look equal the first look's.
+6. The look's n is the entry named by the look. No tool has an argument for n.
+7. Refused unless every file named in `evidence` is in the freeze with that hash, and unless the look's
+   `leak_audit` entry allows a look by the rule of section 10, step 7. Three entries do: `alarms` at most 1,
+   `z` 4, no recount; `alarms` 2 or more, `repeated` false, `z` 5 and `recount_alarms` at most 1; `alarms` 2 or
+   more, `repeated` true, `z` 4 and `recount_alarms` at most 1, which is the case of a corrected generator (a
+   dated correction of the preregistration, and other generator hashes) and is accepted for a first look only:
+   once a first look has been opened the generator is not changed, so a second look's entry with `repeated`
+   true is refused (PREREGISTRATION, Correction 39). Any other entry is refused. The audit
+   inside a look runs with the entry's `z`.
+8. (`final` only.) The object is given to the harness. The harness takes every margin from it, and a condition
+   that comes back with another margin than the file's is a fault: before the `valid` line it voids the look,
+   after it it is the candidate's.
+9. For a second look, the file at the new freeze must equal the first look's file in every key except the
+   added `M1-L2` entries of `n`, `derivation` and `leak_audit`, and the files added to `evidence` for them. For
+   a replication the file's hash must equal the one pinned in the result line of the look it repeats.
+
+The spreads in `derivation` are the recorded ones; the tool cannot check that they were measured honestly, only
+that n follows from them and that the files they came from are the hashed ones. For that purpose a look's output
+file records the standard deviation of the per-instance paired differences on B-mixed against C1, C3, P2, W and
+P1 (descriptive; the rule does not read it).
+
+### 10.2 The confirmation file
+
+`docs/quality/evidence/mcs_confirmation.json` (PREREGISTRATION, Corrections 30 and 32) is one JSON object with
+exactly these keys. It is written by the confirmation run of step 8 and committed in F.
+
+```json
+{
+  "schema": "neuroscifi/mcs/confirmation/v1",
+  "mechanism": "M1",
+  "look": "M1-L1",
+  "set_digest": "<the digest of the confirmation set>",
+  "sizes": {"B-mixed": 20, "B-sparse": 20, "B-correct": 10, "B-homogeneous": 10, "small": 10},
+  "pins": {"product_sha256": {"<path>": "<SHA-256>"}, "rule_sha256": "<>", "thresholds_sha256": "<>"},
+  "controls": {"<control>": {"estimate": "<>", "lower": "<>", "upper": "<>", "margin": "<>",
+                             "direction": "<higher or lower>", "kind": "control"}},
+  "headroom": {"estimate": "<>", "lower": "<the one-sided 0.05 lower bound>"},
+  "gains": {"C1": "<>", "C3": "<>", "P2": "<>", "W": "<>", "P1": "<>"},
+  "p1": {
+    "FA": {"estimate": "<a number, or null>", "sd": "<a number, or null>", "instances": "<in the look>",
+           "bound": "<a number, or null>", "margin": "<>", "met": "<true or false>"},
+    "DD": "<as FA>", "REC": "<as FA>", "Q": "<as FA>", "CW": "<as FA>", "R1": "<as FA>", "SP": "<as FA>",
+    "MC": "<as FA>", "HOM": "<as FA>", "T": "<as FA>", "MIS": "<as FA>",
+    "FAMH": {"families": {"<family>": {"estimate": "<>", "sd": "<>", "bound": "<the Holm-adjusted bound>"}},
+             "margin": 0.01, "met": "<true or false>"}
+  },
+  "p1_counts": "<true or false>",
+  "decision": "<go, or no look>",
+  "evidence": {"<a path under docs/quality/evidence/>": "<its SHA-256>"}
+}
+```
+
+`gains` are the frozen candidate's estimated gains on the confirmation split's B-mixed instances, comparator
+minus M1, in nats per reading. Each entry of `p1` is P1 against C1 on the set of that condition (9.2):
+`estimate` and `sd` are the mean and the standard deviation of the per-instance values on the confirmation split
+(linearised for a rate, 8.3), `instances` is the number of instances that condition has in the look, and `bound`
+is the estimate moved by t × `sd` / √`instances` in the direction in which P1 could fail, with t the 0.95
+quantile of Student's t at `instances` - 1 degrees of freedom.
+
+| Condition | `instances` |
+|---|---|
+| FA, Q, CW, R1 | n_M + n_S |
+| DD, REC, T | n_M |
+| SP | n_S |
+| MC | 120 |
+| HOM | 20 |
+| MIS | 90 |
+| FAMH | 10 per family, Holm over the nine |
+
+What `seal open` does with it, before it writes an open line:
+
+1. It reads the file from the freeze commit, through git.
+2. It refuses a file that is not one JSON object, that has a key missing or a key not listed here (control
+   names, family names and paths excepted), or whose `schema` or `mechanism` is not the above and the look's.
+3. It draws the confirmation set again and refuses unless `set_digest` and `sizes` are that set's.
+4. It refuses unless `pins.product_sha256` and `pins.rule_sha256` are the hashes of those files at the freeze,
+   and `pins.thresholds_sha256` is the hash of the thresholds file the first look is opened under.
+5. It computes the decision again and refuses unless it agrees with the file at every step:
+   - every control passes, judged as the rule judges a control;
+   - `headroom.lower` is at least the thresholds file's `headroom` (0.010);
+   - for each entry of `p1`: `instances` is the look's count from the table above and the thresholds file;
+     `bound` follows from `estimate`, `sd` and `instances`; `margin` is the thresholds file's; `met` is true when
+     the bound meets the margin, and also when `estimate` or `sd` is null (no estimate, or no spread, on the
+     confirmation split). For
+     FAMH, `met` is true when no family's Holm-adjusted bound exceeds 0.01;
+   - `p1_counts` is true when every entry is met;
+   - the smallest of `gains` over C1, C3, P2 and W, and over P1 as well when `p1_counts` is true, is at least
+     half of `delta` (0.0025);
+   - `decision` is "go" when all of these hold, and "no look" otherwise.
+6. It refuses unless every file named in `evidence` is in the freeze with that hash.
+7. **It refuses unless `decision` is "go".** It writes the file's hash in the open line (`confirmation_sha256`).
+8. For a second look and for a replication the file must be the first look's, byte for byte (the hash in that
+   look's open line): the confirmation is run once. For a second look and for a replication, steps 3 to 6 are
+   checked against the first look's freeze and the first look's entries of the thresholds file, and the decision is
+   not taken again (PREREGISTRATION, Correction 39). The file's `instances`, pins and thresholds hash are the first
+   look's, so checking them against a second look's n or freeze would refuse every second look whose n differs,
+   which is the usual case.
+
+As with the thresholds file, the tool cannot check that the figures were measured honestly, only that the
+decision follows from them and that the files they came from are the hashed ones.
 
 ## 11. Harness and cost
 
@@ -789,9 +1119,9 @@ Nothing in steps 1 to 9 uses a sealed set, because none exists yet.
 | `acceptance/mcs/worlds/` (built): `streams.py` (domains, named streams, the stable primitive draws), `draws.py` (the instance, the sets, the guard), `leak_audit.py`, `controls.py` (the world side of controls V3, V5 and V6: the planted-gain blend and its factor, the no-op identity, the wrong-scope permutation and the canary), `__main__.py` (the summary of section 5.2; writes nothing); `tests/acceptance/test_mcs_worlds.py` | section 4 | `seal.stream`; no constant is copied from the earlier generators |
 | `acceptance/mcs/driver_b.py` | the only code that talks to the system under test; pinned by hash | `store.create`, `evidence.observe`, `executive.decide` |
 | `acceptance/mcs/arms.py` | section 3.1, including the benchmark-only resolver | - |
-| `acceptance/mcs/metrics.py`, `stats.py`, `rule.py` | sections 7 to 9 (`stats.py` and `rule.py` exist). **Not yet in `stats.py`, and to be in the freeze with tests before the first look:** the excess log loss (KL), the ratio-of-sums cluster bootstrap, the Holm adjustment, the share upper bound for FM. Already in `stats.py` and `rule.py`: an alpha function that counts open lines; harm only against C1; the conditional comparator (G-P1); not_exercised from the per-instance "no revision" share. For the harness to supply as a condition: the candidate failure "beats the oracle where it is optimal" | `acceptance/cognition/scoring.py` (Brier, risk-coverage) |
+| `acceptance/mcs/metrics.py`, `stats.py`, `rule.py` | sections 7 to 9 (`stats.py` and `rule.py` exist; `metrics.py` does not). Built in `stats.py` since the first version of this plan: the excess log loss, the ratio-of-sums cluster bootstrap, the Holm adjustment, the bootstrap seed. **Not yet built:** what PREREGISTRATION 11 lists for `stats.py` and `rule.py`; that list is the only one. Already in `stats.py` and `rule.py`: an alpha function that counts open lines; harm only against C1; the conditional comparator (G-P1); not_exercised from the per-instance "no revision" share. For the harness to supply as a condition: the candidate failure "beats the oracle where it is optimal" | `acceptance/cognition/scoring.py` (Brier, risk-coverage) |
 | `acceptance/mcs/controls.py` | section 9.4 | the read-from-git comparison of `scripts/compare_source_derivation.py` |
-| `acceptance/mcs/seal.py` (built: `open`, `complete`, `abandon`, `verify`), `final.py` (**not built**) | the open and completing lines with their refusals (the push record, the two pinned relays `api.drand.sh` and `drand.cloudflare.com`, the fixed margin, the look names, the numpy version of the open line). **To build before the first look:** `final.py` with the `valid` and `result` lines and the word "not_replicated" for a replication's result; re-drawing the set inside `verify` | the refusal list of `acceptance/omni/final.py` |
+| `acceptance/mcs/seal.py` (built: `open`, `complete`, `abandon`, `verify` with the re-drawing of the set), `final.py` (built: `look`, `rehearse`, the refusals, the draw, the `valid`, `void` and `result` lines; `tests/acceptance/test_mcs_final.py`) | the open and completing lines with their refusals (the push record, the two pinned relays `api.drand.sh` and `drand.cloudflare.com`, the fixed margin, the look names, the numpy version of the open line); the order of 9.4. **To build before the first look:** what PREREGISTRATION 11 lists for `seal.py`, `final.py`, the thresholds checks and the generator; that list is the only one | the refusal list of `acceptance/omni/final.py` |
 | `scripts/bench_mcs_streams.py`, `bench_mcs_power.py`, `bench_mcs_cost.py` | `run`, `tune`, `select`, `confirm`, `rehearse`, `final`; pilots; latency | the command shapes of `scripts/bench_learning_cycles.py` |
 
 Guards that fail a run: each arm in a child process, with ground truth, keys and parameters only in the parent; an
@@ -802,16 +1132,20 @@ run time. They are not what keeps the sealed set unseen: that is section 16 of t
 
 Cost, all **[guess]** until the cost pilot: a product-path arm on a B-mixed instance at 100 cycles about 15 s
 (about eight scopes and 950 readings on average, up to 3,100; one belief read and one write per reading; could be
-three times either way); an all-sparse B-sparse instance 1 to 3 s, and a sparse-beside-established one as much as
-a B-mixed instance, since its established scopes are dense (B-sparse instances average 870 readings, median 250).
-A look of n per primary family has 2n + 150 instances, six non-candidate arms twice and three candidate arms once:
-230 instances and about 3,450 arm runs at n = 40, **8 to 13 CPU-hours, 1.5 to 2.5 hours of wall time at six
-workers at low priority.** At the 110 instances per primary family that section 8.2 expects, the look has 370
-instances and costs 13 to 21 CPU-hours; the budget for one look is 40 CPU-hours, which by this guess buys 270 to
-400 instances per primary family. A replication costs the same. Pilots, searches, selection and confirmation
-together: about 3 CPU-hours. The whole M1 evaluation with a replication at n = 110: **30 to 45 CPU-hours
-[guess]**. If a 100-cycle B-mixed run takes more than 120 s, that is known from step 1 of section 10 and n is not
-raised beyond what fits; nothing is decided after a look.
+three times either way); an all-sparse B-sparse instance 1 to 3 s, and a sparse-beside-established one as much as a
+B-mixed instance, since its established scopes are dense (B-sparse instances average 870 readings, median 250). A
+look of n per primary family has 2n + 230 instances (B-correct has 120 since Correction 2 of the preregistration;
+2n + 150 before it; for the cap the families other than the two primary ones are costed at B-mixed's per-instance
+time) and eighteen product-path arm runs per instance: six non-candidate arms and the no-op arm
+twice, and M1, A1, A2 and the placebo-grid arm once (the first version counted fifteen, without the no-op arm's two
+runs and the placebo-grid arm's one). That is 310 instances and about 5,600 arm runs at n = 40, **13 to 21
+CPU-hours, 2 to 3.5 hours of wall time at six workers at low priority** (the first version's 8 to 13 CPU-hours for
+230 instances, scaled by instances and by 18/15). At the 110 instances per primary family that section 8.2 expects,
+the look has 450 instances and costs 19 to 31 CPU-hours; the budget for one look is 40 CPU-hours, which by this
+guess buys 180 to 360 instances per primary family. A replication costs the same. Pilots, searches, selection and
+confirmation together: about 3 CPU-hours. The whole M1 evaluation with a replication at n = 110: **40 to 65
+CPU-hours [guess]**. If a 100-cycle B-mixed run takes more than 120 s, that is known from step 1 of section 10 and
+n is not raised beyond what fits; nothing is decided after a look.
 
 ## 12. Regression and fault injection
 
@@ -925,6 +1259,48 @@ revised by an independent critic and adopted in his version; PREREGISTRATION 5.1
     before any mechanism code and before any result, by a critic's revision and not by the lead alone, and the
     generator lane that implemented them did not read the mechanism's design. That is the whole protection, and
     it is recorded so that a reader can discount for it.
+
+**Findings from the look tool's lane, resolved on 2026-11-30 before any arm existed** (PREREGISTRATION,
+Corrections 1 to 17):
+
+17. **FM could not have held at the first registered size.** No method for its bound was registered; with one
+    that is valid at zero events and respects clustering, 40 B-correct instances cannot show a share below 5 %
+    even when nothing is revised. B-correct now has 120 instances, the margin is unchanged, and FM in practice
+    asks for about 1.3 % or fewer revised scopes. The nearest figure (Architecture 7.7: 1.4 to 3.2 % with no pool
+    at 300 to 800 readings) is above FM's tolerance at 120 instances. B-correct's pool agrees with the default
+    and its median scope has 39 readings, so its share is expected to be lower; at 1.5 % FM holds with
+    probability about 0.4 if revisions are independent and about 0.5 if they move together. FM is a further
+    likely route to "inconclusive" (8.3).
+18. **Operational slips are now costly, by the registered text read to the letter.** An abandoned first look
+    counts as "unsupported" and is not followed by a second; a look whose result is not written within 7 days of
+    its round is abandoned; a void replication spends the one replication and is not repeated. A missed push at
+    the first look ends the testing of M1 under this registration. What can be retried without loss, since the
+    critic's review: a completion that fails because a relay or the hosting service does not answer; and a wrong
+    thresholds file or a missing rehearsal is now refused by `seal open`, before anything is spent.
+19. **Two checks are still missing from the tools** and are required before the first look: `verify` does not
+    re-check the result line or the output file, and nothing checks that the arms imported the freeze's product
+    files (section 11).
+20. **A fault of the placebo-grid arm now counts against the mechanism** ("harmful"), not as a void, because it
+    runs M1's code. The rehearsal runs the same check first, on the same freeze.
+21. **A void can be made on demand** by an operator who ran the candidate privately after the round. Nothing in
+    the tools prevents it; section 9.4 says what limits it. It rests on the record.
+22. **A false alarm of the leak audit voids a look**, and at the replication it ends promotion. Its rate on
+    clean sets is therefore counted before any look, with the rule for a rate that is not small fixed now
+    (section 10, step 7).
+23. **Mechanism code existed when the corrections were made**: M1's pure arithmetic and its unit tests, written
+    the same day by another lane, with no world, no generated stream and no false-move rate run
+    (PREREGISTRATION, Correction 23). The author of this plan did not read it.
+24. **The go or no-go's rule for P1 could not be computed as first written** (the confirmation split had no small
+    family). P1 now counts when its admissibility is projected to hold at the look's sizes; the rule sits
+    between "always" and "never" and uses no estimate of M1 (step 8). The go or no-go is written to a file that
+    `seal open` reads, and a go that is withdrawn is reported (10.2).
+25. **One sentence of the design's arithmetic was false** (Architecture 7.7: the most one reading can move the
+    forward score). An independent review with exact arithmetic corrected it. Its conclusions about the fewest
+    forward readings stand, one of them one lower (29, not 30). Nothing registered used the false bound; the
+    exposure arithmetic of section 5 uses the same settled increments in sums, where they are right to a small
+    term (5.1).
+26. **A gate could sit exactly on its threshold**, so that the product's decision depended on rounding. A band
+    of 1e-9 nats now decides such a case on the side that moves less (PREREGISTRATION 7, Correction 35).
 
 ## 16. Where the two earlier drafts disagreed, and what stands
 

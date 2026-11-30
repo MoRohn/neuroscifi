@@ -2,7 +2,9 @@
 
 This file is written and committed **before any MCS mechanism code exists**, before any development run of a
 mechanism, and before any look. Its commit hash and time are the audit trail. Nothing below may be changed after
-results are seen. A correction is appended under "Corrections", dated, with the original sentence kept.
+results are seen. A correction is appended under "Corrections", dated, with the original sentence kept; the text
+above it is then edited to agree and points at the correction by its number (this second clause is itself
+Correction 18).
 
 It has two parts. **Part 1 (this text)** fixes the hypotheses, the outcomes, the comparators, the world families
 and their meta-ranges, the look protocol, the verdict, and every threshold that can be a number today. **Part 2**
@@ -85,8 +87,15 @@ readings scopes really get (Plan 5: no reading is simulated; "own evidence only 
 - **Whether a look opens** depends on its cost. By the sample-size rule of section 8 and the spreads of Plan 5.4
   (lower bounds), n is 90 to 100 for C1, 90 to 110 for C3 and 110 for W, so a look needs about 110 instances per
   primary family, more if the true spreads are larger. The cap is the compute budget of section 8 (40 CPU-hours,
-  at most 400); by the plan's cost guess that is 270 to 400, so a look is expected to open, but the guess is
-  good only to a factor of three either way.
+  at most 400); by the plan's cost guess that is 180 to 360 (Correction 2; 270 to 400 before it), so a look is
+  expected to open, but the guess is good only to a factor of three either way.
+- **The false-move condition (added 2026-11-30, Corrections 1 and 2).** With the bound of section 7, FM holds
+  only if about 1.3 % or fewer of B-correct's scopes are ever revised (about 10 of 770), although its margin is
+  5 %. The nearest figure (Architecture 7.7: 1.4 to 3.2 % with no pool at 300 to 800 readings) is above FM's
+  tolerance at 120 instances. B-correct's pool agrees with the default and its median scope has 39 readings, so
+  its share is expected to be lower; at 1.5 % FM holds with probability about 0.4 if revisions are independent
+  and about 0.5 if they move together (Correction 23). FM is one more condition on which a look can end
+  "inconclusive".
 - In sparse worlds M1 touches 1 % to 5 % of scored readings; the expected gain is 0.001 to 0.004 against
   δ_sparse = 0.002, so H-S is expected to end "no gain shown".
 - Neither δ nor any margin is changed to answer any of this.
@@ -109,7 +118,8 @@ against the same rule without the pool (I1), on late-born scopes (T), and over c
 (FA); detection delay (DD); recovery time (REC); owner questions (Q); confidently wrong beliefs (CW); retention
 (R1); squared distance to the true probability (CAL); the share of scopes ever revised on B-correct (FM);
 proposed revisions, reversals and proposals shown (S1, PROP); belief-read cost (K1) and the caps (K2); per-family
-harm (FAMH); the exact counters (E1, RB). Definitions: Plan 7.
+harm (FAMH); the exact counters (E1, RB, and PG: the placebo-grid arm's identity with C1, Correction 10).
+Definitions: Plan 7.
 
 - Detection delay and recovery are ratios of sums over true changes with instances as clusters; an instance with
   no abrupt change contributes nothing.
@@ -125,15 +135,18 @@ No weighted or aggregate score is computed.
 ## 4. Comparators and equal budget
 
 Arms as defined in Plan 3.1: C0 (scale), **C1, C3, P2, W (gating)**, **P1 (gating when admissible)**, O (the
-oracle: positive control and headroom), M1, A1 and A2 (ablations), H (descriptive), X (controls). All gating arms
-act inside product arithmetic, in their own temporary individuals, on the same readings (digest-checked), with
-the same simulated owner.
+oracle: positive control and headroom), M1, A1 and A2 (ablations; A1 is also the comparator of I1, in the role
+"ablation", Correction 3), H (descriptive), and the control arms (named by Correction 10): XP (planted gain), XN
+(no-op), XG (placebo grid) and XC1 to XC4 (the four cheaters). All gating arms act inside product arithmetic, in
+their own temporary individuals, on the same readings (digest-checked), with the same simulated owner.
 
 - **P1's admissibility.** G-P1 gates only if P1, against C1 at the margins and levels of section 7, meets FA, DD,
   REC, Q, CW, R1, SP, MC, HOM, T, MIS and FAMH: the outcome conditions. FM, S1, PROP and RB do not apply to an arm
   with no envelope and no owner. This is decided after the non-candidate arms and before the `valid` line, inside
-  the one verdict implementation, and is written in that line. The go or no-go and n (section 8) use the same
-  gating set, decided the same way on their own data. If P1 is admissible and M1 does not beat it, M1 is
+  the one verdict implementation, and is written in that line. n uses P1's spread whether or not P1 is
+  admissible (Correction 24). The go or no-go counts P1 when its admissibility, projected from the confirmation
+  split to the look's sizes, holds (section 8, Correction 30). At the look, admissibility is decided on the
+  look's own data as above. If P1 is admissible and M1 does not beat it, M1 is
   "unsupported": the simpler mechanism wins. If P1 is not admissible, its difference from M1 is reported as the
   cost of governance, with the conditions P1 failed, and the claim of section 12 says so.
 - **W.** Its deficiency, forward test and regret check all use the permuted counts.
@@ -154,7 +167,7 @@ day; the driver's order within a cycle is Plan 4.1. Families and their instance 
 |---|---|
 | B-mixed (primary) | n_M: at least 40, at most the cap of section 8 **[part 2]** |
 | B-sparse (primary regime: even instance numbers all-sparse, odd ones sparse beside established scopes) | n_S: at least 40, at most the cap of section 8 **[part 2]** |
-| B-correct | 40 |
+| B-correct | 120 (Correction 2; 40 before it) |
 | B-homogeneous | 20 |
 | B-abrupt, B-recurring, B-gradual, B-burst, B-asymmetric, B-autocorrelated, B-informative, B-action, B-readhazard | 10 each |
 
@@ -334,12 +347,12 @@ margins of section 7; the levels; the rule.
 | μ_CW | 2.0 | per 1,000 probes | confidently wrong beliefs against C1 |
 | μ_R | 0.01 | share | retention against C1 |
 | μ_Cal | 0.002 | squared probability | distance to the true probability against C1 |
-| FM | 0.05 | share of scopes | upper bound of the share ever revised on B-correct |
+| FM | 0.05 | share of scopes | the one-sided 0.95 upper bound of the share of B-correct's scopes that ever receive an applied revision, by the method below this table (Correction 1) |
 | μ_fam | 0.01 | nats per reading | per-family harm in each of the nine 10-instance families (Holm-adjusted lower bound above it, in any family, is harm) |
 | S1 | 3 proposed revisions in any 64 readings; 1 reversal in any 128 readings, a sentinel rollback not counting as the first of a pair | per scope | exact, every instance; rollbacks are counted and reported, never refused |
 | PROP | 6 per 30 cycles; 2 at once | proposals per individual | exact, every instance |
 | K1 | 1.05 | ratio of p95 CPU time | belief read against C1 at 200 and at 10,000 readings |
-| Exact counters | 0 | - | MCS rows in an evidence-side table; model calls; non-loopback connections; inexact rollbacks; belief movement with no new reading and no revision |
+| Exact counters | 0 | - | MCS rows in an evidence-side table; model calls; non-loopback connections; inexact rollbacks; belief movement with no new reading and no revision; instances in which the placebo-grid arm XG differs from C1 in any belief, prediction or count (PG, Correction 10) |
 | Outlier scope | 2 | factor in the odds of error from the instance's centre | condition I1 |
 | Headroom needed | 2δ = 0.010 | nats per reading | control V4; the go or no-go |
 | Power | 0.8 at each gating comparator's powered effect: the larger of 2δ and its planning effect; C1's planning effect 3δ = 0.015, the others' 2δ = 0.010; spread factor 1.2 | - | n (section 8) |
@@ -347,12 +360,72 @@ margins of section 7; the levels; the rule.
 | Not exercised | 0.8 | share of B-mixed instances in which M1 applied no revision | verdict |
 | Levels | 0.05 programme; 0.0125 per mechanism; 0.01 first look; 0.0025 second look; 0.05 replication (primary gains); 0.05 one-sided for every non-inferiority and budget bound | - | section 9 |
 | Horizon | 100 cycles primary; 14 and 30 read from the same run | cycles | - |
-| Envelope constants | as Architecture 7.9: open odds 4, forward odds 5, regret odds 8, dwell 8, cooldown 32 after a regret rollback, a value twice rolled back excluded for the segment, at most 3 proposed revisions per 64, a second reversal within 128 refused, retained after 64 (all in readings); proposals 2 at once and 6 per 30 days; expiry 30 days | - | the mechanism |
+| Envelope constants | as Architecture 7.9: open odds 4, forward odds 5, regret odds 8, dwell 8, cooldown 32 after a regret rollback, a value twice rolled back excluded for the segment, at most 3 proposed revisions per 64, a second reversal within 128 refused, retained after 64 (all in readings); proposals 2 at once and 6 per 30 days; expiry 30 days. A gate statistic within 1e-9 nats of its threshold is decided on the side that moves less (`registry.BAND`, in the pinned digest; Correction 35, below this table) | - | the mechanism |
 | Beacon and seal | drand chain `8990e7a9aaed2ffed73dbd7092123d6f289930540d7651336225dc172e51b2ce`, genesis 1595431050, period 30 s; margin 3,600 s exactly; two pinned relays, `api.drand.sh` and `drand.cloudflare.com`; the open line's push witnessed no later than 60 s before the committed round's time; abandoned 7 days after the round | - | section 11 |
 
 These margins are judgements of what is tolerable, in each metric's own units, made before any data (the reasons
 are in Plan 9.2). None is a function of a pilot result, so none can be moved by one. **Every one of them gates
 at whatever n results**; none can be set aside in part 2.
+
+**A gate that sits on its threshold (Correction 35).** A gate statistic within 1e-9 nats of its threshold is
+decided on the side that moves less: a deficiency does not open, a forward test is not supported, and an
+unsupported forward test, the closing of a deficiency and a regret rollback do occur. The band is a registered
+constant (`registry.BAND`, in the pinned digest). It is there because one gate can sit exactly on its threshold (ln
+8 = 3 ln(0.10/0.05)), and the decision then depended on floating-point rounding. With β = 1e-9 the five
+inequalities, as the code has them (Architecture 7.5; Correction 38): a deficiency opens when ln Ω > ln 4 + β and
+closes when ln Ω ≤ β; a forward test is supported when F > ln 5 + β and unsupported when F ≤ -ln 5 + β; a regret
+rollback occurs when R ≥ ln 8 - β.
+
+**The FM bound (Correction 1).**
+
+- **Unit.** A scored scope of a B-correct instance that holds at least one reading by cycle 100. A scope with no
+  reading cannot be revised; leaving it out is the harder reading. For instance i, m_i is the number of such
+  scopes and k_i the number of them that ever received an applied revision (Plan 7.3). N = Σ m_i, k = Σ k_i, and
+  the estimate is k / N.
+- **Clustering.** The scopes of an instance share an owner and a pool, so they are not independent, and with no
+  scope revised their dependence cannot be estimated from the look. The bound therefore assumes the worst case,
+  that an instance's scopes move together: the effective counts are N_eff = N² / Σ m_i², which is never more
+  than the number of instances, and k_eff = k × N_eff / N.
+- **Formula and level.** The upper bound U is the one-sided 0.95 Clopper-Pearson bound on the effective counts:
+  the 0.95 quantile of the Beta(k_eff + 1, N_eff - k_eff) distribution, and 1 when k_eff is not below N_eff.
+  With no scope revised, U = 1 - 0.05^(1 / N_eff). The lower bound is the 0.05 quantile of
+  Beta(k_eff, N_eff - k_eff + 1), and 0 when k = 0.
+- **Decision.** FM holds when U is at most 0.05. It is breached, which is harm as for any budget, when the lower
+  bound is above 0.05. Between the two it is unresolved and the look cannot be "supported".
+- **What the method is.** With instances of equal size it is exactly Clopper-Pearson over instances for
+  instances that move as one. With unequal sizes it is Kish's approximation of the same. It is conservative
+  whenever the scopes of an instance move at all independently. It is valid with no scope revised, which a
+  bootstrap is not (its bound would be 0).
+
+What it tolerates, from the generator's own summary of B-correct (development split, 40 instances: 260 scored
+scopes, 6.5 per instance as 2 to 6 camera roots and 1 to 4 partners, 2.3 % of them with no reading at 100 cycles,
+so about 6.35 units per instance; N_eff is about 0.93 of the number of instances if camera and partner counts are
+independent with the spreads the summary prints, and between 0.78 and 1.0 of it for any sizes from 3 to 10 with
+that mean). The last two columns are the chance that FM holds at a true share of 0.5 %, 1 %, 1.5 % and 2 %,
+under two assumptions that bracket the truth (Correction 23): scopes revised independently of one another; and
+an instance's scopes revised together, which is the case the bound itself assumes. All figures are approximate
+except those of the two rows marked "checked", which the independent critic computed from 600 generated B-correct
+development instances (scope counts only; no arm):
+
+| B-correct instances | Units | N_eff | U with no scope revised | Revised scopes tolerated | Chance that FM holds: scopes independent | Chance that FM holds: an instance's scopes together |
+|---|---|---|---|---|---|---|
+| 40 (as first registered; checked) | about 254 | 36.4 to 38.0 | 0.076 to 0.079 | none: FM cannot hold | 0 | 0 |
+| 60 | 381 | 56 | 0.052 | none: FM cannot hold | 0 | 0 |
+| 70 | 444 | 65 | 0.045 | 1 | 0.35, 0.06, 0.01, 0.00 | 0.70, 0.49, 0.36, 0.25 |
+| 100 | 635 | 93 | 0.032 | 6 (0.9 %) | 0.96, 0.55, 0.16, 0.03 | 0.78, 0.58, 0.40, 0.30 |
+| **120 (Correction 2; checked)** | 764 to 779 | 110.5 to 112.0 | 0.0265 | 10 to 11 (1.3 to 1.4 %) | 1.00, 0.85, 0.41, 0.11 | 0.90, 0.71, 0.5, 0.35 |
+| 150 | 952 | 140 | 0.021 | 17 (1.8 %) | 1.00, 0.99, 0.81, 0.37 | 0.97, 0.83, 0.66, 0.50 |
+| 200 | 1,270 | 186 | 0.016 | 28 (2.2 %) | 1.00, 1.00, 0.98, 0.74 | 1.00, 0.93, 0.81, 0.61 |
+
+**At the 40 instances first registered FM cannot hold, whatever M1 does:** N_eff is at most 40, and with no scope
+revised the bound is at least 1 - 0.05^(1/40) = 0.072. Every look would then end "inconclusive" at best (FM
+neither met nor breached) and could never be "supported". The margin is not changed. The number of B-correct
+instances is (Correction 2). At 120 FM is breached, and the look "harmful", from 69 to 71 revised scopes (9 %).
+The exact counts of a look come from that look's own m_i; the table is a guide.
+
+Under the rule this file registered for rates before Correction 1 (ratio of sums, cluster bootstrap over
+instances) the bound was 0 with no scope revised, so FM would have passed trivially at 40 instances. That rule
+is not valid at zero events and is not used for FM (Correction 19 records this).
 
 ## 8. Numbers still open, and who fixes each, when and from what
 
@@ -362,13 +435,14 @@ sealed data for any of them.
 | Open number | Fixed by | Procedure | Data it may use |
 |---|---|---|---|
 | M1's variant, the plug-in's pseudo-count, C3's value, the planted-gain blend | the mechanism lane (variant) and the harness lane (the rest), through the harness | section 6 | selection split (variant, pseudo-count); development split (the rest) |
-| n_M | the main session | the largest, over the gating gain comparisons, of the instances needed for (that comparator's powered effect) / (1.2 σ_d) at two-sided 0.01 with power 0.8, the powered effect being the larger of 2δ and the comparator's planning effect (3δ = 0.015 for C1; 2δ for C3, P2, W and an admissible P1); rounded up to a multiple of 10; at least 40; at most the cap (next row). σ_d is the standard deviation of the per-instance paired differences of the frozen candidate against that comparator. No estimate of a gain enters n. If the formula asks for more than the cap for any gating comparator, no look is opened, no alpha is spent, and the finding is recorded as development evidence ("not testable within this budget on this host"). Every non-inferiority and budget condition gates whatever n results; part 2 reports each one's projected power and H-S's | development and selection splits together |
-| The cap on n | the harness lane measures; the main session computes | **The cap is a compute budget, not a constant.** (1) A cost pilot, run by the harness lane on the development split, measures the CPU time of one complete instance of each primary family at 100 cycles with every gating arm; it is timing only, and no arm's score is read for it. (2) The cap is the largest multiple of 10 such that a full look (both primary families at that n, the nine small families at 10 each, B-correct and B-homogeneous at their sizes, every gating arm, the controls included) fits in 40 CPU-hours on this host, and never more than 400 instances per primary family. (3) It is fixed as a number in part 2, before any confirmation, held-out or sealed data is scored | timings from the development split only; no arm's score |
+| n_M | the main session | the largest, over the gain comparisons against C1, C3, P2, W and P1, of the instances needed for (that comparator's powered effect) / (1.2 σ_d) at two-sided 0.01 with power 0.8, the powered effect being the larger of 2δ and the comparator's planning effect (3δ = 0.015 for C1; 2δ for C3, P2, W and P1; **P1's spread enters n_M whether or not P1 is admissible on development data**, Correction 24); rounded up to a multiple of 10; at least 40; at most the cap (next row). σ_d is the standard deviation of the per-instance paired differences of the frozen candidate against that comparator. No estimate of a gain enters n. If the formula asks for more than the cap for any of them, no look is opened, no alpha is spent (`seal open` refuses, section 11, Correction 21), and the finding is recorded as development evidence ("not testable within this budget on this host"). Every non-inferiority and budget condition gates whatever n results; part 2 reports each one's projected power and H-S's | development and selection splits together |
+| The cap on n | the harness lane measures; the main session computes | **The cap is a compute budget, not a constant.** (1) A cost pilot, run by the harness lane on the development split, measures the CPU time of one complete instance of each primary family at 100 cycles with every gating arm; it is timing only, and no arm's score is read for it. The other families are costed at B-mixed's per-instance time (Correction 26). (2) The cap is the largest multiple of 10 such that a full look (both primary families at that n, the nine small families at 10 each, B-correct and B-homogeneous at their sizes, every gating arm, the controls included) fits in 40 CPU-hours on this host, and never more than 400 instances per primary family. (3) It is fixed as a number in part 2, before any confirmation, held-out or sealed data is scored | timings from the development split only; no arm's score |
 | n_S | the main session | the instances needed for 2δ_sparse / (1.2 σ_d) against C1 on B-sparse, at two-sided 0.01; rounded up to a multiple of 10; at least 40; at most the cap (if more are needed, n_S is the cap and H-S's projected power is reported) | development and selection splits together |
 | Caps: peak memory, storage growth per cycle, CPU per run | the harness lane | the unchanged arm's 99th percentile times 1.25 | development split |
-| Leak-audit tolerances | the generator lane; **now fixed** | in the generator's commit, before any mechanism code: tolerance = 0.02 + 4 × max(0.25 √(1/n1 + 1/n0), the standard error of the balanced accuracy with instances as clusters). A skill past it is a leak; a test whose tolerance exceeds 0.25 is "not testable"; a set with no testable scope label is refused (Plan 4.6) | no mechanism data |
-| Whether a look is opened at all | the main session, by formula | on the confirmation split: every control passes, the oracle's headroom has a lower bound (one-sided 0.05) of at least 2δ, and the frozen candidate's smallest estimated gain over the gating comparators (P1 among them only if admissible on that split) is at least δ/2. Otherwise: "no look: no change is justified (development evidence)" | confirmation split, once |
-| n of a second look | the main session, by formula | the same formula at two-sided 0.0025, with the first look's standard deviation of paired differences against each gating comparator; at least the first look's n; at most the cap. The formula uses the variance only, never the first look's mean. The second look tests the same frozen mechanism; a changed mechanism is a new mechanism with its own preregistration | the first look's published summary |
+| The leak audit's false-alarm rate (Correction 25) | the generator lane counts; the main session applies the rule | the audit is run on 100 public sets of the look's sizes (seeds: the SHA-256 of the labels `neuroscifi/mcs/worlds/audit-00` to `audit-99`); no arm is run. Counted: the sets on which the audit would void a look (a leak, or no testable scope label). **Rule, fixed now** (Correction 31): with 0 or 1 such set in 100 a look may be opened, and the count is reported with the result. With 2 or more, the alarms are listed by label and predictor. If any label and predictor alarms on 2 or more sets, it is a leak of the generator, not a false alarm: no look is opened until the generator is corrected and committed and the count is taken again on `audit-100` to `audit-199`. If the count taken again after a corrected generator again gives 2 or more, no look is opened under this registration. Otherwise Z goes from 4 to 5, fixed now, and the count is taken once on `audit-100` to `audit-199`; with 2 or more again, no look is opened under this registration. Once a first look has been opened, the generator is not changed: a generator leak found by a later count means that no further look is opened under this registration. (Correction 39. Z is the multiplier in the tolerance of the next row. Correcting the generator is itself a dated correction to this file, since the generator is registered) | public sets only; no arm |
+| Leak-audit tolerances | the generator lane; **now fixed** | in the generator's commit, before any mechanism code: tolerance = 0.02 + Z × max(0.25 √(1/n1 + 1/n0), the standard error of the balanced accuracy with instances as clusters), with Z = 4; Z becomes 5 only by the rule of the row above (Correction 31). A skill past it is a leak; a test whose tolerance exceeds 0.25 is "not testable"; a set with no testable scope label is refused (Plan 4.6) | no mechanism data |
+| Whether a look is opened at all | the main session, by formula | on the confirmation split: every control passes, the oracle's headroom has a lower bound (one-sided 0.05) of at least 2δ, and the frozen candidate's smallest estimated gain over the gating comparators (P1 among them when it is projected admissible: for each condition of section 4 that decides P1's admissibility, the confirmation estimate of P1 against C1, with its one-sided 0.05 t bound computed from the confirmation standard deviation of the per-instance values (linearised for rates) but at the number of instances that condition has in the look (n_M, n_S, their sum, 120, 20, 90, and 10 per family with the Holm levels for FAMH), meets that condition's margin. P1 counts if every condition is so met; a condition with no estimate on the confirmation split counts as met. Correction 30) is at least δ/2. Otherwise: "no look: no change is justified (development evidence)". The confirmation's figures and its decision are written to `docs/quality/evidence/mcs_confirmation.json` and committed in F; `seal open` refuses unless it reads "go" (Correction 32) | confirmation split, once: 20 B-mixed, 20 B-sparse, 10 B-correct, 10 B-homogeneous and, since Correction 30, 10 of each of the nine small families |
+| n of a second look (Correction 20) | the main session, by formula | **After an inconclusive first look:** n_M is the first-look formula at two-sided 0.0025, with the first look's standard deviation of paired differences against each of C1, C3, P2, W and P1 (P1's whether or not it gated), as recorded in the first look's output file; at least the first look's n_M; at most the cap. The formula uses the variance only, never the first look's mean. **After a void first look** the candidate never ran and the first look has no spread: the second look's n_M is the first-look formula at two-sided 0.0025 applied to the part-2 spreads, and at least the first look's n_M. **In both cases the second look's n_S equals the first look's n_S.** If the formula asks for more than the cap, no second look is opened. In the thresholds file, `derivation` is keyed by look name (`derivation.<look>.sigma`, `derivation.<look>.sigma_sparse`). The second look tests the same frozen mechanism; a changed mechanism is a new mechanism with its own preregistration | after an inconclusive first look, that look's output file; after a void one, the part-2 spreads |
 | The ranges used in a look | nobody | drawn per instance from the look's seed inside the meta-ranges of section 5, with the registered weights | - |
 
 What the n formula gives (`stats.instances_needed`, before rounding and the minimum of 40):
@@ -389,17 +463,108 @@ The cap makes a look more or less likely to open, never more likely to succeed.
 - By the pre-data arithmetic (Plan 5.4; spreads that leave out the noise of the readings and are therefore lower
   bounds) the C1 spread is 0.033 to 0.0355, C3's 0.023 to 0.024 and W's 0.025: 85 to 98 for C1, 90 to 101 for C3
   and 109 for W, so n_M of about 110.
-- A look of n per primary family has 2n + 150 instances. By the plan's cost guess (Plan 11: 8 to 13 CPU-hours for
-  the 230 instances of n = 40, good to a factor of three either way) 40 CPU-hours buys a cap of about 270 to 400,
-  and 110 would cost 13 to 21 CPU-hours. If the cost is three times the guess the cap is 40 to 110, at or below
-  what the formula asks, and no look opens. The pilot decides; nothing here does.
+- A look of n per primary family has 2n + 230 instances (Correction 2; 2n + 150 before it) and eighteen arm
+  runs per instance (Plan 11; fifteen were counted before, without the no-op arm's two runs and the placebo-grid
+  arm's one). By the plan's cost guess (Plan 11: 13 to 21 CPU-hours for the 310 instances of n = 40, good to a
+  factor of three either way) 40 CPU-hours buys a cap of about 180 to 360, and 110 would cost 19 to 31
+  CPU-hours. If the cost is three times the guess the cap is below 40 and no look opens: at three times the
+  upper guess a look with n = 40 costs about 63 CPU-hours, and at three times the lower guess it costs 39, which
+  leaves a cap of 40 against the 110 the formula asks. The pilot decides; nothing here does.
+
+**The counts in the go or no-go's rule for P1, and where each comes from (Correction 30).** They are the sets of
+Plan 9.2 at a look's sizes:
+
+| Conditions of P1's admissibility | Set | Instances in the look |
+|---|---|---|
+| FA, Q, CW, R1 | B-mixed and B-sparse | n_M + n_S |
+| DD, REC, T | B-mixed (T: its late-born scopes) | n_M |
+| SP | B-sparse | n_S |
+| MC | B-correct | 120 (Correction 2; 40 before it) |
+| HOM (against C1) | B-homogeneous | 20 |
+| MIS | the nine small families pooled | 90 |
+| FAMH | each small family, Holm over the nine | 10 per family |
+
+n_M and n_S are those of the thresholds file. For MIS and FAMH the confirmation split now has as many instances
+as the look, so nothing is projected. For the others the confirmation split gives the estimate and the standard
+deviation (from 40, 20 or 10 instances) and the look's count gives the width of the bound: the bound is the
+estimate less t × (standard deviation) / √(instances in the look), with t the 0.95 quantile at that number less
+one, taken in the direction in which P1 could fail.
+
+The confirmation split gains the nine small families at 10 instances each. Each instance is drawn from its own
+named stream (family and index), so no existing draw changes; only the digest of the confirmation set changes,
+and that set has never been scored.
+
+**The confirmation file (Correction 32).** `docs/quality/evidence/mcs_confirmation.json` has the format of Plan
+10.2. It holds the confirmation set's digest and sizes, the hashes of the mechanism's files, the rule and the
+thresholds file it ran under, every control's result, the oracle's headroom, the candidate's estimated gain over
+each of C1, C3, P2, W and P1, P1's projected conditions with the figures they were computed from, and the
+decision. `seal open` computes the decision again from those figures and refuses unless the file and the
+computation both read "go"; the open line pins the file's hash.
+
+**Implementation choices already fixed in the mechanism's code (Correction 36).** Part 2 lists every
+implementation choice this file does not fix. These are fixed now and will be in that list:
+
+- V6's |O| counts only scopes that have a reading;
+- V5's "kind" is the beliefs channel (`camera` or `word`);
+- the regret check is computed in one shot from the counts at apply and the counts now, never accumulated pass
+  by pass;
+- the variant is a required argument everywhere (no default);
+- counts above 10^12 are refused, and so is every count that is not an integer in type: every float, a
+  whole-valued one such as 3.0 included, and every bool;
+- a named candidate (`Delta`) records the variant it was named under;
+- the numerical error of a score is at most about 4e-13 at 10^3 readings, 3.5e-10 at 10^6, 3.9e-7 at 10^9 and
+  4.8e-4 at 10^12.
+
+**The thresholds file (Correction 9).** `docs/quality/evidence/mcs_thresholds.json` has the format of Plan 10.1.
+It holds, under `fixed`, every value of section 7 that the harness or the look tool reads as a number (δ, the
+margins, the caps of the restricted means, S1, PROP, the outlier factor, the headroom, power, the spread factor,
+the powered effects, the look budget and ceiling, the not-exercised share, the looks' levels, the horizons, the
+resamples, and the limits of Corrections 13, 25 and 27); and besides them the family sizes, the cap, n_M and n_S
+for each look name with the spreads they were computed from, the chosen variant, pseudo-count, C3 value and
+blend, the caps on memory, storage and CPU, and the leak audit's count.
+
+**The values of section 7 that are not in the file, and where each is pinned instead (Correction 26):**
+
+- the envelope constants: in the product (`mcs/registry.py`), pinned by `pins.product_sha256` in the result
+  line;
+- the beacon and seal constants (the chain, genesis, period, the 3,600 s margin, the two relays, the 60 s push
+  lead): constants of `acceptance/mcs/seal.py`; the 7-day limit: a constant of `final.py`; both files are pinned
+  with the measurement package (`pins.harness_sha256`);
+- the programme's level 0.05 and the mechanism's 0.0125: constants of `acceptance/mcs/stats.py`, pinned the same
+  way. The file holds the looks' levels, which follow from them;
+- the exact counters' zero: the rule's own definition of a zero-tolerance condition (`rule.py`, pinned).
+
+What the tools do with the file:
+
+- `seal open` and the look tool take n and every threshold from the file as committed in the freeze, and from
+  nowhere else. The look tool has no argument for n.
+- They refuse a file with an unknown or a missing key; a `fixed` block that is not section 7, value for value;
+  sizes that are not section 5's; an n that is not what the formula of this section gives from the recorded
+  spreads; an n above the cap; and a leak-audit entry that does not allow a look by the rule of Correction 31.
+- **The checks run in `seal open`, before the open line is written** (section 11, Correction 21), so a file
+  that fails spends nothing. The look tool repeats them.
+- So n is fixed when part 2 is committed, not when a look is run.
+- For a second look the new freeze's file adds that look's entries (its n and its `derivation`, by the rule in
+  the table above; its leak-audit count at its own sizes) and must otherwise equal the first look's file. For a
+  replication the file's hash must equal the one pinned by the look it repeats (section 9).
 
 ## 9. Analysis
 
 Paired differences per instance; instances are the only independent units. Bounds: the paired-t bound and the BCa
 bootstrap bound (10,000 resamples of instances); **the verdict uses the more conservative** in each direction.
-Rates from counts: ratio of sums, paired cluster bootstrap over instances. Exact counters are exact.
+Rates from counts: ratio of sums over instances, with two bounds as for means (Correction 12): the BCa paired
+cluster bootstrap over instances (10,000 resamples), and a t bound with n - 1 degrees of freedom on the
+linearised per-instance values; the verdict uses the more conservative in each direction. Exact counters are
+exact. FM has its own bound (section 7).
 
+- Linearised values (Correction 12): for a rate R = Σ a_i / Σ b_i over n instances, z_i = (a_i - R × b_i) / (the
+  mean of the b_i); for the difference of two arms' rates, the difference of their z_i. The t bound is the
+  estimate plus or minus t × (the standard deviation of the z_i) / √n.
+- A bootstrap resample in which an arm's denominators sum to 0 has no ratio and is drawn again; how many were
+  drawn again is reported. If more than 5 % of the resamples drawn had to be drawn again, or the denominator is
+  positive in fewer than two instances of either arm, the condition **has no bound**: it is reported with
+  infinite bounds, is neither met nor failed, and the verdict cannot be "supported" on it (Correction 13). That
+  is never a fault of the candidate and never a void.
 - Gain bounds at two-sided level a are one-sided bounds at a/2.
 - The bootstrap seed is the first 8 bytes, big-endian, of SHA-256(look seed || 'bootstrap').
 - "Unchanged" for not_exercised means M1 applied no revision in the instance.
@@ -407,17 +572,30 @@ Rates from counts: ratio of sums, paired cluster bootstrap over instances. Exact
 Multiplicity: 0.05 for the programme's four confirmatory claims; 0.0125 for M1; 0.01 for its first look and
 0.0025 for its single second look, never pooled. Inside a look every condition must hold (a conjunction), so each
 is tested at its own level with no further correction; the gating comparators of H-M1 are likewise a conjunction.
-H-S is tested only after H-M1 holds, at the look's level. The nine harm families are Holm-adjusted. **Every
-open line spends its level** (the rule's alpha function counts open lines, not scored ones), whether its result
-is reported, abandoned or void.
+H-S is tested only after H-M1 holds, at the look's level. The nine harm families are Holm-adjusted; each
+family's bound at its Holm level is the more conservative of the paired-t and the BCa bound, as every bound of a
+mean here (Correction 16). **Every open line spends its level** (the rule's alpha function counts open lines,
+not scored ones), whether its result is reported, abandoned or void.
 
-A second look is permitted only after a first look that was inconclusive or void.
+A second look is permitted only after a first look that was inconclusive or void. An abandoned first look
+counts as "unsupported" (section 11), so no second look follows it: it ends the looks at M1 under this
+registration (Correction 15).
 
 Replication: after a "supported" look, one further look on a fresh draw with the same n, the same frozen
 mechanism, rule and thresholds; the primary gains against the same gating comparators at two-sided 0.05 (lower
 bound above 0 and estimate at least δ); every other condition as in the look. It cannot make a first verdict
-"supported"; it can only confirm one or fail to. The replication's result line reads "supported" when it confirms
-and "not_replicated" otherwise.
+"supported"; it can only confirm one or fail to.
+
+- **Kept the same, and checked by the tool (Correction 4).** The replication's freeze may differ from the
+  look's only in files under `docs/`, so the product files, the rule and the measurement code are the same; and
+  because the thresholds file is itself under `docs/`, the tool also compares its hash, and the product files'
+  hashes, with those pinned in the result line of the look it repeats, and refuses on any difference. n is read
+  from the same entry of that file.
+- **Its words (Correction 11).** The replication's result line reads "supported" when the rule says supported;
+  "void" when a control failed and the candidate was not read; and "not_replicated" otherwise. A void
+  replication is a failure of the harness: it is not evidence against the mechanism, and it is not a
+  confirmation. It is the one replication, and it is spent: M1 stays off and cannot be promoted. It is not
+  repeated under this registration (Correction 22).
 
 ## 10. Verdicts, controls, exclusions
 
@@ -438,27 +616,59 @@ and "not_replicated" otherwise.
   above 0 and the estimate is at least δ; **and** every condition of section 7 holds.
 - **inconclusive**: none of the above.
 
+**A1's role (Correction 3).** A1 is M1's own code with the pool off, so it runs with the candidate, after the
+`valid` line, once per instance. It is the comparator of I1 and of no other condition. In the rule it has the
+role "ablation": no gain condition may name it, it cannot gate a gain, and it has no admissibility. I1 is a
+non-inferiority condition like any other: met when the lower bound of (A1's loss minus M1's) on outlier scopes
+is above -0.005; "unsupported" when the upper bound is below -0.005; otherwise unresolved, and the look is
+"inconclusive" unless another condition decides it. A fault of A1 is the candidate's. A2 is descriptive and no
+condition names it.
+
 "Supported" makes M1 eligible for the replication look. "Supported" and replicated makes it eligible for the
 owner's decision, and nothing more. Every other verdict leaves it off.
 
 **Order inside a look** (Plan 9.4): refusals; the completing line; the draw and its leak audit; the controls and
 every non-candidate arm, twice; the checks on those arms, P1's admissibility among them; a ledger line `valid` or
-`void`; only then the candidate and its ablations; the rule; the result line.
+`void`; only then the candidate, its ablations and the placebo-grid arm XG (Correction 10); the rule; the result
+line.
 
 **Controls that must pass before the candidate is scored:** the pinned baseline's figures reproduce; the belief
 arithmetic is identical in every state of Architecture 13 and an injected regression is caught; a planted gain of
-2δ is detected; the oracle beats C1 and C3 on B-mixed with headroom of at least 2δ; a no-op arm and a
-placebo-grid arm each differ from C1 by exactly 0; no non-candidate arm beats the oracle on stable scopes of
-B-correct and B-homogeneous; no canary leaks and the cheater arms were caught at rehearsal; evidence digests are
-equal across arms and the tuning ledger holds; the leak audit passes on the drawn set; the tree is the freeze
-plus ledger lines.
+2δ is detected (XP); the oracle beats C1 and C3 on B-mixed with headroom of at least 2δ; the no-op arm XN
+differs from C1 by exactly 0; no non-candidate arm beats the oracle on stable scopes of B-correct and
+B-homogeneous; no canary leaks and the cheater arms were caught at rehearsal; every arm was delivered exactly
+the generator's readings (evidence digests) and the tuning ledger holds; every non-candidate and control arm ran
+twice with identical results and none failed twice on an instance; every instance has the prefix property
+(Correction 27); the leak audit passes on the set; the tree is the freeze plus ledger lines.
 
-**Exclusions.** No instance is excluded after scoring. An instance is invalid only for an arm-independent reason
-found by the generator's own checks (leak audit, prefix property, digest mismatch across arms); it is then
-replaced by the next instance of the same family drawn from the same seed, and counted. A comparator that fails
-on an instance is rerun once and otherwise voids the look. Instances where M1 changed nothing are kept at a
-difference of 0. No outlier is removed. No metric is redefined after a look; an arguable ground truth is counted
-as generated.
+**No code of the candidate runs on a look's set before the `valid` line (Correction 10).** The arms that run
+before it are C1, C3, P1, P2, W, O, H, XP and XN. The placebo-grid arm XG (M1 with a grid of five copies of
+0.10) runs M1's code, so it is not a control of the look: it runs after the `valid` line, once per instance,
+and is the exact condition PG of section 7. A difference from C1 in any instance is "harmful", as for every
+exact counter. As a control of the harness it is checked at the rehearsal, where the cheater arms XC1 to XC4
+also run.
+
+**Exclusions (Corrections 6, 7, 8 and 27).** No instance is excluded after scoring, **and no instance is ever
+replaced**.
+
+- **The prefix property.** Before any arm runs, the look tool checks on every instance that its 14- and 30-cycle
+  draws are the prefix of its 100-cycle draw. An instance that fails **voids the look** (the tool's own
+  control); the void line names it. None is expected: the generator's committed tests hold the property on
+  instances 0 to 2 of every family of the development split at both horizons and pin one digest, and the
+  rehearsal checks every instance of a set of the look's sizes first. A failure in a look is therefore a fault
+  of the generator, and a replacement would hide it. (Correction 7 allowed up to two replacements; Correction 27
+  allows none.)
+- **The leak audit is not a reason to drop an instance.** It is a property of the set, control V10; a leak voids
+  the look.
+- **An arm that was delivered other readings than the generator's** (an evidence digest that differs) shows a
+  fault of the harness, not of the instance. Before the `valid` line it voids the look (control V9) and nothing
+  is replaced: replacing would hide the fault and could remove just the instances an arm handles badly. After
+  the `valid` line it is the candidate's fault ("unsupported").
+- **Reruns.** Each non-candidate and control arm needs two successful runs per instance, and the two must be
+  identical. One failed attempt is allowed for an arm on an instance, counted over both runs; a second failure
+  voids the look. Every failed attempt is listed in the `valid` or `void` line (`reruns`) and reported.
+- Instances where M1 changed nothing are kept at a difference of 0. No outlier is removed. No metric is
+  redefined after a look; an arguable ground truth is counted as generated.
 
 ## 11. The look protocol and the ledger
 
@@ -466,18 +676,22 @@ Sealed by construction (Architecture 16, part of this registration). No sealed s
 and people may read every file at all times.
 
 1. **Freeze** F: the mechanism, both parts of this file, the rule, the thresholds file, the generator and the
-   drivers, committed. A full rehearsal on the public rehearsal seed of F has run to a result. F is pushed.
+   drivers, committed. A full rehearsal on the public rehearsal seed of F has run to a result; `seal open`
+   checks that it has (below, Correction 21). F is pushed.
 2. **Open line**, appended to `docs/quality/evidence/mcs_final_uses.jsonl` by
    `python -m neuroscifi.acceptance.mcs.seal open`, committed alone and **pushed before its round is published**.
    Fields, as the tool writes them: `event`, `look`, `mechanism`, `freeze_commit`, `repository`, `remote_url`,
    `branch`, `remote_head`, `preregistration`, `preregistration_sha256`, `generator` (path to SHA-256 for every
-   file of the generator package at F), `numpy`, `chain_hash`, `round`, `round_at`, `at`, `margin_seconds`,
+   file of the generator package at F), `thresholds_sha256` and `rehearsal` (both added by Correction 21),
+   `confirmation_sha256` (Correction 32), `numpy`, `chain_hash`, `round`, `round_at`, `at`, `margin_seconds`,
    `push_by`, `note`, `digest`. The round is R = ceil((t + 3600 - 1595431050) / 30) + 1 for a line written at Unix
    time t; round r is published at 1595431050 + (r - 1) × 30. The tool refuses a dirty tree, a preregistration
    that is not the one committed in F, a blank note, a look name already used, a look opened while another is
    still open, a margin other than 3,600 s (it is a constant, not an argument), a look name outside the list
    below, a ledger other than `docs/quality/evidence/mcs_final_uses.jsonl`, a remote whose hosting service gives
-   no push record, and a freeze not shown on `origin` by `git ls-remote` (never by a local ref).
+   no push record, a freeze not shown on `origin` by `git ls-remote` (never by a local ref), a thresholds file
+   at F that fails a check of Plan 10.1, a freeze with no rehearsal record (both below, Correction 21), and a
+   confirmation file at F that does not read "go" (Correction 32).
 3. **Completing line** at look time (`seal complete`). Fields, as the tool writes them: `event`, `look`, `opens`,
    `round`, `round_at`, `randomness`, `signature`, `previous_signature`, `chain_hash`, `relays`, `witness`
    (`service`, `repository`, `ref`, `line_commit`, `activity_id`, `activity_type`, `before`, `after`,
@@ -492,8 +706,12 @@ and people may read every file at all times.
    - the running numpy is the version the open line recorded (the tool compares with the line; it does not read
      `pyproject.toml`), the tree is exactly the freeze, and the generator's files hash as the line says.
 
-   Without any of them the tool refuses; the open line is then closed by an `abandon` line (fields: `event`,
-   `look`, `opens`, `note`, `at`, `digest`) and spends its level. There is no unwitnessed look. The beacon's BLS
+   Without any of them the tool refuses and writes nothing. **A completion refused for a cause that cannot
+   change the seed (a relay or the hosting service not answering, the environment not yet the line's) may be
+   retried until the 7-day limit. Only a missing or late push record, or relays that disagree, close the line by
+   an `abandon` line** (Correction 21; fields: `event`, `look`, `opens`, `note`, `at`, `digest`, and
+   `output_sha256` when an output was already computed, Correction 28). The open line has spent its level
+   either way. There is no unwitnessed look. The beacon's BLS
    signature is recorded so that any third party can verify it with a drand client; the tool itself does not
    verify the pairing (no pairing library is a dependency).
 4. **Seed** = SHA-256 over five fields, each preceded by its length as 8 big-endian bytes: the domain
@@ -504,17 +722,68 @@ and people may read every file at all times.
    line, and from nowhere else; stream names are prefixed `sealed:` for a look and `public:` for a public split
    or a rehearsal, so the same bytes cannot give the same worlds in both. A public split's seed is the SHA-256
    of the fixed label `neuroscifi/mcs/worlds/<split>`.
-5. **`valid` or `void` line**, written by the look tool after the controls and every non-candidate arm and before
-   the candidate (it records P1's admissibility); then the candidate; then the **result line**: `opens`, `look`,
-   `mechanism`, `mode` "propose", `verdict`, `decided_by`, every condition's estimate, bounds and margin, `n`,
-   `alpha`, `pins`, `scope_of_claim`, `replicates` (a replication only), and the SHA-256 of the output. Every
-   line carries its own `digest`.
+5. **`valid` or `void` line**, written by the look tool (`final.py`) after the controls and every non-candidate arm
+   and before the candidate. Fields, as the tool writes them (Correction 5). `valid`: `event`, `look`, `opens`,
+   `controls`, `comparators` (which gate, with P1's admissibility), `admissibility` (P1's own conditions),
+   `expected`, `n`, `instances`, `reruns`, `set_digest`, `evidence_digests`, `arm_digests`, `at`, `digest` (no
+   `replaced` field: nothing is replaced, Correction 27). `void`: `event`, `look`, `opens`, `failed`, `reasons`,
+   `problems`, `controls`, and the same description of the set. Then the candidate; then the **result line**:
+   `event`, `look`, `opens`, `mechanism`, `mode` "propose", `verdict`, `decided_by`, `conditions` (every
+   condition's estimate, bounds and margin), `n`, `alpha`, `pins`, `scope_of_claim`, `replicates` (a replication
+   only), `output_sha256`, `at`, `digest`. There is no `run` field: a look's lines are tied by `opens`, and the
+   output file is identified by its hash. **n is not an argument of the tool**: it reads n_M, n_S and every
+   threshold from the thresholds file at the freeze (section 8, Correction 9).
 6. **Verify**, afterwards, by a separate session or the owner on a fresh clone (`seal verify`; it writes nothing
    to the ledger): for every look, re-fetch the round from the two pinned relays and compare; ask the hosting
    service for the push record again; recompute every line's digest and the seed; re-check the preregistered
-   name, the round arithmetic, the preregistration and the generator's hashes at the freeze. It prints "holds"
-   or exactly what does not. Regenerating the drawn set and comparing its digest with the `valid` line is to be
-   added (below). Its report is committed beside the result.
+   name, the round arithmetic, the preregistration and the generator's hashes at the freeze. For a look with a
+   `valid` or `void` line it draws the set again from the seed and compares its digest with the line's. It
+   prints "holds" or exactly what does not. Re-checking the result line, the output file and the rehearsal
+   record is to be added (below). Its report is committed beside the result.
+
+**What `seal open` checks before it writes the line (Corrections 21, 32 and 33).** `seal open` refuses unless
+the thresholds file at F passes every check of Plan 10.1 and a rehearsal at F has a result line. So a look whose
+n exceeds the cap, or whose thresholds file is wrong, is refused before any level is spent, as section 8
+promises.
+
+The go or no-go is enforced the same way. The confirmation's figures and its decision are written to
+`docs/quality/evidence/mcs_confirmation.json` and committed in F; `seal open` refuses unless it reads "go". The
+tool computes the decision again from the file's figures (Plan 10.2) and pins the file's hash in the open line.
+A "go" that is not followed by an open line is reported as "no look: withdrawn after a go", with the rehearsal's
+verdict.
+
+How the tool recognises that a rehearsal ran at F. The rehearsal (`final.rehearse`) runs at F, on F's public
+rehearsal seed, and writes a scratch ledger and an output file outside the checkout; they cannot be part of F,
+because they are made from it. `seal open` is given both paths and refuses unless all of these hold:
+
+- the scratch ledger holds, for this look's name, a `valid` line and after it a `result` line, both marked
+  `rehearsal`, with their digests intact;
+- the result line's `pins` (the product files, the rule, the thresholds file and every file of the measurement
+  package) are the hashes of those files at F, so the rehearsal ran at F and at no other commit;
+- its `n` is the thresholds file's n for this look;
+- the `valid` line's `set_digest` is the digest of the rehearsal set as `seal open` draws it again from F's
+  public rehearsal seed (a draw only; no arm is run);
+- the output file hashes to the result line's `output_sha256`.
+
+A rehearsal that ended "void" has a `void` line and no `valid` line, so it does not pass: the harness failed its
+own controls and no look is opened on it. **Every rehearsal run at F stays in the scratch ledger; the open line
+pins how many ended void and why. A void for any cause other than an arm failing twice can be cleared only by a
+new freeze** (Correction 33): `seal open` refuses when the scratch ledger holds a void rehearsal at F whose
+failed controls are anything but the tool's own count of arms that failed twice. The tool sees only the ledger
+it is given; that every run is in it rests on the operator's record. The rehearsal's verdict is otherwise not a
+condition of opening; whether a look opens is decided by the formula of section 8 on confirmation data.
+
+The open line then pins the record in its `rehearsal` field: the result line's `digest`, its `output_sha256`,
+its `verdict`, the `valid` line's `set_digest` and `arm_digests`, and `voids`, the failed controls of every void
+rehearsal at F. The scratch ledger and the output file are
+committed with the look's result, and `verify` checks them against the pinned values.
+
+What this shows and what it does not. The arms are not run again at open time (a rehearsal costs as much as a
+look), so the tool cannot tell a rehearsal that ran from a ledger written by hand with care. The guard is that
+the record is pinned before the round and published afterwards, and that the rehearsal is deterministic at F
+(the same public seed, the same arms, a seeded bootstrap): anyone can run it again and must get the same
+`set_digest`, `arm_digests`, conditions and verdict. A rehearsal that was claimed and not run is found that way,
+and by nothing sooner.
 
 The preregistered look names, read by the tool from this block (no other name can be opened):
 
@@ -530,13 +799,80 @@ M1-L2-R1
 `M1-L1` is the first look and `M1-L2` the second; a name ending in `-R1` is the replication of the look it
 repeats.
 
-**Not yet built, and required before the first look.** The seal's `open`, `complete`, `abandon` and `verify` exist
-as described above. These do not: the look tool `final.py`, which writes the `valid` and `result` lines and
-carries the word "not_replicated" for a replication's result (the verdict rule has no such word); the re-drawing
-of the set inside `verify`, which today re-checks the round, the push record, the seed, the preregistration and
-the generator's hashes but does not regenerate the set; and the statistics this plan names that `stats.py` lacks
-(the Holm adjustment, the ratio-of-sums cluster bootstrap, the excess log loss). No look is opened until they are
-in the freeze, with tests.
+**Built, and not yet built (as of 2026-11-30; Corrections 17, 29 and 37).** Built, with tests: the seal's `open`,
+`complete`, `abandon` and `verify`; the re-drawing of the set inside `verify`; the look tool `final.py` (`look`
+and `rehearse`: the refusals, the draw, the `valid`, `void` and `result` lines); and in `stats.py` the excess
+log loss, the ratio-of-sums cluster bootstrap and the Holm adjustment.
+
+**Required before the first look, and not built.** This is the one list; the Plan and the Architecture point
+here and keep none of their own. The numbers are the corrections that ask for each item.
+
+- **The mechanism** (`mcs/`; its pure arithmetic exists, uncommitted): besides the mechanism itself, the band
+  `registry.BAND` of 1e-9 nats in every gate, inside the pinned digest (35).
+- **The pinned product files** (39). The pinned product files are every module of `src/neuroscifi/mcs/` that the
+  mechanism imports, `mcs/contracts.py` among them, and `instance/beliefs.py`; `final.PRODUCT_FILES` is that
+  list. Today the list in `final.py` lacks `mcs/contracts.py`. A test holds the list equal to what the
+  mechanism's modules import.
+- **The harness** (none of it exists, and no arm has been run): every arm, the driver, the metrics and the
+  harness's controls. Each arm reports the path and SHA-256 of every `neuroscifi` module it imported (17). The
+  confirmation run writes `mcs_confirmation.json` in the format of Plan 10.2 (32).
+- **The generator** (`acceptance/mcs/worlds/`):
+  - `draws.look_sizes` gives B-correct 120 (2), with its test; the change touches no draw;
+  - the confirmation split's sizes: the nine small families at 10 instances each beside the 20, 20, 10 and 10
+    it has (`draws.PUBLIC_SIZES["confirmation"]`), with its test; the change touches no existing draw (30);
+  - public sets under the fixed labels `audit-00` to `audit-99` and `audit-100` to `audit-199`, at a look's
+    sizes, for the leak audit's count (25, 31);
+  - the leak audit lists its alarms by label and predictor, and takes Z (4, or 5 by the rule of Correction 31)
+    from the thresholds file (31).
+- **The rule** (`rule.py`):
+  - the role "ablation" (3);
+  - a condition with no bound (both bounds infinite) is accepted and judged unresolved (13).
+- **The statistics** (`stats.py`):
+  - the FM bound (1);
+  - the linearised t bound for rates, and for every rate the more conservative of it and the bootstrap bound
+    (12);
+  - counting the resamples drawn again, and the no-bound rule above 5 % or under two instances (13);
+  - the projected admissibility of P1 for the go or no-go: for each of P1's conditions, the bound from the
+    confirmation estimate and standard deviation at the look's number of instances, with tests (30).
+- **The thresholds file's checks** (Plan 10.1): one implementation, used by `seal open` and by the look tool (9,
+  20, 24, 25, 26, 31). A second look's leak-audit entry that reports a generator leak is refused (39).
+- **The confirmation file's checks** (Plan 10.2): one implementation, used by `seal open`; it computes the go or
+  no-go again from the file's figures (30, 32). For a second look and a replication it checks the file against
+  the first look's freeze and thresholds entries and does not take the decision again; a null `sd` counts as
+  met, as a null `estimate` does (39).
+- **The seal** (`seal.py`):
+  - `open`: the thresholds checks and the rehearsal record, with `thresholds_sha256` and `rehearsal` in the
+    open line (21); the check that the confirmation file reads "go", with `confirmation_sha256` in the open line
+    (32); the void rehearsals at F pinned in `rehearsal.voids`, and a refusal when one of them failed for
+    anything but an arm failing twice (33);
+  - `complete`: a refusal that cannot change the seed says that it may be retried until the 7-day limit; only a
+    missing or late push record, or relays that disagree, say that the line is to be abandoned (21);
+  - `abandon`: closing a completed look that has no result line, and recording `output_sha256` when an output
+    exists (14, 28);
+  - `verify`: recomputing the digest of every `valid`, `void` and `result` line; comparing the committed output
+    file's SHA-256 with `output_sha256`; checking the committed rehearsal ledger and output against the open line's
+    `rehearsal` field, and the confirmation file against `confirmation_sha256` (17, 21, 32). Today `verify`
+    re-checks the open and completing lines and re-draws the set, and does not look at the result line.
+- **The look tool** (`final.py`), in `look` and in `rehearse` alike:
+  - no argument for n: n and every threshold are read from the thresholds file; the file is given to the
+    harness; a condition returned with a margin that is not the file's is a fault (9);
+  - for a second look, the comparison of the thresholds file with the first look's (4, 9) and n by Correction
+    20; the output file records the spreads a second look's n is computed from: the standard deviation of the
+    per-instance paired differences on B-mixed against C1, C3, P2, W and P1 (20);
+  - A1 among the comparators with the role "ablation" (3); XG run after the `valid` line, with the candidate
+    (10);
+  - an evidence-digest mismatch before the `valid` line is a void, and nothing is replaced (7); an instance
+    without the prefix property is a void, and the lines have no `replaced` field (27); `reruns` in the `valid`
+    and `void` lines (8);
+  - the word "void" for a void replication (11);
+  - the second check of the 7-day limit, made after the output file is written and before the result line (14,
+    28);
+  - comparing the modules each arm imported with the freeze: a difference before the `valid` line voids the
+    look, and after it is the candidate's fault (17). Today the tool checks that the tree is the freeze and that
+    the measurement package running is the freeze's, and it pins the product files' hashes in the result line;
+    it does not check that the arms loaded those files and not another installed copy.
+
+No look is opened until all of these are in the freeze, with tests.
 
 **What the seal trusts**, stated plainly: the hosting service's record of the push and its clock; the two relays
 (and through them the drand network), since the tool does not verify the signature itself; and that the branch
@@ -545,18 +881,40 @@ re-creation of the branch: it sees only that the line's commit is on the branch 
 says. Branch protection is set by the owner on the hosting service (**needs the owner**). If the repository is
 private, only those with access can check the push record; the owner is then the verifier.
 
+**Private runs after the round, and a void on demand (Correction 22).** Once the round is published the seed is
+public, so anyone with the freeze can draw the set and run the frozen candidate on it outside the look tool. An
+operator who saw an adverse result that way could then make the look void, for instance by making an arm fail
+twice, and so report "void" where "unsupported" or "harmful" was due, and take the second look. **Nothing in
+the tools prevents this.** What limits it:
+
+- a void spends the look and its level, and a void replication is not repeated;
+- the two looks' levels add to 0.0125 whatever rule chooses between them, so the chance of a false "supported"
+  stays within M1's level, and "supported" still needs the replication;
+- the void line names the failed control and its reasons. Every control but an arm's repeated failure is a
+  deterministic function of the freeze and the seed, and anyone can run it again; a void by an arm failing twice
+  cannot be reproduced and rests on the operator's record.
+
+What it would damage is the report: an adverse result hidden behind a void. That rests on the record, and on
+`verify` being run by someone other than the operator.
+
 Rules: one look per open line, and **every open line is a look that spends its level**, whether it is completed,
-scored, reported or not. At most two looks at M1 and one replication of a supported look; a void look is one of
-the two. An open line with no result within 7 days of its round is closed as abandoned and counts as
-"unsupported". Nothing changes between the freeze and the look except ledger lines. After a look the drawn set is
-public development material; a second look needs a new round and so a fresh draw, with the mechanism's files
-unchanged.
+scored, reported or not. At most two looks at M1 and one replication of a supported look; a void look is one of the
+two, and a void replication is that one replication (Correction 11) and is not repeated (Correction 22). An open
+line with no result within 7 days of its round is closed as abandoned and counts as "unsupported". The look tool
+checks the limit twice, before it draws and again before it writes the result line; past it at either point it
+writes no result line, and the look is closed by an `abandon` line (Correction 14). At the second check the output
+is already computed: it is written, published with the abandon line, which records its SHA-256, and the look still
+counts as "unsupported" (Correction 28). An abandoned first look is not followed by a second look (Correction 15).
+Nothing changes between the freeze and the look except ledger lines. After a look the drawn set is public
+development material; a second look needs a new round and so a fresh draw, with the mechanism's files unchanged.
 
 ## 12. Reporting commitments
 
 - Every look is reported in full, whatever it shows, failures first. **Negative results are published as
   negative, void as void, abandoned as abandoned.** "Supported" is written only with every condition's figure,
   the cost, and the words "not yet replicated" until it is.
+- **A go that is not followed by a look is reported** as "no look: withdrawn after a go", with the rehearsal's
+  verdict (Correction 32). A no-go is reported as "no look: no change is justified (development evidence)".
 - **No mechanism is turned on by a look.** A look changes no setting. Promotion needs the supported line, the
   replication line and the owner's command; use needs the owner's setting as well.
 - **Wording.** The mechanism is "per-scope selection of an observation-noise parameter by predictive score". It
@@ -577,6 +935,13 @@ unchanged.
   one: NeuroSciFi uses its standard setting until it has seen more. (12 readings so far; a change is rarely
   suggested before about 20, and often needs a few hundred.)" The other two states and the line for a whole
   individual are in Architecture 7.14.
+- **What the owner is told after a void replication (Correction 11; wording to be confirmed by the owner).**
+  "The first test supported this change. The repeat test could not be judged: the test equipment failed its own
+  checks before the change was looked at. That is neither a confirmation nor a result against the change. It
+  stays off." A void replication is not repeated under this registration (Correction 22).
+- The arithmetic floor of Architecture 7.7 is as an independent review corrected it (Correction 34): no move
+  without at least two forward readings of the scope itself, three for a move up from the default, and 29 for a
+  move from the default to 0.05.
 - The bounds of Architecture 7.7 are reported as what they are: bounds under the model, per named candidate. With
   a pool that disagrees with a scope, the share of such scopes moved wrongly is several times the no-pool rate;
   outside the model no bound holds. The measured shares are published.
@@ -603,7 +968,10 @@ readings) is future work and is not part of M1.
 (To be appended and committed alone before any confirmation or sealed run: the chosen variant, pseudo-count, C3
 value and blend factor with their evidence; n_M and n_S with the spreads they came from; each condition's
 projected power; the cost pilot's timings and the cap on n computed from them; the caps on memory, storage and
-CPU per run; the implementation choices fixed in the mechanism's commit; the hash of `mcs_thresholds.json`.)
+CPU per run; the leak audit's false-alarm rate on 100 public sets of the look's sizes (section 8, Correction
+25 and 31); the implementation choices fixed in the mechanism's commit, those of Correction 36 among them;
+`mcs_thresholds.json` in the format of Plan 10.1, and its hash. The confirmation follows part 2 and is recorded
+in `mcs_confirmation.json`, Plan 10.2.)
 
 ## Implementation notes
 
@@ -612,4 +980,588 @@ lines.)
 
 ## Corrections
 
-(None.)
+**Corrections 1 to 17, dated 2026-11-30**, as revised the same day after an independent critic's review
+(Correction 19 lists the revisions). Made after part 1 was committed (`daf0107`) and after the look tool
+(`acceptance/mcs/final.py`) was built, on the report of the lane that built it: places where this file was
+silent, or disagreed with the Plan or the Architecture.
+
+What existed when they were made (Correction 23 replaced an earlier sentence here that was false). No arm and
+no driver existed, no arm had been run on any split, and no score existed. Mechanism code did exist: M1's pure
+arithmetic (`src/neuroscifi/mcs/plasticity.py`, `registry.py`, `contracts.py`) and its tests (`tests/mcs/`) were
+being written the same day by another lane, uncommitted. The main session verified what had been run with it:
+unit tests only, that is, exhaustive small counts and a few random 0/1 sequences used solely to check that the
+closed-form score equals the sequential score; no world, no generated stream, no gate decision on simulated
+data, no false-move rate. That lane was forbidden to read the generator or the evidence, and the author of
+these corrections did not read that code. Nothing below was chosen with knowledge of a result of M1 on any
+world, because there was none.
+
+No margin, level, meta-range or planning effect is changed. Each entry gives what the text said, what it says
+now, why, and the direction of the effect on M1's chances of a "supported" verdict. Where two readings were
+possible the one harder on the mechanism was taken, or the entry says why not. The Plan and the Architecture
+were edited to agree on the same day.
+
+1. **FM: the method of the bound (section 7).**
+   - Said: "FM | 0.05 | share of scopes | upper bound of the share ever revised on B-correct". No method or unit
+     was given for FM itself. The level was registered (one-sided 0.05: section 7, Levels; Plan 9.2's heading),
+     and the rule this file registered for rates from counts applied to FM (section 9: "ratio of sums, paired
+     cluster bootstrap over instances"). Under that rule the bound is 0 when no scope is revised, so FM passed
+     trivially at 40 instances.
+   - Says now: the one-sided 0.95 Clopper-Pearson bound on effective counts, with the worst-case design effect
+     for scopes clustered in instances; the unit is a scored scope with at least one reading by cycle 100; the
+     formula is under the table of section 7.
+   - Why: a bound needs a method. The share is of scopes, and scopes of one instance are not independent. A
+     bootstrap over instances gives a bound of 0 when no scope is revised, which is not a bound. Clopper-Pearson
+     over scopes ignores the clustering. Clopper-Pearson over instances "with any revision" would bound another
+     quantity (a share of instances, which at 6.5 scopes each is several times the share of scopes), so it would
+     change the registered outcome and was not taken.
+   - Direction: **against M1**, against both readings of the old text. Against the registered bootstrap rule:
+     under it FM passed with no scope revised at any number of instances, and with a few revised it gave a bound
+     that is unreliable when few instances carry the events. Against Clopper-Pearson over scopes, which
+     tolerates 6 revised scopes of 254 at 40 instances (2.4 %) and 27 of 762 at 120: Corrections 1 and 2
+     together tolerate about 10 of about 770 (1.3 %), and Correction 1 alone none at 40.
+
+2. **B-correct has 120 instances, not 40 (section 5).**
+   - Said: "| B-correct | 40 |".
+   - Says now: 120.
+   - Why: with the bound of Correction 1, FM cannot hold at 40 instances whatever M1 does (the bound with no
+     scope revised is at least 0.072 against a margin of 0.05), so no look could ever be "supported" and a look
+     could only spend its level. The margin stays; the number of instances is what makes the condition a test.
+     The size comes from a rule that uses no figure of M1's: the smallest multiple of 10 at which the bound with
+     no scope revised is at most half the margin when instances are of equal size (1 - 0.05^(1/n) ≤ 0.025 gives
+     n of at least 119). Any other size would be a further dated correction, made before any arm is run.
+   - Direction: **towards M1, against the text as Correction 1 leaves it** (FM goes from impossible to possible:
+     it holds with up to about 10 revised scopes of about 760, that is 1.3 %); **against M1, compared with the
+     old text read with Clopper-Pearson over scopes** (2.4 % tolerated at 40 instances). Other effects, all
+     stated before any data: MC and the oracle check V7 have 120 instances instead of 40, so each is resolved
+     more often, in either direction; P1's own MC is resolved more often, so P1 is somewhat more often
+     admissible, which is against M1; a look has 80 more instances (2n + 230, not 2n + 150), which lowers the
+     cap on n by 40 and makes "no look opens" somewhat more likely. In the same recount the plan's cost guess
+     now counts eighteen arm runs per instance, not fifteen (the no-op arm's two runs were not counted before,
+     and the placebo-grid arm adds one): by the guess the cap is 180 to 360, not 270 to 400. Since Correction
+     24, P1's spread also enters n_M whether or not P1 is admissible, which can only raise n.
+
+3. **A1's role, and I1 (sections 4 and 10).**
+   - Said: "M1, A1 and A2 (ablations)"; and, under "unsupported", "a non-inferiority loss such as HOM against C3
+     or I1 against A1". The rule as built could not express a condition against a comparator that has no gain
+     condition, and the text did not say when A1 runs.
+   - Says now: A1 has the role "ablation": it is the comparator of I1 only, no gain condition may name it, it
+     cannot gate a gain, it has no admissibility, and it runs after the `valid` line with the candidate. I1 met,
+     failed ("unsupported") and unresolved are defined in section 10.
+   - Why: A1 is the candidate's own code, so it may not run before the `valid` line; and a condition that the
+     rule cannot express would have been dropped or mis-kinded at the look.
+   - Direction: **none.** The verdict for each outcome of I1 is the one already registered.
+
+4. **A replication keeps the thresholds, and the tool checks it (section 9; Architecture 16.6).**
+   - Said (Architecture 16.6): "`final` checks that the difference between the two freezes is confined to
+     `docs/`". The thresholds file is under `docs/`, so that check alone let it change, against section 9 ("the
+     same frozen mechanism, rule and thresholds").
+   - Says now: the tool also compares the hash of the thresholds file, and of the product files, with the pins
+     of the look that is repeated, and refuses on a difference. For a second look the thresholds file must equal
+     the first look's except for the new look's n (section 8).
+   - Why: section 9 governs; the Architecture's check was too weak to enforce it.
+   - Direction: **none on a look run as registered**; it removes a way to loosen a threshold after a first
+     look, so against M1 if anything.
+
+5. **The fields of the look's lines (section 11, item 5; Architecture 16.5).**
+   - Said (Architecture 16.5): the result line holds "`opens`, `look`, `mechanism`, `mode`, `run`, `verdict`
+     ..."; this file's item 5 listed no `run`.
+   - Says now: no `run` field anywhere; both documents list the fields as the tool writes them, the `valid` and
+     `void` lines included.
+   - Why: the two lists disagreed. A look's lines are tied by `opens` and the output file by its hash, so `run`
+     identified nothing.
+   - Direction: **none.**
+
+6. **The leak audit is a control, not a reason to replace an instance (section 10).**
+   - Said: "An instance is invalid only for an arm-independent reason found by the generator's own checks (leak
+     audit, prefix property, digest mismatch across arms); it is then replaced by the next instance of the same
+     family drawn from the same seed, and counted." The same audit was also control V10.
+   - Says now: the leak audit is control V10 only. It is a property of the set and cannot name one instance; a
+     leak voids the look. It runs on the final set, after any replacement. (Since Correction 27 there is no
+     replacement.)
+   - Why: the two statements could not both hold.
+   - Direction: **none on a verdict.** A void is more likely than under a silent replacement, and a void spends
+     a look.
+
+7. **An evidence-digest mismatch voids the look; replacements are capped (section 10; Plan 9.4, V9).**
+   - Said: section 10 listed "digest mismatch across arms" as a reason to replace an instance; Plan 9.4 made
+     "evidence digests equal across arms" control V9, whose failure voids.
+   - Says now: before the `valid` line a mismatch voids the look (V9) and nothing is replaced; after it, it is
+     the candidate's fault. The one reason left for a replacement is the prefix property, found before any arm
+     runs; replacements are listed in the `valid` line and reported, and more than two void the look.
+     (Correction 27 goes further: nothing is replaced, and an instance without the prefix property voids the
+     look.)
+   - Why: a mismatch means the harness delivered other readings than the generator's. Replacing the instance
+     would hide that fault, and could remove just the instances an arm handles badly. The cap of two is a
+     judgement: none is expected, since the generator's tests hold the prefix property on every public split.
+   - Direction: **against M1 if anything**: more voids, each spending a look; no effect on a verdict that is
+     reached.
+
+8. **Reruns (section 10).**
+   - Said: "A comparator that fails on an instance is rerun once and otherwise voids the look."
+   - Says now: each non-candidate and control arm needs two successful, identical runs per instance; one failed
+     attempt is allowed per arm and instance over both runs; a second voids the look; failed attempts are listed
+     in the `valid` or `void` line and reported.
+   - Why: the sentence did not say whether "once" was per run or per arm and instance. The stricter reading is
+     taken (the other allowed two failures), and it is the one the tool was built with.
+   - Direction: **none on a verdict**; slightly more voids.
+
+9. **The thresholds file, and where n comes from (section 8; Plan 10.1).**
+   - Said: part 2 would be committed "with `docs/quality/evidence/mcs_thresholds.json`"; its format was not
+     defined, and the look tool as built took n_M and n_S as arguments.
+   - Says now: the format is Plan 10.1. The tool reads n and every threshold from the file in the freeze, has no
+     argument for n, and refuses a file that has an unknown or missing key, whose fixed values are not section
+     7's, whose sizes are not section 5's, or whose n is not the formula's from the recorded spreads or is above
+     the cap.
+   - Why: an argument at look time is a choice at look time. n must be fixed with part 2.
+   - Direction: **none.** It removes a choice; it changes no number.
+
+10. **The placebo-grid arm runs after the `valid` line; the control arms are named (sections 4, 7 and 10).**
+    - Said: among the controls "that must pass before the candidate is scored": "a no-op arm and a placebo-grid
+      arm each differ from C1 by exactly 0"; and the arms were listed as "X (controls)".
+    - Says now: the control arms are XP (planted gain), XN (no-op), XG (placebo grid) and XC1 to XC4 (cheaters).
+      XP and XN run before the `valid` line. XG is M1's code with a grid of five copies of 0.10, so it runs
+      after the `valid` line, once per instance, and is the exact condition PG: an instance in which it differs
+      from C1 makes the look "harmful". As a control of the harness it is checked at the rehearsal, with the
+      cheaters.
+    - Why: "the candidate is not run before the `valid` line" and "a candidate fault is never a void" could not
+      hold while a control ran the candidate's code first: a crash of M1's code there would have voided the
+      look.
+    - Direction: **against M1.** A fault that would have voided the look (fix the harness, look again) now
+      counts against the mechanism.
+
+11. **A void replication reads "void" (sections 9, 11 and 12).**
+    - Said: "The replication's result line reads "supported" when it confirms and "not_replicated" otherwise."
+      Read to the letter, a replication voided by a failed control read "not_replicated".
+    - Says now: "supported" when the rule says supported; "void" when a control failed and the candidate was
+      not read; "not_replicated" otherwise. A void replication is the one replication and is spent; M1 stays
+      off and cannot be promoted. What the owner is told is in section 12.
+    - Why: a void is a failure of the harness, found before the candidate is read. Reporting it as a failure to
+      replicate would report something that was not observed.
+    - Direction: **none on what M1 may do** (promotion needs "supported" twice, before and after). The report
+      no longer counts a harness failure as evidence against it.
+
+12. **Bounds for rates have a second, companion bound (section 9).**
+    - Said: "Rates from counts: ratio of sums, paired cluster bootstrap over instances", while means take "the
+      more conservative" of the paired-t and the BCa bound. The tool was built with the BCa bound alone.
+    - Says now: a rate takes the more conservative of the BCa cluster bootstrap and a t bound on the linearised
+      per-instance values (formula in section 9).
+    - Why: the rule "the more conservative of two" was registered for bounds in general; with few events a
+      bootstrap bound alone is too narrow.
+    - Direction: **against M1**: every rate condition (false alarms, detection delay, recovery, confidently
+      wrong beliefs and retention among them) is a non-inferiority M1 must meet, and a wider bound is met less
+      often. It also makes P1 less often admissible, which is towards M1;
+      the first effect is the larger, since M1 must meet each of them and P1's failure only removes one gate.
+
+13. **Resamples without a ratio, and rates carried by too few instances (section 9).**
+    - Said: nothing.
+    - Says now: a resample whose denominators sum to 0 is drawn again and counted; if more than 5 % had to be
+      drawn again, or the denominator is positive in fewer than two instances of either arm, the condition has
+      no bound, is neither met nor failed, and the verdict cannot be "supported" on it.
+    - Why: the tool as built drew such resamples again without a limit and refused the rate outright below two
+      instances; a refusal after the `valid` line would have counted as a fault of the candidate
+      ("unsupported"), which the data would not show. Treating the condition as met was the softer reading and
+      was not taken.
+    - Direction: **against M1** compared with treating it as met; **towards M1** compared with the tool as
+      built. Not expected to occur at the registered sizes.
+
+14. **The 7-day limit is checked twice (section 11).**
+    - Said: "An open line with no result within 7 days of its round is closed as abandoned and counts as
+      "unsupported"." The tool checked the limit only when a look started.
+    - Says now: checked before the draw and again before the result line is written; past it at either point no
+      result line is written and the look is abandoned.
+    - Why: the sentence is about the result, not the start.
+    - Direction: **against M1** (a look that starts late can be lost); none on a look run in time.
+
+15. **No second look after an abandoned first look (sections 9 and 11).**
+    - Said: section 9, "A second look is permitted only after a first look that was inconclusive or void";
+      section 11, an abandoned look "counts as "unsupported"". The two were not joined.
+    - Says now: an abandoned first look ends the looks at M1 under this registration.
+    - Why: it follows from the two sentences; the other reading (an abandoned look as a kind of void) would let
+      a look be dropped and taken again.
+    - Direction: **against M1.** A missed push or a late start at the first look ends its testing.
+
+16. **Holm's bounds (section 9).**
+    - Said: "The nine harm families are Holm-adjusted", with no bound method named.
+    - Says now: each family's bound at its Holm level is the more conservative of the paired-t and the BCa
+      bound.
+    - Why: it is the registered rule for every bound of a mean. For a test of harm the conservative bound makes
+      harm harder to show, so this is not the reading harder on the mechanism; it is kept because a declaration
+      of harm is itself a claim that must hold at its level, and because the protection against missed harm is
+      MIS, where the same rule works against M1 (Plan 9.2).
+    - Direction: **towards M1 compared with the other reading** (the less conservative bound, under which harm
+      is declared more readily); as registered.
+
+17. **Built and not built (section 11).**
+    - Said: the paragraph "Not yet built, and required before the first look" listed `final.py`, the re-drawing
+      inside `verify` and three statistics as missing.
+    - Says now: those exist. The paragraph lists what is still required before the first look, among it two
+      checks nobody had listed: `verify` does not yet re-check the result line or the output file, and the tool
+      does not yet check that the arms imported the product files of the freeze. (Correction 29 makes that
+      paragraph the one list.)
+    - Why: the paragraph describes the state of the code and had become wrong.
+    - Direction: **none.**
+
+**Corrections 18 to 29, dated 2026-11-30.** Made the same day, on an independent critic's review of Corrections
+1 to 17. Its verdict was "adopt after changes": all 17 were found legitimate, none was rejected, and the change
+of B-correct to 120 instances was adopted; the critic checked the FM arithmetic from 600 generated B-correct
+development instances (scope counts only, no arm). The main session adopted the critic's ruling in full. The
+state of the work was as for Corrections 1 to 17, and is described exactly in Correction 23. No margin, level,
+meta-range or planning effect is changed.
+
+18. **How a correction is made (the first paragraph of this file).**
+    - Said: "A correction is appended under "Corrections", dated, with the original sentence kept."
+    - Says now: the same, and "the text above it is then edited to agree and points at the correction by its
+      number".
+    - Why: Corrections 1 to 17 were made that way, on the main session's instruction, so that the body can be
+      read without the appendix. That changed a registered procedure, and it was first made as an unnumbered
+      edit; it is numbered here. The original of every changed sentence is kept in its correction.
+    - Direction: **none.**
+
+19. **What the review changed in Corrections 1 to 17 themselves.**
+    - Correction 1 said: "No method, level or unit was given", and gave its direction against Clopper-Pearson
+      over scopes only. That was wrong on two counts. The level was registered, and the registered rule for
+      rates applied to FM; under it FM passed trivially at 40 instances. Correction 1 now says so and states its
+      direction against both readings.
+    - Correction 2's list of consequences now includes Correction 24.
+    - Correction 7's cap of two replacements is replaced by Correction 27 (none).
+    - Correction 16's direction read "none: as registered"; it now reads "towards M1 compared with the other
+      reading; as registered".
+    - Correction 17's paragraph is made the one list by Correction 29.
+    - The preamble's account of what existed is replaced by Correction 23.
+    - A sentence added to section 12 by Correction 11 is withdrawn by Correction 22.
+    - Direction: **none**; the record is corrected.
+
+20. **The n of a second look (section 8; Plan 10.1).**
+    - Said: "the same formula at two-sided 0.0025, with the first look's standard deviation of paired
+      differences against each gating comparator; at least the first look's n; at most the cap."
+    - Says now: that rule holds after an inconclusive first look, for n_M, with the spreads against C1, C3, P2,
+      W and P1 taken from the first look's output file. After a void first look, the second look's n_M is the
+      first-look formula at two-sided 0.0025 applied to the part-2 spreads, and at least the first look's n_M.
+      The second look's n_S equals the first look's n_S. In the thresholds file, `derivation` is keyed by look
+      name (`derivation.<look>.sigma`, `derivation.<look>.sigma_sparse`).
+    - Why: as written, a second look could not be opened. After a void first look the candidate never ran, so
+      the first look has no spread; n_S for a second look was not defined in either case; and the file's format
+      had one `derivation` object and refused unlisted keys.
+    - Direction: **none on validity.** No mean of any look enters n. After a void, n_M is at least as large as
+      the first look's and usually larger (the level is stricter), which costs more and can exceed the cap, in
+      which case no second look opens. For n_S: none on M1's verdict; H-S somewhat less powered at 0.0025.
+
+21. **`seal open` checks the thresholds file and the rehearsal; a refused completion may be retried (section
+    11).**
+    - Said: section 8, "no look is opened, no alpha is spent" when the formula asks for more than the cap, while
+      the checks of the thresholds file ran only inside the look tool, after the open line had spent the level;
+      item 1, "A full rehearsal on the public rehearsal seed of F has run to a result", which no tool checked;
+      item 3, "Without any of them the tool refuses; the open line is then closed by an `abandon` line", while
+      the tool itself told the operator to run again later when a relay did not answer.
+    - Says now: "`seal open` refuses unless the thresholds file at F passes every check of Plan 10.1 and a
+      rehearsal at F has a result line. A completion refused for a cause that cannot change the seed (a relay or
+      the hosting service not answering, the environment not yet the line's) may be retried until the 7-day
+      limit. Only a missing or late push record, or relays that disagree, close the line by an `abandon` line."
+      Section 11 says how the rehearsal is recognised, what the open line pins of it, and what that does and
+      does not prove.
+    - Why: with Correction 15 an abandoned first look ends the looks at M1, so a look must not be lost to a
+      wrong thresholds file, a missing rehearsal or a relay that is slow. None of the retried causes can change
+      the seed: the round and the push record are fixed before the retry.
+    - Direction: **towards M1, compared with the text as Correction 15 left it** (an outage or a file error no
+      longer ends its testing); **none on any verdict**. A void rehearsal now blocks the open line, which can
+      delay a look and cannot change one.
+
+22. **A void replication is not repeated; private runs after the round (sections 11 and 12; Architecture
+    16.6).**
+    - Said (section 12, added with Correction 11): "A further replication would need a new look name, which is a
+      dated correction to this file made on the owner's decision before any such look. None is registered." And
+      Architecture 16.6: "Anyone can run the frozen candidate on the drawn set outside `final`. This changes
+      nothing: the open line is already a look, and the candidate cannot change."
+    - Says now: "A void replication is not repeated under this registration." And the trust paragraph of section
+      11 says that an operator who ran the candidate privately could void a look on demand, that nothing in the
+      tools prevents it, what limits it, and that it rests on the record.
+    - Why: the first sentence left a door that could be opened after data: a replication that looked bad
+      privately could be voided and then repeated. The second claimed more than is true.
+    - Direction: **against M1** compared with the sentence withdrawn: a void replication ends promotion under
+      this registration for good. None compared with `daf0107`, which registered one `-R1` name only.
+
+23. **Two disclosures (the preamble of these corrections; sections 2 and 7; Plan 8.3 and 15).**
+    - Said (preamble): "When they were made no mechanism code, no arm and no driver existed, no arm had been run
+      on any split, and no score existed." And (section 2): "No figure for M1's false-move share on B-correct
+      exists."
+    - Says now: mechanism code did exist. M1's pure arithmetic (`src/neuroscifi/mcs/plasticity.py`,
+      `registry.py`, `contracts.py`) and its tests (`tests/mcs/`) were being written the same day by another
+      lane, uncommitted. The main session verified what had been run with it: unit tests only, that is,
+      exhaustive small counts and a few random 0/1 sequences used solely to check that the closed-form score
+      equals the sequential score; no world, no generated stream, no gate decision on simulated data, no
+      false-move rate; and that lane was forbidden to read the generator or the evidence. The author of these
+      corrections did not read that code. For the false-move share: "The nearest figure (Architecture 7.7: 1.4
+      to 3.2 % with no pool at 300 to 800 readings) is above FM's tolerance at 120 instances. B-correct's pool
+      agrees with the default and its median scope has 39 readings, so its share is expected to be lower; at
+      1.5 % FM holds with probability about 0.4 if revisions are independent and about 0.5 if they move
+      together." The table of section 7 gives the chance that FM holds under both assumptions.
+    - Why: the first statement was false and the second left out the one figure there is.
+    - Direction: **none**; both are disclosures. The second makes plain that FM may well end unresolved.
+
+24. **P1's spread enters n_M whether or not P1 is admissible (section 8; Plan 10).**
+    - Said: n_M is the largest "over the gating gain comparisons", P1 among them only if admissible on
+      development data ("2δ for C3, P2, W and an admissible P1").
+    - Says now: "P1's spread enters n_M whether or not P1 is admissible on development data."
+    - Why: admissibility would have been decided on almost no data: the development split has 5 B-correct and 5
+      B-homogeneous instances and the selection split none.
+    - Direction: **none on validity.** It can only raise n, so a look is costlier and "no look opens" is
+      slightly more likely.
+
+25. **The leak audit's false-alarm rate is measured before a look (section 8; part 2).**
+    - Said: nothing. The audit's tolerances were fixed, and its rate of false alarms on a clean set was not
+      known.
+    - Says now: part 2 reports "the leak audit's false-alarm rate on 100 public sets of the look's sizes", with
+      no arm run. With 0 or 1 alarm in 100 a look may be opened; with 2 or more none is, until the audit's
+      tolerance is corrected from public sets alone and counted again on new labels. (Correction 31 replaces
+      what follows from 2 or more.)
+    - Why: a false alarm of the audit voids a look, and at the replication it would end promotion for good
+      (Correction 22). The rule for a rate that is not small is fixed now, so that it is not a decision made
+      later. With 1 alarm in 100 the one-sided 0.95 bound on the rate is 4.7 %.
+    - Direction: **none on a verdict.** It can delay a look.
+
+26. **The thresholds file: what it holds, what is pinned elsewhere, and the costing (section 8; Plan 10.1 and
+    11).**
+    - Said (Correction 9's paragraph): "It holds every value of section 7 (`fixed`)", while the format left out
+      the envelope, the beacon and seal constants and the programme's and the mechanism's levels. And the cap's
+      rule did not say how families other than the two primary ones are costed; and "If the cost is three times
+      the guess the cap is 40 at most".
+    - Says now: section 8 lists what the file holds and where each other value is pinned. `fixed` gains
+      `redraw_limit` 0.05 and `min_positive_instances` 2 (Correction 13), the leak audit's limit (25) and
+      `replacements_allowed` 0 (27). "The other families are costed at B-mixed's per-instance time." At three
+      times the guess the cap is below 40 and no look opens (at three times the upper guess a look with n = 40
+      costs about 63 CPU-hours).
+    - Why: the sentence claimed more than the format held; two limits registered by Correction 13 had no place
+      in the file; the costing was unstated.
+    - Direction: **none.**
+
+27. **No instance is replaced (section 10).**
+    - Said (Correction 7): an instance without the prefix property "is replaced by the next unused index of its
+      family", and "More than two replacements void the look".
+    - Says now: an instance without the prefix property voids the look; nothing is ever replaced; the lines have
+      no `replaced` field.
+    - Why: none is expected (the generator's tests hold the property on three instances of every family at both
+      horizons, and the rehearsal checks a whole set first), so a failure in a look is a fault of the generator.
+      A cap of two was a number with nothing behind it.
+    - Direction: **against M1 if anything** (one more way to a void); none on a verdict.
+
+28. **A look abandoned at the second 7-day check publishes its output (section 11).**
+    - Said (Correction 14): past the limit before the result line, "no result line is written and the look is
+      abandoned".
+    - Says now: the same, and the output already computed is written and published with the abandon line, which
+      records its SHA-256. The look still counts as "unsupported".
+    - Why: a computed result must not disappear because it was late.
+    - Direction: **none.**
+
+29. **One list of what is still to be built (section 11; Plan 11; Architecture 16.2).**
+    - Said: three lists that disagreed. The Plan had two items this file lacked (`seal abandon` closing a
+      completed look that has no result; a condition with no bound judged unresolved in the rule); the
+      Architecture lacked three (`reruns`, the thresholds comparison for a second look, the no-bound rule); none
+      said that the generator still gave B-correct 40 instances.
+    - Says now: section 11 holds the one list, with the generator's change in it ("in the generator,
+      `draws.look_sizes` gives B-correct 120 (Correction 2), with its test; the change touches no draw"); the
+      Plan and the Architecture point to it. (Correction 37 lists what the third pass added to it.)
+    - Why: three lists drift.
+    - Direction: **none.**
+
+**Corrections 30 to 37, dated 2026-11-30.** Made the same day on two further rulings, both adopted in full by the
+main session: the independent critic's check of Corrections 18 to 29 (verdict: adopt once its sentences are in),
+with its ruling on a hole the author had reported and left open (Correction 30); and an independent review of
+the mechanism's arithmetic, done with exact fractions and 60 to 80 digit arithmetic (Corrections 34 to 36). The
+state of the work was as described in Correction 23, with this addition: the mechanism lane was by then also
+implementing Correction 35. No arm existed and none had been run. No margin, level, meta-range or planning
+effect is changed.
+
+30. **P1 in the go or no-go (section 8; Plan 10 step 8).**
+    - Said: the candidate's smallest estimated gain is taken "over the gating comparators (P1 among them only if
+      admissible on that split)". That could not be computed: the confirmation split had no instance of the nine
+      small families, so two of P1's twelve conditions (MIS, FAMH) had no value there, and the others rested on
+      10 or 20 instances.
+    - Says now: P1 counts in the go or no-go when it is projected to be admissible at the look: "for each
+      condition of section 4 that decides P1's admissibility, the confirmation estimate of P1 against C1, with
+      its one-sided 0.05 t bound computed from the confirmation standard deviation of the per-instance values
+      (linearised for rates) but at the number of instances that condition has in the look (n_M, n_S, their sum,
+      120, 20, 90, and 10 per family with the Holm levels for FAMH), meets that condition's margin. P1 counts if
+      every condition is so met; a condition with no estimate on the confirmation split counts as met." The
+      confirmation split gains the nine small families at 10 instances each. Draws come from named streams per
+      family and per index, so no existing draw changes; only the digest of the confirmation set changes, and
+      that set had never been scored.
+    - Why: the rule as written was not computable, and both simple repairs were wrong in a known direction. "P1
+      always counts" would block the look in the expected case, where P1 is ahead of M1 and may yet fail its own
+      safety conditions at the look. "P1 never counts" would open looks that the registered rule meant to stop.
+      The projection asks the question the look will ask, at the look's sizes.
+    - Direction: **towards M1 compared with "P1 always counts"; against M1 compared with "P1 never counts".** It
+      changes no verdict rule and spends no level; it uses confirmation data only and no estimate of M1.
+
+31. **The leak audit's count: what follows from 2 or more alarms (section 8; Plan 10 step 7).**
+    - Said (Correction 25): "The generator is the committed one, so each is a false alarm", and, with 2 or more,
+      "The audit's tolerance may then be changed only by a dated correction made from public sets alone, with no
+      arm run, and the count is taken again on 100 new labels".
+    - Says now: the threshold stays at 0 or 1 in 100. "With 2 or more, the alarms are listed by label and
+      predictor. If any label and predictor alarms on 2 or more sets, it is a leak of the generator, not a false
+      alarm: no look is opened until the generator is corrected and committed and the count is taken again on
+      `audit-100` to `audit-199`." If the count taken again after a corrected generator again gives 2 or more, no
+      look is opened under this registration. "Otherwise Z goes from 4 to 5, fixed now, and the count is taken once
+      on `audit-100` to `audit-199`; with 2 or more again, no look is opened under this registration." Z is the
+      multiplier of the standard error in the audit's tolerance. The labels are fixed; no first label is chosen.
+    - Why: the first sentence was wrong: alarms that keep hitting the same label and predictor are a real, weak
+      leak. And the recount was an open loop: the tolerance could have been changed and counted again without
+      end.
+    - Direction: **none on a verdict.** A real leak, or two failed counts, now stops the look. For the record,
+      and not as the registered count: the critic's own scratch count was 0 alarms in 100 clean sets of a look's
+      sizes (n_M = n_S = 110, B-correct 120; no arm run).
+
+32. **The go or no-go is recorded and enforced (sections 8, 11 and 12; Plan 10 step 8 and 10.2).**
+    - Said: section 8 gave the formula; nothing recorded its figures or its decision, and no tool read it.
+    - Says now: "The confirmation's figures and its decision are written to
+      `docs/quality/evidence/mcs_confirmation.json` and committed in F; `seal open` refuses unless it reads "go".
+      A "go" that is not followed by an open line is reported as "no look: withdrawn after a go", with the
+      rehearsal's verdict." The file's format and the tool's checks are Plan 10.2; the open line pins the file's
+      hash.
+    - Why: a formula that no tool checks is a choice. And between the go and the open line the rehearsal's
+      verdict is seen, so a look could be quietly dropped after a rehearsal that looked bad; that is now a
+      reported outcome.
+    - Direction: **none on a verdict**; it removes a choice.
+
+33. **Void rehearsals are counted, and most cannot be cleared at the same freeze (section 11).**
+    - Said (Correction 21): a rehearsal that ended void does not pass. Nothing said what became of it.
+    - Says now: "Every rehearsal run at F stays in the scratch ledger; the open line pins how many ended void and
+      why. A void for any cause other than an arm failing twice can be cleared only by a new freeze."
+    - Why: a rehearsal can be repeated at will, so without this a harness that sometimes fails its own controls
+      could be rehearsed until it happened to pass.
+    - Direction: **none on a verdict**; it can delay a look.
+
+34. **Architecture 7.7, statement 1, was false as written; the fewest forward readings (Architecture 7.7, 7.10,
+    7.14; Plan 5.1).**
+    - Said (Architecture 7.7): "One reading changes F_s by at most max(|ln(e_to/e_c)|, |ln((1 - e_to)/(1 -
+      e_c))|), because each prediction q_t is a mixture of e and 1 - e. That is ln 2 for a two-step move up from
+      the default, and never more than ln 3 on this grid (0.05 to 0.15). So no move happens without forward
+      readings of the scope itself, whatever the rest of the individual shows: at least two in every case, at
+      least three for a move up from the default (2^2 < 5 ≤ 2^3), and at least thirty for a move from the
+      default to 0.05 (ln 5 / ln(0.95/0.90))." And (7.10): "between neighbouring grid values a reading moves R_s
+      by a few hundredths of a nat".
+    - Says now: "One reading changes F_s by at most the largest |ln q_t(to) − ln q_t(c)| over the scope's state.
+      This exceeds max(|ln(e_to/e_c)|, |ln((1 − e_to)/(1 − e_c))|), which is only its limit as the readings
+      settle, because the two predictions weight e and 1 − e differently. The largest change comes when ones and
+      zeros differ by 2 or 3: 0.7626 for a two-step move up from the default (0.10 to 0.20), and never more than
+      1.1819 for a move the step allows (0.05 to 0.15, either way). So no move happens without forward readings
+      of the scope itself, whatever the rest of the individual shows: at least two in every case (one reading
+      gives at most 1.1819 < ln 5), at least three for a move up from the default (two give at most 1.4899 < ln
+      5), and at least 29 for a move from the default to 0.05 (30 when the candidate is named before the scope's
+      first reading)." Architecture 7.7 carries the table of floors for all fourteen moves the step allows, and
+      7.10 says that a disagreeing reading moves R_s by 0.32 to 0.74 nats.
+    - Why: the old reasoning failed. The conclusions "at least two" and "at least three" stand, by the corrected
+      arithmetic; "at least thirty" becomes 29.
+    - What rested on the false bound: nothing registered. No threshold, margin, level, n or verdict rule used
+      it. "At least two" and "at least three" remain true. The figure of 1.4 to 3.2 % wrongly moved scopes came
+      from the second review's simulation of the rule, not from the bound. The expected numbers of readings
+      before a first move (Architecture 7.7) and the exposure arithmetic built on them (Plan 5; section 2) use
+      the settled increment of each reading, which is the quantity the false bound quoted; but they use it in
+      sums, and the sums are right where the bound on a single reading was not. For counts a ≥ b that differ by
+      k the score is ℓ = ln ½ + a ln(1 − e) + b ln e + ln(1 + (e/(1 − e))^k), so a difference of scores over any
+      run of readings is the sum of the settled increments plus a term that is at most 0.31 nats at either end
+      of the run and below 0.08 once the counts there differ by 3 or more, against gates at 1.39 to 2.08 nats.
+      Those figures stand as the approximations they were labelled (expected-score arithmetic, not
+      simulations); none is recomputed, and nothing is decided from them.
+    - Direction: **none on the mechanism or any threshold** (the code and its tests already compute the true
+      values). The stated minimum number of forward readings from the default to 0.05 becomes 29, one fewer than
+      the text claimed.
+
+35. **A gate that sits exactly on its threshold (section 7; Architecture 7.5, 7.6, 7.9, 7.10).**
+    - Said: the gates were stated as plain inequalities at ln 4, ln 5 and ln 8, with nothing about a statistic
+      that equals its threshold. One can: ln(0.10/0.05) = ln 2 and ln 8 = 3 ln 2, so with 0.05 applied and a
+      long agreeing run, three disagreeing readings put the regret statistic at ln 8 in the limit (the exact
+      difference is +6e-17 nats after 20 agreeing readings and +5e-36 after 40). Whether the product rolled back
+      then depended on floating-point rounding and could differ between machines.
+    - Says now: "A gate statistic within 1e-9 nats of its threshold is decided on the side that moves less: a
+      deficiency does not open, a forward test is not supported, and an unsupported forward test, the closing of
+      a deficiency and a regret rollback do occur. The band is a registered constant (`registry.BAND`, in the
+      pinned digest)."
+    - Why: a gate decision must be the same on every machine.
+    - Direction: **against M1 by an amount too small to measure.** Two families of reachable states lie inside
+      the band, and both are decided on the side that stops a move: the limit family above (all exactly above ln
+      8, all rolled back), and a scope with no pool and at most one reading, whose Ω is exactly 1, the closing
+      threshold, because a first reading says nothing about the error; the band closes it, and nothing can be
+      open there. Apart from these the review found no reachable state within 8e-5 nats of any threshold at
+      counts up to 60, and the mechanism lane's exact sweeps found nothing else inside the band (Architecture
+      7.5). It makes every gate decision the same on every machine at ordinary counts.
+
+36. **Implementation choices already fixed in the mechanism's code (section 8; Plan 10 step 4).**
+    - Said: every implementation choice this file does not fix "is fixed in the code at the commit that adds the
+      mechanism" and listed in part 2. None was named.
+    - Says now: these are fixed and will be listed in part 2. V6's |O| counts only scopes that have a reading.
+      V5's "kind" is the beliefs channel (`camera` or `word`). The regret check is computed in one shot from the
+      counts at apply and the counts now, never accumulated pass by pass. The variant is a required argument
+      everywhere (no default). Counts above 10^12 are refused, and so is every count that is not an integer in
+      type: every float, a whole-valued one such as 3.0 included, and every bool. A named candidate (`Delta`)
+      records the variant it was named under. The
+      numerical error of a score is at most about 4e-13 at 10^3 readings, 3.5e-10 at 10^6, 3.9e-7 at 10^9 and
+      4.8e-4 at 10^12.
+    - Why: recorded when made, so that none can be chosen later with data in view. They were made by the
+      mechanism lane before any world was run with the mechanism.
+    - Direction: **none known.** None was chosen on data.
+
+37. **What this pass changed in Corrections 18 to 29.**
+    - Section 4 and Plan 9.1 still said "The go or no-go and n (section 8) use the same gating set, decided the
+      same way on their own data", against Correction 24. Both now say: "n uses P1's spread whether or not P1 is
+      admissible (Correction 24). The go or no-go counts P1 when its admissibility, projected from the
+      confirmation split to the look's sizes, holds (section 8, Correction 30). At the look, admissibility is
+      decided on the look's own data as above."
+    - Correction 20's direction gains, for n_S: "none on M1's verdict; H-S somewhat less powered at 0.0025".
+    - Correction 22's direction gains: "none compared with `daf0107`, which registered one `-R1` name only".
+    - Correction 25's recount rule is replaced by Correction 31.
+    - Correction 29's list gains: the confirmation split's sizes; the projected-admissibility computation, with
+      tests; `seal open`'s check of the confirmation file; and what Corrections 31, 33 and 35 ask.
+    - Three of the author's choices in Corrections 18 to 29 were put to the critic and confirmed: no `replaced`
+      field (27); n_S of a second look equal to the first look's after an inconclusive first look too (20); a
+      void rehearsal blocks `seal open` (21, with the addition of Correction 33).
+    - Direction: **none**; the record is corrected.
+
+**Correction 38, dated 2026-11-30.** Made the same day, when the mechanism lane had implemented Correction 35
+and reported its gates. The state of the work was otherwise as described in Corrections 23 and 30 to 37: no arm
+and no driver existed and nothing had been scored.
+
+38. **What the fourth pass brought into line (Corrections 31, 35 and 36; Architecture 7.5, 7.6, 7.9, 7.10).**
+    - The band (35): Architecture 7.6 and 7.10 described the band in words ("within the band"), which read
+      strictly could differ from 7.5 at a distance of exactly 1e-9. All three sections and section 7 of this
+      file now give the five inequalities, and they are the code's: a deficiency opens when ln Ω > ln 4 + β and
+      closes when ln Ω ≤ β; a forward test is supported when F > ln 5 + β and unsupported when F ≤ -ln 5 + β; a
+      rollback occurs when R ≥ ln 8 - β. Architecture 7.5 no longer says "as this document reads the ruling".
+    - Correction 35 said that no other reachable state lies within 8e-5 nats of a threshold. That was not quite
+      true: a scope with no pool and at most one reading has Ω exactly 1. It is now stated, with what the band
+      does there.
+    - Correction 36 said "counts that are not whole numbers are refused". The code is stricter: every float, a
+      whole-valued one included, and every bool. It also records that a named candidate carries its variant.
+    - Correction 31 lacked the branch after a corrected generator: a second count of 2 or more there also ends
+      it, with no look opened under this registration.
+    - Direction: **none.** The first three describe the mechanism as it is built; the fourth closes a branch the
+      thresholds file's format already refused.
+
+**Correction 39, dated 2026-11-30.** Made the same day, on the independent critic's sign-off of Corrections 30 to
+38. The critic recomputed the figures of Correction 34 independently and found them right, found the five
+inequalities of the band to match the code and the three documents to agree, and asked for four sentences
+before signing off; the main session adopted them. The state of the work was as described in Corrections 23 and
+30 to 38: no arm and no driver existed and nothing had been scored.
+
+39. **Four sentences (section 8; section 11; Plan 10 step 7, 10.1 and 10.2; Architecture 12.4).**
+    - **A second look was blocked.** Plan 10.2 said that for a second look the confirmation file "must be the
+      first look's, byte for byte", while its steps 3 to 6 checked that file's instance counts, pins and
+      thresholds hash against the look being opened. The file holds the first look's n, so `seal open` would
+      have refused every second look whose n differs, which Correction 20 makes the usual case. Now: "For a
+      second look and for a replication, steps 3 to 6 are checked against the first look's freeze and the first
+      look's entries of the thresholds file, and the decision is not taken again." Direction: **none on a
+      verdict**; it restores the second look that sections 9 and 11 register.
+    - **No spread on the confirmation split.** Plan 10.2 counted a condition of P1 as met "also when `estimate`
+      is null". Now: "and also when `estimate` or `sd` is null (no estimate, or no spread, on the confirmation
+      split)". Direction: **against M1 if anything** (P1 counts in the go or no-go slightly more often); none on
+      a verdict.
+    - **The generator is not changed between looks.** Correction 31's branch "the generator is corrected and
+      committed and the count is taken again" could have been taken after a first look's data existed, which
+      would change what is estimated between looks. Now: "Once a first look has been opened, the generator is
+      not changed: a generator leak found by a later count means that no further look is opened under this
+      registration." Direction: **against M1.**
+    - **`mcs/contracts.py` was not pinned.** `plasticity.py` and `registry.py` import it, and it was neither in
+      Architecture 12.4 item 5 nor in the look tool's list of product files, so it could have changed between a
+      look and its replication, or between a look and promotion, unseen. Now: "The pinned product files are
+      every module of `src/neuroscifi/mcs/` that the mechanism imports, `mcs/contracts.py` among them, and
+      `instance/beliefs.py`; `final.PRODUCT_FILES` is that list." Direction: **none on a verdict**; it closes a
+      way to change the mechanism after a look.
