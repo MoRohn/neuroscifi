@@ -7906,12 +7906,15 @@ The registry is code and tests; removing it removes a check, not a behaviour.
 Status: accepted, 2026-11-30, on the owner's answer of that day: "Need a better method for sealed test sets, that
 allows agents read capabilities". **The seal is built** in Wave 0 (`src/neuroscifi/acceptance/mcs/seal.py`: `open`,
 `complete`, `abandon`, `verify`, with the refusals of decision 3), and so are the look tool `final.py` (the
-refusals, the draw, the `valid`, `void` and `result` lines), the re-drawing of the set inside `verify`, and in
-`stats.py` the Holm adjustment, the cluster bootstrap and the excess log loss. **Not built, and required before the
-first look:** the one list is in `docs/mcs/PREREGISTRATION.md` section 11 (its Corrections 1 to 29 of 2026-11-30);
-it covers every arm and the driver, and changes to the generator, the rule, the statistics, the seal and the look
-tool. Design: `docs/mcs/ARCHITECTURE.md` section 16. Replaces, for MCS only, the house protocol of sealed files
-(ADR-075 and `docs/quality/COGNITIVE_BENCHMARK.md`); the earlier programmes' withheld files keep their own rule.
+refusals, the draw, the `valid`, `void` and `result` lines), the checks of the thresholds file and of the
+confirmation file that `seal open` runs before any level is spent, the rehearsal record, the re-drawing of the set
+and the checks of the result line and the output file inside `verify`, and the statistics and the rule the
+preregistration's corrections asked for. **Being built:** the fixes of an independent review of that code and what
+Corrections 40 and 41 ask. **Not built, and required before the first look:** the rest of the mechanism beyond its
+pure core, every arm, the driver, the metrics, the harness's controls, the scripts and the leak audit's count. The
+one list is in `docs/mcs/PREREGISTRATION.md` section 11 (as of its Corrections 1 to 41 of 2026-11-30). Design:
+`docs/mcs/ARCHITECTURE.md` section 16. Replaces, for MCS only, the house protocol of sealed files (ADR-075 and
+`docs/quality/COGNITIVE_BENCHMARK.md`); the earlier programmes' withheld files keep their own rule.
 
 ## Context
 

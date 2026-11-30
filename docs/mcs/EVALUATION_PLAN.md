@@ -7,7 +7,7 @@ design after the adversarial review of 2026-11-30 and the owner's three answers,
 contradicted each other, section 16 says which side stands. The commitments made from it are in
 [PREREGISTRATION.md](PREREGISTRATION.md). Baseline figures are in [BASELINE.md](BASELINE.md).
 
-Edited on 2026-11-30 to agree with Corrections 1 to 40 of the preregistration (the FM bound and B-correct's size,
+Edited on 2026-11-30 to agree with Corrections 1 to 41 of the preregistration (the FM bound and B-correct's size,
 A1's role, the look's lines, exclusions, the thresholds file, the placebo-grid arm, a void replication, bounds for
 rates; and, after an independent critic's review of those, the n of a second look, what `seal open` checks, the
 leak audit's false-alarm rate, no replacement of instances; and, on a third pass, P1 in the go or no-go, the
@@ -671,18 +671,22 @@ so its share is expected to be lower. The table by size is in PREREGISTRATION 7.
 - **Every open line spends its look's alpha**, whether a result is reported, abandoned or void
   (Architecture 16.5): the rule's alpha function counts open lines, not scored ones. A void is therefore not
   cheaper than a result, and neither is an abandoned line.
-- **A second look** is permitted only after a first look that was inconclusive or void, and tests the same
-  frozen mechanism; a changed mechanism is a new mechanism with its own preregistration. Its n is computed by a
-  formula that uses the first look's variance only, never its mean: the same formula as the first look's, with
-  each gating comparator powered at the larger of 2δ and its planning effect, at level 0.0025 and with the first
-  look's standard deviation of the paired differences against that comparator; at least the first look's n, at
-  most the cap. That is the rule after an inconclusive first look, with the spreads against C1, C3, P2, W and
-  P1 read from the first look's output file. **After a void first look** the candidate never ran and there is
-  no such spread: n_M is the first-look formula at 0.0025 applied to the part-2 spreads, and at least the first
-  look's n_M. **In both cases n_S equals the first look's n_S.** If the formula asks for more than the cap, no
-  second look is opened (PREREGISTRATION, Correction 20). An abandoned first look counts as "unsupported", so
-  no second look follows it. The second look's thresholds file equals the first's except for its own entries
-  (10.1).
+- **A second look** is permitted only after a first look that was inconclusive or void, and tests the same frozen
+  mechanism; a changed mechanism is a new mechanism with its own preregistration. Its n is computed by a formula
+  that uses the first look's variance only, never its mean: the same formula as the first look's, with each gating
+  comparator powered at the larger of 2δ and its planning effect, at level 0.0025 and with the first look's
+  standard deviation of the paired differences against that comparator; at least the first look's n, at most the
+  cap. That is the rule after an inconclusive first look, with the spreads against C1, C3, P2, W and P1 read from
+  the first look's output file. Those spreads always exist: the harness returns the per-instance paired
+  differences on B-mixed for each of C1, C3, P2, W and P1, and the tool computes each gain's estimate, bounds and
+  spread from those same numbers in one step (9.1). As a backstop, an inconclusive first look that records no
+  spreads is not followed by a second look; there is no fallback to the part-2 spreads
+  (PREREGISTRATION, Correction 41). **After a void first look** the candidate
+  never ran and there is no such spread: n_M is the first-look formula at 0.0025 applied to the part-2 spreads, and
+  at least the first look's n_M. **In both cases n_S equals the first look's n_S.** If the formula asks for more
+  than the cap, no second look is opened (PREREGISTRATION, Correction 20). An abandoned first look counts as
+  "unsupported", so no second look follows it. The second look's thresholds file equals the first's except for its
+  own entries (10.1).
 - **The replication** after "supported": the same n, the primary gains at two-sided 0.05, every other condition
   unchanged. It cannot create a first "supported"; it can only confirm one or fail to. Its result line reads
   "supported" when the rule says supported, "void" when a control failed and the candidate was not read, and
@@ -706,6 +710,14 @@ anywhere: no size of gain makes up for one failed condition.
 | G-C1, G-C3, G-P2, G-W | C1, C3, P2, W | `LCB(D(M1, c)) > 0` **and** the estimate is at least δ = 0.005 nats per reading |
 | G-P1 | P1, **only when P1 is admissible** | the same |
 
+**Who computes the gains** (PREREGISTRATION, Correction 41). The harness does not hand these conditions over
+finished. It returns, for each gain comparator (C1, C3, P2, W and P1), the per-instance paired differences on
+B-mixed; the look tool computes from those same numbers, in one step, the condition's estimate and bounds (8.3)
+and its spread. A gain condition therefore cannot exist without its spread. If the differences are missing or
+malformed after the `valid` line, the gain conditions cannot be computed either, and that is a fault on the
+candidate's side ("unsupported"). P1's differences are returned whether or not P1 is admissible: G-P1 is then
+reported as the cost of governance and does not gate, and its spread still enters the n of a second look.
+
 **P1's admissibility.** A plug-in applied on every read has no envelope and no owner, so it fails the false-move
 ceiling and the revision budget by construction; judged by those it would never gate, and the comparator the
 first review called decisive would vanish. It is therefore judged by outcomes: G-P1 gates only if P1, against C1
@@ -714,7 +726,9 @@ do not apply to it. The rule decides this from the non-candidate arms (`rule.dec
 makes G-P1 conditional on them), before the `valid` line, and the line records it. n uses P1's spread whether
 or not P1 is admissible (PREREGISTRATION, Correction 24). The go or no-go counts P1 when its admissibility,
 projected from the confirmation split to the look's sizes, holds (section 10 step 8, Correction 30). At the look,
-admissibility is decided on the look's own data as above. If P1 is admissible and M1
+admissibility is decided on the look's own data as above. A condition of P1's that has no bound (8.3) counts as
+met for its admissibility, as a missing estimate or spread does in the projection of step 8: what cannot be
+evaluated does not remove the gate (PREREGISTRATION, Correction 41). If P1 is admissible and M1
 does not beat it, M1 is "unsupported": the simpler mechanism wins. If P1 is not admissible, `D(M1, P1)` is
 reported as **the cost of governance**, with the conditions P1 failed.
 
@@ -885,21 +899,24 @@ control dropped without that makes the look void.
    part 2 reports each one's projected power and H-S's. No margin is loosened and no condition is set aside.
 7. **Count the leak audit's false alarms** (PREREGISTRATION, Correction 25): run the audit on 100 public sets of
    the look's sizes (seeds: the SHA-256 of the labels `neuroscifi/mcs/worlds/audit-00` to `audit-99`; no arm is
-   run) and count the sets on which it would void a look. With 0 or 1 a look may be opened and the count is
-   reported. With 2 or more, the alarms are listed by label and predictor. If any label and predictor alarms on 2
-   or more sets, it is a leak of the generator, not a false alarm: no look is opened until the generator is
-   corrected and committed and the count is taken again on `audit-100` to `audit-199`; if that count again gives
-   2 or more, no look is opened under this registration. Otherwise Z goes from 4 to 5, fixed now, and the count
-   is taken once on `audit-100` to `audit-199`; with 2 or more again, no look is opened under this registration
-   (PREREGISTRATION, Correction 31). Once a first look has been opened, the generator is not changed: a
-   generator leak found by a later count means that no further look is opened under this registration
-   (Correction 39). The labels are fixed; nobody chooses a first label. The
-   count is made by `scripts/bench_mcs_streams.py audit`, which writes
-   `docs/quality/evidence/mcs_leak_audit_<look>.json` (each set's label and alarms by label and predictor, the
-   totals, the sizes, Z, the generator's hashes); the thresholds file names it in `evidence` and its
-   `leak_audit` entry must be that file's totals (PREREGISTRATION, Correction 40).
-   Then **write `docs/quality/evidence/mcs_thresholds.json`** in the format of 10.1 (every value, its derivation,
-   the evidence files' hashes) and part 2 of the preregistration; commit them alone, before the confirmation run.
+   run) and count the sets on which it would void a look, in two kinds kept apart (PREREGISTRATION, Correction 41):
+   sets with a leak alarm, and sets with no leak alarm that no scope label could test. With 0 or 1 set of the two
+   kinds together a look may be opened and the counts are reported. With 2 or more untestable sets, here or in a
+   recount, no look is opened under this registration, and Z is not raised for them: a higher Z leaves more tests
+   untestable. Otherwise the following applies to the leak alarms, and a recount passes only with 0 or 1 set of the
+   two kinds together. With 2 or more, the alarms are listed by label and predictor. If any label and predictor
+   alarms on 2 or more sets, it is a leak of the generator, not a false alarm: no look is opened until the
+   generator is corrected and committed and the count is taken again on `audit-100` to `audit-199`; if that count
+   again gives 2 or more, no look is opened under this registration. Otherwise Z goes from 4 to 5, fixed now, and
+   the count is taken once on `audit-100` to `audit-199`; with 2 or more again, no look is opened under this
+   registration (PREREGISTRATION, Correction 31). Once a first look has been opened, the generator is not changed:
+   a generator leak found by a later count means that no further look is opened under this registration (Correction
+   39). The labels are fixed; nobody chooses a first label. The count is made by `scripts/bench_mcs_streams.py
+   audit`, which writes `docs/quality/evidence/mcs_leak_audit_<look>.json` (each set's label and alarms by label
+   and predictor, the totals, the sizes, Z, the generator's hashes); the thresholds file names it in `evidence` and
+   its `leak_audit` entry must be that file's totals (PREREGISTRATION, Correction 40). Then **write
+   `docs/quality/evidence/mcs_thresholds.json`** in the format of 10.1 (every value, its derivation, the evidence
+   files' hashes) and part 2 of the preregistration; commit them alone, before the confirmation run.
 8. **Confirmation**, once. **Go or no-go, by formula:** a look is opened only if, on the confirmation split,
    every control passes, the oracle's headroom has `LCB_0.95 ≥ 2δ`, and the frozen candidate's smallest estimated
    gain over the gating comparators is at least δ/2. C1, C3, P2 and W always count. P1 counts when it is
@@ -973,10 +990,12 @@ and 5; the others are written in part 2. Angle brackets mark a value written in 
   "n": {"M1-L1": {"B-mixed": "<n_M>", "B-sparse": "<n_S>"}},
   "derivation": {"M1-L1": {"sigma": {"C1": "<>", "C3": "<>", "P2": "<>", "W": "<>", "P1": "<>"},
                            "sigma_sparse": "<>"}},
-  "leak_audit": {"M1-L1": {"alarms": "<the count on audit-00 to audit-99>",
+  "leak_audit": {"M1-L1": {"alarms": "<the sets with a leak alarm among audit-00 to audit-99>",
+                           "untestable": "<the sets with no leak alarm that no scope label could test>",
                            "repeated": "<true when one label and predictor alarmed on 2 or more sets>",
                            "z": "<4 or 5>",
-                           "recount_alarms": "<null, or the count on audit-100 to audit-199>"}},
+                           "recount_alarms": "<null, or the count on audit-100 to audit-199>",
+                           "recount_untestable": "<null, or the count on audit-100 to audit-199>"}},
   "evidence": {"<a path under docs/quality/evidence/>": "<its SHA-256>"}
 }
 ```
@@ -1014,15 +1033,18 @@ line, so a file that fails spends nothing; `final` runs them all again before an
    - **second look after an inconclusive first look:** n_M by the same formula at 0.0025, with
      `derivation.M1-L2.sigma` equal to the spreads recorded in the first look's output file, which must be
      named in `evidence` with the hash the first look's result line gives (`output_sha256`); at least the first
-     look's n_M; above `cap`, refused;
+     look's n_M; above `cap`, refused. A first look's output that records no spreads is refused here, and
+     nothing replaces it (PREREGISTRATION, Correction 41);
    - **second look after a void first look:** `derivation.M1-L2.sigma` must equal `derivation.M1-L1.sigma` (the
      part-2 spreads); n_M by the same formula at 0.0025; at least the first look's n_M; above `cap`, refused;
    - **in both cases** n_S and `sigma_sparse` of the second look equal the first look's.
 6. The look's n is the entry named by the look. No tool has an argument for n.
 7. Refused unless every file named in `evidence` is in the freeze with that hash, and unless the look's
-   `leak_audit` entry allows a look by the rule of section 10, step 7. Three entries do: `alarms` at most 1,
-   `z` 4, no recount; `alarms` 2 or more, `repeated` false, `z` 5 and `recount_alarms` at most 1; `alarms` 2 or
-   more, `repeated` true, `z` 4 and `recount_alarms` at most 1, which is the case of a corrected generator (a
+   `leak_audit` entry allows a look by the rule of section 10, step 7. An entry with `untestable` or
+   `recount_untestable` of 2 or more is refused (PREREGISTRATION, Correction 41). Of the others three allow a look:
+   `alarms` + `untestable` at most 1, `z` 4, no recount; `alarms` + `untestable` 2 or more, `repeated` false,
+   `z` 5 and `recount_alarms` + `recount_untestable` at most 1; `alarms` 2 or more, `repeated` true, `z` 4 and
+   `recount_alarms` + `recount_untestable` at most 1, which is the case of a corrected generator (a
    dated correction of the preregistration, and other generator hashes) and is accepted for a first look only:
    once a first look has been opened the generator is not changed, so a second look's entry with `repeated`
    true is refused (PREREGISTRATION, Correction 39). Any other entry is refused. The audit
@@ -1042,7 +1064,8 @@ line, so a file that fails spends nothing; `final` runs them all again before an
 The spreads in `derivation` are the recorded ones; the tool cannot check that they were measured honestly, only
 that n follows from them and that the files they came from are the hashed ones. For that purpose a look's output
 file records the standard deviation of the per-instance paired differences on B-mixed against C1, C3, P2, W and
-P1 (descriptive; the rule does not read it).
+P1. The rule does not read it. It cannot be missing: the tool computes it in the same step as the gain
+conditions, from the per-instance differences the harness returns (9.1; PREREGISTRATION, Correction 41).
 
 ### 10.2 The confirmation file
 

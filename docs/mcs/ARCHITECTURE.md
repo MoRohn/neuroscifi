@@ -1121,14 +1121,14 @@ described here) and the look tool `acceptance/mcs/final.py` (`look` and `rehears
 preregistration fixes the same behaviour, and where this section and it differ it governs: its Corrections 1 to
 17 of 2026-11-30 changed several statements of this section, each marked below.
 
-**Built, and not yet built (2026-11-30, after Correction 40 of the preregistration).** Built, by the look-tool
-lane's report: `seal.py` (`open` with its checks of the thresholds file, the confirmation file and the rehearsal
-record; `complete`; `abandon`; `verify` with the re-drawing of the set and the checks of 16.5); `final.py`; the
-checks of the thresholds and confirmation files; the statistics and the rule the corrections asked for; the
-generator's sizes and audit sets. **Required before the first look, and not built:** the list is
-PREREGISTRATION 11's, and it is the only one (its Corrections 29 and 40); this document keeps none of its own.
-In short: the rest of the mechanism beyond its pure core, every arm and the driver, and what Correction 40 asks
-of the tools. No look is opened until all of it is in the freeze, with tests.
+**Built, being built, and not built (2026-11-30, after Correction 41 of the preregistration).** The list is
+PREREGISTRATION 11's, and it is the only one; this document keeps none of its own. In short. Built: `seal.py`
+(`open` with its checks of the thresholds file, the confirmation file and the rehearsal record; `complete`;
+`abandon`; `verify` with the re-drawing of the set and the checks of 16.5), `final.py`, the checks of the
+thresholds and confirmation files, the statistics and the rule, the generator's sizes and audit sets. Being
+built: the fixes of an independent review of that code, and what Corrections 40 and 41 ask of it. Not built: the
+rest of the mechanism beyond its pure core, every arm, the driver, the metrics, the harness's controls, the
+scripts and the leak audit's count. No look is opened until all of it is in the freeze, with tests.
 
 **Line 1, the open line** (`seal open`), written after the freeze is pushed and itself pushed before the beacon
 round exists:
@@ -1400,7 +1400,13 @@ mechanism: the product files of section 12.4 hash as they did, and the new freez
 repair a void required, the second look's n, and documents. Its thresholds file equals the first look's except for
 the added entries (EVALUATION_PLAN 10.1). Its n_M comes from the first-look formula at the level 0.0025: with the
 first look's spreads after an inconclusive first look, and with the part-2 spreads after a void one, where the
-candidate never ran and there is no first-look spread; at least the first look's n_M in both cases. Its n_S is the
+candidate never ran and there is no first-look spread; at least the first look's n_M in both cases. A look's
+spreads always exist: the gain conditions are not handed to the look tool finished; the harness returns the
+per-instance paired differences on B-mixed for C1, C3, P2, W and P1 (P1's whether or not it is admissible), and
+the tool computes each gain's estimate, bounds and spread from them in one step, so a gain condition cannot exist
+without its spread. Missing or malformed differences after the `valid` line are a fault on the candidate's
+side. As a backstop, an inconclusive first look that records no spreads is not followed by a second look; there
+is no fallback from one source of spreads to the other (PREREGISTRATION, Correction 41). Its n_S is the
 first look's (PREREGISTRATION, Correction 20). It needs a new round and so draws a fresh set. A changed mechanism
 is a new mechanism with its own preregistration. An abandoned first look counts as "unsupported", so it is not
 followed by a second.
@@ -1609,7 +1615,7 @@ Changed again after the second review of 2026-11-30:
 | Order of waves | 0 to 7 | 0, 1, 4, with 2 and 3 beside | section 19.2 |
 | The most one reading can move the forward score (an independent review with exact arithmetic, 2026-11-30) | the settled limit, ln 2 and at most ln 3; "at least thirty" readings to 0.05; a disagreeing reading said to move the regret score by hundredths of a nat | larger than the limit while a scope is unsettled: 0.7626 and at most 1.1819; at least 29; a disagreeing reading moves it by 0.32 to 0.74; a table of floors. "At least two" and "at least three" stand | 7.7, 7.10 |
 | A gate exactly on its threshold | decided by floating-point rounding | a band of 1e-9 nats, decided on the side that moves less | 7.5, 7.6, 7.9, 7.10 |
-| The look's rules, after the look tool was built (PREREGISTRATION, Corrections 1 to 40 of 2026-11-30, all but the first seventeen on an independent critic's review; before any arm existed) | no method for the false-move bound and 40 control instances, at which it could not hold; `run` in the result line; a replication's thresholds free to change; a void replication read "not_replicated"; the placebo-grid arm before the `valid` line; n given to the tool; a second look's n undefined after a void; the thresholds file checked only after the level was spent; three lists of what is to be built | a registered bound and 120 instances; the lines as the tool writes them; thresholds pinned and compared; "void", not repeated; the placebo-grid arm after the `valid` line as an exact condition; n and every threshold read from the thresholds file; the second look's n defined in both cases; `seal open` checks the thresholds file, the rehearsal and the go or no-go, which is recorded in a file; P1 counts in the go or no-go when projected admissible; a completion may be retried when the seed cannot change; no instance is replaced; one list, in the preregistration | 16.2, 16.3, 16.5, 16.6; EVALUATION_PLAN 8.3, 9.4, 10.1 |
+| The look's rules, after the look tool was built (PREREGISTRATION, Corrections 1 to 41 of 2026-11-30, all but the first seventeen on an independent critic's review; before any arm existed) | no method for the false-move bound and 40 control instances, at which it could not hold; `run` in the result line; a replication's thresholds free to change; a void replication read "not_replicated"; the placebo-grid arm before the `valid` line; n given to the tool; a second look's n undefined after a void; the thresholds file checked only after the level was spent; three lists of what is to be built | a registered bound and 120 instances; the lines as the tool writes them; thresholds pinned and compared; "void", not repeated; the placebo-grid arm after the `valid` line as an exact condition; n and every threshold read from the thresholds file; the second look's n defined in both cases; `seal open` checks the thresholds file, the rehearsal and the go or no-go, which is recorded in a file; P1 counts in the go or no-go when projected admissible; a completion may be retried when the seed cannot change; no instance is replaced; one list, in the preregistration | 16.2, 16.3, 16.5, 16.6; EVALUATION_PLAN 8.3, 9.4, 10.1 |
 
 Open with the owner (none blocks Waves 0 and 1):
 
