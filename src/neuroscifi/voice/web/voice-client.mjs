@@ -489,6 +489,10 @@ export class VoiceClient extends EventTarget {
         const r = await this.t.get("events", { session: sid, since: this.since, wait: 15 });
         backoff = 500;
         for (const e of r.events) { this.since = Math.max(this.since, e.seq); this._event(e); }
+        // the server's own count: events a forget removed before they were handed out are passed over, so the next
+        // poll waits for a new one instead of asking for them again at once (review 6 H-1). Not after the session
+        // changed during this batch (a forgotten conversation's fresh session starts again at 0).
+        if (this.session === sid && Number.isInteger(r.seq)) this.since = Math.max(this.since, r.seq);
         if (!r.active) break;
       } catch (err) {
         if (err.status === 404) { this.emit("notice", "The voice session ended."); this.session = null; break; }

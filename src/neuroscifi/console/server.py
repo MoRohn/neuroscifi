@@ -81,8 +81,10 @@ def _inventory(c, p, q, b):
     # after every teaching action, does not
     out = {**store.inventory(c.db), "regulation": store.regulation(c.db, c.path, measure=measure)}
     if measure:     # the overview (Wave 4 lane D): damaged saved instance and voice settings, as `nsf config` lists them
+        from ..inference import config as model_config
         from ..voice import config as voice_config
-        out["setting_problems"] = store.setting_problems(c.db) + voice_config.problems(c.db)
+        out["setting_problems"] = store.setting_problems(c.db) + voice_config.problems(c.db) + \
+            model_config.problems(c.db)
     if q.get("self") in ("1", "true"):        # kept for older pages; the console asks GET /api/self (review1 A1)
         out |= _self_record(c)
     return out
@@ -921,7 +923,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._sweep_if_due(db, now)
             else:
                 db.execute(f"PRAGMA busy_timeout={self.server.post_busy_ms}")
-                governance.sweep(db, now)
+                governance.sweep(db, now, wait=governance.SHORT_WAIT)   # a request waits briefly on the files beside
             result = handler(_Context(db, self.server.db_path, now, self.server), params, query, body)
             if isinstance(result, artifact_view.Raw):
                 self.reply_raw(200, result.body, result.mime)
@@ -951,7 +953,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         db.execute(f"PRAGMA busy_timeout={GET_SWEEP_BUSY_MS}")
         try:
-            governance.sweep(db, now)
+            governance.sweep(db, now, wait=governance.SHORT_WAIT)
         except sqlite3.OperationalError as error:
             if "locked" not in str(error) and "busy" not in str(error):
                 raise

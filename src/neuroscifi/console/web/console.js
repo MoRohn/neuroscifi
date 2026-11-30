@@ -1341,7 +1341,7 @@ async function loadMemory() {
     ? table('Deletion log, newest first', [{ label: 'Id', num: true }, 'Time', 'Target', 'Effects', 'Failure'],
         deletions.items.map((d) => [d.id, fmtTime(d.time), `${d.payload.target_kind} ${d.payload.target_id}`,
           d.payload.target_kind === 'setting' ? settingSummary(d.payload.effects ?? {})
-            : d.payload.target_kind === 'web_setting' ? webSettingSummary(d.payload.effects ?? {})
+            : d.payload.target_kind === 'web_setting' ? webSettingSummary(d.payload.effects ?? {}, d.payload.said)
             : forgetSummary({ status: 'forgotten', effects: d.payload.effects ?? {} }), d.payload.failure ?? 'none']))
     : empty('Nothing has been forgotten or expired.'));
   fill($('decisionLog'), decisions.items.length
@@ -1358,7 +1358,13 @@ function scopeText(scope) {
 
 // A changed instance setting in the deletion log (the log is where forgets and sweeps are, whose meaning it changes).
 // A web setting's row names who changed it, never the value (it may be private: the private terms).
-function webSettingSummary(e) {
+function webSettingSummary(e, said) {
+  // review 7 L3: a restore that found a saved setting damaged turned this switch off; said in plain words (the
+  // server's own sentence), never as its internal actor name
+  if (said || e.by === 'restore:damaged-live-setting') {
+    return said ? `${said.charAt(0).toUpperCase()}${said.slice(1)}.`
+      : 'A restore turned this off because a saved setting was damaged; nobody chose it.';
+  }
   return `Web setting changed${e.by ? ` by ${e.by}` : ''}; the value is not recorded.`;
 }
 

@@ -548,6 +548,8 @@ def resolve(db, pending_id, resolution, now, *, confirm=None):
             elif about_epoch:
                 linked = _record_link(db, current, confirm, now)
                 store.bump(db, beliefs.ANSWER_COUNTERS[confirm])   # the empirical prior of beliefs.match_epochs
+                db.execute("INSERT OR REPLACE INTO counters(name,value) VALUES(?,?)",   # which count it is in
+                           (f"{beliefs.ANSWER_MARK}{pending_id}", int(confirm)))
             else:
                 changepoint = _record_answer(db, current, confirm, now)
         db.execute("UPDATE pending SET resolved_at=?, resolution=? WHERE id=?", (now, resolution, pending_id))

@@ -233,7 +233,12 @@ def test_pages_cannot_write_fingerprints():
     never do (static: no other module names the rows; dynamic: a consolidation alone writes none)."""
     writers = [p for p in SRC.rglob("*.py") if "withheld" not in p.name and p.name != "emitted.py"
                and re.search(r"emitted[-:]|TASK_PREFIX|emitted\.record\(", p.read_text())]
-    assert sorted(p.relative_to(SRC).as_posix() for p in writers) == ["webcortex/orchestrator.py"]
+    named = sorted(p.relative_to(SRC).as_posix() for p in writers)
+    # the forget-rule registry names the rows and the functions that remove them, as text: it describes what a forget
+    # does to each table and runs no statement at all, so it cannot write one
+    registry = (SRC / "instance" / "forget_rules.py").read_text()
+    assert not re.search(r"\.execute(many|script)?\(|sqlite3|\bINSERT\b|\bUPDATE\b", registry)
+    assert named == ["instance/forget_rules.py", "webcortex/orchestrator.py"]
     with _own("pages") as (db, _):
         from neuroscifi.webcortex import claims
         from neuroscifi.webcortex.types import Document

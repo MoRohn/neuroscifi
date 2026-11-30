@@ -697,3 +697,354 @@ def test_the_trust_sentence_is_on_the_plan_screen_only_where_upload_is_or_will_b
     assert wizard(monkeypatch, capsys, home)[0][0] == f"{what} {TRUST}"
     by_hand(capsys, home, "--console-artifacts", "off")             # the view off: upload cannot be used
     assert wizard(monkeypatch, capsys, home)[0][0] == what
+
+
+# ---- the web and autonomy settings after a restore (owner decision 2026-11-30, "Keep current settings") -------------
+
+WEB_KEPT_OFF = "web access is kept off as you set it; turn it on: nsf web config --enable"
+
+
+def web_now(path):
+    """(web access, Pocket research, research on its own, the switch's record) of the file at `path`."""
+    from neuroscifi.webcortex import autonomy, state
+    db = store.open_existing(path)
+    try:
+        cfg = state.get_config(db)
+        return cfg.enabled, cfg.pocket_research, autonomy.enabled(db), autonomy.policy(db)["record"]
+    finally:
+        db.close()
+
+
+def turned_off_by_hand(capsys, db):
+    nsf(capsys, "web", "config", "--db", db, "--disable")
+    nsf(capsys, "web", "autonomy", "disable", "--db", db)
+
+
+def test_setup_on_a_file_restored_from_before_setup_keeps_off_what_the_owner_turned_off(capsys, home):
+    """The archive was taken before setup; setup then turned web access, Pocket research and research on its own on,
+    and the owner turned web access and research on its own off. Setup on the restored file says what it says on
+    the live file: both kept off as you set it (before the fix the copy had the archive's settings and its log, and
+    setup turned everything on again)."""
+    db, restored = home / "ind.sqlite", home / "restored.sqlite"
+    store.create(db, 1.0).close()
+    nsf(capsys, "checkpoint", "create", "--db", db)
+    setup(capsys, home)
+    turned_off_by_hand(capsys, db)
+    out = nsf(capsys, "checkpoint", "restore", 1, restored, "--db", db)
+    assert {"webcortex", "webcortex.autonomy", "web_setting:enabled",
+            "web_setting:autonomous"} <= set(out["settings_rows_carried"])
+    assert web_now(restored) == web_now(db)
+    live, copy = setup(capsys, home)[1], setup(capsys, home, "--db", str(restored))[1]
+    for name in ("web", "autonomy"):
+        assert step(copy, name) == step(live, name)
+    assert step(copy, "web")["detail"] == WEB_KEPT_OFF
+    assert step(copy, "autonomy")["detail"] == ("research on its own is kept off as you set it (turn it on: nsf web "
+                                                "autonomy enable)")
+    assert web_now(restored) == web_now(db)
+    assert web_now(db)[:3] == (False, True, False)
+
+
+def test_a_file_restored_from_after_setup_has_the_switches_the_owner_turned_off_off(capsys, home):
+    """The archive was taken after setup turned everything on; the owner then turned web access and research on its
+    own off. The restored file has them off, with the owner's record of the turn-off, and a second restore adds no
+    row to the log."""
+    db, restored, again = home / "ind.sqlite", home / "restored.sqlite", home / "again.sqlite"
+    setup(capsys, home)
+    nsf(capsys, "checkpoint", "create", "--db", db)
+    assert web_now(db)[:3] == (True, True, True)
+    turned_off_by_hand(capsys, db)
+    nsf(capsys, "checkpoint", "restore", 1, restored, "--db", db)
+    enabled, pocket, on_its_own, record = web_now(restored)
+    assert (enabled, pocket, on_its_own) == (False, True, False)
+    assert record == web_now(db)[3] and record["disabled_by"] == "owner:cli"
+    from neuroscifi.webcortex import state
+    assert last_rows(restored, state.SETTING_KIND)["enabled"] == {"by": "owner:cli", "carried_by_restore": True}
+    nsf(capsys, "checkpoint", "create", "--db", restored)
+    nsf(capsys, "checkpoint", "restore", 1, again, "--db", restored)
+    assert rows(again, state.SETTING_KIND) == rows(restored, state.SETTING_KIND)
+
+
+@pytest.mark.parametrize("damage", ["one bad field", "truncated"])
+def test_setup_on_a_copy_of_a_damaged_live_row_keeps_off_what_the_owner_turned_off(capsys, home, damage):
+    """Review 5 H3: the archive was taken after setup turned everything on; the owner then turned web access and
+    research on its own off and added a private term, and then the live web settings row was damaged (one field of the
+    wrong type, or the row cut short). The restored copy reads web access and research on its own off, keeps the
+    private terms, has no damaged setting, `nsf web status` works on it, and `nsf setup --dry-run` on it plans what it
+    plans on the live file: nothing turned on. Before the fix the copy kept the archive's row: everything on and the
+    new term lost."""
+    from neuroscifi.webcortex import state
+    db, restored = home / "ind.sqlite", home / "restored.sqlite"
+    setup(capsys, home)
+    nsf(capsys, "web", "config", "--db", db, "--set", 'private_terms=["Okapi Registry"]')
+    nsf(capsys, "checkpoint", "create", "--db", db)
+    turned_off_by_hand(capsys, db)
+    nsf(capsys, "web", "config", "--db", db, "--set", 'private_terms=["Okapi Registry", "Mydaughter Qzq"]')
+    conn = store.open_existing(db)
+    try:
+        row = conn.execute("SELECT value FROM meta WHERE key='webcortex'").fetchone()[0]
+        bad = json.dumps(json.loads(row) | {"min_domain_interval": "slow"}) if damage == "one bad field" else row[:40]
+        with store.write(conn):
+            conn.execute("UPDATE meta SET value=? WHERE key='webcortex'", (bad,))
+    finally:
+        conn.close()
+    out = nsf(capsys, "checkpoint", "restore", 1, restored, "--db", db)
+    assert [w for w in out["settings_warnings"] if "web settings" in w]
+    enabled, _, on_its_own, record = web_now(restored)
+    assert (enabled, on_its_own) == (False, False) and record["disabled_by"] == "owner:cli"
+    copy = store.open_existing(restored)
+    try:
+        cfg = state.get_config(copy)
+        assert "Okapi Registry" in cfg.private_terms and state.setting_problems(copy) == []
+        if damage == "one bad field":
+            assert cfg.private_terms == ["Okapi Registry", "Mydaughter Qzq"]
+    finally:
+        copy.close()
+    assert cli.main(["web", "status", "--db", str(restored)]) == 0
+    capsys.readouterr()
+    live, planned = setup(capsys, home, "--dry-run")[1], setup(capsys, home, "--dry-run", "--db", str(restored))[1]
+    for name in ("web", "autonomy"):
+        assert step(planned, name)["status"] != "would do", step(planned, name)
+    if damage == "one bad field":       # the copy is whole; the live file also says what is damaged (review 8 L2)
+        assert step(planned, "web")["detail"] == WEB_KEPT_OFF and step(planned, "autonomy") == step(live, "autonomy")
+        assert step(live, "web")["detail"].startswith("web access is kept off as you set it, and the saved ")
+    if damage == "truncated":       # review 7 M3: the live row cannot be read, so setup leaves it as it is and says so
+        assert step(live, "web")["status"] == "needs attention" and step(live, "web")["enabled"] is False
+        assert step(planned, "web")["detail"] == WEB_KEPT_OFF and step(planned, "web")["enabled"] is False
+    assert web_now(restored)[:3] == (False, web_now(restored)[1], False)
+
+
+# ---- review 7 M3, L2: a live settings row that cannot be read is left alone, and every step says the true reason ------
+
+def raw_row(path, key):
+    conn = store.open_existing(path)
+    try:
+        row = conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return None if row is None else row[0]
+    finally:
+        conn.close()
+
+
+def put_row(path, key, value):
+    conn = store.open_existing(path)
+    try:
+        with store.write(conn):
+            conn.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                         (key, value))
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("key, step_name", [("webcortex", "web"), ("webcortex.autonomy", "autonomy"),
+                                            ("inference", "model")])
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_setup_leaves_a_live_settings_row_that_cannot_be_read_as_it_is(capsys, home, key, step_name, dry_run):
+    """M3: setup ran once (web access, research on its own on, private terms set); then a settings row of the live
+    file is cut short. `nsf setup` (and its dry run, which says the same) leaves that row byte for byte as it is
+    (what the owner set may still be recovered from it), says in plain words that it cannot be read and how to repair
+    it, keeps web access off when it is the web settings, and exits 3 as the other "needs attention" cases do. Before
+    the fix setup turned web access on and wrote cautious values over the row: the private terms were lost."""
+    db = home / "ind.sqlite"
+    setup(capsys, home)
+    nsf(capsys, "web", "config", "--db", db, "--set", 'private_terms=["Okapi Registry"]')
+    if key == "inference":
+        put_row(db, key, json.dumps({"base_url": "http://127.0.0.1:1/v1"}))
+    damaged = raw_row(db, key)[:20]
+    put_row(db, key, damaged)
+    code, report, _ = setup(capsys, home, *(["--dry-run"] if dry_run else []))
+    assert code == 3 and raw_row(db, key) == damaged
+    found = step(report, step_name)
+    assert found["status"] == "needs attention" and "cannot be read" in found["detail"] and found.get("fix"), found
+    if key == "webcortex":
+        assert found["enabled"] is False and web_now(db)[0] is False
+        assert "web access is on" not in json.dumps(report) and "cannot be read" in step(report, "autonomy")["detail"]
+
+
+def test_setup_leaves_memory_rows_that_cannot_be_read_as_they_are(home):
+    """M3 for the memory step: a memory settings row of the owner's (memory by meaning, either memory model) that
+    cannot be read is left as it is, and the step needs attention."""
+    from types import SimpleNamespace
+    from neuroscifi.inference import config as iconfig
+    from neuroscifi.webcortex import semantic
+    db = home / "ind.sqlite"
+    store.create(db, 1.0).close()
+    for key in (semantic.META_KEY, iconfig.meta_key("embed"), iconfig.meta_key("rerank")):     # (setup's own note:
+        put_row(db, key, "[1")      # started again, test_setup_starts_its_own_damaged_memory_note_again)
+        conn = store.open_existing(db)
+        try:
+            report = {"steps": []}
+            setup_cli._memory_step(report, SimpleNamespace(dry_run=False), conn,
+                                   {"urls": {}, "key_file": None, "error": None, "ignored": []})
+        finally:
+            conn.close()
+        assert report["steps"][-1]["status"] == "needs attention" and raw_row(db, key) == "[1", key
+        put_row(db, key, "{}")
+
+
+def test_every_step_says_why_web_access_is_off_when_a_damaged_setting_keeps_it_off(capsys, home):
+    """L2: web access is off only because a saved private_terms is damaged (setup had turned it on; the owner never
+    turned it off). The web step, the search step and the research-on-its-own step each say that reason and its
+    repair; none says "as you set it", tells the owner to run `nsf web config --enable` (which would not help), or
+    calls research on its own on while web access is off."""
+    from types import SimpleNamespace
+    db = home / "ind.sqlite"
+    setup(capsys, home)
+    row = json.loads(raw_row(db, "webcortex"))
+    put_row(db, "webcortex", json.dumps(row | {"private_terms": "Okapi"}))
+    code, report, _ = setup(capsys, home)
+    web, autonomy = step(report, "web"), step(report, "autonomy")
+    assert "private_terms is damaged" in web["detail"]
+    assert "does nothing while web access is off" in autonomy["detail"] and "is on:" not in autonomy["detail"]
+    assert "private_terms is damaged" in autonomy["detail"] and "--enable" not in autonomy["detail"]
+    conn = store.open_existing(db)      # the search step decides before it asks any service (nothing is started)
+    try:
+        steps, ctx = {"steps": []}, {"included": {"search"}, "host": "h"}
+        setup_cli._web(steps, SimpleNamespace(dry_run=False), conn, ctx)
+        setup_cli._search_step(steps, SimpleNamespace(dry_run=False), conn, ctx)
+    finally:
+        conn.close()
+    search = steps["steps"][-1]
+    assert search["step"] == "search" and "private_terms is damaged" in search["detail"], search
+    assert "as you set it" not in search["detail"] and "--enable" not in search["detail"]
+
+
+# ---- review 8: what the owner turned off stays off through a damaged row and its printed repair ---------------------
+
+SWITCHES = {      # switch: (how the owner turns it off, its row, how it reads now)
+    "web access": (("web", "config", "--disable"), "webcortex", lambda path: web_now(path)[0]),
+    "Pocket research": (("web", "config", "--no-pocket-research"), "webcortex", lambda path: web_now(path)[1]),
+    "research on its own": (("web", "autonomy", "disable"), "webcortex.autonomy", lambda path: web_now(path)[2]),
+    "console upload": (("config", "--console-artifact-upload", "off"), "config",
+                       lambda path: settings(path.parent)["upload"]),
+    "form learning": (("config", "--form-learning", "off"), "config",
+                      lambda path: settings(path.parent)["learning"] != "off"),
+}
+
+
+def follow_the_printed_repair(capsys, home, row, report):
+    """The repair the step that needs attention prints, as the owner follows it; returns the file setup runs on."""
+    import shlex
+    db = home / "ind.sqlite"
+    if row == "webcortex":          # "set web access and your private terms ... again with nsf web config"
+        assert "nsf web config" in step(report, "web")["fix"]
+        nsf(capsys, "web", "config", "--db", db, "--set", 'private_terms=["Okapi Registry"]')
+    elif row == "webcortex.autonomy":
+        fix = step(report, "autonomy")["fix"]
+        command = shlex.split(fix[fix.index("nsf web autonomy"):fix.index(" (that")])
+        nsf(capsys, *command[1:], "--db", db)
+    return db
+
+
+@pytest.mark.parametrize("switch", SWITCHES)
+def test_a_switch_the_owner_turned_off_stays_off_through_a_damaged_row_and_its_repair(capsys, home, switch):
+    """Review 8 A: setup turned everything on; the owner turned `switch` off; its settings row then became unreadable;
+    setup said it needs attention; the owner followed the repair it printed; `nsf setup` again (its dry run first,
+    which plans the same) keeps the switch off, says it is kept off as the owner set it, and exits 0. Before the fix
+    setup turned research on its own on again: the repaired row held no record of the owner's off. The two switches
+    of files in the console live in the instance settings, which no command can open once they cannot be read: setup
+    says so, writes nothing and turns neither on (there is no printed command to follow)."""
+    turn_off, row, reads = SWITCHES[switch]
+    db = home / "ind.sqlite"
+    assert setup(capsys, home)[0] in (0, 3)
+    nsf(capsys, *turn_off, "--db", db) if turn_off[0] == "web" else by_hand(capsys, home, *turn_off[1:])
+    nsf(capsys, "checkpoint", "create", "--db", db)          # the owner's archive, before the damage
+    put_row(db, row, '{"trunc')
+    code, report, _ = setup(capsys, home)
+    assert code == 3 and raw_row(db, row) == '{"trunc'
+    if row == "config":     # the instance settings: no nsf command opens a file whose settings cannot be read (every
+        # one sweeps first, and the sweep reads them), so there is no command to follow; setup turns nothing on
+        assert "No nsf command repairs" in step(report, "files")["detail"]
+        assert step(setup(capsys, home, "--dry-run")[1], "files") == step(report, "files")
+        return
+    assert reads(db) is False
+    db = follow_the_printed_repair(capsys, home, row, report)
+    planned = setup(capsys, home, "--dry-run")[1]
+    code, report, _ = setup(capsys, home)
+    name = {"webcortex": "web", "webcortex.autonomy": "autonomy", "config": "files"}[row]
+    assert reads(db) is False, (switch, step(report, name))
+    assert "as you set it" in step(report, name)["detail"], step(report, name)
+    # the dry run plans what the run then does (web access, setup's own switch, comes back on beside Pocket research)
+    assert "as you set it" in step(planned, name)["detail"] and step(planned, name)["status"] in (
+        step(report, name)["status"], "would do" if step(report, name)["status"] == "done" else None)
+    assert code == 0, [s for s in report["steps"] if s["status"] == "needs attention"]
+
+
+@pytest.mark.parametrize("damage", ['{"trunc', "[]", '"x"', "", "5", "[" * 5000])
+def test_setup_starts_its_own_damaged_memory_note_again(capsys, home, damage):
+    """Review 8 B: setup's own note of what it set up for memory (no other command writes it) cut short or replaced:
+    one `nsf setup` (its dry run first, which writes nothing) starts it again, says so in one sentence and exits 0;
+    the owner's memory settings rows are as they were. Before the fix setup refused to write over it and printed a
+    repair that never touches it: needs attention for good."""
+    from neuroscifi.inference import config as iconfig
+    from neuroscifi.webcortex import semantic
+    db = home / "ind.sqlite"
+    setup(capsys, home)
+    nsf(capsys, "web", "memory", "config", "--db", db, "--set", "floor=0.02")      # the owner's memory settings
+    owners = {key: raw_row(db, key) for key in (semantic.META_KEY, iconfig.meta_key("embed"), iconfig.meta_key("rerank"))}
+    put_row(db, setup_cli.MEMORY_SETUP_KEY, damage)
+    code, planned, _ = setup(capsys, home, "--dry-run")
+    assert raw_row(db, setup_cli.MEMORY_SETUP_KEY) == damage
+    assert "would start it again" in step(planned, "memory")["detail"]
+    code, report, _ = setup(capsys, home)
+    assert code == 0 and "setup started it again" in step(report, "memory")["detail"], step(report, "memory")
+    assert step(report, "memory")["status"] != "needs attention"
+    note = raw_row(db, setup_cli.MEMORY_SETUP_KEY)      # started again: no note (the memory step wrote none), or one
+    assert note is None or isinstance(json.loads(note), dict), note
+    assert {key: raw_row(db, key) for key in owners} == owners
+    assert setup(capsys, home)[0] == 0
+
+
+def test_a_damaged_setup_record_is_written_again(capsys, home):
+    """Review 8 B, the other thing only setup writes: its record (setup.json) cut short is read as no record and the
+    next `nsf setup` writes it again (exit 0); there is no dead end there."""
+    setup(capsys, home)
+    record = setup_cli.setup_record_path()
+    record.write_text('{"version": 2, "db"')
+    code, report, _ = setup(capsys, home)
+    assert code == 0 and json.loads(record.read_text())["version"] == 2
+
+
+@pytest.mark.parametrize("switch, reads", [("enabled", lambda p: web_now(p)[0]),
+                                           ("pocket_research", lambda p: web_now(p)[1]),
+                                           ("autonomous", lambda p: web_now(p)[2])])
+def test_the_restore_sentence_names_the_command_that_turns_each_switch_on(capsys, home, switch, reads):
+    """Review 8 L1: the plain sentence for a switch a restore turned off names that switch's own command; running
+    exactly that command turns the switch on (before: `nsf web config --enable` for all three, which leaves Pocket
+    research and research on its own off)."""
+    import shlex
+    from neuroscifi.instance import checkpoints
+    db = home / "ind.sqlite"
+    setup(capsys, home)
+    nsf(capsys, "web", "config", "--db", db, "--disable", "--no-pocket-research", "--no-autonomous")
+    said = checkpoints.restored_off_said({"by": checkpoints.RESTORED_OFF_BY, "damaged": ["private_terms"]}, switch)
+    command = shlex.split(said[said.rindex("(") + 1:said.rindex(", or the console")])
+    if switch != "enabled":
+        nsf(capsys, "web", "config", "--db", db, "--enable")
+    nsf(capsys, *command[1:], "--db", db)
+    assert reads(db) is True, (switch, command)
+
+
+def test_off_as_the_owner_set_it_and_damaged_says_both_and_its_advice_works(capsys, home):
+    """Review 8 L2: the owner turned web access off and a saved value is damaged too. Setup says both, the repair
+    first and then how to turn it on; doing exactly that turns web access on (before: only "kept off as you set it;
+    turn it on: nsf web config --enable", which left it off)."""
+    db = home / "ind.sqlite"
+    setup(capsys, home)
+    nsf(capsys, "web", "config", "--db", db, "--disable")
+    put_row(db, "webcortex", json.dumps(json.loads(raw_row(db, "webcortex")) | {"private_terms": "Okapi"}))
+    detail = step(setup(capsys, home)[1], "web")["detail"]
+    assert "as you set it, and the saved private_terms is damaged" in detail, detail
+    assert detail.index("repair it first: nsf web config --set private_terms=") < detail.index("--enable")
+    nsf(capsys, "web", "config", "--db", db, "--set", 'private_terms=["Okapi"]')
+    nsf(capsys, "web", "config", "--db", db, "--enable")
+    assert web_now(db)[0] is True
+
+
+@pytest.mark.parametrize("value", ["yes", 0, None])
+def test_setup_says_it_replaced_a_damaged_switch(capsys, home, value):
+    """Review 8: a damaged saved `enabled` setup itself had set (its last change is setup's) is replaced with on, as
+    accepted; the "done" sentence says it replaced a damaged value."""
+    db = home / "ind.sqlite"
+    setup(capsys, home)
+    put_row(db, "webcortex", json.dumps(json.loads(raw_row(db, "webcortex")) | {"enabled": value}))
+    detail = step(setup(capsys, home)[1], "web")["detail"]
+    assert f"the saved enabled ({value!r}) was damaged; setup replaced it" in detail, detail

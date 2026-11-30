@@ -181,7 +181,9 @@ SITES = {
     ("neuroscifi.voice.hub:VoiceHub._rewrite_checkpoints", "thread"):
         (1, "request", "rewriting the archives the owner's forget made stale (activity instance.checkpoint)"),
     ("neuroscifi.voice.hub:VoiceHub.events", "loop"):
-        (1, "request", "one long poll of a session's events, bounded by its wait"),
+        (2, "request", "one long poll of a session's events: the wait for a newer event, and the wait again when a "
+                       "forget dropped every newer one (review 6 H-1); both end at the poll's deadline (at most "
+                       "EVENT_WAIT_MAX seconds), when the hub closes or the session ends"),
     ("neuroscifi.voice.hub:VoiceHub.speech", "loop"):
         (1, "request", "one long poll for synthesized audio, bounded by its wait"),
     ("neuroscifi.webcortex.browser:BrowserRenderer.render", "thread"):

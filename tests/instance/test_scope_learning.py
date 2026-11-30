@@ -568,6 +568,46 @@ def test_declined_candidate_is_not_asked_again(instance):
     assert beliefs.compute(db, "tomorrow")["linked_from"] is None
 
 
+def answers(held):
+    """The answer counts and their records, as the prior reads them."""
+    return (beliefs.answer_prior(held), held.execute("SELECT name, value FROM counters WHERE name LIKE "
+                                                     "'epoch_answer%' ORDER BY name").fetchall())
+
+
+@pytest.mark.parametrize("confirm", [False, True])
+@pytest.mark.parametrize("forgotten", ["tomorrow", "desk"])
+def test_an_answer_about_a_forgotten_epoch_stops_counting_live_and_in_a_restore(instance, tmp_path, confirm,
+                                                                                forgotten):
+    """Owner decision 2026-11-30 on the former gap answer_prior_counters: the owner answers the question asked in
+    tomorrow about desk ("this is new" or "continue there"). Forgetting either epoch, the one it was asked in or the
+    one it is about, takes the answer out of the prior; forgetting the other one later takes nothing more; a restore
+    of an archive taken before the forgets ends with the same counts. The inventory shows only the counts. Before the
+    fix the prior kept the answer."""
+    from neuroscifi.instance import checkpoints
+    db, path = instance
+    remounted_desk(db)
+    original_readings(Journal(db, "tomorrow"))
+    asked = executive.decide(db, "tomorrow", T0 + 200, record=True)
+    assert asked["scope"] == "epoch:desk"
+    executive.resolve(db, asked["pending_id"], "answered", T0 + 201, confirm=confirm)
+    counted = {"n_new": int(not confirm), "n_continue": int(confirm)}
+    assert beliefs.answer_prior(db) == {"new_setup": (counted["n_new"] + 1) / 3, **counted}
+    assert not [n for n in store.inventory(db)["development"] if n.startswith("epoch_answer:")]
+    archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 400)
+
+    governance.forget_epoch(db, forgotten, T0 + 500)
+    live = answers(db)
+    assert live == ({"new_setup": .5, "n_new": 0, "n_continue": 0}, [(beliefs.ANSWER_COUNTERS[confirm], 0)])
+    governance.forget_epoch(db, {"tomorrow": "desk", "desk": "tomorrow"}[forgotten], T0 + 600)
+    assert answers(db) == live                                 # nothing is taken back twice
+    checkpoints.restore(db, archive["id"], tmp_path / "restored.sqlite", T0 + 800)
+    copy = store.open_existing(tmp_path / "restored.sqlite")
+    try:
+        assert answers(copy) == live
+    finally:
+        copy.close()
+
+
 def _nsf(capsys, *argv):
     code = cli.main(list(argv))
     captured = capsys.readouterr()

@@ -136,3 +136,22 @@ MCS starts from these; it does not close them by being built, and none of them i
   (`executive.py:485`).
 - **Surfaces stay narrow.** No instance setting is changed from the console today; Pocket has no owner scope; the MCP
   tool set is frozen at six by a test; Presence shows a running MCS job only through the existing word `analyzing`.
+
+## 8. Limits of governed forgetting and of damaged settings, found while hardening them (2026-11-30)
+
+What a forget does not reach is registered, one entry each, in [FORGET_RULES.md](FORGET_RULES.md) (the "gaps"
+section, generated from `instance/forget_rules.py` and pinned by a test). Beside those:
+
+- **An unreadable instance settings row stops every command.** If the individual's own settings row (`config`)
+  cannot be read as JSON, every `nsf` command that opens the file exits 2 with "invalid JSON" (the sweep that
+  runs before each command reads that row): `nsf config`, `nsf sweep`, `nsf forget`, `nsf web status`,
+  `nsf checkpoint list` and `nsf checkpoint restore` alike. `nsf doctor` still runs, and `nsf setup` says the
+  settings cannot be read, writes nothing and turns nothing on. Setup points to a checkpoint archive taken
+  before the damage, but `nsf checkpoint restore` stops on the same row, so there is no route through `nsf`:
+  only unpacking the archive by hand (`nsf archive unpack`, RUNBOOK section 5) or a hand edit of the row. The
+  behaviour is the same at `3beb6b7`; the forgetting work did not change it. A damaged field inside a readable
+  row is a different case and is handled: it reads as the cautious value, is named by the status commands, and
+  each named problem has a repair command that works.
+- **What a voice client already received stays on that device.** A forget removes the lines from the file, from
+  every archive it rewrites and from the running hub's memory; it cannot recall what a phone or console has
+  already shown or played.

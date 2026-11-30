@@ -312,15 +312,16 @@ class WebConfig:
     # ADR-065 (Wave 4 fix, review4 M4): the caution shown to the owner says "only one source" (a single page) by default, the
     # one trigger its measurement supports. On, it also says when pages were counted together as copies and when a page
     # repeats an earlier answer of the individual's own (computed either way; wrong about 3 times in 10 on held-out
-    # worlds). Display only: nothing reads it to decide anything. Not carried by a restore: as every web setting but
-    # tick_admission, a restored copy keeps the archive's value (checkpoints._replay; review4 security second pass 2c).
+    # worlds). Display only: nothing reads it to decide anything. A restore or rewrite carries it with the whole web
+    # settings row, as the live file holds it, unless that row is damaged: then the copy keeps the archive's row
+    # (checkpoints.CARRIED_ROWS, _carry_rows).
     caution_detail: bool = False
 
     @classmethod
     def from_json(cls, text: str | None) -> "WebConfig":
         try:
             raw = json.loads(text) if text else {}
-        except ValueError:
+        except (ValueError, RecursionError):
             raw = None
         if not isinstance(raw, dict):       # Wave 4 lane D: an unreadable row is every setting damaged
             raw = {name: _UNREADABLE for name in CHECKED_ON_LOAD}

@@ -89,8 +89,9 @@ ACTIVITIES = {
         "kind": "maintenance", "what": "public-cache retention by age and size (deletes only)",
         "sites": ("neuroscifi.webcortex.scheduler:_retention",)},
     "instance.sweep": {
-        "kind": "maintenance", "what": "evidence expiry and its consolidated readings (every command and the "
-                                       "nightly timer); stopping it would let expired evidence keep counting",
+        "kind": "maintenance", "what": "evidence expiry and its consolidated readings, and what a forget's clean-up "
+                                       "of the files beside the individual left (every command and the nightly "
+                                       "timer); stopping it would let expired evidence keep counting",
         "sites": ("neuroscifi.instance.governance:sweep",)},
     "instance.checkpoint": {
         "kind": "maintenance", "what": "the nightly cold checkpoint and the rewrite of archives a forget made stale",

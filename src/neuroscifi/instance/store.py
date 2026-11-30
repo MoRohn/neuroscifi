@@ -18,6 +18,7 @@ import os
 import re
 from pathlib import Path
 import shutil
+import sys
 import sqlite3
 import time
 import uuid
@@ -370,17 +371,35 @@ def config(db):
     return InstanceConfig.from_json(_meta(db, "config"))
 
 
+def sound_number(value, low=None, high=None) -> bool:
+    """Whether a value read from a stored setting or record is a number (never a bool) that is finite, within what a
+    float can hold, and within [low, high] where given. Judged without converting it: JSON holds integers of any size,
+    and float() or math.isfinite() of a 400-digit one raises OverflowError (review 6 M-2), so every check of a stored
+    number goes through here. Never raises."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        if isinstance(value, float) and not math.isfinite(value):
+            return False
+        if not -_FLOAT_MAX <= value <= _FLOAT_MAX:
+            return False
+        return (low is None or value >= low) and (high is None or value <= high)
+    except ArithmeticError:
+        return False
+
+
+_FLOAT_MAX = sys.float_info.max
+
+
 # Settings the owner may change after birth (`nsf config`), each with its check. The others are fixed at `nsf init`.
 _SETTABLE = {
     "ask_budget_per_epoch": lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 1000,
-    "ask_budget_window_seconds": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool)
-                                            and math.isfinite(v) and 0 <= v <= 36500 * 86400),
+    "ask_budget_window_seconds": lambda v: sound_number(v, 0, 36500 * 86400),
     "consolidation": lambda v: isinstance(v, bool),
     "max_consolidated_rows": _row_limit,
     "graph_rule_migration": lambda v: isinstance(v, bool),
     "max_imagined_rows": lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= MAX_IMAGINED_ROWS,
-    "imagined_lifetime_seconds": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool)
-                                            and math.isfinite(v) and 60 <= v <= MAX_IMAGINED_LIFETIME),
+    "imagined_lifetime_seconds": lambda v: sound_number(v, 60, MAX_IMAGINED_LIFETIME),
     "quiet": lambda v: isinstance(v, bool),
     "internal_state_history": lambda v: isinstance(v, bool),
     "predictive_regulation": lambda v: isinstance(v, bool) or v == "shadow",
@@ -390,8 +409,7 @@ _SETTABLE = {
     "imagine_forecast": lambda v: isinstance(v, bool),
     "imagine_retrospect": lambda v: isinstance(v, bool),
     "imagine_scenarios": lambda v: isinstance(v, bool),
-    "imagine_max_seconds": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-                                      and 0.1 <= v <= 600),
+    "imagine_max_seconds": lambda v: sound_number(v, 0.1, 600),
     "imagine_max_bytes": lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 << 20 <= v <= 64 << 30,
     "broadcast": lambda v: v in ("off", "log", "on"),
     "artifact_max_bytes": lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 << 10 <= v <= 1 << 30,
@@ -399,8 +417,7 @@ _SETTABLE = {
     "artifact_adapters": lambda v: (isinstance(v, (list, tuple)) and len(v) <= 64
                                     and all(isinstance(n, str) and _ADAPTER_NAME.fullmatch(n) for n in v)
                                     and len(set(v)) == len(v)),
-    "broadcast_threshold": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-                                      and 0 <= v <= 1),
+    "broadcast_threshold": lambda v: sound_number(v, 0, 1),
     "form_learning": lambda v: isinstance(v, str) and v in FORM_LEARNING,
     "console_artifacts": lambda v: isinstance(v, bool),
     "console_artifact_upload": lambda v: isinstance(v, bool),
@@ -408,12 +425,10 @@ _SETTABLE = {
 # The settings fixed at `nsf init` and their checks (Wave 4 lane D: checked on load as well; since the Wave 4 fix a
 # damaged one pauses writes, as on main, where it made the write check fail, until `nsf config --repair-fixed`).
 _FIXED = {
-    "evidence_ttl_seconds": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-                                       and v >= 0),       # `nsf init --ttl-days` may round to 0 (expires at once)
+    "evidence_ttl_seconds": lambda v: sound_number(v, 0),   # `nsf init --ttl-days` may round to 0 (expires at once)
     "max_evidence_rows": lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= MAX_ROW_LIMIT,
     "min_free_bytes": lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0,
-    "max_thermal_celsius": lambda v: v is None or (isinstance(v, (int, float)) and not isinstance(v, bool)
-                                                   and math.isfinite(v)),
+    "max_thermal_celsius": lambda v: v is None or sound_number(v),
 }
 _REPORTED: set = set()
 # The executive's rule versions (executive._policy; information.information_policy): added; a released one is never
@@ -439,7 +454,13 @@ def valid_setting(name, value):
 def setting_problems(db):
     """Owner-settable settings whose saved value set_config would refuse (a hand-edited or damaged settings row), as
     sentences; [] for a sound row. Such a value is never used as it stands: consolidation reads as off, the ask
-    budget's window as its default (executive._ask_window)."""
+    budget's window as its default (executive._ask_window). Then the damaged parts of the record a forget's clean-up
+    keeps in the same table (governance.cleanup_problems), which are left out as well."""
+    from .governance import cleanup_problems      # lazy: governance imports store
+    return _config_problems(db) + cleanup_problems(db)
+
+
+def _config_problems(db):
     try:
         raw = json.loads(_meta(db, "config"))
     except ValueError:
@@ -898,7 +919,8 @@ def inventory(db):
             "checkpoints": count("SELECT count(*) FROM checkpoints WHERE status IN ('valid','stale')"),
         },
         "development": {name: value for name, value in db.execute(
-            "SELECT name,value FROM counters WHERE name!='state_version' ORDER BY name")},
+            "SELECT name,value FROM counters WHERE name!='state_version' AND name NOT LIKE 'epoch\\_answer:%' "
+            "ESCAPE '\\' ORDER BY name")},     # an answer's own record (beliefs.ANSWER_MARK) is not a count
     }
     from ..webcortex import state as web_state  # lazy: the Web Cortex tables exist from migration 6
     web = web_state.counts(db)

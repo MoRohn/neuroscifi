@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from dataclasses import fields
 import json
-import math
 from urllib.parse import urlsplit
 
 from ..instance import store
@@ -55,7 +54,7 @@ def loads(text, default=None):
 
 def finite(value, default=None):
     """A finite float or `default` (JSON returns never carry NaN/Infinity)."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if not store.sound_number(value):         # never float() of an unbounded integer (review 6 M-2)
         return default
     return float(value)
 
@@ -75,14 +74,16 @@ def setting_problems(db) -> list[str]:
     """The settings (config.CHECKED_ON_LOAD: every one since Wave 4 lane D) whose saved value set_config would refuse,
     as sentences: each reads as its cautious value (config.CAUTIOUS, else its default; config.FAILS_CLOSED) until it is
     set again (`nsf web config --set NAME=VALUE`)."""
+    from . import autonomy, semantic      # lazy: they import this module
     row = db.execute("SELECT value FROM meta WHERE key=?", (wconfig.META_KEY,)).fetchone()
     try:
         raw = json.loads(row[0]) if row and row[0] else {}
-    except ValueError:
+    except (ValueError, RecursionError):
         raw = None
     if not isinstance(raw, dict):
         return [f"the saved Web Cortex settings cannot be read as {'a JSON object' if raw is not None else 'JSON'}; "
-                "every setting reads as its cautious value (web access off) until one is set with `nsf web config`"]
+                "every setting reads as its cautious value (web access off) until one is set with `nsf web config`"] \
+            + autonomy.problems(db) + semantic.problems(db)
     out = []
     for name in wconfig.CHECKED_ON_LOAD:
         if not (name in raw and wconfig.damaged(name, raw[name])):
@@ -95,7 +96,7 @@ def setting_problems(db) -> list[str]:
             line += f"; meanwhile {rule} reads as {safe!r} (" + \
                 ("web access is off" if rule == "enabled" else "the rule is off") + " until then)"
         out.append(line)
-    return out
+    return out + autonomy.problems(db) + semantic.problems(db)
 
 
 def _is_int(v):
@@ -103,7 +104,7 @@ def _is_int(v):
 
 
 def _is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    return store.sound_number(v)
 
 
 def _str_list(name, value, *, max_items=200, max_len=256):
@@ -236,8 +237,7 @@ def _validate(name, value):
             raise ValidationError(f"{name} must be an integer between 1 and 1000")
         return value
     if name == "web_question_stale_days":
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) \
-                or not 0 <= value <= 3650:
+        if not store.sound_number(value, 0, 3650):
             raise ValidationError("web_question_stale_days must be a number of days between 0 and 3650 (0: an open "
                                   "question never becomes stale)")
         return float(value)

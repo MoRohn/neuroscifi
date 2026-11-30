@@ -81,13 +81,18 @@ def _stored(db, key="voice"):
     row = db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
     try:
         stored = json.loads(row[0]) if row else {}
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, RecursionError):
         return None
     return stored if isinstance(stored, dict) else None
 
 
 def get(db) -> dict:
-    stored = _stored(db)
+    return read(_stored(db))
+
+
+def read(stored) -> dict:
+    """The settings a saved row reads as (`stored`: its object, None when it cannot be read): each damaged value as
+    its cautious one (checkpoints.RowRule reads a damaged live row through here too)."""
     if stored is None:              # an unreadable row: every setting at its cautious value
         stored = {k: _UNREADABLE for k in DEFAULTS}
     out = dict(DEFAULTS)

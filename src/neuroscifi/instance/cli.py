@@ -146,8 +146,8 @@ def with_db(handler):
             # `nsf sweep` itself is excluded so that it can report what it expired, and `nsf config` so that a
             # setting of the sweep (consolidation) takes effect before the next one, not after it.
             if getattr(args, "command", None) not in ("sweep", "config", "quiet"):
-                from .governance import sweep
-                sweep(db, now)
+                from .governance import SHORT_WAIT, sweep
+                sweep(db, now, wait=SHORT_WAIT)    # a busy file beside it waits for `nsf sweep`, not this command
             return handler(db, args, now)
         finally:
             db.close()

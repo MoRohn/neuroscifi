@@ -114,9 +114,13 @@ def _checkpoint(r):
 
 
 def _deletion(r):
+    from .checkpoints import restored_off_said     # lazy: checkpoints imports more of the instance than this needs
     id, kind, target, requested, effects, failure = r
+    parsed = _json(effects)
+    said = restored_off_said(parsed, target)
     return _record("deletion", id, {"context": None, "root": None}, requested,
-                   {"target_kind": kind, "target_id": target, "effects": _json(effects), "failure": failure})
+                   {"target_kind": kind, "target_id": target, "effects": parsed, "failure": failure,
+                    **({"said": said} if said else {})})
 
 
 def _decision(r):

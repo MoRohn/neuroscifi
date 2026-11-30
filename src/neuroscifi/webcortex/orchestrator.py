@@ -701,6 +701,7 @@ class _Run:
         self.failures = list(self.checkpoint.get("failures", []))
         self.limitations = list(self.checkpoint.get("limitations", []))
         self.documents, self.clusters = [], []
+        self.fetched = set()              # every URL this run fetched (a forgotten run drops them: _lost_lease)
         self.exhausted = self.checkpoint.get("exhausted")   # a limit hit before a resume still makes it partial
         self.stage_failed = []
         self.holder = services.holder
@@ -1224,8 +1225,12 @@ class _Run:
         still_wanted, so no lookup starts and no request is sent after a cancel, after web access was turned off or
         to a host denied meanwhile, and a request already on the wire is cut within net.STOP_POLL seconds. A host
         denied meanwhile is that page's FetchError('blocked_policy')."""
-        return self.through_gate(lambda: self.services.fetcher.fetch(url, purpose=purpose, budget=self.budget,
-                                                                     usage=self.usage))
+        self.fetched.add(url)
+        result = self.through_gate(lambda: self.services.fetcher.fetch(url, purpose=purpose, budget=self.budget,
+                                                                       usage=self.usage))
+        if isinstance(getattr(result, "final_url", None), str):
+            self.fetched.add(result.final_url)
+        return result
 
     def through_gate(self, call):
         """`call()` with every fetch it makes on this thread inside the run's gate, as fetch() does: a page, and
@@ -2827,8 +2832,9 @@ def _sense_note(report, asked):
 def _lost_lease(db, task_id, run):
     """Another worker took the task over (this worker's lease expired): stop without writing an outcome or
     consolidating; the new holder finishes the task. One decision event records it. A task forgotten while it ran
-    (governance.forget_research / forget_knowledge of a refresh) leaves nothing behind: no event is written and
-    {"id", "status": "forgotten"} is returned."""
+    (governance.forget_research / forget_knowledge of a refresh) leaves nothing behind: no event is written, the
+    pages it read that no remaining task read leave the public cache and its model calls lose the task's id
+    (governance.forgotten_run_cleanup), and {"id", "status": "forgotten"} is returned."""
     now = run.clock()
     with store.write(db):
         gone = db.execute("SELECT 1 FROM web_tasks WHERE id=?", (task_id,)).fetchone() is None
@@ -2836,6 +2842,11 @@ def _lost_lease(db, task_id, run):
             state.log_event(db, task_id, "decision", {"stopped": "lease lost to another worker",
                                                       "holder": run.holder.split(":")[0]}, now)
     if gone:
+        # what this run wrote beside the individual after the forget's own clean-up: the pages it read (no remaining
+        # task read them) and its model calls' task id (governance.forgotten_run_cleanup)
+        from ..instance import governance
+        read = set(run.fetched) | {u for d in run.documents for u in (d.url, d.final_url, d.canonical_url)}
+        governance.forgotten_run_cleanup(db, read, now)
         return {"id": task_id, "status": "forgotten", "lease_lost": True}
     return get(db, task_id) | {"lease_lost": True}
 

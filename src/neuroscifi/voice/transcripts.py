@@ -18,7 +18,7 @@ import secrets
 import time
 
 from ..instance import governance, store
-from ..instance.errors import Conflict, NotFound, ValidationError
+from ..instance.errors import Conflict, Gone, NotFound, ValidationError
 
 LEASE_SECONDS = 20.0
 SCOPE = "owner"
@@ -60,10 +60,23 @@ def update_session(db, sid, now, *, mode=None, status=None, context=None):
             raise NotFound("voice session not found")
         ctx = json.loads(row[0] or "{}")
         if context:
-            ctx.update(context)
+            ctx.update(_held_context(db, context))
         db.execute("UPDATE voice_sessions SET mode=coalesce(?,mode), status=coalesce(?,status), context=?, "
                    "ended_at=CASE WHEN ?='ended' THEN ? ELSE ended_at END, updated_at=? WHERE id=?",
                    (mode, status, json.dumps(ctx, sort_keys=True), status, now, now, sid))
+
+
+def _held_context(db, context):
+    """`context` without what names research the individual no longer holds (review 6 M-3: a reply composed before a
+    forget and written after it would put the forgotten task, and its question, back into the conversation): a
+    last_task_id or follow_task_id naming a task that is gone goes with the keys that come with it."""
+    out = dict(context)
+    for key, keys in governance._VOICE_TASK_KEYS.items():
+        value = out.get(key)
+        if isinstance(value, str) and db.execute("SELECT 1 FROM web_tasks WHERE id=?", (value,)).fetchone() is None:
+            for name in keys:
+                out.pop(name, None)
+    return out
 
 
 def end_orphans(db, device_prefix, now) -> int:
@@ -133,12 +146,29 @@ AUTHORITY = {"asr": "approximate", "typed": "user_typed", "model": "authoritativ
 
 
 def upsert(db, sid, utterance, *, speaker, source, status, text, now, started_at=None, ended_at=None, task_id=None,
-           detail=None) -> dict:
+           detail=None, confirmed=None) -> dict:
     """Insert or update one segment (utterance id unique per session). seq is assigned on first insert, so the
-    order is the order utterances began."""
+    order is the order utterances began. `confirmed`: the confirm_id of the prompt a reply carried out or declined,
+    recorded (detail.confirmed_id) only while the session holds that prompt, in the same transaction: no segment names
+    one that does not exist (review 5 L1: the prompt of a research forget is taken by that forget; a hand-off asked
+    for with the button is no segment)."""
     with store.write(db):
+        if confirmed and db.execute("SELECT 1 FROM voice_segments WHERE session_id=? AND json_valid(detail) AND "
+                                    "json_extract(detail,'$.confirm_id')=?", (sid, confirmed)).fetchone():
+            detail = {**(detail or {}), "confirmed_id": confirmed}
         seg_id = _upsert(db, sid, utterance, speaker=speaker, source=source, status=status, text=text, now=now,
                          started_at=started_at, ended_at=ended_at, task_id=task_id, detail=detail)
+        # Review 6 M-3: a segment linked to research or knowledge (its task, the task a clarification quotes, the
+        # reply whose rest it says, the knowledge a list names) is written in the same transaction as the check that
+        # those still exist: one a forget took meanwhile is taken again at once, with the exchange it belongs to,
+        # as the forget would have (governance.repair_transcripts); the write then says Gone, and nothing is shown.
+        linked = task_id is not None or any(k in (detail or {}) for k in ("quotes", "resumes", "knowledge"))
+        gone = False
+        if linked and not governance.links_held(db, sid, task_id, detail):     # only this write's own links
+            governance.repair_transcripts(db, session_id=sid)
+            gone = db.execute("SELECT 1 FROM voice_segments WHERE id=?", (seg_id,)).fetchone() is None
+    if linked and gone:
+        raise Gone("what this reply belongs to was forgotten meanwhile")
     return segment(db, seg_id)
 
 
@@ -261,6 +291,11 @@ def forget_session(db, sid, *, principal=None, now=None, rewrite=True) -> dict:
             raise NotFound("voice session not found")
         effects = governance.forget_voice_session(db, sid, now, marks)
     store.truncate_wal(db)
+    # the public pages its research read and that research's model-call ids (the report is not passed on: a device
+    # that forgets its own conversation is not told where the individual's files are). A reply waits on this, so a
+    # busy file is waited for briefly; what it leaves, the next forget or the regular sweep finishes (governance.
+    # schedule_cleanup recorded it with the forget).
+    governance.clear_sidecars(db, effects.get("cache"), now=now, wait=governance.SHORT_WAIT)
     out = {"forgotten": sid, "segments": effects["segments"],
            "research_tasks_forgotten": effects["research_tasks_forgotten"]}
     stale = effects["checkpoints_stale"]
@@ -293,7 +328,8 @@ def sweep(db, now) -> int:
         else:
             n = db.execute("DELETE FROM voice_audio").rowcount
         db.execute("DELETE FROM voice_capture WHERE expires_at<=?", (now,))
-    if n:
+        repaired = governance.repair_if_owed(db)     # review 6 M-3, only when owed (review 7 M2)
+    if n or repaired:
         store.truncate_wal(db)
     return n
 

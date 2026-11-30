@@ -7355,10 +7355,13 @@ Decisions of behaviour:
 nothing and so left no row, and a later `nsf setup` turned it on. `webcortex.state.set_config` now takes `stated`:
 a switch the owner names with the value it already has leaves a deletion-log row `{"by": "owner:cli", "stated":
 true, "state_version"}` (none when the last row of that switch is already by the same caller), and setup keeps it
-off. A checkpoint restore still brings back the archive's web settings and the archive's autonomy record as they
-were (only `tick_admission` is carried, ADR-050): an owner's later turn-off of web access or of research on its own
-is not carried into the restored file. Changing that is a decision about which web settings are the owner's current
-choices, and is not made here.
+off. A checkpoint restore or rewrite gives the copy the settings the owner has now (owner decision of 2026-11-30,
+"Keep current settings"; `checkpoints.CARRIED_ROWS`): the web settings, the autonomy policy with its record of who
+turned research on its own off, and the voice, model and memory settings, with the live file's last `web_setting`
+row of each web setting, so `nsf setup` on a restored file keeps off what the owner turned off, as it does on the
+live file. A live row with a damaged field is carried field by field (`checkpoints.RowRule`): sound fields as they
+stand, and for a damaged one the archive's value only when it is sound and no looser, otherwise the cautious
+value; a row that cannot be read at all gives every switch off. The result names each damaged field.
 
 # ADR-083 "Files in, results out" is part of the standard install: `nsf setup` turns on console upload and form learning "record"
 

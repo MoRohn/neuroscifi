@@ -288,7 +288,7 @@ Record the date, operator, host, software version (`/opt/neuroscifi/venv/bin/pip
 
 ## 12. Web Cortex (governed web research)
 
-Web access is on after `nsf setup` (ADR-082), which records it as the owner's choice; `nsfs web config --disable` turns it off, and a later setup keeps it off (also when it was off already: the command records your choice). A file restored from a checkpoint has the archive's web settings and the archive's record of who changed them: a turn-off made after the archive was taken is not in it, so turn it off there again (after `nsf setup`, if you run setup on that file). An individual made without setup starts with it off, until `nsfs web config --enable`. Nothing below contacts the internet while it is off.
+Web access is on after `nsf setup` (ADR-082), which records it as the owner's choice; `nsfs web config --disable` turns it off, and a later setup keeps it off (also when it was off already: the command records your choice). A file restored from a checkpoint gets the web settings you have now, not the archive's, with the record of who changed each one and of your turning research on its own off, so `nsf setup` on that file keeps off what you turned off, as it does on the live file. An individual made without setup starts with it off, until `nsfs web config --enable`. Nothing below contacts the internet while it is off.
 
 ### Which process runs research
 

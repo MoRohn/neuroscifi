@@ -1048,6 +1048,10 @@ def _candidate(db, other, tallies):
 # ---- panel dynamics (decision D-1, docs/quality/PREREGISTRATION_D1.md) -----------------------------------
 
 ANSWER_COUNTERS = {True: "epoch_answers_continue", False: "epoch_answers_new"}
+# One counters row per counted answer, `epoch_answer:<pending id>` = 1 (continue) or 0 (new), written with the answer
+# (executive.resolve): a forget of the epoch asked in or asked about takes the answer out of its count by this record
+# and deletes it (governance._uncount_answers), so the counts hold only answers still held. Not shown by the inventory.
+ANSWER_MARK = "epoch_answer:"
 
 
 def epoch_context(db, epoch):
@@ -1113,7 +1117,8 @@ def answer_prior(db):
     """P(new setup) = (n_new + 1) / (n_new + n_continue + 2) from the owner's answers to epoch questions.
 
     n_continue / n_new count resolve(..., confirm=True / False) on 'epoch:<E>' questions in this instance
-    (counters epoch_answers_continue / epoch_answers_new), so the first decision uses 1/2.
+    (counters epoch_answers_continue / epoch_answers_new), so the first decision uses 1/2. An answer about an epoch
+    the owner forgot since (asked in it or about it) is no longer counted (governance._uncount_answers).
     """
     n_new = store.counter(db, ANSWER_COUNTERS[False])
     n_continue = store.counter(db, ANSWER_COUNTERS[True])
