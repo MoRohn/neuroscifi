@@ -978,7 +978,9 @@ when all of these hold (each failure is a fixed sentence, because the improvemen
 free text):
 
 1. The line of the look ledger (section 16.2) with that digest is unaltered and is a result line whose `verdict`
-   is exactly `"supported"`, whose `mechanism` is the capability and whose `mode` is `propose`.
+   is exactly `"supported"`, whose `mechanism` is the mechanism's registered name ("M1" for the capability
+   `mcs.plasticity.reading_error`: `contracts.PLASTICITY_MECHANISM` beside `PLASTICITY_CAPABILITY`) and whose
+   `mode` is `propose`. The improvement-ledger row is written under the capability (PREREGISTRATION, Correction 40).
 2. The open line it names, and that line's completing and `valid` lines, exist in the same file, are unaltered,
    and precede it.
 3. A second result line exists whose `replicates` is that look's open line and whose verdict is `"supported"`
@@ -1119,13 +1121,14 @@ described here) and the look tool `acceptance/mcs/final.py` (`look` and `rehears
 preregistration fixes the same behaviour, and where this section and it differ it governs: its Corrections 1 to
 17 of 2026-11-30 changed several statements of this section, each marked below.
 
-**Built, and not yet built (2026-11-30).** Built, with tests: `seal.py` as above, with the re-drawing of the set
-inside `verify`; `final.py` (the refusals, the draw, the `valid`, `void` and `result` lines); in `stats.py` the
-excess log loss, the ratio-of-sums cluster bootstrap and the Holm adjustment. **Required before the first look,
-and not built:** the list is PREREGISTRATION 11's, and it is the only one (its Correction 29); this document
-keeps none of its own. In short it covers every arm and the driver, and changes to the generator, the rule, the
-statistics, the seal and the look tool that the corrections ask for. No look is opened until all of it is in the
-freeze, with tests.
+**Built, and not yet built (2026-11-30, after Correction 40 of the preregistration).** Built, by the look-tool
+lane's report: `seal.py` (`open` with its checks of the thresholds file, the confirmation file and the rehearsal
+record; `complete`; `abandon`; `verify` with the re-drawing of the set and the checks of 16.5); `final.py`; the
+checks of the thresholds and confirmation files; the statistics and the rule the corrections asked for; the
+generator's sizes and audit sets. **Required before the first look, and not built:** the list is
+PREREGISTRATION 11's, and it is the only one (its Corrections 29 and 40); this document keeps none of its own.
+In short: the rest of the mechanism beyond its pure core, every arm and the driver, and what Correction 40 asks
+of the tools. No look is opened until all of it is in the freeze, with tests.
 
 **Line 1, the open line** (`seal open`), written after the freeze is pushed and itself pushed before the beacon
 round exists:
@@ -1134,7 +1137,7 @@ round exists:
 |---|---|
 | `event` | `"open"` |
 | `look` | one of the preregistered names and no other, read by the tool from the block under "Look names" in the preregistration: `M1-L1` (first look), `M1-L2` (second look), `M1-L1-R1` or `M1-L2-R1` (the replication of a supported look) |
-| `mechanism` | `mcs.plasticity.reading_error` |
+| `mechanism` | `"M1"`, the mechanism's name in every look file and ledger line. An earlier version of this table gave the capability's name, `mcs.plasticity.reading_error`, which the thresholds and confirmation files' checks would have refused (PREREGISTRATION, Correction 40); the product holds the pair of names (12.4) |
 | `freeze_commit` | the commit F holding the mechanism, the preregistration (parts 1 and 2), `rule.py`, the thresholds file, the generator and the drivers |
 | `repository`, `remote_url`, `branch`, `remote_head` | where F was found: the hosting service's repository, the remote, the branch, and the branch's head as `git ls-remote` reported it from the remote itself |
 | `preregistration`, `preregistration_sha256` | the file and the hash of its bytes as committed in F |
@@ -1169,7 +1172,12 @@ file outside the checkout; they cannot be in F, because they are made from it. `
 refuses unless: the ledger holds a `valid` and then a `result` line for this look's name, marked `rehearsal`,
 digests intact; the result line's pins are the hashes at F of the product files, the rule, the thresholds file and
 the measurement package; its n is the thresholds file's; the `valid` line's `set_digest` is that of the rehearsal
-set drawn again by `seal open` (a draw only); and the output file hashes to `output_sha256`. A rehearsal that ended
+set drawn again by `seal open` (a draw only); and the output file hashes to `output_sha256`. The rehearsal is "at
+F" when its lines record F as their `freeze_commit` and its set digest is that of F's rehearsal set; the digest is
+the binding test, because the rehearsal seed is made from the freeze commit, the preregistration's hash and the
+look's name, so no other commit gives that set. To count, a rehearsal runs the look's own order, with the four
+cheater arms before its `valid` line, each stopped by its guard, with the placebo-grid arm after the `valid` line
+and its condition at 0, and with no fault of the candidate (PREREGISTRATION, Correction 40). A rehearsal that ended
 void has no `valid` line and does not pass. Every rehearsal run at F stays in the scratch ledger; the open line
 pins how many ended void and why; and a void for any cause other than an arm failing twice can be cleared only by a
 new freeze: `seal open` refuses when the ledger holds such a void at F (PREREGISTRATION, Correction 33). Otherwise
@@ -1228,8 +1236,13 @@ and before anything is drawn**, unless all of the following hold:
 When any of these fails the tool derives no seed and writes nothing. A failure that cannot change the seed (a
 relay or the hosting service not answering, the environment not yet the line's) may be retried until the 7-day
 limit: the round and the push record are fixed, so a retry can choose nothing. Only a missing or late push
-record, or relays that disagree, close the open line by an `abandon` line (`seal abandon`). The line has spent
-its level either way (PREREGISTRATION, Correction 21). **There is no unwitnessed look.**
+record, or relays that disagree, close the open line by an `abandon` line (`seal abandon`). A relay's answer
+that is malformed, is for another round, or whose randomness is not the SHA-256 of its signature is not a round
+and so not a disagreement: it is retried, as are an unreadable activity record and a clone that must fetch
+first. A record showing no push is final only when read at least 15 minutes after the round's time; read
+earlier, it is retried. A record showing a late push is final when read. The hosting service's record can lag a
+real push, and a wrongly final "no push" would end the looks at the mechanism (PREREGISTRATION, Correction 40).
+The line has spent its level either way (PREREGISTRATION, Correction 21). **There is no unwitnessed look.**
 
 **Line 2, the completing line** (`seal complete`), as the tool writes it: `event` `"complete"`, `look`, `opens`
 (the open line's digest), `round`, `round_at`, `randomness` (64 hex), `signature`, `previous_signature`,
@@ -1336,12 +1349,15 @@ ledger. For every look it checks that both lines are intact; re-fetches the roun
 compares it with the completing line; asks the hosting service for the push record again; recomputes the seed; and
 re-checks the preregistered name, the round arithmetic, the preregistration and the generator's hashes at the
 freeze. For a look with a `valid` or `void` line it draws the set again from the seed, with the line's sizes, and
-compares its digest with the line's (`final.redraw_problems`). It prints "holds" or exactly what
-does not, so a line written by an altered copy of the tool is found there. **Not yet built:** recomputing the
-digests of the `valid`, `void` and `result` lines, comparing the committed output file's SHA-256 with the result
-line's, and checking the committed rehearsal ledger and output against the open line's `rehearsal` field. Its
-report is committed beside the result. It should be run soon: how long the hosting service keeps its
-activity record was not checked.
+compares its digest with the line's (`final.redraw_problems`). It prints "holds" or exactly what does not, so a
+line written by an altered copy of the tool is found there. It also recomputes the digests of the `valid`, `void`
+and `result` lines, compares the committed output file's SHA-256 with the result line's, checks the committed
+rehearsal ledger and output against the open line's `rehearsal` field, and compares the confirmation file with the
+hash the open line pinned. `verify` does not run the rehearsal again; anyone may. The files of a look are committed
+under `docs/quality/evidence/` (`mcs_look_<look>_output.json`, `mcs_look_<look>_rehearsal.jsonl`,
+`mcs_look_<look>_rehearsal_output.json`, `mcs_look_<look>_verify.txt`); no line records a path, and `verify` finds
+each by its SHA-256 (PREREGISTRATION, Correction 40). Its report is committed beside the result. It should be run
+soon: how long the hosting service keeps its activity record was not checked.
 
 ### 16.6 What the seal trusts, what it does not protect against, and the replication look
 
@@ -1593,7 +1609,7 @@ Changed again after the second review of 2026-11-30:
 | Order of waves | 0 to 7 | 0, 1, 4, with 2 and 3 beside | section 19.2 |
 | The most one reading can move the forward score (an independent review with exact arithmetic, 2026-11-30) | the settled limit, ln 2 and at most ln 3; "at least thirty" readings to 0.05; a disagreeing reading said to move the regret score by hundredths of a nat | larger than the limit while a scope is unsettled: 0.7626 and at most 1.1819; at least 29; a disagreeing reading moves it by 0.32 to 0.74; a table of floors. "At least two" and "at least three" stand | 7.7, 7.10 |
 | A gate exactly on its threshold | decided by floating-point rounding | a band of 1e-9 nats, decided on the side that moves less | 7.5, 7.6, 7.9, 7.10 |
-| The look's rules, after the look tool was built (PREREGISTRATION, Corrections 1 to 39 of 2026-11-30, all but the first seventeen on an independent critic's review; before any arm existed) | no method for the false-move bound and 40 control instances, at which it could not hold; `run` in the result line; a replication's thresholds free to change; a void replication read "not_replicated"; the placebo-grid arm before the `valid` line; n given to the tool; a second look's n undefined after a void; the thresholds file checked only after the level was spent; three lists of what is to be built | a registered bound and 120 instances; the lines as the tool writes them; thresholds pinned and compared; "void", not repeated; the placebo-grid arm after the `valid` line as an exact condition; n and every threshold read from the thresholds file; the second look's n defined in both cases; `seal open` checks the thresholds file, the rehearsal and the go or no-go, which is recorded in a file; P1 counts in the go or no-go when projected admissible; a completion may be retried when the seed cannot change; no instance is replaced; one list, in the preregistration | 16.2, 16.3, 16.5, 16.6; EVALUATION_PLAN 8.3, 9.4, 10.1 |
+| The look's rules, after the look tool was built (PREREGISTRATION, Corrections 1 to 40 of 2026-11-30, all but the first seventeen on an independent critic's review; before any arm existed) | no method for the false-move bound and 40 control instances, at which it could not hold; `run` in the result line; a replication's thresholds free to change; a void replication read "not_replicated"; the placebo-grid arm before the `valid` line; n given to the tool; a second look's n undefined after a void; the thresholds file checked only after the level was spent; three lists of what is to be built | a registered bound and 120 instances; the lines as the tool writes them; thresholds pinned and compared; "void", not repeated; the placebo-grid arm after the `valid` line as an exact condition; n and every threshold read from the thresholds file; the second look's n defined in both cases; `seal open` checks the thresholds file, the rehearsal and the go or no-go, which is recorded in a file; P1 counts in the go or no-go when projected admissible; a completion may be retried when the seed cannot change; no instance is replaced; one list, in the preregistration | 16.2, 16.3, 16.5, 16.6; EVALUATION_PLAN 8.3, 9.4, 10.1 |
 
 Open with the owner (none blocks Waves 0 and 1):
 

@@ -7,7 +7,7 @@ design after the adversarial review of 2026-11-30 and the owner's three answers,
 contradicted each other, section 16 says which side stands. The commitments made from it are in
 [PREREGISTRATION.md](PREREGISTRATION.md). Baseline figures are in [BASELINE.md](BASELINE.md).
 
-Edited on 2026-11-30 to agree with Corrections 1 to 39 of the preregistration (the FM bound and B-correct's size,
+Edited on 2026-11-30 to agree with Corrections 1 to 40 of the preregistration (the FM bound and B-correct's size,
 A1's role, the look's lines, exclusions, the thresholds file, the placebo-grid arm, a void replication, bounds for
 rates; and, after an independent critic's review of those, the n of a second look, what `seal open` checks, the
 leak audit's false-alarm rate, no replacement of instances; and, on a third pass, P1 in the go or no-go, the
@@ -893,7 +893,11 @@ control dropped without that makes the look void.
    is taken once on `audit-100` to `audit-199`; with 2 or more again, no look is opened under this registration
    (PREREGISTRATION, Correction 31). Once a first look has been opened, the generator is not changed: a
    generator leak found by a later count means that no further look is opened under this registration
-   (Correction 39). The labels are fixed; nobody chooses a first label.
+   (Correction 39). The labels are fixed; nobody chooses a first label. The
+   count is made by `scripts/bench_mcs_streams.py audit`, which writes
+   `docs/quality/evidence/mcs_leak_audit_<look>.json` (each set's label and alarms by label and predictor, the
+   totals, the sizes, Z, the generator's hashes); the thresholds file names it in `evidence` and its
+   `leak_audit` entry must be that file's totals (PREREGISTRATION, Correction 40).
    Then **write `docs/quality/evidence/mcs_thresholds.json`** in the format of 10.1 (every value, its derivation,
    the evidence files' hashes) and part 2 of the preregistration; commit them alone, before the confirmation run.
 8. **Confirmation**, once. **Go or no-go, by formula:** a look is opened only if, on the confirmation split,
@@ -911,7 +915,10 @@ control dropped without that makes the look void.
    after a go", with the rehearsal's verdict** (PREREGISTRATION, Correction 32).
 9. **Rehearsal** on the freeze's public rehearsal seed, through `final`, to a result line in a scratch ledger.
    Then, and only then, the freeze is pushed and the open line written. `seal open` refuses without that record
-   and pins it in the open line; a rehearsal that ended void does not count. Every rehearsal run at F stays in
+   and pins it in the open line; a rehearsal that ended void does not count. To count, a rehearsal runs the
+   look's own order, with the four cheater arms before its `valid` line (controls `V8-XC1` to `V8-XC4`, each
+   stopped by its guard), XG after the `valid` line with PG at 0 (control V6), and no fault of the candidate;
+   its lines record the freeze commit (PREREGISTRATION, Correction 40). Every rehearsal run at F stays in
    the scratch ledger; the open line pins how many ended void and why; a void for any cause other than an arm
    failing twice can be cleared only by a new freeze (PREREGISTRATION 11, Corrections 21 and 33).
 
@@ -1022,7 +1029,12 @@ line, so a file that fails spends nothing; `final` runs them all again before an
    inside a look runs with the entry's `z`.
 8. (`final` only.) The object is given to the harness. The harness takes every margin from it, and a condition
    that comes back with another margin than the file's is a fault: before the `valid` line it voids the look,
-   after it it is the candidate's.
+   after it it is the candidate's. The margin a name must carry (PREREGISTRATION, Correction 40): the code is the
+   part of the name before the first "-" ("HOM-C3" has HOM's margin; "K1-200" has K1's); a gain ("G-C1" and so
+   on) carries `delta`; a zero-tolerance condition carries 0; any other carries `fixed.margins` of its code; a
+   control carries 0, except `V4-headroom`, which carries `fixed.headroom`. Control V4 of 9.4 is three controls:
+   `V4-C1` and `V4-C3` (the lower bound of the oracle's gain over each, against 0) and `V4-headroom` (the
+   headroom's estimate, against 2δ).
 9. For a second look, the file at the new freeze must equal the first look's file in every key except the
    added `M1-L2` entries of `n`, `derivation` and `leak_audit`, and the files added to `evidence` for them. For
    a replication the file's hash must equal the one pinned in the result line of the look it repeats.
@@ -1063,6 +1075,14 @@ exactly these keys. It is written by the confirmation run of step 8 and committe
 }
 ```
 
+**Signs** (PREREGISTRATION, Correction 40). Every figure of `p1` but FAMH's is recorded so that a larger value is
+better for P1: C1's loss less P1's for SP, MC, HOM, T and MIS; C1's value less P1's for FA, DD, REC, Q and CW;
+P1's retention less C1's for R1. The bound is `estimate` less t × `sd` / √`instances`, and the entry is met when
+the bound is above the negative of its margin. FAMH's figures are losses (P1's less C1's per family); a family's
+bound is its Holm-adjusted lower bound, and FAMH is met when no bound exceeds 0.01. Holm is over the nine
+families even when a family has no estimate or no spread: that family has no bound, cannot be shown harmed and
+does not make FAMH unmet, and the others are judged at the levels of nine.
+
 `gains` are the frozen candidate's estimated gains on the confirmation split's B-mixed instances, comparator
 minus M1, in nats per reading. Each entry of `p1` is P1 against C1 on the set of that condition (9.2):
 `estimate` and `sd` are the mean and the standard deviation of the per-instance values on the confirmation split
@@ -1089,10 +1109,11 @@ What `seal open` does with it, before it writes an open line:
 4. It refuses unless `pins.product_sha256` and `pins.rule_sha256` are the hashes of those files at the freeze,
    and `pins.thresholds_sha256` is the hash of the thresholds file the first look is opened under.
 5. It computes the decision again and refuses unless it agrees with the file at every step:
-   - every control passes, judged as the rule judges a control;
+   - every control passes, judged as the rule judges a control; a file with no control passes none;
    - `headroom.lower` is at least the thresholds file's `headroom` (0.010);
    - for each entry of `p1`: `instances` is the look's count from the table above and the thresholds file;
-     `bound` follows from `estimate`, `sd` and `instances`; `margin` is the thresholds file's; `met` is true when
+     `bound` follows from `estimate`, `sd` and `instances` (it agrees with the bound computed again within
+     1e-9 of its size or within 1e-12); `margin` is the thresholds file's; `met` is true when
      the bound meets the margin, and also when `estimate` or `sd` is null (no estimate, or no spread, on the
      confirmation split). For
      FAMH, `met` is true when no family's Holm-adjusted bound exceeds 0.01;
@@ -1105,7 +1126,9 @@ What `seal open` does with it, before it writes an open line:
 8. For a second look and for a replication the file must be the first look's, byte for byte (the hash in that
    look's open line): the confirmation is run once. For a second look and for a replication, steps 3 to 6 are
    checked against the first look's freeze and the first look's entries of the thresholds file, and the decision is
-   not taken again (PREREGISTRATION, Correction 39). The file's `instances`, pins and thresholds hash are the first
+   not taken again (PREREGISTRATION, Correction 39). Exactly (Correction 40): steps 3, 4 and 6 are checked
+   again, and of step 5 every figure of `p1` and `p1_counts`; the comparison of `decision` in step 5 and the
+   whole of step 7 are not. The file's `instances`, pins and thresholds hash are the first
    look's, so checking them against a second look's n or freeze would refuse every second look whose n differs,
    which is the usual case.
 
@@ -1122,7 +1145,7 @@ decision follows from them and that the files they came from are the hashed ones
 | `acceptance/mcs/metrics.py`, `stats.py`, `rule.py` | sections 7 to 9 (`stats.py` and `rule.py` exist; `metrics.py` does not). Built in `stats.py` since the first version of this plan: the excess log loss, the ratio-of-sums cluster bootstrap, the Holm adjustment, the bootstrap seed. **Not yet built:** what PREREGISTRATION 11 lists for `stats.py` and `rule.py`; that list is the only one. Already in `stats.py` and `rule.py`: an alpha function that counts open lines; harm only against C1; the conditional comparator (G-P1); not_exercised from the per-instance "no revision" share. For the harness to supply as a condition: the candidate failure "beats the oracle where it is optimal" | `acceptance/cognition/scoring.py` (Brier, risk-coverage) |
 | `acceptance/mcs/controls.py` | section 9.4 | the read-from-git comparison of `scripts/compare_source_derivation.py` |
 | `acceptance/mcs/seal.py` (built: `open`, `complete`, `abandon`, `verify` with the re-drawing of the set), `final.py` (built: `look`, `rehearse`, the refusals, the draw, the `valid`, `void` and `result` lines; `tests/acceptance/test_mcs_final.py`) | the open and completing lines with their refusals (the push record, the two pinned relays `api.drand.sh` and `drand.cloudflare.com`, the fixed margin, the look names, the numpy version of the open line); the order of 9.4. **To build before the first look:** what PREREGISTRATION 11 lists for `seal.py`, `final.py`, the thresholds checks and the generator; that list is the only one | the refusal list of `acceptance/omni/final.py` |
-| `scripts/bench_mcs_streams.py`, `bench_mcs_power.py`, `bench_mcs_cost.py` | `run`, `tune`, `select`, `confirm`, `rehearse`, `final`; pilots; latency | the command shapes of `scripts/bench_learning_cycles.py` |
+| `scripts/bench_mcs_streams.py`, `bench_mcs_power.py`, `bench_mcs_cost.py` | `run`, `tune`, `select`, `audit` (the leak audit's count, section 10 step 7), `confirm`, `rehearse`, `final`; pilots; latency | the command shapes of `scripts/bench_learning_cycles.py` |
 
 Guards that fail a run: each arm in a child process, with ground truth, keys and parameters only in the parent; an
 audit hook in the child, installed before any product import, that refuses opening anything under `acceptance/`

@@ -501,6 +501,26 @@ each of C1, C3, P2, W and P1, P1's projected conditions with the figures they we
 decision. `seal open` computes the decision again from those figures and refuses unless the file and the
 computation both read "go"; the open line pins the file's hash.
 
+Fixed by Correction 40, in the direction that is harder on M1 wherever there was a choice:
+
+- **Signs.** Every figure of P1 is recorded so that a larger value is better for P1: C1's loss less P1's for the
+  conditions on the primary outcome (SP, MC, HOM, T, MIS); C1's value less P1's for false alarms, detection
+  delay, recovery, owner questions and confidently wrong beliefs; P1's retention less C1's. The projected bound
+  is the estimate less t × sd / √(instances), and the condition is met when the bound is above the negative of
+  its margin. FAMH's figures are losses, P1's less C1's per family; its bound is the Holm-adjusted lower bound,
+  and a family is harmed when that bound exceeds 0.01.
+- **Agreement.** A recorded bound agrees with the bound computed again when they differ by at most 1e-9 of
+  their size or by at most 1e-12.
+- **No controls.** A file whose `controls` block is empty passes no control: the decision is "no look".
+- **A family with no bound in FAMH.** Holm stays over the nine families. A family with no estimate or no
+  spread on the confirmation split cannot be shown harmed and counts as met; the other families are judged as
+  before, at the Holm levels of nine.
+- **Later looks.** For a second look and for a replication the file is the first look's, byte for byte, and the
+  tool checks again, against the first look's freeze and the first look's entries of the thresholds file: the
+  set's digest and sizes, the pins, every figure of P1 with `p1_counts`, and the evidence hashes. It does not
+  compare the decision again and does not ask again whether it reads "go": both were settled when the first
+  look was opened, on the same bytes.
+
 **Implementation choices already fixed in the mechanism's code (Correction 36).** Part 2 lists every
 implementation choice this file does not fix. These are fixed now and will be in that list:
 
@@ -547,6 +567,29 @@ What the tools do with the file:
 - For a second look the new freeze's file adds that look's entries (its n and its `derivation`, by the rule in
   the table above; its leak-audit count at its own sizes) and must otherwise equal the first look's file. For a
   replication the file's hash must equal the one pinned by the look it repeats (section 9).
+
+**Condition names, and where each margin is pinned (Correction 40).** A condition's name is its code of section
+7 and Plan 9.2, alone or followed by "-" and what tells two conditions of one code apart: the comparator
+("HOM-C3" beside "HOM", which is against C1; "G-C1", "G-C3", "G-P2", "G-W", "G-P1" for the gains) or the size
+("K1-200", "K1-10000"). The code is the part before the first "-". The margin a condition must carry:
+
+- a gain: δ (`fixed.delta`);
+- a zero-tolerance condition (FAMH's count, E1, RB, PG, S1, PROP, K2): 0;
+- any other condition: `fixed.margins` of its code;
+- a control: 0, except `V4-headroom`, which carries `fixed.headroom` (2δ = 0.010). Control V4 is three
+  controls: `V4-C1` and `V4-C3`, the one-sided 0.05 lower bound of the oracle's gain over each, against 0; and
+  `V4-headroom`, the headroom's estimate against 2δ. Every other control is a count that must be 0 or a bound
+  against 0.
+
+A condition or a control that comes back with another margin is a fault: before the `valid` line it voids the
+look, after it it is the candidate's. So no margin is taken from anywhere but the thresholds file and this rule.
+
+**Who computes the leak audit's count (Correction 40).** `scripts/bench_mcs_streams.py audit`, at step 7 of Plan
+10, run by the generator lane: it draws the 100 sets at the look's sizes, runs the audit on each with the Z in
+force, and writes `docs/quality/evidence/mcs_leak_audit_<look>.json` (for each set its label and every alarm by
+label and predictor; the totals; the sizes; Z; the generator's hashes). The file is named in the thresholds
+file's `evidence`, and the thresholds check refuses a `leak_audit` entry that is not that file's totals. No arm
+is run for it.
 
 ## 9. Analysis
 
@@ -680,7 +723,8 @@ and people may read every file at all times.
    checks that it has (below, Correction 21). F is pushed.
 2. **Open line**, appended to `docs/quality/evidence/mcs_final_uses.jsonl` by
    `python -m neuroscifi.acceptance.mcs.seal open`, committed alone and **pushed before its round is published**.
-   Fields, as the tool writes them: `event`, `look`, `mechanism`, `freeze_commit`, `repository`, `remote_url`,
+   Fields, as the tool writes them: `event`, `look`, `mechanism` (always "M1", Correction 40), `freeze_commit`,
+   `repository`, `remote_url`,
    `branch`, `remote_head`, `preregistration`, `preregistration_sha256`, `generator` (path to SHA-256 for every
    file of the generator package at F), `thresholds_sha256` and `rehearsal` (both added by Correction 21),
    `confirmation_sha256` (Correction 32), `numpy`, `chain_hash`, `round`, `round_at`, `at`, `margin_seconds`,
@@ -711,9 +755,21 @@ and people may read every file at all times.
    retried until the 7-day limit. Only a missing or late push record, or relays that disagree, close the line by
    an `abandon` line** (Correction 21; fields: `event`, `look`, `opens`, `note`, `at`, `digest`, and
    `output_sha256` when an output was already computed, Correction 28). The open line has spent its level
-   either way. There is no unwitnessed look. The beacon's BLS
-   signature is recorded so that any third party can verify it with a drand client; the tool itself does not
-   verify the pairing (no pairing library is a dependency).
+   either way. There is no unwitnessed look.
+
+   Which refusals are which (Correction 40). **Retried:** a relay that does not answer, answers late, answers for
+   another round, or gives an answer that is malformed or whose randomness is not the SHA-256 of its signature
+   (that is not a round, so it is not a disagreement); the hosting service not answering, or an activity record
+   that cannot be read; a local clone that must fetch first; a numpy, tree or generator that is not yet the line's.
+   None of these can choose a seed: a seed is derived only when two relays give the same well-formed round, and the
+   round and the push were fixed before. **Final:** the activity record is read and shows no push of the line's
+   commit, or shows it after `push_by`; or both relays give well-formed rounds that differ. A record showing no
+   push is final only when read at least 15 minutes after the round's time; read earlier, it is retried. A record
+   showing a late push is final when read. (The hosting service's record can lag a real push, and a wrongly final
+   "no push" would end the looks at M1.) When the look tool abandons a look at its second 7-day check it writes the
+   abandon line itself, with a fixed note and the output's SHA-256. The beacon's BLS signature is recorded so that
+   any third party can verify it with a drand client; the tool itself does not verify the pairing (no pairing
+   library is a dependency).
 4. **Seed** = SHA-256 over five fields, each preceded by its length as 8 big-endian bytes: the domain
    `neuroscifi/mcs/seal/v1`, the freeze commit, the preregistration's SHA-256, the look's name, the round's
    randomness (`seal.derive_seed`). From it, through named sub-streams: each instance with its own ranges inside
@@ -738,8 +794,10 @@ and people may read every file at all times.
    service for the push record again; recompute every line's digest and the seed; re-check the preregistered
    name, the round arithmetic, the preregistration and the generator's hashes at the freeze. For a look with a
    `valid` or `void` line it draws the set again from the seed and compares its digest with the line's. It
-   prints "holds" or exactly what does not. Re-checking the result line, the output file and the rehearsal
-   record is to be added (below). Its report is committed beside the result.
+   prints "holds" or exactly what does not. It also re-checks the digests of the `valid`, `void` and `result`
+   lines, the output file's hash, the rehearsal's files against the open line's `rehearsal` field and the
+   confirmation file against `confirmation_sha256` (built since Correction 17; it does not run the rehearsal
+   again). Its report is committed beside the result.
 
 **What `seal open` checks before it writes the line (Corrections 21, 32 and 33).** `seal open` refuses unless
 the thresholds file at F passes every check of Plan 10.1 and a rehearsal at F has a result line. So a look whose
@@ -758,6 +816,17 @@ because they are made from it. `seal open` is given both paths and refuses unles
 
 - the scratch ledger holds, for this look's name, a `valid` line and after it a `result` line, both marked
   `rehearsal`, with their digests intact;
+- **the rehearsal is at F** (Correction 40): its lines record `freeze_commit`, which must be F; and its set
+  digest must be that of F's rehearsal set, drawn again. The second is the binding one. The rehearsal seed is
+  the SHA-256 of the freeze commit, the preregistration's hash, the look's name followed by `-rehearsal`, and a
+  randomness of 64 zeros, so a set drawn at another commit, under another preregistration or for another look
+  has another digest; a line cannot carry F's digest without the set having been drawn from F's seed. The
+  recorded commit is there to be read, and so that rehearsals at other commits in the same ledger are told
+  apart. A void rehearsal is at F by the same two tests;
+- **the rehearsal contains what a rehearsal must** (Correction 40): it ran the look's own order; before its
+  `valid` line the four cheater arms ran and each was stopped by its named guard (controls `V8-XC1` to `V8-XC4`
+  in the `valid` line); the placebo-grid arm XG ran after the `valid` line, as in a look, and its condition PG
+  is 0 in the result line (that is control V6); and the output records no fault of the candidate;
 - the result line's `pins` (the product files, the rule, the thresholds file and every file of the measurement
   package) are the hashes of those files at F, so the rehearsal ran at F and at no other commit;
 - its `n` is the thresholds file's n for this look;
@@ -783,7 +852,16 @@ look), so the tool cannot tell a rehearsal that ran from a ledger written by han
 the record is pinned before the round and published afterwards, and that the rehearsal is deterministic at F
 (the same public seed, the same arms, a seeded bootstrap): anyone can run it again and must get the same
 `set_digest`, `arm_digests`, conditions and verdict. A rehearsal that was claimed and not run is found that way,
-and by nothing sooner.
+and by nothing sooner. **`verify` does not run the rehearsal again** (Correction 40): it checks the committed
+rehearsal ledger and output against the hashes the open line pinned. Running it again is open to anyone and
+costs as much as a look.
+
+**Where the files of a look are committed (Correction 40).** Under `docs/quality/evidence/`, with the result
+line (or the abandon line): the look's output as `mcs_look_<look>_output.json`, the rehearsal's scratch ledger as
+`mcs_look_<look>_rehearsal.jsonl`, the rehearsal's output as `mcs_look_<look>_rehearsal_output.json`, and
+`verify`'s report as `mcs_look_<look>_verify.txt`. No ledger line records a path: `verify` finds each file under
+that directory by its SHA-256, which is what the lines pin, so a file under another name is found too and a
+file with the right name and other bytes is not.
 
 The preregistered look names, read by the tool from this block (no other name can be opened):
 
@@ -797,80 +875,52 @@ M1-L2-R1
 ```
 
 `M1-L1` is the first look and `M1-L2` the second; a name ending in `-R1` is the replication of the look it
-repeats.
+repeats. The tools decide "first" and "second" by the order of the open lines in the ledger, and `seal open`
+makes that order and the names agree (Correction 40): it refuses `M1-L2` unless `M1-L1`'s open line precedes
+it, refuses `M1-L1` when the mechanism already has an open line, and refuses a replication unless the look it
+repeats is in the ledger.
 
-**Built, and not yet built (as of 2026-11-30; Corrections 17, 29 and 37).** Built, with tests: the seal's `open`,
-`complete`, `abandon` and `verify`; the re-drawing of the set inside `verify`; the look tool `final.py` (`look`
-and `rehearse`: the refusals, the draw, the `valid`, `void` and `result` lines); and in `stats.py` the excess
-log loss, the ratio-of-sums cluster bootstrap and the Holm adjustment.
+**What an arm's imports are checked against (Correction 40).** Each arm reports the path and the SHA-256 of
+every `neuroscifi` module its process imported. The look tool requires each path to lie under the frozen
+checkout's `src/neuroscifi`, and compares each reported hash with the hash of that file in the freeze, read
+through git. The tool does not read the file on disk for this: that the tree is the freeze is its own check,
+and the arm's hash is of the bytes the arm loaded.
+
+**Built, and not yet built (as of 2026-11-30, after Correction 40; the paragraph of Corrections 17, 29 and 37).**
+The look-tool lane has implemented the list that stood here until Correction 40; it is on disk and was uncommitted
+when this was written. By the lane's report, which the author of this file checked by reading `thresholds.py`,
+`confirmation.py` and the functions of `stats.py`, `seal.py` and `final.py` they use, and not every line: the
+generator's look sizes, confirmation split and audit sets; the rule's role "ablation" and its unresolved
+conditions; in the statistics the FM bound, the second bound for rates, the no-bound rule and P1's projection; the
+checks of the thresholds file and of the confirmation file; the seal's `open` (thresholds, confirmation, rehearsal
+record and its voids), `complete` (retry, or abandon), `abandon` and `verify`; and in the look tool what
+Corrections 3 to 39 asked. The look tool's list of pinned product files is `mcs/__init__.py`, `mcs/contracts.py`,
+`mcs/registry.py`, `mcs/plasticity.py` and `instance/beliefs.py`: the mechanism's modules that exist.
 
 **Required before the first look, and not built.** This is the one list; the Plan and the Architecture point
-here and keep none of their own. The numbers are the corrections that ask for each item.
+here and keep none of their own.
 
-- **The mechanism** (`mcs/`; its pure arithmetic exists, uncommitted): besides the mechanism itself, the band
-  `registry.BAND` of 1e-9 nats in every gate, inside the pinned digest (35).
-- **The pinned product files** (39). The pinned product files are every module of `src/neuroscifi/mcs/` that the
-  mechanism imports, `mcs/contracts.py` among them, and `instance/beliefs.py`; `final.PRODUCT_FILES` is that
-  list. Today the list in `final.py` lacks `mcs/contracts.py`. A test holds the list equal to what the
-  mechanism's modules import.
+- **The mechanism** (`mcs/`): only its pure core is committed (`09d916b`: the names, the registered surface with
+  the band, the scorer). The lifecycle, the homeostatic limits, the sentinel and the belief hook are not built;
+  each module the mechanism comes to import joins the pinned product files (Correction 39). The mechanism's name
+  in every look file and ledger line, `contracts.PLASTICITY_MECHANISM` = "M1" (Correction 40).
 - **The harness** (none of it exists, and no arm has been run): every arm, the driver, the metrics and the
-  harness's controls. Each arm reports the path and SHA-256 of every `neuroscifi` module it imported (17). The
-  confirmation run writes `mcs_confirmation.json` in the format of Plan 10.2 (32).
-- **The generator** (`acceptance/mcs/worlds/`):
-  - `draws.look_sizes` gives B-correct 120 (2), with its test; the change touches no draw;
-  - the confirmation split's sizes: the nine small families at 10 instances each beside the 20, 20, 10 and 10
-    it has (`draws.PUBLIC_SIZES["confirmation"]`), with its test; the change touches no existing draw (30);
-  - public sets under the fixed labels `audit-00` to `audit-99` and `audit-100` to `audit-199`, at a look's
-    sizes, for the leak audit's count (25, 31);
-  - the leak audit lists its alarms by label and predictor, and takes Z (4, or 5 by the rule of Correction 31)
-    from the thresholds file (31).
-- **The rule** (`rule.py`):
-  - the role "ablation" (3);
-  - a condition with no bound (both bounds infinite) is accepted and judged unresolved (13).
-- **The statistics** (`stats.py`):
-  - the FM bound (1);
-  - the linearised t bound for rates, and for every rate the more conservative of it and the bootstrap bound
-    (12);
-  - counting the resamples drawn again, and the no-bound rule above 5 % or under two instances (13);
-  - the projected admissibility of P1 for the go or no-go: for each of P1's conditions, the bound from the
-    confirmation estimate and standard deviation at the look's number of instances, with tests (30).
-- **The thresholds file's checks** (Plan 10.1): one implementation, used by `seal open` and by the look tool (9,
-  20, 24, 25, 26, 31). A second look's leak-audit entry that reports a generator leak is refused (39).
-- **The confirmation file's checks** (Plan 10.2): one implementation, used by `seal open`; it computes the go or
-  no-go again from the file's figures (30, 32). For a second look and a replication it checks the file against
-  the first look's freeze and thresholds entries and does not take the decision again; a null `sd` counts as
-  met, as a null `estimate` does (39).
-- **The seal** (`seal.py`):
-  - `open`: the thresholds checks and the rehearsal record, with `thresholds_sha256` and `rehearsal` in the
-    open line (21); the check that the confirmation file reads "go", with `confirmation_sha256` in the open line
-    (32); the void rehearsals at F pinned in `rehearsal.voids`, and a refusal when one of them failed for
-    anything but an arm failing twice (33);
-  - `complete`: a refusal that cannot change the seed says that it may be retried until the 7-day limit; only a
-    missing or late push record, or relays that disagree, say that the line is to be abandoned (21);
-  - `abandon`: closing a completed look that has no result line, and recording `output_sha256` when an output
-    exists (14, 28);
-  - `verify`: recomputing the digest of every `valid`, `void` and `result` line; comparing the committed output
-    file's SHA-256 with `output_sha256`; checking the committed rehearsal ledger and output against the open line's
-    `rehearsal` field, and the confirmation file against `confirmation_sha256` (17, 21, 32). Today `verify`
-    re-checks the open and completing lines and re-draws the set, and does not look at the result line.
-- **The look tool** (`final.py`), in `look` and in `rehearse` alike:
-  - no argument for n: n and every threshold are read from the thresholds file; the file is given to the
-    harness; a condition returned with a margin that is not the file's is a fault (9);
-  - for a second look, the comparison of the thresholds file with the first look's (4, 9) and n by Correction
-    20; the output file records the spreads a second look's n is computed from: the standard deviation of the
-    per-instance paired differences on B-mixed against C1, C3, P2, W and P1 (20);
-  - A1 among the comparators with the role "ablation" (3); XG run after the `valid` line, with the candidate
-    (10);
-  - an evidence-digest mismatch before the `valid` line is a void, and nothing is replaced (7); an instance
-    without the prefix property is a void, and the lines have no `replaced` field (27); `reruns` in the `valid`
-    and `void` lines (8);
-  - the word "void" for a void replication (11);
-  - the second check of the 7-day limit, made after the output file is written and before the result line (14,
-    28);
-  - comparing the modules each arm imported with the freeze: a difference before the `valid` line voids the
-    look, and after it is the candidate's fault (17). Today the tool checks that the tree is the freeze and that
-    the measurement package running is the freeze's, and it pins the product files' hashes in the result line;
-    it does not check that the arms loaded those files and not another installed copy.
+  harness's controls; each arm's report of the modules it imported; the confirmation run, which writes
+  `mcs_confirmation.json`; the report "no look: withdrawn after a go"; and the leak audit's count, by
+  `scripts/bench_mcs_streams.py audit` (Correction 40).
+- **What Correction 40 asks of the tools:**
+  - the margin of each control is checked: `fixed.headroom` for `V4-headroom`, 0 for every other control; a
+    control that comes back with another margin voids the look;
+  - P1's projected FAMH with a family that has no bound: Holm stays over the nine families, and that family is
+    never above the threshold; the other families are still judged;
+  - the lines of a rehearsal record `freeze_commit`, and `seal open` requires it to be F as well as the set
+    digest to be F's;
+  - `seal open` refuses a rehearsal that lacks what a rehearsal must contain (section 11);
+  - `seal open` refuses a look name out of order: `M1-L2` before `M1-L1` has been opened, a replication before
+    the look it repeats;
+  - `seal complete` treats a record showing no push as final only when it is read at least 15 minutes after the
+    round's time, and retries it before that; a record showing a late push is final when read;
+  - the thresholds check compares the look's `leak_audit` entry with the audit's evidence file.
 
 No look is opened until all of these are in the freeze, with tests.
 
@@ -1565,3 +1615,67 @@ before signing off; the main session adopted them. The state of the work was as 
       every module of `src/neuroscifi/mcs/` that the mechanism imports, `mcs/contracts.py` among them, and
       `instance/beliefs.py`; `final.PRODUCT_FILES` is that list." Direction: **none on a verdict**; it closes a
       way to change the mechanism after a look.
+
+**Correction 40, dated 2026-11-30.** Made the same day, after Corrections 1 to 39 were committed (`406ccbb`) and
+the mechanism's pure core was committed (`09d916b`), when the look-tool lane had implemented the list of section
+11 and reported where the documents were still silent or inconsistent. Still true: no arm and no driver existed
+and nothing had been scored. No margin, level, meta-range or planning effect is changed. Where the lane had
+already chosen, its reading is confirmed when it is the harder on M1 or the only sensible one, and the entry
+says which.
+
+40. **Sixteen points the tools needed settled (sections 8 and 11; Plan 10, 10.1, 10.2; Architecture 12.4, 16).**
+    1. *Condition names and margins.* Nothing tied a name to its margin, and the controls' margins were in no
+       file. Now: the code is the part of the name before the first "-"; a gain carries δ, a zero-tolerance
+       condition 0, any other `fixed.margins` of its code; a control carries 0, except `V4-headroom`, which
+       carries `fixed.headroom`; another margin is a fault. The lane's naming rule is confirmed (the only
+       sensible one); the check of the controls' margins is new. Direction: **none**; it removes a way to
+       loosen a control.
+    2. *Signs in the confirmation file.* Larger is better for P1 in every entry; FAMH's are losses. The lane's
+       reading, confirmed: the only sensible one, and the format now says it. Direction: **none.**
+    3. *Agreement of a recomputed bound:* within 1e-9 relative or 1e-12 absolute. Confirmed. Direction: **none.**
+    4. *An empty `controls` block passes nothing.* Confirmed: the harder reading (no look). Direction: **against
+       M1** compared with passing.
+    5. *A family with no bound in P1's FAMH.* The lane counted the whole of FAMH as met when one family lacked a
+       spread. Not confirmed. Now: Holm stays over the nine; the family with no bound counts as met; the others
+       are still judged. The lane's reading was the harder on M1 (P1 would count more often), but it ignored
+       evidence that P1 harms the other eight families, and a P1 known to be unsafe should not stop a look.
+       Direction: **towards M1 compared with the lane's reading; against M1 compared with Holm over the
+       families that have a bound** (fewer hypotheses would show P1's harm more easily).
+    6. *Later looks and the confirmation file.* Correction 39 said "steps 3 to 6 are checked ... and the
+       decision is not taken again", and step 5 is the decision. Now exact: the set, the pins, every figure of
+       P1 with `p1_counts` and the evidence are checked again against the first look's freeze and entries; the
+       comparison of the decision and the test for "go" are not. The lane's reading, confirmed. Direction:
+       **none.**
+    7. *Which rehearsal is at F.* The set digest binds it, because the rehearsal seed contains the freeze commit;
+       the lines also record the commit, and `seal open` requires both. The lane used the digest alone, which
+       was sufficient; the recorded commit is added so that a reader can see it. Direction: **none.**
+    8. *Where a look's files are committed:* `docs/quality/evidence/`, under the four names of section 11;
+       `verify` finds them by hash, as the lane built it. Direction: **none.**
+    9. *Who writes the abandon line at the second 7-day check:* the look tool, with a fixed note. Confirmed.
+       Direction: **none.**
+    10. *Which refused completions are retried.* Correction 21 named two final causes and gave examples of the
+        others. Now listed. A malformed or self-inconsistent relay answer is retried and is not a disagreement.
+        The lane's reading, confirmed: no retried cause can choose a seed. Added on the critic's sign-off: "A
+        record showing no push is final only when read at least 15 minutes after the round's time; read earlier,
+        it is retried. A record showing a late push is final when read." The hosting service's activity record
+        can lag a real push, and under Correction 15 a wrongly final "no push" would end M1's testing; nothing
+        about a look depends on when its completion succeeds. Direction: **towards M1 compared with abandoning
+        on a malformed answer**; **none on a verdict**, for the 15 minutes as for the rest.
+    11. *The mechanism's name.* Architecture 16.2 gave the open line's `mechanism` as
+        `mcs.plasticity.reading_error`, while the thresholds and confirmation files require "M1"; an open line
+        with the first value would have been refused. Now "M1" in every look file and ledger line. The product
+        holds the pair (`contracts.PLASTICITY_MECHANISM` = "M1" beside `PLASTICITY_CAPABILITY`), and the
+        promotion check compares the result line's `mechanism` with the first and writes the improvement-ledger
+        row under the second. Direction: **none.**
+    12. *What a rehearsal must contain to count.* The look's own order; the four cheater arms before the `valid`
+        line, each stopped by its guard; XG after the `valid` line with PG at 0; no fault of the candidate. The
+        lane ran the look's order and left the rest to the harness; `seal open` now checks it. Direction:
+        **none on a verdict**; a rehearsal that skips its controls no longer opens a look.
+    13. *First and second look.* Decided by ledger order, as the lane built it; `seal open` now refuses names out
+        of order, so order and names cannot disagree. Direction: **none.**
+    14. *An arm's imports:* paths under the frozen checkout, hashes compared with the freeze through git, the
+        file on disk not read. Confirmed. Direction: **none.**
+    15. *Who computes the leak audit's count:* `scripts/bench_mcs_streams.py audit` at step 7 of Plan 10, into
+        `mcs_leak_audit_<look>.json`, which the thresholds check compares with the entry. Nothing computed it
+        before. Direction: **none.**
+    16. *`verify` does not run the rehearsal again.* Confirmed, and said in section 11. Direction: **none.**
