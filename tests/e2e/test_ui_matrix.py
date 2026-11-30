@@ -69,6 +69,13 @@ def tokens(page):
     return dict(zip(names, values))
 
 
+# The stage and the question in one layout. Two separate reads (bounding_box twice) can straddle a scroll: a paired
+# Pocket is scrolled far down (the pairing card is last), and when a part above the viewport fills in, scroll
+# anchoring moves both boxes up between the reads, so the form can read as above the stage that precedes it.
+STAGE_AND_QUESTION = r"""() => ['[data-presence-dock]', '#researchform'].map(s => {
+  const r = document.querySelector(s).getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; })"""
+
+
 def check(page, where, coarse, staged):
     m = page.evaluate(LAYOUT)
     assert m["scroll"] <= 0 and not m["wide"], (where, m["scroll"], m["wide"])
@@ -131,12 +138,16 @@ def test_pocket_matrix(spark, browser, theme):
     page.goto(spark.url)
     pair(page)
     expect(page.locator("#researchform")).to_be_visible()
+    # the parts a pairing loads after the form, so every width is checked on the whole page: the Voice section,
+    # "What your Spark is doing" (after the question list) and this device's node status
+    expect(page.locator("#voice")).to_be_visible()
+    expect(page.locator("#researchnow")).to_be_visible()
+    expect(page.locator("#nodebody")).not_to_have_text(re.compile("Checking with your Spark"))
     page.locator("#dismiss").click()
     for width, height in WIDTHS.items():
         page.set_viewport_size({"width": width, "height": height})
         check(page, f"pocket {width} {theme}", True, True)
-        stage = page.locator("[data-presence-dock]").bounding_box()
-        form = page.locator("#researchform").bounding_box()
+        stage, form = page.evaluate(STAGE_AND_QUESTION)
         assert stage["y"] + stage["height"] <= form["y"] + 1, (width, stage, form)   # the entity above the question
     assert not problems, problems
     ctx.close()

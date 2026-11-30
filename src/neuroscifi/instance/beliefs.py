@@ -602,6 +602,30 @@ def _infer(factors, segments=1):
             log_w[i] += _LOG_HALF + _lse(ll[0], ll[1])
             given.append(_logistic(ll[1] - ll[0]))
         conditional[key] = (given, sum(n0 + n1 for n0, n1 in counts.values()))
+    return _inference(log_w, segments, assignments, conditional)
+
+
+def _factor_terms(key, counts, assignments, segments):
+    """One factor's part of _infer's loop, the same operations: the term it adds to each assignment's log weight and,
+    for a camera/word factor, (given, n) with given[i] = P(h=1 | assignment i, the factor's readings); None for a
+    reference root. Both depend on the factor's own counts only, which lets information.py rescore one factor at a
+    time. _infer keeps the loop inline (a call per factor made it about 7 % slower); tests/instance/
+    test_information_exact.py checks that the two agree bit for bit."""
+    if key[0] == "reference":
+        if segments == 1:
+            values = _group_values(*counts[0])
+            return [values[assignment[0]] for assignment in assignments], None
+        return [_reference_ll(counts, assignment) for assignment in assignments], None
+    terms, given = [], []
+    for assignment in assignments:
+        ll = [sum(_bernoulli(n0, n1, assignment[m] ^ h) for m, (n0, n1) in counts.items()) for h in (0, 1)]
+        terms.append(_LOG_HALF + _lse(ll[0], ll[1]))
+        given.append(_logistic(ll[1] - ll[0]))
+    return terms, (given, sum(n0 + n1 for n0, n1 in counts.values()))
+
+
+def _inference(log_w, segments, assignments, conditional):
+    """_infer's result from the summed log weights of the assignments."""
     total = log_w[0]
     for value in log_w[1:]:
         total = _lse(total, value)
