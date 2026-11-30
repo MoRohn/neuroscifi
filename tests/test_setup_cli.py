@@ -74,9 +74,9 @@ def test_a_fresh_run_does_every_step_and_names_every_lan_address(capsys, home):
     assert code == 0 and report["ok"]
     assert statuses(report) == {"individual": "done", "web": "done", "model": "skipped", "pocket_tls": "done",
                                 "ca_export": "done", "search": "skipped", "voice": "skipped", "brave": "skipped",
-                                "push": "skipped", "memory": "skipped", "autonomy": "done"}
+                                "push": "skipped", "memory": "skipped", "autonomy": "done", "files": "done"}
     assert [s["step"] for s in report["steps"]] == ["individual", "web", "pocket_tls", "ca_export", "search", "model",
-                                                    "memory", "voice", "brave", "push", "autonomy"]
+                                                    "memory", "voice", "brave", "push", "autonomy", "files"]
     assert report["profile"] == "core" and report["complete"] is True and report["stack"] == []
     db = store.open_existing(home / "ind.sqlite")
     try:

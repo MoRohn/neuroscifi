@@ -222,7 +222,7 @@ Open decisions (`docs/qa/PRODUCTION_READINESS.md` §3; defects OPEN-01 to OPEN-0
 - **R-1** Honest User-Agent: key-free search engines return nothing (ADR-032).
 - **R-2** Undated sources: true claims are often not confirmed (ADR-026).
 - **R-3** Lexical evidence reasoning with no model (ADR-022).
-- **R-4** Pocket research and autonomous research enlarge the attack surface; both are off by default.
+- **R-4** Pocket research and autonomous research enlarge the attack surface; both are off in an individual made without setup and, since ADR-082, on after `nsf setup` (off again with `nsf web config --no-pocket-research` and `nsf web autonomy disable`).
 - **R-5** Accepted advisory in the loopback search daemon (zod, GHSA-mrhx-c7xc-m3w5).
 - **R-6** A package registry record alone can settle a release statement (ADR-033).
 

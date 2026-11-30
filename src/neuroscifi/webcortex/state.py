@@ -289,12 +289,17 @@ def get_default(name):
 SETTING_KIND = "web_setting"   # deletion_log.target_kind of a changed web setting (target_id: the setting's name)
 
 
-def set_config(db, changes: dict, now, *, by="owner") -> wconfig.WebConfig:
+def set_config(db, changes: dict, now, *, by="owner", stated=()) -> wconfig.WebConfig:
     """Validate and apply `changes` (field -> value). Unknown keys -> ValidationError. One state_version bump.
 
     Each setting whose value changed leaves one deletion_log row in the same transaction, as an instance setting
     does (store.set_config): target_kind SETTING_KIND, target_id its name, requested_at `now`, effects {"by": who
-    changed it (`by`, at most 64 characters), "state_version"}. Never the value: some are private (private_terms)."""
+    changed it (`by`, at most 64 characters), "state_version"}. Never the value: some are private (private_terms).
+
+    stated: names in `changes` the owner stated explicitly. One that already has the value stated leaves a row
+    {"by", "stated": true, "state_version"} recording the choice (`nsf web config --disable` while web access is off:
+    `nsf setup` then keeps it off), unless the last row of that name is already by the same `by` (every change leaves
+    a row, so that row is what set the value it has)."""
     if not isinstance(changes, dict) or not changes:
         raise ValidationError("configuration changes must be a non-empty object")
     known = {f.name for f in fields(wconfig.WebConfig)}
@@ -319,6 +324,12 @@ def set_config(db, changes: dict, now, *, by="owner") -> wconfig.WebConfig:
         db.executemany("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
                        [(SETTING_KIND, name, now, json.dumps({"by": str(by)[:64], "state_version": version},
                                                              sort_keys=True)) for name in changed])
+        said = [name for name in sorted(set(stated) & set(validated) - set(changed))
+                if (store.last_setting_change(db, name, SETTING_KIND) or {}).get("by") != str(by)[:64]]
+        db.executemany("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
+                       [(SETTING_KIND, name, now, json.dumps({"by": str(by)[:64], "stated": True,
+                                                             "state_version": version}, sort_keys=True))
+                        for name in said])
     return get_config(db)
 
 

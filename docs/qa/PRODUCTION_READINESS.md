@@ -48,7 +48,7 @@ explicit owner decision (§3) or blocked by hardware and infrastructure that thi
 | R-1 | Honest User-Agent: key-free search engines return nothing | General web discovery relies on structured APIs, Wikipedia and feeds; broad "news this week" questions are thin | ADR-032; decisions-pending item 4 (recommended: add a keyed, terms-compliant search API) |
 | R-2 | Undated sources: two independent agreeing sources with one undated stay "insufficient" | True claims are often not confirmed (benchmark supported recall 0.4); false claims are reliably disputed | ADR-026; decisions-pending item 5 |
 | R-3 | Lexical evidence reasoning (no model) | Contradictions beyond numbers, versions, dates, places and polarity are missed; contested clusters can lead with a minority value (benchmark A02); ranking can still surface weaker sentences | ADR-022; decisions-pending item 1 |
-| R-4 | Pocket research and autonomous research enlarge the attack surface | Both are off by default; when enabled: family-scoped, rate-limited, budget-capped | ADR-027, ADR-028 |
+| R-4 | Pocket research and autonomous research enlarge the attack surface | Both are off in an individual made without setup and on after `nsf setup` (ADR-082; off again with `nsf web config --no-pocket-research` and `nsf web autonomy disable`); when on: family-scoped, rate-limited, budget-capped | ADR-027, ADR-028, ADR-082 |
 | R-5 | Accepted dependency advisory | zod < 4.6.6 (GHSA-mrhx-c7xc-m3w5) inside the loopback search daemon | DEPENDENCY_REVIEW §3 |
 | R-6 | A registry record alone settles release statements | A wrong registry entry would be believed | ADR-033 |
 

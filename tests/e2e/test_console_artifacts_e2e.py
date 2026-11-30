@@ -20,6 +20,7 @@ from playwright.sync_api import expect
 
 from conftest import AXE, SHOTS
 from neuroscifi.artifacts import produce, store as astore
+from neuroscifi.console import artifacts as view
 from neuroscifi.console.server import ConsoleServer
 from neuroscifi.instance import store
 
@@ -279,6 +280,8 @@ def test_upload_is_off_by_default_and_works_when_turned_on(console, new_page, tm
     console.set(console_artifact_upload=True)
     page.locator("#refreshArtifacts").click()
     expect(page.locator("#uploadBox")).to_be_visible()
+    expect(page.locator("#uploadTrust")).to_be_visible()
+    expect(page.locator("#uploadTrust")).to_have_text(TRUST)
     shot(page, "upload-on", page.locator("#makeForm").locator(".."))
     sample = tmp_path / "rain.csv"
     sample.write_bytes(b"month,rain\njan,80\nfeb,60\nmar,55\n")
@@ -298,7 +301,98 @@ def test_upload_is_off_by_default_and_works_when_turned_on(console, new_page, tm
     console.set(console_artifact_upload=False)
     page.locator("#refreshArtifacts").click()
     expect(page.locator("#uploadBox")).to_be_hidden()
+    expect(page.locator("#uploadTrust")).to_be_hidden()
     assert page.problems == []
+
+
+TRUST = "Hand over only files you trust: a file made to attack the reader is not always refused."
+
+
+def held_uploads(console, seconds=10):
+    """The uploads the console holds in memory, once they are let go (or after `seconds`)."""
+    deadline = time.monotonic() + seconds
+    while view.shared(console.server).uploads and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return dict(view.shared(console.server).uploads)
+
+
+def test_a_busy_chunk_is_sent_again_and_a_failed_or_abandoned_upload_is_cancelled(console, new_page, tmp_path):
+    """Security review of the default-on upload (L2): two failed uploads no longer lock upload for ten minutes."""
+    console.set(console_artifact_upload=True)
+    page = new_page(1280, 900)
+    go(page, console)
+    cancels = []
+    page.context.on("request", lambda r: cancels.append(r.url) if r.url.endswith("/cancel") else None)
+    sample = tmp_path / "rain.csv"
+    sample.write_bytes(b"month,rain\njan,80\nfeb,60\nmar,55\n")
+    # "instance busy" once: the chunk is sent again after Retry-After and the file is kept
+    busy = []
+
+    def once_busy(route):
+        if busy:
+            return route.continue_()
+        busy.append(time.monotonic())
+        route.fulfill(status=503, headers={"Retry-After": "1"}, content_type="application/json",
+                      body=json.dumps({"error": "instance busy; retry"}))
+
+    page.route("**/api/artifacts/uploads/*/chunk?offset=0", once_busy)
+    page.locator("#uploadFile").set_input_files(str(sample))
+    expect(page.locator("#uploadStatus")).to_contain_text("Kept rain.csv", timeout=15_000)
+    assert len(busy) == 1 and cancels == []
+    page.unroute("**/api/artifacts/uploads/*/chunk?offset=0")
+    # two uploads that fail: each is cancelled at once, and a third still starts (before: 409 for ten minutes)
+    page.route("**/api/artifacts/uploads/*/chunk?offset=0", lambda route: route.fulfill(
+        status=500, content_type="application/json", body=json.dumps({"error": "the chunk was lost"})))
+    for n in (1, 2):
+        page.locator("#uploadFile").set_input_files(str(sample))
+        expect(page.locator("#uploadStatus.error")).to_contain_text("the chunk was lost (HTTP 500)")
+        expect(page.locator("#uploadPick")).to_be_enabled()
+        assert held_uploads(console) == {} and len(cancels) == n
+    page.unroute("**/api/artifacts/uploads/*/chunk?offset=0")
+    other = tmp_path / "snow.csv"
+    other.write_bytes(b"month,snow\njan,30\nfeb,20\n")
+    page.locator("#uploadFile").set_input_files(str(other))
+    expect(page.locator("#uploadStatus")).to_contain_text("Kept snow.csv")
+    assert "two files are being sent" not in page.locator("#uploadStatus").inner_text()
+    # the page is left mid-upload: the cancel still goes out and the console lets the upload go
+    sending = []
+    page.route("**/api/artifacts/uploads/*/chunk?offset=0", lambda route: sending.append(route))  # never arrives
+    page.locator("#uploadFile").set_input_files(str(sample))
+    expect(page.locator("#uploadStatus")).to_have_text("Working…")
+    deadline = time.monotonic() + 10       # the page sends its chunk once it has noted the upload (to cancel it)
+    while not (sending and view.shared(console.server).uploads) and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert len(view.shared(console.server).uploads) == 1
+    page.goto("about:blank")       # (a request sent while the page unloads is not reported to Playwright)
+    assert held_uploads(console) == {}
+    assert [p for p in page.problems if "Failed to load resource" not in p] == []
+
+
+def test_a_finish_answered_busy_is_sent_again_without_sending_the_file_again(console, new_page, tmp_path):
+    """Review 2, finding 4: "another file is being kept" (409; the console keeps the upload) and "instance busy" (503)
+    on the finish are sent again a moment later; the chunks are not sent again and nothing is cancelled."""
+    console.set(console_artifact_upload=True)
+    page = new_page(1280, 900)
+    go(page, console)
+    seen = []
+    page.context.on("request", lambda r: seen.append(r.url.rsplit("/", 1)[1]) if "/api/artifacts/uploads/" in r.url
+                    else None)
+    sample = tmp_path / "rain.csv"
+    sample.write_bytes(b"month,rain\njan,80\nfeb,60\nmar,55\n")
+    answers = [(409, "another file is being kept; try again in a moment"), (503, "instance busy; retry")]
+
+    def busy_twice(route):
+        if not answers:
+            return route.continue_()
+        status, error = answers.pop(0)
+        route.fulfill(status=status, content_type="application/json", body=json.dumps({"error": error}))
+
+    page.route("**/api/artifacts/uploads/*/finish", busy_twice)
+    page.locator("#uploadFile").set_input_files(str(sample))
+    expect(page.locator("#uploadStatus")).to_contain_text("Kept rain.csv", timeout=20_000)
+    assert answers == [] and seen.count("finish") == 3 and seen.count("chunk?offset=0") == 1
+    assert "cancel" not in seen and held_uploads(console) == {}
+    assert [p for p in page.problems if "Failed to load resource" not in p] == []
 
 
 def workbook(rows, sheet="Budget"):

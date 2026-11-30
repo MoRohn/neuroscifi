@@ -36,7 +36,7 @@ Package `src/neuroscifi/artifacts/` (91 modules; the default import path needs o
 | planner | `forms.py`, `forms_cli.py` | `forms.plan`, `forms.alternatives`, `forms.foresee`; frozen at `4388f4d` |
 | pipeline | `produce.py`, `produce_builders.py` | from files and a request to a made, checked, stored result with its "why" |
 | relating | `relate.py`, `relate_read.py`, `relate_cli.py` | what one artifact measures against what another states or shows; units from a document to a table; since Wave O-3 its verdicts are shown only, never stored, and three comparisons added in that wave are withdrawn (ADR-081) |
-| learning | `learn.py` | the per-key majority of outcomes (off by default) |
+| learning | `learn.py` | the per-key majority of outcomes (off in a bare individual; "record" after `nsf setup`, ADR-083) |
 | commands | `inspect_cli.py`, `cli.py`, `forms_cli.py` | `nsf inspect`, `nsf artifact ...`, `nsf form ...` |
 | page runtime | `web/explorable.mjs`, `web/explorable.css` | mounts an explorable model's spec in a page (a bounded expression language; no code) |
 
@@ -169,7 +169,7 @@ only when `imagine_scenarios` is on (off by default).
 
 ## The console view
 
-"Made and kept" (lane U, ADR-079; `console_artifacts`, **on** by default; upload `console_artifact_upload`, off): a
+"Made and kept" (lane U, ADR-079; `console_artifacts`, **on** by default; upload `console_artifact_upload`, off in a bare individual and on after `nsf setup`, ADR-083): a
 list (20 a page), a detail with the made thing shown, its "why", its relations and the check, feedback buttons
 (recorded only when `form_learning` is on), forget with a confirmation, and Make as a single owner job polled by the
 page. The console's content security policy and every security header are unchanged to the character; made SVG is
@@ -178,6 +178,20 @@ rebuilt through an 18-element allow-list importer, explorable models through the
 `09bfff6` every detail view ran a guarded decode with no cache or bound (security L-new-1); since fix lane F4 the
 guard's success verdict is reused per content hash, one detail decode runs at a time (a second waits up to 60 s, then
 gets a plain "busy" answer), and a held artifact is shown without any decode.
+
+Upload, on in every standard install since ADR-083, is held in memory and bounded: at most two unfinished uploads,
+counting one being finished until `store.add` has kept or refused it; one finish decodes at a time in a console server
+(another waits up to 60 s, then gets a plain "busy" answer and keeps its upload; a finish that meets the instance busy
+(503) keeps its upload too); an upload expires 600 s after its start or last chunk, every route of the view lets
+expired uploads go and a finish past its time is refused; an empty chunk is refused. The page sends a chunk answered
+"instance busy" once more after the server's `Retry-After` (at most 10 s), and a finish answered "another file is
+being kept" or "instance busy" again, 2 s apart, up to 4 times in all, without sending the file again. It cancels an
+upload that fails (a finish still busy after its last try included), and every upload under way when the page is
+left (`POST /api/artifacts/uploads/<id>/cancel`). Under the drop
+zone it says: "Hand over only files you trust: a file made to attack the reader is not always refused." (the hostile
+look stands at not supported). A label keeps no control character: C0, DEL, C1 and the bidi marks (U+061C included) become spaces, for
+`nsf artifact add` as for an upload; the same bytes under the same name are still recognised as the artifact already
+held when its label was kept before a character became a space.
 
 ## Deliberately not connected
 

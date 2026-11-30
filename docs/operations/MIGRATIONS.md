@@ -85,8 +85,8 @@ version-20 file; rollback is the owner's own copy taken before the upgrade (sect
 **Version 21 (the outcomes of made forms, OMNIMIND lane L, ADR-078).** One table, `form_outcomes`, with two indexes and
 three triggers (a row names a made artifact the file holds; a row is never rewritten; a row goes when its artifact's
 row is deleted), IF NOT EXISTS throughout. It reads and writes no existing row; it takes milliseconds. Nothing writes
-to it unless the owner sets `nsf config --form-learning record` (or `apply`) and gives a reaction, or a production
-records a check verdict. Software of an earlier schema refuses a version-21 file; rollback is the owner's own copy taken before
+to it unless the owner sets `nsf config --form-learning record` (or `apply`; `nsf setup` sets `record`, ADR-083) and
+gives a reaction, or a production records a check verdict. Software of an earlier schema refuses a version-21 file; rollback is the owner's own copy taken before
 the upgrade (section 2, \"Rollback\").
 
 ## 2. Upgrade procedure

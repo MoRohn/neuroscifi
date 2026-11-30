@@ -19,7 +19,12 @@ when nothing names it), whether to go ahead once it has shown what it will do, a
 10 push        create the Pocket push (VAPID) key, only with --push
 11 autonomy    turn on research on its own (nsf web autonomy), unless --no-autonomy. Kept off when you turned it off,
                and while web access is off
-12 idle        only with --idle: unload the model servers when they are not used (the suggested timeouts of
+12 files       let you hand files to NeuroSciFi from the console, and record which results you keep (nsf config
+               --console-artifact-upload on, --form-learning record; never "apply"), unless --without files. A
+               setting you changed by hand is kept as you set it; with the "Made and kept" view off, upload stays off.
+               --without files is remembered in the individual too, so it holds without the setup record. Hand over
+               only files you trust
+13 idle        only with --idle: unload the model servers when they are not used (the suggested timeouts of
                nsf resources idle)
 
 Starting a service never restarts one that runs and answers. What comes from the internet (model weights from
@@ -30,7 +35,7 @@ model and memory are configured when they already answer, nothing is started. Fi
 download itself are checked against their pinned sha256 once (remembered under ~/.local/state/neuroscifi).
 
 What you leave out is remembered: a later `nsf setup` keeps the core install, and every part left out with --without
-or --no-autonomy, until --with NAME brings one back or --full brings back everything.
+(search, model, memory, voice, autonomy, files) or --no-autonomy, until --with NAME brings one back or --full brings back everything.
 
 Each step reports "done", "already done", "skipped" or "needs attention" (with --dry-run: "would do"). Exit code 0:
 everything included is done; 3: NeuroSciFi is set up and can be started, but a part needs attention; 2: an error.
@@ -61,7 +66,7 @@ MEMORY_PROBE_SECONDS = 5.0     # one real request per memory model (its first on
 MEMORY_SETUP_KEY = "semantic_setup"     # meta: what this command wrote, so a later run can tell the owner's edits
 MEMORY_START = "bash deploy/memory/run.sh start"
 RENEW_DAYS = 30
-WITHOUT = ("search", "model", "memory", "voice", "autonomy")
+WITHOUT = ("search", "model", "memory", "voice", "autonomy", "files")
 DOWNLOAD_RATE = 25e6           # bytes per second the plan screen's time assumes (about 200 Mbit/s)
 
 
@@ -107,7 +112,8 @@ def _cap(text):
 
 def register(sub):
     p = sub.add_parser("setup", help="guided one-time setup: the individual, web, Pocket HTTPS, the search engine, "
-                                     "the local model, memory by meaning, voice and research on its own",
+                                     "the local model, memory by meaning, voice, research on its own and files in "
+                                     "the console",
                        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--db", type=Path, help="the individual's database (default: the setup record's, else $NSF_DB, "
                                            "else ~/.local/share/neuroscifi/individual.sqlite); for real use, a path "
@@ -120,10 +126,11 @@ def register(sub):
     profile.add_argument("--full", action="store_true", help="set up everything, bringing back every part left out "
                                                              "before (what a first setup does)")
     p.add_argument("--without", action="append", choices=WITHOUT, metavar="NAME", default=[],
-                   help="leave one part out: search, model, memory, voice or autonomy (repeatable; later runs keep it "
-                        "out until --with NAME or --full)")
+                   help="leave one part out: search, model, memory, voice, autonomy or files (repeatable; later runs "
+                        "keep it out until --with NAME or --full)")
     p.add_argument("--with", dest="with_", action="append", choices=WITHOUT, metavar="NAME", default=[],
-                   help="bring back one part left out before: search, model, memory, voice or autonomy (repeatable)")
+                   help="bring back one part left out before: search, model, memory, voice, autonomy or files "
+                        "(repeatable)")
     p.add_argument("--no-autonomy", action="store_true", help="do not turn on research on its own (= --without "
                                                               "autonomy)")
     p.add_argument("--idle", action="store_true", help="also unload the model servers when they are not used, with "
@@ -211,12 +218,16 @@ def _disk_note(path) -> str | None:
     return None
 
 
-def _changed_by(db, name) -> str | None:
+def _changed_by(db, name, kind=None) -> str | None:
     """Who changed a web setting last (the deletion log holds each change with who made it: webcortex.state.set_config,
-    `by`); None when it was never changed, "unknown" when the entry cannot be read."""
-    from .webcortex import state
+    `by`), or with `kind` store.SETTING_KIND an instance setting (store.set_config; its own kind, so the two kinds'
+    names are never mixed up); None when it was never changed, "unknown" when the entry names no one (an instance
+    setting changed with nsf config) or cannot be read."""
+    if kind is None:
+        from .webcortex import state
+        kind = state.SETTING_KIND
     row = db.execute("SELECT effects FROM deletion_log WHERE target_kind=? AND target_id=? ORDER BY id DESC LIMIT 1",
-                     (state.SETTING_KIND, name)).fetchone()
+                     (kind, name)).fetchone()
     if row is None:
         return None
     try:
@@ -881,6 +892,172 @@ def _autonomy(report, a, db, ctx):
         _step(report, "autonomy", "done", f"research on its own is on: {_autonomy_what(db)}. {off}", enabled=True)
 
 
+# ---- files in, results out (OMNIMIND: console/artifacts.py, artifacts/learn.py) -------------------------------------
+
+UPLOAD, LEARNING, VIEW = "console_artifact_upload", "form_learning", "console_artifacts"
+FILES_TARGET = {UPLOAD: True, LEARNING: "record"}
+FILES_UPLOAD = "you can hand files to NeuroSciFi from the console"
+FILES_LEARNING = "it remembers which results you keep"
+FILES_TRUST = "Hand over only files you trust."
+FILES_UPLOAD_ON = f"{FILES_UPLOAD}. {FILES_TRUST} Turn it off: nsf config --console-artifact-upload off"
+FILES_LEARNING_ON = "NeuroSciFi remembers which results you keep (turn it off: nsf config --form-learning off)"
+SETUP_BY = "owner:setup"
+DECLINED_BY = "owner:setup:declined"     # the owner left the step out (--without files), recorded in the individual
+REPAIR_BY = "owner:setup:repair"         # setup put the owner's own value back over a damaged one: still the owner's
+# The individual's settings row cannot be read at all (not JSON): every nsf command on it stops, so none repairs it
+FILES_UNREADABLE = ("your individual's saved settings cannot be read (they are damaged), so setup leaves files in the "
+                    "console as they are. No nsf command repairs settings that cannot be read; a checkpoint archive "
+                    "taken before the damage holds the settings then in force")
+
+
+def _files_look(db, back=False) -> dict:
+    """What the files step finds, read only: {"todo": {setting: the value setup writes}, "by": {setting: who it is
+    written as}, "free": [settings setup would turn on, the view aside], "now": {setting: value}, "kept": [settings
+    kept as the owner set them], "declined": [those of them kept off because the owner left the step out],
+    "put_back": [settings whose damaged value gets the owner's back], "upload"/"learning": the plain words for one
+    that is not simply on, else None}.
+
+    Each is decided on its own. One the owner set (the deletion log's last row of it is not setup's, and its "to" is
+    the saved value) is left as it is, whatever its value; one the owner left out (DECLINED_BY) stays off unless
+    `back` (--with files or --full: the owner bringing it back; never over a change made by hand). With the "Made
+    and kept" view off, upload is not turned on. Form learning is never set to "apply" (the learner's examination is
+    void: using what was learned stays the owner's choice). A damaged saved value whose last row is the owner's gets
+    that row's value back; one with no row or setup's row gets setup's.
+
+    "unreadable" is True when the settings row as a whole cannot be read (not JSON, or not a JSON object): nothing
+    is decided then (every list and map empty), and the step needs attention (FILES_UNREADABLE)."""
+    from .instance import store
+    try:
+        cfg = store.config(db) if db is not None else store.InstanceConfig()
+        raw = json.loads(store._meta(db, "config")) if db is not None else {}
+    except ValueError:
+        return {"todo": {}, "by": {}, "free": [], "kept": [], "declined": [], "put_back": [], "upload": None,
+                "learning": None, "now": {}, "unreadable": True}
+    todo, by, free, kept, declined, put_back, state, now = {}, {}, [], [], [], [], {}, {}
+    for name, target in FILES_TARGET.items():
+        value = now[name] = getattr(cfg, name)
+        bad = name in raw and not store.valid_setting(name, raw[name])
+        last = store.last_setting_change(db, name) if db is not None else None
+        who = None
+        if last and "to" in last and last.get("by") != SETUP_BY:
+            who = "declined" if last.get("by") == DECLINED_BY else "hand"
+            if bad and store.valid_setting(name, last["to"]):
+                value, todo[name], by[name] = last["to"], last["to"], DECLINED_BY if who == "declined" else REPAIR_BY
+                put_back.append(name)
+            elif bad or not store.same_setting(last["to"], value):
+                who = None                   # a row that is not what is saved is no one's choice of it
+        if who == "declined" and back:
+            who = None
+            todo.pop(name, None)
+            by.pop(name, None)
+            put_back = [n for n in put_back if n != name]
+        if who is None and name == LEARNING and value == "apply":
+            who = "hand"                     # never set by setup, so the owner chose it
+        if who is not None and value != target:
+            kept.append(name)
+            if who == "declined":
+                declined.append(name)
+            state[name] = who
+        elif value != target:
+            free.append(name)
+            todo[name], by[name] = target, SETUP_BY
+    upload = learning = None
+    if not cfg.console_artifacts:
+        kept.insert(0, VIEW)
+        if by.get(UPLOAD) == SETUP_BY:
+            del todo[UPLOAD], by[UPLOAD]
+        upload = ("the \"Made and kept\" view of the console is kept off as you set it, so files cannot be handed in "
+                  "there (turn it on: nsf config --console-artifacts on, then nsf setup)")
+    elif state.get(UPLOAD) == "hand":
+        upload = ("handing files to NeuroSciFi from the console is kept off as you set it (turn it on: nsf config "
+                  "--console-artifact-upload on)")
+    elif state.get(UPLOAD) == "declined":
+        upload = ("handing files to NeuroSciFi from the console is kept off: you left it out (bring it back: nsf setup "
+                  "--with files)")
+    if state.get(LEARNING) == "hand" and (todo.get(LEARNING, now[LEARNING]) == "apply"):
+        learning = ("NeuroSciFi remembers which results you keep and uses what it learned when it makes one, as you "
+                    "set it (only remember them: nsf config --form-learning record)")
+    elif state.get(LEARNING) == "hand":
+        learning = ("NeuroSciFi does not remember which results you keep, as you set it (turn it on: nsf config "
+                    "--form-learning record)")
+    elif state.get(LEARNING) == "declined":
+        learning = ("remembering which results you keep is kept off: you left it out (bring it back: nsf setup --with "
+                    "files)")
+    for name in put_back:
+        said = (f"the saved {name} ({raw[name]!r}) is damaged, so setup puts back the value you set: "
+                + ((upload or FILES_UPLOAD_ON) if name == UPLOAD else (learning or FILES_LEARNING_ON)))
+        upload, learning = (said, learning) if name == UPLOAD else (upload, said)
+    return {"todo": todo, "by": by, "free": free, "kept": kept, "declined": declined, "put_back": put_back,
+            "upload": upload, "learning": learning, "now": now, "unreadable": False}
+
+
+def _files_said(look) -> str:
+    """The step's words once it is done (or found done)."""
+    if look["upload"] is None and look["learning"] is None:
+        return f"{FILES_UPLOAD}, and {FILES_LEARNING}. {FILES_TRUST} Turn it off: nsf config --console-artifact-upload off"
+    return "; ".join([look["upload"] or FILES_UPLOAD_ON, look["learning"] or FILES_LEARNING_ON])
+
+
+def _files_left(cfg) -> tuple[str, bool, bool]:
+    """(the words, upload usable, form learning on) for a step that changes nothing because the owner left it out."""
+    up, learn = cfg.console_artifacts and cfg.console_artifact_upload, cfg.form_learning != "off"
+    return (f"handing files to NeuroSciFi from the console is left {'on' if up else 'off'}, and remembering which "
+            f"results you keep is left {'on' if learn else 'off'}"), up, learn
+
+
+def _files(report, a, db, ctx):
+    """files: upload from the console on, and the console's kept / dismissed / replaced buttons recorded (form
+    learning "record"), as `nsf config` sets them, recorded as setup's (by "owner:setup"). The built-in default of an
+    individual stays off; this step is the owner turning it on. Left out (--without files, or the record's), the
+    decline is recorded in the individual too (DECLINED_BY, once, a stated row per setting setup would have turned
+    on), so a later run that finds no usable record keeps both off; --with files and --full bring it back."""
+    from .instance import store
+    trust = f". {FILES_TRUST}"
+    look = _files_look(db, back=bool(a.full or "files" in a.with_))
+    if look["unreadable"]:              # left out or not: nothing can be read, decided or recorded
+        _step(report, "files", "needs attention", FILES_UNREADABLE)
+        return
+    if "files" not in ctx["wanted"]:
+        cfg = store.config(db) if db is not None else store.InstanceConfig()
+        left, up, learn = _files_left(cfg)
+        why = ctx["why"]["files"]
+        if db is not None and not a.dry_run:
+            free = _files_look(db)["free"]
+            if free:
+                store.set_config(db, {name: getattr(cfg, name) for name in free}, time.time(), by=DECLINED_BY,
+                                 stated=free)
+        _step(report, "files", "skipped", f"{why}: {left}"
+              + ("" if (up and learn) or "nsf setup --with" in why else " (turn them on: nsf setup --with files)")
+              + (trust if up else ""), upload=cfg.console_artifact_upload, form_learning=cfg.form_learning)
+        return
+    after = {**look["now"], **look["todo"]}
+    extra = {"kept": look["kept"]}
+    if not look["todo"] and look["declined"]:
+        cfg = store.config(db)
+        left, up, _ = _files_left(cfg)
+        _step(report, "files", "skipped", f"left out as you chose (nsf setup --with files brings it back): {left}"
+              + (trust if up else ""), upload=cfg.console_artifact_upload, form_learning=cfg.form_learning, **extra)
+    elif not look["todo"]:
+        _step(report, "files", "already done", _files_said(look), upload=after[UPLOAD],
+              form_learning=after[LEARNING], **extra)
+    elif a.dry_run:                       # nothing is written: the values as they are
+        would = " and ".join(([] if look["by"].get(UPLOAD) != SETUP_BY else ["let you hand files to NeuroSciFi from "
+                                                                              "the console"])
+                             + ([] if look["by"].get(LEARNING) != SETUP_BY else ["remember which results you keep"]))
+        # upload already on (and not setup's to write): said as on, so the line says to hand over only trusted files
+        upload = look["upload"] or (FILES_UPLOAD_ON if look["now"][UPLOAD] is True and UPLOAD not in look["by"]
+                                    else None)
+        _step(report, "files", "would do", "; ".join(w for w in (would, upload, look["learning"]) if w)
+              + (trust if look["by"].get(UPLOAD) == SETUP_BY else ""), upload=look["now"][UPLOAD],
+              form_learning=look["now"][LEARNING], **extra)
+    else:
+        for who in sorted(set(look["by"].values())):
+            names = [name for name, writer in look["by"].items() if writer == who]
+            store.set_config(db, {name: look["todo"][name] for name in names}, time.time(), by=who)
+        _step(report, "files", "done", _files_said(look), upload=after[UPLOAD], form_learning=after[LEARNING],
+              **extra)
+
+
 def _idle(report, a, db_path, ctx):
     """--idle: the suggested idle timeouts (resources.idle) for the parts of the included services that have one,
     set as `nsf resources idle --set` sets them; a timeout already set (by the owner or a run before) is kept."""
@@ -1008,6 +1185,21 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
         lines.append("      Setup: " + ("keeps it off, as you set it." if kept_off else "nothing to do, it is on."
                                        if on else "keeps it off: web access is off, as you set it." if web_off
                                        else "will turn it on (you can turn it off at any time)."))
+    if "files" in ctx["wanted"]:
+        back = bool(a.full or "files" in a.with_)
+        look = _read_only(ctx["db_path"], lambda conn: _files_look(conn, back), None) or _files_look(None)
+        rest = [name for name, who in look["by"].items() if who == SETUP_BY]
+        # the trust sentence where upload is on, or this run turns it on (ADR-083)
+        up = look["todo"].get(UPLOAD) is True or (look["now"].get(UPLOAD) is True and VIEW not in look["kept"])
+        lines.append(f"  Files in, results out: {FILES_UPLOAD}, and {FILES_LEARNING}." + (f" {FILES_TRUST}" if up
+                                                                                           else ""))
+        lines.append("      Setup: " + (
+            "cannot read your individual's saved settings (they are damaged), so it leaves this part as it is; it "
+            "will need attention." if look["unreadable"] else
+            "keeps it off: you left it out (nsf setup --with files brings it back)." if look["declined"] and not rest
+            and look["kept"] == look["declined"] else
+            ("keeps what you set" + ("; it turns on the rest." if rest else ".")) if look["kept"] or look["put_back"] else
+            "will turn it on (you can turn it off at any time)." if rest else "nothing to do, it is on."))
     images = {}
     for look in looks:
         images.update(look["images"])
@@ -1229,7 +1421,7 @@ def _context(a) -> dict:
     host = stack_host() if included else None
     if host is not None:
         host.has_record = True     # this run writes the record: a missing download's fix is `nsf setup --yes`
-    return {"included": included, "wanted": [] if "autonomy" in why else ["autonomy"], "why": why,
+    return {"included": included, "wanted": [name for name in ("autonomy", "files") if name not in why], "why": why,
             "without": without, "left_out": [] if core else left_out, "consent": bool(a.yes),
             "host": host, "brave": None, "record_problem": found.get("problem")}
 
@@ -1274,6 +1466,8 @@ def _run(a, report, ctx):
             _push(report, a, paths["push_key"])
             current = "autonomy"
             _autonomy(report, a, db, ctx)
+            current = "files"
+            _files(report, a, db, ctx)
             if a.idle:
                 current = "idle"
                 _idle(report, a, db_path, ctx)

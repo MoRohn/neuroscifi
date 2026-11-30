@@ -279,7 +279,9 @@ def _config(db, a, now):
         if not sep or not key.strip():
             raise ValidationError(f"--set expects KEY=JSON, got {item!r}")
         changes[key.strip()] = _json_arg(raw, f"--set {key.strip()}")
-    cfg = state.set_config(db, changes, now, by="owner:cli") if changes else state.get_config(db)
+    # a web switch stated with the value it already has is recorded as the owner's choice: `nsf setup` keeps it
+    cfg = state.set_config(db, changes, now, by="owner:cli", stated=[
+        name for name in ("enabled", "pocket_research") if name in changes]) if changes else state.get_config(db)
     if "autonomous" in changes:     # the owner's switch is recorded (D4), an off too when it was off already: setup
         # then keeps it off
         from . import autonomy

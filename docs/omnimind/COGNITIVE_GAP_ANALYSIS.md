@@ -34,7 +34,7 @@ directive's ambition for that phase is met. Fix lane F5 (`bf3dac6`) is merged to
 
 | gap (first version) | after | what did it, or why it is open | evidence |
 |---|---|---|---|
-| II.1 No way in for a file | **closed** for the owner | `nsf inspect`, `nsf artifact add`, `nsf artifact make`; the console upload (off by default) | `tests/artifacts/`, `tests/console/test_console_artifacts.py` |
+| II.1 No way in for a file | **closed** for the owner | `nsf inspect`, `nsf artifact add`, `nsf artifact make`; the console upload (off in a bare individual, on after `nsf setup`: ADR-083) | `tests/artifacts/`, `tests/console/test_console_artifacts.py` |
 | II.2 No format detection, no unknown-format answer | **closed** | `artifacts/detect.py` (signatures first) and the capability-discovery answer | unknown family 51 of 51 development, 49 of 49 held-out |
 | II.3 Formats decodable with what exists | **closed** for the formats listed | 66 readers within `Limits` and the guard | intake 330 of 337 development, 328 of 339 held-out |
 | II.4 Formats that cannot be decoded on this host | **open** | compressed images, compressed audio, video frames, Parquet, HDF5, `.doc`, `.xls`, 7z, RAR: header, structure or identification only; each needs a package or an external decoder (owner decisions) | honest family 52 of 55 (the 3 "cannot" are content questions) |
@@ -76,7 +76,7 @@ store as a SIMULATION record only when `imagine_scenarios` is on.
 
 | gap | after | what did it, or why it is open | evidence |
 |---|---|---|---|
-| VII.1 Learning from artifacts and outcomes | **narrowed** | the per-key majority of the owner's reactions and check verdicts (`form_learning`, off by default); held-out +0.260 / +0.203 over the planner alone, SIMULATED people, 0.092 below the reference majority rule; no knowledge learned from artifacts; a failed check cannot be an outcome without a migration | [RECURSIVE_KNOWLEDGE_VALIDATION.md](RECURSIVE_KNOWLEDGE_VALIDATION.md) |
+| VII.1 Learning from artifacts and outcomes | **narrowed** | the per-key majority of the owner's reactions and check verdicts (`form_learning`, off in a bare individual, "record" after `nsf setup`, ADR-083; "apply" only by the owner); held-out +0.260 / +0.203 over the planner alone, SIMULATED people, 0.092 below the reference majority rule; no knowledge learned from artifacts; a failed check cannot be an outcome without a migration | [RECURSIVE_KNOWLEDGE_VALIDATION.md](RECURSIVE_KNOWLEDGE_VALIDATION.md) |
 | VII.2 Recursive gap detection | **closed** as a report | `nsf artifact gaps --report` (read-only; nothing follows from it) | ADR-078 |
 
 ## Phase VIII: quality (§11)

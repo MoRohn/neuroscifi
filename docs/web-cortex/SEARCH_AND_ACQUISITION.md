@@ -2,7 +2,7 @@
 
 Status: describes the working tree on top of `64da95b`, including the UAT fixes not yet committed (`src/neuroscifi/webcortex/`; the remediation commit changed robots, throttling, caching and feeds, the UAT fixes changed discovery, Wikipedia, feed relevance and daemon state). Where a statement rests on a test, the test name is given. Contracts: [ARCHITECTURE.md](ARCHITECTURE.md) §3 and §4.1-4.2. Why these choices: ADR-022 to ADR-025 and ADR-030 in [ARCHITECTURAL_DECISIONS.md](../architecture/ARCHITECTURAL_DECISIONS.md). Dependencies and pins: [DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md). Threats and controls: [SECURITY_MODEL.md](SECURITY_MODEL.md). Operation (`nsf web search`, `fetch`, `health`, `daemon`, `feeds`, `cache`): see RUNBOOK. Console `/api/web/*`, Pocket research actions and the MCP server are specified in API_CONTRACTS §8; they submit and read tasks and never fetch.
 
-Everything here is off until the owner enables web access (`state.require_enabled`, ADR-021). A fresh individual contacts no network service.
+Everything here is off until the owner enables web access (`state.require_enabled`, ADR-021). `nsf setup` is the owner enabling it (ADR-082), so in the standard install it is on, and `nsf web config --disable` turns it off. An individual made without setup contacts no network service.
 
 ## 1. Two stages, two trust levels
 
