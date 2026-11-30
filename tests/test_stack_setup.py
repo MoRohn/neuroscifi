@@ -150,7 +150,8 @@ def test_everything_already_running_is_already_done_and_nothing_is_restarted(cap
     assert {name: statuses(report)[name] for name in services.NAMES} == {
         "search": "done", "model": "already done", "memory": "already done", "voice": "already done"}
     assert [s["step"] for s in report["steps"]] == ["individual", "web", "pocket_tls", "ca_export", "search", "model",
-                                                    "memory", "voice", "brave", "push", "autonomy"]
+                                                    "memory", "voice", "brave", "push", "autonomy", "files"]
+    assert statuses(report)["files"] == "done"
     assert not pc.fake.changed_anything(), pc.fake.calls
     assert configured == ["model", "memory"]
     saved = record(home)

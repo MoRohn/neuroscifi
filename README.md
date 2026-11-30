@@ -8,8 +8,8 @@
 ![Version](https://img.shields.io/badge/version-0.7.0-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-9450%20passed-3A3437)
-![Browser](https://img.shields.io/badge/browser%20e2e-236%20passed-3A3437)
+![Tests](https://img.shields.io/badge/tests-9506%20passed-3A3437)
+![Browser](https://img.shields.io/badge/browser%20e2e-238%20passed-3A3437)
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
 
@@ -38,18 +38,18 @@ Web research enters memory only as dated, cited evidence that passes verificatio
 | 🧠 **One individual, one file** | Beliefs, evidence, epochs, graphs, knowledge, transcripts and checkpoints in one SQLite file. It decides whether to *act, observe, ask, test a reference or defer*, and says why. Expired learning events stay as compact readings, so beliefs outlive their raw events. |
 | 🔁 **Scoped relearning** | Detects a silent sensor change, asks about that scope, and relearns only what changed. Questions to the owner follow a rolling weekly budget. |
 | 🕸️ **Executable connectome** | Graphs are learned, evaluated and promoted through an immutable-rule gate, recalled per context and rolled back. A graph no better than no graph is never promoted. |
-| 🌐 **Governed web research** | Off in a new individual; `nsf setup` turns it on. Discovery through a self-hosted, digest-pinned SearXNG with an honest User-Agent, structured APIs (arXiv, OpenAlex, Crossref, PubMed, PyPI, npm, OSV, GitHub, Wikipedia) and, with a key, the Brave Search API. Pages are read four at a time, and a cancel, web-off or deny is honoured before every request. Web text never edits a belief, graph or weight. |
+| 🌐 **Governed web research** | On in the standard install: `nsf setup` turns it on, and `nsf web config --disable` turns it off. Discovery through a self-hosted, digest-pinned SearXNG with an honest User-Agent, structured APIs (arXiv, OpenAlex, Crossref, PubMed, PyPI, npm, OSV, GitHub, Wikipedia) and, with a key, the Brave Search API. Pages are read four at a time, and a cancel, web-off or deny is honoured before every request. Web text never edits a belief, graph or weight. |
 | ✅ **Claim verification** | 8 claim categories and 6 states (`supported`, `disputed`, `conflicting`, `insufficient`, `temporally_unresolved`, `not_evaluated`). Syndicated copies count once; a subject with two senses is read and listed, never mixed. |
 | 🧩 **Evidence-bound answers** | A local model behind an OpenAI-compatible gateway writes from verified evidence only. The guard checks citations, claim states, numbers and units, coverage, exceptions and conditions, who did what, and hidden characters; it refuses what it cannot confirm. Without a model, a labelled extractive answer is shown. |
 | 📈 **Knowledge evolution** | Versioned knowledge, hypotheses with testable predictions and calibration. A contradiction stated in other words is found and put to the owner, never decided. The owner accepts every knowledge item; model weights never change. |
-| 🤖 **Controlled autonomy** | Off in a new individual; `nsf setup` turns it on with a recorded owner enable (`--no-autonomy` declines), under its own daily budget. Research is chosen from stored records by expected information gain; how past forecasts fared only orders it. |
+| 🤖 **Controlled autonomy** | On in the standard install: `nsf setup` turns it on with a recorded owner enable, under its own daily budget, and `nsf web autonomy disable` turns it off (`nsf setup --no-autonomy` leaves it off from the start). Research is chosen from stored records by expected information gain; how past forecasts fared only orders it. |
 | 🎙️ **Voice Cortex** | Whisper and Kokoro behind a bridge in which NeuroSciFi stays authoritative. Three modes, barge-in, one capturing device at a time, and a **Voice check** for your own hardware. |
 | ✳️ **Presence Cortex** | A minimal, abstract, physics-driven entity at the centre of every view. Its light, geometry and motion follow what the individual is really doing and its surroundings, never invented activity. |
 | 📱 **Pocket** | A mobile-first web app over HTTPS with a private CA. Devices pair with one-use codes into families that share research; a question written while the Spark is out of reach waits on the device and is sent once when it is back; opt-in **push** sends an empty notification when research finishes. |
 | 🔏 **Signed research nodes** | The owner enrols a paired device after comparing key fingerprints. Nodes sign their requests and can hand off research sessions; Pocket checks the Spark's signature on every reply. |
 | ⚖️ **Resource scheduling** | One pressure level from memory and GPU data, audio first. Opt-in idle unloading of the model, speech, search and memory services (`nsf setup --idle` sets the suggested timeouts); a reload is refused if it would not fit, and never holds a call past its timeout. |
 | 🧾 **Governed forgetting** | `nsf forget` cascades through every derived record, in-memory indexes included, and a checkpoint restore replays every forget, so forgotten records do not come back. |
-| 📂 **Files in, results out** | Project OMNIMIND: hand over a file and NeuroSciFi says what it is and what it could read, in a guarded child process with hard limits. Ask for a result and it decides the form (a chart, a diagram, a document, a table, a sound, a solid or words), makes it, has an independent reader check the bytes, and keeps it marked "made by the system, not evidence". Off by default except viewing ([below](#files-in-results-out-project-omnimind)). |
+| 📂 **Files in, results out** | Project OMNIMIND: hand over a file and NeuroSciFi says what it is and what it could read, in a guarded child process with hard limits. Ask for a result and it decides the form (a chart, a diagram, a document, a table, a sound, a solid or words), makes it, has an independent reader check the bytes, and keeps it marked "made by the system, not evidence". On in the standard install: the commands work in any individual, and `nsf setup` turns on handing files over from the console page ([below](#files-in-results-out-project-omnimind)). |
 | 🔬 **Measured cognitive mechanisms** | Project Cognitive Genesis: an internal-state record, a self-description with each field's source and age (`nsf self`), exact what-if and forecast commands on a private copy (`nsf imagine`), a monitoring record per research answer, knowledge premises and re-check marks. They are on by default only where they record or display; whatever would change research, answers or beliefs is off until the owner turns it on. Four waves were measured, the last two also once on withheld worlds ([overview](docs/genesis/README.md), [Wave 1](docs/genesis/WAVE1.md), [Wave 4](docs/genesis/WAVE4.md)). |
 | 🩺 **Health checks** | `nsf doctor` checks dependencies, file modes, WAL mode, schema, integrity, free space, disk encryption and swap. |
 
@@ -208,9 +208,11 @@ This is what setup will do:
       Now: ready. Setup: nothing to do.
   Research on its own: when NeuroSciFi is idle it looks into open questions from your own records, at most 20 searches a day.
       Setup: will turn it on (you can turn it off at any time).
+  Files in, results out: you can hand files to NeuroSciFi from the console, and it remembers which results you keep. Hand over only files you trust.
+      Setup: will turn it on (you can turn it off at any time).
 
   Nothing to download.
-  Memory: all of them together hold about 58 GB. What setup starts now needs about 5 GB; 50 GB is free.
+  Memory: all of them together hold about 58 GB. What setup starts now needs about 5 GB; 48 GB is free.
   Time: a few minutes; it also checks the model files already here, once.
 
 Continue? [Y/n]
@@ -224,7 +226,7 @@ Paste it and press Enter (it is not shown), or just press Enter to skip:
 nsf setup: ~/.local/share/neuroscifi/individual.sqlite
    1. individual  done            created ~/.local/share/neuroscifi/individual.sqlite
    2. web         done            web access and Pocket research are on
-   3. pocket_tls  done            created the CA and issued a certificate for spark, spark.local, localhost, 192.168.1.20, 127.0.0.1 (valid until 2027-12-31)
+   3. pocket_tls  done            created the CA and issued a certificate for spark, spark.local, localhost, 192.168.1.20, 127.0.0.1 (valid until 2028-01-01)
    4. ca_export   done            CA for phones: ~/.config/neuroscifi/pocket/neuroscifi-ca.crt (Android) and …-ca.pem; SHA-256 E8:5C:0B:…:4A:A9
    5. search      done            the search engine runs and answers; research now uses it
    6. model       done            configured http://127.0.0.1:8811/v1 with model qwen3-30b-a3b-instruct-2507-fp8; background research is sent with priority 10, behind your questions
@@ -233,20 +235,21 @@ nsf setup: ~/.local/share/neuroscifi/individual.sqlite
    9. brave       skipped         key missing (optional: nsf setup --brave-key-stdin, or nsf web provider set-key brave --stdin)
   10. push        skipped         optional: nsf setup --push
   11. autonomy    done            research on its own is on: when NeuroSciFi is idle it looks into open questions from your own records, at most 20 searches a day. Turn it off: nsf web autonomy disable
+  12. files       done            you can hand files to NeuroSciFi from the console, and it remembers which results you keep. Hand over only files you trust. Turn it off: nsf config --console-artifact-upload off
 
 NeuroSciFi is set up. Next:
   1. Start it:     nsf start
   2. Add a phone:  in the console choose "Add a phone" (or run: nsf add-phone) and scan its two codes
 ```
 
-On a terminal, each service shows one line while it is checked and started, updated in place; the three lines above are the last state each one leaves; the search engine has no files to check and leaves none. Measured on the reference host, 2026-11-29: this run took 32 seconds, with the weights on disk and three of the four services already running; a second `nsf setup --yes` took under a second and changed nothing; `nsf start` then reported all four services ready, and Ctrl-C left them running; a research question asked through that individual completed in 15 s, with the answer written by the local model.
+On a terminal, each service shows one line while it is checked and started, updated in place; the three lines above are the last state each one leaves; the search engine has no files to check and leaves none. Measured on the reference host, 2026-11-29: this run took 31 seconds, with the weights on disk and three of the four services already running; a second `nsf setup --yes` took under a second and changed nothing; `nsf start` then reported all four services ready, and Ctrl-C left them running; a research question asked through that individual completed in 15 s, with the answer written by the local model.
 
 Each step says `done`, `already done`, `skipped` or `needs attention`, and the command is safe to run again: it never restarts a service that runs and answers, and never fetches again what is already there. **Needs attention** means that part is not working yet. The line says why in plain words and names the one command that fixes it; NeuroSciFi starts and works without that part (**Troubleshooting**, at the end of the quick start, lists each reason).
 
 <details>
 <summary><b>What setup does, its options, and where files go</b></summary>
 
-In order: creates the individual (never overwrites one); turns on web access and Pocket research; creates a private certificate authority (CA) and a server certificate for this host's name, `NAME.local`, `localhost`, `127.0.0.1` and every LAN address; exports the CA for phones; brings up the search engine, the local model, memory by meaning and voice, and configures the individual to use the model and memory once they answer; stores a [Brave key](#brave-search-api-key) when you give one; creates the push key only when you ask; turns on research on its own; with `--idle`, turns on idle unloading. It never changes a setting you made by hand (a model endpoint, a memory setting, research on its own you turned off: "kept off as you set it"), records its choices in `~/.config/neuroscifi/setup.json` (0600), and prints each service's exact command for running them separately.
+In order: creates the individual (never overwrites one); turns on web access and Pocket research; creates a private certificate authority (CA) and a server certificate for this host's name, `NAME.local`, `localhost`, `127.0.0.1` and every LAN address; exports the CA for phones; brings up the search engine, the local model, memory by meaning and voice, and configures the individual to use the model and memory once they answer; stores a [Brave key](#brave-search-api-key) when you give one; creates the push key only when you ask; turns on research on its own; turns on handing files over from the console page and remembering which results you keep; with `--idle`, turns on idle unloading. It never changes a setting you made by hand (a model endpoint, a memory setting, research on its own you turned off: "kept off as you set it"), records its choices in `~/.config/neuroscifi/setup.json` (0600), and prints each service's exact command for running them separately.
 
 **Bringing a service up.** One that runs and answers is left alone ("already done"); a stopped one is started; one whose weights or image are missing gets them (after your yes), then starts; one left unloaded by idle unloading stays so until it is used. One that cannot run here (no Docker, Docker not usable by your account, no NVIDIA GPU, not enough free memory or disk) or does not answer needs attention, with the reason. One service failing never stops the others or the rest of setup. A service whose deploy settings cannot be read for certain (a line in a deploy `.env` override that uses a shell substitution, for example) shows as "not installed (missing a setting it can read)", names the line, and nothing is fetched or started for it until the line is written plainly, as `NAME=value`. The exception is memory by meaning when its containers already run: it shows "ready" with the same note, and is not started, stopped or fetched until the line is fixed.
 
@@ -256,13 +259,13 @@ In order: creates the individual (never overwrites one); turns on web access and
 
 **What you leave out stays out.** `--core` and `--without NAME` leave parts out, and setup records them (`"profile"` and `"without"` in the setup record): a later plain `nsf setup` keeps the profile and the parts left out ("left out as you chose", and the plan screen lists them with how to bring one back), so the fix commands that `nsf services` and `nsf start` print never bring back a part you left out. `--with NAME` brings one back; `--full` brings everything back.
 
-**What you turned off by hand stays off.** Web access and Pocket research: "web access is kept off as you set it; turn it on: nsf web config --enable". Research on its own is never turned on while web access is off, and every explicit turn-off (`nsf web autonomy disable`, `nsf web config --no-autonomous`, the console switch) is recorded, so a later `nsf setup` keeps it off. The search step is skipped while web access is off as you set it ("turn it on: nsf web config --enable, then nsf setup"), and when you emptied the search address by hand and the container is stopped ("left as you set it …; use it: nsf web searxng start"); neither stops a setup from counting as complete (exit code 0). Otherwise it points the individual's research at the search engine, only when the `neuroscifi-searxng` container publishes that address ("the search engine runs and answers; research now uses it"); an address the individual already has is kept, and so is an empty one you set by hand. If the container publishes another port, the step needs attention ("the search engine runs on another port; research is not pointed at it"; fix `nsf services restart search`). `nsf start` likewise does not start the search engine while web access is off, or when you emptied the search address and it is stopped, and says so in one line.
+**What you turned off by hand stays off.** Web access and Pocket research: "web access is kept off as you set it; turn it on: nsf web config --enable". Research on its own is never turned on while web access is off, and every explicit turn-off (`nsf web autonomy disable`, `nsf web config --no-autonomous`, the console switch) is recorded, so a later `nsf setup` keeps it off. The search step is skipped while web access is off as you set it ("turn it on: nsf web config --enable, then nsf setup"), and when you emptied the search address by hand and the container is stopped ("left as you set it …; use it: nsf web searxng start"); neither stops a setup from counting as complete (exit code 0). Otherwise it points the individual's research at the search engine, only when the `neuroscifi-searxng` container publishes that address ("the search engine runs and answers; research now uses it"); an address the individual already has is kept, and so is an empty one you set by hand. If the container publishes another port, the step needs attention ("the search engine runs on another port; research is not pointed at it"; fix `nsf services restart search`). `nsf start` likewise does not start the search engine while web access is off, or when you emptied the search address and it is stopped, and says so in one line. Files: upload from the console, remembering which results you keep and the "Made and kept" view are each left exactly as you set them by hand, and the `files` line says so with the one command that changes it ("handing files to NeuroSciFi from the console is kept off as you set it (turn it on: nsf config --console-artifact-upload on)").
 
 | Option | Use it to |
 |---|---|
 | `--yes` | accept every default without asking, downloads included |
 | `--core` | set up NeuroSciFi without the four services: nothing is started or downloaded; a model or memory server that already answers is still configured, even if an earlier run left it out (only `--without model`, `--without memory`, `--no-model` or `--no-memory` in the same run skips that) |
-| `--without NAME`, `--with NAME`, `--full` | leave out one part (`search`, `model`, `memory`, `voice` or `autonomy`; repeatable), bring one back, bring everything back |
+| `--without NAME`, `--with NAME`, `--full` | leave out one part (`search`, `model`, `memory`, `voice`, `autonomy` or `files`; repeatable), bring one back, bring everything back |
 | `--no-autonomy` | keep research on its own off (the same as `--without autonomy`) |
 | `--idle` | also unload the model servers when they are not used, with the suggested timeouts (the local model after 30 minutes, memory by meaning and voice after 15) |
 | `--db PATH` | name the individual's file (default: the one an earlier setup recorded, else `$NSF_DB`, else `${XDG_DATA_HOME:-~/.local/share}/neuroscifi/individual.sqlite`) |
@@ -607,7 +610,7 @@ An event expires after 7 days unless promoted (`nsf promote`), and what a learni
 | `nsf memory evidence\|consolidated\|belief\|graph\|…` | Retrieve records with scope, permissions and state version |
 | `nsf forget evidence\|consolidated\|epoch\|partner\|camera\|dataset\|research\|knowledge\|source\|voice` | Delete with a full cascade; checkpoints are rewritten or marked stale |
 | `nsf promote` | Keep an episode past its 7-day lifetime |
-| `nsf config` | Owner settings: `--ask-budget`, `--ask-window-days`, `--consolidation`, `--max-consolidated-rows` |
+| `nsf config` | Owner settings: `--ask-budget`, `--ask-window-days`, `--consolidation`, `--max-consolidated-rows`; for files, `--console-artifacts on\|off`, `--console-artifact-upload on\|off`, `--form-learning off\|record\|apply` |
 | `nsf regulation` | Write budget, warnings and the largest epoch's belief cost |
 | `nsf checkpoint create\|list\|verify\|restore\|rebuild\|prune\|rewrite` | Verified lossless archives; a restore never resurrects forgotten ids |
 | `nsf graph simulate\|learn\|evaluate\|promote\|recall\|lesion\|rollback` | Graphs through the immutable-rule gate |
@@ -617,7 +620,7 @@ An event expires after 7 days unless promoted (`nsf promote`), and what a learni
 | `nsf knowledge …` | `evolution`, `changes`, `hypotheses`, `calibration`, `graph`, `learning`, `assert`, `rechecks`, `reflect`, `reflections`, `strategy`, `ledger`, `compete` |
 | `nsf self` / `nsf internal-state` | The self-description record; the internal-state record and its history |
 | `nsf imagine what-if\|questions\|retrospect\|forecast\|scm\|scenarios` | Answers computed on a private copy, labelled imagined, never evidence |
-| `nsf llm config\|status\|models\|ask\|usage` | Inference gateway (off until configured) |
+| `nsf llm config\|status\|models\|ask\|usage` | Inference gateway (`nsf setup` points it at the local model; off in an individual made without setup) |
 | `nsf voice health\|settings\|transcripts\|forget\|sweep\|selftest` | Voice Cortex |
 | `nsf resources [status\|idle\|tick\|unload\|load\|wake]` | Pressure, scheduling and idle unloading |
 | `nsf services [status\|start\|stop\|restart\|wait\|fetch\|verify] [NAME…]` | The four included services: the search engine, the local model, memory by meaning, voice |
@@ -648,7 +651,7 @@ Run `nsf pocket serve`, open `http://localhost:8765` on that computer, and try a
 
 ## Web Cortex: governed web research
 
-Off by default: nothing touches the network until `nsf web config --enable`. Findings enter memory only as candidates the owner accepts or rejects.
+On in the standard install: `nsf setup` turns web access on, with Pocket research and research on its own, and records each as the owner's choice. Turning it off is one command, `nsf web config --disable`; nothing touches the network while it is off, and a later `nsf setup` keeps it off. Only an individual made without `nsf setup` starts with it off, until `nsf web config --enable`. Findings enter memory only as candidates the owner accepts or rejects.
 
 ```sh
 nsf web ask "What is the capital of Australia?"  # cited report: sources, dates, verification state, contradictions
@@ -660,7 +663,9 @@ Pages are read four at a time, with identical outcomes to one at a time; a cance
 
 ## Files in, results out (Project OMNIMIND)
 
-Hand NeuroSciFi a file and it says what the file is and what it could read from it. Ask for a result and it decides the form, makes it and checks it. This is part of `main` (schema 21). Everything is off by default except viewing in the console; upload from the console page stays off until `nsf config --console-artifact-upload on`.
+Hand NeuroSciFi a file and it says what the file is and what it could read from it. Ask for a result and it decides the form, makes it and checks it. This is part of `main` (schema 21) and on in the standard install: the commands below work in any individual, the console's "Made and kept" view is on, and `nsf setup` turns on handing files over from the console page and remembering which results you keep, each recorded as the owner's choice.
+
+Turn them off with `nsf config --console-artifact-upload off` and `nsf config --form-learning off`; a later `nsf setup` keeps off what you turned off, and `nsf setup --without files` declines both from the start. Using what was remembered to choose the form of a result stays your own switch (`nsf config --form-learning apply`), because that learner's examination established nothing (the last row of the table below). An individual made without `nsf setup` starts with upload and remembering off.
 
 ```sh
 nsf inspect report.pdf                                   # what the file is and what can be read; nothing is kept
@@ -674,7 +679,7 @@ nsf artifact forget ID                                   # gone, with everything
 - **Take in a file.** It is identified by its content, decoded within limits in a guarded child process (66 readers: tables, documents, trees, code, notebooks, archives, SQLite, lossless images, uncompressed sound, MIDI, meshes, maps, arrays) and kept beside the individual. Compressed images, compressed audio and video are identified and their structure reported; their content is not decoded, and no model sees or hears.
 - **Make a result.** The form is decided first and the reason is kept. An independent reader of the made bytes checks every result before it is kept, and whatever the system makes is never evidence and can never be cited in a claim.
 - **Relate two files.** What one file measures is compared with what the other states. The answer is shown and never stored.
-- **Stay safe with hostile files.** An attack on the reader refuses the whole file. A file that points outside itself, or carries a macro or script, is read with a plain note; nothing is ever fetched or run.
+- **Hand over only files you trust.** Reading stays in a guarded child process with hard limits, nothing is ever fetched or run, and a file that points outside itself, or carries a macro or script, is read with a plain note. An attack on the reader is meant to refuse the whole file, but that is not yet reliable: of 72 unseen hostile files, 70 were refused and 2 were answered (the table below). That holds for a file handed over in the console and for `nsf artifact add` alike: both go through the same intake.
 
 <table>
 <tr>
@@ -732,7 +737,7 @@ Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.
 | Principle | How it holds |
 |---|---|
 | **Loopback by default** | The console listens on 127.0.0.1 with a one-time session token and Host and Origin checks. SearXNG (8888), vLLM (8811), ASR (18431), TTS (18432) and the memory server (18441, 18442) are published on 127.0.0.1 only; the run scripts refuse any other bind. Containers run read-only, without capabilities, from digest-pinned images; keys are generated outside git (0600). The run scripts send a key only to their own container's port; the services do not yet check who holds the answer model's port while it is stopped ([open item](docs/acceleration/ENGINEERING_PLAN.md)). |
-| **Off until the owner says so** | In a new individual, web access, autonomy, Pocket research, push, JavaScript rendering, remote inference, idle unloading and audio retention default to off. `nsf setup` is the owner turning on web access, Pocket research and autonomy (`--no-autonomy` keeps autonomy off), each recorded with who and when; the others stay off unless you ask (`--push`, `--idle`). News rendering for a person's news question is on with web access (`--no-news-render`). |
+| **On by the owner's recorded choice, off in one command** | `nsf setup` turns on web access, Pocket research, autonomy, upload of files from the console and remembering which results you keep, each recorded with who and when. Each turns off in one command (`nsf web config --disable`, `nsf web config --no-pocket-research`, `nsf web autonomy disable`, `nsf config --console-artifact-upload off`, `nsf config --form-learning off`; `nsf setup --no-autonomy` and `--without files` leave them off from the start), and a later `nsf setup` keeps off what you turned off. Push, JavaScript rendering, remote inference, idle unloading and audio retention stay off unless you ask (`--push`, `--idle`). An individual made without `nsf setup` starts with all of them off. News rendering for a person's news question is on with web access (`--no-news-render`). |
 | **Paired devices are checked both ways** | HTTPS from a private CA limited to its names; each device pins the Spark's key and refuses any reply without a valid signature; a node signs its requests with a key the owner enrolled. |
 | **Consent before capture** | The microphone needs recorded consent per device, a visible indicator and the single capture lease; the server refuses audio otherwise. |
 | **No raw audio by default** | Audio stays in memory per utterance (at most 30 s); retention is an owner setting with a 1–168 h TTL. |
@@ -814,8 +819,8 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **9450 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); one voice timing test failed once in the full run and passed on every rerun |
-| Browser end-to-end (`tests/e2e`) | **236 passed**, 1 skipped (opt-in degraded-voice test) |
+| Quality gate (`bash scripts/check.sh`) | **9506 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs) |
+| Browser end-to-end (`tests/e2e`) | **238 passed**, 1 skipped (opt-in degraded-voice test). In the full run 235 passed at once and 3 Pocket and voice tests passed when run again: two had met a network change on the host, and one Pocket layout test is intermittent (on the commit before this one too) |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |

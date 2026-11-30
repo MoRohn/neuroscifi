@@ -54,8 +54,10 @@ simulated people, below the benchmark's own majority rule). The first withheld s
 refusal and the relater; only the second can measure the fix wave. On held-out it had
 answered 510 of 528 with 0 wrong. It **cannot** see or hear (no such model here), decode JPEG, MP3 or video frames, or
 say what a picture depicts. **Nothing reaches the answer path** (every answer in conversation is still sentences),
-Pocket, voice or agents; **nothing is on by default except viewing in the console**; and **nothing is merged into
-`main`**. No done-criterion of the directive is met without qualification: [FINAL_REPORT.md](FINAL_REPORT.md).
+Pocket, voice or agents; **nothing is on in a bare individual except viewing in the console**, and `nsf setup`
+turns on upload from the console and recording which results the owner keeps (form learning "record", never
+"apply"; [ADR-083](../architecture/ARCHITECTURAL_DECISIONS.md)). It is part of `main` since 2026-11-28. No
+done-criterion of the directive is met without qualification: [FINAL_REPORT.md](FINAL_REPORT.md).
 
 ## The twelve deliverables (directive §17)
 
@@ -94,7 +96,7 @@ These documents make no claim of consciousness, understanding, general or superh
 
 | rule | where it is enforced |
 |---|---|
-| Additive and reversible: nothing existing replaced; every new behaviour an owner command or a setting off by default (one exception, stated: the console's view is on) | with the defaults, the offline digest equals `docs/quality/evidence/offline_deterministic_aarch64.json` in both regimes, `scripts/reproduce.py` passes and `scripts/guard_differential.py compare` reports 0 different (every lane and the code review's second pass; [REGRESSION_REPORT.md](REGRESSION_REPORT.md)) |
+| Additive and reversible: nothing existing replaced; every new behaviour an owner command or a setting off by default (exceptions, stated: the console's view is on; `nsf setup` is the owner turning on console upload and form learning "record", ADR-083, while the built-in defaults stay off) | with the defaults, the offline digest equals `docs/quality/evidence/offline_deterministic_aarch64.json` in both regimes, `scripts/reproduce.py` passes and `scripts/guard_differential.py compare` reports 0 different (every lane and the code review's second pass; [REGRESSION_REPORT.md](REGRESSION_REPORT.md)) |
 | Dependencies: the default path imports only the standard library, numpy, zstandard and segno; `pypdf` and Chromium optional and lazy; nothing installed or downloaded | `pyproject.toml`; the code review's import check (the artifacts package needs only numpy); `scripts/two_account_check.py` 56 of 56 |
 | No fabricated understanding: a reader decodes, or says what it could and could not establish; an unknown format gets the capability-discovery answer | `adapters.catalog()` is the only statement of what can be read; the benchmark counts every false answer as wrong: 0 on development and held-out |
 | Untrusted bytes: allocation charged before it is made; no extraction to disk, execution, `eval` or unpickling; no DTD; text screened for instructions aimed at an AI | `Limits`, `artifacts/safe*.py`, the guarded child process (`artifacts/guarded.py`); the hostile family (23 of 23, 22 of 23); the security review's second pass |

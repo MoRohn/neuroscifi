@@ -274,6 +274,40 @@ def test_checkpoint_bookkeeping_is_not_a_deletion_race(instance, tmp_path):
     assert c1["status"] == c2["status"] == "valid" and "warning" not in c2
 
 
+def test_a_setting_row_that_changes_nothing_is_not_a_deletion_race(instance, tmp_path, monkeypatch):
+    """Review 2, finding 5: a row whose "from" is its "to" (a stated choice, setup's decline, a restore's unchanged
+    value) written while the archive is written changes nothing, so the archive stays valid; a real change still
+    counts, as a value of another type (1 to true) and a row that cannot be read do."""
+    db, path = instance
+    add(db, "a")
+    real = checkpoints.archive.convert
+    during = []
+
+    def convert_then(*args, **kwargs):
+        real(*args, **kwargs)
+        during.pop(0)()
+
+    monkeypatch.setattr(checkpoints.archive, "convert", convert_then)
+
+    def log(effects):
+        with store.write(db):
+            db.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
+                       (store.SETTING_KIND, "console_artifact_upload", T0, effects))
+
+    during.append(lambda: store.set_config(db, {"console_artifact_upload": False}, T0, by="owner:setup:declined",
+                                           stated=["console_artifact_upload"]))
+    during.append(lambda: log(json.dumps({"from": "off", "to": "off", "carried_by_restore": True})))
+    for n in (1, 2):
+        cp = checkpoints.create(db, path, tmp_path / f"cps{n}", T0 + n)
+        assert cp["status"] == "valid" and "warning" not in cp
+    for n, change in enumerate([lambda: store.set_config(db, {"console_artifact_upload": True}, T0),
+                                lambda: log(json.dumps({"from": 1, "to": True})),
+                                lambda: log("{not json")], 3):
+        during.append(change)
+        cp = checkpoints.create(db, path, tmp_path / f"cps{n}", T0 + n)
+        assert cp["status"] == "stale" and "deletion committed" in cp["warning"]
+
+
 def test_restore_invalidates_graphs_built_on_forgotten_datasets(instance, tmp_path):
     db, path = instance
     from neuroscifi.instance import datasets, graphs

@@ -130,7 +130,8 @@ def test_every_route_needs_the_session_token_and_sends_the_unchanged_headers(con
     routes = [("GET", "/api/artifacts"), ("GET", f"/api/artifacts/{cid}"), ("GET", f"/api/artifacts/{cid}/content"),
               ("POST", f"/api/artifacts/{cid}/image"), ("POST", f"/api/artifacts/{cid}/forget"),
               ("POST", f"/api/artifacts/{cid}/feedback"), ("POST", "/api/artifacts/make"),
-              ("POST", "/api/artifacts/uploads"), ("GET", "/api/artifacts/jobs/" + "0" * 32)]
+              ("POST", "/api/artifacts/uploads"), ("POST", "/api/artifacts/uploads/" + "0" * 32 + "/cancel"),
+              ("GET", "/api/artifacts/jobs/" + "0" * 32)]
     assert server.HEADERS == EXPECTED_HEADERS
     for method, route in routes:
         for token in (None, "wrong-" + "x" * 30):
@@ -412,6 +413,237 @@ def test_upload_is_off_by_default_and_chunked_bounded_and_stored_through_the_sto
     client.call("POST", f"/api/artifacts/uploads/{up['upload']}/chunk?offset=0", raw=text, headers=raw)
     status, done = client.post(f"/api/artifacts/uploads/{up['upload']}/finish")
     assert status == 200 and (done["kept"] is False and done["why"] or done["artifact"]["flagged"] is True)
+
+
+RAW = {"Content-Type": "application/octet-stream"}
+
+
+def sent(client, name, data):
+    """Start an upload and send all of it in one chunk; the upload's route."""
+    status, up = client.post("/api/artifacts/uploads", {"name": name, "size": len(data)})
+    assert status == 200, up
+    route = f"/api/artifacts/uploads/{up['upload']}"
+    assert client.call("POST", f"{route}/chunk?offset=0", raw=data, headers=RAW)[0] == 200
+    return route
+
+
+def test_an_expired_upload_is_refused_at_finish_and_let_go_by_any_route_of_the_view(console, monkeypatch):
+    srv, client, path = console
+    set_config(path, console_artifact_upload=True)
+    monkeypatch.setattr(view, "UPLOAD_TTL", 0.3)
+    route = sent(client, "week.csv", WEEK)
+    time.sleep(0.5)
+    status, out = client.post(f"{route}/finish")                    # past its time: not kept
+    assert status == 404 and "expired" in out["error"]
+    assert client.get("/api/artifacts")[1]["items"] == []
+    # an abandoned upload is let go by the next request of the view (the list), not only by another upload call
+    sent(client, "week.csv", WEEK)
+    assert len(view.shared(srv).uploads) == 1
+    time.sleep(0.5)
+    assert client.get("/api/artifacts")[0] == 200
+    assert view.shared(srv).uploads == {}
+
+
+def test_an_empty_chunk_is_refused_and_does_not_keep_an_upload_alive(console, monkeypatch):
+    srv, client, path = console
+    set_config(path, console_artifact_upload=True)
+    monkeypatch.setattr(view, "UPLOAD_TTL", 0.6)
+    status, up = client.post("/api/artifacts/uploads", {"name": "week.csv", "size": len(WEEK)})
+    route = f"/api/artifacts/uploads/{up['upload']}"
+    expires = view.shared(srv).uploads[up["upload"]]["expires"]
+    time.sleep(0.3)
+    status, _, out = client.call("POST", f"{route}/chunk?offset=0", raw=b"", headers=RAW)
+    assert status == 400 and "at least one byte" in out["error"]
+    assert view.shared(srv).uploads[up["upload"]]["expires"] == expires and \
+        view.shared(srv).uploads[up["upload"]]["received"] == 0
+    time.sleep(0.5)
+    assert client.call("POST", f"{route}/chunk?offset=0", raw=WEEK, headers=RAW)[0] == 404
+
+
+def test_finishing_uploads_hold_their_places_and_decode_one_at_a_time(console, monkeypatch):
+    srv, client, path = console
+    set_config(path, console_artifact_upload=True)
+    real, lock, entered = astore.add, threading.Lock(), threading.Event()
+    running = {"now": 0, "most": 0}
+
+    def slow_add(*a, **kw):
+        with lock:
+            running["now"] += 1
+            running["most"] = max(running["most"], running["now"])
+        entered.set()
+        try:
+            time.sleep(0.6)
+            return real(*a, **kw)
+        finally:
+            with lock:
+                running["now"] -= 1
+
+    monkeypatch.setattr(astore, "add", slow_add)
+    routes = [sent(client, "week.csv", WEEK), sent(client, "rain.csv", b"month,rain\njan,80\nfeb,60\n")]
+    answers = []
+    workers = [threading.Thread(target=lambda r=r: answers.append(client.post(f"{r}/finish"))) for r in routes]
+    for w in workers:
+        w.start()
+    assert entered.wait(10)
+    deadline = time.monotonic() + 10                       # both finishes sent (one decodes, the other waits)
+    while not all(u["finishing"] for u in view.shared(srv).uploads.values()) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    # both still hold their places among MAX_UPLOADS while they are being kept: a third cannot start
+    status, out = client.post("/api/artifacts/uploads", {"name": "third.csv", "size": 4})
+    assert status == 409 and "two files are being sent already" in out["error"] and "reload" not in out["error"]
+    assert client.post(f"{routes[0]}/finish")[0] in (409, 404)           # never a second decode of the same upload
+    for w in workers:
+        w.join(30)
+    assert sorted(s for s, _ in answers) == [200, 200] and all(a["kept"] for _, a in answers)
+    assert running["most"] == 1                                           # one store.add at a time
+    assert view.shared(srv).uploads == {}
+    assert client.post("/api/artifacts/uploads", {"name": "third.csv", "size": 4})[0] == 200
+
+
+def test_a_finish_that_cannot_wait_longer_gets_a_plain_busy_answer_and_keeps_its_upload(console, monkeypatch):
+    srv, client, path = console
+    set_config(path, console_artifact_upload=True)
+    real, entered, release = astore.add, threading.Event(), threading.Event()
+
+    def held_add(*a, **kw):
+        entered.set()
+        release.wait(30)
+        return real(*a, **kw)
+
+    monkeypatch.setattr(astore, "add", held_add)
+    monkeypatch.setattr(view, "FINISH_WAIT", 0.2)
+    first, second = sent(client, "week.csv", WEEK), sent(client, "rain.csv", b"month,rain\njan,80\nfeb,60\n")
+    answer = []
+    worker = threading.Thread(target=lambda: answer.append(client.post(f"{first}/finish")))
+    worker.start()
+    assert entered.wait(10)
+    status, out = client.post(f"{second}/finish")
+    assert status == 409 and out["error"] == "another file is being kept; try again in a moment"
+    release.set()
+    worker.join(30)
+    assert answer[0][0] == 200 and answer[0][1]["kept"] is True
+    status, out = client.post(f"{second}/finish")                     # it was kept for the retry
+    assert status == 200 and out["kept"] is True
+
+
+def test_a_finish_that_meets_the_instance_busy_keeps_its_upload_for_the_retry(console, monkeypatch):
+    """Review 2, finding 4: the page sends a finish answered 503 again, so the upload must still be there."""
+    import sqlite3
+    srv, client, path = console
+    set_config(path, console_artifact_upload=True)
+    real, calls = astore.add, []
+
+    def busy_once(*a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return real(*a, **kw)
+
+    monkeypatch.setattr(astore, "add", busy_once)
+    route = sent(client, "week.csv", WEEK)
+    status, headers, out = client.call("POST", f"{route}/finish", {})
+    assert status == 503 and out["error"] == "instance busy; retry" and headers["Retry-After"] == "1"
+    held = view.shared(srv).uploads[route.rsplit("/", 1)[1]]
+    assert held["finishing"] is False and b"".join(held["parts"]) == WEEK
+    status, out = client.post(f"{route}/finish")
+    assert status == 200 and out["kept"] is True and view.shared(srv).uploads == {}
+
+
+def test_an_upload_waiting_on_its_finish_past_its_time_keeps_its_place_and_is_not_expired(console, monkeypatch):
+    """Review 2, finding 8: an upload whose finish waits for the slot (or decodes) past UPLOAD_TTL is the finish's to
+    drop: it still counts among MAX_UPLOADS, no route of the view lets it go, and its finish still keeps it."""
+    srv, client, path = console
+    set_config(path, console_artifact_upload=True)
+    monkeypatch.setattr(view, "UPLOAD_TTL", 0.3)
+    monkeypatch.setattr(view, "FINISH_WAIT", 10.0)
+    state = view.shared(srv)
+    assert state.finish_slot.acquire(timeout=5)                 # another finish of this server holds the slot
+    first, second = sent(client, "week.csv", WEEK), sent(client, "rain.csv", b"month,rain\njan,80\nfeb,60\n")
+    answer = []
+    worker = threading.Thread(target=lambda: answer.append(client.post(f"{first}/finish")))
+    worker.start()
+    deadline = time.monotonic() + 10
+    while not state.uploads[first.rsplit("/", 1)[1]]["finishing"] and time.monotonic() < deadline:
+        time.sleep(0.02)
+    time.sleep(0.5)                                             # both past their time now
+    assert client.get("/api/artifacts")[0] == 200               # a route of the view lets expired uploads go
+    assert list(state.uploads) == [first.rsplit("/", 1)[1]]      # the one waiting on its finish is not among them
+    status, out = client.post("/api/artifacts/uploads", {"name": "third.csv", "size": 4})
+    assert status == 200                                        # (the expired one's place is free)
+    status, out = client.post("/api/artifacts/uploads", {"name": "fourth.csv", "size": 4})
+    assert status == 409 and "two files are being sent already" in out["error"]     # the waiting one holds its place
+    state.finish_slot.release()
+    worker.join(30)
+    assert answer[0][0] == 200 and answer[0][1]["kept"] is True
+    assert client.post(f"{second}/finish")[0] == 404
+
+
+def test_the_finish_slot_belongs_to_each_server(console, tmp_path):
+    """Review 2, finding 9: one finish at a time in a server, not in the process: a finish held in one console
+    server does not make another wait."""
+    srv, client, path = console
+    set_config(path, console_artifact_upload=True)
+    other_path = tmp_path / "other.sqlite"
+    store.create(other_path, T0).close()
+    set_config(other_path, console_artifact_upload=True)
+    other = server.ConsoleServer(other_path, 0, token=TOKEN, clock=lambda: T0 + 60)
+    thread = threading.Thread(target=other.serve_forever, daemon=True)
+    thread.start()
+    try:
+        assert view.shared(srv).finish_slot is not view.shared(other).finish_slot
+        assert view.shared(srv).finish_slot.acquire(timeout=5)        # a finish of the first server holds its slot
+        try:
+            route = sent(Client(other), "week.csv", WEEK)
+            status, out = Client(other).post(f"{route}/finish")
+            assert status == 200 and out["kept"] is True
+        finally:
+            view.shared(srv).finish_slot.release()
+    finally:
+        other.shutdown()
+        other.server_close()
+
+
+def test_an_upload_can_be_cancelled_at_once_and_cancel_is_checked_like_the_other_upload_routes(console, monkeypatch):
+    srv, client, path = console
+    route = "/api/artifacts/uploads/" + "0" * 32 + "/cancel"
+    for token in (None, "wrong-" + "x" * 30):
+        assert client.call("POST", route, {}, token=token)[0] == 403
+    status, out = client.post(route)
+    assert status == 409 and "nsf config --console-artifact-upload on" in out["error"]     # upload off
+    set_config(path, console_artifact_upload=True)
+    assert client.post(route, {"extra": 1})[0] == 400
+    assert client.call("POST", "/api/artifacts/uploads/xyz/cancel", {})[0] == 404           # not an upload id
+    assert client.call("GET", route)[0] == 405
+    # two failed uploads no longer lock upload out for ten minutes: each is cancelled and its place is free at once
+    first = sent(client, "week.csv", WEEK[:10])
+    second = sent(client, "rain.csv", b"month,rain\n")
+    assert client.post("/api/artifacts/uploads", {"name": "third.csv", "size": 4})[0] == 409
+    assert client.post(f"{first}/cancel") == (200, {"cancelled": True})
+    assert client.post(f"{first}/cancel") == (200, {"cancelled": False})                     # idempotent
+    assert client.post(f"{first}/finish")[0] == 404
+    assert client.call("POST", f"{first}/chunk?offset=10", raw=b"x", headers=RAW)[0] == 404
+    assert client.post(f"{second}/cancel") == (200, {"cancelled": True})
+    assert view.shared(srv).uploads == {}
+    third = sent(client, "week.csv", WEEK)
+    assert client.post(f"{third}/finish")[1]["kept"] is True
+    # an upload being kept cannot be cancelled from under its finish
+    entered, release, real = threading.Event(), threading.Event(), astore.add
+
+    def held_add(*a, **kw):
+        entered.set()
+        release.wait(30)
+        return real(*a, **kw)
+
+    monkeypatch.setattr(astore, "add", held_add)
+    fourth = sent(client, "rain.csv", b"month,rain\njan,80\n")
+    worker = threading.Thread(target=lambda: client.post(f"{fourth}/finish"))
+    worker.start()
+    assert entered.wait(10)
+    status, out = client.post(f"{fourth}/cancel")
+    assert status == 409 and "being kept now" in out["error"]
+    release.set()
+    worker.join(30)
+    assert client.post(f"{fourth}/cancel") == (200, {"cancelled": False})
 
 
 def test_forget_and_feedback(console):

@@ -101,7 +101,7 @@ export function importSvg(text) {
 
 let ctx = null;
 let wired = false;
-const view = { page: 0, list: null, chosen: new Set(), shown: null, mounted: null, audio: null, seq: 0, job: null };
+const view = { page: 0, list: null, chosen: new Set(), shown: null, mounted: null, audio: null, seq: 0, job: null, uploads: new Set() };
 const $ = (id) => document.getElementById(id);
 
 async function raw(path, kind = 'text') {
@@ -515,21 +515,80 @@ async function finished(r) {
 
 // ---- upload (shown only when the owner turned it on) ------------------------------------------------------------
 
+export const RETRY_MAX = 10;     // seconds a chunk answered "instance busy" waits, at most, before it is sent again
+export const FINISH_TRIES = 4;   // times a finish is sent, at most, while the console is busy keeping another file
+export const FINISH_PAUSE = 2;   // seconds between them
+const sleep = (seconds) => new Promise((r) => setTimeout(r, seconds * 1000));
+// The finish answers that mean "not now" (the upload is kept for the retry): another file is being kept, or the
+// instance is busy.
+const finishBusy = (error, c) => error instanceof c.ApiError && (error.status === 503 ||
+  (error.status === 409 && /another file is being kept/i.test(error.message)));
+
+// One file: start, its chunks in order, finish. A chunk answered 503 ("instance busy; retry") is sent once more, after
+// the Retry-After the server gave (at most RETRY_MAX seconds). A finish answered "another file is being kept" (409) or
+// 503 is sent again, FINISH_PAUSE seconds later, up to FINISH_TRIES times in all: the server keeps the upload, so the
+// file is not sent again. When anything else fails, or the finish is still busy after the last try, the upload is
+// cancelled at once, so the server lets go of what it holds instead of keeping it, and a place among its two
+// unfinished uploads, for ten minutes. `send(path, bytes)` posts one chunk and resolves to the fetch Response.
+// view.uploads holds every upload in flight (two picks or drops may overlap), for the cancels sent when the page is
+// left.
+export async function sendFile(file, c, { send, wait = sleep, progress = () => {} }) {
+  const start = await c.api('POST', '/api/artifacts/uploads', { name: file.name, size: file.size });
+  const route = `/api/artifacts/uploads/${start.upload}`;
+  view.uploads.add(route);
+  try {
+    for (let offset = 0; offset < file.size; offset += start.chunk_bytes) {
+      const chunk = await file.slice(offset, offset + start.chunk_bytes).arrayBuffer();
+      let response = await send(`${route}/chunk?offset=${offset}`, chunk);
+      if (response.status === 503) {
+        const after = Number(response.headers.get('Retry-After') || NaN);
+        await wait(Number.isFinite(after) && after >= 0 ? Math.min(after, RETRY_MAX) : 1);
+        response = await send(`${route}/chunk?offset=${offset}`, chunk);
+      }
+      if (!response.ok) throw new c.ApiError(response.status, (await response.json().catch(() => ({}))).error ?? response.statusText);
+      progress(Math.min(file.size, offset + chunk.byteLength));
+    }
+    for (let tries = 1; ; tries += 1) {
+      try {
+        return await c.api('POST', `${route}/finish`, {});
+      } catch (error) {
+        if (tries >= FINISH_TRIES || !finishBusy(error, c)) throw error;
+        await wait(FINISH_PAUSE);
+      }
+    }
+  } catch (error) {
+    await c.api('POST', `${route}/cancel`, {}).catch(() => {});
+    throw error;
+  } finally {
+    view.uploads.delete(route);
+  }
+}
+
+// The uploads in flight (their routes), for a test.
+export const uploadsInFlight = () => [...view.uploads];
+
+function sendChunk(path, chunk) {
+  return fetch(path, { method: 'POST', cache: 'no-store', credentials: 'omit',
+    headers: { Authorization: `Bearer ${ctx.token()}`, 'Content-Type': 'application/octet-stream' }, body: chunk });
+}
+
+// The page is closed or reloaded mid-upload: a cancel for each upload in flight still goes out (keepalive), so the
+// server lets go now.
+function cancelOnLeave() {
+  for (const route of view.uploads) {
+    fetch(`${route}/cancel`, { method: 'POST', keepalive: true, cache: 'no-store', credentials: 'omit',
+      headers: { Authorization: `Bearer ${ctx.token()}`, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+  }
+}
+
 async function uploadFiles(files) {
   const status = $('uploadStatus');
   for (const file of files) {
     if (!view.list?.upload) return;
     if (file.size > view.list.max_bytes) { ctx.say(status, `${file.name} is larger than the ${ctx.fmtBytes(view.list.max_bytes)} a file may have (\`nsf config --artifact-max-mib\`).`, 'error'); continue; }
     await ctx.act($('uploadPick'), status, async () => {
-      const start = await ctx.api('POST', '/api/artifacts/uploads', { name: file.name, size: file.size });
-      for (let offset = 0; offset < file.size; offset += start.chunk_bytes) {
-        const chunk = await file.slice(offset, offset + start.chunk_bytes).arrayBuffer();
-        const response = await fetch(`/api/artifacts/uploads/${start.upload}/chunk?offset=${offset}`, { method: 'POST', cache: 'no-store', credentials: 'omit',
-          headers: { Authorization: `Bearer ${ctx.token()}`, 'Content-Type': 'application/octet-stream' }, body: chunk });
-        if (!response.ok) throw new ctx.ApiError(response.status, (await response.json().catch(() => ({}))).error ?? response.statusText);
-        status.textContent = `Sending ${file.name}: ${Math.round(100 * Math.min(file.size, offset + chunk.byteLength) / file.size)}%`;
-      }
-      const out = await ctx.api('POST', `/api/artifacts/uploads/${start.upload}/finish`, {});
+      const out = await sendFile(file, ctx, { send: sendChunk,
+        progress: (sent) => { status.textContent = `Sending ${file.name}: ${Math.round(100 * sent / file.size)}%`; } });
       // the store's own reason, written for the owner (errorText shows an ApiError's words; any other error is
       // "Unexpected error in the console page.")
       if (!out.kept) throw new ctx.ApiError(0, `${file.name} was not kept: ${out.why}`);
@@ -555,4 +614,5 @@ function wire() {
   zone.addEventListener('dragover', (ev) => { ev.preventDefault(); zone.classList.add('over'); });
   zone.addEventListener('dragleave', () => zone.classList.remove('over'));
   zone.addEventListener('drop', (ev) => { ev.preventDefault(); zone.classList.remove('over'); uploadFiles([...(ev.dataTransfer?.files ?? [])]); });
+  window.addEventListener('pagehide', cancelOnLeave);
 }

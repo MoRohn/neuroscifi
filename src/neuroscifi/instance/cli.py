@@ -240,7 +240,10 @@ def _config(db, args, now):
     if args.console_artifact_upload is not None:
         changes["console_artifact_upload"] = args.console_artifact_upload == "on"
     from dataclasses import asdict
-    out = store.set_config(db, changes, now) if changes else {"config": asdict(store.config(db)), "changed": []}
+    # a files setting stated with the value it already has is recorded as the owner's choice: `nsf setup` keeps it
+    out = store.set_config(db, changes, now, stated=[name for name in ("form_learning", "console_artifacts",
+                                                                       "console_artifact_upload") if name in changes]) \
+        if changes else {"config": asdict(store.config(db)), "changed": []}
     repair_notes = []
     for item in args.repair_fixed or ():      # review4 M1: a damaged setting fixed at creation pauses writes
         name, _, text = item.partition("=")

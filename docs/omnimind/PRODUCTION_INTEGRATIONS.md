@@ -13,7 +13,8 @@ Fix lane F5 (`bf3dac6`) is merged too.
 - **Everything here is reached by an owner's explicit command or the owner's console view.** Nothing runs unasked;
   nothing is on the answer path; Pocket, voice, agents and family scopes reach none of it.
 - **One thing is on by default**: the console's "Made and kept" view (`console_artifacts`). Upload from the console
-  and form learning are off.
+  and form learning are off in a bare individual; `nsf setup` turns both on as the owner's choice (upload on, form
+  learning "record", never "apply"; a setting changed by hand is kept; `--without files` declines; ADR-083).
 - **Rollback of the code** is a revert of the lanes' commits; **rollback of the individual's file is not possible by
   restore**: schemas 20 and 21 are forward-only, and the way back is the owner's own copy taken before the upgrade
   ([RUNBOOK.md](RUNBOOK.md)).
@@ -54,9 +55,9 @@ so in the made thing's own words; a very large archive is drawn as its folders w
 | `artifact_max_bytes` | 64 MiB (1 KiB to 1 GiB) | `nsf config --artifact-max-mib N` | the largest file kept or read; memory in the guard's child can reach 256 MiB + 2 x the input + 2 x 256 MiB (896 MiB at the default, about 2.8 GiB at 1 GiB), and the second decode of `make`, `facts` and `relate` in the command can use as much; the help says so, with 344 MiB measured to make a chart from a 60 MiB CSV (fix lane F5) | set it back |
 | `artifact_store_max_bytes` | 2 GiB (0 to 1 TiB) | `nsf config --artifact-store-max-mib N` | the sidecar's total | set it back |
 | `artifact_adapters` | none | `nsf config --artifact-adapters NAME,...` | approves external readers by entry point, distribution and version (`NAME=DIST==VERSION`); another distribution or version is listed "approve it again" and not loaded | `nsf config --artifact-adapters ""` |
-| `form_learning` | `off` | `nsf config --form-learning off\|record\|apply` | record: check verdicts and reactions are kept; apply: plans go through `learn.plan` and the "why" says when a habit decided | `off`; `nsf artifact feedback --reset` removes what was learned |
+| `form_learning` | `off`; `record` after `nsf setup` (ADR-083) | `nsf config --form-learning off\|record\|apply` | record: check verdicts and reactions are kept; apply: plans go through `learn.plan` and the "why" says when a habit decided | `off`; `nsf artifact feedback --reset` removes what was learned |
 | `console_artifacts` | **on** | `nsf config --console-artifacts on\|off` | the console's "Made and kept" view and its routes; off: every route answers 409 naming the command | `off` (next call) |
-| `console_artifact_upload` | off | `nsf config --console-artifact-upload on\|off` | the console accepts files (chunked, capped, through `store.add`) | `off` (next call) |
+| `console_artifact_upload` | off; on after `nsf setup` (ADR-083) | `nsf config --console-artifact-upload on\|off` | the console accepts files (chunked, capped, through `store.add`) | `off` (next call) |
 | `imagine_scenarios` (existing) | off | existing | when on (and `max_imagined_rows` above 0), a production's foresight is also written to the imagined store as a SIMULATION record | off |
 
 A damaged value of any of the six reads as its default. All six are carried by a restore. Constants that are not
@@ -142,7 +143,7 @@ to `main`'s; no route takes a path; ids are `artifact-` and 32 hex digits.
 | `POST /api/artifacts/<id>/feedback` | kept / dismissed / replaced, only while `form_learning` records |
 | `POST /api/artifacts/<id>/forget` | as `nsf artifact forget` |
 | `POST /api/artifacts/make`, `GET /api/artifacts/jobs/<id>` | one production at a time, off the request thread, polled by the page |
-| `POST /api/artifacts/uploads`, `.../<id>/chunk?offset=N`, `.../<id>/finish` | upload, only when `console_artifact_upload` is on: chunks of at most 1 MiB, in order, never past the announced size, at most two unfinished, 600 s expiry, then `store.add` |
+| `POST /api/artifacts/uploads`, `.../<id>/chunk?offset=N`, `.../<id>/finish`, `.../<id>/cancel` | upload, only when `console_artifact_upload` is on: chunks of 1 byte to 1 MiB (an empty chunk is refused and does not extend the time), in order, never past the announced size; at most two unfinished, an upload being finished included; 600 s expiry after the start or the last chunk, checked by every route of the view and at finish (a finish past its time is refused, 404); one finish runs `store.add` at a time in a console server, another waits up to 60 s, then gets a plain 409 "another file is being kept; try again in a moment" and keeps its upload, as does a finish answered 503 (instance busy); `cancel` drops an unfinished upload at once (`{"cancelled": bool}`, false when it is gone already; 409 while it is being finished), and the page sends it whenever an upload fails and for every upload under way when the page is left; the page sends a chunk answered 503 once more after `Retry-After` (at most 10 s), and a finish answered that 409 or 503 again, 2 s apart, up to 4 times in all, before it cancels |
 
 Rollback: `nsf config --console-artifacts off`, or revert lane U's commits; nothing stored changes shape. The console
 lane's display fixes are reverted by its commits `6a07fee` to `82cd651` (and `a1403fe` for the screenshots). Relating

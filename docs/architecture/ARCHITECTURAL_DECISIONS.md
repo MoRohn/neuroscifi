@@ -6361,7 +6361,8 @@ about recording changes.
 
 # ADR-078 Learning the form of a result from outcomes: a per-key majority, because nothing tried beat it
 
-Status: built, off by default (OMNIMIND Wave O-1, lane L). Schema 21 (`form_outcomes`), one owner setting
+Status: built, off by default (OMNIMIND Wave O-1, lane L; default statement amended by ADR-083: an individual that
+went through `nsf setup` has `form_learning` "record"). Schema 21 (`form_outcomes`), one owner setting
 (`form_learning`: "off" | "record" | "apply", default "off"), `artifacts/learn.py`, the commands `nsf artifact feedback
 ID kept|dismissed|replaced:FORM`, `nsf artifact feedback --reset`, `nsf form learned`, `nsf artifact gaps --report` and
 `nsf config --form-learning`. Nothing calls it yet but the owner's commands: the production pipeline (lane P) is the
@@ -6537,7 +6538,8 @@ figures above are kept exactly as measured.
 
 ## ADR-079: the owner console shows, makes and keeps artifacts (OMNIMIND Wave O-1, lane U)
 
-**Status.** Accepted for the integration branch (lane U, 2026-11-26). No migration (schema stays 21).
+**Status.** Accepted for the integration branch (lane U, 2026-11-26). No migration (schema stays 21). Upload's
+"off by default" amended by ADR-083: `nsf setup` turns it on.
 
 **Context.** What the owner kept (`nsf artifact add`) and what NeuroSciFi made (`nsf artifact make`) could be seen only
 from the command line. DESIGN §8 and the outputs audit (§4) state what the console's policy allows: SVG built with DOM
@@ -7337,3 +7339,108 @@ Decisions of behaviour:
   left out; only `--without model|memory`, `--no-model` or `--no-memory` in that run skips it.
 - **Memory whose containers run but whose settings file has a line that cannot be read for certain** shows as
   "ready" with a note and is not started, stopped or fetched until the line is written plainly.
+
+## ADR-082, addition (2026-11-29, with ADR-083's review fixes): a turn-off stated while already off is recorded
+
+`nsf web config --disable` (or `--no-pocket-research`) on an individual whose web access was never on changed
+nothing and so left no row, and a later `nsf setup` turned it on. `webcortex.state.set_config` now takes `stated`:
+a switch the owner names with the value it already has leaves a deletion-log row `{"by": "owner:cli", "stated":
+true, "state_version"}` (none when the last row of that switch is already by the same caller), and setup keeps it
+off. A checkpoint restore still brings back the archive's web settings and the archive's autonomy record as they
+were (only `tick_admission` is carried, ADR-050): an owner's later turn-off of web access or of research on its own
+is not carried into the restored file. Changing that is a decision about which web settings are the owner's current
+choices, and is not made here.
+
+# ADR-083 "Files in, results out" is part of the standard install: `nsf setup` turns on console upload and form learning "record"
+
+Status: the owner's decision of 2026-11-29, after the merge of ADR-082, built on branch `files-on-by-default`. Code:
+`src/neuroscifi/setup_cli.py` (the step `files`), `src/neuroscifi/instance/store.py` (`set_config` records who made a
+change when it is told). No schema change; no built-in default changes. Amends ADR-079 ("*Upload*: a new way for bytes
+to enter, so off by default") and ADR-078 ("off by default", `form_learning` default "off") for an individual that
+went through `nsf setup`.
+
+## Context
+
+The README's OMNIMIND section said: "Everything is off by default except viewing in the console; upload from the
+console page stays off until ...". The owner's words: it "should be included and on by default". ADR-082 already
+decided how the standard install turns things on: the built-in default of a bare individual stays as it is, and
+`nsf setup` is the owner turning a part on, recorded with who and when.
+
+## Decision (the owner's, 2026-11-29)
+
+1. **A new setup step `files`**, after `autonomy` and before `idle`, for the full install and for `--core` (it needs
+   no service). It turns on upload from the console (`console_artifact_upload` true) and recording which results the
+   owner keeps (`form_learning` "record": the console's kept / dismissed / replaced buttons work, and the independent
+   check's verdicts are kept). Its line: "you can hand files to NeuroSciFi from the console, and it remembers which
+   results you keep. Hand over only files you trust. Turn it off: nsf config --console-artifact-upload off". The
+   sentence "Hand over only files you trust." stands wherever upload is reported as on (the step's line, also on
+   `--dry-run` when upload is already on; the plan screen's entry when upload is on or this run turns it on; a
+   skipped step that leaves it on) and nowhere it is off: hostile files are not supported (below).
+2. **Never "apply".** The learner's withheld examination is void by its own rule (ADR-078, correction), so handing what
+   was learned to the planner stays the owner's own choice: `nsf config --form-learning apply`.
+3. **What the owner set by hand is kept.** Each of the two settings is decided on its own. One the owner changed by
+   hand (`nsf config`), whatever its value, is never changed by setup, and the line says so with the one command that
+   changes it ("handing files to NeuroSciFi from the console is kept off as you set it (turn it on: nsf config
+   --console-artifact-upload on)"). With the "Made and kept" view (`console_artifacts`) turned off, upload is not
+   turned on either. Setup tells its own change from one made by hand by the deletion log, as for the web switches
+   (ADR-082): `store.set_config` gained an optional `by`, which setup passes as "owner:setup"; `nsf config` passes
+   none, and every row written before this change, and every row of other callers, is unchanged. A setting counts
+   as set by hand only when the last row's `to` is the saved value. When the saved value is damaged and the last row
+   is the owner's, setup puts the owner's value back and says so (written as "owner:setup:repair", which stays the
+   owner's); a damaged value with no row or with setup's row gets setup's value.
+   - **A choice stated with the value it already has is recorded.** `nsf config --console-artifact-upload`,
+     `--form-learning` or `--console-artifacts` with the value the setting already has changes nothing (`changed`
+     stays empty, no state-version bump), but leaves a row `{"from": v, "to": v, "stated": true}`, so `nsf config
+     --console-artifact-upload off` on a fresh individual is kept by a later `nsf setup`. Saying it again writes no
+     second row. Every reader of setting rows takes a row whose `from` equals its `to`.
+   - **A checkpoint restore keeps who changed each setting.** For every setting a restore carries
+     (`checkpoints.CARRIED_SETTINGS`: every setting `nsf config` changes, these included), the restored file's log ends with the live file's last row of it: a row
+     `carried_by_restore` with the live row's `by` and `stated`, written also when the value equals the archive's
+     (then `from` equals `to`, at the live row's own time), and none when the archive's last row of it already has
+     the same `to`, `by` and `stated` (that very row, or one an earlier restore or rewrite carried: rewriting an
+     archive again, or restoring a rewritten one, adds no second row). Only a live row whose `to` is the value saved
+     there says who chose it: otherwise a value carried because it differs gets a row with no `by` or `stated`, and
+     a value the archive already has gets none. Setup's own change stays setup's, and the owner's stays the owner's,
+     across a restore.
+4. **Declined with `--without files`**, remembered in the setup record's `without` like the other parts, and in
+   the individual: once, a stated row per setting setup would have turned on, by "owner:setup:declined" (nothing on
+   `--dry-run`). A later run that finds no usable setup record (lost, damaged or refused) keeps both off: "left out as
+   you chose (nsf setup --with files brings it back)". `--with files` or `--full` brings it back, over a decline but
+   never over a change made by hand. `--dry-run` writes nothing ("would do", with the values as they are), a second
+   run says "already done", the plan screen has an entry of two lines ("Files in, results out: ….", with "Hand
+   over only files you trust." where upload is on or this run turns it on, and "Setup: …"), and `--json` carries the step with `upload`, `form_learning` and `kept` (every
+   setting kept as the owner set it).
+5. **Settings that cannot be read.** When the individual's settings row as a whole cannot be read (not JSON, or not
+   a JSON object), the step decides and writes nothing and "needs attention" (exit code 3): "your individual's saved
+   settings cannot be read (they are damaged), so setup leaves files in the console as they are. No nsf command
+   repairs settings that cannot be read; a checkpoint archive taken before the damage holds the settings then in
+   force"; the plan screen says "cannot read your individual's saved settings (they are damaged), so it leaves this
+   part as it is; it will need attention." Every other step runs as it did before this step existed.
+6. **A row that changes nothing is no deletion.** A setting row whose `from` equals its `to`, type included (a stated
+   choice, setup's decline, a restore's unchanged value), written while `nsf checkpoint create` writes the archive,
+   does not register the archive stale (`checkpoints._LAST_DELETION`), as a web setting's row never did; a real
+   change still does.
+
+## What stays as it was
+
+- **The built-in defaults.** `InstanceConfig.console_artifact_upload` is false and `form_learning` is "off"; an
+  individual made with `nsf init`, or used without `nsf setup`, has both off. `scripts/reproduce.py` and every default
+  test are unchanged.
+- **The intake.** A file uploaded from the console passes through the same guarded intake as `nsf artifact add`
+  (`artifacts.store.add`: the same limits, `artifact_max_bytes` and `artifact_store_max_bytes`, the same decoding
+  under limits and screening of text, only the file readers the owner approved), after capped chunks held in memory
+  (ADR-079). Turning upload on adds no other path
+  for bytes to enter.
+- **The hostile-file examination still stands at "not supported"**: of the 72 hostile constructions of the third look,
+  70 were refused and 2 were answered instead of refused (the rule requires 0 wrong;
+  `docs/quality/evidence/omnimind_looks3/summary.json`). Hostile files are not supported, and turning upload on does
+  not change that: the owner should hand in files they trust, as with `nsf artifact add`.
+- **Recording changes nothing that is made.** With "record" the owner's reactions and the check's verdicts are kept;
+  what is made is chosen as before until the owner sets "apply".
+
+## Rollback
+
+On one individual: `nsf config --console-artifact-upload off` and `nsf config --form-learning off` (a later `nsf setup`
+keeps them off, also when they were off already, and also in a file restored from a checkpoint), or `nsf setup
+--without files` before the first setup; `nsf artifact feedback --reset` deletes every recorded reaction. In the code:
+revert the branch's commits; the optional `by` and `stated` in a deletion-log row are read by nothing else.

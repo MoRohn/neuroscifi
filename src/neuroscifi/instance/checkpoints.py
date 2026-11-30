@@ -71,8 +71,13 @@ def default_dir(db_path):
 
 
 # Deletions of payload (not the checkpoint bookkeeping that rebuild and prune log, nor a web setting's change:
-# webcortex.state.SETTING_KIND, which deletes nothing).
-_LAST_DELETION = "SELECT COALESCE(MAX(id),0) FROM deletion_log WHERE target_kind NOT IN ('checkpoint','web_setting')"
+# webcortex.state.SETTING_KIND, which deletes nothing, nor an instance setting's row whose "from" is its "to", type
+# included: a stated choice, setup's decline, a restore's unchanged value, which change nothing).
+_LAST_DELETION = (
+    "SELECT COALESCE(MAX(id),0) FROM deletion_log WHERE target_kind NOT IN ('checkpoint','web_setting') AND NOT ("
+    f"target_kind='{store.SETTING_KIND}' AND CASE WHEN json_valid(effects) THEN "
+    "json_type(effects,'$.from') IS NOT NULL AND json_type(effects,'$.from') IS json_type(effects,'$.to') AND "
+    "json_extract(effects,'$.from') IS json_extract(effects,'$.to') ELSE 0 END)")
 
 
 def create(db, db_path, out_dir, now, *, policy="cold"):
@@ -341,6 +346,27 @@ def _live_settings(db):
     return carried, warnings
 
 
+def _live_setting_rows(db):
+    """{name: (requested_at, effects)} of the deletion log's last row of each carried setting that has one and can
+    be read (a row that cannot be read carries no one)."""
+    rows = {}
+    for name, requested_at, effects in db.execute(
+            "SELECT target_id, requested_at, effects FROM deletion_log WHERE id IN (SELECT max(id) FROM deletion_log "
+            f"WHERE target_kind=? AND target_id IN ({','.join('?' * len(CARRIED_SETTINGS))}) GROUP BY target_id)",
+            (store.SETTING_KIND, *CARRIED_SETTINGS)):
+        try:
+            parsed = json.loads(effects)
+        except (ValueError, TypeError):
+            continue
+        if isinstance(parsed, dict):
+            rows[name] = (requested_at, parsed)
+    return rows
+
+
+# What a carried row keeps of the live file's last row of a setting: who changed it, and that it was a stated choice
+_WHO = ("by", "stated")
+
+
 def _acting_rule(value):
     """The timer's admission rule a saved tick_admission acts as (scheduler.tick: only "legacy" is the old rule)."""
     return "legacy" if value == "legacy" else "unified"
@@ -387,6 +413,9 @@ def _read_forgets(db, now, wanted=None):
     settings, warnings = _live_settings(db)
     return {
         "settings": settings, "settings_warnings": warnings, "tick_admission": _live_rule(db),
+        # Who changed each carried setting last (the deletion log's last row of it): the copy's log ends with the
+        # same, so `nsf setup` tells the owner's own choice from its own after a restore too.
+        "setting_rows": _live_setting_rows(db),
         "reverts": _live_reverts(db),
         # Cameras and partners forgotten by name (governance.SCOPE_KINDS): their changepoints carry no tombstone, so
         # the deletion log is the record, as for epochs below.
@@ -488,13 +517,41 @@ def _replay(copy, forgets, now):
         carried = {name: {"from": before[name], "to": value} for name, value in forgets["settings"].items()
                    if saved is not None and (before[name] != value
                                              or isinstance(before[name], bool) != isinstance(value, bool))}
+        live_rows = forgets.get("setting_rows") or {}
+
+        def own(name):
+            # the live file's last row of `name` when its "to" is the value saved there; a row that is not what is
+            # saved says nothing about who chose it (setup_cli._files_look reads it the same way)
+            row = live_rows.get(name)
+            return row if row and "to" in row[1] and store.same_setting(row[1]["to"], forgets["settings"][name]) \
+                else None
+
+        def who(name):
+            row = own(name)
+            return {key: row[1][key] for key in _WHO if key in row[1]} if row else {}
         if carried:
             saved.update({name: change["to"] for name, change in carried.items()})
             copy.execute("UPDATE meta SET value=? WHERE key='config'", (json.dumps(saved, sort_keys=True),))
             for name, change in sorted(carried.items()):
                 copy.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
-                             (store.SETTING_KIND, name, now, json.dumps(change | {"carried_by_restore": True},
+                             (store.SETTING_KIND, name, now, json.dumps(change | who(name) | {"carried_by_restore": True},
                                                                         sort_keys=True)))
+        # A setting whose value the archive already has: the copy's log still ends with the live file's last row of
+        # it (who changed it, when), when that row is the value saved there, unless the archive's last row already
+        # says the same (the same "to", "by" and "stated": that very row, or one an earlier restore or rewrite
+        # carried; so a rewritten archive gains no second row). Value unchanged: from == to.
+        for name in sorted(set(forgets["settings"]) - set(carried)):
+            row = own(name)
+            if saved is None or row is None:
+                continue
+            last = store.last_setting_change(copy, name)
+            if last and "to" in last and store.same_setting(last["to"], row[1]["to"]) and \
+                    last.get("by") == row[1].get("by") and bool(last.get("stated")) == bool(row[1].get("stated")):
+                continue
+            copy.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
+                         (store.SETTING_KIND, name, row[0], json.dumps(
+                             {"from": before[name], "to": forgets["settings"][name], **who(name),
+                              "carried_by_restore": True}, sort_keys=True)))
     if forgets and forgets.get("tick_admission"):
         # The timer's admission rule (ADR-050) is the owner's current choice too: an archive taken under "legacy"
         # never brings the looser rule back, nor one taken under "unified" undoes a later choice. The other web

@@ -17,11 +17,16 @@ headers unchanged):
   POST /api/artifacts/uploads                upload (off unless console_artifact_upload): start, then
   POST /api/artifacts/uploads/<id>/chunk     raw chunks of at most UPLOAD_CHUNK bytes in order (?offset=N), then
   POST /api/artifacts/uploads/<id>/finish    store.add (it decodes under limits and screens text): kept or why not
+  POST /api/artifacts/uploads/<id>/cancel    drops an unfinished upload at once (the page sends it when one fails)
 
 No route takes a path or a file name from the request: an id is a lookup key; an uploaded file's name is only its
 label. The server sends data (JSON) for tables and documents, never markup; bytes only from /content (opaque to the
 browser: octet-stream, nosniff, no-store) and /artifact-image (PNG bytes the store holds, checked to be PNG). Nothing
-is written to disk outside the store; upload chunks live in memory, bounded, and expire.
+is written to disk outside the store; upload chunks live in memory, bounded, and expire. An upload keeps its place
+among MAX_UPLOADS until its finish has kept or refused it, one finish decodes at a time in a server (another waits up
+to FINISH_WAIT seconds, then gets a plain "busy" answer; that upload, and one whose finish met the instance busy (503),
+is kept for the page's retry of the finish), and every route of this view lets expired uploads go, so an abandoned one
+does not wait for another upload call.
 """
 from __future__ import annotations
 
@@ -29,6 +34,7 @@ import hashlib
 import hmac
 import re
 import secrets
+import sqlite3
 import threading
 import time
 from dataclasses import dataclass, field
@@ -52,7 +58,8 @@ MAX_REQUEST = 2000                # characters of what the owner wants to know
 MAX_JOBS = 8                      # finished productions kept for the page to read
 UPLOAD_CHUNK = 1 << 20            # bytes of one upload chunk (the raw body limit of that route alone)
 UPLOAD_TTL = 600.0                # seconds an unfinished upload is kept in memory
-MAX_UPLOADS = 2                   # unfinished uploads at once
+MAX_UPLOADS = 2                   # unfinished uploads at once (one being finished included)
+FINISH_WAIT = 60.0                # seconds a finish waits for the one in progress
 ID = re.compile(r"^artifact-[0-9a-f]{32}$")
 TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 JOB = re.compile(r"^[0-9a-f]{32}$")
@@ -89,6 +96,9 @@ class Shared:
     images: dict = field(default_factory=dict)      # token -> (artifact id, expires, session digest)
     jobs: dict = field(default_factory=dict)        # job id -> dict
     uploads: dict = field(default_factory=dict)     # upload id -> dict
+    # one finish at a time in this server (each holds the file about three times over while store.add decodes it,
+    # beside the guarded child; security review, L1)
+    finish_slot: threading.BoundedSemaphore = field(default_factory=lambda: threading.BoundedSemaphore(1))
 
 
 @dataclass(frozen=True)
@@ -119,6 +129,9 @@ def _config(c):
 
 
 def _on(c):
+    state = shared(c.server)            # every route of this view lets expired uploads go (security review, L1)
+    with state.lock:
+        _expire(state, time.monotonic())
     if not _config(c).console_artifacts:
         raise Conflict(OFF)
 
@@ -642,7 +655,8 @@ def _upload_on(c):
 
 
 def _expire(state, now):
-    for key in [k for k, u in state.uploads.items() if u["expires"] <= now]:
+    """Drop every unfinished upload past its time (one being finished is the finish's to drop). Under state.lock."""
+    for key in [k for k, u in state.uploads.items() if u["expires"] <= now and not u["finishing"]]:
         del state.uploads[key]
 
 
@@ -661,9 +675,11 @@ def upload_start(c, p, q, b):
     with state.lock:
         _expire(state, now)
         if len(state.uploads) >= MAX_UPLOADS:
-            raise Conflict("two uploads are unfinished already; wait for them or reload the page")
+            raise Conflict(f"two files are being sent already; wait for them to finish (one that stops arriving is "
+                           f"let go after {UPLOAD_TTL / 60:.0f} minutes)")
         upload_id = secrets.token_hex(16)
-        state.uploads[upload_id] = {"name": name, "size": size, "parts": [], "received": 0, "expires": now + UPLOAD_TTL}
+        state.uploads[upload_id] = {"name": name, "size": size, "parts": [], "received": 0, "expires": now + UPLOAD_TTL,
+                                    "finishing": False}
     return {"upload": upload_id, "chunk_bytes": UPLOAD_CHUNK}
 
 
@@ -672,7 +688,9 @@ def _upload(state, upload_id):
         raise ValidationError("an upload id is 32 hexadecimal digits")
     found = state.uploads.get(upload_id)
     if found is None:
-        raise NotFound("no such upload (it finished, expired or the console was restarted)")
+        raise NotFound("no such upload (it finished, expired, was cancelled or the console was restarted)")
+    if found["finishing"]:
+        raise Conflict("this file is being kept now")
     return found
 
 
@@ -687,6 +705,8 @@ def upload_chunk(c, p, q, b):
         up = _upload(state, p[0])
         if offset != up["received"]:
             raise ValidationError(f"chunks come in order: the next starts at {up['received']}")
+        if not b:
+            raise ValidationError("a chunk carries at least one byte")
         if up["received"] + len(b) > up["size"]:
             del state.uploads[p[0]]
             raise ValidationError("more bytes came than the file's announced size; the upload is dropped")
@@ -704,15 +724,55 @@ def upload_finish(c, p, q, b):
     _fields(b)
     state = shared(c.server)
     with state.lock:
+        _expire(state, time.monotonic())
         up = _upload(state, p[0])
         if up["received"] != up["size"]:
             raise ValidationError(f"{up['received']:,} of {up['size']:,} bytes came; send the rest first")
-        del state.uploads[p[0]]
-    data = b"".join(up["parts"])
-    up["parts"].clear()
+        up["finishing"] = True      # it keeps its place among MAX_UPLOADS until it is kept or refused
+    # one finish at a time in this server (Shared.finish_slot)
+    if not state.finish_slot.acquire(timeout=FINISH_WAIT):
+        with state.lock:
+            up["finishing"] = False
+        raise Conflict("another file is being kept; try again in a moment")
+    again = False
     try:
-        with activity.track("reading", subsystem="artifacts", purpose="console upload", priority="foreground"):
-            record = store.add(c.db, data, name=up["name"], now=c.now)
-    except ArtifactError as error:
-        return {"kept": False, "why": str(error)}
-    return {"kept": True, "artifact": _summary(c.db, record)}
+        data = b"".join(up["parts"])
+        up["parts"].clear()
+        try:
+            try:
+                with activity.track("reading", subsystem="artifacts", purpose="console upload", priority="foreground"):
+                    record = store.add(c.db, data, name=up["name"], now=c.now)
+            except ArtifactError as error:
+                return {"kept": False, "why": str(error)}
+            return {"kept": True, "artifact": _summary(c.db, record)}
+        except sqlite3.OperationalError as error:
+            # the server answers 503 "instance busy; retry": the upload is kept for the page's next finish (the same
+            # bytes under the same name are the same artifact, if this one was kept before the answer failed)
+            if "locked" in str(error) or "busy" in str(error):
+                up["parts"], again = [data], True
+            raise
+    finally:
+        state.finish_slot.release()
+        with state.lock:
+            if again:
+                up["finishing"] = False
+            else:
+                state.uploads.pop(p[0], None)
+
+
+def upload_cancel(c, p, q, b):
+    """Drop an unfinished upload now (the page sends this when an upload fails or the page is left mid-upload), so it
+    does not hold memory and a place among MAX_UPLOADS until it expires. Cancelling one that is gone already is not
+    an error."""
+    _upload_on(c)
+    _fields(b)
+    if not JOB.match(p[0]):
+        raise ValidationError("an upload id is 32 hexadecimal digits")
+    state = shared(c.server)
+    with state.lock:
+        _expire(state, time.monotonic())
+        found = state.uploads.get(p[0])
+        if found is not None and found["finishing"]:
+            raise Conflict("this file is being kept now; it can no longer be cancelled")
+        state.uploads.pop(p[0], None)
+    return {"cancelled": found is not None}

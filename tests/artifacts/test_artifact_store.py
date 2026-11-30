@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 
 import numpy as np
@@ -181,6 +182,33 @@ def test_the_free_space_reserve_holds_artifacts_too(tmp_path, registry):
 
 
 # ---- intake ---------------------------------------------------------------------------------------------------------
+
+def test_a_label_keeps_no_control_character_c1_included(individual):
+    """A name is only a label: C0, DEL, C1 (\\x9b is CSI, a terminal's escape) and the bidi marks become spaces
+    (security review of the default-on upload, L4; also `nsf artifact add`)."""
+    db, _ = individual
+    assert A.add(db, b"plain words\n", name="b\x9b31mc1.csv", now=T0).label == "b 31mc1.csv"
+    label = A.add(db, b"other words\n", name="a\x1b[2J\x7f\x80\x85\x9f‮b.txt", now=T0).label
+    assert label == "a [2J     b.txt"
+    assert not any(0x7f <= ord(ch) <= 0x9f or ord(ch) < 0x20 for ch in label)
+    assert A.add(db, b"more words\n", name="café  ÿ.txt", now=T0).label == "café  ÿ.txt"
+    # U+061C (the Arabic letter mark) is a bidi mark too
+    assert A.add(db, b"marked words\n", name="a\u061cb.csv", now=T0).label == "a b.csv"
+
+
+def test_the_same_bytes_under_an_old_label_with_c1_or_u061c_are_still_the_same_file(individual, monkeypatch):
+    """A label kept before C1 and U+061C became spaces still holds them; the same bytes under the same name are the
+    same file handed over again (no second artifact)."""
+    db, _ = individual
+    name = "rain\x85\u061cjan.csv"
+    with monkeypatch.context() as m:       # as the version before stored it (C0, DEL and the other bidi marks only)
+        m.setattr(A, "_CONTROL", re.compile("[\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]"))
+        first = A.add(db, b"month,rain\njan,80\n", name=name, now=T0)
+    assert first.label == name
+    again = A.add(db, b"month,rain\njan,80\n", name=name, now=T0)
+    assert again.id == first.id and count(db, "artifacts") == 1
+    assert A.add(db, b"month,rain\njan,80\n", name="other.csv", now=T0).id != first.id     # another name: another
+
 
 def test_only_regular_files_and_a_symlink_only_when_the_owner_names_it(individual, tmp_path):
     db, _ = individual

@@ -42,6 +42,8 @@ This section installs NeuroSciFi as system services. For one person on their own
    nsfs birth
    ```
 
+   An individual made with `nsf init` keeps the built-in defaults: web access, research on its own, upload from the console and form learning are off. `nsf setup`, the personal install, is the owner turning them on (ADR-082, ADR-083; its step `files` turns on console upload and form learning "record", and `--without files` leaves them out). Here each is turned on with its own command when the owner wants it, for example `nsfs config --console-artifact-upload on` and `nsfs config --form-learning record`.
+
 **The two accounts** (only when the idle policy is installed: `--idle`). The console, the worker and Pocket run as `neuroscifi`, which cannot start or stop a model service. The idle pass and the wake requests run as the account that runs the model services (the one in the docker group; below `ops`). The two share one folder and one group, and the installer arranges it. In order:
 
 1. `sudo bash deploy/install.sh --idle --idle-user ops` installs the idle timer and the wake units (disabled), creates the request folder and prints the remaining steps. Add `--db FILE` if the individual is not `/var/lib/neuroscifi/instance.sqlite`.
@@ -286,7 +288,7 @@ Record the date, operator, host, software version (`/opt/neuroscifi/venv/bin/pip
 
 ## 12. Web Cortex (governed web research)
 
-Web access is off until the owner turns it on: `nsfs web config --enable`. Nothing below contacts the internet while it is off.
+Web access is on after `nsf setup` (ADR-082), which records it as the owner's choice; `nsfs web config --disable` turns it off, and a later setup keeps it off (also when it was off already: the command records your choice). A file restored from a checkpoint has the archive's web settings and the archive's record of who changed them: a turn-off made after the archive was taken is not in it, so turn it off there again (after `nsf setup`, if you run setup on that file). An individual made without setup starts with it off, until `nsfs web config --enable`. Nothing below contacts the internet while it is off.
 
 ### Which process runs research
 

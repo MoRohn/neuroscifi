@@ -113,7 +113,7 @@ GIVEN_LABEL = "given by the owner"
 MADE_LABEL = provenance.MADE_NOT_EVIDENCE
 _ID = re.compile(r"artifact-[0-9a-f]{32}")
 _HOW = re.compile(r"[a-z0-9_.:=,;/+-]{1,200}")
-_CONTROL = re.compile(r"[\x00-\x1f\x7f‎‏‪-‮⁦-⁩]")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩]")
 # The artifact scan's boundary (fix lane F1, ruling B): a root counts as named unless a letter or digit touches it, so
 # `notes_<root>.txt`, `<root>-2024.jpg` and `photos/<root>_1.png` are found ("_", "-", ".", "/" are boundaries here,
 # where a file or member name joins words with them).
@@ -728,11 +728,12 @@ def add(db, source, *, name=None, origin="given", scope="owner", follow_symlinks
     label = _label(hint)
     # The same bytes under the same name are the same file handed over again: the artifact already held is returned,
     # with no second row (code review L13; fix lane F1, ruling F). Under another name it is a second artifact (the
-    # name is the owner's own label and the decode's hint), sharing the stored bytes.
-    same = db.execute("SELECT id FROM artifacts WHERE sha256=? AND label=? AND origin='given' AND state='stored' "
-                      "ORDER BY seq LIMIT 1", (hashlib.sha256(data).hexdigest(), label)).fetchone()
-    if same is not None:
-        return get(db, same[0])
+    # name is the owner's own label and the decode's hint), sharing the stored bytes. A stored label is compared as
+    # _label cleans it now: one kept before a character joined _CONTROL (C1, U+061C) still matches its own name.
+    for held, stored in db.execute("SELECT id, label FROM artifacts WHERE sha256=? AND origin='given' AND "
+                                   "state='stored' ORDER BY seq", (hashlib.sha256(data).hexdigest(),)).fetchall():
+        if stored == label or isinstance(stored, str) and _CONTROL.sub(" ", stored).strip() == label:
+            return get(db, held)
     return _store(db, data, label=label, origin="given", maker=None, scope=scope, name_hint=label, declared=None,
                   now=now)
 

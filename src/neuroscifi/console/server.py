@@ -751,6 +751,7 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("POST", "artifacts/uploads", artifact_view.upload_start),
     ("POST", r"artifacts/uploads/([0-9a-f]{32})/chunk", artifact_view.upload_chunk),
     ("POST", r"artifacts/uploads/([0-9a-f]{32})/finish", artifact_view.upload_finish),
+    ("POST", r"artifacts/uploads/([0-9a-f]{32})/cancel", artifact_view.upload_cancel),
     ("GET", r"artifacts/(artifact-[0-9a-f]{32})", artifact_view.detail),
     ("GET", r"artifacts/(artifact-[0-9a-f]{32})/content", artifact_view.content),
     ("POST", r"artifacts/(artifact-[0-9a-f]{32})/image", artifact_view.image),

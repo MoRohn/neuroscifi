@@ -13,8 +13,9 @@ its addition of 2026-11-27 in [../architecture/ARCHITECTURAL_DECISIONS.md](../ar
 - **What is learned is one thing: which form of result a person tends to keep**, per (content kind, purpose,
   device). It is a per-key majority of the owner's reactions and of check verdicts. No model weight, no knowledge and
   no fact is learned.
-- **It is off by default** (`form_learning` = `off`). Nobody has turned it on; no real person's reactions have been
-  recorded or measured.
+- **It is off in a bare individual** (`form_learning` = `off`). Since ADR-083 (owner, 2026-11-29) `nsf setup` sets it
+  to `record`: the owner's reactions and the check's verdicts are kept, and nothing made changes; `apply` stays the
+  owner's own command. No real person's reactions have been measured.
 - **Every figure is of SIMULATED people** with hidden, stable preferences and simulated feedback. None measures
   benefit to a real person.
 - **On the withheld simulated people (one look, on `55f89be`) it is VOID by the rule (two controls were not run; figures reported as measured, establishing nothing under the rule)**; as measured: late / all kept 0.713 /

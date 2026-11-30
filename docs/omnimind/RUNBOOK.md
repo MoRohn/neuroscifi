@@ -37,12 +37,36 @@ its upgrade step 1 now takes it.
 | what | default | on | off | takes effect |
 |---|---|---|---|---|
 | the console's "Made and kept" view | **on** | `nsf config --console-artifacts on` | `nsf config --console-artifacts off` (the view's routes answer 409 with this command) | the next call |
-| upload from the console | off | `nsf config --console-artifact-upload on` | `... off` | the next call |
-| learning which form you keep | off | `nsf config --form-learning record` (keeps reactions and check verdicts) or `apply` (also uses them) | `nsf config --form-learning off`; `nsf artifact feedback --reset` deletes what was learned | the next call |
+| upload from the console | off; **on after `nsf setup`** (ADR-083) | `nsf config --console-artifact-upload on` | `... off` (a later `nsf setup` keeps it off) | the next call |
+| learning which form you keep | off; **"record" after `nsf setup`** (ADR-083) | `nsf config --form-learning record` (keeps reactions and check verdicts) or `apply` (also uses them) | `nsf config --form-learning off`; `nsf artifact feedback --reset` deletes what was learned | the next call |
 | an external file reader | none approved | `nsf config --artifact-adapters NAME` (it prints "approved the file reader X from D version V") | `nsf config --artifact-adapters ""` | the next decode |
 | the largest file kept or read | 64 MiB | `nsf config --artifact-max-mib N` (1 to 1024) | set it back | the next add |
 | the sidecar's total | 2 GiB | `nsf config --artifact-store-max-mib N` | set it back | the next add |
 | a production's foresight in the imagined store | off | the existing `imagine_scenarios` switch (with `max_imagined_rows` above 0) | off | the next make |
+
+"Off" is the built-in default of a bare individual (`nsf init`). `nsf setup` is you turning two of them on, its
+step `files` (ADR-083): upload from the console, and form learning "record"; never "apply", which stays your own
+choice because the learner's examination is void. Its line ends "Hand over only files you trust." wherever it says
+upload is on, as does the plan screen's entry when upload is on or setup turns it on. What setup keeps:
+
+- **A setting you set with `nsf config`** is kept as you set it, also when you set the value it already had (`nsf
+  config --console-artifact-upload off` on a fresh individual leaves a row with `"stated": true`, and changes
+  nothing else). It counts as yours while the saved value is the one you set; if the saved value is damaged, setup
+  puts yours back and says so.
+- **Across a checkpoint restore**: the restored file's log ends with who changed each setting last in the live
+  file (a row `carried_by_restore`, keeping its `by`), so a later `nsf setup` on the restored file keeps what you
+  set and treats its own earlier change as its own. Only a last row whose value is the one saved says who chose
+  it; a rewrite of an archive, or a restore of a rewritten one, adds no second row.
+- **With the "Made and kept" view off**, upload is not turned on.
+- **If the individual's settings cannot be read at all** (the settings row is not JSON), the step changes nothing
+  and needs attention (exit code 3); the other steps run as before. No `nsf` command repairs such a row.
+- **`nsf setup --without files`** leaves both off. It is remembered in the setup record and, once, in the
+  individual (`"by": "owner:setup:declined"`), so a later run that finds the record lost, damaged or refused still
+  keeps both off ("left out as you chose (nsf setup --with files brings it back)"). `--with files` or `--full`
+  brings it back, never over a setting you changed by hand.
+
+Hostile files are not supported (the third look: 70 of 72 refused, 2 answered): hand in files you trust, from the
+console as with `nsf artifact add`.
 
 Nothing else runs on its own: every command below is one you type. The quiet switch has nothing to hold.
 
@@ -177,8 +201,8 @@ The "Made and kept" view lists what is kept (20 a page), shows a made chart, doc
 or PNG picture, its "why", its relations and its check, and has Make (one at a time, about 60 s at most), feedback
 buttons (recorded only when form learning records) and Forget (with a confirmation). The Presence entity stays on the
 view's stage. Other pictures (JPEG, WebP, GIF, TIFF), raw meshes and figures inside DOCX or PDF files are described in
-words with the export command. Upload appears only when turned on; files go through the same keeping as `nsf artifact
-add`. Pocket shows no artifact. Opening a detail reuses the guard's verdict for the same content, one detail decode
+words with the export command. Upload appears only when turned on (`nsf setup` turns it on, ADR-083); files go through the same keeping as `nsf
+artifact add`. Pocket shows no artifact. Opening a detail reuses the guard's verdict for the same content, one detail decode
 runs at a time (a second waits up to 60 s, then is told the view is busy), and a held file is shown without any
 decode.
 

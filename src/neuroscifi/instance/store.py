@@ -594,16 +594,48 @@ def consolidation_warnings(db, held=None, cfg=None):
     return []
 
 
-def set_config(db, changes, now=None):
+def last_setting_change(db, name, kind=SETTING_KIND):
+    """The effects of the deletion log's last row of setting `name` (of `kind`) as a dict: None when there is none,
+    {} when it cannot be read."""
+    row = db.execute("SELECT effects FROM deletion_log WHERE target_kind=? AND target_id=? ORDER BY id DESC LIMIT 1",
+                     (kind, name)).fetchone()
+    if row is None:
+        return None
+    try:
+        effects = json.loads(row[0])
+    except (ValueError, TypeError):
+        return {}
+    return effects if isinstance(effects, dict) else {}
+
+
+def same_setting(a, b):
+    """Whether two saved values of a setting are the same, type included (a saved 1 is not true)."""
+    return a == b and isinstance(a, bool) == isinstance(b, bool)
+
+
+def _already_stated(db, name, value, by):
+    last = last_setting_change(db, name)
+    return bool(last) and "to" in last and same_setting(last["to"], value) and last.get("by") == (
+        None if by is None else str(by)[:64])
+
+
+def set_config(db, changes, now=None, *, by=None, stated=()):
     """Change owner-settable instance settings. Returns {"config": the settings now, "changed": [names]}.
 
     ValidationError for an unknown or fixed setting or a value out of range; nothing is written then. A real change
     bumps the state version and leaves a row in the deletion log (kind 'setting', the name, {"from", "to"}), beside
     the forgets and sweeps whose meaning it changes: the log then shows from when to when expired events left no
-    consolidated reading. Settings saved by older software keep every field they have; a field they lack reads as
-    its default (InstanceConfig.from_json). A lower max_imagined_rows or imagined_lifetime_seconds applies to the
-    imagined records already held, in the same transaction (imagined.bound; "imagined_removed" counts what it removed,
-    absent while zero).
+    consolidated reading. `by` (at most 64 characters) is added to the row as "by" when given, as
+    webcortex.state.set_config records it: `nsf setup` passes "owner:setup", so a later run tells its own change from
+    one made by hand (`nsf config`, which gives none). Settings saved by older software keep every field they have; a
+    field they lack reads as its default (InstanceConfig.from_json). A lower max_imagined_rows or
+    imagined_lifetime_seconds applies to the imagined records already held, in the same transaction (imagined.bound;
+    "imagined_removed" counts what it removed, absent while zero).
+
+    stated: names in `changes` the owner stated explicitly. One that already has the value stated is no change (not
+    in "changed", no state-version bump), but it leaves a row recording the choice: {"from": value, "to": value,
+    "stated": true, "state_version": the current one, "by" as above}, so `nsf setup` keeps it as the owner set it.
+    None is written when the last row of that name already records the same value by the same `by`.
     """
     if not isinstance(changes, dict):
         raise ValidationError("settings must be a JSON object")
@@ -627,11 +659,21 @@ def set_config(db, changes, now=None):
             version = bump_state_version(db)
             db.executemany("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)", [
                 (SETTING_KIND, name, time.time() if now is None else now, json.dumps(
-                    {"from": current[name], "to": changes[name], "state_version": version}, sort_keys=True))
+                    {"from": current[name], "to": changes[name], "state_version": version,
+                     **({} if by is None else {"by": str(by)[:64]})}, sort_keys=True))
                 for name in changed])
             if {"max_imagined_rows", "imagined_lifetime_seconds"} & set(changed):
                 from . import imagined     # a lower limit applies to the records already held (ADR-049)
                 removed = imagined.bound(db, time.time() if now is None else now)
+        said = [name for name in sorted(set(stated) & set(changes) - set(changed))
+                if not _already_stated(db, name, changes[name], by)]
+        if said:
+            version = state_version(db)
+            db.executemany("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)", [
+                (SETTING_KIND, name, time.time() if now is None else now, json.dumps(
+                    {"from": changes[name], "to": changes[name], "stated": True, "state_version": version,
+                     **({} if by is None else {"by": str(by)[:64]})}, sort_keys=True))
+                for name in said])
     out = {"config": asdict(config(db)), "changed": changed}
     if removed:
         out["imagined_removed"] = removed       # absent while zero
