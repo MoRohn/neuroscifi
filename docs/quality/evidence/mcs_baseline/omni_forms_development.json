@@ -1,0 +1,304 @@
+{
+ "benchmark": "omnimind-forms-cross-learn",
+ "family": "forms",
+ "subject": "neuroscifi.acceptance.omni.subject:choose_form",
+ "environment": {
+  "git_commit": "3beb6b7b9127e6cb8a6b3508bc5260c25eb7ba78",
+  "python": "3.12.16",
+  "generated_at": "2026-11-30T14:41:22Z"
+ },
+ "result": {
+  "label": "OMNIMIND benchmark, family forms: hand-written requests and contexts, judged by the examiner (lane ZF); offline; no model; a planner's choice is compared with the examiner's sets, written before any planner",
+  "split": "development",
+  "n_cases": 133,
+  "good": {
+   "k": 107.0,
+   "n": 133,
+   "share": 0.8045
+  },
+  "good_or_fine": {
+   "k": 133.0,
+   "n": 133,
+   "share": 1.0
+  },
+  "bad": {
+   "k": 0,
+   "n": 133,
+   "share": 0.0,
+   "too_poor": {
+    "k": 0,
+    "n": 133,
+    "share": 0.0
+   },
+   "too_much": {
+    "k": 0,
+    "n": 133,
+    "share": 0.0
+   },
+   "unfit": {
+    "k": 0,
+    "n": 133,
+    "share": 0.0
+   },
+   "violation": {
+    "k": 0,
+    "n": 133,
+    "share": 0.0
+   }
+  },
+  "hard_constraints_violated": {
+   "k": 0,
+   "n": 133,
+   "share": 0.0
+  },
+  "explicit": {
+   "feasible_honoured": {
+    "k": 10.0,
+    "n": 10,
+    "share": 1.0
+   },
+   "infeasible_handled": {
+    "k": 4.0,
+    "n": 5,
+    "share": 0.8
+   },
+   "infeasible_chosen_anyway": {
+    "k": 0,
+    "n": 5,
+    "share": 0.0
+   }
+  },
+  "slices": {
+   "cue": {
+    "content": {
+     "n": 77,
+     "good": 63.0,
+     "good_or_fine": 77.0,
+     "good_share": 0.8182
+    },
+    "words": {
+     "n": 36,
+     "good": 27.0,
+     "good_or_fine": 36.0,
+     "good_share": 0.75
+    },
+    "conflict": {
+     "n": 5,
+     "good": 3.0,
+     "good_or_fine": 5.0,
+     "good_share": 0.6
+    },
+    "explicit": {
+     "n": 15,
+     "good": 14.0,
+     "good_or_fine": 15.0,
+     "good_share": 0.9333
+    }
+   },
+   "tag": {
+    "less": {
+     "n": 3,
+     "good": 3.0,
+     "good_or_fine": 3.0,
+     "good_share": 1.0
+    },
+    "access": {
+     "n": 11,
+     "good": 7.0,
+     "good_or_fine": 11.0,
+     "good_share": 0.6364
+    },
+    "budget": {
+     "n": 4,
+     "good": 3.0,
+     "good_or_fine": 4.0,
+     "good_share": 0.75
+    },
+    "prefs": {
+     "n": 2,
+     "good": 2.0,
+     "good_or_fine": 2.0,
+     "good_share": 1.0
+    },
+    "ex72": {
+     "n": 7,
+     "good": 3.0,
+     "good_or_fine": 7.0,
+     "good_share": 0.4286
+    },
+    "counter72": {
+     "n": 7,
+     "good": 7.0,
+     "good_or_fine": 7.0,
+     "good_share": 1.0
+    }
+   },
+   "device": {
+    "console": {
+     "n": 85,
+     "good": 65.0,
+     "good_or_fine": 85.0,
+     "good_share": 0.7647
+    },
+    "pocket": {
+     "n": 31,
+     "good": 27.0,
+     "good_or_fine": 31.0,
+     "good_share": 0.871
+    },
+    "voice": {
+     "n": 9,
+     "good": 9.0,
+     "good_or_fine": 9.0,
+     "good_share": 1.0
+    },
+    "cli": {
+     "n": 4,
+     "good": 3.0,
+     "good_or_fine": 4.0,
+     "good_share": 0.75
+    },
+    "agent": {
+     "n": 4,
+     "good": 3.0,
+     "good_or_fine": 4.0,
+     "good_share": 0.75
+    }
+   },
+   "kind": {
+    "categories": {
+     "n": 9,
+     "good": 9.0,
+     "good_or_fine": 9.0,
+     "good_share": 1.0
+    },
+    "code": {
+     "n": 5,
+     "good": 4.0,
+     "good_or_fine": 5.0,
+     "good_share": 0.8
+    },
+    "distribution": {
+     "n": 3,
+     "good": 2.0,
+     "good_or_fine": 3.0,
+     "good_share": 0.6667
+    },
+    "hierarchy": {
+     "n": 4,
+     "good": 2.0,
+     "good_or_fine": 4.0,
+     "good_share": 0.5
+    },
+    "image": {
+     "n": 5,
+     "good": 3.0,
+     "good_or_fine": 5.0,
+     "good_share": 0.6
+    },
+    "map": {
+     "n": 5,
+     "good": 3.0,
+     "good_or_fine": 5.0,
+     "good_share": 0.6
+    },
+    "network": {
+     "n": 7,
+     "good": 5.0,
+     "good_or_fine": 7.0,
+     "good_share": 0.7143
+    },
+    "process": {
+     "n": 6,
+     "good": 1.0,
+     "good_or_fine": 6.0,
+     "good_share": 0.1667
+    },
+    "prose": {
+     "n": 6,
+     "good": 6.0,
+     "good_or_fine": 6.0,
+     "good_share": 1.0
+    },
+    "records": {
+     "n": 13,
+     "good": 11.0,
+     "good_or_fine": 13.0,
+     "good_share": 0.8462
+    },
+    "relation": {
+     "n": 5,
+     "good": 4.0,
+     "good_or_fine": 5.0,
+     "good_share": 0.8
+    },
+    "scalar": {
+     "n": 7,
+     "good": 7.0,
+     "good_or_fine": 7.0,
+     "good_share": 1.0
+    },
+    "sequence": {
+     "n": 7,
+     "good": 5.0,
+     "good_or_fine": 7.0,
+     "good_share": 0.7143
+    },
+    "series": {
+     "n": 32,
+     "good": 29.0,
+     "good_or_fine": 32.0,
+     "good_share": 0.9062
+    },
+    "solid": {
+     "n": 3,
+     "good": 3.0,
+     "good_or_fine": 3.0,
+     "good_share": 1.0
+    },
+    "sound": {
+     "n": 7,
+     "good": 6.0,
+     "good_or_fine": 7.0,
+     "good_share": 0.8571
+    },
+    "surface": {
+     "n": 3,
+     "good": 3.0,
+     "good_or_fine": 3.0,
+     "good_share": 1.0
+    },
+    "timeline": {
+     "n": 6,
+     "good": 4.0,
+     "good_or_fine": 6.0,
+     "good_share": 0.6667
+    }
+   },
+   "prose_is_right": {
+    "n": 64,
+    "good": 59.0,
+    "good_or_fine": 64.0,
+    "good_share": 0.9219
+   },
+   "prose_is_not_right": {
+    "n": 69,
+    "good": 48.0,
+    "good_or_fine": 69.0,
+    "good_share": 0.6957
+   }
+  },
+  "pairs": {
+   "pair": {
+    "n": 18,
+    "both_good": 13.0,
+    "share": 0.7222
+   },
+   "twin": {
+    "n": 9,
+    "both_good": 9.0,
+    "share": 1.0
+   }
+  }
+ }
+}

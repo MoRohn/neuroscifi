@@ -1,0 +1,138 @@
+# Known limitations (deliverable O, started)
+
+Status: 2026-11-30, Wave 0. This is the start of deliverable O of the directive's section 24: what the programme
+already knows will not be delivered, or cannot be measured honestly, before anything is built. Later waves add to it
+from what they measure; nothing here is removed except by a measurement that says so. Sources: the Wave 0 audits
+([COGNITIVE_ARCHITECTURE_AUDIT.md](COGNITIVE_ARCHITECTURE_AUDIT.md), cited A §n), the scientific assessment
+([RESEARCH_ASSESSMENT.md](RESEARCH_ASSESSMENT.md), B §n), the capability matrix
+([CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md)), the Wave 0 evaluation design, the adversarial review of the design and
+the evaluation design, and the programme's rulings (version 3) with the owner's answers of 2026-11-30.
+
+## 1. What cannot be measured honestly here, and what is claimed instead
+
+| Directive item | Why it cannot be measured here | What is claimed instead |
+|---|---|---|
+| Improvement on real experience | no settled real outcomes exist; the owner has said there is **no live individual with readings yet**; the owner's files are out of bounds for every lane | "in synthetic worlds driven through the real modules", on every figure. Nothing is measured on real use |
+| Human-authored test examples (section 11) | the owner is the only available human author and answered **"not now"** | **unmet**. Text written by a model lane is labelled "independently authored (model)", never human-authored. (Had the owner written the proposed tier, about 24 looks, a rate would carry a standard error near 0.07-0.09: enough to show a gross failure and nothing finer) |
+| Real resource pressure | the host is shared; other tenants and the running `neuroscifi-*` containers must not be touched | a **simulated** gate schedule at the `background_gate` seam, and rlimits on the benchmark's own child process. Never real host pressure |
+| Model weight adaptation | prohibited: `evolution.model_adaptation_guard` refuses autonomous origins; ledger levels 4-5 are refused; ruling R10 | not built, not measured |
+| Reasoning accuracy; deficiency attribution to reasoning | no reasoning component runs offline (no model in the benchmark) | not measured; stated as not measured |
+| GPU time, energy | the planned mechanisms use no GPU; energy is not directly measurable here | GPU: "not used", guarded by an import check; energy: "not measured" |
+| Latency of a full interactive answer | the model's generation time needs the model service | observe-to-decide (`nsf bench`) and the answer path with a stub model: "without generation time" |
+| Device disconnection with real devices | no devices in the benchmark | a dropped connection at the transport seam in a test server |
+| 100 cycles on the knowledge-cycle track at full size | no run beyond 16 cycles was ever recorded; a larger `--cycles` redraws the whole world | measured first by a cost pilot; if too slow, 100 cycles on a stated subset, descriptive |
+| Unseen contexts in the strong sense | every world is written by this project's lanes | unseen draws and shape variants written by a separate lane: "not evidence about inputs written any other way" |
+| Strategy-selection and replay effectiveness | no planned mechanism selects strategies; replay is not built (it never re-injects evidence) | "no mechanism to measure"; re-testing is measured instead |
+| The live individual's readings per scope | the owner's data; no live individual with readings exists | the sparse regime is a primary regime of the synthetic benchmark; whether the first mechanism would act on real data is unknown |
+
+## 2. What will not be delivered
+
+The full list, with reasons, is [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) section 11. In short: model weight
+adaptation; self-modifying code or any learner that can reach its evaluator, sentinel, budgets, permissions or
+admission thresholds; replay of evidence into beliefs or knowledge; interleaving; deficiency counts driving plasticity
+directly; learning progress as a control signal; bandit selection of strategies (not now); research prioritisation as
+an MCS mechanism (not now); a reader for the procedural provider weights; settlement of graph forecasts and kept
+what-if answers (no real outcome exists: breaks B3 and B4 stay open, and B5 and B6 too); action-conditioned
+forecasting; predictive-coding dynamics as an architecture; further work on scenario records and automatic
+supersession; new gate inputs without a measurement; a GPU path; OMNIMIND interpretations as a learning signal; a new
+Presence word or MCP tool; human-authored test material (owner: not now).
+
+Two directive items were found missing from the Wave 0 design by the adversarial review and are **open**: the ten
+plasticity-profile dimensions of section 7 and its seven knowledge categories are not mapped one by one; only the
+reading error is a profile dimension in the plan.
+
+## 3. Techniques rejected for this system
+
+As graded in [RESEARCH_ASSESSMENT.md](RESEARCH_ASSESSMENT.md) section 9.1, kept rejected by the rulings:
+
+| Rejected | Reason |
+|---|---|
+| Elastic Weight Consolidation, Synaptic Intelligence, Memory Aware Synapses | approximate what the core already computes exactly; they need weights and loss trajectories |
+| Experience replay into beliefs; interleaving | double counting (the copy defect by another route); conjugate updates are order-invariant |
+| MAML, learned optimisers, IDBD-style meta-gradients (unless the graph learner is online-gradient) | no differentiable inner learner, too few tasks, compute; VeLO's generality contested |
+| Population-based training (live), Hyperband | selection on noisy evaluations; no parallel population; grid or random search suffices offline |
+| Contextual bandits (now) | data volume; the earlier contextual examination was void |
+| The free-energy principle or active inference as the architecture; predictive-coding message passing | not falsifiable as used; adds no computable function beyond the Bayes already present |
+| The hierarchical Gaussian filter | a discrete grid does the job with fewer assumptions |
+| BCM thresholds, synaptic tagging, synaptic scaling, complementary learning systems as new subsystems | their functions already exist or have no counterpart; analogies only |
+| Learning progress or deficiency counts as direct plasticity controls | noisy at small n; integral windup and positive feedback |
+| Schema consistency as acceptance evidence | self-referential corroboration |
+| Model self-assessment as any gate or reward | replicated negative evidence; objective hacking |
+| Fused multi-metric scores | they hide critical regressions |
+
+## 4. Limits of the first mechanism, known before it is built
+
+The first adaptive mechanism is per-scope selection of the reading error by predictive score, with a sparse route
+(Rulings v3). What is already known about it, from arithmetic on the code and the design (not from a measurement):
+
+- **A gain would be a gain in predicting readings, nothing wider.** The mechanism is selected by predictive score and
+  judged by predictive score on later readings; that is not circular (the judged readings are future ones and the
+  truth is the generator's), but whether better predictions improve any decision the owner sees is not shown by it.
+- **It barely moves decisions.** A factor is identifiable at |p − 0.5| ≥ 0.37 (`instance/beliefs.py:60`); across the
+  whole grid that is reached after a net 1-3 agreeing readings (e = 0.05 and 0.10: 1; 0.15 and 0.20: 2; 0.30: 3). Its
+  product effect would fall on change alarms and owner questions, which is why false alarms, detection delay,
+  recovery, owner questions and confidently wrong beliefs gate its verdict.
+- **As first designed, it would rarely have acted.** With a 64-reading minimum, a 3.0-nat margin, a 64-reading dwell
+  and at most 2 revisions per scope per 30 days, the share of readings that arrive after a stream's 64th reading was
+  at most 0.11 at 14 cycles, 0.39 at 30 and 0.74 at 100 (upper bounds), and about 180 readings were needed to move a
+  truly cleaner scope (true e = 0.05) away from 0.10. This is why the rulings added the sparse route and choose the
+  primary horizon from exposure arithmetic; whether the amended mechanism acts often enough is itself a result to be
+  measured.
+- **It may never act on a real individual.** Readings are bits the owner declares by hand; no document estimates
+  readings per scope on real use, and no live individual with readings exists yet.
+- **It cannot by itself move "learning-efficiency growth"**, the directive's "better at learning over time": one
+  scope's noise level learns nothing for another. The sparse route's pooling is the one part that carries information
+  across scopes. Reported, not assumed.
+- **"Supported" is not expected to be common.** The acceptance rule is a conjunction of about fifteen conditions; a
+  truly good mechanism can fail one by chance, so "inconclusive" is expected to be common. That is the conservative
+  direction, and a real cost.
+
+## 5. Limits of the evaluation itself
+
+- **Everything is synthetic, written by this project's lanes.** The strongest result the design can produce is
+  "supported in synthetic worlds whose families and conventions are listed". Separate lanes reduce, and do not
+  remove, the common-author problem.
+- **The mixture decides the size of every effect.** How often scopes are volatile, noisy or sparse is drawn from
+  ranges a lane chose; a mechanism can be "supported" under these ranges and useless under the owner's real ones,
+  which are unmeasured. Per-family figures are published so a reader can reweight.
+- **Spreads are guesses until the pilot.** Every recorded spread rests on 3-4 seeds and one metric; the belief-stream
+  track has none. The plan fixes the number of world instances only after a 20-instance pilot.
+- **The simulated owner** removes real interaction: the core relearns only on the owner's confirmation and asks at
+  most three questions per epoch per week, so the unchanged system's recovery is partly the owner model's doing.
+- **The leak audit checks only features someone thought of.** A convention nobody listed can still exist.
+- **Sealed sets depend on a public randomness beacon** (drand, reachable from this host): the set is drawn at look
+  time from the freeze commit and a beacon round named before it is published. Before that method, every sealed set
+  was a plaintext file guarded by procedure only, and two of the three Genesis withheld sets were partly spent through
+  lanes that saw their failure categories.
+- **Compute is a guess**: about 30-50 CPU-hours for the whole plan (6-10 hours of wall time at 6 workers), not
+  measured; a cost pilot comes first.
+- **No experiment has been run in Wave 0.** The discovery and design lanes read the code (and made two scratch
+  checks); the baseline lane runs the existing regression suites only. Runtime figures beyond the recorded ones are
+  guesses.
+
+## 6. Open results inherited from the earlier programmes
+
+MCS starts from these; it does not close them by being built, and none of them is reinterpreted here:
+
+| Result | Figures | Source |
+|---|---|---|
+| The learning loop shows "no measured gain" and sits below a blind round-robin of the same budget | held-out 0.631 / 0.571 against 0.786 / 0.708; withheld 0.17-0.26 below; beats no loop on every seed in 1 world of 3 | A §0 item 5; A §10.1-10.2 |
+| Knowledge decays over repeated cycles in every configuration | 0.875 → 0.438 and 0.854 → 0.463 over 14 cycles (partly by the worlds' design) | A §10.2 |
+| Copies and the system's own outputs count as independent support at the shipped defaults | held-out 127 rows below the two-root bar (40 false), 142 of 612 true values not held; withheld 110 (26 false), 129 of 356 | A §7.2 |
+| Stated confidence worse than a constant on the withheld worlds | Brier 0.250 / 0.323 / 0.282 against 0.248 / 0.218 / 0.239 | A §0 item 15 |
+| The withheld sets the project owns are spent | learning-cycle worlds 3 looks, source worlds 2, counterfactual family 5 | A §10.11 |
+| Predictive regulation is supported on a simulated plant only, and fails its own shadow criterion on staged data | 0.80 / 0.83 breaches avoided; 198 added false alarms against 78 added hits; no host week run | A §10.5 |
+| Hostile files: not supported (OMNIMIND) | 2 of 72 answered instead of refused on the third look; not diagnosed | Appendix A of A |
+
+## 7. What a build would carry
+
+- **Schema changes are forward-only.** The planned MCS migrations run on open whatever the settings; an individual
+  file or archive touched by an MCS build cannot be opened or restored by `e4d17af`-era software ("Instance schema N
+  is newer than this software"). The rulings add a checkpoint before the first MCS migration and require the
+  rollback sentence to say "the same software".
+- **A changed noise profile changes what the owner already saw**: beliefs are computed on read, so an applied profile
+  rewrites past posteriors. The rulings require a distinct resolution wording (not "resolved by evidence", which
+  today's path writes, `instance/executive.py:273`) and an apply-time check that the scope has no open question
+  (`executive.py:485`).
+- **Surfaces stay narrow.** No instance setting is changed from the console today; Pocket has no owner scope; the MCP
+  tool set is frozen at six by a test; Presence shows a running MCS job only through the existing word `analyzing`.

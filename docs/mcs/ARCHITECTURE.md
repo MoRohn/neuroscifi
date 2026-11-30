@@ -1,0 +1,1461 @@
+# MCS architecture and component contracts (deliverable D)
+
+Status: 2026-11-30. Wave 0 of the Metaplastic Cognitive System (MCS) programme. **Design only: nothing described
+here is built** except the Wave 0 foundations named in section 19 (the forget-rule registry; the statistics,
+verdict and seal modules). Subject: branch `mcs`, cut from `main` at `3beb6b7`, schema 21. This is the architecture
+after the adversarial review of 2026-11-30 and the owner's three answers of the same day; where it differs from the
+first draft, section 20 says how and why. Companion documents: [EVALUATION_PLAN.md](EVALUATION_PLAN.md),
+[PREREGISTRATION.md](PREREGISTRATION.md), ADR-084 to ADR-093 in
+[ARCHITECTURAL_DECISIONS.md](../architecture/ARCHITECTURAL_DECISIONS.md),
+[CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md), [FORGET_RULES.md](FORGET_RULES.md).
+
+Paths are under `src/neuroscifi/` unless they start with `tests/`, `docs/` or `scripts/`; line numbers are those
+of the `mcs` working tree of 2026-11-30 with the information-display fix in it (at `3beb6b7` the lines of
+`instance/beliefs.py` after :604 are 24 lower, and `instance/information.py` differs). A number called a
+threshold or an envelope constant is registered: section 7.9 lists every one, and the preregistration says which
+are fixed now and which are fixed from development data before any held-out or sealed run. A cost given without
+a source is an estimate to be measured in the wave named.
+
+Words used with one meaning: a **scope** is one camera root or one word partner of one epoch (what
+`beliefs.scope_of` names, `instance/beliefs.py:300`); a scope's **segment** is its readings since the latest
+confirmed change of that scope or of the mechanism; a **profile** is the registered parameter value in force for
+one scope; a **mechanism** is one adaptive rule that is promoted or reverted as a whole; a **look** is one
+preregistered evaluation on a set drawn at look time (section 16).
+
+Nothing here is a claim of consciousness, awareness, general intelligence or accelerating improvement. The first
+adaptive mechanism is "per-scope selection of an observation-noise parameter by predictive score". It is called
+metaplastic only in this sense: a reading moves a belief's log-odds by ln((1 - e)/e), so e is the scope's learning
+rate, and the mechanism lets the scope's own record of predictions and outcomes set it.
+
+## 1. Thesis
+
+MCS is not a learner beside the individual. It adds four things to the existing one:
+
+1. a measurement of how well each existing predictor predicts (the ledger, section 4);
+2. two registries computed from that measurement (competence and deficiency, section 5);
+3. one small set of registered parameters that the measurement may move, inside an envelope the mover cannot
+   reach (sections 6, 7 and 11);
+4. a state machine that carries a proposed change from a measured deficiency to the owner's decision and back out
+   again (section 12).
+
+Everything it stores is a reference, a digest or a number. Nothing it computes is evidence. With every MCS setting
+off, the individual computes what the same software computes without MCS (section 13 proves it; section 14 says
+what "the same software" excludes).
+
+| Idea | What it is in this system | Named techniques not built, and why |
+|---|---|---|
+| Metacognition | Track records of settled external outcomes with intervals; proper scores per prediction family; a score gap as the one deficiency a mechanism may act on | Model self-assessment as a gate (replicated negative evidence, ADR-054). Expected value of control as a ranking executive (no owner-accepted utilities). Learning progress as a control signal (failed its preregistered rule) |
+| Metaplasticity | Per scope, the reading-error value that best predicts that scope's own readings, on a fixed grid, shrunk toward what the individual's other scopes show (section 7) | BCM thresholds, synaptic tagging, synaptic scaling (no counterpart: the exact posterior already lowers its gain as evidence accumulates). EWC, Synaptic Intelligence, Memory Aware Synapses (approximations of what the core computes exactly; they need weights). MAML, learned optimisers, population-based training (no differentiable learner; weight adaptation is prohibited). Bandits over strategies (about 1,500 rewarded decisions per arm needed) |
+| Predictive coding | Every prediction that has a real later outcome is scored by a proper rule against that outcome | Message-passing predictive coding and free-energy architectures (no function beyond the Bayes already present). The hierarchical Gaussian filter (a grid does the job with fewer fitted couplings) |
+| Complementary learning | The two stores that exist (expiring journal, consolidated readings), a retention measurement, re-testing with new observations, proposals that end in the owner's acceptance | Replay into beliefs or knowledge (a re-presented reading counts twice). Interleaving (the updates are order-free). A second memory |
+| Homeostasis | Fixed bounds, dwell, cooldown and budgets stated in readings; a read-only sentinel that can only suspend and roll back; one admission function for background work | Literal synaptic scaling. Gaussian-process safe exploration (a grid of five points needs none) |
+
+Three facts of the code decide the shape.
+
+1. Beliefs are exact posteriors over hidden bits, recomputed on every read from SQL counts (`beliefs.py:1-27`,
+   `_aggregate` :491, `_infer` :579). No belief is stored, so a parameter of the belief model is either a versioned
+   record that the read path consults, or nothing; and changing it changes every belief of that scope at once.
+2. Inside one mechanism segment, a camera or word factor's contribution to the evidence is
+   ln 1/2 + ln[(1-e)^a e^b + (1-e)^b e^a] for its counts (a, b), whatever the mechanism bit is (`_infer` :599-604;
+   `_fresh` :960-962 is the same expression). So a scope's segment is a self-contained stream whose predictive
+   score depends on its two counts alone, with no label other than its own readings.
+3. A scope relearns only when the owner confirms a change (`beliefs.py:9-16`; `executive._record_answer` :475). A
+   change rate inside the belief would relearn without the owner. The first mechanism therefore selects under the
+   model the product applies (no change inside a segment), and change sensitivity is a separate, later mechanism
+   judged on alarm quality (section 8).
+
+**What M1 can and cannot move.** It can move how well a scope's later readings are predicted, and through the
+change detector (which scores with the same per-scope terms, `beliefs.py:889, 910`) how often and how soon the
+owner is asked. It cannot move knowledge, retrieval or reasoning. It can move "learns faster in later scopes"
+(the directive's learning-efficiency growth) by one route only: the pooled prior of section 7.4 lets a new scope
+start from what earlier scopes showed. That quantity is reported, not gated (EVALUATION_PLAN 7.5).
+
+## 2. Package boundary
+
+`src/neuroscifi/mcs/`, by the wave in which each module first has a function:
+
+| Module | Wave | Responsibility | Public functions | Writes | Extends, does not duplicate |
+|---|---|---|---|---|---|
+| `contracts.py` | 1 | Fixed names: families, outcome sources, states, reason codes, id prefixes | constants, frozen dataclasses | - | `provenance.py` (uses `PREDICTION`; adds no kind) |
+| `lineage.py` | 1 | What a forget and a restore do to MCS rows; scope digests | `digest(db, epoch, channel, root)`; `purge_orphans(db) -> dict`; `readings_forgotten(db, scopes) -> dict`; `replay(copy) -> dict` | deletes MCS rows | `governance.root_digest`, the orphan purge of `imagined.py` |
+| `ledger.py` | 1 | One read interface over predictions with a real outcome; the scoring rules | `emit`, `settle`, `settled(db, family, *, since, as_of, scope)`, `score(rows)`, `prequential(db, epoch)` | `mcs_predictions` | `web_predictions`, `evolution.calibration` (read through adapters, never copied) |
+| `competence.py` | 1 | Competence registry and retention figures, computed on read | `registry(db, *, as_of)`, `calibration`, `retention(db, *, a, b)` | nothing | `evolution.metrics`, `readiness.report`, `executive.precision` |
+| `status.py`, `cli.py` | 1 | One read function for every surface; `nsf mcs` | `section(db, db_path, now, scope)`; `register(sub)` | nothing (the CLI calls `lifecycle` and `store.set_config`) | `self_description._build`, `cli.COMMAND_MODULES` |
+| `registry.py` | 4 | The adaptation surface: parameters, grids, bounds, envelope constants, the excluded list, projection | `PARAMETERS`, `ENVELOPE`, `EXCLUDED` (frozen); `project(name, index)`; `step_allowed(name, old, new)` | - | the shape of `evolution.update_research_policy` |
+| `plasticity.py` | 4 | M1: counts per scope, score table, pooled prior, posterior, the named candidate, the resolver the belief path reads | `table(db) -> dict`; `candidate(db, scope) -> Delta or None`; `profiles(db, epoch) -> dict or None`; `active(db, capability) -> bool` | nothing | `beliefs` (per-scope log terms passed in; no second inference) |
+| `diagnose.py` | 4 | The score-gap deficiency (the only stored deficiency); the mapping of the directive's failure classes to records | `sweep(db, now) -> dict`; `open(db)`; `classes(db) -> dict` | `mcs_deficiencies` | hypothesis origins, gate decision records (referenced, not copied) |
+| `lifecycle.py` | 4 | Proposal state machine, forward test, apply, rollback, promotion check | `draft`, `advance`, `decide`, `apply`, `rollback`, `step(db, now)`, `promote(db, capability, ledger_path, result, now)` | `mcs_proposals`, `mcs_profiles`, `mcs_counts` | `strategies.record` (`webcortex/strategies.py:135`) for promotion rows |
+| `homeostasis.py` | 4 (limits), 5 (admission) | `change_allowed` (dwell, cooldown, budgets); later `admit` and `step` for background work | `change_allowed(db, scope, now)`; `admit(db, db_path, activity, *, now)` | nothing | the four existing admission checks (section 11) |
+| `sentinel.py` | 4 (regret, reversals, pins), 5 (the rest) | Read-only stability checks with fixed thresholds | `check(db, now) -> list[Finding]`; `enforce(db, findings, now)` | `mcs_holds` (insert), a `rolled_back` revision | the watchdog shape of `resources/shadow.py` |
+
+Outside the package: `webcortex/independence.py` (section 10: the source relation is part of the evidence path and
+is owned by the Web Cortex, so the learner package never sits on the admission path); `instance/forget_rules.py`
+(section 3.4); `acceptance/mcs/` (measurement only: worlds, arms, statistics, the one verdict implementation
+`rule.py`, the seal `seal.py`, the look tool `final.py`).
+
+Not created, with the reason: `executive.py` (the executive is `instance/executive.py`); `episodic.py` (the journal
+and the consolidated readings are the episodic stores); `replay.py` (nothing is replayed, section 9);
+`consolidation.py` (the name belongs to ADR-044); `provenance.py` inside `mcs/` (see above); `telemetry.py` (the
+status record is `self_description`); `evaluate.py` (a second verdict implementation; the product checks a result
+line instead, section 12.4); `isolation.py`, `rehearsal.py` and a job runner (section 18).
+
+Import rules, enforced by one test (`tests/mcs/test_boundaries.py`, an AST and SQL-string scan in the manner of
+`tests/webcortex/test_imagined_quarantine.py`):
+
+- No `neuroscifi.mcs` module imports `neuroscifi.acceptance`; `neuroscifi.acceptance.mcs` is in
+  `background.MEASUREMENT_ONLY` (`background.py:194`), so nothing in the product imports it.
+- No module of `instance/`, `webcortex/` or `resources/` imports `neuroscifi.mcs`, except the named hooks:
+  `instance/governance.py` and `instance/checkpoints.py` (`lineage`), `instance/beliefs.py`
+  (`plasticity.profiles`), `instance/executive.py` (`ledger.emit`), `self_description.py` (`status.section`).
+- `sentinel.py` imports only `contracts`, `registry`, `ledger` and non-MCS modules. `plasticity.py`,
+  `diagnose.py` and `lifecycle.py` do not import `sentinel` and contain no SQL naming `mcs_holds`.
+- Only `mcs/cli.py` calls `store.set_config`. No MCS module calls `rules.register`, `state.set_config`, a
+  `background` mutator, `evidence.observe`, `consolidate.run` or `knowledge.decide`, and none contains an `INSERT`,
+  `UPDATE` or `DELETE` on a table it does not own (`lineage` deletes MCS tables only). `strategies.record` is
+  called only from `lifecycle.promote` and the owner's revert.
+- No MCS module imports the inference gateway: no model is called anywhere in MCS.
+
+## 3. Data contracts
+
+### 3.1 Tables
+
+All tables are in the individual's one SQLite file, added by forward-only migrations appended to
+`schema.MIGRATIONS` (section 14). No column holds a scope, epoch or partner name: only `lineage.digest` values
+(sha256 of instance id, epoch, channel and root, 16 hex, salted as `governance.root_digest` is). Text columns hold
+fixed words from `contracts.py`; JSON columns hold numbers, booleans and fixed words (a write-time check, as
+`strategies._bounded`, `strategies.py:268`). Every column that can hold a reference gets the `_NO_IMAGINED` and
+artifact-id refusal triggers (`schema.py:35`).
+
+| Table (migration, wave) | Columns | Keys and constraints |
+|---|---|---|
+| `mcs_predictions` (22, W1) | `id`; `family`; `target_kind`; `target_ref`; `scope_digest` NULL; `epoch_digest` NULL; `issued_at`; `issued_state_version`; `due_at` NULL; `distribution` JSON; `mechanism`; `mechanism_version`; `settlement_rule`; `outcome_source` NULL; `outcome` JSON NULL; `settled_at` NULL; `status` | PK `id`; `status` in open / settled / void / expired; `outcome_source` in owner / later_reading / heldout_data / host_measurement / own_pipeline; issued columns never rewritten; outcome filled once |
+| `mcs_refs` (22, W1) | `owner_kind`; `owner_id`; `ref_kind`; `ref_id` | PK all four; index (`ref_kind`, `ref_id`) |
+| `mcs_deficiencies` (23, W4) | `id`; `capability`; `scope_digest`; `epoch_digest`; `criterion`; `measure` JSON (the odds, the counts); `opened_at`; `opened_state_version`; `status`; `closed_at` NULL; `close_reason` NULL | PK `id`; unique (`capability`, `scope_digest`) where `status` = 'open' |
+| `mcs_proposals` (23, W4) | `id`; `content_key` NULL; `capability`; `parameter`; `scope_digest`; `epoch_digest`; `deficiency_id`; `from_index`; `to_index`; `rule_version`; `basis` JSON (counts and segment start at naming, the accumulated forward score and the counts at the last counted pass, the preview); `state`; `outcome` NULL; `history` JSON; `created_at`; `updated_at` | PK `id` = `mp_` + 32 random hex characters; `content_key` unique where not NULL; one non-terminal proposal per (`scope_digest`, `parameter`); `capability`, `parameter`, `from_index`, `to_index`, `rule_version` never rewritten |
+| `mcs_profiles` (23, W4) | `scope_digest`; `epoch_digest`; `parameter`; `revision`; `value_index`; `state`; `proposal_id` NULL; `applied_at`; `applied_state_version`; `basis` JSON (counts and segment start at apply) | PK (`scope_digest`, `parameter`, `revision`); `state` in applied / rolled_back / reset; append-only while the scope lives; CHECK `value_index` inside the grid |
+| `mcs_holds` (23, W4) | `id`; `target` (all / capability / scope); `capability` NULL; `scope_digest` NULL; `at`; `by`; `reason`; `cleared_at` NULL; `cleared_by` NULL | `by` in sentinel / owner; only `cleared_at` and `cleared_by` may change, once, and `cleared_by` must be 'owner' |
+| `mcs_counts` (23, W4) | `capability`; `event`; `n` | PK (`capability`, `event`); `event` is a fixed word (drafted, supported, unsupported, approved, rejected, applied, rolled_back, retained, withdrawn, removed_by_forget) |
+
+Not created: a competence or retention snapshot (computed on read with `as_of`, so no statistic outlives the
+record it came from); an experiments table (a proposal's forward test is two counts in its own row, section 7.6);
+a jobs table and a transitions log (section 18). The per-proposal history is the `history` column of the proposal
+itself, so it leaves with the proposal.
+
+### 3.2 Proposal ids, and why they are random
+
+The first draft made a proposal's id a digest of (instance, kind, scope digest, parameter, from, to, deficiency).
+Such an id is a deterministic function of the scope: anyone who holds the file and a list of candidate names could
+recompute it and prove that a forgotten scope existed and was adapted, for as long as the id survives anywhere.
+Therefore:
+
+- `id` is random (`secrets.token_hex(16)`), and carries nothing.
+- Idempotent drafting uses `content_key` (the digest above), a separate unique column that is deleted with the row.
+- No other table holds a proposal id except `mcs_profiles.proposal_id`, which is deleted with the scope's rows.
+  The improvement ledger and `mcs_counts` hold neither proposal ids nor scope digests.
+
+### 3.3 The contract of each record
+
+| Record | Only writer | Retention | Forget | Checkpoint and restore | Access |
+|---|---|---|---|---|---|
+| `mcs_predictions`, `mcs_refs` | `ledger.py`, `lineage.py` | settled rows 400 days; open rows until due plus 30 days, then `expired`; at most 100,000 rows | deleted in the forget's transaction when the scope is gone or any referenced row is gone | in the archive; `lineage.replay` deletes what the copy no longer supports | owner: all; agent: counts and scores per family; family scope: nothing |
+| `mcs_deficiencies`, `mcs_proposals`, `mcs_profiles`, scope rows of `mcs_holds` | `diagnose.py`, `lifecycle.py`, `sentinel.py` | while the scope lives; terminal proposals 400 days | **every row of a scope is deleted when any reading of that scope is forgotten** (the whole scope, or one reading of it): the rows were computed from readings that no longer exist. The scope returns to today's arithmetic and starts again from nothing. `mcs_counts.removed_by_forget` goes up by one | carried; the replay runs the same purge in the copy, so an archive taken before a forget cannot bring a profile back | owner; the belief path reads the current revision |
+| `mcs_holds` with target all or capability | `sentinel.py`, the owner's `nsf mcs pause` | permanent | none needed (no scope) | uncleared live holds are carried into the copy, as `quiet` is: a restore never lifts a suspension | owner |
+| `mcs_counts` | `lifecycle.py` | permanent | survives on purpose: counts per fixed word, nothing of what was forgotten | archived as is | owner; agent |
+| improvement-ledger rows of MCS capabilities | `lifecycle.promote`, owner revert | permanent (existing rule, `strategies.py:26-31`) | none reaches it, so it holds run ids, line numbers and numbers only, never a digest | owner reverts carried by `checkpoints._live_reverts` (:390); the replay then resets every profile of a reverted capability | owner |
+
+There are no experiment rows and no job rows, so no cascade is needed for them; if a later wave adds either, it
+adds its forget rule in the same commit or the registry test fails.
+
+`lineage.purge_orphans` recomputes the digests of the scopes that still have a learning reading (`evidence` and
+`evidence_consolidated`) and deletes every MCS row whose digest is not among them. It is called where
+`imagined.purge_orphans` is called today (`governance._remove`, `_web_finish`, `sweep`) and at the end of
+`checkpoints._replay` (:480). `lineage.readings_forgotten` is called by the forgets that remove single readings.
+A forget that removes an MCS row marks the checkpoints stale and bumps `state_version` once, as every forget does.
+MCS adds no forget kind and no tombstone of its own.
+
+### 3.4 The forget-rule registry
+
+Built in Wave 0: `instance/forget_rules.py`, `tests/instance/test_forget_rules.py`,
+`tests/webcortex/test_forget_rules_web.py`, and the generated [FORGET_RULES.md](FORGET_RULES.md). Every table of
+every SQLite file the product owns has exactly one rule (kinds: cascade, scrub, orphan, expires, tombstone,
+numbers, audit, config, unrelated, gap); a table without a rule, or a rule without a table, fails the tests by
+name. The registry states today's gaps as gaps and does not fix them in passing.
+
+What MCS adds to it, in the commit of each migration:
+
+| Table | Rule | Why |
+|---|---|---|
+| `mcs_predictions`, `mcs_refs`, `mcs_deficiencies`, `mcs_proposals`, `mcs_profiles` | orphan (by `mcs.lineage:purge_orphans` and `readings_forgotten`; replay: `mcs.lineage:replay`) | section 3.3 |
+| `mcs_holds` | orphan for scope rows; config for the rest | a hold on a forgotten scope is deleted; an owner or sentinel hold on everything is a setting |
+| `mcs_counts` | numbers | counts per fixed word |
+
+The needle test for these tables plants a private scope name, drives the scope to an applied profile with a held
+reversal, forgets it, and then searches every text value of every table three ways: for the name, for
+`lineage.digest` of the scope, and for the recomputed `content_key`. It repeats the search in a copy restored from
+an archive taken before the forget. All three must find nothing.
+
+## 4. The prediction ledger
+
+`ledger.settled(db, family, ...)` yields one record shape for every family:
+`Settled(id, family, scope_digest, issued_at, distribution, mechanism, mechanism_version, settlement_rule, outcome,
+outcome_source, settled_at, strata)`. A family that already has a durable home is read through an adapter and
+never copied, so a forget of the home row removes the prediction with no extra rule. Only families with no home
+write `mcs_predictions`.
+
+| Family | Prediction | Settled by | Outcome source | Score | Wave |
+|---|---|---|---|---|---|
+| `reading.next` | P(next corrected reading of a scope = 1) under a named reading-error value; **not stored**: recomputed on read from the scope's counts (section 7.2) | the scope's next learning reading | later_reading | log score in nats per reading; Brier beside it | 1 |
+| `change.alarm` | P(scope changed since #S) = logistic(llr) from `beliefs._detect` (:861, llr at :923); one row when the executive opens a change question (`executive.py:276-279`), only with `mcs_observe` on | the owner's confirm or reject (`executive.resolve` :502); an expired or withdrawn question settles `void` | owner | Brier with decomposition; precision | 1 |
+| `epoch.match` | posterior that the epoch continues an earlier setup (`beliefs.match_epochs` :1125) | the owner's "continue there" or "new setup" | owner | Brier; precision | 1 |
+| `knowledge.review` | an item's stated confidence when it became provisional (adapter over `web_knowledge`) | the owner's accept or reject | owner | Brier; reliability at 200 items or more | 2 |
+| `graph.heldout` | a candidate graph beats the incumbent on held-out data (adapter over `graph_revisions.decision`) | the gate's held-out checks | heldout_data | pass rate; error ratio | 2 |
+| `resource.breach` | the forecast's hold verdict (adapter over the shadow roll-up) | host memory | host_measurement | hits, false alarms, lead time | 2 |
+| `retest.still_holds`, `hypothesis` | adapters over `web_predictions` | the system's own verification | own_pipeline | shown under "settled by the system itself"; **never counted toward competence, a deficiency or a verdict** | 1 (display) |
+
+Of the nine breaks in the prediction-to-learning chain found by the audit (COGNITIVE_ARCHITECTURE_AUDIT 1.3), the
+ledger closes those with a real outcome: decisions as strata of `reading.next`, alarm precision as `change.alarm`,
+"habit applies" as a stratum of it, the audit-only counters by reading them. It leaves open, and lists as open,
+those without one: graph forecasts on simulated datasets, kept what-ifs (a counterfactual has no factual outcome),
+lesion and coactivation effects (measurements, not predictions), recall that only opens a question.
+
+Scoring rules. Binary families: Brier with its decomposition and the base-rate reference; log score capped at
+ln(1/0.001). `reading.next`: mean log score per reading beside two references on the same readings: ln 2 (a coin)
+and the shipped value 0.10. Every figure carries n and a 90 % interval; a stratum with n below 20 is shown as "not
+enough outcomes", with n. Identity pinned by test: for the shipped value, a scope's cumulative log score equals
+`beliefs._fresh(n0, n1)` (:960) on its segment counts, to 1e-12 (section 7.2).
+
+## 5. Competence and deficiency
+
+**Competence.** `competence.registry` groups settled rows whose outcome source is not `own_pipeline` by
+(capability, family, stratum): n, successes or mean score, a 90 % interval, the reference score, first and last
+settlement. Strata are kinds (camera or partner, decision, freshness class), never one scope in any figure that
+leaves the owner scope. There is no aggregate over capabilities and no single number. Directive dimensions that
+have no external outcome in the product (knowledge coverage, retrieval effectiveness, reasoning competency,
+contextual generalisation) are listed in the registry as "no external outcome", each with the reason; they are
+measured only in the benchmark, against generator truth. History is `as_of=T`.
+
+**Deficiency.** One kind of deficiency is stored, because one kind can be the basis of a proposal: the **score
+gap** of section 7.5 ("the applied reading-error value predicts this scope's readings worse than the registered
+alternatives by the registered odds"). It is a measurement on outcomes the system did not produce. The first draft
+opened a `reading.next` deficiency when a scope predicted "worse than a coin by 0.05 nats"; under the shipped
+0.10 that needs a true noise of 0.245 or more, so a scope cleaner than the default could never open one. That
+criterion is gone.
+
+The directive's fourteen failure classes are a mapping, not a table of stored rows. `diagnose.classes` shows, for
+the classes that can be decided from records that exist, the count and the record that decides it:
+
+| Class | Decided by | Stored by MCS |
+|---|---|---|
+| Missing information | executive rule 4 or "too few readings" (`beliefs._factor_why` :713); hypothesis origin `insufficient` | no (computed) |
+| Incorrect or outdated information | an item the owner rejected | no |
+| Contextual misinterpretation | an `epoch.match` settled wrong | no |
+| Environmental change | a change the owner confirmed | no |
+| Learning interference | graph gate check (c) failed with (b) passed | no |
+| Miscalibrated confidence | a family's reliability interval excludes the diagonal, n at least 200 | no |
+| Computational limitation | a task ended by its budget; the six-segment limit refused a change | no |
+| Learning-mechanism setting | the score gap of a scope | yes (`mcs_deficiencies`) |
+| Evidence dependency, self-referential corroboration | only while the corresponding web setting is on or in shadow | no |
+| Retrieval failure, reasoning error, incorrect causal assumption, poor strategy selection, intrinsic unpredictability | not decidable in the product: shown as "undetermined" | no |
+
+Attribution accuracy is measured in the benchmark, on worlds whose generator records the true cause of each planted
+failure (EVALUATION_PLAN 14). It is not asserted from the product, and on a real individual most classes will stay
+below any display floor for a long time. That is said in the view.
+
+## 6. The registered adaptation surface
+
+### 6.1 Registry schema
+
+`registry.PARAMETERS` maps a name to a frozen record: `name`, `capability` (the improvement-ledger capability it is
+promoted under), `scope` kind, `grid` (a fixed ordered tuple; every registered parameter is a grid index, none is
+continuous), `default` (the index whose value is the shipped constant), `bounds` (lowest and highest index a
+profile may hold), `step` (largest index change per revision), `requires` (fixed predicates), `status`
+(`experiment` or `display`). `registry.ENVELOPE` holds the constants of section 7.9. `registry.EXCLUDED` is the
+list of section 6.3.
+
+### 6.2 Entries
+
+| Name | Scope | Grid (default in bold) | Bounds | Step | Status |
+|---|---|---|---|---|---|
+| `beliefs.reading_error` | camera root or partner of an epoch | 0.05, **0.10**, 0.15, 0.20, 0.30 | all five | 2 | experiment: M1 |
+| `beliefs.change_sensitivity` | as above | not registered until M2 is designed (section 8) | - | - | absent |
+| `learner.learning_rate`, `learner.window`, `learner.ridge`, `learner.k` | graph context | 0.14, **0.28**, 0.42; 16, **32**, 64; 0.1, **0.3**, 1.0; 2, **3**, 4 | all | 1 | display |
+| `recheck.order` | individual | **staleness**, rotation | all | 1 | display |
+
+The reading-error grid stops at 0.05 so that no profile can claim near-certainty from two readings, and at 0.30
+because beyond it a reading carries under 0.85 nats and the belief needs many readings to settle anything.
+
+### 6.3 Excluded, with reasons
+
+| Excluded | Reason |
+|---|---|
+| Gate rule fields, `scoring_rules`, `strategies.MIN_EFFECT`, `acceptance/mcs/rule.py`, every threshold of the preregistration | the evaluator |
+| `registry.ENVELOPE`, sentinel thresholds, the grid and bounds themselves | the envelope: a learner that could move them could remove its own limits |
+| `VERIFICATION_MIN_CONFIDENCE` 0.72, `min_groups` 2, shingle and Jaccard thresholds, reliabilities, `auto_provisional_*`, every provenance switch, `supersession*`, `memory_check`, the reasoning guard | evidence admission |
+| Ask budget and window (`store.py:75, 78`), question lifetime, web question budgets, `executive_rule` | the owner's attention and authority |
+| Every owner switch, allowance and ceiling; quiet | budget and authority boundaries |
+| Evidence lifetime, consolidation and its limit, row and space limits, imagined and sandbox bounds | privacy, regulation, quarantine |
+| `REFERENCE_FLIP`, `REFERENCE_ERROR`, `IDENTIFIABLE_MARGIN`, `CHANGE_THRESHOLD`, `CHANGE_WINDOW`, `MIN_AFTER_CHANGE` (`beliefs.py:58-64`) | reference roots share a fixture polarity and are not a per-scope stream; the margin decides when the owner is told a belief is settled; the detector constants wait for M2 |
+| Epoch matching's own likelihood terms (`_fresh` :960, `_candidate` :1022) | outside M1: `_candidate` calls `_assess` with profiles off (section 7.8) |
+| Procedural provider weights | their yield is the system's own verification |
+| Model weights, source code, the registry | prohibited |
+
+### 6.4 The update rule
+
+For a scope and a parameter the state is an index θ. A revision is
+
+    θ_new = project( θ_current + clip(δ, -step, +step) )
+
+- δ is the signed distance from θ_current to the leading alternative (section 7.5). It comes from the score table,
+  that is from settled outcomes, never from a count of deficiencies or the size of an error.
+- `project` is `registry.project`: clamp to the bounds. `lifecycle.apply` calls `project` and `step_allowed` again
+  on the value it is about to write and refuses a proposal whose `to_index` differs from its own projection.
+- The allowed region cannot be changed by the candidate, for three structural reasons: it is code, not data (a
+  proposal is a row; no row can widen a bound); `tests/mcs/test_registry_pin.py` compares the sha256 of the
+  canonical JSON of `PARAMETERS`, `ENVELOPE` and `EXCLUDED` with a pinned value; `test_boundaries.py` forbids any
+  assignment to a `registry` attribute outside `registry.py`.
+
+### 6.5 The directive's ten profile dimensions and seven kinds of knowledge
+
+| Dimension (directive section 7) | Here |
+|---|---|
+| Learning sensitivity; update magnitude | one number for a binary reading: ln((1 - e)/e), set by `beliefs.reading_error` (M1). The size of one revision is bounded by `step` |
+| Rehearsal frequency | not a profile dimension: the re-test schedule is a later mechanism with an untested precondition (section 9) |
+| Retention requirements | a fixed margin of the acceptance rule and the sentinel, outside the adaptation surface |
+| Consolidation eligibility | not adaptive: ADR-044 consolidation is lossless; knowledge acceptance is the owner's |
+| Interference sensitivity | the pool strength m0 (section 7.4), a registered constant; measured by condition I1 |
+| Novelty response | change sensitivity: M2 (section 8) |
+| Adaptation frequency | dwell, cooldown and budgets: envelope constants |
+| Uncertainty tolerance | `IDENTIFIABLE_MARGIN` and the gate odds: excluded |
+| Computational cost | measured per mechanism (condition K1); nothing adapts to it |
+
+| Kind of knowledge | Here |
+|---|---|
+| Stable | a scope with no confirmed or suspected change: only its reading error can be profiled |
+| Volatile | a scope with confirmed changes: the subject of M2; in the web, the existing freshness classes |
+| Context-dependent | scopes belong to epochs; profiles are per epoch; the pool spans epochs |
+| Newly acquired | a sparse scope: the sparse route of section 7.4 |
+| Contradictory | a scope with a suspected change or an open question: M1 neither opens a deficiency nor applies there |
+| Unsupported | web items below the two-source bar or resting on an unresolved relation (section 10) |
+| Procedural | graph learner hyperparameters: registered as display only; every candidate still passes the immutable gate |
+
+## 7. M1: per-scope selection of the reading error by predictive score, with the sparse route
+
+### 7.1 What is selected, on what, under which model
+
+One parameter: `beliefs.reading_error` of one scope. It is selected under the model the product applies, which is
+the belief model with no change inside a segment. No change-rate term exists anywhere in M1. (The first draft
+chose a change rate h jointly with e by a filtered predictor that runs nowhere in the product, and applied only
+the e coordinate. On a clean stream that flips often that picks e = 0.05, and the static belief then pays ln 0.05
+instead of ln 0.10 for every reading after a change until the owner confirms it.)
+
+### 7.2 The model and the score
+
+For scope s let y_1 ... y_n be the corrected readings (`bit XOR action`) of its current segment, in the epoch's own
+journal and consolidated readings, copies of one sample counted once (exactly what `beliefs._aggregate` :491
+tallies; readings pooled from a linked earlier epoch are not part of the score). Let a be the number of ones, b
+the number of zeros, n = a + b. The hidden bit u is uniform; each reading disagrees with u with probability e,
+independently. For a grid value e_i:
+
+    L_s(i) = 1/2 [ (1 - e_i)^a e_i^b + (1 - e_i)^b e_i^a ]              ℓ_s(i) = ln L_s(i)
+
+`ℓ_s(i)` at e = 0.10 is `beliefs._fresh(b, a)` (:960-962), computed with the same operations.
+
+The one-step-ahead prediction of reading t is q_t(i) = p_(t-1) (1 - e_i) + (1 - p_(t-1)) e_i, where
+p_(t-1) = P(u = 1 | y_1 ... y_(t-1)) = logistic((a_(t-1) - b_(t-1)) ln((1 - e_i)/e_i)). By the chain rule
+
+    ℓ_s(i) = Σ_t [ y_t ln q_t(i) + (1 - y_t) ln(1 - q_t(i)) ]
+
+so the cumulative prequential log score of a grid value is its log marginal likelihood, and it is a function of
+(a, b) alone. No window of readings is read: the scorer needs two integers per scope, which the belief path
+already counts. The score is a proper scoring rule on outcomes the system did not produce; no label, owner answer
+or model verdict enters it.
+
+### 7.3 The estimator when the scope stands alone
+
+Prior over the grid, centred on the value in force c (the default index when the scope has no profile):
+π0(c) = 1/2, π0(i) = 1/8 for each of the four others. Posterior P_s(i) ∝ π0(i) L_s(i). The **estimate** shown to
+the owner is the posterior and its mean Σ P_s(i) e_i, with n.
+
+### 7.4 The sparse route: safe defaults, with borrowing for the estimate
+
+Named as it is: **a safe-default route with borrowing for the estimate.** A scope with few readings keeps the
+shipped value (today's arithmetic exactly). What the individual's other scopes show moves its *estimate*, with a
+fixed, registered strength, and can open its deficiency early. No value is ever applied to it without its own
+later readings (7.6). **Scopes with a handful of readings are not expected to be adapted** (7.7); what the owner
+is told about them is in 7.14.
+
+- **The pool** of scope s, O_s: every other camera-root or partner scope of the individual, in any epoch, that
+  has at least one reading in its own current segment, is not the scope a change is currently suspected in, and
+  has no open question. Each contributes its own segment counts (a_j, b_j).
+- **Pooled score** Λ_s(i) = Σ_(j in O_s) ℓ_j(i), and N_s = Σ_(j in O_s) n_j.
+- **Discount** w_s = min(1, m0 / N_s), and w_s = 0 when the pool is empty. m0 = 16 readings is the registered
+  prior strength: however many readings the other scopes hold, together they count as at most sixteen.
+- **Pooled prior** π_s(i) ∝ π0(i) exp( w_s [Λ_s(i) - max_k Λ_s(k)] ), normalised over the grid.
+- **Posterior** P_s(i) ∝ π_s(i) L_s(i).
+
+What happens in each case:
+
+| Case | Arithmetic | Consequence |
+|---|---|---|
+| No scope has a reading | nothing is computed | nothing |
+| One scope (empty pool) | w = 0, π_s = π0 | the scope is judged on its own readings alone (7.3) |
+| A sparse scope beside informative ones | the pool moves prior mass toward the value the others fit, worth at most m0 readings | its estimate is shrunk toward the others; a deficiency can open with few own readings or none; a move still needs the scope's own later readings (7.6) |
+| A sparse scope beside others that fit the value in force | the pool raises π_s(c) above 1/2 | it is harder, not easier, to move |
+| Every scope sparse (a new individual) | each scope's pool is the sum of the others; N_s small, w_s near 1 | several scopes that each say little can together open a deficiency for each; again each move needs that scope's own later readings |
+
+**What the pool costs, measured by the second review's simulation** (three other scopes, 48 readings, m0 = 16).
+The pool as defined is reading-weighted, so one dense scope sets the prior of every sparse one, and it trusts a
+dispersed pool as much as a uniform one. Beside noisy scopes, a scope whose truth is the default is moved wrongly
+about four times as often as with no pool (11 to 12 % against about 3 % by 300 to 800 readings), and a clean
+scope's correct move is delayed, because candidates named from the pool must first be refuted on the scope's own
+readings (at a true 0.02, the share moved by 100 readings falls from 0.44 to under 0.01). No belief is harmed
+while a test runs; the route can still be slower for clean scopes than no pool at all.
+
+Six variants of the pool and the step are registered (PREREGISTRATION 6), one of which is chosen on the selection
+split: the reference above; m0 = 8; m0 = 32; step 1; a pool within the scope's own kind; and an **equal-weight
+pool**, in which each pool scope counts at most m0 / |O_s| readings (Λ_s(i) = Σ_j min(1, m0 / (|O_s| n_j)) ℓ_j(i),
+with no further discount), so that one dense scope cannot carry the prior.
+
+Not part of M1, and registered only as future work: an individual-level variant (one shared value for an
+individual's sparse scopes, tested on their pooled later readings). It is the only form that could act at sparse
+volumes, and it needs its own design and preregistration.
+
+### 7.5 The gate is a score gap (stage 1: the deficiency)
+
+Posterior odds against the value in force: Ω_s = (1 - P_s(c)) / P_s(c). In nats, ln Ω_s is the gap between the
+pooled prequential score of the registered alternatives (as a prior-weighted mixture) and that of the value in
+force.
+
+- A deficiency opens for scope s when **Ω_s ≥ 4** (ln 4 = 1.386 nats), the scope is not suspected of a change, has
+  no open question, is not held, and `change_allowed` permits (7.9).
+- It closes with reason `no_longer_holds` when Ω_s < 1; proposals resting on it are withdrawn.
+- The **candidate** is named when the deficiency opens and is then fixed. Take the grid values other than c in
+  order of P_s(i), highest first (ties: nearer to c, then nearer to the default, then the lower index); the
+  candidate is the first whose projection `project(c + clip(i - c, -2, +2))` is not excluded, and that projection
+  is the proposal's `to_index`. The counts (a0, b0) and the segment start at naming are stored in the proposal.
+- **Excluded for the rest of the segment** is a to-index that was refuted by the forward test (7.6), rejected or
+  rolled back by the owner, or rolled back twice by the regret check (7.10). The exclusions are read from the
+  scope's own proposal rows of the segment. When every projection is excluded no candidate is named.
+
+### 7.6 The experiment is a forward test on the scope's own later readings (stage 2)
+
+The first draft's per-scope "experiment" recomputed the score on the readings the proposal had been selected on
+and found that it agreed with itself. It is replaced by the only test that is not circular: the named candidate
+against the value in force, on readings that arrive after the naming.
+
+    F_s = [ ℓ_now(to) - ℓ_named(to) ] - [ ℓ_now(c) - ℓ_named(c) ]
+
+where ℓ_named uses (a0, b0) and ℓ_now the current counts of the same segment. F_s is the sum over the forward
+readings of ln q_t(to) - ln q_t(c): a comparison of two fixed, named predictors on outcomes neither was chosen on.
+The pooled prior does not enter it.
+
+**The test is paused while a change is suspected.** Readings that arrive while the scope is suspected of a change
+or has an open question are not counted in F_s, and no outcome is issued in that time: a true change that the
+owner has not yet confirmed would otherwise read as noise within three or four readings. In practice F_s is
+accumulated from one pass of `lifecycle.step` to the next: the proposal stores the running F_s and the counts at
+the last counted pass, and the stretch between two passes is added (by the same difference of ℓ, which is exact
+for any stretch) only if the scope was clear at both. If the change is confirmed the segment ends and the
+proposal is `inconclusive`; if it is rejected, counting resumes with the readings that follow.
+
+| Outcome of the proposal | Condition |
+|---|---|
+| `supported` | **F_s ≥ ln 5** (1.609 nats: the forward readings favour the candidate five to one) |
+| `unsupported` | F_s ≤ -ln 5: the candidate is refuted, and that index is not named again for this scope in this segment |
+| `inconclusive` | the deficiency closed, the segment ended (a confirmed change), or a hold arrived, before either bound |
+| `harmful` | not produced for a scope. A proposal whose profile the sentinel rolls back is recorded as `rolled_back` with reason `regret`; that happens to about one correct move in ten (7.10), so it is not called harm |
+
+The test has no deadline and no fixed length, so there is nothing to stop early: it ends at a bound or when its
+basis goes away. A proposal is shown to the owner only when it is `supported`.
+
+### 7.7 Why a sparse scope cannot be adapted on noise
+
+Three statements, each checkable.
+
+1. **Arithmetic floor.** One reading changes F_s by at most max(|ln(e_to/e_c)|, |ln((1 - e_to)/(1 - e_c))|),
+   because each prediction q_t is a mixture of e and 1 - e. That is ln 2 for a two-step move up from the default,
+   and never more than ln 3 on this grid (0.05 to 0.15). So no move happens without forward readings of the scope
+   itself, whatever the rest of the individual shows: at least two in every case, at least three for a move up
+   from the default (2^2 < 5 ≤ 2^3), and at least thirty for a move from the default to 0.05
+   (ln 5 / ln(0.95/0.90)).
+2. **Probability bound for the forward test.** If the scope's readings follow the model with the value in force,
+   exp(F_s) is a non-negative martingale that starts at 1 when the candidate is named. By Ville's inequality the
+   probability that it ever reaches 5 is at most **1/5**, for each named candidate, at any number of readings, and
+   whatever the pool contributed to naming it.
+3. **Probability bound with no pool.** With an empty pool the prior is fixed, and Ω_s is the same kind of
+   martingale started at 1, so the probability that a deficiency ever opens is at most 1/4. For the first named
+   candidate the two bounds multiply: at most **1/20**.
+
+These are upper bounds, not rates; the rates are measured, and the share of scopes ever moved in the model-correct
+control family is a gating condition with its own fixed limit (EVALUATION_PLAN 9.2, condition FM). Beyond the
+bounds: a move is at most two grid steps, is exact to undo, and is watched on later readings (7.10).
+
+**What the bounds do not say.**
+
+- "1/20" is for the first candidate of a scope with no pool. It is not a lifetime bound for a scope once a pool
+  exists: the pool can open the deficiency by itself, and then only the 1/5 of the forward test stands, per named
+  candidate. In the second review's simulation a scope at the default beside noisy scopes was moved wrongly in
+  11 to 12 % of cases by 300 to 800 readings, against 1.4 to 3.2 % with no pool.
+- The 1/5 is proven for a test that counts every forward reading. Leaving out the readings of a suspected stretch
+  (7.6) keeps it for a candidate above the value in force, because those readings are disagreements, which favour
+  such a candidate. For a candidate below the value in force it removes evidence against the candidate, and the
+  bound becomes 1/5 plus the probability that a suspected stretch occurs during the test.
+- Outside the model (an abrupt change the owner has not confirmed, bursts, informative sampling, asymmetric or
+  action-dependent noise) no bound holds. Those are test families, and condition MIS gates on them.
+
+Expected readings before a first move, by expected-score arithmetic (shown in EVALUATION_PLAN 5; a scope's true
+reading error in the first column):
+
+| True e | Own readings until the deficiency opens (no pool) | Forward readings until `supported` | Total (no pool) | Total when the pool already opened it |
+|---|---|---|---|---|
+| 0.02 | 71 | 42 | 113 | 42 |
+| 0.05 | 166 | 97 | 263 | 97 |
+| 0.15 | 215 | 132 | 347 | 132 |
+| 0.20 | 48 | 37 | 85 | 37 |
+| 0.25 | 22 | 19 | 41 | 19 |
+| 0.30 | 14 | 13 | 27 | 13 |
+| 0.35 | 10 | 10 | 20 | 10 |
+
+So on a scope with a handful of readings M1 does nothing, by design; on a scope with a few dozen it acts only
+when the noise is far from 0.10, and sooner when the individual's other scopes say the same. For a true value near
+0.10 (between about 0.07 and 0.12) the default is the best grid value and M1 is not expected to move.
+
+Values to hand-check an implementation against (computed from the formulas above; a known-answer test reproduces
+them to 1e-6):
+
+| Case | Counts (a, b) | Pool | Result |
+|---|---|---|---|
+| A | (7, 3) | none | ℓ = -10.039389, -8.338274, -7.521170, -7.079567, -6.768611; P = 0.012353, 0.270777, 0.153255, 0.238342, 0.325273; Ω = 2.693076: no deficiency; mean 0.195934 |
+| B | (5, 5) | none | ℓ = -15.235128, -12.039728, -10.298195, -9.162907, -7.803239; P = 0.000424, 0.041378, 0.059027, 0.183695, 0.715476; Ω = 23.167343: deficiency; leader 0.30, candidate 0.20 |
+| B, forward | (5, 5) then (9, 9) | - | F = 2.301457 ≥ ln 5: `supported` |
+| D | (10, 0) | none | P = 0.257416, 0.599631, 0.084642, 0.046164, 0.012147; Ω = 0.667692: no deficiency |
+| E | (2, 1) | (30, 18), (25, 15) | N = 88, w = 0.181818; Λ = -103.066591, -83.166431, -72.929795, -66.770640, -60.734271; π = 0.000301, 0.044829, 0.072079, 0.220878, 0.661913; P = 0.000076, 0.021509, 0.048993, 0.188401, 0.741021; Ω = 45.493094: deficiency; candidate 0.20 |
+| E, forward | (2, 1) then (7, 6) | - | F = 2.876821: `supported` |
+| F | (0, 0) | as E | P = π; Ω = 21.307023: deficiency with no own reading; a move still needs F ≥ ln 5 from its own readings |
+| G | (3, 0) | (60, 2), (40, 1) | w = 0.155340; π = 0.260804, 0.622165, 0.077321, 0.034477, 0.005233; Ω = 0.641264: no deficiency (the pool agrees with the default) |
+
+### 7.8 How a profile reaches a belief, and exactly when the arithmetic is today's
+
+The estimate never reaches a belief. Only a **profile revision** does, and a revision is written only by
+`lifecycle.apply` (after the gates of section 12) or by a rollback.
+
+The hook. `_assess` (`beliefs.py:724`) calls `plasticity.profiles(db, epoch)` once. The resolver returns `None`
+unless the owner's `mcs_plasticity` is `propose` or `apply` and the mechanism holds a `retain` row; otherwise it
+returns a map {(channel, root): (ln(1 - e), ln e)} holding **only scopes whose current revision is not the default
+index**, or `None` when that map is empty. `_assess` passes it to `_infer` (:750) and to `_detect` (:807), which
+passes it to both of its `_infer` calls (:889, :910). `_infer` uses a scope's pair where the map has one and
+`_LOG_HIT`, `_LOG_MISS` (:74-75) otherwise; `_bernoulli` (:317) takes the pair as arguments and performs the same
+two multiplications and one addition.
+
+**The belief arithmetic is today's, bit for bit, for an epoch whenever the resolver returns `None`** (`compute`,
+`detect_change`, `match_epochs`; `explain` apart from `mcs:profile` rows), that is in each of these states: the
+setting off or `shadow`; the mechanism not promoted; promoted with no profile; every profiled scope of the epoch
+back at the default index (rolled back or reset); the scope's rows deleted by a forget. In those states `_infer`,
+`_detect` and `_legacy` receive the same floats and execute the same operations as the baseline. The unit is the
+epoch: one profiled scope can change another scope's alarm through the detector's ranking across scopes
+(:919-924) and, in an epoch with confirmed mechanism changes, the mechanism segments' posteriors. Section 13 is
+the test matrix.
+
+The claim is about arithmetic, not about the individual's record. After an apply, a rollback or a reset, the
+individual is not what it would have been without the episode: the revision rows remain; the executive's question
+history differs by the questions closed by model change (7.12) and by any question or decision recorded while the
+profile was in force, which stay in `pending` and `decisions` and count in the ask-budget window like any other.
+So a later `decide()` can differ from the baseline's although every belief is identical.
+
+Other consequences fixed by the hook:
+
+- `match_epochs` stays on shipped arithmetic in every state: `_candidate` (:998) calls `_assess` with profiles off,
+  and `_fresh` and `new_setup_log_likelihood` keep the constants.
+- `legacy` is `None` whenever the resolver returned a map: the prototype's 8-state status is computed with the
+  constant (:686-687) and must not stand beside profiled beliefs.
+- The information display (`instance/information.py:58, 138`) reads the scope's value in force from the result's
+  `model` field.
+- A result computed with a profile carries `model = {"profiles": [{scope kind, parameter, value, revision}]}`;
+  without one the key is absent, so today's results are byte-identical.
+- A new read-only `beliefs.reading_probability(db, epoch, channel, root)` returns the exact predictive probability
+  of the next corrected reading as a ratio of two evidences (the quantity `imagine._predictive` :203 obtains by
+  writing to a sandbox copy), with no write. The benchmark driver and the sentinel use it; a test pins it against
+  `imagine._predictive` and, for a scope in one mechanism segment, against r (1 - e) + (1 - r) e with r from
+  `_relation_p` (:649).
+
+Cost per belief read (estimates; measured in Wave 4 under a ceiling of +5 % on `compute()` at 200 readings,
+2.06 ms, and on `decide`, 1.31 ms, as recorded in ADR-044 and ADR-051):
+
+| State | Added work per `_assess` |
+|---|---|
+| setting off or `shadow` | one read of the settings row (`_assess` holds no configuration today, so this read is new) |
+| `propose`, promoted | that read, the latest improvement-ledger row of the capability, and one indexed read of `mcs_profiles` by epoch digest |
+| a profile in force | the same; the tally SQL is unchanged (two floats per profiled scope replace two constants) |
+
+The score table is off the read path (`nsf mcs plasticity`, `lifecycle.step`): one grouped count per epoch, then
+five closed-form values per scope. No model, no GPU, no window scan.
+
+### 7.9 The envelope, stated in readings
+
+`registry.ENVELOPE`, pinned. "Readings" are learning readings of the scope's own current segment.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| prior mass on the value in force | 1/2 | 7.3 |
+| pool strength m0 | 16 readings | 7.4 |
+| open odds | 4 | a deficiency opens (7.5); it closes below 1 |
+| forward odds | 5 | `supported` at 5, `unsupported` at 1/5 (7.6) |
+| step | 2 grid indices per revision | 6.4 |
+| dwell | 8 readings after any revision of the scope before a new deficiency may open | 7.5 |
+| cooldown | 32 readings after a rollback by the sentinel, during which no deficiency may open for the scope | 7.10 |
+| second regret rollback | a value rolled back twice by the regret check in one segment is excluded for that segment | 7.10 |
+| proposed revisions per scope | at most 3 in any 64 readings (rollbacks are counted and reported, never refused) | budget |
+| proposals awaiting the owner | at most 2 per individual at a time; at most 6 shown per individual per 30 days | the owner's attention |
+| regret odds | 8 | 7.10 |
+| reversals | at most 1 change of direction between proposed revisions per scope in any 128 readings: a proposed revision that would be the second is refused and the scope is held. A sentinel rollback does not count as the first of a pair | 7.10 |
+| retained | 64 readings after apply with no finding | the proposal's last state |
+| expiry | a `supported` proposal the owner has not decided in 30 days | - |
+
+The pool strength, the step and the pool's membership are shown at their reference values (variant V1): the
+preregistration lists six variants of these three items, one of which is chosen on the selection split and pinned
+in part 2, before any confirmation or sealed run. Every other constant is fixed now. The only calendar terms are
+the two that concern the owner's time (30 days). In the benchmark one cycle is one
+day (EVALUATION_PLAN 4.1). No counter raises plasticity: nothing in the envelope loosens because a deficiency
+exists or an error was large.
+
+### 7.10 After apply: the regret check and rollback
+
+For each profile in force the sentinel computes, from the counts stored at apply and the counts now (same
+segment; after a confirmed change the new segment counts from zero):
+
+    R_s = [ ℓ_now(default) - ℓ_apply(default) ] - [ ℓ_now(applied) - ℓ_apply(applied) ]
+
+the forward log score of the shipped value against the applied one on the readings since the apply, under the
+model the product applies. When **R_s ≥ ln 8** the sentinel appends a revision `rolled_back` carrying the default
+index: the scope takes the constant path again, the proposal is recorded `rolled_back` with reason `regret`, and
+the cooldown starts. The reference is always the shipped default, not the previous profile, so a chain of
+accepted steps cannot move the baseline it is compared with. A rollback is never refused.
+
+**How often a correct move is rolled back.** If the applied value is right, the probability of a rollback is at
+most 1/8. That bound is nearly reached: between neighbouring grid values a reading moves R_s by a few hundredths
+of a nat, so exp(R_s) behaves like a continuous martingale, for which Ville's inequality is close to an equality.
+The second review's simulation found 9 to 10 % of scopes at a true 0.20 or 0.30 rolled back at least once by 300
+readings, almost all of them correct moves. This is the price of a watch that fires on wrong moves; it is stated
+here because the first version of this section did not state it and attached an owner-cleared hold to it.
+
+**The rule after a regret rollback**, chosen so that a rolled-back scope never waits for the owner to clear
+anything:
+
+1. A sentinel rollback is not a reversal, and no hold follows it.
+2. For 32 readings (the cooldown) no deficiency may open for the scope.
+3. After the cooldown the two stages apply again as for any scope, with a new naming point: the same value may be
+   named again, and it must again reach odds of 5 on readings that arrive after that. In mode `propose` the
+   re-application needs the owner's approval like any proposal; it is the ordinary path, not a hold.
+4. A value rolled back by the regret check **twice** in one segment is excluded for that segment (7.5).
+
+Arithmetic. A correct move is rolled back once with probability at most 1/8 (about 0.10 measured) and twice with
+probability at most 1/64 (0.016). A scope rolled back once is back at the shipped value for the cooldown plus a
+new forward test: 32 + 13 = 45 readings at a true 0.30, 32 + 37 = 69 at a true 0.20 (forward counts from 7.7),
+plus the owner's approval; averaged over all correct moves that is about 5 to 7 readings at the default per moved
+scope. A wrong move is rolled back with probability tending to 1, is re-proposed only if it again wins five to
+one on new readings (at most 1/5 if the value in force is right), and after a second rollback is excluded; so one
+value is applied at most twice per segment.
+
+**Reversals** concern proposed revisions only. A proposed revision whose direction is opposite to the scope's
+previous proposed revision is a reversal; one that would be the scope's second reversal within 128 readings is
+refused by `change_allowed`, and the sentinel inserts a hold on the scope, which only the owner clears. That hold
+now marks real back-and-forth between proposals, which the simulation did not produce.
+
+### 7.11 What changes for the owner when a profile is applied
+
+Because beliefs are computed on read, an applied revision changes the scope's beliefs over its whole history from
+the next read on. That is stated to the owner, not hidden.
+
+**Numbers the owner has already seen that can change:**
+
+1. `p_inverted` of that camera root or partner. Its distance from 0.5 shrinks when e rises and grows when e
+   falls; in an epoch without confirmed mechanism changes its side cannot change.
+2. Whether that belief is shown as settled. Identifiability needs |p - 0.5| ≥ 0.37 (`beliefs.py:60, 655`), which
+   takes a net 1 agreeing reading at 0.05 or 0.10, 2 at 0.15 or 0.20, and 3 at 0.30. A belief shown as settled can
+   become "ambiguous (too few)", or the reverse.
+3. The executive's next decision. Its rules read identifiability (`executive.py:190-205`), so the next recorded
+   decision can turn from "act" to a question, which then counts in the ask budget. The apply itself opens none.
+4. The change alarm of any scope in the epoch (llr, suspected, since, ambiguous): the detector scores every
+   candidate with the per-scope terms and ranks across scopes (`beliefs.py:889, 910, 919-924`).
+5. In an epoch with confirmed mechanism changes, the mechanism segments' posteriors.
+6. The information display's expected gains, and `legacy`, which becomes `None`.
+
+**Not changed:** the evidence, the counts, recorded decisions and `belief_revisions` rows (an audit, never
+rewritten), other epochs' beliefs, anything on the web side.
+
+**Where it is shown:** the proposal carries a preview computed before the owner decides (`beliefs.preview(db,
+epoch, terms)`: a read-only recomputation with the candidate's terms, returning each affected factor's
+`p_inverted` and settled state before and after, the alarm before and after, and the decision the executive would
+record); the apply always writes a `belief_revisions` row with cause `mcs:profile:r<N>` (`record_revision`
+:1313 gains `always=True`), so `explain()` shows a model change between an old answer and today's; `compute()`
+carries `model`; `nsf mcs history` lists revisions.
+
+**How it is undone:** `nsf mcs rollback ID` appends a revision carrying the earlier index. Nothing derived is
+stored, so `compute()` after apply and rollback equals `compute()` before apply, bit for bit apart from
+`state_version` (test). Setting `mcs_plasticity` to `off` or `shadow` appends a `reset` revision for every profile
+in force in the same transaction, so "off" is a real rollback and turning it on again starts from the default. So
+does the owner's revert of the mechanism. A rollback or reset that would raise an alarm says so in its result
+(`alarm_after`).
+
+### 7.12 Two product faults found by the review, and their repair
+
+1. **`executive.py:273` tells the owner that evidence resolved a question when no evidence arrived.** `_decide`
+   closes every open question whose (kind, scope) is no longer what the policy wants with "resolved by evidence:
+   the executive now recommends ..." (:266-275), whatever removed the premise. Repair: every profile transition
+   (apply, rollback, reset) calls a new `executive.close_superseded(db, epoch, now, cause)` in its own transaction.
+   It is the loop of :268-275 with the resolution "closed by model change: noise profile revision <N> <applied |
+   rolled back | reset> (reversible)". The text holds no scope name. The prefix joins `_SYSTEM_RESOLUTIONS` (:48),
+   so `_answered` (:71-74) and the history view (:409) treat it as a system closure, not as the owner's answer.
+2. **`executive.py:485-486` refuses the owner's answer after an alarm is dropped silently.** `_record_answer`
+   raises "names no change ... and none is suspected now" for a change question without a since-marker once the
+   detector no longer suspects that scope. Repair: `lifecycle.apply` refuses (reason `open_question`) while the
+   epoch has any open `ask`, `test_reference` or `calibrate` question, and re-checks this at apply time, not only
+   when the proposal was drafted; so an apply can never invalidate a pending answer. A rollback or reset cannot
+   wait (it is a safety action or part of a forget); it closes the questions it supersedes by repair 1 first, and
+   the owner's later answer meets the existing "already resolved" conflict (:541) quoting that resolution. The
+   message at :486 also names the cause when a profile revision of the epoch is newer than the question; a test
+   shows that path is not reachable through `lifecycle`.
+
+### 7.13 What would falsify M1
+
+Preregistered (PREREGISTRATION 2-5): not better at predicting later readings than each of the unchanged system,
+the best single global value, a per-scope plug-in estimate under the same envelope, the same rule fed another
+scope's counts, and the plug-in with no envelope when that plug-in is itself safe on the outcome conditions; or
+more false alarms, slower detection or recovery, more owner questions or more confidently wrong beliefs than the
+unchanged system beyond fixed margins; or harm in sparse worlds, in worlds where the shipped model is right, or
+across the families that break the model; or reversals beyond the limit. A loss to the unchanged system is harm;
+a loss to any other comparator means the simpler arm wins and M1 is unsupported.
+
+### 7.14 What the owner is told about a scope without enough readings
+
+The first version of this design gave sparse use safety and nothing the owner could see: `nsf mcs plasticity`
+listed counts, an estimate and odds. Wherever a scope's value is shown to the owner (`nsf mcs plasticity`, `nsf
+mcs status`, the owner scope of the status record; the console view when it exists), each scope carries one plain
+sentence, chosen by its state. **The wording is proposed here and is to be confirmed by the owner.**
+
+| State of the scope | Sentence |
+|---|---|
+| No profile in force, fewer than 20 readings in its segment | "Not enough readings yet to tune this one: NeuroSciFi uses its standard setting until it has seen more. (12 readings so far; a change is rarely suggested before about 20, and often needs a few hundred.)" |
+| No profile in force, a deficiency open and its forward test running | "NeuroSciFi is checking whether a different setting would fit this one better. It keeps the standard setting until this one's own readings say so." |
+| No profile in force, otherwise | "The standard setting fits this one so far." |
+| Every scope of the individual in the first state (said once, above the list) | "No source has enough readings yet to tune. NeuroSciFi is using its standard settings everywhere." |
+
+The numbers in the first sentence come from the table of 7.7: about 20 readings is the fastest expected first
+move with no pool (a true reading error of 0.35), and 260 to 350 the slowest (0.05 and 0.15); the count shown is
+the scope's own. The sentences are fixed text with one number; they name no scope other than the one they stand
+beside, and they are shown in the owner scope only.
+
+## 8. M2: change sensitivity (later, separate, not designed beyond its measure)
+
+The first draft mapped a per-scope change rate to a per-scope alarm threshold as if the scope owned the detector's
+window. It does not. `_detect` takes one window of the epoch's latest 64 learning readings across every scope
+(`beliefs.py:863`), tries every scope's candidate change points, subtracts ln(tried) counted across all scopes
+(:919), ranks the scopes by gain (:921) and compares only the top one with `CHANGE_THRESHOLD` (:924). A scope in an
+epoch of six streams holds about ten of the 64 readings.
+
+M2 is therefore specified only this far:
+
+- **Subject:** how readily the owner is asked about a change of one scope. Never the belief: a scope still
+  relearns only on the owner's confirmation.
+- **Form:** a per-scope term entering the detector's ranking before the comparison at :924, with the scope's share
+  of the window in its prior. Its grid, bounds and envelope are not chosen yet, and it is not in the registry.
+- **Primary measure: alarm quality.** Restricted-mean detection delay after a true change, at equal or fewer false
+  alarms per 1,000 change-free readings and equal or fewer owner questions, against the unchanged detector and
+  against the best single global threshold. In the product the outcomes are the owner's answers (`change.alarm`);
+  in the benchmark, generator truth.
+- **Order:** designed and preregistered on its own, after M1's result, with M1's selected values held fixed.
+
+## 9. Complementary learning
+
+**Evidence is never re-injected.** A belief is a function of counts in which each sample counts once
+(`beliefs._LEARNING` :88); a re-presented reading is a new sample and would count twice, which is the defect the
+copy rules exist to prevent. The journal's arithmetic does not distinguish a simulated reading from an observed
+one, so anything written there is evidence. Web confidence is updated once per independent group, and reading the
+same page again is not a new group. The control is the import and SQL test of section 2, not a convention.
+
+**Retention is measured.** In the benchmark: a task-by-time matrix from generator truth, and from it average
+accuracy, backward and forward transfer, forgetting and recovery (`acceptance/mcs/stats.py` has the measures).
+In the product: `competence.retention(a, b)` compares the same strata between two periods on external outcomes.
+For core beliefs under the shipped model retention is exact by construction (consolidation is lossless).
+
+**Rehearsal is re-testing.** A re-test produces a new observation with its own provenance: a refresh that fetches
+pages again through the existing admission and allowance (`recheck.submit`, the owner's `idle_recheck`), or a
+reference reading the executive already asks for. MCS adds no path. A prioritised re-test scheduler is **not
+built**: fourteen re-check orders showed "no evidence" and a plain rotation of the same allowance is the strongest
+schedule measured (ADR-060). Its precondition is measured first, on held-out worlds: the rank correlation between
+the predicted and the realised gain of a re-test. If it is not above zero the prioritised arm is reported "not
+run: precondition failed". Propensity logging of re-test choices is deferred until that test passes (section 18).
+
+**Consolidation proposals** end in the existing owner acceptance (`knowledge.decide`); MCS writes no knowledge
+row. They are a later proposal kind, not part of Waves 0 to 4.
+
+## 10. Epistemic integrity: a three-state source relation that ships off
+
+For two supporting pages of one statement, `independence.relation(a, b)` is `dependent` (a positive signal joins
+them: same host or site label, near-identical sentence or document, a named origin or credit, a link to a page
+that was read, an echo of an own answer, one citation cycle), `independent` (only on positive evidence: each page
+is a direct authoritative record of a different authority, or the owner declared the two publishers independent),
+or `unresolved` (everything else, including a timeout or an unreadable date). Publication order gives the
+direction of a possible dependence and never confirms independence.
+
+No new table: the relation is computed per task from what `claims.stamp_origins` already derives, stamped into
+each claim's `flags` and dropped on load when the setting is off, so it follows claims through forget and restore
+with no new rule.
+
+`WebConfig.independence_relation`: `groups` (default: today's code path, shown identical by a comparison script
+with an injected regression, as `scripts/compare_source_derivation.py` does), `shadow` (the relation is computed
+and the task summary records which admissions would have been held and which held items would have been admitted;
+nothing else changes), `tri_state` (a requirement of k independent groups is met only by k groups that are
+pairwise `independent`). A damaged stored value reads as `groups`. Inside `tri_state` every failure is closed.
+
+**Production admission cannot use it.** `state._validate` refuses `tri_state` while `independence.REVIEWED` is
+False; that constant changes only by a commit naming the independent review and the owner's decision.
+
+Measurement in both directions (false support admitted, true support lost) on new source worlds without the old
+generators' conventions, at **one operating point chosen on development data before the look**; the curve over
+other points is descriptive, so it is not five chances. Expectation stated before the measurement: the record
+gives no signal that separates an honest second source from a reworded copy (ADR-066), so the strict rule will
+hold most two-source items and the likely verdict is "unsupported". This track has its own preregistration and is
+not on M1's path.
+
+## 11. Homeostasis
+
+**Change limits** are the envelope of section 7.9, enforced by `homeostasis.change_allowed` and re-checked by
+`lifecycle.apply`.
+
+**The sentinel** (`sentinel.check` reads; `sentinel.enforce` may only insert a hold or append a `rolled_back`
+revision):
+
+| Check | Fixed threshold | Action | Wave |
+|---|---|---|---|
+| regret of an applied profile (7.10) | odds 8 for the default on readings since apply | roll that profile back; cooldown of 32 readings; no hold. A second rollback of the same value in the segment excludes it | 4 |
+| reversals | a second change of direction between proposed revisions attempted within 128 readings (a sentinel rollback is not the first of a pair) | the revision is refused; hold on the scope | 4 |
+| change rate | revisions above the budget in any window (a defect, since apply enforces it) | hold on all applies | 4 |
+| registry integrity | sha256 of `PARAMETERS`, `ENVELOPE` differs from the pin compiled into `sentinel.py` | hold on everything | 4 |
+| calibration drift of a ledger family | last 50 settled outcomes against the previous 200: Brier worse by 0.05 with the interval excluding 0 | hold on all applies | 5 |
+
+Why the learner cannot alter it: `sentinel.py` imports nothing of the learner, and the learner modules may not
+import it or name `mcs_holds`; its thresholds are a frozen record pinned by `tests/mcs/test_sentinel_pin.py`, and
+no setting, table or proposal holds one; a hold is cleared once and only by the owner's `nsf mcs resume`;
+`mcs_profiles` is append-only while the scope lives, so a rollback cannot be erased.
+
+When it runs. In Wave 4: inside every `lifecycle.step` and after every apply. That is enough before promotion,
+because no profile can be applied on an owner's individual until the mechanism holds a `retain` row. From Wave 5,
+and only if a mechanism is promoted: as a registered **maintenance** activity `mcs.sentinel` on the existing
+nightly unit (`background.UNITS`, `neuroscifi-checkpoint.timer`), so it keeps running while quiet is on. An applied
+profile stays applied under quiet, so its watch must too.
+
+**Admission of background work** (`homeostasis.admit`, built in Wave 5 with the first background activity; none
+exists before). Checks in order, first refusal returned: the owner's MCS setting for the activity; no uncleared
+hold; `background.allowed(db, "mcs.session")` (quiet, `background.py:217`); `resources.policy.background_gate`
+(voice session, critical memory, forecast hold); memory level `ok` (MCS also yields at `elevated`);
+`store.write_allowed`; the day's MCS budget. An exception in any check refuses: optional work fails closed.
+Pressure can only reduce or suspend MCS work; no check lowers a margin, a threshold or a minimum. Until Wave 5 the
+only MCS work on an owner's individual is what the owner starts by hand (`nsf mcs session --once`, `nsf mcs
+plasticity`), which is owner activity and checks holds, write regulation and its own budget.
+
+## 12. The lifecycle
+
+### 12.1 Two levels
+
+| Level | What moves | Decided by | Record |
+|---|---|---|---|
+| Mechanism | whether M1 may be used at all on this individual | a look under the preregistered rule, then a replication look, then the owner's `nsf mcs promote` and the owner's setting | improvement-ledger row (capability `mcs.plasticity.reading_error`, level 2) |
+| Scope | one revision of one parameter of one scope | the score gap, the forward test, the owner's approval, the apply-time checks | `mcs_deficiencies`, `mcs_proposals`, `mcs_profiles` |
+
+### 12.2 States of a proposal
+
+| From | To | By | Condition |
+|---|---|---|---|
+| (an open score-gap deficiency) | `drafted` | system | `lifecycle.draft`: refused for an unregistered or `display` parameter, an unpromoted mechanism, a held scope, or while the scope has a non-terminal proposal |
+| `drafted` | `experimenting` | system | the candidate and the naming counts are stored; the forward test starts |
+| `experimenting` | `supported` / `unsupported` / `inconclusive` | system | section 7.6: the stored forward score plus the stretch since the last counted pass; nothing is counted and no outcome issued while the scope is suspected of a change or has an open question |
+| `supported` | `approved` | owner (`nsf mcs approve ID`); in mode `apply` (Wave 5 on) the system, citing the owner's logged setting change | - |
+| `supported` | `rejected` | owner (`nsf mcs reject ID --reason CODE`) | - |
+| `supported` | `expired` | system | 30 days without a decision |
+| `approved` | `applied` | system | `lifecycle.apply`, one transaction: mechanism still promoted; no hold; projection repeated; `change_allowed`; **no open question in the epoch**; the forward score recomputed on the live counts and still at least ln 5; then the profile revision, the `belief_revisions` row and `close_superseded` |
+| `approved` | `experimenting` | system | the forward score has fallen below ln 5 by apply time: the approval is not used |
+| `applied` | `retained` | system | 64 readings after apply with no finding |
+| `applied` | `rolled_back` | sentinel (reason `regret`: cooldown, then the scope may be proposed again; never a hold), or owner (`nsf mcs rollback ID`: that value is excluded for the segment) | - |
+| any non-terminal | `withdrawn` | owner (`nsf mcs cancel ID`); system (deficiency closed, segment ended, mechanism reverted, setting off) | an applied proposal is rolled back first |
+| any | (row deleted) | forget | section 3.3 |
+
+A transition is a compare-and-set on `state` inside one `store.write` transaction; repeating it changes nothing.
+"No change is justified" is the ordinary end of most proposals and is shown as a result, not as a failure.
+
+The directive's thirteen steps: experience and prediction are the ledger; diagnosis and attribution are the score
+gap; proposal is `drafted`; simulation is the preview of section 7.11 (a recomputation under the candidate, shown
+to the owner; it decides nothing); experimentation is the forward test; consolidation evaluation and homeostatic
+validation are the look's gating conditions for the mechanism, and for the scope the apply-time checks;
+independent decision is the outcome; authorization is `approved`; versioning is `applied`; longitudinal assessment
+is the regret check.
+
+### 12.3 Nothing self-approves
+
+- `experimenting` to `supported` needs readings that arrived after the candidate was named.
+- `supported` to `approved` is the owner's command. Mode `apply` is not accepted by the settings validator before
+  Wave 5 closes.
+- A look, a verdict or a promotion never changes a setting.
+- A hold is cleared only by the owner.
+- The module that proposes (`plasticity`) cannot write a profile; the module that writes one (`lifecycle.apply`)
+  recomputes the projection and the score itself.
+
+### 12.4 Promotion needs a linked result line whose verdict is "supported"
+
+There is one implementation of a look's verdict: `acceptance/mcs/rule.py`. The product does not import it. The
+product checks its output. `lifecycle.promote(db, capability, ledger_path, result, now)`, reached only through the
+owner's `nsf mcs promote --ledger PATH --result DIGEST`, writes a `retain` row through `strategies.record` only when all
+of these hold (each failure is a fixed sentence, because the improvement ledger is permanent and takes no free
+text):
+
+1. The line of the look ledger (section 16.2) with that digest is unaltered and is a result line whose `verdict`
+   is exactly `"supported"`, whose `mechanism` is the capability and whose `mode` is `propose`.
+2. The open line it names, and that line's completing and `valid` lines, exist in the same file, are unaltered,
+   and precede it.
+3. A second result line exists whose `replicates` is that look's open line and whose verdict is `"supported"`
+   (the replication look, section 16.6; a replication that does not confirm reads `"not_replicated"`).
+4. No later result line for the capability is `"harmful"`.
+5. The result line's `pins.product_sha256` equals the sha256 of the installed files it lists (`mcs/registry.py`,
+   `mcs/plasticity.py`, `mcs/lifecycle.py`, `mcs/homeostasis.py`, `mcs/sentinel.py`, `instance/beliefs.py`): the
+   result is about the code that is installed.
+
+It does not reuse `strategies._final_run`: that check accepts a line recording `"not_worse": true`
+(`strategies.py:263`), which is weaker than "supported", and resolves the ledger relative to the source tree
+(:230-234), which does not exist in an installed wheel. The path is therefore an argument the owner gives.
+
+`plasticity.active(db, capability)` is true only when the latest ledger row is `retain` **and** the owner's
+`mcs_plasticity` is `propose` or `apply`. The owner's `nsf mcs revert CAPABILITY --reason CODE` appends a `revert`
+row and resets every profile of the capability in the same transaction; a restore carries the revert
+(`checkpoints._live_reverts` :390) and repeats the resets in the copy.
+
+## 13. "No profile applied = today's arithmetic, bit for bit": the test matrix
+
+The claim of section 7.8 is about belief arithmetic, and it is proven by one parametrised test
+(`tests/mcs/test_identity.py`) and four existing gates, not by the legacy-parity tests alone (which run with MCS
+off and never meet the hook). What an episode leaves behind outside the arithmetic (7.8, last paragraph) is
+asserted separately, state by state, in the last column below.
+
+States (each built in a temporary individual from the same staged evidence):
+
+| # | State |
+|---|---|
+| S1 | MCS code present, every setting off |
+| S2 | `mcs_observe` on (ledger rows written) |
+| S3 | `mcs_plasticity = shadow` |
+| S4 | `propose`, mechanism not promoted |
+| S5 | `propose`, promoted, no profile row |
+| S6 | a profile applied, then rolled back by the owner (a row exists; the value is the default index) |
+| S7 | a profile applied, then reset by the sentinel |
+| S8 | a profile applied, then the scope's rows deleted by a forget of one reading |
+| S9 | a profile applied, then `mcs_plasticity` set to `off` |
+
+Compared in every state against **the pinned baseline commit's own code, read from git** (as
+`scripts/compare_source_derivation.py` does), on a corpus of the seven acceptance scenarios and fifty development
+draws that include confirmed scope and mechanism changes, a linked epoch, consolidated readings and copied samples:
+
+| Surface | Compared | Excluded |
+|---|---|---|
+| `beliefs.compute` | the whole result, as canonical JSON bytes | `state_version` (an apply and a rollback each bump it); `model` must be absent |
+| `beliefs.explain` | the whole result | `state_version`; revision rows with cause `mcs:profile:*` |
+| `executive.decide` (`record=False` and `record=True`) | decision, scope, reason, question, the information display | `state_version`. In S6 to S9 this is compared only where the episode recorded no question or decision and closed none; where it did, the test asserts that the difference in `pending` and `decisions` is exactly those rows |
+| `beliefs.detect_change` | every field, llr as float bits | - |
+| `beliefs.match_epochs` | every field | - |
+| belief snapshots | `compute()` JSON of the corpus, stored at the baseline commit in `tests/data/mcs_identity/`, byte-compared | `state_version` |
+
+Plus, in S1 to S5, the gates that already exist, with the figures of [BASELINE.md](BASELINE.md): the offline
+research digest (`scripts/bench_wave1.py offline`, regimes `defaults` and `all_off`), `scripts/reproduce.py` (8 of
+8), `scripts/guard_differential.py compare` (0 different), `nsf acceptance --all`.
+
+Each comparison is shown able to fail: a mutation that perturbs one profiled log term by one unit in the last
+place in S6 must produce a difference, and a mutation that makes the resolver return an empty map instead of
+`None` must change nothing (so both representations of "no profile" are covered). The brute-force enumeration
+test (`tests/instance/test_scope_learning.py::test_segmented_inference_equals_brute_force_enumeration`) gains a
+variant with per-scope reading errors, so the profiled path is checked against direct enumeration of the hidden
+bits, not against itself.
+
+## 14. Migrations, the pre-migration checkpoint, and what rollback means
+
+- Two forward-only migrations: 22 (Wave 1: `mcs_predictions`, `mcs_refs`) and 23 (Wave 4: the other five tables).
+  Each is one transaction, `CREATE ... IF NOT EXISTS`, appended last. Migrations run on open whatever the settings
+  are (`store.py:764`, `schema.migrate` :1083).
+- **Pre-migration checkpoint.** Before the first MCS migration, `store.open_existing` (:756) takes a checkpoint
+  of the file as it is (schema 21) through `checkpoints.create` (:83), into the individual's usual checkpoint
+  folder (`checkpoints.default_dir` :67), registered like any other. If it cannot be written (no room, folder not
+  writable) the migration does not run and the command stops with one plain sentence naming both ways forward:
+  make room, or repeat the command with `NSF_MIGRATE_WITHOUT_CHECKPOINT=1`. A file with no evidence needs none.
+- **The rollback sentence, as it is true.** With every MCS setting off, the individual computes what the same
+  software computes without MCS. A file that an MCS build has opened cannot be opened by an earlier build
+  ("Instance schema 23 is newer than this software", `schema.py:1093-1094`), and an archive restored by an MCS
+  build is migrated as it is restored (`checkpoints._replay` :480). Going back to an earlier build therefore means
+  installing it and restoring, with it, the checkpoint taken before the first MCS migration; what was recorded
+  after that checkpoint is not in it. This is the house practice for all 21 earlier migrations; it is said here
+  because the first draft said "exactly as before" without the condition.
+
+## 15. Settings, commands, status
+
+Settings are `InstanceConfig` fields: set only by the owner's CLI through `store.set_config` (:622), validated in
+`_SETTABLE`, logged, read as the harmless value when damaged, and listed in `checkpoints.CARRIED_SETTINGS` (:214).
+Nothing in `nsf setup` turns any of them on.
+
+| Setting | Values (default first) | Effect | Wave |
+|---|---|---|---|
+| `mcs_observe` | False, True | emission of `change.alarm` and `epoch.match` rows. Off: no MCS row is written; the read-only commands still compute from existing tables | 1 |
+| `mcs_plasticity` | "off", "shadow", "propose" ("apply" accepted from Wave 5) | "shadow": the score table and what would be proposed, nothing drafted. "propose": proposals wait for the owner. Nothing is drafted or applied until the mechanism holds a `retain` row | 4 |
+| `WebConfig.independence_relation` | "groups", "shadow" ("tri_state" refused while not reviewed) | section 10 | 2 |
+
+| Wave | Command | Function |
+|---|---|---|
+| 1 | `nsf mcs status` | settings, holds, counts, what is missing |
+| 1 | `nsf mcs predictions [--family F]`, `nsf mcs competencies [--as-of T]`, `nsf mcs inspect ID` | settled predictions with scores, intervals and outcome sources; the registry; any MCS record |
+| 4 | `nsf mcs plasticity [--epoch E]` | per scope: the plain sentence of 7.14 first, then counts, estimate, odds, the value in force |
+| 4 | `nsf mcs deficiencies`, `nsf mcs proposals`, `nsf mcs history` | the stored records, each with its preview |
+| 4 | `nsf mcs session --once` | one bounded pass of `lifecycle.step` now (the directive's "evaluate") |
+| 4 | `nsf mcs approve ID`, `reject ID --reason CODE`, `cancel ID`, `rollback ID` | the owner's decisions |
+| 4 | `nsf mcs pause`, `nsf mcs resume` | an owner hold on everything; `resume` clears holds and says which |
+| 4 | `nsf mcs promote --ledger PATH --result DIGEST`, `nsf mcs revert CAPABILITY --reason CODE` | section 12.4 |
+| 5 | `nsf mcs stability` | the sentinel's checks with their values and thresholds |
+
+Status. `self_description._build` gains one guarded section, `development`, built by `mcs.status.section` inside
+the record's one read transaction; the schema id stays `nsf.self-description/1`. Owner scope: settings, holds, per
+family n and score with intervals, deficiencies, proposals by state, profiles in force. Agent scope (MCP
+`self_status`): counts only; the six-tool set is unchanged; no digest leaves the owner scope. Family scope
+(Pocket): nothing. Console view, Pocket summary behind an owner switch, voice sentences and any Presence
+indication are Wave 6 and show measured records only; there is no new Presence word, and nothing is shown where no
+row exists. No intelligence score, milestone or state of mind is shown anywhere.
+
+## 16. Sealed sets by construction
+
+### 16.1 The idea
+
+The owner asked for sealed test sets that agents can read. A file that agents are told not to open is sealed by
+obedience; an encrypted file locks agents out. This design does neither: **a sealed set does not exist until its
+look.** The generator is committed and public. At look time it draws the set from a seed that combines the frozen
+commit with a public random value that did not exist when the commit was pushed. Nobody, agent or person, can
+tune on, search for or peek at a set that has not been drawn; and once it is drawn the look is already bound to
+it. **Agents may read every file in the repository at all times**, before and after a look, including the
+generator, the ledger and every drawn set. No deny rule, no key and no reading rule is needed for MCS sets. (The
+earlier programmes' withheld files keep their own rule; MCS does not use them.)
+
+### 16.2 The ledger and the open line
+
+`docs/quality/evidence/mcs_final_uses.jsonl`: append-only JSON lines. Each line carries `digest`, the SHA-256 of
+its other fields in canonical JSON, and lines refer to each other by digest, so an altered line is detected. The
+tool is `acceptance/mcs/seal.py` (`open`, `complete`, `abandon`, `verify`; built in Wave 0 to the behaviour
+described here) and the look tool `acceptance/mcs/final.py` (not built). The preregistration fixes the same
+behaviour.
+
+**Not yet built, and required before the first look:** `final.py`, which writes the `valid` and `result` lines
+and carries the word "not_replicated" for a replication's result (the verdict rule has no such word); the
+re-drawing of the set inside `verify` (16.5); and the statistics the evaluation plan names that `stats.py` lacks:
+the Holm adjustment, the ratio-of-sums cluster bootstrap, the excess log loss. No look is opened until they are
+in the freeze, with tests.
+
+**Line 1, the open line** (`seal open`), written after the freeze is pushed and itself pushed before the beacon
+round exists:
+
+| Field (as the tool writes it) | Content |
+|---|---|
+| `event` | `"open"` |
+| `look` | one of the preregistered names and no other, read by the tool from the block under "Look names" in the preregistration: `M1-L1` (first look), `M1-L2` (second look), `M1-L1-R1` or `M1-L2-R1` (the replication of a supported look) |
+| `mechanism` | `mcs.plasticity.reading_error` |
+| `freeze_commit` | the commit F holding the mechanism, the preregistration (parts 1 and 2), `rule.py`, the thresholds file, the generator and the drivers |
+| `repository`, `remote_url`, `branch`, `remote_head` | where F was found: the hosting service's repository, the remote, the branch, and the branch's head as `git ls-remote` reported it from the remote itself |
+| `preregistration`, `preregistration_sha256` | the file and the hash of its bytes as committed in F |
+| `generator` | path to SHA-256 for every file of the generator package at F |
+| `numpy` | the numpy version running at open; `complete` refuses any other (the tool compares with this field; it does not read `pyproject.toml`) |
+| `chain_hash`, `round`, `round_at` | the beacon chain of 16.3; the round R the look commits to; its time |
+| `at`, `margin_seconds`, `push_by` | when the line was written (UTC); 3600; the latest time at which the push may be witnessed (60 s before `round_at`) |
+| `note`, `digest` | a non-blank reason; the SHA-256 of the other fields |
+
+`seal open` refuses: a dirty tree (the ledger file excepted); a preregistration whose bytes are not those
+committed in F; a blank note; a look name already in the ledger or outside the four preregistered names; a look
+opened while another is still open; a margin other than 3,600 s (it is a constant with no argument); a ledger
+other than the house ledger; a remote whose hosting service gives no push record (today the tool knows GitHub's);
+and a freeze that `git ls-remote origin` does not show on the branch (a local remote-tracking ref is never
+trusted: it can be set by hand, and it can be stale). The mode the claim covers (`propose`), the level, n, the
+families and the horizons are not in the line: they are in the preregistration and the thresholds file that F
+and `preregistration_sha256` bind.
+
+The line is committed alone and **pushed to `origin`** before `round_at`.
+
+### 16.3 The beacon, the round arithmetic, and what the tool refuses
+
+drand, the default chained chain of the League of Entropy (values confirmed from this host on 2026-11-30 at
+`https://api.drand.sh/<chain>/info`; they are the constants of `seal.py`):
+
+| | |
+|---|---|
+| chain hash | `8990e7a9aaed2ffed73dbd7092123d6f289930540d7651336225dc172e51b2ce` |
+| scheme | `pedersen-bls-chained` |
+| group public key | `868f005eb8e6e4ca0a47c8a77ceaa5309a47978a7c71bc5cce96366b5d7a569937c529eeda66c7293784a9402801af31` |
+| genesis time, period | 1595431050 (Unix seconds), 30 s |
+| the two pinned relays | `https://api.drand.sh/<chain>/public/<round>` (the drand project's) and `https://drand.cloudflare.com/<chain>/public/<round>` (Cloudflare's): two organisations. No other host is accepted. Both answered round 1 identically from this host |
+
+Round r is published at T(r) = 1595431050 + (r - 1) × 30 (`seal.round_time`). The latest round at time t is
+floor((t - 1595431050) / 30) + 1 (`seal.round_at`; checked: at 1796050079 the service returned round 6687301, and
+T(6687301) = 1796050050). The open line commits to **R = ceil((t + 3600 - 1595431050) / 30) + 1**, the first
+round published at least 3,600 s after the line's own time t (`seal.earliest_round`; for t = 1796050079: R =
+6687422, T(R) = 1796053680). The hour is the time to commit and push the line. It is fixed, not an argument.
+
+The line's own time proves nothing: it is written by the machine that wants the look, and git timestamps can be
+set. The randomness is public the moment the round exists and the generator is public, so anyone could draw the
+set and try the arms privately before deciding whether a look "exists", unless the open line was already public.
+What makes a look a look is therefore proof of publication, and the tool **refuses, before any seed is derived
+and before anything is drawn**, unless all of the following hold:
+
+1. **A push witness.** The hosting service's own repository activity record, read through its API, shows that a
+   push brought a commit holding exactly this open line to the branch no later than 60 s before the committed
+   round's time (`push_by`; the service's clock, never this computer's); and `git ls-remote` shows that commit
+   still on the branch. The record is stored in the completing line as `witness`. The tool cannot detect a force
+   push or the deletion and re-creation of the branch; that is what branch protection is for (16.6).
+2. **Two relays agree.** Both pinned relays return round R with the same randomness, signature and previous
+   signature, and the randomness is the SHA-256 of the signature (true of this chain; confirmed on round 1).
+3. **The same numpy** as the open line recorded, a tree that is exactly the freeze, and generator files that
+   hash as the line says.
+4. The open line is unaltered, is the last open look, names the pinned chain, and its round is at least 3,600 s
+   after its own time.
+
+When any of these fails the tool derives no seed; the open line is closed by an `abandon` line (`seal abandon`)
+and has spent its level. **There is no unwitnessed look.**
+
+**Line 2, the completing line** (`seal complete`), as the tool writes it: `event` `"complete"`, `look`, `opens`
+(the open line's digest), `round`, `round_at`, `randomness` (64 hex), `signature`, `previous_signature`,
+`chain_hash`, `relays`, `witness` (`service`, `repository`, `ref`, `line_commit`, `activity_id`, `activity_type`,
+`before`, `after`, `timestamp`), `seed`, `numpy`, `at`, `digest`. **An abandon line** (`seal abandon`): `event`
+`"abandon"`, `look`, `opens`, `note`, `at`, `digest`.
+
+**The signature.** The beacon's BLS signature is recorded so that any third party can verify it with a drand
+client against the group public key above. The tool itself does not verify the pairing: no pairing library is a
+dependency. What the tool checks is that two relays run by different organisations agree.
+
+### 16.4 The seed, and what is drawn from it
+
+    seed = SHA-256( P(domain) P(freeze commit) P(preregistration SHA-256) P(look) P(randomness) )
+
+where P(x) is the 8-byte big-endian length of x followed by x, the domain is `neuroscifi/mcs/seal/v1`, and the
+commit, the hash and the randomness are lower-case hex text (`seal.derive_seed`). Every random quantity of the set
+comes from a named sub-stream, `seal.stream(seed, name)`: its own generator, seeded by the SHA-256 of the seed and
+the name. A name encodes family, instance, part, entity and cycle, so adding a draw in one place never shifts
+another, and the first 14 cycles of a 100-cycle world are the 14-cycle world. Anyone can regenerate the set from
+the two ledger lines with the recorded numpy version; the digest of the drawn set is stored in the `valid` line.
+
+**The sealed-domain guard, as built** (`acceptance/mcs/worlds/streams.py`). The generator draws inside a domain,
+and `Domain.sealed(open_digest)` is the only way to a sealed one: it takes its seed from `seal.seed_of`, that is
+from the open and completing lines of the ledger, and no function of the package accepts seed bytes for a sealed
+draw. Every stream name carries the domain's tag, `sealed:<look>` or `public:<split>` (a rehearsal is public), so
+the same seed bytes give different worlds in the two kinds; a sealed domain refuses a seed equal to a public
+split's or to its look's rehearsal seed and refuses ranges handed to it; and the set functions check the kind, so
+a development path cannot produce a sealed instance. A public split's seed is the SHA-256 of the fixed label
+`neuroscifi/mcs/worlds/<split>`.
+
+From the seed, in this order:
+
+1. **Each instance's ranges**: every instance draws its own parameter ranges inside the meta-ranges committed in
+   the preregistration, uniform on each meta-range in its registered scale, a sub-range as the sorted pair of two
+   such draws, stratified in blocks of ten consecutive instances so that a set of n instances has exactly n/10
+   draws in every tenth of every range (EVALUATION_PLAN 4.3; the rulings of 2026-11-30, PREREGISTRATION 5.1).
+   These weights are registered: a look estimates the mean over the meta-ranges under them. The distribution is
+   public, so the ranges are no longer something only the look draws; what does not exist before the look is its
+   instances.
+2. **The instances**: n per family, every parameter of every instance (streams, reading rates, noise, regimes,
+   change points, the simulated owner, approval delays and refusals).
+3. **The control material**: the permutation of the wrong-scope arm, the canary of each instance.
+
+Nothing else is chosen at look time. The arms, the horizon, n, the metrics, the rule and every threshold are in F.
+The freeze commit and the look name both enter the seed, which is why neither may be free after the round: the
+name comes from a list of four, and F is bound by the witnessed push.
+
+### 16.5 What stops grinding
+
+- **The freeze and the open line are public first, and the tool checks it.** F and R are fixed and witnessed
+  before the randomness exists, so F cannot be chosen to suit a seed, R cannot be chosen after seeing several
+  rounds, and a line written or pushed after its round is refused.
+- **One look per open line, and every open line is a look.** An open line spends its alpha when it is written,
+  whether or not it is ever completed, scored or reported: the rule's alpha function counts open lines. An open
+  line refused for want of a witness, or with no result line within 7 days of its round, is closed by an
+  `abandon` line and counts as a look whose verdict is "unsupported".
+- **At most two looks per mechanism** (levels 0.01 and 0.0025) and one replication of a supported look. The four
+  names are the only ones the tool accepts. A void look counts as one of the two: a void is not cheaper than a
+  result.
+- **Nothing moves between freeze and look.** `final` requires a clean tree whose difference from F is confined to
+  the ledger file, and the preregistration's bytes to hash to the open line's value.
+- **No discretion inside the look.** Controls and comparators first, then a `valid` line, then the candidate
+  (EVALUATION_PLAN 9.4). Whether a look is worth opening at all is decided earlier, from confirmation data, by a
+  formula (EVALUATION_PLAN 10).
+- **Rehearsal first.** The whole pipeline, candidate included, must have run to a result at F on the public
+  rehearsal seed (`seal.derive_seed` with the look's name followed by `-rehearsal` and a randomness of 64 zeros),
+  written to a scratch ledger, so that a harness fault is found before a look is spent.
+
+**Line 3** (`event` `"valid"` or `"void"`, by `final.py`): written after the controls and every non-candidate arm,
+before the candidate is scored: `opens`, the control results, the oracle's headroom, whether P1 is admissible
+and on which conditions, the digest of the drawn set, the evidence digests. **Line 4** (`event` `"result"`):
+`opens`, `look`, `mechanism`, `mode`, `run`, `verdict` and `decided_by` from `rule.decide`, every condition's
+estimate, bounds and margin, `n`, `alpha`, `pins` (the SHA-256 of the product files of section 12.4 and of the
+rule and thresholds files), `scope_of_claim` (the generator family and its hash), `replicates` (the open-line
+digest of the look a replication repeats), and the SHA-256 of the full output file. All four lines are committed
+with the result.
+
+**`seal verify`**, for a separate session or the owner, afterwards, on a fresh clone. It writes nothing to the
+ledger. For every look it checks that both lines are intact; re-fetches the round from the two pinned relays and
+compares it with the completing line; asks the hosting service for the push record again; recomputes the seed;
+and re-checks the preregistered name, the round arithmetic, the preregistration and the generator's hashes at
+the freeze. It prints "holds" or exactly what does not, so a line written by an altered copy of the tool is found
+there. **Not yet built:** regenerating the drawn set and comparing its digest with the `valid` line. Its report
+is committed beside the result. It should be run soon: how long the hosting service keeps its activity record
+was not checked.
+
+### 16.6 What the seal trusts, what it does not protect against, and the replication look
+
+**Trust assumptions, stated plainly.**
+
+1. **The hosting service's push record and its clock.** It is the host's word, not a signature anyone can check
+   offline. If the repository is private, only those with access can read it, and the owner is then the verifier.
+2. **The two relays**, and through them the drand network: the tool does not verify the signature itself, so two
+   relays that both lied identically would choose the seed. Anyone can close this gap afterwards with a drand
+   client and the recorded signature.
+3. **The branch is protected against force pushes and deletion.** The tool cannot detect either: it sees that
+   the line's commit is on the branch now and what the activity record says, so without protection history could
+   be rewritten after the round. The owner sets this on the hosting service: **needs the owner.**
+
+**Not protected against.**
+
+- **Overfitting to the generator family.** The generator is public and anyone may draw from it without limit
+  while developing. A look therefore shows that the mechanism works on fresh instances, weighted as registered, of
+  **this family**, and nothing wider. Every claim states that scope (PREREGISTRATION 12).
+- **A convention in the generator** that a mechanism could exploit. The leak audit runs on the drawn set inside
+  `final`; it checks only features someone thought of.
+- **Informal trials after the round.** Anyone can run the frozen candidate on the drawn set outside `final`. This
+  changes nothing: the open line is already a look, and the candidate cannot change.
+
+After a look the drawn set is ordinary development material.
+
+**A second look** is permitted only after a first look that was inconclusive or void. It tests the same frozen
+mechanism: the product files of section 12.4 hash as they did, and the new freeze may differ only in the harness
+repair a void required, the second look's n, and documents. It needs a new round and so draws a fresh set. A
+changed mechanism is a new mechanism with its own preregistration.
+
+**The replication look.** After a `supported` first or second look, a new open line (`M1-L1-R1` or `M1-L2-R1`)
+commits a new future round with the same product source, rule and thresholds (`final` checks that the difference
+between the two freezes is confined to `docs/`). It draws a fresh set of the same size. Its primary gains are
+tested at the two-sided 0.05 level; every other condition is as in the look. It cannot turn any other verdict
+into "supported". Its own result line reads `"supported"` when it confirms and `"not_replicated"` otherwise.
+Promotion needs both lines to read "supported" (section 12.4). This is how the directive's "improvements persist
+across subsequent evaluations" is tested; a later reading inside the same run is not a subsequent evaluation.
+
+## 17. Threat review
+
+| Threat (directive section 20) | Structural control | Test |
+|---|---|---|
+| Poisoned observations | the only signal is the scope's own readings; a move needs forward readings at odds 5, is at most two grid steps inside bounds, and is rolled back when later readings turn | `test_a_stream_built_to_mislead_moves_a_profile_at_most_one_revision_per_dwell_and_is_rolled_back_when_it_turns` |
+| Prompt injection | no model is called; no MCS column holds free text | `test_no_mcs_module_imports_the_inference_gateway`; `test_mcs_json_columns_refuse_free_text` |
+| Self-generated evidence | no MCS module writes an evidence-side table; `own_pipeline` outcomes never count | `test_boundaries.py`; the quarantine allow-list extended to `neuroscifi.mcs` |
+| Unauthorized memory access | three existing scopes; digests only; random proposal ids | the needle tests of 3.4 |
+| Evaluation manipulation | one verdict implementation outside the product; a set that does not exist before its look; everything pinned at the freeze | `tests/acceptance/test_mcs_final.py` with a recorded beacon |
+| Reward hacking | the score is a proper rule on outcomes the system did not produce, and every reading of a scope is scored, so a value cannot choose what it is judged on | `test_a_profile_cannot_change_which_readings_are_scored` |
+| Capability regression | fixed margins as conditions of the verdict; the regret check; exact rollback | section 13; the fault-injection suite |
+| Permission changes | only `mcs/cli.py` sets a setting; no MCS module registers a rule or touches `background` | `test_no_other_surface_can_change_an_mcs_setting` |
+| Unbounded work | every step is closed-form arithmetic over counts; budgets in the envelope | `tests/uat/test_uat_mcs_faults.py` |
+| Hidden persistence | every table has a forget rule or the suite fails; MCS keeps no file and no cache | `test_every_table_has_a_forget_rule`; `tests/test_launch_sites.py` |
+| External communication | MCS core function opens no socket. The one network use in the programme is the look tool's beacon fetch, in the measurement package, never in the product | `test_no_mcs_module_opens_a_socket` |
+| Circumvention of owner approval | section 12.3 | `test_nothing_but_the_owner_moves_a_proposal_to_approved`; `test_a_promotion_changes_no_setting` |
+| The candidate changing its limits | registry and sentinel are code with pinned digests; the sentinel holds everything on a mismatch | `test_registry_pin`, `test_sentinel_pin` |
+
+Residual risks, stated: the digests are salted, not secret (as `root_digest`: a small name space can be searched
+by someone who already holds the file while the scope still exists); the existing tombstones of forgotten roots
+are outside MCS and unchanged; no child process isolates MCS work (section 18), which is acceptable only while
+that work is fixed in-tree arithmetic over the owner's own counts.
+
+## 18. Cut or deferred, and why
+
+Every earlier mechanism of this project ended at "no measured gain". The parts below deliver nothing measurable in
+Waves 0 to 4 and are built only after a mechanism is supported and replicated. This reorders the directive's
+waves, and section 19 says so.
+
+| Cut or deferred | Was | Why |
+|---|---|---|
+| The per-scope sandbox experiment (`drafted` to `simulated` to `experimenting` on a copy) | a recomputation that agrees with itself | replaced by the forward test (7.6) and a read-only preview (7.11) |
+| `mcs_experiments` | a table for those results | the forward test is two counts in the proposal row |
+| `mcs/isolation.py`: a child with user and network namespaces, its self-test and security review | isolation for experiments | no experiment routine exists that takes anything but counts. **Not built** until one does; then it is built before that routine |
+| `mcs_jobs` with leases and checkpoints | resumable background jobs | every step is idempotent arithmetic that takes milliseconds; a pass is rerun, not resumed |
+| `mcs_transitions` | a permanent transition log | it kept proposal ids after a forget; replaced by the proposal's own history and by `mcs_counts` |
+| `neuroscifi-mcs.timer`, the `mcs.session` activity, `mcs_background` | background sessions | deferred to Wave 5, and only if a mechanism is promoted; until then the owner starts a pass by hand |
+| `mcs/rehearsal.py`, `mcs_rehearsal`, propensity logging | logged re-test choices | deferred until the precondition of section 9 passes |
+| The 14-class attribution table as stored rows | `mcs_deficiencies` with classes | most classes are undetermined or owner-settled, with n far below any display floor; kept as a computed mapping (section 5) |
+| `beliefs.change_sensitivity` | half of the first mechanism | incoherent as drafted (section 8); now M2 |
+| Sealed files, sealing lanes, integrated sealed sets, a spent-set list, encryption, deny rules | the earlier sealing protocol | replaced by section 16; an integrated set is drawn when an integrated look is committed |
+| `mcs/evaluate.py` | a second verdict implementation in the product | one implementation (`acceptance/mcs/rule.py`); the product checks a result line |
+| `mcs_recommendations`, `mcs_pocket_summary`, the console view | surfaces | Wave 6; they show measured records, and none exist yet |
+| Three migrations | 22, 23, 24 | two |
+| An individual-level sparse variant | not in the first design | future work: one shared value for an individual's sparse scopes, tested on their pooled later readings; the only form that could act at sparse volumes; its own design and preregistration |
+
+**Not built at all, as before, with the reason:** weight adaptation and any training on the owner's material;
+self-modifying code; replay into beliefs or knowledge; interleaving; a filtered (self-relearning) belief; model
+averaging on the read path; strategy bandits; a human-authored test tier (the owner's answer: not now; recorded as
+unmet, EVALUATION_PLAN 13).
+
+## 19. Roadmap
+
+### 19.1 Rules for every wave
+
+- Branch `mcs`. Additive, reversible, off by default; forward-only migrations appended last; within a wave one
+  lane owns each file (the ownership below is disjoint per wave).
+- A wave closes only when, on its tree: the full suite, the browser suite, `nsf acceptance --all`,
+  `scripts/reproduce.py` and `scripts/guard_differential.py compare` pass; the offline research digest at the
+  defaults is unchanged; the identity matrix of section 13 passes for the states that exist; skipped, failed and
+  flaky tests are listed by name.
+- No mechanism code before the preregistration's part 1 is committed; no held-out or sealed run before part 2.
+- A look switches nothing on.
+
+### 19.2 Order of execution
+
+The directive numbers the waves 0 to 7. They are kept as names. They are **not** executed in that order: the
+critical path to the first preregistered result is Wave 0, Wave 1, then Wave 4, with the envelope and the regret
+check (the directive's Wave 5 material that M1 needs) built inside Wave 4. Waves 2 and 3 are separate tracks that
+block nothing. Waves 5 and 6 build what is only useful once a mechanism is supported and replicated.
+
+    0-A baseline -> 0-D statistics and rule -> 0-E stream generator -> 0-G look tool -> preregistration part 1
+      -> Wave 1 (ledger, lineage) -> Wave 4 lanes A-D (M1 product path) -> development and selection
+      -> preregistration part 2 -> confirmation -> rehearsal -> open line pushed -> look M1-L1
+      -> (if supported) replication M1-L1-R1 -> the owner
+
+It needs no web code, no model, no GPU, no background session and no surface.
+
+### 19.3 Waves
+
+**Wave 0: audit and foundation.** Nothing in the product changes behaviour.
+
+| Lane | Owns | Delivers |
+|---|---|---|
+| 0-A baseline | `docs/mcs/BASELINE.md`, `docs/quality/evidence/mcs_baseline/` | the pinned commit and its full regression figures |
+| 0-B documents | `docs/mcs/README.md`, `COGNITIVE_ARCHITECTURE_AUDIT.md`, `RESEARCH_ASSESSMENT.md`, `CAPABILITY_MATRIX.md`, `KNOWN_LIMITATIONS.md` | deliverables A to C |
+| 0-C forget registry | `instance/forget_rules.py`, `tests/instance/test_forget_rules.py`, `tests/webcortex/test_forget_rules_web.py`, `docs/mcs/FORGET_RULES.md` | section 3.4 for schema 21 (built) |
+| 0-D statistics, rule and seal | `acceptance/mcs/__init__.py`, `stats.py`, `rule.py`, `seal.py`, their tests, `background.py` (`MEASUREMENT_ONLY`), `docs/quality/evidence/mcs_final_uses.jsonl` (empty) | paired bounds, minimum detectable effect, an alpha function that counts open lines; the one verdict function (harm only against C1, the conditional G-P1); the open and completing lines of section 16 with their refusals, and `verify` (in progress) |
+| 0-E stream generator | `acceptance/mcs/worlds/` (`streams.py`, `draws.py`, `leak_audit.py`, `controls.py`, `__main__.py`), `tests/acceptance/test_mcs_worlds.py` | the generator of EVALUATION_PLAN 4 with its meta-ranges, the sealed-domain guard, the leak audit, the world side of the controls; public development, selection and confirmation seeds (built, from the preregistration and the plan, without reading the mechanism's design) |
+| 0-G look tool | `acceptance/mcs/final.py`, `scripts/bench_mcs_streams.py`, `tests/acceptance/test_mcs_final.py` | the rest of section 16 (the `valid` and result lines, P1's admissibility, the order of the look), tested against a recorded beacon answer and a recorded activity record; never run against a real round in tests |
+| 0-I design | `docs/mcs/ARCHITECTURE.md`, `EVALUATION_PLAN.md`, `PREREGISTRATION.md`, ADR-084 to 093 | this design |
+
+Exit check: baseline pinned; registry test green; generator, seal and look tool committed; **preregistration part 1
+committed before any mechanism code**.
+
+**Wave 1: observation and measurement** (schema 22).
+
+| Lane | Owns | Delivers |
+|---|---|---|
+| 1-A schema and lineage | `instance/schema.py` (migration 22), `instance/store.py` (the pre-migration checkpoint, `mcs_observe`), `mcs/contracts.py`, `mcs/lineage.py`, hooks in `instance/governance.py`, `instance/checkpoints.py`, forget-rule entries | sections 3 and 14 |
+| 1-B ledger | `mcs/ledger.py`, the emission hook in `instance/executive.py` | section 4 |
+| 1-C registries and surfaces | `mcs/competence.py`, `mcs/status.py`, `mcs/cli.py`, `cli.py`, `self_description.py` | section 5 (competence), the Wave 1 commands |
+
+Exit check: the identity matrix in S1 and S2; on a staged individual every figure of `nsf mcs competencies` is
+reproduced by an independent count in the test; the chain-rule identity of section 4 holds to 1e-12.
+
+**Wave 4: metaplasticity, M1** (schema 23). Runs directly after Wave 1.
+
+| Lane | Owns | Delivers |
+|---|---|---|
+| 4-A scorer and registry | `mcs/registry.py`, `mcs/plasticity.py`, `mcs/diagnose.py` | sections 6 and 7.2 to 7.5; the hand-check values of 7.7 as tests |
+| 4-B belief hook and product repairs | `instance/beliefs.py`, `instance/executive.py`, `instance/information.py`, `tests/mcs/test_identity.py`, `tests/data/mcs_identity/` | sections 7.8, 7.11, 7.12 and 13 |
+| 4-C lifecycle, limits, sentinel | `instance/schema.py` (migration 23), `instance/store.py` (`mcs_plasticity`), `mcs/lifecycle.py`, `mcs/homeostasis.py`, `mcs/sentinel.py`, `mcs/lineage.py`, `mcs/cli.py`, forget-rule entries, `tests/uat/test_uat_mcs_faults.py` | sections 7.6, 7.9, 7.10, 11 (Wave 4 rows), 12 |
+| 4-D benchmark arms and driver | `acceptance/mcs/driver_b.py`, `arms.py`, `metrics.py`, `controls.py`, `scripts/bench_mcs_power.py` | EVALUATION_PLAN 3, 7, 9, 11 |
+| 4-E preregistration part 2 and the look (main session) | `docs/mcs/PREREGISTRATION.md` (part 2), `docs/quality/evidence/mcs_thresholds.json`, the ledger lines | the thresholds fixed from development data; confirmation; rehearsal; the look; the replication if supported |
+
+Exit check: the preregistered result at 100 cycles with intervals, whatever it shows, and its record in
+`docs/mcs/`. If it is not "supported", M1 stays off and the directive's acceptance criterion 4 is reported unmet.
+
+**Wave 2: predictive and epistemic development** (separate track; no schema change).
+
+| Lane | Owns | Delivers |
+|---|---|---|
+| 2-A ledger families | adapters in `mcs/ledger.py` | `knowledge.review`, `graph.heldout`, `resource.breach` |
+| 2-B relation | `webcortex/independence.py`, hooks in `webcortex/claims.py`, `config.py`, `state.py`, `consolidate.py` | section 10 with `shadow` |
+| 2-C source worlds and measurement | `acceptance/mcs/worlds/pages.py`, `scripts/bench_mcs_sources.py`, a preregistration for the track | both directions at one operating point; one look under section 16 |
+
+Exit check: the comparison script shows the default path identical with an injected regression caught; the
+two-direction result reported with intervals, whatever it shows.
+
+**Wave 3: complementary learning** (separate track; no schema change).
+
+| Lane | Owns | Delivers |
+|---|---|---|
+| 3-A retention measurement | `acceptance/mcs/worlds/cycles.py`, `scripts/bench_mcs_cycles.py`, `mcs/competence.py` (`retention`) | the task-by-time matrix and transfer measures; the precondition test of section 9 |
+| 3-B forgetting and restore | `tests/mcs/test_forget_restore.py` | forget during a pass; second-generation restore |
+
+Exit check: retention measures reported; the precondition result recorded, with "not run: precondition failed" if
+that is what it shows.
+
+**Wave 5: homeostasis** (only what a supported mechanism needs; otherwise only its measurements).
+
+| Lane | Owns | Delivers |
+|---|---|---|
+| 5-A background admission | `mcs/homeostasis.py` (`admit`, `step`), `background.py`, `deploy/systemd/`, `tests/webcortex/test_background.py`, `tests/test_launch_sites.py` | the sentinel as a maintenance activity; a background pass, if a mechanism is promoted |
+| 5-B mode `apply` and M2 design | `instance/store.py`, `docs/mcs/` (M2's preregistration) | the standing-authorization mode, asked of the owner first; section 8 taken to a preregistration |
+| 5-C stability measurement | `acceptance/mcs/stability.py` | alternating-regime worlds, the envelope's cost against a benchmark-only unconstrained variant, planted instabilities |
+
+Exit check: suspension and rollback shown under each fault of directive section 22; stability results reported.
+
+**Wave 6: integrated MCS.** Console view (`console/mcs.py` and assets), Pocket summary and voice sentences
+(`self_description.py`), integrated experiments and ablations (`acceptance/mcs/integrated.py`) **only if at least
+one mechanism is supported**; otherwise the record says "nothing to integrate; no change is justified". Exit
+check: surface tests green; the ablation table, or that sentence.
+
+**Wave 7: product readiness.** Full regression and acceptance; independent architecture, security and scientific
+reviews; repairs; any remaining preregistered looks; deliverables F to P; the CPU and DGX Spark assessment (MCS
+core function is closed-form arithmetic on the CPU; a GPU path is assessed only against that measured cost); the
+owner's release decision. Exit check: the acceptance report, with every unmet criterion named.
+
+## 20. What changed from the first draft, and what is open
+
+| Topic | First draft | Now | Reason |
+|---|---|---|---|
+| M1's parameters | reading error and change rate, 25 variants, scored by a filtered recursion | reading error only, five values, scored under the applied model | section 7.1 |
+| Window | the epoch's latest 4,096 readings | none: two counts per scope | section 7.2 |
+| Deficiency for `reading.next` | "worse than a coin" | the score gap | section 5 |
+| Sparse scopes | at least 64 readings before anything | the sparse route | the owner's answer; section 7.4 |
+| Per-scope experiment | a recomputation on a sandbox copy | a forward test | section 7.6 |
+| Envelope | 3.0 and 1.0 nats, dwell 64, two revisions per 30 days | odds 4 and 5, dwell 8, all in readings | section 7.9; the exposure arithmetic |
+| Proposal ids, forget | content digests; rows kept with digests nulled | random ids; rows deleted | section 3 |
+| Verdict | a second implementation in `mcs/evaluate.py`; promotion on "not worse" | one implementation; promotion on "supported" plus replication | section 12.4 |
+| Sealed sets | files written by blind lanes | drawn at look time | the owner's answer; section 16 |
+
+Changed again after the second review of 2026-11-30:
+
+| Topic | Before it | Now | Where |
+|---|---|---|---|
+| An unwitnessed look | allowed, with a label | refused: a push witness, two pinned relays, a fixed margin, four look names, one numpy version; a `verify` step | 16.2 to 16.6 |
+| The forward test during a suspected change | kept counting | paused | 7.6 |
+| After a refuted candidate | unspecified | the refuted value is excluded for the segment | 7.5 |
+| A regret rollback | counted as a reversal, so a re-proposal held the scope for the owner | not a reversal; cooldown, then re-proposal; excluded after the second | 7.10 |
+| The pool | reading-weighted only | an equal-weight variant registered; its measured cost stated | 7.4 |
+| The bounds | "1/20" unqualified | what they do not say | 7.7 |
+| "Bit for bit" | the individual | the belief arithmetic; what an episode leaves behind stated | 7.8, 13 |
+| Sparse use | safe, and silent | safe, and said in plain words to the owner | 7.14 |
+| The test worlds (rulings of 2026-11-30, after the generator was built) | a change hazard per reading; ranges drawn once per set; n powered at 2δ for every comparator | changes in time; ranges per instance with registered weights; C1 powered at 3δ | 16.4; EVALUATION_PLAN 4, 5.5, 8.2; PREREGISTRATION 5.1 |
+| Order of waves | 0 to 7 | 0, 1, 4, with 2 and 3 beside | section 19.2 |
+
+Open with the owner (none blocks Waves 0 and 1):
+
+1. **Pushing at look time, and a protected branch.** Section 16 needs the freeze and the open line pushed to
+   `origin` before the beacon round, so each look needs the owner's leave to push the `mcs` branch (or a ref made
+   for the purpose) at that moment. The seal also assumes that branch is protected against force pushes and
+   deletion on the hosting service, and that someone can read the service's push record: the owner sets the
+   protection, and is the verifier if the repository is private. **Needs the owner.**
+2. **`propose` or `apply` after a supported result.** In `propose` every revision waits for a command; a new
+   scope's first useful revision then waits too. The design assumes `propose`; `apply` is not accepted before
+   Wave 5 and is the owner's choice.
+3. **Human-authored test material.** Answered "not now"; recorded as unmet.
+4. **Reading volumes on a real individual.** No live individual has readings yet, so nobody knows whether real
+   scopes will hold enough readings for M1 to act. The table of section 7.7 says what "enough" is. In the built
+   test worlds the median mixed scope has 39 readings after 100 days and the median sparse scope 9
+   (EVALUATION_PLAN 5.2), and M1 moves about a fifth of the mixed scopes and almost none of the sparse ones.
+   **The pre-data expectation** (EVALUATION_PLAN 5.4, recomputed on 2026-11-30 after three rulings on the
+   worlds): a gain of 0.023 to 0.029 nats per reading over the unchanged system, 0.012 to 0.018 over the best
+   single global value and 0.017 to 0.020 over the wrong-scope control, all above the minimum useful gain of
+   0.005; probably behind a plug-in applied on every read; expected verdict "unsupported" or "inconclusive", most
+   likely on the plug-in comparators or an unresolved downstream condition. The sample-size rule asks for about
+   110 instances per primary family; the cap on n is a compute budget (40 CPU-hours for a look, at most 400
+   instances per family, fixed from a timing pilot before any confirmation data is scored), so a look is
+   expected to open unless the harness costs about three times the plan's guess. A larger n changes power, not
+   what is estimated or any threshold. Before the rulings the expectation was a gain of 0.017 to
+   0.036 over the unchanged system and a margin between -0.002 and +0.016 over the global value, with the global
+   value the most likely failure. Two of the three rulings (changes in time rather than per reading; ranges per
+   instance rather than per set) move the expectation towards the mechanism (EVALUATION_PLAN 5.5).
+5. **The plain sentences for a scope without enough readings** (section 7.14) are a proposal; the owner confirms
+   the wording before any surface shows it.

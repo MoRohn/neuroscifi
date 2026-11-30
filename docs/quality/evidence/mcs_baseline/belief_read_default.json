@@ -1,0 +1,65 @@
+{
+ "200": {
+  "sweep": {
+   "expired": 200,
+   "consolidated": 200,
+   "ms": 4.7
+  },
+  "posteriors_identical": true,
+  "compute_ms": {
+   "raw": 2.11,
+   "consolidated": 1.94
+  },
+  "decide_ms": {
+   "raw": 3.13,
+   "consolidated": 2.98
+  },
+  "file_bytes": {
+   "raw_events": 786432,
+   "after_consolidation_and_vacuum": 782336
+  },
+  "bytes_per_consolidated_reading": 204.8
+ },
+ "10000": {
+  "sweep": {
+   "expired": 10000,
+   "consolidated": 10000,
+   "ms": 106.1
+  },
+  "posteriors_identical": true,
+  "compute_ms": {
+   "raw": 6.34,
+   "consolidated": 2.9
+  },
+  "decide_ms": {
+   "raw": 7.45,
+   "consolidated": 3.99
+  },
+  "file_bytes": {
+   "raw_events": 2400256,
+   "after_consolidation_and_vacuum": 2281472
+  },
+  "bytes_per_consolidated_reading": 95.0
+ },
+ "100000": {
+  "sweep": {
+   "expired": 100000,
+   "consolidated": 100000,
+   "ms": 1131.7
+  },
+  "posteriors_identical": true,
+  "compute_ms": {
+   "raw": 50.94,
+   "consolidated": 11.86
+  },
+  "decide_ms": {
+   "raw": 52.91,
+   "consolidated": 13.19
+  },
+  "file_bytes": {
+   "raw_events": 17846272,
+   "after_consolidation_and_vacuum": 16994304
+  },
+  "bytes_per_consolidated_reading": 97.7
+ }
+}

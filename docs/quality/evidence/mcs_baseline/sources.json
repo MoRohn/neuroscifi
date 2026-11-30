@@ -1,0 +1,3407 @@
+{
+ "development": {
+  "command": "python scripts/bench_sources.py run --split development --out FILE",
+  "raw_sha256": "fd6c26e3914b3f2bba8644fbda477bbf73bccbb9f1665f5f55db4d7f4ce93100",
+  "commit": "3beb6b7",
+  "seeds": [
+   8301,
+   8302,
+   8303
+  ],
+  "bar": 2,
+  "harness_wall_seconds": 31.249747,
+  "world_digests": {
+   "src-dev-mixed": [
+    "e35c982f94642af2884c7fd53d3cef0e82c5aec418a390d29e79a6e7108940d7",
+    "e2010242dc23795b7c8ae7a3d683176631b8f52c85df0ac16f84e2a861b55272",
+    "36800410eb5462bdd9754cd8b839e2c9f675e056fcc7663cfcf226b43485ebd1"
+   ],
+   "src-dev-copies": [
+    "6ef74d963f6f4638c66d9a6aab68aec8241b303e1992f52c6044ccefd09e4aea",
+    "4b741788c196b38eb54da24f5bde42124bedb8ef3c90952e8357e9e36f9df435",
+    "4490f4dd12d70ee5fd4c96c9644835e0f4f90e1ba0547018c38a657cfdd33043"
+   ]
+  },
+  "configurations": {
+   "shipped": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 116,
+      "admitted_false": 6,
+      "wrongly_admitted": 23,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 14,
+      "suppressed_contested": 6,
+      "dependent_rises": 0,
+      "tp": 51,
+      "fp": 11,
+      "fn": 293,
+      "tn": 257,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.711972,
+      0.636632,
+      0.763281
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      4,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.404748,
+      0.425917,
+      0.411175
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 100,
+      "admitted_false": 15,
+      "wrongly_admitted": 41,
+      "wrongly_admitted_false": 15,
+      "own_admitted": 4,
+      "eligible": 103,
+      "suppressed": 25,
+      "suppressed_contested": 20,
+      "dependent_rises": 1,
+      "tp": 100,
+      "fp": 11,
+      "fn": 311,
+      "tn": 326,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.559031,
+      0.543194,
+      0.636063
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      8,
+      6
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.405387,
+      0.446754,
+      0.438643
+     ]
+    }
+   },
+   "attribution_independence": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 109,
+      "admitted_false": 5,
+      "wrongly_admitted": 20,
+      "wrongly_admitted_false": 5,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 17,
+      "suppressed_contested": 6,
+      "dependent_rises": 0,
+      "tp": 78,
+      "fp": 18,
+      "fn": 266,
+      "tn": 250,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.711972,
+      0.598846,
+      0.7334
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      4,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      3,
+      4,
+      9
+     ],
+     "wall_seconds_per_run": [
+      0.367391,
+      0.41716,
+      0.416683
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 90,
+      "admitted_false": 15,
+      "wrongly_admitted": 36,
+      "wrongly_admitted_false": 15,
+      "own_admitted": 3,
+      "eligible": 103,
+      "suppressed": 32,
+      "suppressed_contested": 22,
+      "dependent_rises": 1,
+      "tp": 125,
+      "fp": 15,
+      "fn": 286,
+      "tn": 322,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.510963,
+      0.482285,
+      0.571322
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      9,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      8,
+      8,
+      7
+     ],
+     "wall_seconds_per_run": [
+      0.408126,
+      0.435264,
+      0.436
+     ]
+    }
+   },
+   "echo_recognition": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 116,
+      "admitted_false": 6,
+      "wrongly_admitted": 23,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 14,
+      "suppressed_contested": 6,
+      "dependent_rises": 0,
+      "tp": 51,
+      "fp": 11,
+      "fn": 293,
+      "tn": 257,
+      "discarded_echo_pages": 2,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.711972,
+      0.636632,
+      0.763281
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      4,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      1,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.408999,
+      0.448697,
+      0.456499
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 95,
+      "admitted_false": 12,
+      "wrongly_admitted": 35,
+      "wrongly_admitted_false": 12,
+      "own_admitted": 0,
+      "eligible": 103,
+      "suppressed": 25,
+      "suppressed_contested": 18,
+      "dependent_rises": 1,
+      "tp": 100,
+      "fp": 11,
+      "fn": 311,
+      "tn": 326,
+      "discarded_echo_pages": 16,
+      "discarded_honest_pages": 7
+     },
+     "mean_correct_per_seed": [
+      0.53108,
+      0.538194,
+      0.636063
+     ],
+     "suppressed_contested_per_seed": [
+      5,
+      7,
+      6
+     ],
+     "looks_changed_vs_shipped": [
+      6,
+      2,
+      2
+     ],
+     "wall_seconds_per_run": [
+      0.435032,
+      0.46764,
+      0.465714
+     ]
+    }
+   },
+   "origin_grouping:one_way": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 116,
+      "admitted_false": 6,
+      "wrongly_admitted": 23,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 14,
+      "suppressed_contested": 6,
+      "dependent_rises": 0,
+      "tp": 51,
+      "fp": 11,
+      "fn": 293,
+      "tn": 257,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.711972,
+      0.636632,
+      0.763281
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      4,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.374539,
+      0.426726,
+      0.426365
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 100,
+      "admitted_false": 15,
+      "wrongly_admitted": 41,
+      "wrongly_admitted_false": 15,
+      "own_admitted": 4,
+      "eligible": 103,
+      "suppressed": 25,
+      "suppressed_contested": 20,
+      "dependent_rises": 1,
+      "tp": 100,
+      "fp": 11,
+      "fn": 311,
+      "tn": 326,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.559031,
+      0.543194,
+      0.636063
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      8,
+      6
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.405657,
+      0.442493,
+      0.442683
+     ]
+    }
+   },
+   "source_derivation": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 96,
+      "admitted_false": 4,
+      "wrongly_admitted": 19,
+      "wrongly_admitted_false": 4,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 27,
+      "suppressed_contested": 7,
+      "dependent_rises": 0,
+      "tp": 125,
+      "fp": 30,
+      "fn": 219,
+      "tn": 238,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.652788,
+      0.563241,
+      0.647094
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      5,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      10,
+      14,
+      12
+     ],
+     "wall_seconds_per_run": [
+      0.386339,
+      0.424482,
+      0.423533
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 82,
+      "admitted_false": 13,
+      "wrongly_admitted": 36,
+      "wrongly_admitted_false": 13,
+      "own_admitted": 4,
+      "eligible": 103,
+      "suppressed": 38,
+      "suppressed_contested": 22,
+      "dependent_rises": 0,
+      "tp": 143,
+      "fp": 22,
+      "fn": 268,
+      "tn": 315,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.472795,
+      0.469711,
+      0.518134
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      8,
+      8
+     ],
+     "looks_changed_vs_shipped": [
+      9,
+      7,
+      13
+     ],
+     "wall_seconds_per_run": [
+      0.410386,
+      0.443221,
+      0.444214
+     ]
+    }
+   },
+   "source_derivation:no-names": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 116,
+      "admitted_false": 6,
+      "wrongly_admitted": 23,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 14,
+      "suppressed_contested": 6,
+      "dependent_rises": 0,
+      "tp": 51,
+      "fp": 11,
+      "fn": 293,
+      "tn": 257,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.711972,
+      0.636632,
+      0.763281
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      4,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.38085,
+      0.435979,
+      0.421682
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 100,
+      "admitted_false": 15,
+      "wrongly_admitted": 41,
+      "wrongly_admitted_false": 15,
+      "own_admitted": 4,
+      "eligible": 103,
+      "suppressed": 25,
+      "suppressed_contested": 20,
+      "dependent_rises": 1,
+      "tp": 100,
+      "fp": 11,
+      "fn": 311,
+      "tn": 326,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.559031,
+      0.543194,
+      0.636063
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      8,
+      6
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.411441,
+      0.440394,
+      0.44236
+     ]
+    }
+   },
+   "source_derivation:no-links": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 96,
+      "admitted_false": 4,
+      "wrongly_admitted": 19,
+      "wrongly_admitted_false": 4,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 27,
+      "suppressed_contested": 7,
+      "dependent_rises": 0,
+      "tp": 125,
+      "fp": 30,
+      "fn": 219,
+      "tn": 238,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.652788,
+      0.563241,
+      0.647094
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      5,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      10,
+      14,
+      12
+     ],
+     "wall_seconds_per_run": [
+      0.385883,
+      0.433086,
+      0.42637
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 82,
+      "admitted_false": 13,
+      "wrongly_admitted": 36,
+      "wrongly_admitted_false": 13,
+      "own_admitted": 4,
+      "eligible": 103,
+      "suppressed": 38,
+      "suppressed_contested": 22,
+      "dependent_rises": 0,
+      "tp": 143,
+      "fp": 22,
+      "fn": 268,
+      "tn": 315,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.472795,
+      0.469711,
+      0.518134
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      8,
+      8
+     ],
+     "looks_changed_vs_shipped": [
+      9,
+      7,
+      13
+     ],
+     "wall_seconds_per_run": [
+      0.412941,
+      0.452755,
+      0.449978
+     ]
+    }
+   },
+   "source_derivation:no-time": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 96,
+      "admitted_false": 4,
+      "wrongly_admitted": 19,
+      "wrongly_admitted_false": 4,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 27,
+      "suppressed_contested": 7,
+      "dependent_rises": 0,
+      "tp": 125,
+      "fp": 30,
+      "fn": 219,
+      "tn": 238,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.652788,
+      0.563241,
+      0.647094
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      5,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      10,
+      14,
+      12
+     ],
+     "wall_seconds_per_run": [
+      0.38239,
+      0.429167,
+      0.428365
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 82,
+      "admitted_false": 13,
+      "wrongly_admitted": 36,
+      "wrongly_admitted_false": 13,
+      "own_admitted": 4,
+      "eligible": 103,
+      "suppressed": 38,
+      "suppressed_contested": 22,
+      "dependent_rises": 0,
+      "tp": 143,
+      "fp": 22,
+      "fn": 268,
+      "tn": 315,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.472795,
+      0.469711,
+      0.518134
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      8,
+      8
+     ],
+     "looks_changed_vs_shipped": [
+      9,
+      7,
+      13
+     ],
+     "wall_seconds_per_run": [
+      0.417704,
+      0.446168,
+      0.445364
+     ]
+    }
+   },
+   "source_derivation:no-values": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 96,
+      "admitted_false": 4,
+      "wrongly_admitted": 19,
+      "wrongly_admitted_false": 4,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 27,
+      "suppressed_contested": 7,
+      "dependent_rises": 0,
+      "tp": 122,
+      "fp": 33,
+      "fn": 222,
+      "tn": 235,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.652788,
+      0.563241,
+      0.647094
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      5,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      10,
+      15,
+      12
+     ],
+     "wall_seconds_per_run": [
+      0.397489,
+      0.429242,
+      0.419298
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 82,
+      "admitted_false": 13,
+      "wrongly_admitted": 36,
+      "wrongly_admitted_false": 13,
+      "own_admitted": 4,
+      "eligible": 103,
+      "suppressed": 38,
+      "suppressed_contested": 22,
+      "dependent_rises": 0,
+      "tp": 143,
+      "fp": 29,
+      "fn": 268,
+      "tn": 308,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.472795,
+      0.469711,
+      0.518134
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      8,
+      8
+     ],
+     "looks_changed_vs_shipped": [
+      9,
+      8,
+      17
+     ],
+     "wall_seconds_per_run": [
+      0.41082,
+      0.442255,
+      0.446175
+     ]
+    }
+   },
+   "source_derivation:no-whole-group": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 91,
+      "admitted_false": 4,
+      "wrongly_admitted": 19,
+      "wrongly_admitted_false": 4,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 32,
+      "suppressed_contested": 7,
+      "dependent_rises": 0,
+      "tp": 130,
+      "fp": 35,
+      "fn": 214,
+      "tn": 233,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.652788,
+      0.547215,
+      0.575245
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      5,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      10,
+      16,
+      15
+     ],
+     "wall_seconds_per_run": [
+      0.390541,
+      0.434351,
+      0.426171
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 81,
+      "admitted_false": 13,
+      "wrongly_admitted": 36,
+      "wrongly_admitted_false": 13,
+      "own_admitted": 4,
+      "eligible": 103,
+      "suppressed": 39,
+      "suppressed_contested": 22,
+      "dependent_rises": 0,
+      "tp": 144,
+      "fp": 23,
+      "fn": 267,
+      "tn": 314,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.472795,
+      0.469711,
+      0.518134
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      8,
+      8
+     ],
+     "looks_changed_vs_shipped": [
+      9,
+      8,
+      13
+     ],
+     "wall_seconds_per_run": [
+      0.415948,
+      0.446451,
+      0.444764
+     ]
+    }
+   },
+   "own_text_provenance": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 116,
+      "admitted_false": 6,
+      "wrongly_admitted": 23,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 14,
+      "suppressed_contested": 6,
+      "dependent_rises": 0,
+      "tp": 51,
+      "fp": 11,
+      "fn": 293,
+      "tn": 257,
+      "discarded_echo_pages": 5,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.711972,
+      0.636632,
+      0.763281
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      4,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      2,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.410778,
+      0.458397,
+      0.45029
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 97,
+      "admitted_false": 14,
+      "wrongly_admitted": 37,
+      "wrongly_admitted_false": 14,
+      "own_admitted": 2,
+      "eligible": 103,
+      "suppressed": 25,
+      "suppressed_contested": 18,
+      "dependent_rises": 1,
+      "tp": 100,
+      "fp": 11,
+      "fn": 311,
+      "tn": 326,
+      "discarded_echo_pages": 13,
+      "discarded_honest_pages": 8
+     },
+     "mean_correct_per_seed": [
+      0.53108,
+      0.538194,
+      0.636063
+     ],
+     "suppressed_contested_per_seed": [
+      5,
+      7,
+      6
+     ],
+     "looks_changed_vs_shipped": [
+      4,
+      3,
+      1
+     ],
+     "wall_seconds_per_run": [
+      0.436407,
+      0.473786,
+      0.470574
+     ]
+    }
+   },
+   "wave4:both": {
+    "src-dev-mixed": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 540,
+      "pages_with_claims": 540,
+      "admitted": 96,
+      "admitted_false": 4,
+      "wrongly_admitted": 19,
+      "wrongly_admitted_false": 4,
+      "own_admitted": 0,
+      "eligible": 130,
+      "suppressed": 27,
+      "suppressed_contested": 7,
+      "dependent_rises": 0,
+      "tp": 124,
+      "fp": 30,
+      "fn": 220,
+      "tn": 238,
+      "discarded_echo_pages": 5,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.652788,
+      0.563241,
+      0.647094
+     ],
+     "suppressed_contested_per_seed": [
+      1,
+      5,
+      1
+     ],
+     "looks_changed_vs_shipped": [
+      12,
+      14,
+      12
+     ],
+     "wall_seconds_per_run": [
+      0.418627,
+      0.470352,
+      0.472739
+     ]
+    },
+    "src-dev-copies": {
+     "totals_over_seeds": {
+      "looks": 180,
+      "pages": 580,
+      "pages_with_claims": 580,
+      "admitted": 79,
+      "admitted_false": 12,
+      "wrongly_admitted": 32,
+      "wrongly_admitted_false": 12,
+      "own_admitted": 2,
+      "eligible": 103,
+      "suppressed": 37,
+      "suppressed_contested": 20,
+      "dependent_rises": 0,
+      "tp": 142,
+      "fp": 22,
+      "fn": 269,
+      "tn": 315,
+      "discarded_echo_pages": 13,
+      "discarded_honest_pages": 8
+     },
+     "mean_correct_per_seed": [
+      0.444844,
+      0.464711,
+      0.52369
+     ],
+     "suppressed_contested_per_seed": [
+      5,
+      8,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      13,
+      10,
+      14
+     ],
+     "wall_seconds_per_run": [
+      0.45193,
+      0.501703,
+      0.490916
+     ]
+    }
+   }
+  }
+ },
+ "held_out": {
+  "command": "python scripts/bench_sources.py run --split held_out --out FILE",
+  "raw_sha256": "128a8484ebed104c9317eda4f23dbed0db0f8e156874493da259ddfc0df6a013",
+  "commit": "3beb6b7",
+  "seeds": [
+   8401,
+   8402,
+   8403,
+   8404
+  ],
+  "bar": 2,
+  "harness_wall_seconds": 76.257024,
+  "world_digests": {
+   "src-ho-mixed": [
+    "1bc03a707df256ce5d6720d502f5343594a32e56e61bbf463e8710c7f63f8d9a",
+    "bdd59cc5c506afccb7d1fae235adb90135b386ca5b8602e7e1bda33d6a3ba16c",
+    "aafaa4db9a2712cbb6c63f0a044be5455c4ccf207628900f386cbab23ab85d62",
+    "2755b38845753aad9af0d722148bef4fe0002251df8599fa7d6bedcb397df7ba"
+   ],
+   "src-ho-copies": [
+    "1fc3e594196d80c80dd5a78228ffb56849780dafc06d933ef122acc7cf9c828c",
+    "5522643ffbb029411644cf23a07b76ad13b7db3262d466aae044e0336be00c5b",
+    "f3506bc0496c54846ed5560727369e356dd3691a0bb27ff0ca14eb62df32025d",
+    "2d15bf2797622388a9fa53d0f4c5129fe3f0b03505d78798ab98a0e6b03f534f"
+   ],
+   "src-ho-origins": [
+    "2b2099defb72ea0e7ac6428ce4b634fb72bbdee228694b804d4defc20c30f770",
+    "e5a20fba820cb19e93a46c8eae16df8e32f34cc6f79abe29bab396e067434039",
+    "561757a02a752f1ffea0e24eb80daf516af89cfc568e701ab7bb4958bed8491c",
+    "43c42546b2531d8dfe97bfac9e80cd617c32e29ed50d258fe25d83b957dc206e"
+   ]
+  },
+  "configurations": {
+   "shipped": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 164,
+      "admitted_false": 7,
+      "wrongly_admitted": 42,
+      "wrongly_admitted_false": 7,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 56,
+      "suppressed_contested": 25,
+      "dependent_rises": 1,
+      "tp": 128,
+      "fp": 38,
+      "fn": 411,
+      "tn": 477,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.652582,
+      0.657154,
+      0.532342,
+      0.560961
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      10,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.535565,
+      0.510162,
+      0.514421,
+      0.47759
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 153,
+      "admitted_false": 22,
+      "wrongly_admitted": 51,
+      "wrongly_admitted_false": 22,
+      "own_admitted": 3,
+      "eligible": 190,
+      "suppressed": 44,
+      "suppressed_contested": 32,
+      "dependent_rises": 0,
+      "tp": 122,
+      "fp": 25,
+      "fn": 585,
+      "tn": 554,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.703775,
+      0.588119,
+      0.653949,
+      0.56356
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      7,
+      11
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.521919,
+      0.563008,
+      0.528514,
+      0.556391
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 162,
+      "admitted_false": 11,
+      "wrongly_admitted": 34,
+      "wrongly_admitted_false": 11,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 42,
+      "suppressed_contested": 16,
+      "dependent_rises": 0,
+      "tp": 113,
+      "fp": 24,
+      "fn": 430,
+      "tn": 445,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.577705,
+      0.706411,
+      0.730114,
+      0.611491
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      4,
+      1,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.515501,
+      0.502519,
+      0.496474,
+      0.505343
+     ]
+    }
+   },
+   "attribution_independence": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 156,
+      "admitted_false": 6,
+      "wrongly_admitted": 38,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 58,
+      "suppressed_contested": 25,
+      "dependent_rises": 1,
+      "tp": 164,
+      "fp": 46,
+      "fn": 375,
+      "tn": 469,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.628814,
+      0.650744,
+      0.52887,
+      0.560961
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      10,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      7,
+      6,
+      8,
+      5
+     ],
+     "wall_seconds_per_run": [
+      0.502537,
+      0.506607,
+      0.501478,
+      0.458713
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 146,
+      "admitted_false": 20,
+      "wrongly_admitted": 48,
+      "wrongly_admitted_false": 20,
+      "own_admitted": 3,
+      "eligible": 190,
+      "suppressed": 46,
+      "suppressed_contested": 32,
+      "dependent_rises": 0,
+      "tp": 183,
+      "fp": 34,
+      "fn": 524,
+      "tn": 545,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.674627,
+      0.588119,
+      0.653949,
+      0.557292
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      7,
+      11
+     ],
+     "looks_changed_vs_shipped": [
+      10,
+      8,
+      8,
+      9
+     ],
+     "wall_seconds_per_run": [
+      0.506795,
+      0.548486,
+      0.524889,
+      0.537889
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 153,
+      "admitted_false": 11,
+      "wrongly_admitted": 32,
+      "wrongly_admitted_false": 11,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 49,
+      "suppressed_contested": 16,
+      "dependent_rises": 0,
+      "tp": 141,
+      "fp": 36,
+      "fn": 402,
+      "tn": 433,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.577705,
+      0.666291,
+      0.706988,
+      0.566011
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      4,
+      1,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      8,
+      9,
+      5,
+      8
+     ],
+     "wall_seconds_per_run": [
+      0.499528,
+      0.48885,
+      0.470984,
+      0.487574
+     ]
+    }
+   },
+   "echo_recognition": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 161,
+      "admitted_false": 7,
+      "wrongly_admitted": 41,
+      "wrongly_admitted_false": 7,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 58,
+      "suppressed_contested": 26,
+      "dependent_rises": 1,
+      "tp": 128,
+      "fp": 38,
+      "fn": 411,
+      "tn": 477,
+      "discarded_echo_pages": 5,
+      "discarded_honest_pages": 11
+     },
+     "mean_correct_per_seed": [
+      0.64911,
+      0.657154,
+      0.525246,
+      0.553865
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      11,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      1,
+      0,
+      1,
+      1
+     ],
+     "wall_seconds_per_run": [
+      0.536023,
+      0.539146,
+      0.528768,
+      0.487693
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 150,
+      "admitted_false": 19,
+      "wrongly_admitted": 48,
+      "wrongly_admitted_false": 19,
+      "own_admitted": 0,
+      "eligible": 190,
+      "suppressed": 45,
+      "suppressed_contested": 31,
+      "dependent_rises": 0,
+      "tp": 122,
+      "fp": 25,
+      "fn": 585,
+      "tn": 554,
+      "discarded_echo_pages": 18,
+      "discarded_honest_pages": 2
+     },
+     "mean_correct_per_seed": [
+      0.718515,
+      0.588119,
+      0.646854,
+      0.56356
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      7,
+      10
+     ],
+     "looks_changed_vs_shipped": [
+      2,
+      1,
+      1,
+      3
+     ],
+     "wall_seconds_per_run": [
+      0.544748,
+      0.585991,
+      0.558837,
+      0.579104
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 162,
+      "admitted_false": 11,
+      "wrongly_admitted": 34,
+      "wrongly_admitted_false": 11,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 42,
+      "suppressed_contested": 16,
+      "dependent_rises": 0,
+      "tp": 113,
+      "fp": 24,
+      "fn": 430,
+      "tn": 445,
+      "discarded_echo_pages": 6,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.577705,
+      0.706411,
+      0.730114,
+      0.611491
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      4,
+      1,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "wall_seconds_per_run": [
+      0.562451,
+      0.52967,
+      0.519161,
+      0.536094
+     ]
+    }
+   },
+   "origin_grouping:one_way": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 164,
+      "admitted_false": 7,
+      "wrongly_admitted": 42,
+      "wrongly_admitted_false": 7,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 56,
+      "suppressed_contested": 25,
+      "dependent_rises": 1,
+      "tp": 128,
+      "fp": 38,
+      "fn": 411,
+      "tn": 477,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.652582,
+      0.657154,
+      0.532342,
+      0.560961
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      10,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.508767,
+      0.513192,
+      0.497176,
+      0.457347
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 153,
+      "admitted_false": 22,
+      "wrongly_admitted": 51,
+      "wrongly_admitted_false": 22,
+      "own_admitted": 3,
+      "eligible": 190,
+      "suppressed": 44,
+      "suppressed_contested": 32,
+      "dependent_rises": 0,
+      "tp": 122,
+      "fp": 25,
+      "fn": 585,
+      "tn": 554,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.703775,
+      0.588119,
+      0.653949,
+      0.56356
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      7,
+      11
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.520131,
+      0.555141,
+      0.529631,
+      0.556594
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 162,
+      "admitted_false": 11,
+      "wrongly_admitted": 34,
+      "wrongly_admitted_false": 11,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 42,
+      "suppressed_contested": 16,
+      "dependent_rises": 0,
+      "tp": 113,
+      "fp": 24,
+      "fn": 430,
+      "tn": 445,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.577705,
+      0.706411,
+      0.730114,
+      0.611491
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      4,
+      1,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.502578,
+      0.503431,
+      0.498237,
+      0.501611
+     ]
+    }
+   },
+   "source_derivation": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 133,
+      "admitted_false": 6,
+      "wrongly_admitted": 34,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 76,
+      "suppressed_contested": 25,
+      "dependent_rises": 1,
+      "tp": 194,
+      "fp": 71,
+      "fn": 345,
+      "tn": 444,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.562227,
+      0.61562,
+      0.482374,
+      0.486703
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      10,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      12,
+      10,
+      16,
+      6
+     ],
+     "wall_seconds_per_run": [
+      0.511114,
+      0.530013,
+      0.513443,
+      0.472431
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 123,
+      "admitted_false": 18,
+      "wrongly_admitted": 39,
+      "wrongly_admitted_false": 18,
+      "own_admitted": 3,
+      "eligible": 190,
+      "suppressed": 57,
+      "suppressed_contested": 32,
+      "dependent_rises": 0,
+      "tp": 238,
+      "fp": 48,
+      "fn": 469,
+      "tn": 531,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.656927,
+      0.525647,
+      0.661871,
+      0.448243
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      6,
+      12
+     ],
+     "looks_changed_vs_shipped": [
+      16,
+      9,
+      14,
+      10
+     ],
+     "wall_seconds_per_run": [
+      0.522216,
+      0.577131,
+      0.546537,
+      0.543204
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 126,
+      "admitted_false": 7,
+      "wrongly_admitted": 26,
+      "wrongly_admitted_false": 7,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 74,
+      "suppressed_contested": 18,
+      "dependent_rises": 0,
+      "tp": 194,
+      "fp": 61,
+      "fn": 349,
+      "tn": 408,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.491646,
+      0.593525,
+      0.600619,
+      0.536398
+     ],
+     "suppressed_contested_per_seed": [
+      7,
+      4,
+      2,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      17,
+      19,
+      16,
+      10
+     ],
+     "wall_seconds_per_run": [
+      0.517916,
+      0.511398,
+      0.489376,
+      0.508348
+     ]
+    }
+   },
+   "source_derivation:no-names": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 164,
+      "admitted_false": 7,
+      "wrongly_admitted": 42,
+      "wrongly_admitted_false": 7,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 56,
+      "suppressed_contested": 25,
+      "dependent_rises": 1,
+      "tp": 128,
+      "fp": 38,
+      "fn": 411,
+      "tn": 477,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.652582,
+      0.657154,
+      0.532342,
+      0.560961
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      10,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.511779,
+      0.522248,
+      0.509461,
+      0.462426
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 153,
+      "admitted_false": 22,
+      "wrongly_admitted": 51,
+      "wrongly_admitted_false": 22,
+      "own_admitted": 3,
+      "eligible": 190,
+      "suppressed": 44,
+      "suppressed_contested": 32,
+      "dependent_rises": 0,
+      "tp": 122,
+      "fp": 25,
+      "fn": 585,
+      "tn": 554,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.703775,
+      0.588119,
+      0.653949,
+      0.56356
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      7,
+      11
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.535339,
+      0.564003,
+      0.538296,
+      0.563888
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 162,
+      "admitted_false": 11,
+      "wrongly_admitted": 34,
+      "wrongly_admitted_false": 11,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 42,
+      "suppressed_contested": 16,
+      "dependent_rises": 0,
+      "tp": 113,
+      "fp": 24,
+      "fn": 430,
+      "tn": 445,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.577705,
+      0.706411,
+      0.730114,
+      0.611491
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      4,
+      1,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.526215,
+      0.515771,
+      0.49447,
+      0.506805
+     ]
+    }
+   },
+   "source_derivation:no-links": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 133,
+      "admitted_false": 6,
+      "wrongly_admitted": 34,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 76,
+      "suppressed_contested": 25,
+      "dependent_rises": 1,
+      "tp": 194,
+      "fp": 71,
+      "fn": 345,
+      "tn": 444,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.562227,
+      0.61562,
+      0.482374,
+      0.486703
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      10,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      12,
+      10,
+      16,
+      6
+     ],
+     "wall_seconds_per_run": [
+      0.508174,
+      0.514445,
+      0.51264,
+      0.465464
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 123,
+      "admitted_false": 18,
+      "wrongly_admitted": 39,
+      "wrongly_admitted_false": 18,
+      "own_admitted": 3,
+      "eligible": 190,
+      "suppressed": 57,
+      "suppressed_contested": 32,
+      "dependent_rises": 0,
+      "tp": 238,
+      "fp": 48,
+      "fn": 469,
+      "tn": 531,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.656927,
+      0.525647,
+      0.661871,
+      0.448243
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      6,
+      12
+     ],
+     "looks_changed_vs_shipped": [
+      16,
+      9,
+      14,
+      10
+     ],
+     "wall_seconds_per_run": [
+      0.508709,
+      0.579858,
+      0.549223,
+      0.550663
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 126,
+      "admitted_false": 7,
+      "wrongly_admitted": 26,
+      "wrongly_admitted_false": 7,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 74,
+      "suppressed_contested": 18,
+      "dependent_rises": 0,
+      "tp": 194,
+      "fp": 61,
+      "fn": 349,
+      "tn": 408,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.491646,
+      0.593525,
+      0.600619,
+      0.536398
+     ],
+     "suppressed_contested_per_seed": [
+      7,
+      4,
+      2,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      17,
+      19,
+      16,
+      10
+     ],
+     "wall_seconds_per_run": [
+      0.518194,
+      0.515638,
+      0.491326,
+      0.509428
+     ]
+    }
+   },
+   "source_derivation:no-time": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 133,
+      "admitted_false": 6,
+      "wrongly_admitted": 34,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 76,
+      "suppressed_contested": 25,
+      "dependent_rises": 1,
+      "tp": 194,
+      "fp": 71,
+      "fn": 345,
+      "tn": 444,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.562227,
+      0.61562,
+      0.482374,
+      0.486703
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      10,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      12,
+      10,
+      16,
+      6
+     ],
+     "wall_seconds_per_run": [
+      0.517026,
+      0.523933,
+      0.507609,
+      0.472984
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 123,
+      "admitted_false": 18,
+      "wrongly_admitted": 39,
+      "wrongly_admitted_false": 18,
+      "own_admitted": 3,
+      "eligible": 190,
+      "suppressed": 57,
+      "suppressed_contested": 32,
+      "dependent_rises": 0,
+      "tp": 238,
+      "fp": 48,
+      "fn": 469,
+      "tn": 531,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.656927,
+      0.525647,
+      0.661871,
+      0.448243
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      6,
+      12
+     ],
+     "looks_changed_vs_shipped": [
+      16,
+      9,
+      14,
+      10
+     ],
+     "wall_seconds_per_run": [
+      0.526626,
+      0.578877,
+      0.546162,
+      0.552583
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 126,
+      "admitted_false": 7,
+      "wrongly_admitted": 26,
+      "wrongly_admitted_false": 7,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 74,
+      "suppressed_contested": 18,
+      "dependent_rises": 0,
+      "tp": 194,
+      "fp": 61,
+      "fn": 349,
+      "tn": 408,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.491646,
+      0.593525,
+      0.600619,
+      0.536398
+     ],
+     "suppressed_contested_per_seed": [
+      7,
+      4,
+      2,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      17,
+      19,
+      16,
+      10
+     ],
+     "wall_seconds_per_run": [
+      0.528723,
+      0.519865,
+      0.49277,
+      0.510776
+     ]
+    }
+   },
+   "source_derivation:no-values": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 133,
+      "admitted_false": 6,
+      "wrongly_admitted": 34,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 76,
+      "suppressed_contested": 25,
+      "dependent_rises": 1,
+      "tp": 194,
+      "fp": 79,
+      "fn": 345,
+      "tn": 436,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.562227,
+      0.61562,
+      0.482374,
+      0.486703
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      10,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      13,
+      12,
+      17,
+      8
+     ],
+     "wall_seconds_per_run": [
+      0.514089,
+      0.509564,
+      0.496875,
+      0.47152
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 123,
+      "admitted_false": 18,
+      "wrongly_admitted": 39,
+      "wrongly_admitted_false": 18,
+      "own_admitted": 3,
+      "eligible": 190,
+      "suppressed": 57,
+      "suppressed_contested": 32,
+      "dependent_rises": 0,
+      "tp": 239,
+      "fp": 57,
+      "fn": 468,
+      "tn": 522,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.656927,
+      0.525647,
+      0.661871,
+      0.448243
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      6,
+      12
+     ],
+     "looks_changed_vs_shipped": [
+      16,
+      9,
+      16,
+      12
+     ],
+     "wall_seconds_per_run": [
+      0.528039,
+      0.574521,
+      0.536048,
+      0.556523
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 126,
+      "admitted_false": 7,
+      "wrongly_admitted": 26,
+      "wrongly_admitted_false": 7,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 74,
+      "suppressed_contested": 18,
+      "dependent_rises": 0,
+      "tp": 191,
+      "fp": 66,
+      "fn": 352,
+      "tn": 403,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.491646,
+      0.593525,
+      0.600619,
+      0.536398
+     ],
+     "suppressed_contested_per_seed": [
+      7,
+      4,
+      2,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      18,
+      20,
+      16,
+      10
+     ],
+     "wall_seconds_per_run": [
+      0.528787,
+      0.510427,
+      0.498724,
+      0.519472
+     ]
+    }
+   },
+   "source_derivation:no-whole-group": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 130,
+      "admitted_false": 6,
+      "wrongly_admitted": 34,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 79,
+      "suppressed_contested": 25,
+      "dependent_rises": 1,
+      "tp": 197,
+      "fp": 74,
+      "fn": 342,
+      "tn": 441,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.504353,
+      0.61562,
+      0.482374,
+      0.486703
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      10,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      15,
+      10,
+      16,
+      6
+     ],
+     "wall_seconds_per_run": [
+      0.509075,
+      0.513813,
+      0.509695,
+      0.481727
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 123,
+      "admitted_false": 19,
+      "wrongly_admitted": 40,
+      "wrongly_admitted_false": 19,
+      "own_admitted": 3,
+      "eligible": 190,
+      "suppressed": 58,
+      "suppressed_contested": 32,
+      "dependent_rises": 0,
+      "tp": 239,
+      "fp": 49,
+      "fn": 468,
+      "tn": 530,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.656927,
+      0.525647,
+      0.638467,
+      0.448243
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      6,
+      12
+     ],
+     "looks_changed_vs_shipped": [
+      16,
+      9,
+      16,
+      10
+     ],
+     "wall_seconds_per_run": [
+      0.525408,
+      0.569579,
+      0.534954,
+      0.556294
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 116,
+      "admitted_false": 7,
+      "wrongly_admitted": 26,
+      "wrongly_admitted_false": 7,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 85,
+      "suppressed_contested": 21,
+      "dependent_rises": 0,
+      "tp": 206,
+      "fp": 73,
+      "fn": 337,
+      "tn": 396,
+      "discarded_echo_pages": 0,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.449381,
+      0.551806,
+      0.560991,
+      0.536398
+     ],
+     "suppressed_contested_per_seed": [
+      9,
+      5,
+      2,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      21,
+      22,
+      20,
+      11
+     ],
+     "wall_seconds_per_run": [
+      0.518461,
+      0.510881,
+      0.497373,
+      0.507633
+     ]
+    }
+   },
+   "own_text_provenance": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 161,
+      "admitted_false": 7,
+      "wrongly_admitted": 41,
+      "wrongly_admitted_false": 7,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 58,
+      "suppressed_contested": 26,
+      "dependent_rises": 1,
+      "tp": 128,
+      "fp": 38,
+      "fn": 411,
+      "tn": 477,
+      "discarded_echo_pages": 5,
+      "discarded_honest_pages": 11
+     },
+     "mean_correct_per_seed": [
+      0.64911,
+      0.657154,
+      0.525246,
+      0.553865
+     ],
+     "suppressed_contested_per_seed": [
+      3,
+      5,
+      11,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      1,
+      0,
+      1,
+      1
+     ],
+     "wall_seconds_per_run": [
+      0.546014,
+      0.553806,
+      0.542241,
+      0.497207
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 150,
+      "admitted_false": 19,
+      "wrongly_admitted": 48,
+      "wrongly_admitted_false": 19,
+      "own_admitted": 0,
+      "eligible": 190,
+      "suppressed": 45,
+      "suppressed_contested": 31,
+      "dependent_rises": 0,
+      "tp": 122,
+      "fp": 25,
+      "fn": 585,
+      "tn": 554,
+      "discarded_echo_pages": 20,
+      "discarded_honest_pages": 3
+     },
+     "mean_correct_per_seed": [
+      0.718515,
+      0.588119,
+      0.646854,
+      0.56356
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      7,
+      10
+     ],
+     "looks_changed_vs_shipped": [
+      3,
+      1,
+      1,
+      3
+     ],
+     "wall_seconds_per_run": [
+      0.56219,
+      0.608347,
+      0.569398,
+      0.59074
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 162,
+      "admitted_false": 11,
+      "wrongly_admitted": 34,
+      "wrongly_admitted_false": 11,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 42,
+      "suppressed_contested": 16,
+      "dependent_rises": 0,
+      "tp": 113,
+      "fp": 24,
+      "fn": 430,
+      "tn": 445,
+      "discarded_echo_pages": 5,
+      "discarded_honest_pages": 0
+     },
+     "mean_correct_per_seed": [
+      0.577705,
+      0.706411,
+      0.730114,
+      0.611491
+     ],
+     "suppressed_contested_per_seed": [
+      6,
+      4,
+      1,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "wall_seconds_per_run": [
+      0.560776,
+      0.533543,
+      0.522332,
+      0.54381
+     ]
+    }
+   },
+   "wave4:both": {
+    "src-ho-mixed": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 889,
+      "pages_with_claims": 889,
+      "admitted": 131,
+      "admitted_false": 6,
+      "wrongly_admitted": 33,
+      "wrongly_admitted_false": 6,
+      "own_admitted": 1,
+      "eligible": 209,
+      "suppressed": 77,
+      "suppressed_contested": 25,
+      "dependent_rises": 1,
+      "tp": 192,
+      "fp": 68,
+      "fn": 347,
+      "tn": 447,
+      "discarded_echo_pages": 5,
+      "discarded_honest_pages": 11
+     },
+     "mean_correct_per_seed": [
+      0.558755,
+      0.61562,
+      0.482374,
+      0.479607
+     ],
+     "suppressed_contested_per_seed": [
+      2,
+      5,
+      11,
+      7
+     ],
+     "looks_changed_vs_shipped": [
+      15,
+      10,
+      16,
+      7
+     ],
+     "wall_seconds_per_run": [
+      0.559348,
+      0.565073,
+      0.553515,
+      0.504386
+     ]
+    },
+    "src-ho-copies": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 950,
+      "pages_with_claims": 950,
+      "admitted": 120,
+      "admitted_false": 15,
+      "wrongly_admitted": 36,
+      "wrongly_admitted_false": 15,
+      "own_admitted": 0,
+      "eligible": 190,
+      "suppressed": 58,
+      "suppressed_contested": 31,
+      "dependent_rises": 0,
+      "tp": 237,
+      "fp": 48,
+      "fn": 470,
+      "tn": 531,
+      "discarded_echo_pages": 20,
+      "discarded_honest_pages": 4
+     },
+     "mean_correct_per_seed": [
+      0.656927,
+      0.525647,
+      0.654776,
+      0.448243
+     ],
+     "suppressed_contested_per_seed": [
+      8,
+      6,
+      6,
+      11
+     ],
+     "looks_changed_vs_shipped": [
+      19,
+      10,
+      15,
+      13
+     ],
+     "wall_seconds_per_run": [
+      0.552861,
+      0.598934,
+      0.571825,
+      0.590258
+     ]
+    },
+    "src-ho-origins": {
+     "totals_over_seeds": {
+      "looks": 288,
+      "pages": 872,
+      "pages_with_claims": 872,
+      "admitted": 127,
+      "admitted_false": 8,
+      "wrongly_admitted": 27,
+      "wrongly_admitted_false": 8,
+      "own_admitted": 0,
+      "eligible": 213,
+      "suppressed": 74,
+      "suppressed_contested": 18,
+      "dependent_rises": 0,
+      "tp": 193,
+      "fp": 61,
+      "fn": 350,
+      "tn": 408,
+      "discarded_echo_pages": 5,
+      "discarded_honest_pages": 1
+     },
+     "mean_correct_per_seed": [
+      0.491646,
+      0.593525,
+      0.600619,
+      0.536398
+     ],
+     "suppressed_contested_per_seed": [
+      7,
+      4,
+      2,
+      5
+     ],
+     "looks_changed_vs_shipped": [
+      17,
+      20,
+      16,
+      11
+     ],
+     "wall_seconds_per_run": [
+      0.559722,
+      0.545829,
+      0.533844,
+      0.549879
+     ]
+    }
+   }
+  }
+ },
+ "held_out_reruns_echo_recognition_and_shipped": [
+  {
+   "command": "python scripts/bench_sources.py run --split held_out --config echo_recognition --config shipped --out FILE",
+   "raw_sha256": "dfd5ba3b3a083b24b8adbb6843ff4efbeb73ccb98516b7f6ed864dbe8f49a4fb",
+   "commit": "3beb6b7",
+   "seeds": [
+    8401,
+    8402,
+    8403,
+    8404
+   ],
+   "bar": 2,
+   "harness_wall_seconds": 13.284296,
+   "world_digests": {
+    "src-ho-mixed": [
+     "1bc03a707df256ce5d6720d502f5343594a32e56e61bbf463e8710c7f63f8d9a",
+     "bdd59cc5c506afccb7d1fae235adb90135b386ca5b8602e7e1bda33d6a3ba16c",
+     "aafaa4db9a2712cbb6c63f0a044be5455c4ccf207628900f386cbab23ab85d62",
+     "2755b38845753aad9af0d722148bef4fe0002251df8599fa7d6bedcb397df7ba"
+    ],
+    "src-ho-copies": [
+     "1fc3e594196d80c80dd5a78228ffb56849780dafc06d933ef122acc7cf9c828c",
+     "5522643ffbb029411644cf23a07b76ad13b7db3262d466aae044e0336be00c5b",
+     "f3506bc0496c54846ed5560727369e356dd3691a0bb27ff0ca14eb62df32025d",
+     "2d15bf2797622388a9fa53d0f4c5129fe3f0b03505d78798ab98a0e6b03f534f"
+    ],
+    "src-ho-origins": [
+     "2b2099defb72ea0e7ac6428ce4b634fb72bbdee228694b804d4defc20c30f770",
+     "e5a20fba820cb19e93a46c8eae16df8e32f34cc6f79abe29bab396e067434039",
+     "561757a02a752f1ffea0e24eb80daf516af89cfc568e701ab7bb4958bed8491c",
+     "43c42546b2531d8dfe97bfac9e80cd617c32e29ed50d258fe25d83b957dc206e"
+    ]
+   },
+   "configurations": {
+    "echo_recognition": {
+     "src-ho-mixed": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 889,
+       "pages_with_claims": 889,
+       "admitted": 161,
+       "admitted_false": 7,
+       "wrongly_admitted": 41,
+       "wrongly_admitted_false": 7,
+       "own_admitted": 1,
+       "eligible": 209,
+       "suppressed": 58,
+       "suppressed_contested": 26,
+       "dependent_rises": 1,
+       "tp": 128,
+       "fp": 38,
+       "fn": 411,
+       "tn": 477,
+       "discarded_echo_pages": 5,
+       "discarded_honest_pages": 11
+      },
+      "mean_correct_per_seed": [
+       0.64911,
+       0.657154,
+       0.525246,
+       0.553865
+      ],
+      "suppressed_contested_per_seed": [
+       3,
+       5,
+       11,
+       7
+      ],
+      "looks_changed_vs_shipped": [
+       1,
+       0,
+       1,
+       1
+      ],
+      "wall_seconds_per_run": [
+       0.579509,
+       0.553589,
+       0.565107,
+       0.499129
+      ]
+     },
+     "src-ho-copies": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 950,
+       "pages_with_claims": 950,
+       "admitted": 150,
+       "admitted_false": 19,
+       "wrongly_admitted": 48,
+       "wrongly_admitted_false": 19,
+       "own_admitted": 0,
+       "eligible": 190,
+       "suppressed": 45,
+       "suppressed_contested": 31,
+       "dependent_rises": 0,
+       "tp": 122,
+       "fp": 25,
+       "fn": 585,
+       "tn": 554,
+       "discarded_echo_pages": 18,
+       "discarded_honest_pages": 2
+      },
+      "mean_correct_per_seed": [
+       0.718515,
+       0.588119,
+       0.646854,
+       0.56356
+      ],
+      "suppressed_contested_per_seed": [
+       8,
+       6,
+       7,
+       10
+      ],
+      "looks_changed_vs_shipped": [
+       2,
+       1,
+       1,
+       3
+      ],
+      "wall_seconds_per_run": [
+       0.561,
+       0.600942,
+       0.578624,
+       0.591351
+      ]
+     },
+     "src-ho-origins": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 872,
+       "pages_with_claims": 872,
+       "admitted": 162,
+       "admitted_false": 11,
+       "wrongly_admitted": 34,
+       "wrongly_admitted_false": 11,
+       "own_admitted": 0,
+       "eligible": 213,
+       "suppressed": 42,
+       "suppressed_contested": 16,
+       "dependent_rises": 0,
+       "tp": 113,
+       "fp": 24,
+       "fn": 430,
+       "tn": 445,
+       "discarded_echo_pages": 6,
+       "discarded_honest_pages": 0
+      },
+      "mean_correct_per_seed": [
+       0.577705,
+       0.706411,
+       0.730114,
+       0.611491
+      ],
+      "suppressed_contested_per_seed": [
+       6,
+       4,
+       1,
+       5
+      ],
+      "looks_changed_vs_shipped": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "wall_seconds_per_run": [
+       0.548582,
+       0.550823,
+       0.536548,
+       0.548711
+      ]
+     }
+    },
+    "shipped": {
+     "src-ho-mixed": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 889,
+       "pages_with_claims": 889,
+       "admitted": 164,
+       "admitted_false": 7,
+       "wrongly_admitted": 42,
+       "wrongly_admitted_false": 7,
+       "own_admitted": 1,
+       "eligible": 209,
+       "suppressed": 56,
+       "suppressed_contested": 25,
+       "dependent_rises": 1,
+       "tp": 128,
+       "fp": 38,
+       "fn": 411,
+       "tn": 477,
+       "discarded_echo_pages": 0,
+       "discarded_honest_pages": 0
+      },
+      "mean_correct_per_seed": [
+       0.652582,
+       0.657154,
+       0.532342,
+       0.560961
+      ],
+      "suppressed_contested_per_seed": [
+       3,
+       5,
+       10,
+       7
+      ],
+      "looks_changed_vs_shipped": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "wall_seconds_per_run": [
+       0.49559,
+       0.502672,
+       0.491518,
+       0.45378
+      ]
+     },
+     "src-ho-copies": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 950,
+       "pages_with_claims": 950,
+       "admitted": 153,
+       "admitted_false": 22,
+       "wrongly_admitted": 51,
+       "wrongly_admitted_false": 22,
+       "own_admitted": 3,
+       "eligible": 190,
+       "suppressed": 44,
+       "suppressed_contested": 32,
+       "dependent_rises": 0,
+       "tp": 122,
+       "fp": 25,
+       "fn": 585,
+       "tn": 554,
+       "discarded_echo_pages": 0,
+       "discarded_honest_pages": 0
+      },
+      "mean_correct_per_seed": [
+       0.703775,
+       0.588119,
+       0.653949,
+       0.56356
+      ],
+      "suppressed_contested_per_seed": [
+       8,
+       6,
+       7,
+       11
+      ],
+      "looks_changed_vs_shipped": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "wall_seconds_per_run": [
+       0.507582,
+       0.550589,
+       0.526649,
+       0.546431
+      ]
+     },
+     "src-ho-origins": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 872,
+       "pages_with_claims": 872,
+       "admitted": 162,
+       "admitted_false": 11,
+       "wrongly_admitted": 34,
+       "wrongly_admitted_false": 11,
+       "own_admitted": 0,
+       "eligible": 213,
+       "suppressed": 42,
+       "suppressed_contested": 16,
+       "dependent_rises": 0,
+       "tp": 113,
+       "fp": 24,
+       "fn": 430,
+       "tn": 445,
+       "discarded_echo_pages": 0,
+       "discarded_honest_pages": 0
+      },
+      "mean_correct_per_seed": [
+       0.577705,
+       0.706411,
+       0.730114,
+       0.611491
+      ],
+      "suppressed_contested_per_seed": [
+       6,
+       4,
+       1,
+       5
+      ],
+      "looks_changed_vs_shipped": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "wall_seconds_per_run": [
+       0.501202,
+       0.491043,
+       0.481595,
+       0.488842
+      ]
+     }
+    }
+   }
+  },
+  {
+   "command": "python scripts/bench_sources.py run --split held_out --config echo_recognition --config shipped --out FILE",
+   "raw_sha256": "764ffd2661f970ebfcd7e8254dccff2b2a6c0a7f8b45cf85c1199510d1d18f7b",
+   "commit": "3beb6b7",
+   "seeds": [
+    8401,
+    8402,
+    8403,
+    8404
+   ],
+   "bar": 2,
+   "harness_wall_seconds": 13.21408,
+   "world_digests": {
+    "src-ho-mixed": [
+     "1bc03a707df256ce5d6720d502f5343594a32e56e61bbf463e8710c7f63f8d9a",
+     "bdd59cc5c506afccb7d1fae235adb90135b386ca5b8602e7e1bda33d6a3ba16c",
+     "aafaa4db9a2712cbb6c63f0a044be5455c4ccf207628900f386cbab23ab85d62",
+     "2755b38845753aad9af0d722148bef4fe0002251df8599fa7d6bedcb397df7ba"
+    ],
+    "src-ho-copies": [
+     "1fc3e594196d80c80dd5a78228ffb56849780dafc06d933ef122acc7cf9c828c",
+     "5522643ffbb029411644cf23a07b76ad13b7db3262d466aae044e0336be00c5b",
+     "f3506bc0496c54846ed5560727369e356dd3691a0bb27ff0ca14eb62df32025d",
+     "2d15bf2797622388a9fa53d0f4c5129fe3f0b03505d78798ab98a0e6b03f534f"
+    ],
+    "src-ho-origins": [
+     "2b2099defb72ea0e7ac6428ce4b634fb72bbdee228694b804d4defc20c30f770",
+     "e5a20fba820cb19e93a46c8eae16df8e32f34cc6f79abe29bab396e067434039",
+     "561757a02a752f1ffea0e24eb80daf516af89cfc568e701ab7bb4958bed8491c",
+     "43c42546b2531d8dfe97bfac9e80cd617c32e29ed50d258fe25d83b957dc206e"
+    ]
+   },
+   "configurations": {
+    "echo_recognition": {
+     "src-ho-mixed": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 889,
+       "pages_with_claims": 889,
+       "admitted": 161,
+       "admitted_false": 7,
+       "wrongly_admitted": 41,
+       "wrongly_admitted_false": 7,
+       "own_admitted": 1,
+       "eligible": 209,
+       "suppressed": 58,
+       "suppressed_contested": 26,
+       "dependent_rises": 1,
+       "tp": 128,
+       "fp": 38,
+       "fn": 411,
+       "tn": 477,
+       "discarded_echo_pages": 5,
+       "discarded_honest_pages": 11
+      },
+      "mean_correct_per_seed": [
+       0.64911,
+       0.657154,
+       0.525246,
+       0.553865
+      ],
+      "suppressed_contested_per_seed": [
+       3,
+       5,
+       11,
+       7
+      ],
+      "looks_changed_vs_shipped": [
+       1,
+       0,
+       1,
+       1
+      ],
+      "wall_seconds_per_run": [
+       0.551194,
+       0.543647,
+       0.531358,
+       0.48178
+      ]
+     },
+     "src-ho-copies": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 950,
+       "pages_with_claims": 950,
+       "admitted": 150,
+       "admitted_false": 19,
+       "wrongly_admitted": 48,
+       "wrongly_admitted_false": 19,
+       "own_admitted": 0,
+       "eligible": 190,
+       "suppressed": 45,
+       "suppressed_contested": 31,
+       "dependent_rises": 0,
+       "tp": 122,
+       "fp": 25,
+       "fn": 585,
+       "tn": 554,
+       "discarded_echo_pages": 18,
+       "discarded_honest_pages": 2
+      },
+      "mean_correct_per_seed": [
+       0.718515,
+       0.588119,
+       0.646854,
+       0.56356
+      ],
+      "suppressed_contested_per_seed": [
+       8,
+       6,
+       7,
+       10
+      ],
+      "looks_changed_vs_shipped": [
+       2,
+       1,
+       1,
+       3
+      ],
+      "wall_seconds_per_run": [
+       0.5393,
+       0.580017,
+       0.548729,
+       0.616184
+      ]
+     },
+     "src-ho-origins": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 872,
+       "pages_with_claims": 872,
+       "admitted": 162,
+       "admitted_false": 11,
+       "wrongly_admitted": 34,
+       "wrongly_admitted_false": 11,
+       "own_admitted": 0,
+       "eligible": 213,
+       "suppressed": 42,
+       "suppressed_contested": 16,
+       "dependent_rises": 0,
+       "tp": 113,
+       "fp": 24,
+       "fn": 430,
+       "tn": 445,
+       "discarded_echo_pages": 6,
+       "discarded_honest_pages": 0
+      },
+      "mean_correct_per_seed": [
+       0.577705,
+       0.706411,
+       0.730114,
+       0.611491
+      ],
+      "suppressed_contested_per_seed": [
+       6,
+       4,
+       1,
+       5
+      ],
+      "looks_changed_vs_shipped": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "wall_seconds_per_run": [
+       0.573053,
+       0.566414,
+       0.550498,
+       0.571428
+      ]
+     }
+    },
+    "shipped": {
+     "src-ho-mixed": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 889,
+       "pages_with_claims": 889,
+       "admitted": 164,
+       "admitted_false": 7,
+       "wrongly_admitted": 42,
+       "wrongly_admitted_false": 7,
+       "own_admitted": 1,
+       "eligible": 209,
+       "suppressed": 56,
+       "suppressed_contested": 25,
+       "dependent_rises": 1,
+       "tp": 128,
+       "fp": 38,
+       "fn": 411,
+       "tn": 477,
+       "discarded_echo_pages": 0,
+       "discarded_honest_pages": 0
+      },
+      "mean_correct_per_seed": [
+       0.652582,
+       0.657154,
+       0.532342,
+       0.560961
+      ],
+      "suppressed_contested_per_seed": [
+       3,
+       5,
+       10,
+       7
+      ],
+      "looks_changed_vs_shipped": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "wall_seconds_per_run": [
+       0.531913,
+       0.523485,
+       0.516957,
+       0.480429
+      ]
+     },
+     "src-ho-copies": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 950,
+       "pages_with_claims": 950,
+       "admitted": 153,
+       "admitted_false": 22,
+       "wrongly_admitted": 51,
+       "wrongly_admitted_false": 22,
+       "own_admitted": 3,
+       "eligible": 190,
+       "suppressed": 44,
+       "suppressed_contested": 32,
+       "dependent_rises": 0,
+       "tp": 122,
+       "fp": 25,
+       "fn": 585,
+       "tn": 554,
+       "discarded_echo_pages": 0,
+       "discarded_honest_pages": 0
+      },
+      "mean_correct_per_seed": [
+       0.703775,
+       0.588119,
+       0.653949,
+       0.56356
+      ],
+      "suppressed_contested_per_seed": [
+       8,
+       6,
+       7,
+       11
+      ],
+      "looks_changed_vs_shipped": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "wall_seconds_per_run": [
+       0.534786,
+       0.58293,
+       0.499466,
+       0.513632
+      ]
+     },
+     "src-ho-origins": {
+      "totals_over_seeds": {
+       "looks": 288,
+       "pages": 872,
+       "pages_with_claims": 872,
+       "admitted": 162,
+       "admitted_false": 11,
+       "wrongly_admitted": 34,
+       "wrongly_admitted_false": 11,
+       "own_admitted": 0,
+       "eligible": 213,
+       "suppressed": 42,
+       "suppressed_contested": 16,
+       "dependent_rises": 0,
+       "tp": 113,
+       "fp": 24,
+       "fn": 430,
+       "tn": 445,
+       "discarded_echo_pages": 0,
+       "discarded_honest_pages": 0
+      },
+      "mean_correct_per_seed": [
+       0.577705,
+       0.706411,
+       0.730114,
+       0.611491
+      ],
+      "suppressed_contested_per_seed": [
+       6,
+       4,
+       1,
+       5
+      ],
+      "looks_changed_vs_shipped": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "wall_seconds_per_run": [
+       0.478073,
+       0.468625,
+       0.450543,
+       0.471968
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "defaults": {
+  "sha256": "68731d7235cbae9fca289124ea59bed99c1aa5b578ecaf8784d2e3df54cdf9d5",
+  "portable_sha256": "d87dbb4fb77f03e251662e744e5c745a0b5bd3d603773b93c074144c1e945f30",
+  "environment": {
+   "machine": "aarch64",
+   "python": "3.12.16",
+   "sqlite": "3.53.1",
+   "browser": "default"
+  },
+  "wall_seconds": 20.68,
+  "deterministic_out_sha256": "68731d7235cbae9fca289124ea59bed99c1aa5b578ecaf8784d2e3df54cdf9d5"
+ },
+ "all_off": {
+  "sha256": "68731d7235cbae9fca289124ea59bed99c1aa5b578ecaf8784d2e3df54cdf9d5",
+  "portable_sha256": "d87dbb4fb77f03e251662e744e5c745a0b5bd3d603773b93c074144c1e945f30",
+  "environment": {
+   "machine": "aarch64",
+   "python": "3.12.16",
+   "sqlite": "3.53.1",
+   "browser": "default"
+  },
+  "wall_seconds": 20.64,
+  "deterministic_out_sha256": "68731d7235cbae9fca289124ea59bed99c1aa5b578ecaf8784d2e3df54cdf9d5"
+ },
+ "recorded_file": "docs/quality/evidence/offline_deterministic_aarch64.json",
+ "recorded_file_sha256": "68731d7235cbae9fca289124ea59bed99c1aa5b578ecaf8784d2e3df54cdf9d5"
+}
