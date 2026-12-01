@@ -975,10 +975,66 @@ def test_a_torn_scratch_ledger_is_closed_by_the_rehearsal_and_counts_as_a_void_a
                        repo=site.work, clock=Clock(NOW - 1800))
     rows = seal.read_ledger(ledger)
     assert rows[-1]["failed"] == ["torn"] and rows[-1]["torn"] == hashlib.sha256(fragment.encode()).hexdigest()
-    assert [r["event"] for r in rows] == ["valid", "result", "void"]
+    assert [r["event"] for r in rows] == ["start", "valid", "result", "void"]
     with pytest.raises(seal.Refused, match="ended void on \\['torn'\\]"):
         seal.open_look(look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output,
                        repo=site.work, clock=Clock(NOW))
+
+
+def restarted(ledger, **change):
+    """A start line as final.rehearse writes it, for a run that then stopped (a copy of the ledger's first start line,
+    a later time, digest computed again), appended to the scratch ledger."""
+    start = next(json.loads(x) for x in ledger.read_text().splitlines() if '"start"' in x)
+    start = {**{k: v for k, v in start.items() if k != "digest"}, "at": "2026-11-30T11:59:00Z", **change}
+    start["digest"] = seal.line_digest(start)
+    with ledger.open("a") as fh:
+        fh.write(json.dumps(start) + "\n")
+    return start
+
+
+def test_a_rehearsal_that_started_and_never_finished_is_a_void_at_the_freeze(site):
+    """PREREGISTRATION 11, Correction 43: a start line with neither a valid nor a void line after it."""
+    ledger, output = rehearsed(site)
+    restarted(ledger)
+    assert seal.rehearsal_voids(seal.read_ledger(ledger), "M1-L1", git(site.work, "rev-parse", "HEAD")) == [
+        ["interrupted"]]
+    refused(site, "ended void on \\['interrupted'\\]", lambda: seal.open_look(
+        look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output, repo=site.work,
+        clock=Clock(NOW)))
+
+
+def test_a_tear_counts_against_the_run_whose_start_line_it_cut_not_the_caller(site, monkeypatch, tmp_path):
+    """The review's MEDIUM: an M1-L2 rehearsal torn mid-write, then closed by a replay of M1-L1: the marker carries
+    M1-L2, and seal open for M1-L2 sees the void; a replay's own interruption blocks nothing."""
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,))
+    out = replayed(site)                                        # M1-L2's rehearsal, then a whole replay
+    ledger, _ = site.scratch("M1-L2")
+    good = ledger.read_text()
+    restarted(ledger, look="M1-L1", replay=json.loads(good.splitlines()[-1])["replay"])   # an interrupted replay
+    assert open_second(site, out)()["look"] == "M1-L2"                                     # blocks nothing
+    site.ledger.write_text(site.ledger.read_text().rsplit("\n", 2)[0] + "\n")   # the open line taken back (scratch)
+    ledger.write_text(good)
+    restarted(ledger)                                          # an M1-L2 rehearsal that started ...
+    with ledger.open("a") as fh:
+        fh.write('{"event": "valid", "look": "M1-L2", "contr')          # ... and was cut mid-write
+    with pytest.raises(seal.Refused, match="closed by a void marker"):
+        final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=tmp_path / "r.json",
+                       repo=site.work, clock=Clock(NOW + 6000), replay=True)
+    marker = seal.read_ledger(ledger)[-1]
+    assert (marker["look"], marker["failed"], "replay" in marker) == ("M1-L2", ["torn"], False)
+    refused(site, "ended void on \\['torn'\\]", open_second(site, out))
+
+
+def test_a_tear_with_no_start_line_before_it_counts_against_every_look(site, tmp_path):
+    ledger, output = site.scratch("M1-L1")
+    ledger.write_text('{"event": "start", "look"')
+    with pytest.raises(seal.Refused, match="closed by a void marker"):
+        final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=tmp_path / "r.json",
+                       repo=site.work, clock=Clock(NOW - 3000))
+    marker = seal.read_ledger(ledger)[-1]
+    assert (marker["look"], marker["freeze_commit"]) == (None, None)
+    for look in ("M1-L1", "M1-L2"):
+        assert seal.rehearsal_voids([marker], look, "a" * 40) == [["torn"]]
 
 
 def test_a_look_with_two_completing_lines_is_refused(site):
@@ -1311,14 +1367,14 @@ def test_a_named_repair_with_its_review_and_replay_opens_and_is_recorded(site, m
     line = open_second(site, out)()
     review = (site.work / final.REVIEW_FILE.format("M1-L2")).read_bytes()
     replay = [json.loads(x) for x in site.scratch("M1-L2")[0].read_text().splitlines() if '"replay"' in x]
-    assert [r["event"] for r in replay] == ["valid", "result"]
+    assert [r["event"] for r in replay] == ["start", "valid", "result"]
     assert all(r["replay"] == first["rehearsal"]["digest"] and r["look"] == "M1-L1" for r in replay)
     assert line["repair"] == {"paths": [STATS], "diff_sha256": final.repair_diff(
         site.work, first["freeze_commit"], line["freeze_commit"], [STATS]),
         "review_sha256": hashlib.sha256(review).hexdigest(), "replay": replay[-1]["digest"]}
     # the replay drew the FIRST freeze's rehearsal set: its set digest is the first rehearsal's
-    first_valid = json.loads(site.scratch("M1-L1")[0].read_text().splitlines()[0])
-    assert replay[0]["set_digest"] == first_valid["set_digest"] and replay[0]["freeze_commit"] == line["freeze_commit"]
+    first_valid = json.loads(site.scratch("M1-L1")[0].read_text().splitlines()[1])
+    assert replay[1]["set_digest"] == first_valid["set_digest"] and replay[1]["freeze_commit"] == line["freeze_commit"]
 
 
 @pytest.mark.parametrize("review, words", [
@@ -1328,6 +1384,7 @@ def test_a_named_repair_with_its_review_and_replay_opens_and_is_recorded(site, m
     ({"paths": []}, "paths not as required"),
     ({"first_freeze": "0" * 40}, "first_freeze not as required"),
     ({"reviewer": " "}, "reviewer is blank"),
+    ({"statement": "This repair changes nothing registered."}, "statement not as required"),    # Correction 42's
     ({"extra": 1}, "does not have exactly the keys"),
 ])
 def test_a_repair_without_its_review_as_registered_is_refused(site, monkeypatch, review, words):
@@ -1360,19 +1417,203 @@ def test_a_replay_written_by_hand_with_other_pins_or_n_is_refused(site, monkeypa
     refused(site, "the replay did not run at this freeze with the first look's n", open_second(site, out))
 
 
-@pytest.mark.parametrize("field", ["pins.rule_sha256", "output_sha256", "nonsense"])
-def test_the_differences_block_names_only_fields_a_replay_is_compared_on(site, monkeypatch, field):
+NEVER = "which may never be named or is not a figure a replay is compared on"
+
+
+@pytest.mark.parametrize("field, words", [
+    ("set_digest", NEVER), ("verdict", NEVER), ("decided_by", NEVER), ("comparators.P1", NEVER),
+    ("comparators.C3", NEVER), ("arm_digests.C1", NEVER), ("conditions.G-C1", NEVER),              # not a leaf
+    ("conditions.G-C1.margin", NEVER), ("conditions.SP.kind", NEVER), ("controls.V1.direction", NEVER),
+    ("admissibility.P1.FA.margin", NEVER), ("conditions.G-C1.unchanged", NEVER), ("admissibility.P1.FA", NEVER),
+    ("admissibility.C3.FA.estimate", NEVER), ("spreads", NEVER), ("pins.rule_sha256", NEVER),
+    ("output_sha256", NEVER), ("nonsense", NEVER),
+    ("conditions.NOPE.estimate", "not a leaf of the first rehearsal's compared fields"),
+    ("controls.NOPE.upper", "not a leaf of the first rehearsal's compared fields"),
+    ("spreads.NOPE", "not a leaf of the first rehearsal's compared fields"),
+])
+def test_the_differences_block_names_only_existing_figures_that_may_move(site, monkeypatch, field, words):
+    """PREREGISTRATION 11, Correction 43 (the review's MEDIUM): only the estimate or a bound of a condition, a control
+    or an admissibility entry of P1, and a spread, each an exact leaf that exists in the first rehearsal."""
     second_freeze(site, monkeypatch, "void", (STATS,), (STATS,), (field,))
-    refused(site, f"names {field}, which is not a field a replay is compared on", open_second(site))
+    refused(site, f"names {field}, {words}" if words == NEVER else f"names {field}, which is {words}",
+            open_second(site))
 
 
-def test_a_replay_field_named_in_the_differences_block_may_differ(site, monkeypatch):
-    fields = ("conditions.G-W.estimate", "conditions.G-W.lower", "conditions.G-W.upper", "spreads.W")
+W_BASE = DIFFERENCES["W"]
+
+
+def moved_w(sign):
+    return lambda index: W_BASE(index) + sign * 1e-12
+
+
+@pytest.mark.parametrize("fields, change, ok", [
+    # a condition of M1 towards failing it, by its own direction (a gain: "higher", so down)
+    (("conditions.G-W.estimate", "conditions.G-W.lower", "conditions.G-W.upper", "spreads.W"),
+     lambda f: f.differences_.update(W=moved_w(-1)), True),
+    (("conditions.G-W.estimate", "conditions.G-W.lower", "conditions.G-W.upper", "spreads.W"),
+     lambda f: f.differences_.update(W=moved_w(+1)), False),
+    # a control towards failing it (V4-headroom: "higher", so down)
+    (("controls.V4-headroom.estimate",), lambda f: f.controls_.update(
+        {"V4-headroom": c("control", 0.019, 0.012, 0.03, 0.010)}), True),
+    (("controls.V4-headroom.estimate",), lambda f: f.controls_.update(
+        {"V4-headroom": c("control", 0.021, 0.012, 0.03, 0.010)}), False),
+    # an admissibility entry of P1 towards meeting it (SP: "higher", so up)
+    (("admissibility.P1.SP.estimate",), lambda f: f.p1.update(SP=c("non_inferiority", 0.0001, -0.001, 0.001,
+                                                                    MARGINS["SP"])), True),
+    (("admissibility.P1.SP.estimate",), lambda f: f.p1.update(SP=c("non_inferiority", -0.0001, -0.001, 0.001,
+                                                                    MARGINS["SP"])), False),
+])
+def test_a_named_figure_may_move_only_in_the_direction_worse_for_m1(site, monkeypatch, fields, change, ok):
+    """PREREGISTRATION 11, Correction 43: a named estimate or bound differs only towards failing a condition of M1 or
+    a control, or towards meeting an admissibility entry of P1; a spread either way."""
     second_freeze(site, monkeypatch, "void", (STATS,), (STATS,), fields)
     fake = Fake(site)
-    fake.differences_["W"] = lambda index: 0.015 + 0.0004 * (index % 11) ** 2 + 1e-12
-    line = open_second(site, replayed(site, fake))()
-    assert set(line["repair"]) == {"paths", "diff_sha256", "review_sha256", "replay"}
+    change(fake)
+    out = replayed(site, fake)
+    if ok:
+        assert set(open_second(site, out)()["repair"]) == {"paths", "diff_sha256", "review_sha256", "replay"}
+    else:
+        refused(site, "which is not the direction worse for M1", open_second(site, out))
+
+
+@pytest.mark.parametrize("which", ["result", "valid"])
+def test_a_first_rehearsal_committed_altered_with_its_digest_field_kept_is_refused(site, monkeypatch, which):
+    """The review's MEDIUM: the committed first rehearsal is found by its digest computed again, its valid line
+    intact, and both as the first open line pinned them."""
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,))
+    rel = "docs/quality/evidence/mcs_look_M1-L1_rehearsal.jsonl"
+    rows = [json.loads(x) for x in (site.work / rel).read_text().splitlines()]
+    at = max(i for i, r in enumerate(rows) if r["event"] == which)
+    if which == "result":
+        rows[at]["conditions"]["SP"]["estimate"] = 0.5                     # the digest field left as pinned
+    else:
+        rows[at]["controls"]["V1"] = rows[at]["controls"].get("V1", {})
+    site.write(rel, "".join(json.dumps(r) + "\n" for r in rows))
+    site.commit("a first rehearsal rewritten")
+    site.push(NOW + 5500)
+    refused(site, "intact", open_second(site))
+
+
+@pytest.mark.parametrize("source, words", [
+    (STATS, "differs from M1-L1's in \\(src/neuroscifi/acceptance/mcs/stats.py\\)"),        # renamed into docs/
+    (f"{seal.GENERATOR_NAME}/controls.py", "generator"),
+])
+def test_a_file_renamed_into_docs_is_a_deletion_that_must_be_named(site, monkeypatch, source, words):
+    """The review's MEDIUM (Correction 43): paths are listed without rename detection, so `git mv x docs/...` is the
+    deletion of x, which must be named (and a generator file can never be)."""
+    finished(site, "void")
+    second_look_entries(site)
+    monkeypatch.setattr(final, "running_differs", lambda prefix, recorded: [])
+    git(site.work, "mv", source, "docs/" + source.rsplit("/", 1)[1])
+    site.commit("a file moved into docs/")
+    site.push(NOW + 5000)
+    assert source in final._moved(site.work, site.lines()[0]["freeze_commit"], git(site.work, "rev-parse", "HEAD"))
+    refused(site, words, open_second(site))
+
+
+def test_a_replication_whose_freeze_renamed_a_file_into_docs_is_refused(site, monkeypatch):
+    finished(site, "supported")
+    monkeypatch.setattr(final, "running_differs", lambda prefix, recorded: [])
+    git(site.work, "mv", STATS, "docs/stats.py")
+    site.commit("stats.py moved into docs/")
+    site.push(NOW + 3600)
+    refused(site, "the replication's freeze differs from M1-L1's outside docs/ \\(src/neuroscifi/acceptance/mcs/"
+                  "stats.py\\)", lambda: rehearsed(site, "M1-L1-R1"))
+
+
+@pytest.mark.parametrize("where", ["docs/link.md", STATS])
+def test_a_differing_entry_that_is_not_a_regular_file_is_refused(site, monkeypatch, where):
+    """Correction 43: a symlink (or a submodule) that differs is refused; under docs/ too (the stricter reading)."""
+    finished(site, "void")
+    second_look_entries(site)
+    monkeypatch.setattr(final, "running_differs", lambda prefix, recorded: [])
+    target = site.work / where
+    target.unlink(missing_ok=True)
+    target.symlink_to("README.md")
+    site.write(seal.PREREGISTRATION_NAME, prereg((where,) if where == STATS else ()))
+    site.commit("a symlink")
+    site.push(NOW + 5000)
+    refused(site, f"{where} differs between the freezes and is not a regular file \\(mode 120000\\)",
+            open_second(site))
+
+
+def test_a_submodule_that_differs_is_listed_and_refused_even_when_git_is_told_to_ignore_submodules(site, monkeypatch,
+                                                                                                   tmp_path):
+    """Correction 43: --ignore-submodules=none, so a configuration that ignores submodules does not hide one; and
+    a differing entry that is a submodule is refused."""
+    older = git(site.work, "rev-parse", "HEAD")
+    git(site.work, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},docs/sub")
+    git(site.work, "commit", "-q", "-m", "a submodule under docs/")
+    config = tmp_path / ".gitconfig"
+    config.write_text("[diff]\n\tignoreSubmodules = all\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    with pytest.raises(seal.Refused, match="docs/sub differs between the freezes and is not a regular file "
+                                           "\\(mode 160000\\)"):
+        final._moved(site.work, older, git(site.work, "rev-parse", "HEAD"))
+
+
+def test_the_difference_hash_is_of_modes_and_blobs_not_of_a_diffs_text(site):
+    """Correction 43: diff_sha256 is the SHA-256 of the canonical JSON of [path, [mode, SHA-256 of the blob] at the
+    first freeze, the same at the new freeze], computed here by hand; a change of mode alone is a difference; an
+    absent side is null."""
+    older = git(site.work, "rev-parse", "HEAD")
+    body = (site.work / STATS).read_bytes()
+    (site.work / STATS).chmod(0o755)
+    site.write("scripts/bench_mcs_new.py", "# new\n")
+    site.commit("a mode change and a new file")
+    newer = git(site.work, "rev-parse", "HEAD")
+    sha = hashlib.sha256(body).hexdigest()
+    want = [["scripts/bench_mcs_new.py", None, ["100644", hashlib.sha256(b"# new\n").hexdigest()]],
+            [STATS, ["100644", sha], ["100755", sha]]]
+    expected = hashlib.sha256(json.dumps(want, separators=(",", ":"), sort_keys=True).encode()).hexdigest()
+    assert final.repair_diff(site.work, older, newer, [STATS, "scripts/bench_mcs_new.py"]) == expected
+    assert final._moved(site.work, older, newer) == ["scripts/bench_mcs_new.py", STATS]
+
+
+def test_the_difference_hash_and_the_moved_paths_do_not_depend_on_the_git_configuration(site, monkeypatch, tmp_path):
+    """The review's MEDIUM: the same hash and the same moved paths under a hostile configuration (more context, the
+    histogram algorithm, copy detection, unquoted paths, an external diff driver and a text conversion)."""
+    first = second_freeze(site, monkeypatch, "void", (STATS,), (STATS,))
+    head = git(site.work, "rev-parse", "HEAD")
+    plain = (final.repair_diff(site.work, first["freeze_commit"], head, [STATS]),
+             final._moved(site.work, first["freeze_commit"], head))
+    attributes = tmp_path / "attributes"
+    attributes.write_text("* diff=hostile\n")
+    config = tmp_path / "home" / ".gitconfig"
+    config.parent.mkdir()
+    config.write_text("[diff]\n\tcontext = 9\n\talgorithm = histogram\n\trenames = copies\n\texternal = /bin/echo\n"
+                      "[diff \"hostile\"]\n\ttextconv = tr a-z A-Z\n"
+                      f"[core]\n\tquotepath = false\n\tattributesFile = {attributes}\n")
+    monkeypatch.setenv("HOME", str(config.parent))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    assert seal._git(site.work, "config", "diff.algorithm").stdout.strip() == b"histogram"
+    assert (final.repair_diff(site.work, first["freeze_commit"], head, [STATS]),
+            final._moved(site.work, first["freeze_commit"], head)) == plain
+
+
+def test_a_first_look_open_line_with_another_generator_record_is_refused_at_the_second_look(site, monkeypatch):
+    """The generator compared with the FIRST open line's record (Correction 39): an altered tool's first open line
+    that records another generator than its freeze's (digests kept consistent) is caught only by that comparison,
+    since nothing under worlds/ differs between the freezes. This kills the pass-4 survivor F22."""
+    first = finished(site, "void")
+    rows = site.lines()
+    bent = {**{k: v for k, v in first.items() if k != "digest"},
+            "generator": dict(list(first["generator"].items())[1:])}
+    bent["digest"] = seal.line_digest(bent)
+    out = []
+    for r in rows:
+        if r.get("digest") == first["digest"]:
+            r = bent
+        elif r.get("opens") == first["digest"]:
+            r = {**{k: v for k, v in r.items() if k != "digest"}, "opens": bent["digest"]}
+            r["digest"] = seal.line_digest(r)
+        out.append(r)
+    site.ledger.write_text("".join(json.dumps(r) + "\n" for r in out))
+    site.commit("the first open line as an altered tool wrote it", seal.LEDGER_NAME)
+    second_look_entries(site)
+    site.commit("part 2 for the second look")
+    site.push(NOW + 5000)
+    refused(site, "the generator is not changed", open_second(site))
 
 
 def test_the_look_refuses_an_open_line_whose_repair_is_not_the_freezes(site, monkeypatch):
@@ -1569,7 +1810,8 @@ def test_the_rehearsal_runs_the_whole_look_on_the_public_rehearsal_seed_into_a_s
                        clock=Clock(NOW))
     done = final.rehearse("M1-L1", fake.harness(), mechanism="M1", ledger=scratch, out=site.out, repo=site.work,
                           clock=Clock(NOW))
-    valid, result = [json.loads(x) for x in scratch.read_text().splitlines()]
+    start, valid, result = [json.loads(x) for x in scratch.read_text().splitlines()]
+    assert start["event"] == "start" and start["rehearsal"] is True and start["look"] == "M1-L1"   # Correction 43
     assert valid["event"] == "valid" and valid["rehearsal"] is True and valid["opens"] is None
     assert result["verdict"] == "supported" and result["rehearsal"] is True and result == done["result"]
     assert result["n"] == SMALL and not site.ledger.exists() and fake.candidate_calls()

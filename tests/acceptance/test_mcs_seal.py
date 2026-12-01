@@ -253,7 +253,8 @@ def test_open_writes_one_line_committing_to_the_round_an_hour_ahead(site):
                                  for p in (final.SOURCE / seal.GENERATOR_NAME).glob("*.py")}
     assert line["thresholds_sha256"] == hashlib.sha256((site.work / thresholds.NAME).read_bytes()).hexdigest()
     ledger, output = site.scratch("M1-L1")
-    valid, result = [json.loads(x) for x in ledger.read_text().splitlines()]
+    start, valid, result = [json.loads(x) for x in ledger.read_text().splitlines()]
+    assert start["event"] == "start" and start["freeze_commit"] == line["freeze_commit"]       # Correction 43
     assert line["rehearsal"] == {"digest": result["digest"], "output_sha256": hashlib.sha256(output.read_bytes()
                                                                                              ).hexdigest(),
                                  "verdict": "supported", "set_digest": valid["set_digest"],
@@ -399,20 +400,20 @@ def test_open_refuses_without_a_rehearsal_that_ran_to_a_result_at_the_freeze(sit
     fake.controls_["V1"] = FAIL                              # a void rehearsal does not count
     final.rehearse("M1-L1", fake.harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
                    clock=Clock(NOW - 3600))
-    assert [json.loads(x)["event"] for x in ledger.read_text().splitlines()] == ["void", "result"]
+    assert [json.loads(x)["event"] for x in ledger.read_text().splitlines()] == ["start", "void", "result"]
     refused(site, "no rehearsal of M1-L1 that ran to a result", lambda: open_(site, rehearse=False))
     ledger, output = rehearsed(site)
     good = ledger.read_text()
     rows = [json.loads(x) for x in good.splitlines()]
     for change, words in ((lambda: output.write_bytes(output.read_bytes() + b" "), "does not hash"),
                           (lambda: ledger.write_text(good.replace('"supported"', '"inconclusive"')), "altered"),
-                          (lambda: ledger.write_text("".join(json.dumps(r) + "\n" for r in rows[:1])), "ran to a result")):
+                          (lambda: ledger.write_text("".join(json.dumps(r) + "\n" for r in rows[:2])), "ran to a result")):
         change()
         refused(site, words, lambda: open_(site, rehearse=False))
         rehearsed(site)
-    bent = dict(rows[1], n={**SMALL, "B-mixed": 50})
+    bent = dict(rows[2], n={**SMALL, "B-mixed": 50})
     bent["digest"] = seal.line_digest(bent)
-    ledger.write_text(json.dumps(rows[0]) + "\n" + json.dumps(bent) + "\n")
+    ledger.write_text(json.dumps(rows[0]) + "\n" + json.dumps(rows[1]) + "\n" + json.dumps(bent) + "\n")
     refused(site, "n is not the thresholds file's", lambda: open_(site, rehearse=False))
 
 
@@ -504,6 +505,28 @@ def test_look_names_are_opened_in_their_order(site):
     refused(site, "M1-L1 is the first look, and M1 already has an open line", lambda: open_(site, rehearse=False))
 
 
+def test_rehearsal_voids_reads_the_runs_of_a_scratch_ledger():
+    """Corrections 33 and 43, on lines written by hand: what counts as a void rehearsal of a look at a freeze."""
+    def r(event, look="M1-L1", freeze="f" * 40, **kw):
+        return {"event": event, "look": look, "rehearsal": True, "freeze_commit": freeze, **kw}
+    F = "f" * 40
+    cases = [
+        ([r("start"), r("valid"), r("result")], []),
+        ([r("start"), r("void", failed=["rerun"]), r("result")], [["rerun"]]),
+        ([r("start"), r("start"), r("valid"), r("result")], [["interrupted"]]),            # the first never finished
+        ([r("start")], [["interrupted"]]),                                                  # the last never finished
+        ([r("start"), r("valid", look="M1-L2"), r("result", look="M1-L2")], [["interrupted"]]),  # another look's line
+        ([r("start", freeze="e" * 40), r("void", freeze="e" * 40, failed=["V1"])], []),     # another freeze
+        ([r("start", replay="d" * 64), r("void", failed=["torn"], torn="0" * 64, replay="d" * 64)], []),   # a replay
+        ([r("start", replay="d" * 64)], []),                                                # an interrupted replay
+        ([r("void", look=None, freeze=None, failed=["torn"], torn="0" * 64)], [["torn"]]),  # no start line before it
+        ([r("start", look="M1-L2"), r("void", look="M1-L2", failed=["torn"], torn="0" * 64)], []),   # another look's
+        ([r("start"), r("void", failed=["torn"], torn="0" * 64)], [["torn"]]),
+    ]
+    for rows, want in cases:
+        assert seal.rehearsal_voids(rows, "M1-L1", F) == want, rows
+
+
 def scratch_rows(ledger):
     return [json.loads(x) for x in ledger.read_text().splitlines()]
 
@@ -521,9 +544,9 @@ def test_a_rehearsal_that_lacks_what_a_rehearsal_must_contain_does_not_count(sit
     """Correction 40: the rehearsal record requires F in its lines, the cheater arms' controls V8-XC1..4 in its valid
     line and the placebo grid PG at 0 in its result line (digests kept consistent: only the content is wrong)."""
     ledger, _ = rehearsed(site)
-    valid, result = scratch_rows(ledger)
+    start, valid, result = scratch_rows(ledger)
     valid, result = bend(valid, result)
-    ledger.write_text(json.dumps(valid) + "\n" + json.dumps(result) + "\n")
+    ledger.write_text(json.dumps(start) + "\n" + json.dumps(valid) + "\n" + json.dumps(result) + "\n")
     refused(site, words, lambda: open_(site, rehearse=False))
 
 
@@ -883,10 +906,11 @@ def test_verify_reports_abandoned_and_open_lines_as_looks(site):
     site.ledger.write_text("".join(json.dumps(r) + "\n" for r in rows + [second]))
     report_ = seal.verify(repo=site.work)
     assert [(i["look"], i["status"], i["problems"]) for i in report_] == [
-        ("M1-L1", "abandoned (counts as a look)", []), ("M1-L2", "open, not completed (counts as a look)", [])]
+        ("M1-L1", "abandoned (counts as a look)", []),
+        ("M1-L2", "open, not completed (counts as a look)", ["a second look whose first look has no result line"])]
     assert report_[1]["opens"] == second["digest"]
     site.ledger.write_text("".join(json.dumps(r) + "\n" for r in (rows[0], second, rows[1])))
-    assert seal.verify(repo=site.work)[1]["problems"] == ["opened while look 'M1-L1' was still open"]
+    assert seal.verify(repo=site.work)[1]["problems"][0] == "opened while look 'M1-L1' was still open"
 
 
 def set_line(s, line, event="valid", sizes=None, **change):
@@ -976,8 +1000,8 @@ def test_verify_checks_the_result_line_the_output_file_and_the_rehearsal_record(
     assert report(site, line) == {"look": "M1-L1", "opens": line["digest"], "status": "holds", "problems": []}
     # a rehearsal ledger whose valid line is not the pinned one
     rows = [json.loads(x) for x in (evidence / "mcs_M1-L1_rehearsal.jsonl").read_text().splitlines()]
-    rows[0] = dict(rows[0], arm_digests={})
-    rows[0]["digest"] = seal.line_digest(rows[0])
+    rows[1] = dict(rows[1], arm_digests={})                     # rows[0] is the start line (Correction 43)
+    rows[1]["digest"] = seal.line_digest(rows[1])
     (evidence / "mcs_M1-L1_rehearsal.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     site.commit("a rehearsal ledger rewritten")
     assert report(site, line)["problems"] == [
@@ -1068,9 +1092,8 @@ def test_verify_checks_a_repaired_second_looks_review_and_replay(site, monkeypat
         return next(i for i in seal.verify(repo=site.work, sleep=clock.sleep, clock=clock) if i["look"] == "M1-L2")
     assert item() == {"look": "M1-L2", "opens": line["digest"], "status": "holds", "problems": []}
     good = site.ledger.read_text()
-    for key, words in (("review_sha256", "the repair's review file at the freeze is not the one the open line pinned"),
-                       ("diff_sha256", "the difference between the two freezes on the repaired paths is not the "
-                                       "one pinned"),
+    for key, words in (("review_sha256", "the open line's repair is not what the freeze gives (review_sha256)"),
+                       ("diff_sha256", "the open line's repair is not what the freeze gives (diff_sha256)"),
                        ("replay", "holds the replay's result line")):
         rows = [json.loads(x) for x in good.splitlines()]          # a consistent rewrite of the open line
         at = next(i for i, r in enumerate(rows) if r.get("digest") == line["digest"])
@@ -1084,6 +1107,54 @@ def test_verify_checks_a_repaired_second_looks_review_and_replay(site, monkeypat
     (evidence / "mcs_look_M1-L2_rehearsal.jsonl").unlink()
     site.commit("the scratch ledger removed")
     assert f"no committed file under {seal.EVIDENCE_ROOT} holds the replay's result line" in item()["problems"]
+
+
+def test_verify_runs_the_second_look_check_whatever_the_open_lines_repair_says(site, monkeypatch):
+    """The review's MEDIUM: an altered tool opened M1-L2 with repair {} while stats.py differs, unnamed; verify runs
+    the freeze check of seal open for every second look and finds it."""
+    import test_mcs_final as T
+    T.second_freeze(site, monkeypatch, "void", (T.STATS,))
+    real = final.second_look_repair
+    monkeypatch.setattr(final, "second_look_repair", lambda *a, **k: ({}, ()))       # the altered tool
+    T.rehearsed(site, "M1-L2")
+    line = T.open_second(site)()
+    monkeypatch.setattr(final, "second_look_repair", real)
+    assert line["repair"] == {}
+    item = next(i for i in seal.verify(repo=site.work) if i["look"] == "M1-L2")
+    assert any("the second look's freeze is not one seal open allows: the second look's freeze differs from "
+               "M1-L1's in (src/neuroscifi/acceptance/mcs/stats.py)" in p for p in item["problems"]), item
+
+
+def test_verify_compares_a_replications_freeze_with_its_looks(site, monkeypatch):
+    """An altered tool opened a replication whose freeze moved stats.py into docs/; verify finds it."""
+    import test_mcs_final as T
+    T.finished(site, "supported")
+    monkeypatch.setattr(final, "running_differs", lambda prefix, recorded: [])
+    git(site.work, "mv", T.STATS, "docs/stats.py")
+    site.commit("stats.py moved into docs/")
+    site.push(NOW + 3600)
+    real = final._moved
+    monkeypatch.setattr(final, "_moved", lambda repo, a, b: [])                     # the altered tool
+    T.opened(site, "M1-L1-R1", NOW + 7200)
+    monkeypatch.setattr(final, "_moved", real)
+    item = next(i for i in seal.verify(repo=site.work) if i["look"] == "M1-L1-R1")
+    assert "the replication's freeze differs from its look's outside docs/ (src/neuroscifi/acceptance/mcs/stats.py)" \
+        in item["problems"]
+
+
+def test_the_command_line_opens_a_repaired_second_look_with_its_replay_output(site, monkeypatch, capsys):
+    """The review's LOW: `seal open --replay-output`."""
+    import test_mcs_final as T
+    T.second_freeze(site, monkeypatch, "void", (T.STATS,), (T.STATS,))
+    replay = T.replayed(site)
+    ledger, output = site.scratch("M1-L2")
+    clock = Clock(NOW + 7200)
+    monkeypatch.setattr(seal, "time", SimpleNamespace(time=clock, sleep=clock.sleep))
+    args = ["open", "--look", "M1-L2", "--mechanism", "M1", "--note", "the repaired second look",
+            "--rehearsal-ledger", str(ledger), "--rehearsal-output", str(output), "--repo", str(site.work)]
+    assert seal.main(args) == 2 and "the replay's output file does not hash" in capsys.readouterr().err
+    assert seal.main(args + ["--replay-output", str(replay)]) == 0
+    assert set(lines(site)[-1]["repair"]) == {"paths", "diff_sha256", "review_sha256", "replay"}
 
 
 def test_verify_finds_a_forged_verdict_with_a_consistent_output(site):

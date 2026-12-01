@@ -576,7 +576,36 @@ def freeze_check(repo, *, freeze: str = "HEAD", branch: str | None = None, remot
 # ---- open, complete, abandon -----------------------------------------------------------------------------------------
 
 VOID_CLEARED_HERE = ["rerun"]     # Correction 33: only a void from an arm failing twice may be rehearsed again at F
+INTERRUPTED = ["interrupted"]     # Correction 43: a rehearsal at F whose start line has no valid or void line after it
 CHEATER_CONTROLS = ("V8-XC1", "V8-XC2", "V8-XC3", "V8-XC4")   # Correction 40: a rehearsal's cheater arms
+
+
+def rehearsal_voids(rows: list, look: str, commit: str) -> list:
+    """The causes of every void rehearsal of `look` at the freeze `commit` in a scratch ledger, in ledger order
+    (PREREGISTRATION 11, Corrections 33 and 43): the `failed` of each void line of the look at the freeze; the void
+    marker with which final.rehearse closes a torn write, which carries the look and freeze of the last `start` line
+    before the tear (one with no `start` line before it carries neither, and counts against every look at every
+    freeze); and ["interrupted"] for each `start` line of the look at the freeze that is followed by neither a valid
+    nor a void line of its run before the next `start` line or the end of the ledger. A replay's lines (`replay`)
+    are left out: an interrupted or torn replay blocks nothing and is run again."""
+    out, pending = [], None
+    for r in rows:
+        if r.get("rehearsal") is not True:
+            continue
+        mine = r.get("look") == look and r.get("freeze_commit") == commit and not r.get("replay")
+        if r.get("event") == "start":
+            if pending is not None:
+                out.append(INTERRUPTED)
+            pending = r if mine else None
+        elif r.get("event") in ("valid", "void"):
+            if mine:
+                pending = None
+            if r.get("event") == "void" and (mine or (r.get("look") is None and r.get("freeze_commit") is None
+                                                      and "torn" in r)):
+                out.append(r.get("failed"))
+    if pending is not None:
+        out.append(INTERRUPTED)
+    return out
 
 
 def rehearsal_record(repo, commit: str, look: str, checked: dict, pins: dict, ledger_path, output_path) -> dict:
@@ -585,7 +614,8 @@ def rehearsal_record(repo, commit: str, look: str, checked: dict, pins: dict, le
     its lines record F as their `freeze_commit` and its set digest is that set's (Correction 40). The scratch ledger
     holds every rehearsal run at F: a void one whose failed controls are anything but VOID_CLEARED_HERE (the tool's
     own count of arms that failed twice) is refused (it can be cleared only by a new freeze), the void marker with
-    which final.rehearse closes an interrupted write ("torn") among them; the last valid line at F
+    which final.rehearse closes an interrupted write ("torn") and a run that started and never finished
+    ("interrupted") among them (rehearsal_voids, Correction 43); the last valid line at F
     followed by its result line, both marked rehearsal, digests intact, is the record. It counts only if it contains
     what a rehearsal must (Correction 40): the cheater arms' controls CHEATER_CONTROLS in the valid line, the
     placebo-grid condition PG at 0 in the result line, and no fault of the candidate in the output; the result's pins
@@ -595,7 +625,7 @@ def rehearsal_record(repo, commit: str, look: str, checked: dict, pins: dict, le
     from . import final                       # imported here: final imports this module
     from .worlds.streams import Domain
     rows = read_ledger(ledger_path) if ledger_path is not None and Path(ledger_path).is_file() else []
-    ours = [r for r in rows if r.get("look") == look and r.get("rehearsal") is True]
+    ours = [r for r in rows if r.get("look") == look and r.get("rehearsal") is True and not r.get("replay")]
     pairs, last = [], None
     for r in ours:                            # final.rehearse writes its valid or void line, then its result line
         if r.get("event") in ("valid", "void"):
@@ -608,8 +638,7 @@ def rehearsal_record(repo, commit: str, look: str, checked: dict, pins: dict, le
                       "in the scratch ledger; a void rehearsal does not count): run final.rehearse first")
     prereg = _frozen(Path(repo), commit, PREREGISTRATION_NAME) or b""
     at_f = final.set_digest_of(Domain.rehearsal(commit, hashlib.sha256(prereg).hexdigest(), look), checked["sizes"])
-    voids = [r.get("failed") for r in ours if r.get("event") == "void" and r.get("set_digest") == at_f
-             and r.get("freeze_commit") == commit]
+    voids = rehearsal_voids(rows, look, commit)
     blocking = [v for v in voids if v != VOID_CLEARED_HERE]
     if blocking:
         raise Refused(f"a rehearsal at this freeze ended void on {blocking[0]}: only a void from an arm failing twice "
@@ -959,6 +988,8 @@ def verify(*, repo=REPO, wait: float = 60, retry: float = RETRY, sleep=time.slee
                 held = _frozen(repo, commit, name)
                 if held is None or hashlib.sha256(held).hexdigest() != row.get(key):
                     problems.append(f"{name} at the freeze is not the one the open line pinned")
+        problems += _second_look_problems(repo, rows, row, _committed(repo, cache), any(
+            r.get("event") == "result" and r.get("opens") == digest for r in rows))
         mine = [r for r in rows if r.get("digest") == digest or r.get("opens") == digest]
         if any(r.get("digest") in twice for r in mine):
             problems.append("a line of this look appears more than once in the ledger")
@@ -1017,8 +1048,6 @@ def verify(*, repo=REPO, wait: float = 60, retry: float = RETRY, sleep=time.slee
             problems.append("the look has more than one result line")
         problems += [f"the result line {r.get('digest', '')[:12]}... was altered after it was written"
                      for r in results if line_digest(r) != r.get("digest")]
-        if row.get("repair"):
-            problems += _repair_problems(repo, rows, row, _committed(repo, cache))
         if results:
             problems += _result_problems(repo, rows, row, results[0], _committed(repo, cache), seed)
         outputs = [r.get("output_sha256") for r in results] + [
@@ -1049,40 +1078,60 @@ def _committed(repo: Path, cache: dict, rev: str = "HEAD") -> dict:
     return cache[rev]
 
 
-def _repair_problems(repo: Path, rows: list, row: dict, files: dict) -> list[str]:
-    """A second look's `repair` (PREREGISTRATION 11, Correction 42) against the files: the review file at the freeze
-    hashes to `review_sha256`; the difference between the first look's freeze and this one on `paths` hashes to
-    `diff_sha256` (computed again); and the replay's result line, committed under EVIDENCE_ROOT with the result,
-    has the digest `replay`, intact, marked as a replay of the first rehearsal's result line."""
-    from . import final, stats                # imported here: they import this module
-    repair, problems = row["repair"], []
-    if not isinstance(repair, dict) or set(repair) != {"paths", "diff_sha256", "review_sha256", "replay"}:
-        return ["the open line's repair does not have the fields paths, diff_sha256, review_sha256 and replay"]
+def _second_look_problems(repo: Path, rows: list, row: dict, files: dict, finished: bool) -> list[str]:
+    """For every second look and replication (the review's MEDIUM: whatever its `repair` says), the freeze against
+    the earlier look's as `seal open` checks it (PREREGISTRATION 11, Corrections 42 and 43): a replication differs only
+    under docs/; a second look passes final.second_look_repair (the rule and generator unchanged, the blocks, the
+    moved paths, the review), and its `repair` is what that gives, with, when a path is repaired and the look has a
+    result (`finished`), the replay's result line committed under EVIDENCE_ROOT, intact, a replay of the first
+    rehearsal at this freeze."""
+    from . import final, stats, thresholds    # imported here: they import this module
     before = rows[:next(i for i, r in enumerate(rows) if r is row)]
-    firsts = [r for r in before if r.get("event") == "open" and r.get("mechanism") == row.get("mechanism")
-              and not stats.REPLICATION.search(str(r.get("look")))]
+    look, commit = str(row.get("look")), row.get("freeze_commit")
+    mine = [r for r in before if r.get("event") == "open" and r.get("mechanism") == row.get("mechanism")]
+    if not isinstance(commit, str) or not _HEX40_64.fullmatch(commit) or not _has(repo, commit):
+        return []                             # reported with the open line's other checks
+    if stats.REPLICATION.search(look):
+        base = [r for r in mine if r.get("look") == stats.REPLICATION.sub("", look)]
+        if not base:
+            return ["a replication with no open line of the look it repeats before it"]
+        try:
+            moved = [p for p in final._moved(repo, base[-1]["freeze_commit"], commit)
+                     if not p.startswith(final.REPLICATION_MAY_CHANGE)]
+        except (Refused, KeyError) as exc:
+            return [f"the replication's freeze cannot be compared with its look's ({exc})"]
+        return [f"the replication's freeze differs from its look's outside docs/ ({', '.join(moved[:3])})"] if moved \
+            else []
+    firsts = [r for r in mine if not stats.REPLICATION.search(str(r.get("look")))]
     if not firsts:
-        return ["a repair without a first look before it"]
+        return ["a first look's open line records a repair"] if "repair" in row else []
     first = firsts[0]
-    commit = row.get("freeze_commit")
-    review = _frozen(repo, commit, final.REVIEW_FILE.format(row.get("look"))) if isinstance(commit, str) else None
-    if review is None or hashlib.sha256(review).hexdigest() != repair["review_sha256"]:
-        problems.append("the repair's review file at the freeze is not the one the open line pinned")
     try:
-        if final.repair_diff(repo, first["freeze_commit"], commit, repair["paths"]) != repair["diff_sha256"]:
-            problems.append("the difference between the two freezes on the repaired paths is not the one pinned")
-    except (Refused, TypeError) as exc:
-        problems.append(f"the repair's difference cannot be computed again ({exc})")
-    found = False
+        earlier = thresholds._result(before, first.get("digest"))
+        if earlier is None:
+            return ["a second look whose first look has no result line"]
+        rule = _frozen(repo, commit, final.RULE_NAME) or b""
+        want, _ = final.second_look_repair(repo, commit, look, first, earlier, hashlib.sha256(rule).hexdigest(),
+                                           _frozen(repo, commit, PREREGISTRATION_NAME) or b"")
+    except (Refused, KeyError, TypeError) as exc:
+        return [f"the second look's freeze is not one seal open allows: {exc}"]
+    got = row.get("repair")
+    have = {k: v for k, v in got.items() if k != "replay"} if isinstance(got, dict) else None
+    if have != want or (isinstance(got, dict) and "replay" in got) != bool(want):
+        keys = sorted(k for k in set(want) | set(have or {}) if (have or {}).get(k) != want.get(k)) or ["replay"]
+        return [f"the open line's repair is not what the freeze gives ({', '.join(keys)})"]
+    if not want or not finished:
+        return []
+    problems, found = [], False
     for rel, data in files.values():
-        if not isinstance(repair["replay"], str) or repair["replay"].encode("ascii") not in data:
+        if not isinstance(got["replay"], str) or got["replay"].encode("ascii") not in data:
             continue
         try:
             lines = _rows(data.decode("utf-8"), rel)
         except (Refused, UnicodeDecodeError):
             continue
         for r in lines:
-            if r.get("event") == "result" and r.get("digest") == repair["replay"]:
+            if r.get("event") == "result" and r.get("digest") == got["replay"]:
                 found = True
                 if line_digest(r) != r.get("digest") or r.get("replay") != (first.get("rehearsal") or {}).get(
                         "digest") or r.get("freeze_commit") != commit:
@@ -1206,9 +1255,7 @@ def _rehearsal_problems(repo: Path, row: dict, files: dict) -> list[str]:
             problems.append(f"the rehearsal's valid line in {rel} is not the one the open line pinned")
         if (result.get("output_sha256"), result.get("verdict")) != (record.get("output_sha256"), record.get("verdict")):
             problems.append(f"the rehearsal's result in {rel} is not the one the open line pinned")
-        voids = [r.get("failed") for r in lines if r.get("event") == "void" and r.get("rehearsal") is True
-                 and r.get("look") == result.get("look") and r.get("set_digest") == record.get("set_digest")
-                 and r.get("freeze_commit") == row.get("freeze_commit")]
+        voids = rehearsal_voids(lines, result.get("look"), row.get("freeze_commit"))
         if voids != record.get("voids"):
             problems.append(f"the void rehearsals at the freeze in {rel} are not the ones the open line pinned")
         return problems

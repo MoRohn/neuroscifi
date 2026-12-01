@@ -340,26 +340,30 @@ def read_only(value):
     return copy.deepcopy(value)
 
 
-# PREREGISTRATION 11 and Correction 42: after a void first look, of the files outside docs/ only those the block
-# "Second-look repairs" names may differ, and a named path must be under one of these and never the generator, the
-# rule or a product file. After an inconclusive first look nothing outside docs/ differs.
+# PREREGISTRATION 11 and Corrections 42 and 43: after a void first look, of the files outside docs/ only those the
+# block "Second-look repairs" names may differ, and a named path must be under one of these and never the generator,
+# the rule or a product file. After an inconclusive first look nothing outside docs/ differs.
 REPAIRABLE = (HARNESS_NAME + "/", "tests/acceptance/test_mcs_", "scripts/bench_mcs_")
 REVIEW_FILE = "docs/quality/evidence/mcs_repair_review_{}.json"       # PREREGISTRATION 11, Correction 42
 REVIEW_SCHEMA = "neuroscifi/mcs/repair-review/v1"
 REVIEW_KEYS = ("schema", "look", "first_freeze", "paths", "diff_sha256", "differences", "reviewer", "statement",
                "reviewed_at")
-REVIEW_STATEMENT = "This repair changes nothing registered."
-# What a replay is compared on with the first rehearsal (PREREGISTRATION 11, Correction 42): the valid line's,
-# the result line's and the output's fields, by name; a field that may differ is named in the block "Second-look
-# repair differences" as it stands in the line (e.g. arm_digests.P2, conditions.FA.upper).
+REVIEW_STATEMENT = ("This repair changes nothing registered; each named figure moves only because of the named fault, "
+                    "and only in the direction this file allows.")      # PREREGISTRATION 11, Correction 43, exactly
+# What a replay is compared on with the first rehearsal (PREREGISTRATION 11, Corrections 42 and 43), leaf by leaf:
+# the valid line's, the result line's and the output's fields. What the block "Second-look repair differences" may
+# name (Correction 43), each an exact leaf that exists in the first rehearsal: the estimate or a bound of a
+# condition, a control or an admissibility entry of P1, and a spread; never set_digest, verdict, decided_by, anything
+# under comparators or arm_digests, a margin, a kind or a direction (nor anything else: `unchanged` and `no_bound`
+# are not figures the correction lists).
 REPLAY_FIELDS = {"valid": ("set_digest", "arm_digests", "controls", "comparators", "admissibility"),
                  "result": ("conditions", "verdict", "decided_by"), "output": ("spreads",)}
-# The difference between the two freezes on the repaired paths, hashed (the open line's diff_sha256): git's binary
-# diff with full object names, no colour, no external or text-converting driver, no rename detection and fixed
-# prefixes, so that it does not depend on the user's git configuration (the command is this lane's; the documents
-# say only "the SHA-256 of the difference").
-REPAIR_DIFF = ("diff", "--binary", "--full-index", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-               "--src-prefix=a/", "--dst-prefix=b/")
+NAMEABLE = ("estimate", "lower", "upper")
+# Correction 43: the paths that differ between two freezes are listed without rename detection (a rename is a deletion
+# and an addition), submodules included and no external driver, whatever the user's git configuration; an entry that
+# differs must be a regular file.
+MOVED = ("diff", "--no-renames", "--ignore-submodules=none", "--no-ext-diff", "--name-only", "-z")
+REGULAR_MODES = ("100644", "100755")
 
 
 def repairable(path: str) -> bool:
@@ -368,16 +372,55 @@ def repairable(path: str) -> bool:
             and path not in PRODUCT_FILES and ".." not in path.split("/"))
 
 
-def repair_diff(repo: Path, older: str, newer: str, paths) -> str:
-    """The SHA-256 of the difference between two freezes on these paths (REPAIR_DIFF)."""
-    out = seal._git(repo, *REPAIR_DIFF, older, newer, "--", *sorted(paths))
+def nameable(field: str) -> bool:
+    """Whether a field may be named in the block "Second-look repair differences" (Correction 43; it must also be an
+    existing leaf of the first rehearsal's compared fields, which admit checks)."""
+    parts = field.split(".")
+    if parts[0] == "spreads":
+        return len(parts) == 2
+    if parts[0] in ("conditions", "controls"):
+        return len(parts) == 3 and parts[2] in NAMEABLE
+    return parts[0] == "admissibility" and len(parts) == 4 and parts[1] == "P1" and parts[3] in NAMEABLE
+
+
+def _tree_entry(repo: Path, commit: str, path: str):
+    """(mode, object id) of a path in a commit (`git ls-tree`), or None when it is absent."""
+    out = seal._git(repo, "ls-tree", "-z", commit, "--", path)
     if out.returncode != 0:
-        raise Refused("git could not compute the difference between the two freezes on the repaired paths")
-    return _sha(out.stdout)
+        raise Refused(f"git could not list {path} at {commit[:12]}")
+    for item in filter(None, out.stdout.decode().split("\0")):
+        meta, _, name = item.partition("\t")
+        if name == path:
+            mode, _, oid = meta.split(" ")
+            return mode, oid
+    return None
+
+
+def _entry(repo: Path, commit: str, path: str):
+    """[mode, SHA-256 of the blob] of a path in a commit (the blob read with `git cat-file blob`), None when absent;
+    refused for an entry that is not a regular file (Correction 43)."""
+    found = _tree_entry(repo, commit, path)
+    if found is None:
+        return None
+    mode, oid = found
+    if mode not in REGULAR_MODES:
+        raise Refused(f"{path} differs between the freezes and is not a regular file (mode {mode}) at "
+                      f"{commit[:12]}: a symlink or a submodule is refused (Correction 43)")
+    blob = seal._git(repo, "cat-file", "blob", oid)
+    if blob.returncode != 0:
+        raise Refused(f"git could not read {path} at {commit[:12]}")
+    return [mode, _sha(blob.stdout)]
+
+
+def repair_diff(repo: Path, older: str, newer: str, paths) -> str:
+    """`diff_sha256` (PREREGISTRATION 11, Correction 43): the SHA-256 of the canonical JSON (seal.canonical) of the
+    list, in the order of the paths, of [path, [mode, SHA-256 of the blob] at `older`, the same at `newer`], null for
+    an absent side. It does not depend on git's version or settings."""
+    return _sha(seal.canonical([[p, _entry(repo, older, p), _entry(repo, newer, p)] for p in sorted(paths)]))
 
 
 def _review(repo: Path, commit: str, look: str, first: Mapping, paths, fields, diff_sha: str) -> str:
-    """The review file of a repair (PREREGISTRATION 11, Correction 42), checked; returns its SHA-256."""
+    """The review file of a repair (PREREGISTRATION 11, Corrections 42 and 43), checked; returns its SHA-256."""
     rel = REVIEW_FILE.format(look)
     raw = seal._frozen(repo, commit, rel)
     if raw is None:
@@ -394,7 +437,7 @@ def _review(repo: Path, commit: str, look: str, first: Mapping, paths, fields, d
     wrong = [k for k, v in want.items() if data[k] != v]
     if wrong:
         raise Refused(f"{rel}: {', '.join(wrong)} not as required (the schema, this look, the first freeze, the two "
-                      "blocks, the difference computed again and the fixed statement)")
+                      "blocks, the difference computed again and the fixed statement of Correction 43)")
     for key in ("reviewer", "reviewed_at"):
         if not isinstance(data[key], str) or not data[key].strip():
             raise Refused(f"{rel}: {key} is blank")
@@ -411,12 +454,92 @@ def _flat(value, prefix: str = "") -> dict:
     return {prefix: value}
 
 
+def _compared(valid: Mapping, result: Mapping, output) -> dict:
+    """The fields a replay is compared on, leaf by leaf (`decided_by` as a set, sorted)."""
+    picked = {**{k: valid.get(k) for k in REPLAY_FIELDS["valid"]}, **{k: result.get(k) for k in REPLAY_FIELDS["result"]},
+              **{k: (output.get(k) if isinstance(output, dict) else None) for k in REPLAY_FIELDS["output"]}}
+    picked["decided_by"] = sorted(map(str, picked["decided_by"] or []))
+    return _flat(picked)
+
+
+def first_rehearsal(repo: Path, commit: str, first: Mapping) -> tuple[dict, dict, dict]:
+    """(valid line, result line, output) of the first rehearsal as committed in this freeze under EVIDENCE_ROOT, found
+    by the record the first open line pinned and checked against it (the review's MEDIUM): the result line whose
+    digest, computed again, is the pinned one; an intact valid line of it before it; their set digest, arm digests,
+    verdict and output hash the pinned ones; the output file with that hash."""
+    record = first.get("rehearsal") or {}
+    want = record.get("digest")
+    files = seal._committed(repo, {}, commit)
+    found = None
+    for rel, data in files.values():
+        if not (isinstance(want, str) and want.encode("ascii") in data):
+            continue
+        try:
+            rows = seal._rows(data.decode("utf-8"), rel)
+        except (Refused, UnicodeDecodeError):
+            continue
+        at = [i for i, r in enumerate(rows) if r.get("event") == "result" and r.get("rehearsal") is True
+              and r.get("digest") == want and seal.line_digest(r) == want]
+        if at:
+            found = rows, at[-1]
+            break
+    output = files.get(record.get("output_sha256"))
+    if found is None or output is None:
+        raise Refused(f"the first rehearsal's ledger and output, intact, are not committed in this freeze under "
+                      f"{seal.EVIDENCE_ROOT} (Correction 42: the replay is compared with them)")
+    rows, at = found
+    result = rows[at]
+    valid = [r for r in rows[:at] if r.get("event") == "valid" and r.get("rehearsal") is True
+             and r.get("look") == result.get("look") and not r.get("replay")]
+    if not valid or seal.line_digest(valid[-1]) != valid[-1].get("digest") or (
+            valid[-1].get("set_digest"), valid[-1].get("arm_digests"), result.get("verdict"),
+            result.get("output_sha256")) != (record.get("set_digest"), record.get("arm_digests"),
+                                              record.get("verdict"), record.get("output_sha256")):
+        raise Refused("the first rehearsal's committed valid line is not intact or not the one the first open line "
+                      "pinned (set digest, arm digests, verdict, output)")
+    try:
+        out = seal.strict_json(output[1])
+    except ValueError as exc:
+        raise Refused(f"the first rehearsal's committed output is not JSON: {exc}") from None
+    return valid[-1], result, out
+
+
+def _toward(field: str, first: tuple) -> int:
+    """The direction a named figure may move from the first rehearsal to the replay (Correction 43): +1 up, -1 down,
+    0 either way (a spread). A condition of M1 towards failing it, an admissibility entry of P1 towards meeting it,
+    a control towards failing it, each by its own `direction` in the first rehearsal."""
+    valid, result, _ = first
+    parts = field.split(".")
+    if parts[0] == "spreads":
+        return 0
+    entry = {"conditions": lambda: result["conditions"][parts[1]], "controls": lambda: valid["controls"][parts[1]],
+             "admissibility": lambda: valid["admissibility"]["P1"][parts[2]]}[parts[0]]()
+    higher = entry["direction"] == "higher"
+    if parts[0] == "admissibility":
+        return 1 if higher else -1
+    return -1 if higher else 1
+
+
+def _ordered(field: str, value) -> float:
+    """A figure of the JSON form as a number (a null lower bound is -inf, a null upper bound +inf); a null estimate
+    has no order and is refused where a direction is checked."""
+    if value is None:
+        if field.endswith(".lower"):
+            return -math.inf
+        if field.endswith(".upper"):
+            return math.inf
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise Refused(f"{field} is not a number in the first rehearsal or the replay: its direction cannot be checked")
+    return float(value)
+
+
 def _replayed(repo: Path, commit: str, first: Mapping, fields, pins: Mapping, sizes: Mapping, ledger_path,
               output_path) -> str:
-    """The replay record (PREREGISTRATION 11, Correction 42): in the scratch ledger, the last valid line and its
+    """The replay record (PREREGISTRATION 11, Corrections 42 and 43): in the scratch ledger, the last valid line and its
     result line marked as a replay of the first rehearsal's result line, at this freeze, digests intact, with this
-    freeze's pins and the first look's n; its output file; and field by field equal to the first rehearsal's committed
-    ledger and output, but for the fields `fields` names. Returns the replay's result line digest."""
+    freeze's pins and the first look's n; its output file; and leaf by leaf equal to the first rehearsal's committed
+    ledger and output (first_rehearsal), but for the fields `fields` names, each of which moves only in the direction
+    worse for M1 (_toward). Returns the replay's result line digest."""
     want = (first.get("rehearsal") or {}).get("digest")
     rows = seal.read_ledger(ledger_path) if ledger_path is not None and Path(ledger_path).is_file() else []
     ours = [r for r in rows if r.get("rehearsal") is True and r.get("replay") == want and r.get("look") ==
@@ -439,51 +562,86 @@ def _replayed(repo: Path, commit: str, first: Mapping, fields, pins: Mapping, si
     output = Path(output_path) if output_path is not None else None
     if output is None or not output.is_file() or _sha(output.read_bytes()) != result.get("output_sha256"):
         raise Refused("the replay's output file does not hash to its result line's output_sha256")
-    files = seal._committed(repo, {}, commit)
-    first_out = files.get((first.get("rehearsal") or {}).get("output_sha256"))
-    first_rows, at = [], []
-    for rel, data in files.values():                 # the committed file that holds the first rehearsal's result line
-        if not (isinstance(want, str) and want.encode("ascii") in data):
-            continue
-        try:
-            first_rows = seal._rows(data.decode("utf-8"), rel)
-        except (Refused, UnicodeDecodeError):
-            continue
-        at = [i for i, r in enumerate(first_rows) if r.get("event") == "result" and r.get("digest") == want
-              and r.get("rehearsal") is True]
-        if at:
-            break
-    if first_out is None or not at:
-        raise Refused(f"the first rehearsal's ledger and output are not committed in this freeze under "
-                      f"{seal.EVIDENCE_ROOT} (Correction 42: the replay is compared with them)")
-    first_valid = [r for r in first_rows[:at[-1]] if r.get("event") == "valid" and r.get("rehearsal") is True]
-    if not first_valid:
-        raise Refused("the first rehearsal's committed ledger has no valid line before its result")
     try:
-        sides = [(v, r, seal.strict_json(o)) for v, r, o in ((first_valid[-1], first_rows[at[-1]], first_out[1]),
-                                                              (valid, result, output.read_bytes()))]
+        replay_out = seal.strict_json(output.read_bytes())
     except ValueError as exc:
-        raise Refused(f"an output of the rehearsal or of its replay is not JSON: {exc}") from None
-    flat = []
-    for v, r, o in sides:
-        picked = {**{k: v.get(k) for k in REPLAY_FIELDS["valid"]}, **{k: r.get(k) for k in REPLAY_FIELDS["result"]},
-                  **{k: (o.get(k) if isinstance(o, dict) else None) for k in REPLAY_FIELDS["output"]}}
-        picked["decided_by"] = sorted(map(str, picked["decided_by"] or []))
-        flat.append(_flat(picked))
+        raise Refused(f"the replay's output is not JSON: {exc}") from None
+    earlier = first_rehearsal(repo, commit, first)
+    old, new = _compared(*earlier), _compared(valid, result, replay_out)
     absent = object()
-    differ = sorted(k for k in set(flat[0]) | set(flat[1]) if flat[0].get(k, absent) != flat[1].get(k, absent))
+    differ = sorted(k for k in set(old) | set(new) if old.get(k, absent) != new.get(k, absent))
     unnamed = [k for k in differ if k not in fields]
     if unnamed:
         raise Refused(f"the replay does not reproduce the first rehearsal in {', '.join(unnamed[:5])}: a field may "
                       "differ only when the block \"Second-look repair differences\" names it (Correction 42)")
+    for k in differ:
+        way = _toward(k, earlier)
+        if way and (_ordered(k, new[k]) - _ordered(k, old[k])) * way <= 0:
+            raise Refused(f"the replay moves {k} from {old[k]!r} to {new[k]!r}, which is not the direction worse for "
+                          "M1 that Correction 43 allows")
     return result["digest"]
 
 
+def second_look_repair(repo: Path, commit: str, look: str, first: Mapping, earlier: Mapping, rule_sha256: str,
+                       prereg: bytes) -> tuple[dict, tuple]:
+    """The checks of a second look's freeze against the first look's (ARCHITECTURE 16.6; PREREGISTRATION 11,
+    Corrections 39, 42 and 43), run by admit and by `seal verify`: the rule and the generator unchanged; the
+    repair blocks; the paths that differ outside docs/ (_moved: no rename detection) exactly the named ones, each
+    repairable; and, when a path is repaired, the review file. Returns ({} or {"paths", "diff_sha256",
+    "review_sha256"}, the differences block)."""
+    if (earlier.get("pins") or {}).get("rule_sha256") != rule_sha256:
+        raise Refused("a second look keeps the rule: rule.py differs from the first look's")
+    if seal._generator_at(repo, commit) != first.get("generator"):
+        raise Refused("once a first look has been opened the generator is not changed (Correction 39): its files "
+                      "differ from the first look's open line")
+    paths, fields = seal.repair_blocks(prereg)
+    never = [p for p in paths if not repairable(p)]
+    if never:
+        raise Refused(f"the block \"Second-look repairs\" names {never[0]}, which may never change (only files of "
+                      f"{', '.join(REPAIRABLE)}, never the generator, the rule or a product file; Correction 42)")
+    unknown = [f for f in fields if not nameable(f)]
+    if unknown:
+        raise Refused(f"the block \"Second-look repair differences\" names {unknown[0]}, which may never be named or "
+                      "is not a figure a replay is compared on (Correction 43: only the estimate or a bound of a "
+                      "condition, a control or an admissibility entry of P1, and a spread)")
+    if earlier.get("verdict") != "void" and (paths or fields):
+        raise Refused("after an inconclusive first look nothing is repaired: the repair blocks are empty "
+                      "(Correction 42)")
+    moved = [p for p in _moved(repo, first["freeze_commit"], commit) if not p.startswith(REPLICATION_MAY_CHANGE)]
+    unnamed = [p for p in moved if p not in paths]
+    if unnamed:
+        raise Refused(f"the second look's freeze differs from {first.get('look')}'s in ({', '.join(unnamed[:3])}): "
+                      "after an inconclusive first look only documents may differ, after a void one only "
+                      "documents and the paths the block \"Second-look repairs\" names (Correction 42)")
+    unmoved = [p for p in paths if p not in moved]
+    if unmoved or (fields and not paths):
+        raise Refused(f"the repair blocks name {', '.join(unmoved[:3]) or 'fields'} but "
+                      f"{'it does not differ' if unmoved else 'no path is repaired'}: they name exactly what "
+                      "the repair changes (Correction 42)")
+    if not paths:
+        return {}, fields
+    leaves = set(_compared(*first_rehearsal(repo, commit, first)))
+    missing = [f for f in fields if f not in leaves]
+    if missing:
+        raise Refused(f"the block \"Second-look repair differences\" names {missing[0]}, which is not a leaf of the "
+                      "first rehearsal's compared fields (Correction 43: a name is an exact, existing leaf)")
+    diff_sha = repair_diff(repo, first["freeze_commit"], commit, paths)
+    return ({"paths": list(paths), "diff_sha256": diff_sha,
+             "review_sha256": _review(repo, commit, look, first, paths, fields, diff_sha)}, fields)
+
+
 def _moved(repo: Path, older: str, newer: str) -> list[str]:
-    diff = seal._git(repo, "diff", "--name-only", "-z", older, newer, "--")
+    """The paths that differ between two freezes (Correction 43): `git diff` with MOVED, so a rename is a deletion
+    and an addition and nothing depends on the user's git configuration; every differing entry a regular file
+    (_entry refuses a symlink or a submodule, under docs/ as elsewhere: the stricter reading)."""
+    diff = seal._git(repo, *MOVED, older, newer, "--")
     if diff.returncode != 0:
         raise Refused("git could not compare the two freezes")
-    return [p for p in diff.stdout.decode().split("\0") if p]
+    paths = [p for p in diff.stdout.decode().split("\0") if p]
+    for p in paths:
+        _entry(repo, older, p)
+        _entry(repo, newer, p)
+    return paths
 
 
 def admit(repo, commit: str, look: str, mechanism: str, rows: list, *, rehearsal=None) -> dict:
@@ -495,13 +653,11 @@ def admit(repo, commit: str, look: str, mechanism: str, rows: list, *, rehearsal
         it, the measurement code running here the freeze's) and the confirmation file (confirmation.check);
       - for a replication: the freeze differs from the repeated look's only under docs/, and the product files hash
         as that look's result line pinned (its thresholds file is compared in thresholds.check);
-      - for a second look (ARCHITECTURE 16.6; PREREGISTRATION 11, Corrections 39 and 42): the product files and the
-        rule hash as the first look's result line pinned and the generator is the first open line's; after an
-        inconclusive first look nothing outside docs/ differs and both repair blocks are empty; after a void one a
-        path outside docs/ differs only when the block "Second-look repairs" names it, the block names only paths
-        that may change (`repairable`) and that do differ, and the differences block names only replayed fields;
-        when a path differs the review file is checked (`_review`) and `repair` is {"paths", "diff_sha256",
-        "review_sha256"}, else {};
+      - for a second look (ARCHITECTURE 16.6; PREREGISTRATION 11, Corrections 39, 42 and 43): second_look_repair,
+        which `seal verify` runs too (the rule and generator unchanged, the repair blocks, the paths that differ
+        outside docs/ listed without rename detection, each regular and named, and when a path is repaired the
+        differences block's names existing figures of the first rehearsal and the review file); `repair` is
+        {"paths", "diff_sha256", "review_sha256"} or {};
       - with `rehearsal` = (scratch ledger, output[, replay output]): the rehearsal record (seal.rehearsal_record),
         and for a repaired second look the replay record (`_replayed`), whose result digest joins `repair`.
     Returns {"thresholds", "pins", "confirmation", "rehearsal", "replicates", "repair" (None but for a second
@@ -539,39 +695,7 @@ def admit(repo, commit: str, look: str, mechanism: str, rows: list, *, rehearsal
     repair, first, fields = None, None, ()
     if t["role"] == "second":
         first = next(r for r in opened.values() if r.get("digest") == earlier.get("opens"))
-        if (earlier.get("pins") or {}).get("rule_sha256") != pins["rule_sha256"]:
-            raise Refused("a second look keeps the rule: rule.py differs from the first look's")
-        if seal._generator_at(repo, commit) != first.get("generator"):
-            raise Refused("once a first look has been opened the generator is not changed (Correction 39): its files "
-                          "differ from the first look's open line")
-        paths, fields = seal.repair_blocks(prereg)
-        never = [p for p in paths if not repairable(p)]
-        if never:
-            raise Refused(f"the block \"Second-look repairs\" names {never[0]}, which may never change (only files of "
-                          f"{', '.join(REPAIRABLE)}, never the generator, the rule or a product file; Correction 42)")
-        unknown = [f for f in fields if f.split(".", 1)[0] not in sum(REPLAY_FIELDS.values(), ())]
-        if unknown:
-            raise Refused(f"the block \"Second-look repair differences\" names {unknown[0]}, which is not a field a "
-                          "replay is compared on")
-        if earlier.get("verdict") != "void" and (paths or fields):
-            raise Refused("after an inconclusive first look nothing is repaired: the repair blocks are empty "
-                          "(Correction 42)")
-        moved = [p for p in _moved(repo, first["freeze_commit"], commit) if not p.startswith(REPLICATION_MAY_CHANGE)]
-        unnamed = [p for p in moved if p not in paths]
-        if unnamed:
-            raise Refused(f"the second look's freeze differs from {first.get('look')}'s in ({', '.join(unnamed[:3])}): "
-                          "after an inconclusive first look only documents may differ, after a void one only "
-                          "documents and the paths the block \"Second-look repairs\" names (Correction 42)")
-        unmoved = [p for p in paths if p not in moved]
-        if unmoved or (fields and not paths):
-            raise Refused(f"the repair blocks name {', '.join(unmoved[:3]) or 'fields'} but "
-                          f"{'it does not differ' if unmoved else 'no path is repaired'}: they name exactly what "
-                          "the repair changes (Correction 42)")
-        repair = {}
-        if paths:
-            diff_sha = repair_diff(repo, first["freeze_commit"], commit, paths)
-            repair = {"paths": list(paths), "diff_sha256": diff_sha,
-                      "review_sha256": _review(repo, commit, look, first, paths, fields, diff_sha)}
+        repair, fields = second_look_repair(repo, commit, look, first, earlier, pins["rule_sha256"], prereg)
     if earlier is not None and (earlier.get("pins") or {}).get("product_sha256") != pins["product_sha256"]:
         raise Refused("a second look or a replication tests the same frozen mechanism: its product files differ from "
                       "the earlier look's")
@@ -673,10 +797,13 @@ def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, r
     rehearsal seed (its commit and preregistration hash), with the first look's n, level and leak-audit Z, and its
     lines carry "replay": the digest of the first rehearsal's result line, which the first open line pinned.
 
-    A scratch ledger that ends in an interrupted write is closed first by a void marker line (failed ["torn"],
-    recording the fragment's SHA-256 as `torn`, at this freeze and on its rehearsal set); seal.rehearsal_record
-    counts it as a void rehearsal at this freeze, which only a new freeze clears (Correction 33: it is not an arm
-    failing twice; the documents do not name this case). The rehearsal then stops: it could not be counted."""
+    Every run first writes a `start` line (its look, `rehearsal`, `freeze_commit`, and `replay` for a replay), before
+    it draws (Correction 43): a start line with neither a valid nor a void line after it is a run that was
+    interrupted. A scratch ledger that ends in an interrupted write is closed first by a void marker line (failed
+    ["torn"], recording the fragment's SHA-256 as `torn`), which carries the look, freeze and `replay` of the last
+    start line before the tear, never the caller's (none when there is no start line: it then counts against every
+    look at every freeze). seal.rehearsal_voids counts both as void rehearsals at that freeze, which only a new
+    freeze clears (Corrections 33 and 43); a replay's do not count. The rehearsal then stops."""
     repo = Path(repo).resolve()
     spec = _harness(harness)
     out = _output(out, repo)
@@ -711,11 +838,15 @@ def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, r
     _margins_known(spec, t["data"])
     domain = Domain.rehearsal(seed_commit, seed_prereg, look_name)
     torn = seal.torn_tail(ledger)
-    if torn is not None:
-        marker = {"event": "void", "look": look_name, "opens": None, "failed": ["torn"],
+    if torn is not None:                     # the tear is the run's whose start line is the last before it
+        text = ledger.read_text(encoding="utf-8")
+        starts = [r for r in seal._rows(text[:-len(torn)], ledger) if r.get("event") == "start"
+                  and r.get("rehearsal") is True]
+        cut = starts[-1] if starts else {}
+        marker = {"event": "void", "look": cut.get("look"), "opens": None, "failed": ["torn"],
                   "reasons": {"torn": "the scratch ledger ended in an interrupted write"}, "problems": [],
-                  "torn": _sha(torn.encode("utf-8")), "rehearsal": True, "freeze_commit": commit,
-                  "set_digest": set_digest_of(domain, sizes), "at": seal._iso(math.floor(clock()))}
+                  "torn": _sha(torn.encode("utf-8")), "rehearsal": True, "freeze_commit": cut.get("freeze_commit"),
+                  **({"replay": cut["replay"]} if cut.get("replay") else {}), "at": seal._iso(math.floor(clock()))}
         marker["digest"] = seal.line_digest(marker)
         seal._append(ledger, marker, after_torn=True)
         raise Refused("the scratch ledger ended in an interrupted write: it is closed by a void marker, which counts "
@@ -886,6 +1017,9 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
             if frozen[rel] is None or frozen[rel] != sha:
                 wrong.append(f"{rel} is not the freeze's")
         return wrong
+
+    if ctx["opens"] is None:                 # Correction 43: a rehearsal's start line, before anything is drawn
+        write({"event": "start", "look": ctx["look"], "opens": None})
 
     # 2. the draw, the prefix property and the leak audit
     worlds: dict = {}
