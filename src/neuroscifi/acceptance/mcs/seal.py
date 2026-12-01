@@ -84,6 +84,7 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import http.client
+import io
 import json
 import math
 import os
@@ -357,11 +358,17 @@ def _rows(text: str, where) -> list[dict]:
     return rows
 
 
+def ledger_rows(data: bytes, where) -> list[dict]:
+    """The rows of a ledger's bytes: decoded as UTF-8 with universal newlines (as a file opened in text mode reads),
+    then _rows. The one reading rule: read_ledger and the verify report (report_lines) both read through it."""
+    return _rows(io.TextIOWrapper(io.BytesIO(data), encoding="utf-8").read(), where)
+
+
 def read_ledger(path) -> list[dict]:
     """Every line of the ledger as a dict ([] when the file does not exist). A line that is not a JSON object is
-    refused: the ledger is written only by this tool (_rows)."""
+    refused: the ledger is written only by this tool (_rows, through ledger_rows)."""
     path = Path(path)
-    return _rows(path.read_text(encoding="utf-8"), path) if path.exists() else []
+    return ledger_rows(path.read_bytes(), path) if path.exists() else []
 
 
 def torn_tail(path) -> str | None:
@@ -806,6 +813,7 @@ def _environment(repo: Path, row: dict) -> None:
     if not isinstance(row.get("python"), str) or pinned.minor(row["python"]) != pinned.minor():
         raise Refused(f"Python is {pinned.python()} here and {row.get('python')!r} in the open line: a look runs at "
                       "the open line's Python minor version (Correction 45)")
+    pinned.one_numpy()                        # the critic's ruling of pass 10: the tool's numpy is the arms'
     if row.get("platform") != pinned.machine() or pinned.unreadable(row.get("platform")):
         raise Refused(f"the platform is {pinned.machine()!r} here and {row.get('platform')!r} in the open line: a look "
                       f"runs on the platform its rehearsal ran on (Corrections 46, 47). {pinned.CURE}")
@@ -1119,6 +1127,50 @@ def verify(*, repo=REPO, wait: float = 60, retry: float = RETRY, sleep=time.slee
         report.append({"look": row.get("look"), "opens": digest,
                        "status": "does not hold" if problems else "holds", "problems": problems})
     return report
+
+
+def report_lines(repo, report: list, data: bytes) -> list[str]:
+    """The verify report's machine-readable lines (ARCHITECTURE 16.5; the critic's ruling on promotion, pass 10),
+    printed after the report's other lines, for a reader that must bind the committed report to a look:
+      verify-ledger sha256=<64 hex> lines=<n>        the ledger file as read (its raw bytes): their SHA-256 and their
+                                                     count of lines (bytes.splitlines)
+      verify-commit <40 or 64 hex>[ dirty] | verify-commit unknown
+                                                     the commit HEAD of the checkout the verification ran in; " dirty"
+                                                     when the ledger as read is not the ledger committed at HEAD (an
+                                                     absent file reads as empty); unknown when there is no HEAD
+      verify-look look=<name | ?> opens=<64 hex | ?> result=<64 hex | - | ?> status=<status, to the end of the line>
+                                                     one per look, in ledger order: its name, its open line's digest,
+                                                     its first result line's digest (- for none) as the tool's reader
+                                                     reads the ledger (ledger_rows: a line closed as torn is not a
+                                                     result line), and its status; a name that is not a look name
+                                                     (_NAME) or a digest that is not 64 hex is printed "?", and such a
+                                                     look never reads "holds"
+    Deterministic: the same ledger at the same commit gives the same lines. "dirty" compares the working tree's bytes
+    with the committed blob, byte for byte: a clone that converts line endings on checkout (core.autocrlf, a
+    .gitattributes eol rule) reads dirty although nothing was changed by hand."""
+    rows = ledger_rows(data, LEDGER_NAME) if report else []     # verify has read these bytes already
+    head = _git(Path(repo), "rev-parse", "--verify", "HEAD^{commit}")
+    commit = head.stdout.decode(errors="replace").strip() if head.returncode == 0 else ""
+    if _HEX40_64.fullmatch(commit):
+        committed = _frozen(Path(repo), commit, LEDGER_NAME)
+        commit += "" if (committed or b"") == data else " dirty"
+    else:
+        commit = "unknown"
+    out = [f"verify-ledger sha256={hashlib.sha256(data).hexdigest()} lines={len(data.splitlines())}",
+           f"verify-commit {commit}"]
+    for item in report:
+        results = [r.get("digest") for r in rows if r.get("event") == "result" and r.get("opens") == item["opens"]]
+        shown = (_shown(item["look"], _NAME), _shown(item["opens"], _HEX64),
+                 _shown(results[0], _HEX64) if results else "-")
+        status = "does not hold" if "?" in shown and item["status"] == "holds" else item["status"]
+        out.append(f"verify-look look={shown[0]} opens={shown[1]} result={shown[2]} status={status}")
+    return out
+
+
+def _shown(value, pattern: re.Pattern) -> str:
+    """`value` when it is a string that `pattern` matches whole, else "?": a hand-edited ledger line cannot put a line
+    break or another field into the verify report."""
+    return value if isinstance(value, str) and pattern.fullmatch(value) else "?"
 
 
 def _committed(repo: Path, cache: dict, rev: str = "HEAD") -> dict:
@@ -1496,13 +1548,19 @@ def main(argv=None) -> int:
             line = abandon_look(args.line, note=args.note, output=args.output, repo=args.repo, clock=time.time)
             print(f"Abandoned look {line['look']}. It still counts as a look. Commit and push the ledger.")
         else:
+            path = Path(args.repo).resolve() / LEDGER_NAME
+            data = path.read_bytes() if path.is_file() else b""
             report = verify(repo=args.repo, sleep=time.sleep, clock=time.time)
+            if (path.read_bytes() if path.is_file() else b"") != data:
+                raise Refused("the ledger changed while it was verified: run verify again")
             if not report:
                 print("The ledger has no look.")
             for item in report:
-                print(f"{item['look']}: {item['status']}")
+                print(f"{_shown(item['look'], _NAME)}: {item['status']}")
                 for problem in item["problems"]:
                     print(f"  - {problem}")
+            for text in report_lines(args.repo, report, data):
+                print(text)
             return 1 if any(item["problems"] for item in report) else 0
     except (Refused, ValueError, ArithmeticError, TypeError) as exc:     # every bad value is a refusal
         print(f"refused: {exc}", file=sys.stderr)

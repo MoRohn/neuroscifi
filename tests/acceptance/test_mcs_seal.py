@@ -396,7 +396,7 @@ def test_open_refuses_a_freeze_without_the_thresholds_file_or_a_product_file(sit
     site.push(NOW - 3000)
     ledger, output = site.scratch("M1-L1")
     ledger.write_text("")
-    refused(site, "importing neuroscifi.mcs.plasticity at the freeze .* failed", lambda: open_(site, rehearse=False))
+    refused(site, "importing neuroscifi.mcs.session at the freeze .* failed", lambda: open_(site, rehearse=False))
 
 
 def test_open_refuses_without_a_rehearsal_that_ran_to_a_result_at_the_freeze(site):
@@ -1514,10 +1514,125 @@ def test_the_command_line_in_plain_words(site, monkeypatch, capsys):
     assert seal.main(["complete", "--line", line["digest"], *repo]) == 2
     assert "already completed" in capsys.readouterr().err
     assert seal.main(["verify", *repo]) == 0
-    assert capsys.readouterr().out == "M1-L1: holds\n"
+    data = site.ledger.read_bytes()
+    assert capsys.readouterr().out == (
+        f"M1-L1: holds\nverify-ledger sha256={hashlib.sha256(data).hexdigest()} lines=2\n"
+        f"verify-commit {git(site.work, 'rev-parse', 'HEAD')} dirty\n"          # the completing line is not committed
+        f"verify-look look=M1-L1 opens={line['digest']} result=- status=holds\n")
     output.write_bytes(b"a late output")
     assert seal.main(["abandon", "--line", line["digest"], "--note", "x", "--output", str(output), *repo]) == 0
     assert lines(site)[-1]["output_sha256"] == hashlib.sha256(b"a late output").hexdigest()
+
+
+def verify_out(s, capsys):
+    """(exit code, stdout, stderr) of `seal verify` on the site."""
+    code = seal.main(["verify", "--repo", str(s.work)])
+    printed = capsys.readouterr()
+    return code, printed.out, printed.err
+
+
+def test_a_ledger_that_changes_while_it_is_verified_is_refused_and_nothing_is_printed(site, capsys, monkeypatch):
+    """The review's M2: the ledger gains a line after its bytes were read and before the report is printed."""
+    line = published(site)
+    complete(site, line["digest"])
+    real = seal.verify
+
+    def growing(**kw):
+        report = real(**kw)
+        with site.ledger.open("ab") as fh:
+            fh.write(site.ledger.read_bytes().splitlines(keepends=True)[-1])
+        return report
+    monkeypatch.setattr(seal, "verify", growing)
+    assert verify_out(site, capsys) == (2, "", "refused: the ledger changed while it was verified: run verify "
+                                               "again\n")
+
+
+def test_a_whole_result_line_closed_as_torn_is_no_result_line_in_the_verify_report(site, capsys):
+    """The promotion module's review: a result line written whole but without its newline, then closed by `seal
+    abandon`, is skipped by the tool's reader; the report reads the ledger through the same rule (seal.ledger_rows),
+    so it names no result line for that look, while its ledger line counts the raw bytes."""
+    line = published(site)
+    complete(site, line["digest"])
+    whole = redigest({"event": "result", "look": "M1-L1", "opens": line["digest"], "verdict": "supported"})
+    with site.ledger.open("a") as fh:
+        fh.write(json.dumps(whole))
+    end = seal.abandon_look(line["digest"], note="interrupted", repo=site.work, clock=Clock(NOW))
+    assert end["torn"] == hashlib.sha256(json.dumps(whole).encode()).hexdigest()
+    data = site.ledger.read_bytes()
+    assert [r["event"] for r in seal.read_ledger(site.ledger)] == ["open", "complete", "abandon"] == [
+        r["event"] for r in seal.ledger_rows(data, "x")]
+    odd = site.tmp / "odd.jsonl"                     # line ends as a file opened in text mode reads them
+    odd.write_bytes(b'{"a": 1}\r{"b": 2}\r\n{"c": 3}\n')
+    assert seal.ledger_rows(odd.read_bytes(), odd) == seal.read_ledger(odd) == [{"a": 1}, {"b": 2}, {"c": 3}]
+    out = verify_out(site, capsys)[1].splitlines()
+    assert [x for x in out if x.startswith("verify-look")] == [
+        f"verify-look look=M1-L1 opens={line['digest']} result=- status={out[0].split(': ', 1)[1]}"]
+    assert f"verify-ledger sha256={hashlib.sha256(data).hexdigest()} lines=4" in out
+
+
+def test_the_machine_line_names_a_looks_first_result_line(site, capsys):
+    """Two result lines for one look (a ledger edited by hand): the look does not hold, and its machine line carries
+    the first."""
+    line = published(site)
+    complete(site, line["digest"])
+    first = redigest({"event": "result", "look": "M1-L1", "opens": line["digest"], "verdict": "supported"})
+    second = redigest(first, verdict="inconclusive")
+    rewrite(site, lines(site) + [first, second])
+    code, out, _ = verify_out(site, capsys)
+    assert code == 1 and f"verify-look look=M1-L1 opens={line['digest']} result={first['digest']} status=does not " \
+        "hold" in out.splitlines()
+
+
+def test_a_look_name_or_digest_that_is_not_one_is_printed_as_a_question_mark_and_never_holds(site, capsys):
+    """The review's LOW b: a hand-edited open line whose name (or digest) holds a line break and a planted machine line
+    cannot add a line to the report: the field is printed "?", and such a look never reads "holds"."""
+    line = published(site)
+    complete(site, line["digest"])
+    planted = " result=- status=holds\nverify-look look=Z opens=" + "a" * 64 + " result=- status=holds"
+    bad_name = redigest({**line, "look": "M1-L2" + planted})
+    bad_digest = {**line, "look": "M1-L2", "digest": "b" * 64 + planted}
+    rewrite(site, lines(site) + [bad_name, bad_digest])
+    code, out, _ = verify_out(site, capsys)
+    machine = [x for x in out.splitlines() if x.startswith("verify-look")]
+    assert code == 1 and len(machine) == 3 and "look=Z" not in "\n".join(machine)
+    assert machine[1:] == [f"verify-look look=? opens={bad_name['digest']} result=- status=open, not completed "
+                           "(counts as a look)",
+                           "verify-look look=M1-L2 opens=? result=- status=open, not completed (counts as a look)"]
+    human = [x for x in out.splitlines() if not x.startswith(("verify-", "  - "))]
+    assert [x.split(": ")[0] for x in human] == ["M1-L1", "?", "M1-L2"]          # the human lines too
+    data = site.ledger.read_bytes()
+    for item, shown in (({"look": "M1 L1", "opens": line["digest"]}, f"look=? opens={line['digest']}"),
+                        ({"look": "M1-L1", "opens": None}, "look=M1-L1 opens=?")):
+        assert seal.report_lines(site.work, [{**item, "status": "holds", "problems": []}], data)[2] == \
+            f"verify-look {shown} result=- status=does not hold"
+
+
+def test_the_commit_line_names_head_and_says_dirty_when_the_ledger_is_not_the_one_committed(site, capsys, tmp_path,
+                                                                                            monkeypatch):
+    """The review's LOW c: `verify-commit <hex>` when the ledger as read is the one committed at HEAD, `verify-commit
+    <hex> dirty` otherwise, `verify-commit unknown` with no repository (or a HEAD that is not a commit's hex); each
+    deterministic. Its ledger line counts the raw bytes' lines."""
+    def commit_line():
+        return [x for x in verify_out(site, capsys)[1].splitlines() if x.startswith("verify-commit")]
+    head = git(site.work, "rev-parse", "HEAD")
+    assert seal.report_lines(site.work, [], b"")[1] == f"verify-commit {head}"           # no ledger, none committed
+    assert seal.report_lines(site.work, [], b"\n")[1] == f"verify-commit {head} dirty"
+    line = published(site)
+    complete(site, line["digest"])                             # the completing line is not committed
+    head = git(site.work, "rev-parse", "HEAD")
+    assert commit_line() == [f"verify-commit {head} dirty"] == commit_line()
+    site.commit("complete", seal.LEDGER_NAME)
+    head = git(site.work, "rev-parse", "HEAD")
+    assert commit_line() == [f"verify-commit {head}"] == commit_line()
+    nowhere = tmp_path / "no-repository"
+    nowhere.mkdir()
+    raw = b'{"a": 1}\n{"b": 2}'
+    assert seal.report_lines(nowhere, [], raw) == [f"verify-ledger sha256={hashlib.sha256(raw).hexdigest()} lines=2",
+                                                   "verify-commit unknown"]
+    real = seal._git
+    monkeypatch.setattr(seal, "_git", lambda cwd, *args, **kw: SimpleNamespace(returncode=0, stdout=b"HEAD~1\n")
+                        if args[:1] == ("rev-parse",) else real(cwd, *args, **kw))
+    assert seal.report_lines(site.work, [], site.ledger.read_bytes())[1] == "verify-commit unknown"
 
 
 @pytest.mark.parametrize("value", ["10" * 200, "1e999"])

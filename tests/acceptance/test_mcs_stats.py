@@ -855,15 +855,53 @@ def test_bad_inputs_are_refused(call):
         call()
 
 
-def test_the_package_uses_the_standard_library_and_numpy_only():
-    import sys
-    allowed = set(sys.stdlib_module_names) | {"numpy"}
-    for path in sorted(MCS.glob("*.py")):
-        for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.Import):
-                roots = {a.name.split(".")[0] for a in node.names}
-            elif isinstance(node, ast.ImportFrom) and not node.level:
-                roots = {node.module.split(".")[0]}
+PACKAGE = "neuroscifi.acceptance.mcs"
+DRIVER = "driver_b.py"          # the one file whose function bodies may import the product (EVALUATION_PLAN 11)
+REGISTERED = {("thresholds.py", "neuroscifi.mcs", "registry")}       # the coordinator's note: the one other import
+
+
+def product(module: str) -> bool:
+    """A module of the product: `neuroscifi` itself or a module under it outside neuroscifi.acceptance."""
+    return module == "neuroscifi" or module.startswith("neuroscifi.") and not module.startswith("neuroscifi.acceptance")
+
+
+def imports_of(root: Path, package: str) -> list:
+    """[(file, module, name, exempt)] for every name an import statement imports in the .py files under root (a
+    package named `package`; file posix and relative to root), the module made absolute (a relative import resolved
+    against its file's package). The one rule of both boundary tests (here and test_mcs_final): `exempt` is true
+    exactly for an import of a product module inside the body of a function, at any depth, of root/DRIVER (that exact
+    name, at the package's root; a lambda's body is an expression and holds no import statement). Imports not made by
+    an import statement (importlib, __import__, exec, a name built at run time) are not seen: test_mcs_final's runtime
+    test imports the package and reads sys.modules."""
+    found = []
+    for path in sorted(root.rglob("*.py")):
+        rel = path.relative_to(root).as_posix()
+        parts = package.split(".") + list(path.relative_to(root).parent.parts)
+        tree = ast.parse(path.read_text())
+        bodies = {id(node) for fn in ast.walk(tree) if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+                  for node in ast.walk(fn)} if rel == DRIVER else set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                base = parts[:len(parts) - node.level + 1] if node.level else []
+                module = ".".join(base + ([node.module] if node.module else []))
+                names = [(module, a.name) for a in node.names]
+            elif isinstance(node, ast.Import):
+                names = [(a.name, None) for a in node.names]
             else:
                 continue
-            assert roots <= allowed, (path.name, roots)
+            found += [(rel, module, name, id(node) in bodies and product(module)) for module, name in names]
+    return found
+
+
+def test_the_package_uses_the_standard_library_and_numpy_only():
+    """The standard library and numpy, and the package itself; the exceptions (EVALUATION_PLAN 11): driver_b.py,
+    the only code that talks to the system under test, may import the product inside a function body (it runs in the
+    arm's child), and nowhere else; and thresholds.py's import of the pinned registry (REGISTERED). Read by the rule
+    test_mcs_final's boundary tests read (imports_of), which pin how narrow it is."""
+    import sys
+    allowed = set(sys.stdlib_module_names) | {"numpy"}
+    for rel, module, name, exempt in imports_of(MCS, PACKAGE):
+        if "/" in rel or exempt or (rel, module, name) in REGISTERED or module == PACKAGE or \
+                module.startswith(PACKAGE + "."):
+            continue
+        assert module.split(".")[0] in allowed, (rel, module, name)

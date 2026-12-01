@@ -2,12 +2,15 @@
 10 step 9 and 11). Measurement only.
 
 The list is derived, never written by hand. It is the union of
-  (a) every `neuroscifi` module in `sys.modules` after `import neuroscifi.mcs.plasticity` in a fresh interpreter at the
-      freeze (`loaded`), and
+  (a) every `neuroscifi` module in `sys.modules` after `import neuroscifi.mcs.session` (ENTRY: the one pass of the
+      product path, session.once, which reaches the lifecycle, the limits and the sentinel; the critic's ruling of
+      pass 10, Correction 48; before it, `neuroscifi.mcs.plasticity`) in a fresh interpreter at the freeze
+      (`loaded`), and
   (b) every module under src/neuroscifi/ outside acceptance/ that the M1 arm reported importing at the rehearsal at the
       freeze (Correction 40's report; `reported`),
 each as a path relative to the repository root in posix form, sorted, with the SHA-256 of its blob at the freeze, so
-that two machines derive byte-identical lists.
+that two machines derive byte-identical lists. Part (a) must hold REQUIRED (the mechanism and the registry), or the
+derivation is refused (pass 10b): an ENTRY whose imports became lazy would otherwise pin less, silently.
 
 Isolation. The derivation runs in a child interpreter started as `command()` builds it: `python -I -B -S` with a fresh
 bytecode cache (`-X pycache_prefix=`, which is PYTHONPYCACHEPREFIX in the form isolated mode reads: -I ignores every
@@ -40,6 +43,7 @@ complete, the look and a replay refuse elsewhere, and verify reports it ("run ve
 from __future__ import annotations
 
 from collections.abc import Mapping
+import copy
 import hashlib
 import io
 import json
@@ -51,24 +55,25 @@ import sys
 import tarfile
 import tempfile
 
-
 from . import seal
 
 Refused = seal.Refused
-ENTRY = "neuroscifi.mcs.plasticity"           # PREREGISTRATION, Correction 45 part (a): the module imported
+ENTRY = "neuroscifi.mcs.session"           # PREREGISTRATION, Correction 45 part (a): the module imported
 PACKAGE = "src/neuroscifi/"                   # what is pinned: modules under it ...
 EXCLUDED = "src/neuroscifi/acceptance/"       # ... outside the measurement code (Correction 45 part (b))
 FLAGS = ("-I", "-B", "-S")                    # Correction 45: `python -I -B`; -S the stricter reading (module docstring)
 FIXED = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC"}
 ENVIRONMENT = tuple(sorted((*FIXED, "HOME", "TMPDIR")))   # the fixed list: nothing else reaches a child
 REGULAR_MODES = ("100644", "100755")
+REQUIRED = ("src/neuroscifi/mcs/plasticity.py", "src/neuroscifi/mcs/registry.py")   # always in part (a) (pass 10b)
 _CACHE: dict = {}
 CHILD = """
 import json, os, sys
 args = json.loads(sys.argv[1])
 sys.path.insert(0, args["src"])
 sys.path.extend(args["site"])
-import neuroscifi.mcs.plasticity
+import importlib
+importlib.import_module(args["entry"])
 src = os.path.realpath(args["src"]) + os.sep
 mods, shadow = [], []
 for name, m in sorted(sys.modules.items()):
@@ -79,13 +84,6 @@ for name, m in sorted(sys.modules.items()):
         shadow.append([name, f])
 print(json.dumps({"modules": mods, "shadow": shadow, "isolation": %s}))
 """
-# What an isolated child reports about itself (the harness's arms return it as `isolation`): the flags of FLAGS, the
-# environment's names, a fresh bytecode cache, and the Python minor version.
-REPORT = ("{'isolated': sys.flags.isolated, 'dont_write_bytecode': sys.flags.dont_write_bytecode, "
-          "'no_site': sys.flags.no_site, 'environment': sorted(os.environ), "
-          "'pycache_prefix': sys.pycache_prefix is not None, 'python': '%d.%d' % sys.version_info[:2]}")
-
-
 def minor(version: str | None = None) -> str:
     """The Python minor version, "3.12", of `version` (default: the running interpreter's)."""
     parts = (version or python()).split(".")
@@ -104,7 +102,55 @@ def python() -> str:
 # is in libSystem, named by the macOS version), and the CPU features numpy was built for and dispatches to on this CPU
 # (its exp and log loops differ with them), e.g. "linux;aarch64;glibc 2.43;numpy simd NEON,ASIMD;dispatch ASIMDHP,SVE".
 # A part that cannot be read is "unknown", and an "unknown" part never equals anything (Correction 47).
-PROBE = r"""
+#
+# Which numpy is loaded (passes 10b and 10c, the review's M1 and MEDIUM): numpy's own strings (version, build,
+# dispatch) are the same for a copy of numpy whose Python was changed, so numpy_identity() also reads where the numpy
+# package was loaded from (the real path of its directory) and the SHA-256 of EVERY compiled file (NUMPY_COMPILED:
+# *.so, versioned *.so.N, *.pyd, *.dylib) under that directory and under its sibling `numpy.libs` (the bundled
+# OpenBLAS and libgfortran of a wheel; outside the numpy directory, so its path does not cover them), keyed by the
+# path relative to the directory above, sorted; "unknown" for a file that cannot be read. Everything compiled that
+# `import numpy` can load is there, not only the draw's path. It costs about 25 ms here (21 files, 38.5 MB; measured
+# 2026-12-01), once per process. The same text is run by the tool (_tool_numpy), by the child started as an arm starts
+# (PROBE) and, through REPORT, by every arm's child, so all are read by one rule.
+NUMPY_COMPILED = r"\.(so(\.[0-9]+)*|pyd|dylib)$"
+NUMPY_READ = f"NUMPY_COMPILED = {NUMPY_COMPILED!r}\n" + r'''
+def numpy_identity():
+    import hashlib, os, re
+    try:
+        import numpy
+        from numpy._core import _multiarray_umath as umath
+        baseline = ",".join(umath.__cpu_baseline__) or "none"
+        dispatch = ",".join(f for f in umath.__cpu_dispatch__ if umath.__cpu_features__.get(f)) or "none"
+        version = numpy.__version__
+        path = os.path.realpath(os.path.dirname(numpy.__file__))
+    except Exception:
+        baseline = dispatch = version = path = "unknown"
+    files = {}
+    if path != "unknown":
+        top = os.path.dirname(path)
+        for root in (path, os.path.join(top, "numpy.libs")):
+            for folder, _, names in os.walk(root):
+                for name in names:
+                    if re.search(NUMPY_COMPILED, name):
+                        full = os.path.join(folder, name)
+                        rel = os.path.relpath(full, top).replace(os.sep, "/")
+                        try:
+                            with open(full, "rb") as f:
+                                files[rel] = hashlib.sha256(f.read()).hexdigest()
+                        except OSError:
+                            files[rel] = "unknown"
+    return {"version": version, "build": "numpy simd " + baseline, "dispatch": "dispatch " + dispatch, "path": path,
+            "sha256": dict(sorted(files.items()))}
+'''
+# What an isolated child reports about itself (the harness's arms return it as `isolation`): the flags of FLAGS, the
+# environment's names, a fresh bytecode cache, the Python minor version, and (pass 10c) its numpy_identity(), read
+# by the arm's child when it evaluates this expression (the last act of driver_b's child: it needs nothing but this
+# text), so that an arm started after numpy changed on disk reports another numpy than the tool's.
+REPORT = ("{'isolated': sys.flags.isolated, 'dont_write_bytecode': sys.flags.dont_write_bytecode, "
+          "'no_site': sys.flags.no_site, 'environment': sorted(os.environ), "
+          "'pycache_prefix': sys.pycache_prefix is not None, 'python': '%d.%d' % sys.version_info[:2], "
+          "'numpy': (lambda g: (exec(" + repr(NUMPY_READ) + ", g), g['numpy_identity']())[1])({})}")
+PROBE = NUMPY_READ + r"""
 import json, platform, sys
 sys.path.extend(json.loads(sys.argv[1]))
 if sys.platform == "darwin":
@@ -112,17 +158,13 @@ if sys.platform == "darwin":
 else:
     lib, version = platform.libc_ver()
     libm = lib + " " + version if lib and version else "unknown"
-try:
-    import numpy
-    from numpy._core import _multiarray_umath as umath
-    baseline = ",".join(umath.__cpu_baseline__) or "none"
-    dispatch = ",".join(f for f in umath.__cpu_dispatch__ if umath.__cpu_features__.get(f)) or "none"
-    version = numpy.__version__
-except Exception:
-    baseline = dispatch = version = "unknown"
-text = ";".join([sys.platform, platform.machine() or "unknown", libm, "numpy simd " + baseline, "dispatch " + dispatch])
-print(json.dumps({"numpy": version, "platform": text, "python": platform.python_version()}))
+numpy_ = numpy_identity()
+text = ";".join([sys.platform, platform.machine() or "unknown", libm, numpy_["build"], numpy_["dispatch"]])
+print(json.dumps({"numpy": numpy_["version"], "platform": text, "python": platform.python_version(),
+                  "numpy_files": {"path": numpy_["path"], "sha256": numpy_["sha256"]}}))
 """
+_READ: dict = {}
+exec(NUMPY_READ, _READ)                          # numpy_identity() in this process: the same text as the child's
 PARTS = ("the operating system", "the architecture", "the C library (libm)", "numpy's build CPU features",
          "numpy's CPU features dispatched on this CPU")
 CURE = ("Run it on the machine recorded in the open line, unchanged since the rehearsal (the same C library version, "
@@ -131,8 +173,9 @@ _RUNTIME: dict = {}
 
 
 def _probe() -> dict:
-    """{numpy, platform, python} as an arm's interpreter sees them (PROBE in a child started as command() and
-    environment() build it); kept for the process, since nothing of the caller's environment reaches the child."""
+    """{numpy, platform, python, numpy_files} as an arm's interpreter sees them (PROBE in a child started as command()
+    and environment() build it; numpy_files: where its numpy was loaded from and the SHA-256 of NUMPY_COMPILED); kept
+    for the process, since nothing of the caller's environment reaches the child."""
     if sys.executable in _RUNTIME:
         return dict(_RUNTIME[sys.executable])
     sites = json.dumps([p for p in site.getsitepackages() if os.path.isdir(p)])
@@ -143,7 +186,8 @@ def _probe() -> dict:
             out = json.loads(run.stdout) if run.returncode == 0 else None
         except (OSError, subprocess.SubprocessError, ValueError):
             out = None
-    if not isinstance(out, dict) or sorted(out) != sorted(RUNTIME) or not all(isinstance(v, str) for v in out.values()):
+    if not isinstance(out, dict) or sorted(out) != sorted((*RUNTIME, "numpy_files")) or not all(
+            isinstance(out[k], str) for k in RUNTIME) or not isinstance(out["numpy_files"], dict):
         raise Refused("this computer's platform, numpy and Python could not be read in an interpreter started as an "
                       "arm starts (Correction 47)")
     _RUNTIME[sys.executable] = out
@@ -174,6 +218,78 @@ def known() -> None:
     if missing:
         raise Refused(f"{', '.join(missing)} could not be read on this computer, so it could not be told from another: "
                       "a rehearsal and a look run only on a computer whose platform can be read (Correction 47)")
+    one_numpy()
+
+
+def _tool_numpy() -> dict:
+    """The numpy of this process, the tool's, which draws the set (numpy_identity, NUMPY_READ): its version, build and
+    dispatched CPU features in the form of the platform string's numpy parts, the real path of its package directory,
+    and the SHA-256 of every compiled file of NUMPY_COMPILED. Read once, the first time it is asked, and kept for the
+    process: what the tool loaded then is what it draws with, so an arm whose numpy changed on disk afterwards reports
+    another numpy than this (isolation_expected, pass 10c)."""
+    if "identity" not in _TOOL:
+        _TOOL["identity"] = _READ["numpy_identity"]()
+    return copy.deepcopy(_TOOL["identity"])
+
+
+_TOOL: dict = {}
+# Refused in the tool's own environment (one_numpy): variables that change which numpy, which Python or which compiled
+# library the tool's process loads, or how numpy's libraries compute, while the arms (ENVIRONMENT) never see them: the
+# dynamic loader's (LD_PRELOAD, LD_LIBRARY_PATH, LD_AUDIT, GLIBC_TUNABLES; on macOS DYLD_*), numpy's, and those of
+# the BLAS libraries numpy may use (OpenBLAS, its legacy GOTO_*, MKL, OpenMP, Apple Accelerate's VECLIB_*).
+TOOL_VARIABLES = ("PYTHONPATH", "PYTHONHOME", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "GLIBC_TUNABLES")
+TOOL_PREFIXES = ("NPY_", "OPENBLAS_", "GOTO_", "MKL_", "OMP_", "VECLIB_", "DYLD_")
+
+
+def one_numpy() -> None:
+    """Refused unless the tool's numpy (it draws the set) and the arms' numpy (read as an arm starts, PROBE) are one
+    numpy: the same version, build and dispatched CPU features (the critic's ruling of pass 10, Correction 48), loaded
+    from the same directory, with the same compiled files (NUMPY_COMPILED, under numpy's directory and numpy.libs;
+    passes 10b and 10c). Refused first when the tool's own environment sets a variable that changes which numpy or
+    which compiled library loads, or how it computes (TOOL_VARIABLES, TOOL_PREFIXES): the arms start without any.
+    Called at the rehearsal, seal open, seal complete and the look, before anything is written or drawn, and by seal
+    verify before it draws a set again (final.redraw_problems). Every arm's child reports its own numpy_identity()
+    (REPORT), which must equal the tool's (isolation_expected): an arm that loaded another numpy voids the look before
+    the valid line, or is the candidate's fault after it.
+
+    What remains trusted: this compares files, paths and strings, not behaviour.
+      - Python code run inside the tool's process before the draw (a sitecustomize, a `.pth` file's import line, a
+        usercustomize) could replace a function of the numpy it loaded; nothing here sees it.
+      - numpy's Python files could be edited in place: the arms then load the same edited files (one numpy, but not
+        numpy's); only the compiled files are hashed.
+      - The compiled code loaded from outside numpy's directory and numpy.libs is not hashed: the dynamic loader,
+        libc, libm, libstdc++, libgcc_s, libz, libpthread, libdl, librt and libutil where they are separate
+        libraries, and a system BLAS if numpy were built against one. The platform string names the C library's
+        version only, so a library replaced on disk is seen only when that version changes. Of the loader's
+        variables, LD_PRELOAD, LD_LIBRARY_PATH, LD_AUDIT and GLIBC_TUNABLES are refused by name and every DYLD_*
+        by prefix (TOOL_VARIABLES, TOOL_PREFIXES); other LD_* variables are not refused.
+      - The interpreter binary (sys.executable) is not hashed: the tool and every arm run the same one (command()).
+      - The tool's identity is read once, when first asked, before the draw; each arm's is read by the arm itself at
+        its end, so a numpy changed on disk during a look is found at the next arm, and an arm that ran wholly before
+        the change and the draw itself are not re-checked; a change and a change back between two arms is not seen.
+    The tool's interpreter and its site-packages are the operator's; they are not checked beyond this."""
+    named = sorted(k for k in os.environ if k in TOOL_VARIABLES or k.startswith(TOOL_PREFIXES))
+    if named:
+        raise Refused(f"{', '.join(named)} {'is' if len(named) == 1 else 'are'} set in this shell: the tool draws the "
+                      "set with its own numpy and libraries, which must be the arms', and the arms start with no "
+                      f"{', '.join(TOOL_VARIABLES)} or {'*, '.join(TOOL_PREFIXES)}* variable. Run `unset "
+                      f"{' '.join(named)}` and run the tool again.")
+    tool, here = _tool_numpy(), _probe()
+    parts = here["platform"].split(";")
+    arms = {"version": here["numpy"], "build": parts[3] if len(parts) == 5 else "unknown",
+            "dispatch": parts[4] if len(parts) == 5 else "unknown", **here["numpy_files"]}
+    theirs = arms.get("sha256") or {}
+    differ = [n for n in sorted(set(tool["sha256"]) | set(theirs))
+              if tool["sha256"].get(n) != theirs.get(n) or tool["sha256"].get(n) == "unknown"]
+    if tool != arms or differ or not tool["sha256"] or "unknown" in (tool["path"], tool["version"]):
+        raise Refused(f"the tool's numpy ({tool['version']}; {tool['build']}; {tool['dispatch']}; loaded from "
+                      f"{tool['path']}) is not the arms' numpy ({arms['version']}; {arms['build']}; "
+                      f"{arms['dispatch']}; loaded from {arms.get('path')})"
+                      + (f", their compiled files differ or cannot be read ({', '.join(differ[:3])}"
+                         + (f" and {len(differ) - 3} more" if len(differ) > 3 else "") + ")" if differ else "")
+                      + ("" if tool["sha256"] else ", no compiled file of the tool's numpy was found")
+                      + ": the set is drawn with the tool's and the arms run with theirs, so they must be one numpy. "
+                      "Run the tool with the interpreter the arms use.")
 
 
 def runtime() -> dict:
@@ -198,9 +314,10 @@ def runtime_differs(recorded) -> list[str]:
 
 
 def isolation_expected(version: str | None = None) -> dict:
-    """The `isolation` an arm started as command() starts reports (REPORT), at this Python minor version."""
+    """The `isolation` an arm started as command() starts reports (REPORT), at this Python minor version, with the
+    tool's own numpy (_tool_numpy, pass 10c): a report without it, or with another numpy, is not this."""
     return {"isolated": 1, "dont_write_bytecode": 1, "no_site": 1, "environment": list(ENVIRONMENT),
-            "pycache_prefix": True, "python": minor(version)}
+            "pycache_prefix": True, "python": minor(version), "numpy": _tool_numpy()}
 
 
 def environment(fresh: Path) -> dict:
@@ -242,8 +359,9 @@ def hashed(repo, commit: str, rels) -> dict:
 def loaded(repo, commit: str) -> dict:
     """Part (a) at the freeze `commit`: {path: SHA-256} of every `neuroscifi` module loaded by importing ENTRY in an
     isolated child on the freeze's tree (module docstring). A commit names its tree, so the result is kept for the
-    process."""
-    key = (commit, sys.executable)
+    process. Refused when the freeze has no module for ENTRY, and when the list does not hold REQUIRED (an ENTRY
+    whose imports became lazy would otherwise give a shorter list, silently)."""
+    key = (commit, sys.executable, ENTRY)
     if key in _CACHE:
         return dict(_CACHE[key])
     repo = Path(repo).resolve()
@@ -260,7 +378,12 @@ def loaded(repo, commit: str) -> dict:
         except (tarfile.TarError, OSError) as exc:
             raise Refused(f"the freeze's src/ could not be laid out to import from ({exc})") from None
         src = tree / "src"
-        args = json.dumps({"src": str(src), "site": [p for p in site.getsitepackages() if os.path.isdir(p)]})
+        entry = "src/" + ENTRY.replace(".", "/")
+        if not (tree / f"{entry}.py").is_file() and not (tree / entry / "__init__.py").is_file():
+            raise Refused(f"the freeze {commit[:12]} has no {entry}.py, the module part (a) is derived from "
+                          "(Correction 45, pass 10): commit it, then rehearse")
+        args = json.dumps({"src": str(src), "site": [p for p in site.getsitepackages() if os.path.isdir(p)],
+                           "entry": ENTRY})
         try:
             run = subprocess.run(command(fresh, "-c", CHILD % REPORT, args), env=environment(fresh), cwd=fresh,
                                  capture_output=True, timeout=600)
@@ -286,6 +409,11 @@ def loaded(repo, commit: str) -> dict:
                 raise Refused(f"{name} was loaded from {file}, outside the freeze's tree: refused (Correction 45)")
             rels.append("src/" + Path(os.path.abspath(file)).relative_to(os.path.abspath(src)).as_posix())
     files = hashed(repo, commit, rels)
+    missing = [rel for rel in REQUIRED if rel not in files]
+    if missing:
+        raise Refused(f"importing {ENTRY} at the freeze {commit[:12]} did not load {' or '.join(missing)}: part (a) "
+                      "must hold the mechanism and the registry, so the session must import them when it is "
+                      "imported, not later inside a function (Correction 45, pass 10b)")
     _CACHE[key] = files
     return dict(files)
 
@@ -325,4 +453,5 @@ def pinned_files(result_line: Mapping) -> dict:
 
 __all__ = ["ENTRY", "ENVIRONMENT", "FIXED", "FLAGS", "command", "environment", "hashed", "isolation_expected",
            "loaded", "machine", "minor", "pinned_files", "python", "record", "reported", "RUNTIME", "runtime",
-           "runtime_differs", "CURE", "PARTS", "known", "unreadable"]
+           "runtime_differs", "CURE", "PARTS", "known", "one_numpy", "unreadable", "NUMPY_COMPILED", "REQUIRED",
+           "TOOL_PREFIXES", "TOOL_VARIABLES"]

@@ -60,7 +60,9 @@ The interface for the arms and the driver (a Harness; the later lane meets it wi
                                                     module's __file__ and the SHA-256 of that file's bytes;
                                          "isolation": the child's own report, pinned.REPORT evaluated in it, which
                                                     must equal pinned.isolation_expected() at the look's Python
-                                                    (Correction 45).
+                                                    (Correction 45), the arm's numpy_identity() included (pass
+                                                    10c: the expression reads it; nothing else is asked of the
+                                                    child).
                                        Each arm's child is started as pinned.command() and pinned.environment() build
                                        it (`python -I -B -S`, a fresh bytecode cache, the environment exactly
                                        pinned.ENVIRONMENT) and puts the frozen checkout's src/ first on its path. The
@@ -133,6 +135,7 @@ from dataclasses import dataclass
 import hashlib
 import math
 from pathlib import Path
+import sys
 import time
 from types import MappingProxyType
 
@@ -159,8 +162,22 @@ IDENTITY_ARMS = ("M1", "C1")           # Correction 42: the identity digests ID 
 # hold) has not failed an attempt by chance: the same input gives the same result, so it is not a rerun; it voids the
 # look with its own cause (the review's LOW; the documents name no control for it, see the lane's report).
 # "isolation": an arm that did not start in the isolated mode of Correction 45 (pinned.isolation_expected) voids the
-# look before the valid line (the documents name no control for it; this lane's reading).
-OWN_CONTROLS = ("prefix", "repeat", "rerun", "digests", "imports", "results", "isolation", "margins", "V10")
+# look before the valid line (the documents name no control for it; this lane's reading); since pass 10c its report
+# carries the arm's numpy (pinned.REPORT), so an arm that loaded another numpy than the tool's fails it too.
+# "tool_imports" (pass 10c): a product module outside TOOL_PRODUCT first loaded into the tool's own process during the
+# run (the tool, or the harness's callbacks that run in it): the product runs only in the arms' children. Before the
+# valid line it voids the look; at the end of the run (after the candidate) it is the candidate's fault, as every
+# failure after the valid line is. Modules already loaded when the run began are not counted: the process that
+# calls the tool (a test session, a harness script) may hold others, which this control does not judge.
+OWN_CONTROLS = ("prefix", "repeat", "rerun", "digests", "imports", "results", "isolation", "tool_imports", "margins",
+                "V10")
+TOOL_PRODUCT = ("neuroscifi", "neuroscifi.mcs", "neuroscifi.mcs.contracts", "neuroscifi.mcs.registry")
+
+
+def _product_modules() -> set:
+    """The product modules (`neuroscifi` and its modules outside neuroscifi.acceptance) in this process's sys.modules."""
+    return {n for n in list(sys.modules) if n == "neuroscifi" or n.startswith("neuroscifi.")
+            and not n.startswith("neuroscifi.acceptance")}
 MODE = "propose"                       # PREREGISTRATION 1: the claim covers mode propose only
 ABANDON_AFTER = 7 * 86_400             # PREREGISTRATION 7 (Beacon and seal) and 11: abandoned 7 days after the round
 PREFIX_HORIZONS = (14, 30)             # PREREGISTRATION 7 (Horizon): 14 and 30 cycles are read from the same run
@@ -1057,6 +1074,10 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
     the open line's Python version (None: the running one), which every arm's isolation report must give."""
     mine: list[dict] = []
     isolated = pinned.isolation_expected(python)
+    present = _product_modules()             # "tool_imports": what this process holds when the run begins
+
+    def loaded_here() -> list[str]:
+        return sorted(_product_modules() - present - set(TOOL_PRODUCT))
 
     def write(entry):
         entry = {**entry, "at": seal._iso(math.floor(clock()))}
@@ -1155,11 +1176,12 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
     own = {"prefix": _count_control(len(prefix_failed)), "repeat": _count_control(len(differ)),
            "rerun": _count_control(len(failed)), "digests": _count_control(len(mismatched)),
            "imports": _count_control(len(foreign)), "results": _count_control(len(malformed)),
-           "isolation": _count_control(len(unisolated)), "margins": _count_control(0),
+           "isolation": _count_control(len(unisolated)), "tool_imports": _count_control(len(loaded_here())),
+           "margins": _count_control(0),
            "V10": _count_control(len(audit["leaks"]) + (0 if audit["scope_tested"] else 1))}
     controls, admissibility = dict(own), {}
     if not any(own[k]["estimate"] for k in ("prefix", "repeat", "rerun", "digests", "imports", "results",
-                                            "isolation")):
+                                            "isolation", "tool_imports")):
         try:
             theirs = dict(harness.controls(context, runs))
             clash = sorted(set(theirs) & set(own))
@@ -1185,6 +1207,9 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
         except Exception as exc:             # without P1's own figures its admissibility cannot be decided: void
             admissibility = {"P1": None}
             problems.append(f"admissibility: {type(exc).__name__}: {exc}")
+    extra = loaded_here()                    # again after the harness's own callbacks, before the valid line
+    controls["tool_imports"] = _count_control(len(extra))
+    problems += [f"the tool's process loaded the product module {name} during the run" for name in extra]
     header = {"look": ctx["look"], "opens": ctx["opens"]}
     drawn_set = {"n": sizes, "instances": list(worlds), "reruns": reruns,
                  "set_digest": draws.set_digest(list(worlds.values())), "evidence_digests": delivered}
@@ -1213,8 +1238,16 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
                     seal.canonical(dict(result))
                 except (TypeError, ValueError) as exc:
                     raise ValueError(f"{arm} on {iid}: its result is not JSON ({exc})") from None
-                if result.get("isolation") != isolated:
-                    raise ValueError(f"{arm} on {iid} did not start in the isolated mode of Correction 45")
+                got = result.get("isolation")
+                if got != isolated:
+                    keys = sorted(k for k in set(isolated) | set(got) if got.get(k) != isolated.get(k)) \
+                        if isinstance(got, Mapping) else []
+                    if keys == ["numpy"]:            # the candidate's fault all the same (pass 10c): the cause kept
+                        seen["environment"] = [f"{arm} on {iid}: its numpy is not the tool's"]
+                        raise ValueError(f"{arm} on {iid}: its numpy is not the tool's (the arm's child loaded "
+                                         "another numpy than the one the tool drew the set with)")
+                    raise ValueError(f"{arm} on {iid} did not start in the isolated mode of Correction 45"
+                                     + (f" ({', '.join(keys)} differ)" if keys else ""))
                 runs[arm][iid] = dict(result)
         if pinned_list is not None:          # a look: M1 may import no product module the open line did not pin
             extra = sorted(set(pinned.reported(repo, commit, runs["M1"], SOURCE)) - set(pinned_list))
@@ -1238,6 +1271,10 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
             seen["spreads"] = mine_["spreads"]
             seen["figures"] = {"differences": {c: dict(zip(mixed, d)) for c, d in differences.items()}, **ident}
         seen["conditions"] = found
+        extra = loaded_here()                # the end of the run: after the candidate and the harness's callbacks
+        if extra:
+            raise ValueError(f"the tool's process loaded product modules during the run ({', '.join(extra[:3])}): "
+                             "only the arms' children may run the product")
         return found
 
     verdict = rule.decide(controls, candidate, harness.expected, COMPARATORS, comparator_results=admissibility,
@@ -1273,7 +1310,7 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
                              "admissibility": {k: encoded(v) for k, v in admissibility.items()}, "reruns": reruns,
                              "audit": safe(audit), "problems": safe(problems), "spreads": spreads,
                              "figures": figures, "product_files": product, "runtime": pinned.runtime(),
-                             "descriptive": descriptive})
+                             "descriptive": descriptive, "environment": seen.get("environment", [])})
     with out.open("xb") as fh:
         fh.write(output)
     if deadline is not None and clock() > deadline:      # Corrections 14 and 28: no result line; the output is kept
@@ -1305,13 +1342,18 @@ def set_digest_of(domain: Domain, sizes: Mapping) -> str:
 
 def redraw_problems(line: Mapping, opened: Mapping, *, repo=REPO) -> list[str]:
     """What does not hold when the set a valid or void line records is drawn again from the look's seed (ARCHITECTURE
-    16.4, PREREGISTRATION 11 item 6): the line intact, the same numpy, the generator running here the freeze's, the
+    16.4, PREREGISTRATION 11 item 6): the line intact, the same numpy, and the verifier's numpy the one its arms would
+    run (pinned.one_numpy, whose sentence is the problem), the generator running here the freeze's, the
     instance list the one its sizes give, and the set's digest the recorded one."""
     if seal.line_digest(dict(line)) != line.get("digest"):
         return [f"the {line.get('event')} line was altered after it was written"]
     if opened.get("numpy") != np.__version__:
         return [f"numpy is {np.__version__} here and {opened.get('numpy')!r} in the open line: the set is "
                 "re-drawn with the line's"]
+    try:
+        pinned.one_numpy()                   # the verifier's numpy is the one its arms would run (pass 10b)
+    except Refused as exc:
+        return [f"the set is not drawn again here: {exc}"]
     differ = running_differs(seal.GENERATOR_NAME, opened.get("generator") or {})
     if differ or not opened.get("generator"):
         return [f"the generator running here is not the freeze's ({', '.join(differ[:3])}): the set cannot be "
