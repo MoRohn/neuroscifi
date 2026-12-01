@@ -205,3 +205,12 @@ section, generated from `instance/forget_rules.py` and pinned by a test). Beside
   and recorded for the owner: a second research question in one session hides the first answer from voice; and
   a delivery that outlasts the close limit, or a process that dies between the claim and the transcript write,
   can leave the answer unspoken.
+- **On an individual that does not keep expired readings, M1 never adapts.** When a learning reading leaves an
+  epoch, every non-terminal proposal of that epoch is ended, whatever its scope, because which of a proposal's
+  readings were counted depended on the other scopes (ARCHITECTURE 3.3, ruling R2; PREREGISTRATION, Correction
+  46). A candidate whose test was cut short before it was supported is then excluded for the segment. With
+  consolidation off, or once the cap on consolidated readings is reached, readings leave continuously, so no
+  forward test there can complete. It is the same limitation the ledger has there.
+- **A proposal that was waiting for the owner can disappear.** After a forget in its epoch, or after readings
+  there expired without being kept, a supported proposal is ended and tested again from new readings. The
+  owner's view is to say so in plain words; the writers that show proposals are not built.

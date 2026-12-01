@@ -48,7 +48,8 @@ registration):
      stretch is counted only if the scope was clear at both ends.
    - After `unsupported`, the refuted to-index is excluded for the segment; the next candidate is the most
      probable grid value whose projection is not excluded. The same exclusion follows the owner's rejection or
-     rollback of a value, and a second regret rollback of it.
+     rollback of a value, a second regret rollback of it, and a forward test that was cut short, before it
+     reached `supported`, because a reading left the epoch (Correction 46).
 7. **Authorization:** the owner's approval (mode `propose`); at apply time the forward score is recomputed and no
    question may be open in the epoch.
 8. **After apply:** rolled back to the shipped value when later readings favour it at odds of 8: when the
@@ -541,7 +542,8 @@ named stream (family and index), so no existing draw changes; only the digest of
 and that set has never been scored.
 
 **The confirmation file (Correction 32).** `docs/quality/evidence/mcs_confirmation.json` has the format of Plan
-10.2. It holds the confirmation set's digest and sizes, the hashes of the mechanism's files, the rule and the
+10.2. It holds the confirmation set's digest and sizes, the hashes of part (a) of the pinned product files
+(Corrections 45 and 46; part (b) cannot exist before the rehearsal), of the rule and of the
 thresholds file it ran under, every control's result, the oracle's headroom, the candidate's estimated gain over
 each of C1, C3, P2, W and P1, P1's projected conditions with the figures they were computed from, and the
 decision. `seal open` computes the decision again from those figures and refuses unless the file and the
@@ -743,14 +745,15 @@ line.
 
 **Controls that must pass before the candidate is scored:** the pinned baseline's figures reproduce; the belief
 arithmetic is identical in every state of Architecture 13 and an injected regression is caught; a planted gain of
-2δ is detected (XP); the oracle beats C1 and C3 on B-mixed with headroom of at least 2δ; the no-op arm XN
-differs from C1 by exactly 0; no non-candidate arm beats the oracle on stable scopes of B-correct and
-B-homogeneous; no canary leaks and the cheater arms were caught at rehearsal; every arm was delivered exactly
-the generator's readings (evidence digests) and the tuning ledger holds; every non-candidate and control arm ran
-twice with identical results and none failed twice on an instance; no such arm returned a result that is not
-JSON (a NaN, an infinity, a value JSON cannot hold: the tool's own control "results", Correction 43; it is not
-rerun, because the arms are deterministic, and it is not counted as an arm failing twice); every instance has
-the prefix property (Correction 27); the leak audit passes on the set; the tree is the freeze plus ledger lines.
+2δ is detected (XP); the oracle beats C1 and C3 on B-mixed with headroom of at least 2δ; the no-op arm XN differs
+from C1 by exactly 0; no non-candidate arm beats the oracle on stable scopes of B-correct and B-homogeneous; no
+canary leaks and the cheater arms were caught at rehearsal; every arm was delivered exactly the generator's
+readings (evidence digests) and the tuning ledger holds; every non-candidate and control arm ran twice with
+identical results and none failed twice on an instance; no such arm returned a result that is not JSON (a NaN, an
+infinity, a value JSON cannot hold: the tool's own control "results", Correction 43; it is not rerun, because the
+arms are deterministic, and it is not counted as an arm failing twice); every such arm reported that it started in
+the isolated mode the tool expects (the tool's own control "isolation", Correction 46); every instance has the
+prefix property (Correction 27); the leak audit passes on the set; the tree is the freeze plus ledger lines.
 
 **No code of the candidate runs on a look's set before the `valid` line (Correction 10).** The arms that run
 before it are C1, C3, P1, P2, W, O, H, XP and XN. The placebo-grid arm XG (M1 with a grid of five copies of
@@ -860,15 +863,16 @@ and people may read every file at all times.
    per-instance paired differences, the applied revisions and the identity digests), so that `verify` computes the
    gains, "unchanged", ID and the spreads again from them (Correction 43). **n is not an argument of the tool**: it
    reads n_M, n_S and every threshold from the thresholds file at the freeze (section 8, Correction 9).
-6. **Verify**, afterwards, by a separate session or the owner on a fresh clone (`seal verify`; it writes nothing
-   to the ledger): for every look, re-fetch the round from the two pinned relays and compare; ask the hosting
-   service for the push record again; recompute every line's digest and the seed; re-check the preregistered
-   name, the round arithmetic, the preregistration and the generator's hashes at the freeze. For a look with a
-   `valid` or `void` line it draws the set again from the seed and compares its digest with the line's. It
-   prints "holds" or exactly what does not. It also re-checks the digests of the `valid`, `void` and `result`
-   lines, the output file's hash, the rehearsal's files against the open line's `rehearsal` field and the
-   confirmation file against `confirmation_sha256` (built since Correction 17; it does not run the rehearsal
-   again). Its report is committed beside the result.
+6. **Verify**, afterwards, by a separate session or the owner on a fresh clone, on the platform, Python minor
+   version and numpy that the open line recorded (Correction 46: elsewhere a set drawn again can differ in the last
+   bit and reads "does not hold") (`seal verify`; it writes nothing to the ledger): for every look, re-fetch the
+   round from the two pinned relays and compare; ask the hosting service for the push record again; recompute every
+   line's digest and the seed; re-check the preregistered name, the round arithmetic, the preregistration and the
+   generator's hashes at the freeze. For a look with a `valid` or `void` line it draws the set again from the seed
+   and compares its digest with the line's. It prints "holds" or exactly what does not. It also re-checks the
+   digests of the `valid`, `void` and `result` lines, the output file's hash, the rehearsal's files against the
+   open line's `rehearsal` field and the confirmation file against `confirmation_sha256` (built since Correction
+   17; it does not run the rehearsal again). Its report is committed beside the result.
 
 **What `seal open` checks before it writes the line (Corrections 21, 32 and 33).** `seal open` refuses unless
 the thresholds file at F passes every check of Plan 10.1 and a rehearsal at F has a result line. So a look whose
@@ -1072,13 +1076,14 @@ checkout's `src/neuroscifi`, and compares each reported hash with the hash of th
 through git. The tool does not read the file on disk for this: that the tree is the freeze is its own check,
 and the arm's hash is of the bytes the arm loaded.
 
-**Built, being built, and not built (as of 2026-12-01, after Correction 45; the paragraph of Corrections 17, 29,
-37 and 40).** This is the one list; the Plan and the Architecture point here and keep none of their own.
+**Built, being built, and not built (as of 2026-12-01, after Correction 46; the paragraph of Corrections
+17, 29, 37 and 40).** This is the one list; the Plan and the Architecture point here and keep none of their own.
 
 **Built and committed** (by the look-tool lane's reports and independent reviews of its code against this file).
-The look tool's checkpoints are committed: `9051cd8`, `c349ed2` (the code of Correction 42) and `85ae031` (the
-code of Correction 43); its sixth pass is in the working tree, uncommitted. Wave 1's measurement is committed
-(`2adab3f`). The checkpoints hold:
+The look tool's checkpoints are committed: `9051cd8`, `c349ed2` (the code of Correction 42), `85ae031` (the
+code of Correction 43), `e714250` and `a50b177` (the code of Correction 45: the derived list of pinned files,
+the isolated mode of Correction 46, the own control "isolation"). Wave 1's measurement is committed (`2adab3f`),
+and M1's two readers (`3a8f415`). The checkpoints hold:
 
 - the generator's look sizes, confirmation split and audit sets; the rule with the role "ablation" and
   unresolved conditions; in the statistics the FM bound, the second bound for rates, the no-bound rule and P1's
@@ -1115,28 +1120,30 @@ code of Correction 43); its sixth pass is in the working tree, uncommitted. Wave
   blocks' refusals; the replay at the first look's n, level and Z; both generators checked in a recount;
   `figures` in the output and the harness's `identity` call.
 
-The look tool's list of pinned product files in those checkpoints is written by hand: `mcs/__init__.py`,
-`mcs/contracts.py`, `mcs/registry.py`, `mcs/plasticity.py` and `instance/beliefs.py`. Correction 45 replaces it
-with a derived list.
+- **what Correction 45 asks**, with the isolated mode as Correction 46 states it: the pinned product files
+  derived, not written; the Python version and platform recorded beside numpy, and a look at another Python
+  minor version refused; the list recorded in the rehearsal's output and pinned by the open line, and compared
+  at a second look and a replication; an unfinished rehearsal; the first rehearsal's `valid` line against the
+  pinned output; `verify` running the replay's comparison again; a path that is not valid UTF-8 refused.
 
-**Being built, or still to be built, in the look tool** (required before the first look; the sixth pass is
-uncommitted):
+**To be built in the look tool** (required before the first look):
 
-- **What Correction 45 asks:** the pinned product files derived, not written: the modules loaded by importing
-  `neuroscifi.mcs.plasticity` in a fresh interpreter, joined with the modules the M1 arm reported importing at
-  the rehearsal at the freeze; that derivation, and every arm at a look, in isolated mode; the Python version
-  and platform recorded beside numpy, and a look at another Python minor version refused; the list recorded in
-  the rehearsal's output and pinned by the open line; equality of the list, file for file and hash for hash, at
-  a second look and at a replication; an unfinished rehearsal recognised by a `start` with no result line and
-  no `void` line; the first rehearsal's `valid` line equal to the `set` stored in the pinned output; `verify`
-  running the replay's comparison again on the committed replay; a path that is not valid UTF-8 refused as a
-  difference between two freezes.
+- **What Correction 46 asks:** `verify` checks an open line's pinned list for every completed look, not only
+  once the look has a result line; `final look` refuses unless the running platform, Python minor version and
+  numpy are the rehearsal's.
+
+**Under review, uncommitted:** the tables of Wave 4 (migration 23: `mcs_deficiencies`, `mcs_proposals`,
+`mcs_profiles`, `mcs_holds`, `mcs_counts`, the setting `mcs_plasticity`, and what a forget does to them, with
+the rulings R1 and R2 of Correction 46). Still to be built there, from that correction as the critic ruled
+it: the terminal state `ended` with its exclusion and its place in the limits; the two count words
+`removed_by_forget` and `removed_by_expiry`, once per event; the pre-migration copy before version 23 for a
+file at version 22.
 
 **Not built** (required before the first look):
 
 - **The mechanism** beyond its pure core (`09d916b`: the names, the registered surface with the band, the
-  scorer). The database readers `table` and `candidate` exist in `mcs/plasticity.py`, reviewed, uncommitted. Not
-  built: the lifecycle, the homeostatic limits, the sentinel and the belief hook. Every module on the
+  scorer) and its two database readers (`3a8f415`). Not built: the writers on the tables of Wave 4 (the
+  lifecycle, the homeostatic limits, the sentinel) and the belief hook. Every module on the
   mechanism's path is pinned by the rule of Correction 45.
 - **The harness** (none of it exists, and no arm has been run): every arm, the driver, the metrics and the
   harness's controls; each arm's report of the modules it imported; the confirmation run, which writes
@@ -1154,10 +1161,22 @@ re-creation of the branch: it sees only that the line's commit is on the branch 
 says. Branch protection is set by the owner on the hosting service (**needs the owner**). If the repository is
 private, only those with access can check the push record; the owner is then the verifier.
 
+**What a look trusts in the harness and in the mechanism (Correction 46).** Every arm starts in the isolated mode
+(`python -I -B -S -X pycache_prefix=<a fresh directory>`, an environment of exactly six fixed variables, the tree
+taken from the freeze commit with `git archive`, and no `.pth` file processed) and reports the isolation it started
+in and the modules it imported. The tool checks the reports; it cannot check that they are true. An arm that
+reported an isolation it did not use, or fewer imports than it made, would not be found by the tool: the harness's
+code is pinned with the measurement package and reviewed, and that is the guard. Code of the mechanism that removed
+an entry from `sys.modules`, or rewrote a module's `__file__`, would keep that module out of the pinned list:
+nothing mechanical finds that, and it rests on the review of the mechanism's code. An unpinned product import by M1
+at a look is found, and is the candidate's fault. A look is guaranteed to reproduce (its set drawn again, a replay
+compared field by field) only on the platform, Python minor version and numpy that the open line recorded.
+
 **Private runs after the round, and a void on demand (Correction 22).** Once the round is published the seed is
 public, so anyone with the freeze can draw the set and run the frozen candidate on it outside the look tool. An
 operator who saw an adverse result that way could then make the look void, for instance by making an arm fail
-twice, and so report "void" where "unsupported" or "harmful" was due, and take the second look. **Nothing in
+twice, or by starting the look in an environment that fails the checks "results" or "isolation" (Correction
+46), and so report "void" where "unsupported" or "harmful" was due, and take the second look. **Nothing in
 the tools prevents this.** What limits it:
 
 - a void spends the look and its level, and a void replication is not repeated;
@@ -2289,9 +2308,10 @@ planning effect is changed.
     module imported lazily on M1's real path, and the modules that write M1's input data, are pinned. Both are
     derived in isolated mode (`python -I -B`, an empty environment but a fixed list, and a fresh
     `PYTHONPYCACHEPREFIX`), so no environment variable and no stale bytecode can change what is loaded; the same
-    applies to every arm at a look. The freeze records the Python version and platform beside numpy, and a look at
-    another Python minor version is refused. Promotion needs every pinned file, these included, to hash as at the
-    look; a change to any of them after a look means a new look before promotion.
+    applies to every arm at a look. (Correction 46 gives the isolated mode as it runs: `-S` is needed as well, and
+    the bytecode directory is given by `-X pycache_prefix`.) The freeze records the Python version and platform
+    beside numpy, and a look at another Python minor version is refused. Promotion needs every pinned file, these
+    included, to hash as at the look; a change to any of them after a look means a new look before promotion.
 
     Part (a) today is 18 files (the reviewer's run in a fresh interpreter and the author's static scan of
     module-level imports agree):
@@ -2347,3 +2367,139 @@ planning effect is changed.
        the committed replay (the fields, the names that may never be named, the directions); and a path that
        is not valid UTF-8 may not differ between two freezes. Direction: **none on a verdict**; each adds a
        check.
+
+**Correction 46, dated 2026-12-01.** Changed by the independent critic's ruling on the draft, which the main
+session adopted, in items 2, 4, 6, 7 and 8: the critic accepted items 1, 3 and 5 as drafted, accepted 2, 4, 6
+and 7 with additions, and rejected the third point of item 8, which is replaced. Made after Correction 45 was
+committed (`7d9e58b`), when the look tool's sixth and seventh passes (`e714250`, `a50b177`: the derived list of
+pinned files is built) and M1's readers (`3a8f415`) were committed, and the lane building the tables of Wave 4
+(migration 23, in the working tree, uncommitted and under independent review) reported what it had to settle.
+Part A comes from the independent review of the look tool's seventh pass; part B carries rulings of the main
+session on the Wave 4 tables. Verified by the author when it was written: no arm, no driver and no benchmark
+script exists; nothing has been scored; the look ledger is empty. Nothing was run on any generated world for this
+correction, and the generator's code was not read for it. No margin, level, meta-range or planning effect is
+changed. What is only a change of the Architecture, in text this registration does not incorporate, is not here:
+it is in the Architecture's section 20, under the same date.
+
+46. **How an arm is isolated; four points of the look; what the Wave 4 tables store, and what a forget ends
+    (sections 10 and 11; Plan 9.4, 10.2, 11; Architecture 3.1, 3.3, 7.5, 7.6, 7.11, 12.4).**
+
+    *A. From the look tool's seventh pass.*
+
+    1. *The isolated mode, as it runs.* Said (Correction 45, part B): "isolated mode (`python -I -B`, an empty
+       environment but a fixed list, and a fresh `PYTHONPYCACHEPREFIX`)". Now, as built: an arm, and the
+       derivation of the pinned list, start as `python -I -B -S -X pycache_prefix=<a fresh directory>`, with an
+       environment of exactly six variables at fixed values (`PATH=/usr/bin:/bin`, `LANG` and `LC_ALL`
+       `C.UTF-8`, `TZ=UTC`, `HOME` and `TMPDIR` each a fresh empty directory), on a tree taken from the freeze
+       commit with `git archive`, with the interpreter's site-packages appended after that tree and no `.pth`
+       file processed. Why the words change: `-S` is necessary, not only stricter. The independent reviewer ran
+       `python -I -B` without it in this project's environment, and it loaded `neuroscifi` from the working
+       tree, through the `.pth` file of the editable install: the code under test would not have been the
+       freeze's. And `-X pycache_prefix` stands in for the environment variable because `-I` ignores every
+       `PYTHON*` variable, so the variable Correction 45 named would have done nothing. Why it cannot help a
+       candidate: it only removes ways for code that is not the freeze's to be loaded. Direction: **none on a
+       verdict.**
+    2. *A new own control, "isolation".* Silent. Now: every arm reports the isolation it started in. A
+       non-candidate or control arm whose report is not the one the tool expects voids the look, under the
+       tool's own control "isolation" (a new cause of a void, as "results" was in Correction 43); a candidate
+       arm whose report is not is the candidate's fault. A void for it at a rehearsal is not an arm failing
+       twice, so only a new freeze clears it. "isolation" and "results" join the means that the paragraph on a
+       void on demand names (section 11, from Correction 22): "for instance by making an arm fail twice, or by
+       starting the look in an environment that fails the checks 'results' or 'isolation'". Direction: **none
+       on a verdict**; one more way to a void before the `valid` line, and one more way for a candidate to
+       fault after it.
+    3. *What the confirmation file pins.* Said (Plan 10.2): `pins.product_sha256`, "the hashes of the
+       mechanism's files". Now: the hashes of part (a) of the pinned list (Correction 45: the modules loaded by
+       importing `neuroscifi.mcs.plasticity` in a fresh interpreter), and `seal open` compares them with part
+       (a) derived at the freeze. Part (b), the modules the M1 arm reports importing at the rehearsal, cannot
+       exist when the confirmation runs, which is before the rehearsal. Direction: **none.**
+    4. *Where a look can be reproduced.* Said (Correction 45): the platform is recorded, and not compared.
+       Added: the generator's random streams are the same on every platform, but the floating-point results
+       of `exp` and `log` can differ in the last bit between platforms. So a set's digest drawn again by
+       `verify`, and a replay compared field by field, are guaranteed to reproduce only on the same platform,
+       the same Python minor version and the same numpy. `verify` is to be run on the recorded platform. A
+       mismatch elsewhere reads as "does not hold" (`verify`) or as a refusal (a replay), which is the safe
+       direction: nothing passes that should not. An open line without its `python` field is refused.
+       `final look` refuses unless the running platform, Python minor version and numpy are the rehearsal's.
+       Direction: **none on a verdict.**
+    5. *What rests on trust here*, confirmed by the reviewer and added to the trust paragraph of section 11:
+       - **The harness's own report.** An arm reports its isolation and the modules it imported. An arm that
+         reports an isolation it did not use, or fewer imports than it made, cannot be detected by the tool.
+         The harness's code is pinned with the measurement package and is reviewed; that is the guard.
+       - **The mechanism hiding a module.** Code of the mechanism that removed an entry from `sys.modules` or
+         rewrote a module's `__file__` would keep that module out of the import list. Nothing mechanical finds
+         that; it rests on the review of the mechanism's code.
+       - **An unpinned product import by M1 at a look** is found, and is the candidate's fault.
+       - To be built: `verify` checks an open line's pinned list only once the look has a result line; it is
+         to check it for every completed look.
+
+    *B. The tables of Wave 4 (migration 23).* Architecture 7 is part of this registration, and three of its
+    sentences are touched: 7.5 ("The exclusions are read from the scope's own proposal rows of the segment"),
+    7.6 (how a forward test ends) and 7.11 ("the proposal carries a preview"; "`nsf mcs rollback ID`").
+
+    6. *No pool-derived number is stored (ruling R1, built).* Said (Architecture 3.1): a deficiency's `measure`
+       holds "the odds, the counts", and a proposal's `basis` holds "the preview"; (7.11) "the proposal carries a
+       preview computed before the owner decides". A deficiency's odds use the pool, that is every other scope in
+       any epoch (7.4), and the preview holds other factors of the epoch. Stored, both would outlive a forget of
+       those other scopes: the lane staged it (a scope's odds were 3.48 with a since-forgotten scope in its pool,
+       and 6.30 without it). Now: each JSON column holds a fixed list of keys, enforced by the database, and none
+       is derived from another scope: `mcs_deficiencies.measure`: a, b, segment_start, to_index, variant;
+       `mcs_proposals.basis`: a, b, segment_start, forward_score, last_a, last_b; `mcs_proposals.history`: state,
+       at, by, reason, state_version, outcome; `mcs_profiles.basis`: a, b, segment_start. The odds, the pooled
+       prior, the posterior and the preview are computed on read, from the readings held then. What the owner
+       approves is the change of value (scope, parameter, from, to). The preview is recomputed at the approve step
+       and shown with its result; it decides nothing. The apply-time checks of section 1, item 7, decide. Why it
+       cannot help a candidate: no number M1 decides on changes; the gates were always computed from the live
+       counts, and the preview decides nothing (Architecture 12.2). Direction: **none.**
+    7. *A reading that leaves an epoch ends that epoch's open proposals (ruling R2, built).* Said: Architecture 3.3
+       deleted every row "of a scope ... when any reading of that scope is forgotten"; 7.6 ended a forward test "at
+       a bound or when its basis goes away". The forward state (the forward score and the counts at the last
+       counted pass) uses only the scope's own counts, but which passes were counted depends on other scopes:
+       readings are skipped while the scope is suspected of a change or has an open question, and suspicion comes
+       from the epoch's detector, which reads every scope. Now: when a learning reading leaves an epoch (an owner's
+       forget, or an expiry that does not keep it as a consolidated reading), or the epoch is forgotten, **every
+       non-terminal proposal of that epoch and of an epoch linked to it is deleted in the forget's transaction,
+       whatever its scope.** That includes a `supported` proposal waiting for the owner and an `applied` one; an
+       applied proposal's profile stays in force, and its `proposal_id` then names the `ended` row described below
+       (the id is random and carries nothing). Deficiencies (their own counts only), profiles and terminal
+       proposals of the other scopes stay. The lifecycle's next pass drafts again from the open deficiency, with a
+       new naming point, and the forward test starts afresh. A non-terminal proposal deleted under this rule leaves
+       a terminal row in the state `ended`, holding only its scope, parameter, `to_index` and the scope's own
+       reading count when it was named; nothing derived from another scope. Its `to_index` is excluded for the rest
+       of the segment, as after `unsupported`, unless the proposal had reached `supported` (a supported candidate
+       drafted again must pass a new forward test, which can only cost M1). The `ended` row counts toward every
+       limit of 7.9 that counts proposals, and toward the reversal rule, as the proposal did. Why the `ended` row
+       (the critic's finding): as first drafted, the rule opened a way around `unsupported`. A forward test
+       drifting towards -ln 5 was deleted by any forget or unkept expiry in the epoch, the next pass drafted the
+       same index again from the open deficiency, nothing excluded it, and its test began again from 0; and the
+       deleted proposal left the limits of 7.9 as well. What stays of another scope, said plainly: the grid index
+       `to_index` and the fact that a deficiency is open; one grid index and one state word in a profile or a
+       terminal proposal; the write counters `opened_state_version` and `applied_state_version`, which say how many
+       writes came before, not what another scope held; the dates and write counters in each row's `history`, its
+       `from_index`, and a terminal proposal's state word, which is itself a consequence of which passes were
+       counted, and is kept because the exclusions of 7.5 need it. And one count: `mcs_counts.removed_by_forget`
+       reveals no forgotten content, but it said how many proposals were in flight, and it rose on expiry, which is
+       not a forget. It is now two words, `removed_by_forget` and `removed_by_expiry`, each raised once per event,
+       not once per scope whose rows went.
+       - *The cost.* Where readings are not kept after they expire (consolidation off, or the cap on
+         consolidated readings reached), readings leave continuously, each loss ends every forward test of the
+         epoch, and so no forward test there can complete: **M1 never adapts on such an individual.** That is
+         the limitation the ledger already has there (Architecture 3.3; KNOWN_LIMITATIONS 9).
+       - *On the registered worlds* (one epoch per instance) this changes a number only if the driver forgets
+         a reading or lets readings expire without keeping them. Whether it does is to be confirmed by the
+         harness lane when the driver is built; it is not known today, and the generator was not read for it.
+       - Direction: **Against M1**: a test in progress, or a supported proposal waiting, is lost; a candidate
+         whose test was cut short is excluded for the segment unless it was already supported; no deletion can
+         give a candidate a second chance.
+    8. *What follows for the rules of 7.5 and 7.11, so that R2 loosens nothing.* The proposal row of an applied
+       revision can now be gone while its profile is in force. Therefore:
+       - a profile is rolled back from its scope, not from its proposal: the owner's `nsf mcs rollback` and the
+         sentinel both name the scope and parameter (7.11 said "`nsf mcs rollback ID`");
+       - the exclusions of 7.5 that concern a rollback (a value rolled back by the owner, or twice by the
+         regret check, is excluded for the segment) are read from the scope's profile revisions, which stay;
+         those that concern a refuted or rejected value are read from its terminal proposals, which stay too.
+         So a deleted proposal cannot bring an excluded value back;
+       - The limits that count a scope's proposals read every proposal row of the segment, the `ended` rows
+         of item 7 included, so a forget cannot erase a proposal from a limit. (The draft of this point let a
+         deleted proposal drop out of the limits in the product; the critic rejected that.)
+       - Direction: **none**; each keeps a registered rule in force through a forget.

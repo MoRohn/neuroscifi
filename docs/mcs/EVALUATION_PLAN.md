@@ -7,7 +7,7 @@ design after the adversarial review of 2026-11-30 and the owner's three answers,
 contradicted each other, section 16 says which side stands. The commitments made from it are in
 [PREREGISTRATION.md](PREREGISTRATION.md). Baseline figures are in [BASELINE.md](BASELINE.md).
 
-Edited on 2026-11-30 and 2026-12-01 to agree with Corrections 1 to 45 of the preregistration (the
+Edited on 2026-11-30 and 2026-12-01 to agree with Corrections 1 to 46 of the preregistration (the
 FM bound and B-correct's size, A1's role, the look's lines, exclusions, the thresholds file, the placebo-grid arm,
 a void replication, bounds for rates; and, after an independent critic's review of those, the n of a second look,
 what `seal open` checks, the leak audit's false-alarm rate, no replacement of instances; and, on a third pass, P1
@@ -895,7 +895,7 @@ A candidate that beats the oracle where the oracle is optimal, breaks a budget o
 | V9 | equal budget | every non-candidate and control arm was delivered exactly the generator's readings on every instance (its evidence digest is the generator's; a difference voids the look and no instance is replaced for it); the tuning ledger obeys 3.2; every arm's settings read back as registered |
 | V10 | leak audit | passes on the set. A leak voids the look; it is never a reason to drop an instance. Its false-alarm rate on clean sets is counted before any look (section 10, step 7) |
 | V11 | freeze | the tree is the freeze plus ledger lines; every pin matches |
-| - | the tool's own counts | the two runs of every arm identical; no arm failed twice on an instance; no non-candidate or control arm returned a result that is not JSON (a NaN, an infinity: "results"; not rerun, and not counted as a failure; from a candidate arm it is the candidate's fault); every instance has the prefix property (none is replaced) |
+| - | the tool's own counts | the two runs of every arm identical; no arm failed twice on an instance; no non-candidate or control arm returned a result that is not JSON (a NaN, an infinity: "results"; not rerun, and not counted as a failure; from a candidate arm it is the candidate's fault); every such arm reported the isolated mode the tool expects ("isolation"; from a candidate arm a wrong report is the candidate's fault); every instance has the prefix property (none is replaced) |
 
 A control that cannot be run through `final` is named in the rule before the look, with what replaces it; a
 control dropped without that makes the look void.
@@ -1173,8 +1173,11 @@ What `seal open` does with it, before it writes an open line:
 2. It refuses a file that is not one JSON object, that has a key missing or a key not listed here (control
    names, family names and paths excepted), or whose `schema` or `mechanism` is not the above and the look's.
 3. It draws the confirmation set again and refuses unless `set_digest` and `sizes` are that set's.
-4. It refuses unless `pins.product_sha256` and `pins.rule_sha256` are the hashes of those files at the freeze,
-   and `pins.thresholds_sha256` is the hash of the thresholds file the first look is opened under.
+4. It refuses unless `pins.product_sha256` is the hashes of part (a) of the pinned product files, derived at the
+   freeze (the modules loaded by importing `neuroscifi.mcs.plasticity` in a fresh interpreter; part (b), what the
+   M1 arm reports importing at the rehearsal, cannot exist when the confirmation runs: PREREGISTRATION, Correction
+   46), and `pins.rule_sha256` is the hash of the rule at the freeze, and `pins.thresholds_sha256` is the hash of
+   the thresholds file the first look is opened under.
 5. It computes the decision again and refuses unless it agrees with the file at every step:
    - every control passes, judged as the rule judges a control; a file with no control passes none;
    - `headroom.lower` is at least the thresholds file's `headroom` (0.010);
@@ -1271,13 +1274,14 @@ alone.
 | `acceptance/mcs/seal.py` (built: `open`, `complete`, `abandon`, `verify` with the re-drawing of the set), `final.py` (built: `look`, `rehearse`, the refusals, the draw, the `valid`, `void` and `result` lines; `tests/acceptance/test_mcs_final.py`) | the open and completing lines with their refusals (the push record, the two pinned relays `api.drand.sh` and `drand.cloudflare.com`, the fixed margin, the look names, the numpy version of the open line); the order of 9.4. **To build before the first look:** what PREREGISTRATION 11 lists for `seal.py`, `final.py`, the thresholds checks and the generator; that list is the only one | the refusal list of `acceptance/omni/final.py` |
 | `scripts/bench_mcs_streams.py`, `bench_mcs_power.py`, `bench_mcs_cost.py` | `run`, `tune`, `select`, `audit` (the leak audit's count, section 10 step 7), `confirm`, `rehearse`, `final`; pilots; latency | the command shapes of `scripts/bench_learning_cycles.py` |
 
-Guards that fail a run: each arm in a child process, started in isolated mode (`python -I -B`, an empty environment
-but a fixed list, a fresh `PYTHONPYCACHEPREFIX`: PREREGISTRATION, Correction 45), with ground truth, keys and
-parameters only in the parent; an audit hook in the child, installed before any product import, that refuses
-opening anything under `acceptance/` except the driver, spawning a process, and a non-loopback connection; no seed
-or key is ever given to the child; canaries; the cheater arms prove the guards are load-bearing. These stop a
-mechanism from reading the answers at run time. They are not what keeps the sealed set unseen: that is section 16
-of the Architecture.
+Guards that fail a run: each arm in a child process, started in isolated mode (`python -I -B -S -X
+pycache_prefix=<a fresh directory>`, an environment of exactly six fixed variables, the tree taken from the freeze
+commit with `git archive`, and no `.pth` file processed; PREREGISTRATION, Correction 46, which corrected the words
+of Correction 45), with ground truth, keys and parameters only in the parent; an audit hook in the child, installed
+before any product import, that refuses opening anything under `acceptance/` except the driver, spawning a process,
+and a non-loopback connection; no seed or key is ever given to the child; canaries; the cheater arms prove the
+guards are load-bearing. These stop a mechanism from reading the answers at run time. They are not what keeps the
+sealed set unseen: that is section 16 of the Architecture.
 
 Cost, all **[guess]** until the cost pilot: a product-path arm on a B-mixed instance at 100 cycles about 15 s
 (about eight scopes and 950 readings on average, up to 3,100; one belief read and one write per reading; could be
