@@ -208,6 +208,11 @@ class VoiceHub:
         self._writer = None
         self._closed = threading.Event()      # close(): this hub's own threads end, and it starts none again
         self._inline = threading.Lock()       # after close: transcript writes made in the caller's thread, one at a time
+        # a follow-up's writes under way (a claim, a delivery, progress, giving up: _unless_closed); counted under
+        # self.lock, and close() waits on _settled (over self.lock) for them to end, bounded by its timeout
+        self._acts = 0
+        self._settled = threading.Condition(self.lock)
+        self._mine = threading.local()        # .acts: the counted writes of the calling thread (close() from inside one)
         from pathlib import Path
         self.selftests = vselftest.SelfTests(Path(db_path).resolve().parent / "voice-selftest", clock)
         self.metrics = {"utterances": 0, "asr_ms": deque(maxlen=200), "reply_ms": deque(maxlen=200),
@@ -294,7 +299,11 @@ class VoiceHub:
         threads could only end with the process: one writer, and up to MAX_FOLLOWERS followers that each looked for
         up to FOLLOW_MAX. Closing is final: a write that comes later is made in the thread that asks for it
         (_write_later), so nothing can start a writer again. A request waiting for events or speech is woken and
-        answers as when its wait runs out, so its server thread ends with the server, not up to 20 s later."""
+        answers as when its wait runs out, so its server thread ends with the server, not up to 20 s later.
+        A follower's claim or delivery that began before the close ends first; none begins after it
+        (_unless_closed): a follow the closed hub did not claim stays with the session, for the next hub to pick up
+        and deliver. `timeout` bounds the whole close: the wait for those writes and the writer's stop share it."""
+        deadline = time.monotonic() + timeout
         _LIVE_HUBS.discard(self.token)       # its followers stop: a task they awaited is "before the restart"
         with self.lock:                      # the lock of _write_later: nothing is queued behind the stop below
             self._closed.set()
@@ -307,12 +316,39 @@ class VoiceHub:
             for t in turns:
                 with t.cond:
                     t.cond.notify_all()
+        own = getattr(self._mine, "acts", 0)  # a close() made inside a counted write does not wait for that write
+        with self._settled:                  # self.lock, released while it waits; no other lock is held here
+            if not self._settled.wait_for(lambda: self._acts <= own, max(0.0, deadline - time.monotonic())):
+                log.warning("voice: a research follow-up's delivery was still under way when the hub closed; it "
+                            "ends in its own thread")
         if writer is not None and writer.is_alive():
-            try:
-                self._writes.put(_STOP, timeout=timeout)      # behind everything already queued
+            try:                             # behind everything already queued
+                self._writes.put(_STOP, timeout=max(0.0, deadline - time.monotonic()))
             except queue.Full:
                 return
-            writer.join(timeout)
+            writer.join(max(0.0, deadline - time.monotonic()))
+
+    @contextmanager
+    def _unless_closed(self):
+        """One write of a research follow-up (a delivery claim and the delivery, progress, giving up, clearing a stale
+        follow): yields False once the hub is closed, and then none of it is done; else True, and close() waits for
+        it to end (bounded). Whether the hub is closed is read, and the write counted, under self.lock, the lock
+        close() marks it closed under: a write either began before close() or never begins. A follower that read a
+        finished task just before a restart used to claim it after the close and deliver it into the closed hub's
+        conversation, so the next session never picked it up."""
+        with self.lock:
+            go = not self._closed.is_set()
+            if go:
+                self._acts += 1
+                self._mine.acts = getattr(self._mine, "acts", 0) + 1
+        try:
+            yield go
+        finally:
+            if go:
+                with self.lock:
+                    self._mine.acts -= 1
+                    self._acts -= 1
+                    self._settled.notify_all()
 
     def _emit(self, s: Session, etype, refs=(), **data):
         with s.cond:
@@ -457,7 +493,12 @@ class VoiceHub:
             context = {k: v for k, v in ((previous or {}).get("context") or {}).items()
                        if k in carried and v is not None}
             if context:
-                tx.update_session(db, sid, self.clock(), context=context)
+                # the follow is carried only while the previous session still awaits it, read in the transaction
+                # that writes it: a delivery claimed since `previous` was read is not picked up and given again
+                written = tx.update_session(db, sid, self.clock(), context=context, carried_from=previous["id"])
+                if written.get("follow_task_id") is None:
+                    context.pop("follow_task_id", None)
+                    context.pop("follow_by", None)
         s = Session(sid, principal, device, label, mode)
         self._expire_idle()
         try:
@@ -511,8 +552,10 @@ class VoiceHub:
             slot = not stale and self._followers.acquire(blocking=False)
             if not slot:                         # the count goes back below (finally)
                 if stale:
-                    with self.db() as db:
-                        tx.clear_follow(db, s.principal.name, task_id)
+                    with self._unless_closed() as go:   # a closed hub clears no follow
+                        if go:
+                            with self.db() as db:
+                                tx.clear_follow(db, s.principal.name, task_id)
                 return
             self._emit(s, "notice", text="Picking up the research you asked about before the restart."
                        if alive is False else "Picking up the research you asked about earlier.")
@@ -1074,8 +1117,8 @@ class VoiceHub:
                                             **reply.record}, confirmed=confirmed)
                 except Gone:
                     return       # what the reply belongs to was forgotten meanwhile: nothing is written or shown
-                except (NotFound, InstanceError):
-                    seg = None   # the conversation was forgotten meanwhile
+                except (NotFound, InstanceError, sqlite3.IntegrityError):
+                    seg = None   # the conversation was forgotten meanwhile (its row gone: the segment's key fails)
             if seg is not None and seg["text"] != (reply.text or " ".join(reply.speech)):
                 # the write left out what a forget took meanwhile (a list of what was learned): what is shown and
                 # spoken is what was written (review 6 M-3)
@@ -1444,58 +1487,70 @@ class VoiceHub:
                 return
             live = self._live(s)
             if task["status"] in TERMINAL:
-                if kept:
-                    if not graced:
-                        graced = True
-                        with self.db() as db:
-                            elsewhere = live is None and tx.active_elsewhere(db, s.principal.name,
-                                                                             list(self.sessions))
-                        if elsewhere:        # the person is on another process now: its follower, if it has one,
-                            if self._closed.wait(ELSEWHERE_GRACE):     # tells them; if none claims it, this one
-                                return       # writes it into the asking transcript (review1b R3)
-                            live = self._live(s)
-                    claimed = self._claim(s, task_id)
-                    if claimed is None:      # could not ask is not a yes (Wave 2 lane X, review2 M1): nothing is
-                        pause = next(pauses)  # delivered and the follow stays; the claim is asked again later
-                        log.warning("voice follow-up: the delivery claim of task %s could not be made; asked again "
-                                    "in %.1f s, nothing delivered meanwhile", task_id, pause)
-                        if not told:         # review2b N2: the person hears once that the answer is coming; a task
-                            told = True      # that was cancelled or failed has no answer to promise (review2c R1)
-                            self._emit(live or s, "notice", text=claim_notice(task["status"]))
-                        if self._closed.wait(pause):
-                            return
-                        continue
-                    if not claimed:
-                        return               # delivered by another follower, or forgotten meanwhile
-                    try:                     # claimed: read it again, so a task forgotten meanwhile is not given
-                        with self.db() as db:
-                            task = orchestrator.get(db, task_id, family=s.principal.family)
-                    except InstanceError:
+                if kept and not graced:
+                    graced = True
+                    with self.db() as db:
+                        elsewhere = live is None and tx.active_elsewhere(db, s.principal.name, list(self.sessions))
+                    if elsewhere:            # the person is on another process now: its follower, if it has one,
+                        if self._closed.wait(ELSEWHERE_GRACE):     # tells them; if none claims it, this one
+                            return           # writes it into the asking transcript (review1b R3)
+                        live = self._live(s)
+                # the claim and the delivery begin only while the hub is open: closed since the read above (a
+                # restart), nothing is claimed or delivered and the follow stays for the next hub to pick up
+                with self._unless_closed() as go:
+                    if not go:
                         return
-                target = live or s           # no open session: the answer still goes into the asking transcript
-                reply = vbridge.compose_answer(task, self._caution(task, s.principal))
-                reply.actions.append({"kind": "context", "last_task_id": task_id, "follow_task_id": None})
-                self._emit(target, "task_done", task_id=task_id, status=task["status"])
-                self._deliver(target, reply)
-                return
+                    claimed = None
+                    if kept:
+                        claimed = self._claim(s, task_id)
+                        if claimed is None:  # could not ask is not a yes (Wave 2 lane X, review2 M1): nothing is
+                            pause = next(pauses)  # delivered and the follow stays; the claim is asked again later
+                            log.warning("voice follow-up: the delivery claim of task %s could not be made; asked "
+                                        "again in %.1f s, nothing delivered meanwhile", task_id, pause)
+                            if not told:     # review2b N2: the person hears once that the answer is coming; a task
+                                told = True  # that was cancelled or failed has no answer to promise (review2c R1)
+                                self._emit(live or s, "notice", text=claim_notice(task["status"]))
+                        elif not claimed:
+                            return           # delivered by another follower, or forgotten meanwhile
+                        else:                # claimed: read it again, so a task forgotten meanwhile is not given
+                            try:
+                                with self.db() as db:
+                                    task = orchestrator.get(db, task_id, family=s.principal.family)
+                            except InstanceError:
+                                return
+                    if not kept or claimed:
+                        target = live or s   # no open session: the answer still goes into the asking transcript
+                        reply = vbridge.compose_answer(task, self._caution(task, s.principal))
+                        reply.actions.append({"kind": "context", "last_task_id": task_id, "follow_task_id": None})
+                        self._emit(target, "task_done", task_id=task_id, status=task["status"])
+                        self._deliver(target, reply)
+                        return
+                if self._closed.wait(pause):
+                    return
+                continue
             stage = task.get("stage") or task["status"]
             target = live or s
             if stage != last_stage:
-                last_stage = stage
-                words = STAGE_WORDS.get(stage, stage)
-                self._emit(target, "progress", task_id=task_id, stage=stage, text=f"Research: {words}",
-                           elapsed=round(time.monotonic() - started, 1))
-                if target.active and time.monotonic() - last_spoken >= PROGRESS_SPEAK_EVERY \
-                        and target.mode == "voice_text" and not any(t.status == "speaking"
-                                                                    for t in target.turns.values()):
-                    last_spoken = time.monotonic()
-                    self._deliver(target, vbridge.Reply("progress", speech=[f"Still working: {words}."],
-                                                        text=f"Still working: {words}.", task_id=None))
+                with self._unless_closed() as go:
+                    if not go:
+                        return
+                    last_stage = stage
+                    words = STAGE_WORDS.get(stage, stage)
+                    self._emit(target, "progress", task_id=task_id, stage=stage, text=f"Research: {words}",
+                               elapsed=round(time.monotonic() - started, 1))
+                    if target.active and time.monotonic() - last_spoken >= PROGRESS_SPEAK_EVERY \
+                            and target.mode == "voice_text" and not any(t.status == "speaking"
+                                                                        for t in target.turns.values()):
+                        last_spoken = time.monotonic()
+                        self._deliver(target, vbridge.Reply("progress", speech=[f"Still working: {words}."],
+                                                            text=f"Still working: {words}.", task_id=None))
             if self._closed.wait(next(waits)):       # the hub closed: nobody is left to tell
                 return
         if kept:                                     # given up: no later session picks it up (review1 S9)
-            with self.db() as db:
-                tx.clear_follow(db, s.principal.name, task_id)
+            with self._unless_closed() as go:        # a closed hub gives up on nothing: the next hub decides
+                if go:
+                    with self.db() as db:
+                        tx.clear_follow(db, s.principal.name, task_id)
 
     def _claim(self, s: Session, task_id) -> int | None:
         """One attempt at the delivery claim (transcripts.clear_follow): how many sessions awaited the answer, or

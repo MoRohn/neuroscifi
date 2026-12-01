@@ -608,8 +608,11 @@ def test_the_rest_of_an_interrupted_reply_goes_with_its_research(hub, instance, 
     elif what == "a list of recent research":
         own = reply_to(hub, s, "Who maintains the zebuqzq package registry?")["task_id"]
         task_id = console_task(instance, "Who maintains the okapiqzq package registry?")
-        listed = wait_for(lambda: [e for e in events(hub, s, kind="reply") if e["reply"]["intent"] == "history"] or
-                          (hub.text(s, OWNER, "what have I been researching?") and None))[0]
+        # asked once: a question sent again while the first reply is slow (as the wait used to do, under load) is a
+        # newer turn, whose reply takes the voice from the first, so the first list shown is not the one spoken
+        hub.text(s, OWNER, "what have I been researching?")
+        listed = wait_for(lambda: [e for e in events(hub, s, kind="reply") if e["reply"]["intent"] == "history"],
+                          timeout=10)[0]
         assert listed["turn"]["sentences"] == 3
         hub.interrupt(s, OWNER, listed["turn"]["id"], 1, "barge_in")
         reply_to(hub, s, "go on")

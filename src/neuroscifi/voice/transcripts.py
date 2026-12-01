@@ -53,17 +53,26 @@ def session(db, sid) -> dict:
     return out
 
 
-def update_session(db, sid, now, *, mode=None, status=None, context=None):
+def update_session(db, sid, now, *, mode=None, status=None, context=None, carried_from=None) -> dict:
+    """Change a session's mode, status or context; returns the context written. `carried_from`: the session that
+    `context` was carried from at a new session's start; its follow (follow_task_id, follow_by) is written only while
+    that session still awaits the same task, read in this transaction. A delivery claimed (clear_follow) after the
+    start read the previous session is then not carried, so it is not picked up and given a second time."""
     with store.write(db):
         row = db.execute("SELECT context FROM voice_sessions WHERE id=?", (sid,)).fetchone()
         if row is None:
             raise NotFound("voice session not found")
         ctx = json.loads(row[0] or "{}")
         if context:
+            if carried_from is not None and context.get("follow_task_id") is not None:
+                prev = db.execute("SELECT context FROM voice_sessions WHERE id=?", (carried_from,)).fetchone()
+                if prev is None or json.loads(prev[0] or "{}").get("follow_task_id") != context["follow_task_id"]:
+                    context = {k: v for k, v in context.items() if k not in ("follow_task_id", "follow_by")}
             ctx.update(_held_context(db, context))
         db.execute("UPDATE voice_sessions SET mode=coalesce(?,mode), status=coalesce(?,status), context=?, "
                    "ended_at=CASE WHEN ?='ended' THEN ? ELSE ended_at END, updated_at=? WHERE id=?",
                    (mode, status, json.dumps(ctx, sort_keys=True), status, now, now, sid))
+    return ctx
 
 
 def _held_context(db, context):
