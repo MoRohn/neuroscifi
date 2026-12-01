@@ -513,8 +513,8 @@ def _config_problems(db):
                                   "with `nsf config --console-artifacts on|off`",
              "console_artifact_upload": "; upload from the console stays off (the default) until it is set with "
                                         "`nsf config --console-artifact-upload on|off`",
-             "mcs_observe": "; MCS observation stays off (no MCS row is written) until it is set again, with the "
-                            "command that comes with the MCS commands",
+             "mcs_observe": "; MCS observation stays off (no MCS row is written) until it is set again with "
+                            "`nsf mcs observe on|off`",
              "ask_budget_per_epoch": "; it reads as 0 (no question asks you; the executive defers) until it is set "
                                      "with `nsf config --ask-budget N`",
              **{name: "; " + _fixed_remedy(name) for name in _FIXED}}

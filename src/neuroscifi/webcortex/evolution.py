@@ -868,6 +868,26 @@ def settled_forecasts(db) -> dict:
     return out
 
 
+def settled_predictions(db, *, about_knowledge, since=None, as_of=None) -> list[tuple]:
+    """The settled predictions calibration() scores (a forecast, outcome 'confirmed' or 'error', a settlement that still
+    counts: _counted), about a knowledge item (about_knowledge=True) or not (a hypothesis or the owner's own estimate),
+    checked at or after `since` and at or before `as_of` when given, in settlement order: [(id, probability, outcome 1
+    or 0, created_at, checked_at, kind)], kind as settled_forecasts names it. Reads only. The public read behind the
+    adapters of mcs/ledger.py (ARCHITECTURE 4)."""
+    where, params = ["p.knowledge_id IS NOT NULL" if about_knowledge else "p.knowledge_id IS NULL"], []
+    if since is not None:
+        where.append("p.checked_at>=?")
+        params.append(since)
+    if as_of is not None:
+        where.append("p.checked_at<=?")
+        params.append(as_of)
+    return [(i, p, int(outcome == "confirmed"), created, checked, kind) for i, p, outcome, created, checked, kind in
+            db.execute(f"SELECT p.id, p.probability, p.outcome, p.created_at, p.checked_at, {_KIND_SQL} FROM "
+                       "web_predictions p LEFT JOIN web_hypotheses h ON h.id=p.hypothesis_id WHERE p.outcome IN "
+                       f"('confirmed','error') AND p.probability IS NOT NULL AND {_counted('p.')} AND "
+                       f"{' AND '.join(where)} ORDER BY coalesce(p.checked_at, 0), p.id", params)]
+
+
 def calibrated_forecasts_enabled(db) -> bool:
     return bool(getattr(state.get_config(db), "calibrated_forecasts", True))
 

@@ -36,6 +36,7 @@ decline a monitor or research proposal).
 import json
 import logging
 import re
+import sqlite3
 
 from . import beliefs, store
 from .errors import Conflict, NotFound, ValidationError
@@ -164,6 +165,8 @@ def _policy(db, epoch, allowed, why, horizon, rule="rules-v1", seen=None):
     matched = _match_rule(db, epoch, counts["learning"])
     if matched is not None:
         best, match = matched
+        if seen is not None:
+            seen["matched"] = matched
         top = match["ranking"][0]
         where = _segment_phrase(db, best, top["segments"])
         return ("ask", "ask", f"epoch:{best}",
@@ -236,6 +239,26 @@ def _window_text(window):
     return f" in the last {days:g} day{'' if days == 1 else 's'}" if days >= 1 else f" in the last {window:g} s"
 
 
+def _observe(db, call):
+    """The executive's one MCS hook (ARCHITECTURE 2, 4, 15), called only with the owner's mcs_observe on: `call(ledger)`
+    records a prediction when a question is opened (ledger.emit) or its outcome when the owner answers (ledger.settle).
+    The ledger writes MCS rows only, inside the caller's transaction, and adds nothing to the decision or the answer; a
+    failure is logged and never changes either (the ledger undoes its own part in a savepoint, mcs/ledger.py). A
+    failure that took the whole transaction with it (an interrupt, a full disk) is raised, as from any statement of the
+    executive's own: the decision was not recorded."""
+    try:
+        from ..mcs import ledger
+        call(ledger)
+    except Exception as exc:          # noqa: BLE001 - logged; the decision or the answer stands as it is
+        if not db.in_transaction:
+            raise
+        detail = type(exc).__name__   # (a database error by its SQLite name and message: never a bound value)
+        if isinstance(exc, sqlite3.DatabaseError):
+            name = getattr(exc, "sqlite_errorname", None)
+            detail += f"{f' {name}' if name else ''}: {str(exc)[:200]}"
+        log.warning("MCS observation failed (%s); the executive's result is unchanged", detail)
+
+
 def _decide(db, epoch, now, record, path):
     beliefs.require_epoch(db, epoch)
     cfg = store.config(db)
@@ -254,7 +277,7 @@ def _decide(db, epoch, now, record, path):
         reason = (f"ask budget exhausted: {asks_used} of {budget} questions already asked in epoch {epoch}"
                   f"{_window_text(window)}; deferring instead of: {reason}")
         decision, kind = "defer", None
-    closed, expired = [], []
+    closed, expired, opened = [], [], None
     if record and allowed:
         version = store.bump_state_version(db)
         # Working-memory decay: questions nobody answered within 7 days (event time) are closed.
@@ -274,13 +297,18 @@ def _decide(db, epoch, now, record, path):
                                  + (f" for {scope}" if scope else ""), pid))
                 closed.append(pid)
         if kind and pending_id is None:
-            pending_id = db.execute(
+            pending_id = opened = db.execute(
                 "INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(?,?,?,?,?)",
                 (epoch, kind, scope, question, now)).lastrowid
             if kind in ("ask", "calibrate"):
                 asks_used += 1
         db.execute("INSERT INTO decisions(epoch,state_version,decision,scope,reason,created_at) VALUES(?,?,?,?,?,?)",
                    (epoch, version, decision, scope, reason, now))
+        if cfg.mcs_observe:
+            _observe(db, lambda ledger: ledger.emit(
+                db, now, epoch=epoch, question=opened, kind=kind, scope=scope, matched=seen.get("matched"),
+                change=seen["assessed"][0].get("change") if "assessed" in seen else None, ended=closed + expired,
+                due_at=now + QUESTION_TTL_SECONDS))
     out = {"decision": decision, "scope": scope, "reason": reason, "pending_id": pending_id,
            "asks_used": asks_used, "ask_budget": budget, "ask_budget_window_seconds": window,
            "closed_pending": closed, "expired_pending": expired}
@@ -557,6 +585,8 @@ def resolve(db, pending_id, resolution, now, *, confirm=None):
         store.bump_state_version(db)
         if changepoint is not None or linked is not None:
             beliefs.record_revision(db, current["epoch"], now, f"resolve:{pending_id}")
+        if not about_web and store.config(db).mcs_observe:
+            _observe(db, lambda ledger: ledger.settle(db, pending_id, confirm, now))
         out = {**dict(zip(_PENDING_COLUMNS, db.execute(select, (pending_id,)).fetchone())),
                "changepoint": changepoint, "link": linked}
         if about_web:

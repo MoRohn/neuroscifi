@@ -44,6 +44,35 @@ PREDICTION_SETTLED_DAYS = 400
 PREDICTION_OPEN_GRACE_DAYS = 30
 PREDICTION_MAX_ROWS = 100_000
 
+# ---- the families the ledger reads but never stores (section 4; mcs/ledger.py) --------------------------------------
+
+# The families of Wave 1 (section 4, the table's last column): the two stored ones, `reading.next` recomputed on read,
+# and the display-only adapters over `web_predictions`. The others (knowledge.review, graph.heldout, resource.breach)
+# are Wave 2's.
+WAVE1_FAMILIES = ("reading.next", "change.alarm", "epoch.match", "retest.still_holds", "hypothesis")
+# Settled by the system's own verification: shown apart, never counted toward competence, a deficiency or a verdict.
+OWN_PIPELINE_FAMILIES = ("retest.still_holds", "hypothesis")
+# The predictor, its version and its settlement rule of each family read on demand (a record the ledger returns, never
+# a column: the database holds only the stored families' words above). `reading.next` is the belief model's reading
+# error in force; the adapters name the Web Cortex records they read.
+READ_PREDICTORS = (("reading.next", "beliefs.reading_error"), ("retest.still_holds", "webcortex.knowledge"),
+                   ("hypothesis", "webcortex.evolution"))
+READ_SETTLEMENT_RULES = (("reading.next", "next_reading"), ("retest.still_holds", "own_verification"),
+                         ("hypothesis", "own_verification"))
+# The strata of a settled record (section 5: kinds, never one scope): `kind` is the scope kind of a reading or an
+# alarm (`mechanism` for an alarm on the mechanism), `epoch` for an epoch match, and for the adapters who made the
+# forecast (evolution._KIND_SQL: an item's confidence, a derived hypothesis, the owner's own estimate).
+STRATUM_KINDS = ("mechanism", "camera", "word", "epoch", "knowledge", "hypothesis", "owner")
+# A `reading.next` record whose time (settled_at, or the issued_at it took from the reading before) is a consolidated
+# reading's consolidation time, not the reading's own (which consolidation does not keep), says so: strata "time".
+CONSOLIDATION_TIME = "consolidation"
+# Scoring (section 4, last paragraph): the log score is capped at ln(1/LOG_SCORE_FLOOR); a figure on fewer than
+# MIN_OUTCOMES outcomes is "not enough outcomes"; every interval is a 90 % interval.
+LOG_SCORE_FLOOR = 0.001
+MIN_OUTCOMES = 20
+NOT_ENOUGH = "not enough outcomes"
+INTERVAL_LEVEL = 0.90
+
 # ---- references: how a forget finds MCS rows (section 3.1 `mcs_refs`, 3.3; mcs/lineage.py) -----------------------
 
 # The MCS records that hold references, and what a reference may name: an epoch by its digest, an owner's question

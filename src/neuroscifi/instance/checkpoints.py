@@ -903,6 +903,9 @@ def _read_forgets(db, now, wanted=None):
             db.execute("SELECT max(seq) FROM evidence_consolidated").fetchone(),
             db.execute("SELECT max(seq) FROM tombstones").fetchone())),
         "datasets": [r[0] for r in db.execute("SELECT id FROM datasets WHERE deleted_at IS NOT NULL")],
+        # The MCS predictions the live file holds: the copy keeps no other (lineage.replay; None: the live file has no
+        # MCS tables to ask, and the copy is then tested only against itself, as with no live file).
+        "mcs": lineage.ids(db),
         "roots": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_roots").fetchall(),
         # One kind of a name the other channel still holds (governance.scrub_roots scoped; schema 15).
         "forgotten_scopes": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_scopes").fetchall(),
@@ -1187,7 +1190,7 @@ def _replay(copy, forgets, now):
     # (an artifact removed above took its form outcomes with it, by schema 21's trigger)
     outcomes_removed = _learn().replay(copy, forgets.get("form_outcomes") if forgets else None, version)
     # Last of all: the MCS rows that what the copy no longer holds leaves unsupported (ARCHITECTURE 3.3).
-    mcs_removed = lineage.replay(copy)
+    mcs_removed = lineage.replay(copy, live=forgets.get("mcs") if forgets else None)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")

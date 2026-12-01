@@ -131,6 +131,15 @@ def test_the_gaps_are_exactly_these():
                                           ("individual", "voice_segments"), ("webcache", "urls"),
                                           ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
         "forgotten_research_sources_in_surviving_knowledge": (("individual", "web_knowledge"),),
+        # registered by the critic's ruling of 2026-11-30 (MCS lane 1-B), not repaired: the governance scrub's lane
+        "names_in_claim_subject_flags": (("individual", "web_claims"), ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
+        "forgotten_source_addresses_in_other_pages": (("individual", "web_sources"), ("individual", "web_claims"),
+                                                      ("individual", "web_claim_links"), ("individual", "web_knowledge"),
+                                                      ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
+        "forgotten_host_named_in_statements": (("individual", "web_claims"), ("individual", "web_knowledge"),
+                                               ("individual", "web_tasks"), ("individual", "web_feedback"),
+                                               ("individual", "web_predictions"), ("individual", "web_claim_links"),
+                                               ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
         "archives_outside_the_registry": (("files", "<stem>.checkpoints/checkpoint-*.nsfa"),),     # MCS lane 1-A
     }
     ruled = {**forget_rules.RULES, "files": forget_rules.FILES}

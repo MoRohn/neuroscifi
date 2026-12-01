@@ -72,7 +72,7 @@ def test_a_damaged_saved_value_reads_as_off_and_the_status_path_names_it(individ
     assert store.config(db).mcs_observe is False
     problems = [p for p in store.setting_problems(db) if "mcs_observe" in p]
     assert len(problems) == 1 and "stays off" in problems[0] and repr(damaged) in problems[0]
-    assert "comes with the MCS commands" in problems[0]
+    assert "`nsf mcs observe on|off`" in problems[0]
     store.set_config(db, {"mcs_observe": False}, T0 + 1)               # setting it again repairs the row
     assert [p for p in store.setting_problems(db) if "mcs_observe" in p] == []
     assert json.loads(store._meta(db, "config"))["mcs_observe"] is False

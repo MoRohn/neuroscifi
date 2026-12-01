@@ -95,7 +95,9 @@ def _self_record(c) -> dict:
     fields already reports its own failure: self_description._guarded)."""
     from .. import self_description
     try:
-        record = self_description.build(c.db, c.path, c.now)
+        # The MCS section (`development`) is not built for the page (it lists every field of the record): the console
+        # view of it is Wave 6 (docs/mcs/ARCHITECTURE.md 15).
+        record = self_description.build(c.db, c.path, c.now, development=False)
         return {"self": record, "self_short": self_description.short(record)}
     except Exception as exc:                  # noqa: BLE001 - the overview shows that it could not be read
         return {"self": None, "self_short": None,

@@ -1,6 +1,6 @@
-"""ARCHITECTURE 13, states S1 and S2 as Wave 1 has them (lane 1-A): with MCS present and every setting off (S1), and
-with `mcs_observe` on and MCS rows written for every question the executive opens (S2), the individual computes what
-the software before MCS computes, bit for bit.
+"""ARCHITECTURE 13, states S1 and S2 as Wave 1 has them (lanes 1-A and 1-B): with MCS present and every setting off
+(S1), and with `mcs_observe` on and the ledger writing its rows from the executive's own hook (S2), the individual
+computes what the software before MCS computes, bit for bit, and its commands print what they printed.
 
 The comparator is the script of events of _identity_script.py run by the code of BEFORE (the tree this lane started
 from: schema 21, no MCS in the product), read from git and run in a subprocess. Compared: after every step, compute,
@@ -12,12 +12,10 @@ second comparator. The full matrix (S3 to S9, the corpus of seven scenarios and 
 commit and the stored snapshots) is lane 4-B's."""
 import json
 from pathlib import Path
-import secrets
 
 import pytest
 
-from neuroscifi.instance import beliefs, schema, store
-from neuroscifi.mcs import contracts, lineage
+from neuroscifi.instance import schema, store
 import _before
 import _identity_script as script
 
@@ -60,30 +58,6 @@ def _without(value, keys):
         except ValueError:
             return value
     return value
-
-
-def _emit(db, pending_id, epoch, scope):
-    """What the ledger writes when the executive opens a question with mcs_observe on (ARCHITECTURE 4): a change
-    alarm on a scope's question (its scope, epoch, question and the reading the suspected change starts at), an
-    epoch match on an epoch question (its epoch and the candidate epoch)."""
-    kind, _, name = scope.partition(":")
-    pid = contracts.PREDICTION_ID_PREFIX + secrets.token_hex(contracts.PREDICTION_ID_HEX // 2)
-    refs = [("question", pending_id)]
-    if kind == "epoch":
-        family, scope_digest = "epoch.match", None
-        refs.append(("epoch", lineage.digest(db, name)))
-    else:
-        channel = {"camera": "camera", "partner": "word"}[kind]
-        family, scope_digest = "change.alarm", lineage.digest(db, epoch, channel, name)
-        state = beliefs.compute(db, epoch)
-        since = state["sensors" if channel == "camera" else "partners"][name].get("suspected_since_seq")
-        refs += [("reading", since)] if since else []
-    db.execute("INSERT INTO mcs_predictions(id,family,target_kind,target_ref,scope_digest,epoch_digest,issued_at,"
-               "issued_state_version,due_at,distribution,mechanism,mechanism_version,settlement_rule,status) "
-               "VALUES(?,?,'question',?,?,?,?,?,NULL,?,'beliefs.detect_change','v1','owner_answer','open')",
-               (pid, family, pending_id, scope_digest, lineage.digest(db, epoch), script.T0,
-                store.state_version(db), json.dumps({"p": 0.5, "llr": 0.0})))
-    db.executemany("INSERT INTO mcs_refs VALUES('prediction',?,?,?)", [(pid, k, v) for k, v in refs])
 
 
 def test_s1_every_setting_off_computes_what_the_software_before_mcs_computes(before, tmp_path):
@@ -129,8 +103,11 @@ def test_s1_on_a_file_migrated_in_the_middle_computes_the_same_but_the_state_ver
 
 
 def test_s2_observing_with_mcs_rows_computes_what_the_software_before_mcs_computes(before, tmp_path):
+    """With `mcs_observe` on the executive's own hook writes the ledger's rows (lane 1-B: mcs/ledger.py): a change
+    alarm when it asks about the remounted camera, an epoch match when it asks whether tomorrow continues desk, each
+    settled by the owner's answer, and nothing for the partner's meaning (not a prediction with an outcome)."""
     path = tmp_path / "s2.sqlite"
-    now = script.run(path, config=store.InstanceConfig(mcs_observe=True), emit=_emit)
+    now = script.run(path, config=store.InstanceConfig(mcs_observe=True))
     removed = [row[3]["effects"].get("mcs_removed") for row in now["seen"] if row[2] == "result" and
                "effects" in row[3]]
     assert any(removed), "the forgets of the script removed MCS rows: the comparison met the hooks"
@@ -140,7 +117,41 @@ def test_s2_observing_with_mcs_rows_computes_what_the_software_before_mcs_comput
     assert now != before
     with store.connect(path) as made:
         assert store.config(made).mcs_observe is True
-        held = made.execute("SELECT family, scope_digest, epoch_digest FROM mcs_predictions").fetchall()
-        # the partner forgotten and the epoch forgotten left no row; the confirmed camera change of desk stays
-        assert held == [("change.alarm", lineage.digest(made, "desk", "camera", "cam-a"),
-                         lineage.digest(made, "desk"))]
+        held = made.execute("SELECT family, scope_digest, epoch_digest, status, outcome, outcome_source "
+                            "FROM mcs_predictions").fetchall()
+        # the first forget of a desk reading took both rows (ADR-091 decision 3): the desk alarm, whose epoch lost a
+        # reading, and the match, as every epoch match goes when any epoch loses one (its posterior is over them all)
+        assert held == []
+    assert removed == [{"mcs_predictions": 2, "mcs_refs": 6}, None, None, None]
+
+
+def test_s2_the_printed_lines_of_the_commands_are_the_lines_printed_with_the_setting_off(tmp_path, monkeypatch,
+                                                                                         capsys):
+    """`nsf decide --record`, `nsf resolve`, `nsf pending --all`, `nsf status` and `nsf explain`, run by the CLI on
+    twin individuals (the same instance id, the same readings, the same clock), one observing and one not: every byte
+    they print is the same, and only the observing one holds MCS rows."""
+    from neuroscifi import cli
+    from neuroscifi.instance import cli as instance_cli
+    from _ledger_world import T0 as W0, World, create
+    printed = {}
+    for observe in (False, True):
+        path = tmp_path / f"{observe}.sqlite"
+        db = create(path, observe=observe)
+        w = World(db)
+        from neuroscifi.instance import evidence
+        evidence.start_epoch(db, "desk", W0)
+        w.rounds("desk", 12)
+        w.rounds("desk", 6, partner=1)
+        db.close()
+        clock = iter(W0 + 1000 + k for k in range(100))
+        monkeypatch.setattr(instance_cli.time, "time", lambda: next(clock))
+        capsys.readouterr()
+        for argv in (["decide", "desk", "--record"], ["resolve", "1", "yes, it was remounted", "--confirm"],
+                     ["decide", "desk", "--record"], ["pending", "--all"], ["status", "desk"], ["explain", "desk"]):
+            assert cli.main([*argv, "--db", str(path)]) in (0, None)
+        printed[observe] = capsys.readouterr()
+        with store.connect(path) as made:
+            count = made.execute("SELECT count(*) FROM mcs_predictions WHERE status='settled'").fetchone()[0]
+        assert count == (1 if observe else 0)
+    assert printed[True] == printed[False]
+    assert "calibrate" in printed[True].out

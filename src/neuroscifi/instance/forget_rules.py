@@ -754,17 +754,23 @@ INDIVIDUAL = {
     "mcs_predictions": Rule(
         "orphan", "Predictions with a real later outcome that have no other home (change alarms and epoch matches, "
         "written only with mcs_observe on). No name: a scope or an epoch is an instance-salted digest. Deleted in the "
-        "forget's transaction when its scope or epoch holds no learning reading any more, or when the owner's "
-        "question or a reading it names is gone (every forget of evidence, a reading, a partner, a camera or an "
-        "epoch, and the sweep's expiry, test what they removed; a forget logged by older software still running on "
-        "the file is caught up by the next forget or sweep); a restore or rewrite tests every row in the copy after "
-        "every other replay.",
-        by=("mcs.lineage:readings_forgotten", "mcs.lineage:purge_orphans", "instance.governance:_mcs_forgotten",
-            "instance.governance:mcs_catch_up", "instance.governance:_remove"),
+        "forget's transaction when its scope or epoch holds no learning reading any more, when the owner's question or "
+        "a reading it names is gone, and whenever a learning reading leaves its epoch, an epoch it names or an epoch "
+        "its own continues (any epoch, for an epoch match: ADR-091 decision 3; an expiry that keeps the reading "
+        "consolidated takes nothing); every forget of evidence, a reading, a partner, a camera or an epoch, and the "
+        "sweep's expiry, test what they removed; a forget logged by older software still running on the file is "
+        "caught up by the next forget or sweep. A restore or rewrite tests every row in the copy after every other "
+        "replay and keeps only the rows the live file still holds. Retention (mcs.lineage:retain, at every recorded "
+        "decision while observing and at every sweep): closed 30 days past due, deleted 400 days after closing, at "
+        "most 100,000 rows.",
+        by=("mcs.lineage:readings_forgotten", "mcs.lineage:purge_orphans", "mcs.lineage:retain",
+            "instance.governance:_mcs_forgotten", "instance.governance:mcs_catch_up", "instance.governance:_remove",
+            "instance.governance:sweep"),
         replay=("mcs.lineage:replay", "instance.checkpoints:_replay"),
         test=(_MCS_LINEAGE + "test_every_forget_of_a_scope_leaves_no_mcs_row_of_it_by_name_or_digest",
               _MCS_LINEAGE + "test_a_restore_from_before_between_or_after_the_forgets_holds_no_row_of_them",
-              _MCS_LINEAGE + "test_a_forgotten_reading_takes_the_predictions_that_name_it")),
+              _MCS_LINEAGE + "test_a_forgotten_reading_takes_the_predictions_that_name_it",
+              "tests/mcs/test_ledger_fuzz.py::test_no_row_survives_a_reading_it_was_computed_from")),
     "mcs_refs": Rule(
         "orphan", "What each MCS record names (an epoch digest, a question id, a reading's seq): how a forget finds "
         "the records resting on what it removed. Never rewritten; deleted with its record (trigger, and by the purge).",
@@ -1097,6 +1103,56 @@ GAPS = {
             "claim cites stays), live and in replay. Whether a forgotten task's sources leave knowledge that other "
             "research still supports is the owner's decision.",
         size="S once decided: the pruning exists for a source forget"),
+    "names_in_claim_subject_flags": Gap(
+        tables=(("individual", "web_claims"), ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
+        survives="A forgotten partner's name kept in a claim's flags: flags[\"subject\"] (the question's word stems "
+                 "the statement names, lower case: `zqkestrel`), flags[\"primary_subject\"] (the name as written) and, "
+                 "with attribution_independence on, flags[\"credited\"] (`name:<the name>`, when a sentence credits "
+                 "the partner: \"..., Zqkestrel says.\"). forget_partner's root scrub rewrites a claim's text, title "
+                 "and key and never reads its flags, so the claim stays, with the name in its flags, as long as its "
+                 "research is held; a restore replays the same scrub, so every restored copy and every archive "
+                 "written after the forget hold it too (seen at the default settings, live and restored, by lane 1-B's "
+                 "probe of 2026-11-30).",
+        consequence="A name the owner asked to forget stays in the individual's file, in the clear, inside the claims "
+                    "of any research whose question named it, until that research or that source is forgotten.",
+        fix="Scrub the flags that hold words of a statement (subject, primary_subject, credited) with the root scrub, "
+            "live and in its replay (checkpoints._scrub_copy), as text and key are; or drop those flags from a claim "
+            "the scrub touches and recompute what reads them. The repair belongs to the follow-up lane on the "
+            "governance scrub.",
+        size="S-M: the scrub's column list and the flags' readers (claims.different_subjects, the credit rule)"),
+    "forgotten_source_addresses_in_other_pages": Gap(
+        tables=(("individual", "web_sources"), ("individual", "web_claims"), ("individual", "web_claim_links"),
+                ("individual", "web_knowledge"), ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
+        survives="forget_source by domain or by address removes the source's own rows, not another page's record of "
+                 "it: a page whose canonical URL is on the forgotten host keeps it (web_sources.canonical_url, "
+                 "web_claims.source_url and canonical_url, web_claim_links.dst, the url of its entry in "
+                 "web_knowledge.sources), and claims keep its origin keys in flags[\"origin\"]: `site:<host>` for "
+                 "such a canonical URL and `doc:<the forgotten page's address, path included>` for a near-identical "
+                 "copy of it (claims.document_origins). Seen at the default settings, live and in a copy restored from "
+                 "an archive taken before the forget (the replay removes what the live forget removed, no more).",
+        consequence="After forgetting a source, its host, and for a copied story its full address, stay readable in "
+                    "the records of the pages that copied or pointed to it, as long as their research is held.",
+        fix="Let the source forget also find and relabel (or drop) another page's canonical URL and origin keys that "
+            "name the forgotten host or address, live and in replay_web_forgets; an origin key so relabelled must "
+            "still group the copies it grouped. Whether such pages go with the source is the owner's decision.",
+        size="M: the source forget's search, its replay and the grouping's keys"),
+    "forgotten_host_named_in_statements": Gap(
+        tables=(("individual", "web_claims"), ("individual", "web_knowledge"), ("individual", "web_tasks"),
+                ("individual", "web_feedback"), ("individual", "web_predictions"), ("individual", "web_claim_links"),
+                ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
+        survives="A host's name written inside a statement (\"..., the Zqhostlabel desk reports.\") by pages of other "
+                 "hosts survives forget_source of that host's domain: in the claims' text and key, the knowledge "
+                 "item's key and statement (`compiler version zqhostlabel zqkestrel`), web_feedback.key, "
+                 "web_predictions.criteria, web_claim_links.detail, and the stored task's checkpoint and report "
+                 "(web_tasks.checkpoint, result). A source forget matches addresses, never words of a statement. Seen "
+                 "at the default settings with the real orchestrator on local fixture pages, live and restored alike.",
+        consequence="Forgetting a source by its domain does not forget the name it goes by: other pages' statements "
+                    "that quote it, and the knowledge built from them, keep it.",
+        fix="Either say plainly that a source forget removes the source and not its name, or scrub the host's label "
+            "out of statements, keys and task reports as the root scrub does for a partner (which would change "
+            "keys, and so the identity of knowledge items, as a partner forget does). The owner's decision; the "
+            "repair belongs to the follow-up lane on the governance scrub.",
+        size="M-L: a label scrub over statements and keys, and its replay"),
     "artifact_store_corrupt_copies": Gap(
         tables=(("files", "<stem>.artifacts.sqlite.corrupt-*"),),
         survives="A damaged artifact store renamed aside (artifacts/store.py Sidecar._quarantine) keeps every "

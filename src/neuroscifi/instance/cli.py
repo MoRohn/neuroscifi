@@ -277,7 +277,8 @@ def _regulation(db, args, now):
 def _self(db, args, now):
     """`nsf self`: the self-description record (self_description.build), or with --short its plain sentences."""
     from .. import self_description
-    record = self_description.build(db, store.resolve_db(args), now)
+    # the MCS section is built only where it is shown: the record, not its plain sentences (self_description.build)
+    record = self_description.build(db, store.resolve_db(args), now, development=not args.short)
     return {"short": self_description.short(record)} if args.short else record
 
 

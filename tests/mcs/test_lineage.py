@@ -149,20 +149,18 @@ def _forget_readings(db, seqs, now):
 
 
 FORGETS = {
-    # kind: (forget, the scopes it removes, the epochs it removes, the predictions that must stay)
+    # kind: (forget, the scopes it removes, the epochs it removes, the predictions that must stay). A learning reading
+    # leaving an epoch takes every row of that epoch and every epoch match (ADR-091 decision 3; lineage's docstring):
+    # the forgets of a partner or a camera in both epochs leave nothing; forgetting lab leaves desk's rows.
     "partner": (lambda db, seqs, now: governance.forget_partner(db, PARTNER, now),
-                [("desk", "word", PARTNER), ("lab", "word", PARTNER)], [], {"desk/" + CAMERA, "lab/" + CAMERA,
-                                                                            "lab<-desk"}),
+                [("desk", "word", PARTNER), ("lab", "word", PARTNER)], [], set()),
     "camera": (lambda db, seqs, now: governance.forget_camera(db, CAMERA, now),
-               [("desk", "camera", CAMERA), ("lab", "camera", CAMERA)], [],
-               {"desk/" + PARTNER, "lab/" + PARTNER, "lab<-desk", "desk/partner@reading"}),
+               [("desk", "camera", CAMERA), ("lab", "camera", CAMERA)], [], set()),
     "epoch": (lambda db, seqs, now: governance.forget_epoch(db, "lab", now),
               [("lab", "word", PARTNER), ("lab", "camera", CAMERA)], ["lab"],
               {"desk/" + CAMERA, "desk/" + PARTNER, "desk/partner@reading"}),
-    "events": (_forget_events, [("desk", "word", PARTNER), ("lab", "word", PARTNER)], [],
-               {"desk/" + CAMERA, "lab/" + CAMERA, "lab<-desk"}),
-    "readings": (_forget_readings, [("desk", "word", PARTNER), ("lab", "word", PARTNER)], [],
-                 {"desk/" + CAMERA, "lab/" + CAMERA, "lab<-desk"}),
+    "events": (_forget_events, [("desk", "word", PARTNER), ("lab", "word", PARTNER)], [], set()),
+    "readings": (_forget_readings, [("desk", "word", PARTNER), ("lab", "word", PARTNER)], [], set()),
 }
 
 
@@ -215,8 +213,9 @@ def test_a_forgotten_reading_takes_the_predictions_that_name_it(individual, tmp_
     archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 50)
     event = db.execute("SELECT id FROM evidence WHERE seq=?", (named,)).fetchone()[0]
     out = governance.forget_evidence(db, event, T0 + 100)
-    assert out["effects"]["mcs_removed"] == {"mcs_predictions": 1, "mcs_refs": 2}
-    assert held(db) == set(made.values()) - {made["desk/partner@reading"]}
+    # the reading left desk: every row of desk, and the epoch match (lab's, naming desk) go; lab's own rows stay
+    assert out["effects"]["mcs_removed"] == {"mcs_predictions": 4, "mcs_refs": 6}
+    assert held(db) == {made["lab/" + CAMERA], made["lab/" + PARTNER]}
     assert str(named) not in [r for (r,) in db.execute("SELECT ref_id FROM mcs_refs WHERE ref_kind='reading'")]
     with restored(db, archive, tmp_path / "restored.sqlite", T0 + 200) as copy:
         assert held(copy) == held(db)
@@ -230,7 +229,7 @@ def test_a_forgotten_consolidated_reading_takes_the_predictions_that_name_it(ind
     governance.sweep(db, T0 + 8 * DAY)
     archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 8 * DAY + 1)
     governance.forget_consolidated(db, seqs[("desk", PARTNER)][2], T0 + 8 * DAY + 2)
-    assert held(db) == set(made.values()) - {made["desk/partner@reading"]}
+    assert held(db) == {made["lab/" + CAMERA], made["lab/" + PARTNER]}
     with restored(db, archive, tmp_path / "restored.sqlite", T0 + 8 * DAY + 3) as copy:
         assert held(copy) == held(db)
 
@@ -247,7 +246,7 @@ def test_a_restore_from_before_between_or_after_the_forgets_holds_no_row_of_them
     governance.forget_epoch(db, "lab", T0 + 80)
     after = checkpoints.create(db, path, tmp_path / "cps", T0 + 90)
     live = held(db)
-    assert live == {made["desk/" + CAMERA]} and traces(db, gone) == []
+    assert live == set() and traces(db, gone) == []                # (the partner left both epochs)
     for n, archive in enumerate((oldest, first, between, after)):
         with restored(db, archive, tmp_path / f"r{n}.sqlite", T0 + 100 + n) as copy:
             assert held(copy) == live and traces(copy, gone) == [], n
@@ -271,11 +270,11 @@ def test_a_forget_in_the_same_transaction_as_an_mcs_write_leaves_nothing(individ
         governance._remove(db, "channel='word' AND root=?", (PARTNER,), T0 + 100, reason="partner_forgotten",
                            cause=f"forget:{label}", kind="partner", target=label,
                            consolidated=("channel='word' AND root=?", (PARTNER,)), scopes=(f"partner:{PARTNER}",))
-        assert pid not in held(db)
+        assert pid not in held(db) and other not in held(db)        # desk lost readings: both its rows go
         # the ledger writing a reference for the removed row afterwards, in the same transaction, is refused
         with pytest.raises(sqlite3.IntegrityError, match="belongs to a record this individual holds"):
             db.execute("INSERT INTO mcs_refs VALUES('prediction',?,'question','1')", (pid,))
-    assert held(db) == {other}
+    assert held(db) == set()
     assert traces(db, digests_of(db, ("desk", "word", PARTNER))) == []
 
 
@@ -332,9 +331,13 @@ def test_readings_forgotten_tests_only_what_was_removed(individual):
     assert held(db) == set(made.values())
     with store.write(db):
         db.execute("DELETE FROM evidence WHERE seq=?", (one,))
-        assert lineage.readings_forgotten(db, [(one, "desk", "word", PARTNER)]) == {"mcs_predictions": 1,
-                                                                                     "mcs_refs": 2}
-    assert held(db) == set(made.values()) - {made["desk/partner@reading"]}
+        # not a learning reading (the caller says): nothing; a learning reading: every row of desk and every match
+        # (the row naming the reading goes either way)
+        assert lineage.readings_forgotten(db, [(one, "desk", "word", PARTNER)], learning=()) == {
+            "mcs_predictions": 1, "mcs_refs": 2}
+        assert lineage.readings_forgotten(db, [(one, "desk", "word", PARTNER)]) == {"mcs_predictions": 3,
+                                                                                     "mcs_refs": 4}
+    assert held(db) == {made["lab/" + CAMERA], made["lab/" + PARTNER]}
     with store.write(db):     # a whole scope gone: its rows; a whole epoch gone: its rows and those naming it
         gone = db.execute("SELECT seq, epoch, channel, root FROM evidence WHERE epoch='desk'").fetchall()
         db.execute("DELETE FROM evidence WHERE epoch='desk'")
@@ -385,8 +388,7 @@ def test_no_forget_and_no_sweep_scans_the_mcs_tables_or_the_journal(individual):
     db.set_trace_callback(None)
     assert [s for s in statements if "mcs_predictions" in s]          # the forgets did reach the MCS rows
     assert _no_scan_of_mcs(db, statements) == []
-    assert held(db) & {made["desk/" + PARTNER], made["lab<-desk"], made["lab/" + CAMERA]} == set()
-    assert made["desk/" + CAMERA] in held(db)
+    assert held(db) == set()        # desk lost a reading at the first forget, lab with its own forget
 
 
 def test_the_scan_check_catches_a_full_purge(individual):
@@ -496,16 +498,16 @@ def test_a_forget_by_older_software_still_running_is_caught_up_by_the_next_sweep
     src = _before.extract(where)
     (where / "old_forget.py").write_text(OLD_FORGET)
     _before.run(src, where, where / "old_forget.py", path, PARTNER, T0 + 100)
-    gone = {made["desk/" + PARTNER], made["lab/" + PARTNER], made["desk/partner@reading"]}
+    gone = set(made.values())                    # the partner's readings left both epochs: every row goes
     assert gone <= held(db)                                  # the older software's forget did not reach them
     before = store.state_version(db)
     if next_step == "sweep":
         out = governance.sweep(db, T0 + 101)
-        assert out["expired"] == 0 and out["mcs_removed"]["mcs_predictions"] == 3
+        assert out["expired"] == 0 and out["mcs_removed"]["mcs_predictions"] == len(gone)
     else:
         event = db.execute("SELECT id FROM evidence WHERE seq=?", (seqs[("desk", CAMERA)][0],)).fetchone()[0]
         out = governance.forget_evidence(db, event, T0 + 101)
-        assert out["effects"]["mcs_removed"]["mcs_predictions"] == 3
+        assert out["effects"]["mcs_removed"]["mcs_predictions"] == len(gone)
     assert held(db) == set(made.values()) - gone
     assert traces(db, digests_of(db, ("desk", "word", PARTNER), ("lab", "word", PARTNER))) == []
     version = store.state_version(db)
@@ -529,10 +531,10 @@ def test_a_restored_copy_is_caught_up_and_its_next_forget_tests_only_what_it_rem
     db, path = individual
     made, seqs = world(db)
     archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 50)
-    governance.forget_partner(db, PARTNER, T0 + 60)
+    governance.forget_epoch(db, "lab", T0 + 60)
     checkpoints.restore(db, archive["id"], tmp_path / "r.sqlite", T0 + 70)
     with closing(store.connect(tmp_path / "r.sqlite")) as copy:
-        assert held(copy) == held(db)
+        assert held(copy) == held(db) and held(db)
         assert not governance._mcs_missed(copy)          # the replay tested every row: nothing left to catch up
         statements = traced(copy)
         event = copy.execute("SELECT id FROM evidence WHERE seq=?", (seqs[("desk", CAMERA)][0],)).fetchone()[0]
@@ -542,8 +544,9 @@ def test_a_restored_copy_is_caught_up_and_its_next_forget_tests_only_what_it_rem
 
 
 def test_a_scope_held_only_by_copied_samples_keeps_its_rows(individual):
-    """Readings with a sample id (copies of one sample) are learning readings too: a forget that leaves a scope only
-    those keeps the scope's rows."""
+    """Readings with a sample id (copies of one sample) are learning readings too: a scope left only those still
+    holds a learning reading, and the full test keeps its rows. (A forget of the plain reading takes both rows: a
+    reading left the epoch.)"""
     db, _ = individual
     evidence.start_epoch(db, "desk", T0)
     for n in range(4):
@@ -553,8 +556,13 @@ def test_a_scope_held_only_by_copied_samples_keeps_its_rows(individual):
                                   "root": PARTNER}, T0 + 10)["seq"]
     kept = predict(db, "desk", "word", PARTNER)
     gone = predict(db, "desk", "word", PARTNER, readings=(plain,))
-    governance.forget_evidence(db, "plain", T0 + 20)
+    with store.write(db):
+        db.execute("DELETE FROM evidence WHERE seq=?", (plain,))
+        assert lineage.scope_live(db, "desk", "word", PARTNER)
+        lineage.purge_orphans(db)
     assert held(db) == {kept} and gone not in held(db)
+    governance.forget_evidence(db, "s0", T0 + 20)
+    assert held(db) == set()
 
 
 def test_a_question_of_another_epoch_takes_the_rows_that_name_it(individual):
@@ -670,12 +678,33 @@ def _naming(db, named):
     return rows
 
 
+def _learning(db):
+    """{epoch: the seqs of its learning readings} (journal events with consent 'learn', consolidated readings)."""
+    out = {}
+    for e, seq in db.execute("SELECT epoch, seq FROM evidence WHERE consent='learn' UNION "
+                             "SELECT epoch, seq FROM evidence_consolidated"):
+        out.setdefault(e, set()).add(seq)
+    return out
+
+
+def _resting_on(db, epochs):
+    """The rows a reading leaving one of `epochs` must take (lineage's docstring), by a plain reading of the tables:
+    rows of those epochs or naming one, and every epoch match when any epoch lost one."""
+    if not epochs:
+        return set()
+    digests = {lineage.digest(db, e) for e in epochs}
+    rows = {i for i, d in db.execute("SELECT id, epoch_digest FROM mcs_predictions") if d in digests}
+    rows |= {i for i, d in db.execute("SELECT owner_id, ref_id FROM mcs_refs WHERE ref_kind='epoch'") if d in digests}
+    return rows | {i for (i,) in db.execute("SELECT id FROM mcs_predictions WHERE family='epoch.match'")}
+
+
 @pytest.mark.parametrize("seed", range(8))
 def test_a_targeted_forget_removes_what_the_full_test_removes_of_what_it_forgot(tmp_path, monkeypatch, seed):
     """After each random forget: no row names what it forgot (even an epoch, a camera or a partner that held no
-    reading); it removed nothing the full test (purge_orphans, run instead of the targeted test on a copy of the file
-    before the forget) keeps; and whatever the full test removes that it left was already unsupported before it
-    (rows naming nothing that exists, which no forget is about)."""
+    reading); no row survives whose epoch, or an epoch it names, lost a learning reading (and no epoch match, when any
+    did); everything else the forget removed the full test (purge_orphans, run instead of the targeted test on a copy
+    of the file before the forget) removes too; and whatever the full test removes that it left was already
+    unsupported before it (rows naming nothing that exists, which no forget is about)."""
     import random
     rng = random.Random(seed)
     db, epochs, roots = _random_individual(rng, tmp_path / "live.sqlite")
@@ -690,14 +719,19 @@ def test_a_targeted_forget_removes_what_the_full_test_removes_of_what_it_forgot(
             before.close()
             named, act = _forget(rng, db, epochs, roots, now)
             full = _copy(db, tmp_path / f"f{step}.sqlite")
-            had = held(db)
+            had, learning = held(db), _learning(db)
             act(db)
+            after = _learning(db)
+            lost = {e for e, seqs in learning.items() if seqs - after.get(e, set())}
+            lost |= {e for e in epochs if lineage.digest(db, e) in named.get("epochs", ())}
+            explained = _resting_on(full, lost)             # of the rows held before the forget
             with monkeypatch.context() as m:
                 m.setattr(lineage, "readings_forgotten", lambda d, readings, **kw: lineage.purge_orphans(d))
                 act(full)
             live, kept = held(db), held(full)
             full.close()
-            assert live <= had and kept <= live, (seed, step)
+            assert live <= had and live & explained == set(), (seed, step)
+            assert kept - live <= explained, (seed, step)
             assert live - kept <= unsupported, (seed, step)
             assert _naming(db, named) == set(), (seed, step, named)
     finally:
