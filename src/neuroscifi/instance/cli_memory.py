@@ -1,5 +1,6 @@
 """`nsf memory | forget | promote | sweep | checkpoint` commands."""
 from pathlib import Path
+import sys
 
 from . import checkpoints, governance, memory, store
 
@@ -106,6 +107,14 @@ def register(sub, *, with_db, run):
     store.add_db_argument(p)
     p.set_defaults(handler=with_db(lambda db, a, now: governance.sweep(db, now)))
 
+    def _listing(db, a, now):
+        """The registry; archive files in the folder it does not list are named on stderr, apart from it."""
+        unknown = checkpoints.unknown_archives(db, store.resolve_db(a))
+        if unknown:
+            print(f"Not in this individual's registry: {', '.join(unknown)}; {checkpoints.NOT_IN_REGISTRY}.",
+                  file=sys.stderr)
+        return checkpoints.listing(db)
+
     p = sub.add_parser("checkpoint", help="verified archives of the instance")
     csub = p.add_subparsers(dest="checkpoint_what", required=True)
 
@@ -124,7 +133,7 @@ def register(sub, *, with_db, run):
 
     sub_cmd("create", lambda db, a, now: checkpoints.create(
         db, store.resolve_db(a), _dir(a), now, policy=a.policy), dir_option=True, policy=True)
-    sub_cmd("list", lambda db, a, now: checkpoints.listing(db))
+    sub_cmd("list", _listing)
     sub_cmd("verify", lambda db, a, now: checkpoints.verify(db, a.id, now)).add_argument("id", type=int)
     q = sub_cmd("restore", lambda db, a, now: checkpoints.restore(db, a.id, a.dest, now))
     q.add_argument("id", type=int)

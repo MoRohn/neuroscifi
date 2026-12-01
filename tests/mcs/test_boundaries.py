@@ -21,6 +21,7 @@ MODULES = {
     "mcs/contracts.py": set(),
     "mcs/registry.py": {"neuroscifi.mcs.contracts"},
     "mcs/plasticity.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.registry"},
+    "mcs/lineage.py": {"neuroscifi.mcs.contracts", "neuroscifi.instance.store"},     # Wave 1 lane 1-A
 }
 # Pure modules: no database, no file, no SQL, no process; only these standard-library modules.
 PURE = {"mcs/__init__.py", "mcs/contracts.py", "mcs/registry.py", "mcs/plasticity.py"}
@@ -30,7 +31,7 @@ PURE_CALLS = {"open", "eval", "exec", "compile", "__import__", "execute", "execu
 # No MCS module imports these (section 2): the measurement side, and the inference gateway (no model is called).
 NEVER = ("neuroscifi.acceptance", "neuroscifi.inference")
 # The MCS tables each module may INSERT into, UPDATE or DELETE from (section 2: none on a table it does not own).
-WRITES: dict[str, set] = {}
+WRITES: dict[str, set] = {"mcs/lineage.py": {"mcs_predictions", "mcs_refs"}}
 # Calls no MCS module makes (section 2), and calls only the named modules make.
 FORBIDDEN = {"neuroscifi.instance.rules.register", "neuroscifi.webcortex.state.set_config", "neuroscifi.background.cli",
              "neuroscifi.instance.evidence.observe", "neuroscifi.webcortex.consolidate.run",
@@ -41,9 +42,10 @@ ONLY = {"neuroscifi.instance.store.set_config": {"mcs/cli.py"},
 NOT_SENTINEL = {"mcs/plasticity.py", "mcs/diagnose.py", "mcs/lifecycle.py"}
 # Product packages that may import neuroscifi.mcs only through the hooks named in ARCHITECTURE 2 (governance and
 # checkpoints: lineage; beliefs: plasticity.profiles; executive: ledger.emit), each listed here with the MCS module
-# it imports when the lane that wires it adds it. None is wired yet.
+# it imports when the lane that wires it adds it. Wired: governance and checkpoints (Wave 1 lane 1-A).
 PRODUCT = ("instance", "webcortex", "resources")
-HOOKS: dict[str, set] = {}
+HOOKS: dict[str, set] = {"instance/governance.py": {"neuroscifi.mcs.lineage"},
+                         "instance/checkpoints.py": {"neuroscifi.mcs.lineage"}}
 
 SQL = re.compile(r"\b(?:SELECT|INSERT|UPDATE|DELETE|CREATE|DROP|ALTER|PRAGMA|ATTACH|REPLACE)\s", re.IGNORECASE)
 # The table of a write, bare, quoted ("t", `t`, [t]) or schema-qualified (main.t).

@@ -26,6 +26,7 @@ from pathlib import Path
 import secrets
 import sqlite3
 
+from ..mcs import lineage
 from . import imagined, store
 from .errors import Gone, NotFound, ValidationError
 from .schema import has_consolidated
@@ -605,12 +606,22 @@ def _remove(db, where, params, now, *, reason, cause, kind, target, drop_epoch=N
     linked = [e for (e,) in db.execute(f"SELECT epoch FROM epoch_links WHERE source_epoch IN "
                                        f"({','.join('?' * len(sources))}) ORDER BY epoch", sources)
               if e != drop_epoch and e not in sources]
+    # the owner's questions the epoch's forget deletes (MCS rows naming one go with it: _mcs_forgotten)
+    questions = [i for (i,) in db.execute("SELECT id FROM pending WHERE epoch=?", (drop_epoch,))] \
+        if drop_epoch is not None else []
     derived = drop_epoch_rows(db, drop_epoch, now) if drop_epoch is not None else {}
     if scopes:
         derived = derived | {"changepoints": derived.get("changepoints", 0) + db.execute(
             f"DELETE FROM changepoints WHERE scope IN ({','.join('?' * len(scopes))})", tuple(scopes)).rowcount}
+    # what the owner named, tested for MCS rows even when no reading went with it (an epoch, a camera or a partner
+    # that holds none): the rows naming it go too, and the forget is recorded like any other
+    named = {"epochs": [drop_epoch] if drop_epoch is not None else [],
+             "roots": [({"partner": "word"}.get(k, k), root) for k, _, root in (s.partition(":") for s in scopes)]}
+    early = {}
     if not rows and not folded_rows and not any(derived.values()):
-        return None
+        _mcs_forgotten(db, early, [], questions, None, **named)
+        if not early:
+            return None
     kept, turned_away = set(), 0
     if consolidate and rows and has_consolidated(db) and db.execute(
             f"SELECT 1 FROM evidence WHERE ({where}) AND consent='learn' LIMIT 1", params).fetchone():
@@ -679,8 +690,11 @@ def _remove(db, where, params, now, *, reason, cause, kind, target, drop_epoch=N
         effects["derived_deleted"] = derived
     logged = db.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
                         (kind, target, now, json.dumps(effects, sort_keys=True))).lastrowid
+    _mcs_removed(effects, early.get("mcs_removed", {}))
+    _mcs_forgotten(db, effects, [(r[0], r[2], r[3], r[4]) for r in rows], questions, logged, **named)
     # after the log row: an epoch's row outlives its forget, so that row is what says the epoch is gone
-    if _imagined_cascade(db, effects, now, forms).get("imagined_removed"):
+    cascaded = _imagined_cascade(db, effects, now, forms)
+    if cascaded.get("imagined_removed") or cascaded.get("mcs_removed"):
         db.execute("UPDATE deletion_log SET effects=? WHERE id=?", (json.dumps(effects, sort_keys=True), logged))
     return effects
 
@@ -707,6 +721,66 @@ def _imagined_cascade(db, effects, now, forms=()):
     return effects
 
 
+# The MCS rows (mcs.lineage, ARCHITECTURE 3.3). Every forget of readings and the sweep's expiry pass lineage what they
+# removed (_remove); web, dataset and conversation forgets remove nothing an MCS row rests on. MCS_CHECKED_KEY (meta)
+# holds the id of the last deletion_log row whose removal the MCS rows were brought up to: a forget of readings logged
+# after it by another hand (software older than schema 22, still running on the file) makes the next forget or sweep
+# test every MCS row once (mcs_catch_up).
+MCS_CHECKED_KEY = "mcs_lineage"
+_MCS_KINDS = ("evidence", "consolidated", "partner", "camera", "epoch", "sweep")     # _remove's deletion_log kinds
+
+
+def _mcs_removed(effects, removed):
+    """Add the MCS rows a lineage call removed ({table: rows}) to effects["mcs_removed"] (absent while none)."""
+    for table, count in removed.items():
+        effects.setdefault("mcs_removed", {})
+        effects["mcs_removed"][table] = effects["mcs_removed"].get(table, 0) + count
+
+
+def _mcs_missed(db, logged=None):
+    """Whether a removal of readings was logged after MCS_CHECKED_KEY without reaching the MCS rows (not `logged`)."""
+    row = db.execute("SELECT value FROM meta WHERE key=?", (MCS_CHECKED_KEY,)).fetchone()
+    try:
+        checked = int(row[0]) if row else 0
+    except (TypeError, ValueError):
+        checked = 0
+    return db.execute(f"SELECT 1 FROM deletion_log WHERE id>? AND id IS NOT ? AND target_kind IN "
+                      f"({','.join('?' * len(_MCS_KINDS))}) LIMIT 1", (checked, logged, *_MCS_KINDS)).fetchone() \
+        is not None
+
+
+def mcs_checked(db):
+    """Record that the MCS rows are consistent with every removal logged so far. Caller owns the transaction."""
+    db.execute("INSERT INTO meta(key,value) VALUES(?, (SELECT coalesce(max(id),0) FROM deletion_log)) "
+               "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (MCS_CHECKED_KEY,))
+
+
+def _mcs_forgotten(db, effects, readings, questions, logged, *, epochs=(), roots=()):
+    """What this removal of readings (and of a forgotten epoch's questions, and the epoch, camera or partner the owner
+    named) leaves unsupported among the MCS rows, tested on what it removed; every row once when an earlier removal
+    did not reach them. Caller owns the txn."""
+    if not lineage.held(db):
+        return
+    if _mcs_missed(db, logged):
+        _mcs_removed(effects, lineage.purge_orphans(db))
+    else:
+        _mcs_removed(effects, lineage.readings_forgotten(db, readings, questions=questions, epochs=epochs,
+                                                         roots=roots))
+    mcs_checked(db)
+
+
+def mcs_catch_up(db):
+    """At the sweep: when a removal of readings was logged that did not reach the MCS rows, test every row once.
+    Caller owns the transaction. Returns {table: rows deleted} ({} after one or two indexed reads otherwise)."""
+    if not lineage.held(db) or not _mcs_missed(db):
+        return {}
+    removed = lineage.purge_orphans(db)
+    mcs_checked(db)
+    if removed:
+        store.bump_state_version(db)     # the end of that earlier forget: the archives it made stale stay stale
+    return removed
+
+
 def _stale_all(db, stale=()):
     """Mark every valid checkpoint stale. Caller owns the transaction. Returns the ids now stale (sorted)."""
     more = [r[0] for r in db.execute("SELECT id FROM checkpoints WHERE status='valid' ORDER BY id")]
@@ -730,7 +804,16 @@ def _result(db, effects, *, cleanup=True):
     stale = (effects or {}).get("checkpoints_stale") or []
     if stale:
         out["next_steps"] = [REBUILD_HINT.format(n=len(stale))]
-    return out | sidecars
+    path = store.database_path(db)
+    return out | sidecars | (unknown_archives(db, path) if effects and path is not None else {})
+
+
+def unknown_archives(db, path):
+    """{"archives_not_in_registry": {"files", "note"}} when the checkpoint folder holds archive files this
+    individual's registry does not list (a forget does not reach them: checkpoints.NOT_IN_REGISTRY), else {}."""
+    from . import checkpoints       # lazy: checkpoints imports this module
+    names = checkpoints.unknown_archives(db, path)
+    return {"archives_not_in_registry": {"files": names, "note": checkpoints.NOT_IN_REGISTRY}} if names else {}
 
 
 def forget_evidence(db, event_id, now, *, reason="forgotten"):
@@ -1001,6 +1084,10 @@ def sweep(db, now, *, wait=None):
                              (now,)).rowcount
         expired_imagined = imagined.expire(db, now)
         repaired = repair_if_owed(db)           # what a forget could not reach in its moment (review 6 M-3, 7 M2)
+        mcs = dict((effects or {}).get("mcs_removed") or {})
+        caught = mcs_catch_up(db)               # MCS rows a forget by older software did not reach
+        for table, count in caught.items():
+            mcs[table] = mcs.get(table, 0) + count
         stale = effects["checkpoints_stale"] if effects else []
         if streams:
             stale = _stale_all(db, stale)
@@ -1020,6 +1107,8 @@ def sweep(db, now, *, wait=None):
         out["imagined_expired"] = expired_imagined          # absent while zero
     if repaired:
         out["transcript_lines_repaired"] = repaired         # absent while zero
+    if mcs:
+        out["mcs_removed"] = mcs                            # absent while none (as in the deletion log)
     problems = [p for p in store.setting_problems(db) if "consolidat" in p or "settings" in p] + cleanup_problems(db)
     if effects and (effects.get("consolidated") or effects.get("not_consolidated")):
         # Only a sweep that met learning events looks at the limit: the usual sweep, which expires nothing, costs
@@ -1027,9 +1116,19 @@ def sweep(db, now, *, wait=None):
         problems += store.consolidation_warnings(db)
     if problems:
         out["warnings"] = problems                          # absent for sound settings below the warning share
-    if effects or streams or expired_imagined or repaired:
+    if effects or streams or expired_imagined or repaired or mcs:
         out["wal_checkpoint"] = store.truncate_wal(db)
     left = clear_sidecars(db, now=now, wait=wait, report=False)     # what a forget's clean-up left beside it
+    path = store.database_path(db)
+    if path is not None:
+        from . import checkpoints       # lazy: checkpoints imports this module
+        unfinished = checkpoints.remove_unfinished(db, path)
+        if unfinished.get("removed"):
+            out["unfinished_archives_removed"] = unfinished["removed"]      # one a killed checkpoint began here
+        if unfinished.get("left"):              # ... or in another folder: named, never removed
+            out["unfinished_archives_elsewhere"] = {"files": unfinished["left"],
+                                                    "note": checkpoints.UNFINISHED_ELSEWHERE}
+        out |= unknown_archives(db, path)
     if left:
         out["forget_cleanup"] = left                        # absent while nothing was left
     return out

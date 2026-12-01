@@ -106,7 +106,7 @@ def test_the_trigger_still_refuses_every_other_change_of_a_snapshot(instance):
                 db.execute("UPDATE graph_revisions SET status=? WHERE id=?", (status, rev))
 
 
-def test_migration_15_changes_no_row_of_a_version_14_file(tmp_path):
+def test_migration_15_changes_no_row_of_a_version_14_file(tmp_path, monkeypatch):
     """Additive: a version-14 file with graphs, datasets and evidence gains forgotten_scopes and the new triggers (and,
     by migration 16 after it, the copied flags); every row of every table is what it was."""
     from neuroscifi.instance import schema
@@ -130,6 +130,9 @@ def test_migration_15_changes_no_row_of_a_version_14_file(tmp_path):
     columns = {t: ",".join(c[1] for c in raw.execute(f"PRAGMA table_info({t})")) for t in tables}
     before = {t: raw.execute(f"SELECT {columns[t]} FROM {t} ORDER BY rowid").fetchall() for t in tables}
     raw.close()
+    # every row is compared, so the file is opened without the safety copy taken before the first MCS migration (its
+    # registry row and state version: tests/mcs/test_schema.py)
+    monkeypatch.setenv(store.MIGRATE_WITHOUT_CHECKPOINT, "1")
     db = store.open_existing(path)
     try:
         assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION

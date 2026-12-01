@@ -7505,8 +7505,11 @@ before any result would mostly be scaffolding around nothing.
 ## Rollback
 
 Nothing is built. Once built: every MCS setting off restores today's arithmetic under the same software; going
-back to an earlier build means restoring the checkpoint taken before the first MCS migration, with that build
-(ARCHITECTURE 14), because migrations are forward-only (`instance/schema.py:1093-1094`).
+back to an earlier build means putting back the owner's own copy of the file taken before the upgrade
+(`docs/operations/MIGRATIONS.md`, section 2, step 1), with that build, because migrations are forward-only
+(`instance/schema.py:1093-1094`). The checkpoint taken before the first MCS migration is a short-lived safety
+net only: the first expiry or forget marks it stale and the nightly rebuild deletes it, and otherwise it is
+pruned within about a week (ARCHITECTURE 14; corrected 2026-11-30 after an independent review of the schema lane).
 
 # ADR-085 Measurement before mechanism: competence and deficiency come from settled external outcomes only. R
 

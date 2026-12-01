@@ -1,7 +1,7 @@
 """What a forget does to every table (MCS ruling R7): one rule per table of every SQLite file the product owns.
 
-The individual's own file (schema.MIGRATIONS: the core, the Web Cortex, voice, research nodes, the imagined store and
-the artifact index all live there) and each file kept beside it (the artifact bytes, the public web cache, the Pocket
+The individual's own file (schema.MIGRATIONS: the core, the Web Cortex, voice, research nodes, the imagined store, the
+artifact index and MCS all live there) and each file kept beside it (the artifact bytes, the public web cache, the Pocket
 pairing file, the model-call ledger) are listed in RULES, one entry per table. FILES lists the files the product
 writes that are not SQLite and can carry the owner's text (logs, archives, exports, set-aside copies), one rule each. Each entry has exactly one kind (KINDS)
 and carries its evidence: the functions that do it (`by`, "module:qualname"), the functions that do the same in a
@@ -70,7 +70,7 @@ class Gap:
 
 DATABASES = {
     "individual": "The individual's own file `<name>.sqlite` (schema.MIGRATIONS: core, Web Cortex, voice, research "
-                  "nodes, imagined store, artifact index). In every checkpoint archive; a restore or rewrite replays "
+                  "nodes, imagined store, artifact index, MCS). In every checkpoint archive; a restore or rewrite replays "
                   "the live file's forgets into the copy (checkpoints._replay).",
     "artifacts": "The artifact store `<stem>.artifacts.sqlite` (artifacts/store.py): bytes, text layers and "
                  "specifications of what the index in the individual names. Never in an archive; a restore gives the "
@@ -106,6 +106,7 @@ _IMAGINED = "tests/instance/test_imagined.py::"
 _ARTIFACTS = "tests/artifacts/test_artifact_forget.py::"
 _OWN_RULES = "tests/instance/test_forget_rules.py::"
 _OWN_WEB = "tests/webcortex/test_forget_rules_web.py::"
+_MCS_LINEAGE = "tests/mcs/test_lineage.py::"
 _REACH = "tests/webcortex/test_forget_reach.py::"
 _ROOT_REACH = (_OWN_RULES + "test_a_forgotten_partners_name_leaves_hypotheses_feedback_entities_predictions_monitors"
                "_and_voice")
@@ -749,6 +750,28 @@ INDIVIDUAL = {
         replay=("artifacts.store:replay", "artifacts.learn:replay"),
         test=("tests/artifacts/test_learn.py::test_an_artifacts_outcomes_go_with_it_whatever_forgot_it",
               "tests/artifacts/test_learn.py::test_the_reset_clears_everything_and_every_restore_replays_it")),
+    # ---- MCS, Wave 1 (migration 22; docs/mcs/ARCHITECTURE.md 3.3) ----
+    "mcs_predictions": Rule(
+        "orphan", "Predictions with a real later outcome that have no other home (change alarms and epoch matches, "
+        "written only with mcs_observe on). No name: a scope or an epoch is an instance-salted digest. Deleted in the "
+        "forget's transaction when its scope or epoch holds no learning reading any more, or when the owner's "
+        "question or a reading it names is gone (every forget of evidence, a reading, a partner, a camera or an "
+        "epoch, and the sweep's expiry, test what they removed; a forget logged by older software still running on "
+        "the file is caught up by the next forget or sweep); a restore or rewrite tests every row in the copy after "
+        "every other replay.",
+        by=("mcs.lineage:readings_forgotten", "mcs.lineage:purge_orphans", "instance.governance:_mcs_forgotten",
+            "instance.governance:mcs_catch_up", "instance.governance:_remove"),
+        replay=("mcs.lineage:replay", "instance.checkpoints:_replay"),
+        test=(_MCS_LINEAGE + "test_every_forget_of_a_scope_leaves_no_mcs_row_of_it_by_name_or_digest",
+              _MCS_LINEAGE + "test_a_restore_from_before_between_or_after_the_forgets_holds_no_row_of_them",
+              _MCS_LINEAGE + "test_a_forgotten_reading_takes_the_predictions_that_name_it")),
+    "mcs_refs": Rule(
+        "orphan", "What each MCS record names (an epoch digest, a question id, a reading's seq): how a forget finds "
+        "the records resting on what it removed. Never rewritten; deleted with its record (trigger, and by the purge).",
+        by=("mcs.lineage:readings_forgotten", "mcs.lineage:purge_orphans"),
+        replay=("mcs.lineage:replay",),
+        test=(_MCS_LINEAGE + "test_a_forgotten_reading_takes_the_predictions_that_name_it",
+              "tests/mcs/test_schema.py::test_a_reference_names_a_held_record_and_goes_with_it")),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
@@ -908,8 +931,8 @@ RULES = {"individual": INDIVIDUAL, "artifacts": ARTIFACTS, "webcache": WEBCACHE,
 # `setting` and `web_setting`) is carried with them.
 SETTINGS = {
     "config": ("carried in part", "The instance settings. Those the owner may change (`nsf config`: quiet, "
-               "consolidation, the ask budget, artifact and imagination switches, ...: CARRIED_SETTINGS) are carried "
-               "one by one with who changed each; those fixed at `nsf init` (lifetime, journal limit, free-space "
+               "consolidation, the ask budget, artifact and imagination switches, ...; and MCS observation, "
+               "`mcs_observe`, off when damaged: CARRIED_SETTINGS) are carried one by one with who changed each; those fixed at `nsf init` (lifetime, journal limit, free-space "
                "reserve, temperature limit) cannot differ from the archive's and stay."),
     "webcortex": ("carried", "The web settings: web access, research on its own, Pocket research, the private "
                   "terms, denied domains, tick_admission and every other switch."),
@@ -926,6 +949,8 @@ SETTINGS = {
                        "edits: carried with them."),
     "birth": ("kept", "The individual's identity (instance id, birth time, software): the archive's own."),
     "graph_rule_migration": ("kept", "The record of the archive's own graph-rule migration (its graphs)."),
+    "mcs_lineage": ("kept", "The id of the last deletion-log row whose removal the MCS rows were brought up to "
+                    "(governance.MCS_CHECKED_KEY): a number, nothing forgotten; a restore's replay sets it in the copy."),
     "transcript_repair": ("kept", "Whether the transcripts owe a repair (governance.repair_if_owed): set owed by every "
                           "web forget, done by the next sweep; a restore or rewrite repairs the copy and records it "
                           "done there. State of the file, not a choice; it names nothing forgotten."),
@@ -957,13 +982,24 @@ FILES = {
     "<stem>.checkpoints/checkpoint-*.nsfa": Rule(
         "cascade", "Whole copies of the individual. A forget marks every archive that may hold what it removed "
         "stale: one made stale only by forgets a replay fully repeats is rewritten in place without it, the others "
-        "are replaced by `nsf checkpoint rebuild` or pruned; the forget's result says which stay stale. An archive "
+        "are replaced by `nsf checkpoint rebuild` or pruned; the forget's result says which stay stale. The one "
+        "archive a checkpoint of this individual began and did not register (killed in between; its marker names "
+        "it) is removed at the next open or sweep (checkpoints.remove_unfinished), as a failed registration removes "
+        "its own; every other archive file the registry does not list stays, named in the sweep's and the forget's "
+        "results and by `nsf checkpoint list` (gap archives_outside_the_registry). An archive "
         "is a copy of the live file without the clean-up a forget left pending beside it (checkpoints."
         "_without_cleanup: its row is deleted from the snapshot, its pages overwritten and the snapshot vacuumed "
         "before it is packed); the labels every forget leaves can confirm a guessed name, key or URL to whoever "
         "holds the file (gap relabels_confirmable_by_guess).",
-        by=("instance.checkpoints:rewrite_stale", "instance.checkpoints:rebuild_stale", "instance.checkpoints:prune"),
-        test=(_REPLAY_ORDER,)),
+        by=("instance.checkpoints:rewrite_stale", "instance.checkpoints:rebuild_stale", "instance.checkpoints:prune",
+            "instance.checkpoints:remove_unfinished"),
+        test=(_REPLAY_ORDER, "tests/mcs/test_upgrade.py::test_a_kill_at_any_statement_of_the_upgrade_leaves_no_"
+              "unregistered_archive_after_the_next_open_or_sweep")),
+    "<stem>.checkpoints/.in-progress.<hex>": Rule("unrelated", "The name of the archive a checkpoint is writing "
+                                                  "(checkpoints._mark; its absolute path when written into another "
+                                                  "folder): a file name, nothing of the individual."),
+    "<stem>.checkpoints/.upgrade.lock": Rule("unrelated", "Empty: the lock one upgrade at a time holds "
+                                            "(store.UPGRADE_LOCK)."),
     "<stem>.checkpoints/*.nsfa.rewrite": Rule("unrelated", "A rewrite's journal: archive id, hashes, size, counts."),
     ".nsf-partial-*/ (beside an archive)": Rule(
         "expires", "Plain copies of the individual while an archive is made, checked, restored or rewritten: removed "
@@ -1070,6 +1106,23 @@ GAPS = {
             "damaged copy may be the only remaining copy of the owner's files, kept for recovery. The owner decides "
             "between deleting it at the next forget, or listing it in `nsf doctor` with a command to delete it.",
         size="S once decided"),
+    "archives_outside_the_registry": Gap(
+        tables=(("files", "<stem>.checkpoints/checkpoint-*.nsfa"),),
+        survives="An archive in the checkpoint folder that this individual's registry does not list is not reached "
+                 "by a forget: one moved in with the folder (the registry holds the old paths), the newer archives "
+                 "after a restore is swapped in, the archive of a schema-22 file after a rollback to the owner's own "
+                 "copy, another individual's of the same name stem, one copied in by hand, one software before "
+                 "schema 22 wrote and did not register, and one killed after its marker was cleared and before the "
+                 "transaction registering it committed. Also an archive a checkpoint into another folder (`--dir`) "
+                 "began and did not register: its marker, kept in the individual's own folder, names it at the next "
+                 "open or sweep (`unfinished_archives_elsewhere`), and nothing outside that folder is removed.",
+        consequence="What was forgotten stays in those files until the owner deletes them; nothing deletes them on "
+                    "the owner's behalf, as they may be the only copy of something the owner wants.",
+        fix="Named, never deleted: the sweep's and every forget's result (`archives_not_in_registry`) and `nsf "
+            "checkpoint list` (on stderr) list them with checkpoints.NOT_IN_REGISTRY; no command adopts an archive "
+            "into a registry, so the owner unpacks one with `nsf archive unpack` or deletes it. An adopt command is "
+            "the owner's decision.",
+        size="S for an adopt command"),
     "readable_after_forgetting_research": Gap(
         tables=(("individual", "voice_segments"),),
         survives="After research is forgotten, a conversation can still show: (1) while an earlier task with the same "

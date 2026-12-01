@@ -1046,6 +1046,23 @@ def test_console_artifacts_and_upload(individual):
         srv.shutdown()
         srv.server_close()
 
+def test_mcs_observe(individual):
+    """MCS Wave 1 (docs/mcs/ARCHITECTURE.md 15): "mcs_observe" is the owner's switch the prediction ledger reads before
+    it writes a change alarm or an epoch match (mcs/ledger.py, lane 1-B, which extends this probe with the rows it
+    writes while on). On, the settings the individual acts on say on; off again, they say off on the next call, in the
+    same process; no row of the MCS tables or of the evidence journal is written or removed either way."""
+    db, _ = individual
+
+    def probe():
+        return (store.config(db).mcs_observe, db.execute("SELECT count(*) FROM mcs_predictions").fetchone()[0],
+                db.execute("SELECT count(*) FROM mcs_refs").fetchone()[0],
+                db.execute("SELECT count(*) FROM evidence").fetchone()[0])
+    on, off = instance_switch(db, "mcs_observe", True, False)
+    reference, on_, again = cycle(on, off, probe)
+    assert reference == (False, 0, 0, 0) and on_ == (True, 0, 0, 0)
+    assert_rolls_back(reference, on_, again)
+
+
 SWITCHES = {
     "internal_state_history": test_internal_state_history, "predictive_regulation": test_predictive_regulation,
     "executive_rule": test_executive_rule, "decision_information": test_decision_information,
@@ -1074,4 +1091,5 @@ SWITCHES = {
     "source_derivation": test_source_derivation,
     "allowance_division": test_allowance_division,
     "caution_detail": test_caution_detail,
+    "mcs_observe": test_mcs_observe,
 }

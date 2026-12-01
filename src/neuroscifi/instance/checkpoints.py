@@ -28,17 +28,19 @@ Archives live in `default_dir(db_path)` = `<db parent>/<db stem>.checkpoints`, o
 Older instances used `<db parent>/checkpoints`; those archives stay registered by absolute path, so
 verify, restore, rebuild and prune keep working on them.
 """
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from dataclasses import asdict
 from datetime import datetime, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 
 from .. import archive
+from ..mcs import lineage
 from . import governance, imagined, store
 from .errors import Conflict, Gone, NotFound, ValidationError, WritesPaused
 from .schema import migrate
@@ -126,26 +128,65 @@ def create(db, db_path, out_dir, now, *, policy="cold"):
         store.truncate_wal(db)
     stamp = datetime.fromtimestamp(now, timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     version = store.state_version(db)
-    path = out_dir / f"checkpoint-{stamp}-{version}.nsfa"
     last_deletion = db.execute(_LAST_DELETION).fetchone()[0]
-    old_umask = os.umask(0o077)
+    # The folder lock from packing to registering, and a marker in the individual's own checkpoint folder naming the
+    # file about to be written (by name there; by absolute path when out_dir is another folder): if this process dies
+    # before registering it, the next open or sweep removes that file from the own folder, or names it when it lies
+    # elsewhere (remove_unfinished). The marker is cleared inside the transaction that registers the archive, so a
+    # kill between the two leaves an archive that is reported, never one that is registered and still marked; an
+    # archive that is not registered in the end is removed here (never kept unreachable).
+    own = default_dir(db_path)
+    elsewhere = out_dir.resolve() != own.resolve()
+    made_own = elsewhere and not own.exists()      # (made for the marker only: removed again once it is empty)
+    if elsewhere:
+        own.mkdir(mode=0o700, parents=True, exist_ok=True)
     try:
-        archive.convert("checkpoint", Path(db_path), path, methods=POLICIES[policy], prepare=_without_cleanup)
-    except FileExistsError:
-        raise Conflict(f"{path} already exists; checkpoints are never overwritten") from None
+        return _create(db, db_path, out_dir, now, policy, own, elsewhere, stamp, version, last_deletion)
     finally:
-        os.umask(old_umask)
-    path.chmod(0o600)
-    digest, size = _sha256(path), path.stat().st_size
-    with store.write(db):
-        # Read the bounds after the backup: a concurrent write can only raise them, which errs towards 'stale'.
-        max_seq = db.execute("SELECT COALESCE(MAX(seq),0) FROM evidence").fetchone()[0]
-        raced = db.execute(_LAST_DELETION).fetchone()[0] > last_deletion
-        cursor = db.execute(
-            "INSERT INTO checkpoints(path,policy,sha256,bytes,state_version,max_evidence_seq,created_at,status) "
-            "VALUES(?,?,?,?,?,?,?,?)",
-            (str(path), policy, digest, size, version, max_seq, now, "stale" if raced else "valid"))
-        store.bump_state_version(db)
+        if made_own:
+            try:
+                own.rmdir()
+            except OSError:
+                pass
+
+
+def _create(db, db_path, out_dir, now, policy, own, elsewhere, stamp, version, last_deletion):
+    """create's work under the folder locks (own: the individual's checkpoint folder, which holds the marker)."""
+    with _folder_lock(own) if elsewhere else nullcontext(), _folder_lock(out_dir):
+        path = out_dir / f"checkpoint-{stamp}-{version}.nsfa"
+        clash = 0
+        while path.exists():        # the same second and state version (a copy upgraded at once): a name of its own
+            clash += 1
+            path = out_dir / f"checkpoint-{stamp}-{version}-{clash}.nsfa"
+        _mark(own, db_path, str(path.resolve()) if elsewhere else path.name)
+        old_umask = os.umask(0o077)
+        try:
+            archive.convert("checkpoint", Path(db_path), path, methods=POLICIES[policy], prepare=_without_cleanup)
+        except FileExistsError:
+            _unmark(own, db_path)
+            raise Conflict(f"{path} already exists; checkpoints are never overwritten") from None
+        except BaseException:
+            _unmark(own, db_path)
+            raise
+        finally:
+            os.umask(old_umask)
+        try:
+            path.chmod(0o600)
+            digest, size = _sha256(path), path.stat().st_size
+            with store.write(db):
+                # Read the bounds after the backup: a concurrent write can only raise them, which errs towards 'stale'.
+                max_seq = db.execute("SELECT COALESCE(MAX(seq),0) FROM evidence").fetchone()[0]
+                raced = db.execute(_LAST_DELETION).fetchone()[0] > last_deletion
+                cursor = db.execute(
+                    "INSERT INTO checkpoints(path,policy,sha256,bytes,state_version,max_evidence_seq,created_at,"
+                    "status) VALUES(?,?,?,?,?,?,?,?)",
+                    (str(path), policy, digest, size, version, max_seq, now, "stale" if raced else "valid"))
+                store.bump_state_version(db)
+                _unmark(own, db_path)       # before the COMMIT that registers it
+        except BaseException:
+            path.unlink(missing_ok=True)
+            _unmark(own, db_path)
+            raise
     row = _row(db, cursor.lastrowid)
     if raced:
         row["warning"] = ("a deletion committed while this archive was written, so it may still hold the deleted "
@@ -232,7 +273,8 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
                     "graph_rule_migration", "max_imagined_rows", "imagined_lifetime_seconds", "quiet",
                     "internal_state_history", "predictive_regulation", "executive_rule", "decision_information",
                     *store.IMAGINE_SWITCHES, "imagine_max_seconds", "imagine_max_bytes",
-                    "broadcast", "broadcast_threshold", *store.ARTIFACT_SETTINGS)
+                    "broadcast", "broadcast_threshold", *store.ARTIFACT_SETTINGS,
+                    "mcs_observe")      # MCS Wave 1 (ARCHITECTURE 15): off, the cautious value, when damaged
 
 
 # Every other settings row of `meta` is the owner's current choice too (owner decision 2026-11-30: "Keep current
@@ -758,7 +800,7 @@ def _live_settings(db):
         if store.valid_setting(name, value):
             carried[name] = value
         elif name in ("consolidation", "graph_rule_migration", "quiet", "internal_state_history",
-                      "predictive_regulation", "decision_information", *store.IMAGINE_SWITCHES):
+                      "predictive_regulation", "decision_information", *store.IMAGINE_SWITCHES, "mcs_observe"):
             carried[name] = effective[name]
             acts = "on" if effective[name] else "off"
             warnings.append(f"the live instance's saved {name} ({value!r}) is not true or false; it acts as "
@@ -1144,6 +1186,10 @@ def _replay(copy, forgets, now):
     holds_carried = _artifact_store().replay_holds(copy, forgets.get("artifact_holds") if forgets else None)
     # (an artifact removed above took its form outcomes with it, by schema 21's trigger)
     outcomes_removed = _learn().replay(copy, forgets.get("form_outcomes") if forgets else None, version)
+    # Last of all: the MCS rows that what the copy no longer holds leaves unsupported (ARCHITECTURE 3.3).
+    mcs_removed = lineage.replay(copy)
+    if lineage.held(copy):
+        governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")
     copy.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # no frame of a removed row stays behind
     copy.execute("PRAGMA journal_mode=DELETE")
@@ -1161,7 +1207,8 @@ def _replay(copy, forgets, now):
             "imagined_removed": imagined_removed,
             **({"artifacts_removed": artifacts_removed} if artifacts_removed else {}),
             **({"artifact_holds_carried": holds_carried} if holds_carried else {}),
-            **({"form_outcomes_removed": outcomes_removed} if outcomes_removed else {})} | (
+            **({"form_outcomes_removed": outcomes_removed} if outcomes_removed else {}),
+            **({"mcs_removed": mcs_removed} if mcs_removed else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 
 
@@ -1198,16 +1245,119 @@ def _fsync_dir(folder):
 
 
 @contextmanager
-def _folder_lock(folder):
-    """An exclusive flock on the archive folder itself (no lock file): one rewrite at a time per folder, and no prune
-    or rebuild deletes an archive while it is rewritten."""
+def _folder_lock(folder, wait=True):
+    """An exclusive flock on the archive folder itself (no lock file): one rewrite at a time per folder, no prune or
+    rebuild deletes an archive while it is rewritten, and no archive being made is taken for an unregistered one.
+    wait=False: yields False at once when another holds it."""
     import fcntl
     fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            yield False
+            return
+        yield True
     finally:
         os.close(fd)
+
+
+ARCHIVE_GLOB = "checkpoint-*.nsfa"
+_ARCHIVE_NAME = re.compile(r"checkpoint-\d{8}T\d{6}Z-\d{1,20}(?:-\d{1,6})?\.nsfa")
+NOT_IN_REGISTRY = ("these archive files are in this individual's checkpoint folder but not in its registry (moved "
+                   "with the folder, restored from, copied in by hand, or another individual's of the same name): "
+                   "a forget does not reach them and `nsf checkpoint restore` cannot use them; unpack one with `nsf "
+                   "archive unpack` if you need it, and delete them yourself if you do not")
+
+
+def _marker(folder, db_path):
+    """The marker of an archive this individual's `create` is writing in `folder`: one file per individual."""
+    key = hashlib.sha256(str(Path(db_path).resolve()).encode()).hexdigest()[:16]
+    return Path(folder) / f".in-progress.{key}"
+
+
+def _mark(folder, db_path, name):
+    fd = os.open(_marker(folder, db_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w") as handle:
+        handle.write(json.dumps({"archive": name}))
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def _unmark(folder, db_path):
+    _marker(folder, db_path).unlink(missing_ok=True)
+
+
+def _registered(db):
+    return {str(Path(p).resolve()) for (p,) in db.execute("SELECT path FROM checkpoints WHERE status!='deleted'")}
+
+
+UNFINISHED_ELSEWHERE = ("an archive a checkpoint of this individual began in another folder and did not finish "
+                        "registering: a forget does not reach it and `nsf checkpoint restore` cannot use it; delete it "
+                        "yourself")
+
+
+def remove_unfinished(db, db_path) -> dict:
+    """What this software's own checkpoint began and did not finish registering, which its marker (_mark, in the
+    individual's checkpoint folder, cleared in the transaction that registers the archive) names. In the individual's
+    checkpoint folder (default_dir) that file is removed, with the marker, and the working folders of dead processes
+    (archive.sweep_partials). Nothing else is ever removed: not an archive another individual or older software wrote,
+    not one moved or copied in, not one the marker names when the registry lists it, nor any when the registry's
+    archives lie outside this folder (the individual was moved: unknown_archives reports them instead). A marker
+    naming an absolute path in another folder (a checkpoint into a folder of the owner's choosing) only names that
+    file, when it exists and the registry does not list it (UNFINISHED_ELSEWHERE): nothing outside the individual's
+    own folder is removed. A marker that cannot be read or names anything else is dropped and removes nothing. Run
+    at every open and sweep; skipped while an archive is being made there (the folder lock). Returns {"removed":
+    [names], "left": [absolute paths]} with what there is, {} when nothing."""
+    folder = default_dir(db_path)
+    try:
+        if not folder.is_dir():
+            return {}
+        archive.sweep_partials(folder)
+        marker = _marker(folder, db_path)
+        if not marker.exists():
+            return {}
+        with _folder_lock(folder, wait=False) as held:
+            if not held or not marker.exists():
+                return {}
+            try:
+                name = json.loads(marker.read_text(encoding="utf-8")).get("archive")
+            except (OSError, ValueError, AttributeError):
+                name = None
+            marker.unlink(missing_ok=True)
+            if not isinstance(name, str):
+                return {}
+            registered = _registered(db)
+            if os.path.isabs(name) and Path(name).parent.resolve() != folder.resolve():
+                target = Path(name)
+                if _ARCHIVE_NAME.fullmatch(target.name) and target.is_file() and \
+                        str(target.resolve()) not in registered:
+                    return {"left": [str(target)]}
+                return {}
+            if not _ARCHIVE_NAME.fullmatch(name):
+                return {}
+            target = folder / name
+            if target.is_symlink() or not target.is_file() or str(target.resolve()) in registered:
+                return {}
+            if any(Path(p).parent != folder.resolve() for p in registered):
+                return {}
+            target.unlink()
+        return {"removed": [name]}
+    except OSError:
+        return {}
+
+
+def unknown_archives(db, db_path) -> list:
+    """The archive files in the individual's checkpoint folder that its registry does not list, by name (sorted):
+    reported, never removed (NOT_IN_REGISTRY)."""
+    folder = default_dir(db_path)
+    try:
+        if not folder.is_dir():
+            return []
+        registered = _registered(db)
+        return sorted(f.name for f in folder.glob(ARCHIVE_GLOB) if str(f.resolve()) not in registered)
+    except OSError:
+        return []
 
 
 def _journal(path):

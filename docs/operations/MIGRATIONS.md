@@ -2,7 +2,7 @@
 
 ## 1. How the instance database is versioned
 
-The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
+The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (22 with the first tables of the Metaplastic Cognitive System; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
 
 - **Forward only.** Opening an instance with `nsf` applies every pending migration in order, each in one transaction that also sets `user_version`. The version is read again under the write lock, so two processes opening an old file at once apply each migration once; a migration that fails is rolled back. There are no down-migrations. A released migration is never edited; changes arrive as a new migration.
 - **Newer than the software is refused.** If `user_version` is greater than the software's version, the command stops with "Instance schema N is newer than this software (M)" and changes nothing. Do not run older software on a database an upgrade has opened.
@@ -89,15 +89,70 @@ to it unless the owner sets `nsf config --form-learning record` (or `apply`; `ns
 gives a reaction, or a production records a check verdict. Software of an earlier schema refuses a version-21 file; rollback is the owner's own copy taken before
 the upgrade (section 2, \"Rollback\").
 
+**Version 22 (the Metaplastic Cognitive System, Wave 1; docs/mcs/ARCHITECTURE.md sections 3 and 14).** Two tables,
+IF NOT EXISTS throughout: `mcs_predictions` (the predictions that have a real later outcome and no other home: a
+change alarm or an epoch match the executive asks the owner about, written only with the owner's `mcs_observe` on)
+and `mcs_refs` (what each of them names: an epoch's digest, a question's id, a reading's position), with their indexes
+and triggers: what is issued is never rewritten and the outcome is filled once, by the database; no column holds a
+scope, epoch or partner name (only instance-salted digests); the JSON columns hold numbers, booleans and fixed words
+only; and the reference columns refuse an imagined record's or an artifact's id as the evidence side does. Every
+forget, the sweep and a restore's replay delete the rows that what they removed leaves unsupported
+(`mcs.lineage`). It reads and writes no existing row; it takes milliseconds. One setting comes with it, `mcs_observe`
+(off; a damaged value reads as off and `nsf config` names it; a restore carries the live value), and nothing writes to
+the tables while it is off: with every MCS setting off the individual computes what the same software computes
+without MCS.
+
+**The safety copy before it.** The first time this software opens an existing individual older than version 22, it
+brings the file to version 21, takes a checkpoint of it as it then is (into the usual `<stem>.checkpoints` folder,
+registered like any other), and only then applies version 22, all under one lock, so that however many processes
+open the file at once (console, Pocket bridge, a command) exactly one copy is taken and the others find the file
+migrated. The lock is a `flock` on a file in that folder, which may not hold between machines on a network
+filesystem: during an upgrade, only one machine opens the individual. It says on stderr, before it starts, that a safety copy is being saved and that this can take a while for a
+large individual (about half a minute per GB); and, when it is saved, where it is and how long it lasts. No copy is
+taken for a file that holds only what `nsf init` wrote: its identity, its settings as chosen at `nsf init`, the
+scoring rules it was born with and its state counter, and no other row (no epoch, reading, question, research,
+conversation, artifact, imagined record, changed setting or anything else). If the copy cannot be saved (not enough
+room for a copy plus the free-space reserve, a folder that cannot be written, a file where the folder should be, a
+disk error) version 22 is not applied and the command stops with one sentence saying what is wrong and naming both
+ways forward: fix that, or repeat the command with `NSF_MIGRATE_WITHOUT_CHECKPOINT=1` (exactly `1`) to upgrade without
+it; an upgrade made that way says so on stderr. Use the variable for that one command only: never put it in
+`/etc/neuroscifi/neuroscifi.env` or another service environment, where every later upgrade would skip its safety copy
+without anyone reading the warning.
+
+**This safety copy is short-lived.** It is an ordinary checkpoint, so the first sweep that expires anything (every
+command sweeps) or the first forget marks it stale, and the nightly job (`neuroscifi-checkpoint.service`: `nsf
+checkpoint rebuild`) deletes it the following night; even with nothing expiring or forgotten, the nightly job keeps
+only the seven newest checkpoints, so it is gone after a week. It cannot be kept longer: a stale archive must go, or a
+forgotten thing would survive in it. It covers an upgrade that fails in its first hours; **the lasting way back is
+your own copy of the file from before the upgrade** (section 2, step 1).
+
+**What rollback means here:** software of schema 21 or earlier refuses a version-22 file ("Instance schema 22 is newer
+than this software (21)"), and an archive restored by this software is migrated as it is restored. Going back
+therefore means installing the earlier software and putting back, with it, your own copy from before the upgrade (or,
+while it still exists, the safety copy: `nsf archive unpack` on its archive file); what was recorded after that copy
+is not in it. With every MCS setting off, an individual computes what the same software computes without MCS; it is
+not the earlier software, and the earlier software cannot open the file.
+
 ## 2. Upgrade procedure
 
 **Read this first when upgrading from 0.7.0 (schema 13) or older.** From schema 14 an event that reaches its lifetime no longer disappears entirely: what a learning event taught is kept without limit as a consolidated reading, with its root name and sample id (ADR-044). This is on by default, also for an individual created by older software. To keep the old meaning of expiry, **stop every service first** (the console and the Pocket bridge expire due evidence whenever they are used, so a service that restarts after the package upgrade consolidates before you can opt out), then make `nsfs config --no-consolidation` the first command you run: it migrates the file and sets the switch without expiring anything. Only then start the services. If readings were kept before you opted out, list them with `nsfs memory consolidated` and forget them (RUNBOOK section 6).
 
-1. Stop the services: `sudo systemctl stop neuroscifi-pocket.service neuroscifi-console.service neuroscifi-checkpoint.timer`.
-   Then copy the individual's file and its artifact sidecar to a folder only you can read, e.g.
-   `install -d -m 700 ~/nsf-before-upgrade && cp -p INDIVIDUAL.sqlite INDIVIDUAL.artifacts.sqlite ~/nsf-before-upgrade/`
-   (the sidecar exists once a file was kept; with the services stopped, there is no `-wal` file to copy). This copy
-   is the way back that the rollback below names.
+1. **Stop every NeuroSciFi service and timer, then make your own copy of the individual. Do not skip this copy: it
+   is the only way back that lasts.**
+   ```sh
+   sudo systemctl stop 'neuroscifi-*'
+   sudo -u neuroscifi install -d -m 700 /var/lib/neuroscifi/before-upgrade
+   sudo -u neuroscifi cp -p /var/lib/neuroscifi/instance.sqlite /var/lib/neuroscifi/before-upgrade/
+   sudo -u neuroscifi cp -p /var/lib/neuroscifi/instance.artifacts.sqlite /var/lib/neuroscifi/before-upgrade/
+   ```
+   (the second copy only once the individual kept a file; with every service stopped there is no `-wal` file to copy).
+   Every service: a process of the old software that keeps running opens the upgraded file without knowing its new
+   tables, so what it forgets is not removed from them until the new software's next forget or sweep. The checkpoint
+   of step 2, and the safety copy the upgrade takes itself (section 1, "Version 22"), are deleted by the nightly job
+   within a day or a week; this copy is not. **It also keeps whatever you forget after the upgrade**: delete
+   `/var/lib/neuroscifi/before-upgrade` as soon as the upgraded system is confirmed good (as for
+   `instance.sqlite.damaged`, RUNBOOK), and include it in what you tell anyone who asks you to erase something until
+   you have.
 2. Take and verify a checkpoint with the **current** software (the pre-upgrade checkpoint):
    ```sh
    nsfs checkpoint create --policy cold
@@ -107,7 +162,8 @@ the upgrade (section 2, \"Rollback\").
 3. Keep a copy of the current software, such as the wheel you installed, so you can reinstall it.
 4. Install the new software: `sudo bash deploy/install.sh --wheel NEW.whl` (or `--source DIR`). It reuses the venv and the env file and refreshes the unit files; read the diff of the units if you edited them. It does not start anything.
 5. Open the instance once to migrate it, then check it: `nsfs birth`, `nsfs regulation`, `nsfs checkpoint list`. If you do not want consolidation, the command that opens it first must be `nsfs config --no-consolidation` (see the top of this section).
-6. Take a new checkpoint with the new software and verify it. Start the services and watch the journal.
+6. Take a new checkpoint with the new software and verify it. Start the services you stopped in step 1 again
+   (`sudo systemctl start` with their names, or `nsf start`) and watch the journal.
 
 The Pocket database needs no step of its own (section 4).
 
@@ -117,9 +173,12 @@ The Pocket database needs no step of its own (section 4).
 2. Reinstall the previous software (`install.sh --wheel OLD.whl`).
 3. Put back the file as it was before the upgrade. There are exactly two ways, and `nsf checkpoint restore` is neither
    (corrected by OMNIMIND fix lane F1 after code review M1; pinned by `tests/instance/test_migrations.py`):
-   - the owner's own copy of the individual's file and its sidecar, taken in step 1 of the upgrade above; or
+   - the owner's own copy of the individual's file and its sidecar, taken in step 1 of the upgrade above (the one way
+     that lasts); or
    - `nsf archive unpack SOURCE DESTINATION` with the OLD software, run on the archive file of a checkpoint taken
-     before the upgrade (see `nsf archive --help`).
+     before the upgrade (see `nsf archive --help`), while one still exists: the nightly job deletes such an archive
+     after the first expiry or forget, and after a week in any case. For the upgrade to version 22 the safety copy
+     the upgrade itself took is one (section 1, "Version 22").
    Why not `restore`: the old software refuses the upgraded live file ("newer than this software"), so it cannot read
    the checkpoint registry; and a restore made by the NEW software migrates the copy, so it yields the new schema,
    which the old software refuses too.

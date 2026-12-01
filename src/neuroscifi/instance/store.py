@@ -24,7 +24,7 @@ import time
 import uuid
 
 from .. import __version__
-from .errors import InstanceError, NotFound, ValidationError, WritesPaused
+from .errors import Conflict, InstanceError, NotFound, ValidationError, WritesPaused, failure_kind
 from .schema import SCHEMA_VERSION, migrate
 
 log = logging.getLogger(__name__)
@@ -150,6 +150,10 @@ class InstanceConfig:
     # so it is off until the owner turns it on.
     console_artifacts: bool = True
     console_artifact_upload: bool = False
+    # The Metaplastic Cognitive System's observation (docs/mcs/ARCHITECTURE.md 15, Wave 1): on, the prediction ledger
+    # records the change alarms and epoch matches the executive asks about (mcs_predictions); off (the default), no
+    # MCS row is written and nothing computes differently. Only the owner turns it on; `nsf setup` never does.
+    mcs_observe: bool = False
 
     @classmethod
     def from_json(cls, text):
@@ -205,6 +209,9 @@ class InstanceConfig:
                 del values[name]
         if "artifact_adapters" in values:
             values["artifact_adapters"] = list(values["artifact_adapters"])
+        # MCS observation: a damaged value reads as off (no MCS row is written), as a damaged imagination switch does.
+        if "mcs_observe" in values and not isinstance(values["mcs_observe"], bool):
+            values["mcs_observe"] = False
         # Wave 4 lane D: every other stored value is checked too. A damaged ask budget reads as 0 (no question asks the
         # owner; the executive defers, as when the budget is spent). The ask budget's window is read by
         # executive._ask_window, which falls back to its default and says so with every decision.
@@ -421,6 +428,7 @@ _SETTABLE = {
     "form_learning": lambda v: isinstance(v, str) and v in FORM_LEARNING,
     "console_artifacts": lambda v: isinstance(v, bool),
     "console_artifact_upload": lambda v: isinstance(v, bool),
+    "mcs_observe": lambda v: isinstance(v, bool),
 }
 # The settings fixed at `nsf init` and their checks (Wave 4 lane D: checked on load as well; since the Wave 4 fix a
 # damaged one pauses writes, as on main, where it made the write check fail, until `nsf config --repair-fixed`).
@@ -505,6 +513,8 @@ def _config_problems(db):
                                   "with `nsf config --console-artifacts on|off`",
              "console_artifact_upload": "; upload from the console stays off (the default) until it is set with "
                                         "`nsf config --console-artifact-upload on|off`",
+             "mcs_observe": "; MCS observation stays off (no MCS row is written) until it is set again, with the "
+                            "command that comes with the MCS commands",
              "ask_budget_per_epoch": "; it reads as 0 (no question asks you; the executive defers) until it is set "
                                      "with `nsf config --ask-budget N`",
              **{name: "; " + _fixed_remedy(name) for name in _FIXED}}
@@ -782,8 +792,16 @@ def open_existing(path, *, graph_migration=True):
         raise NotFound(f"No instance at {path}; create one with `nsf init --db {path}`")
     db = connect(path)
     try:
+        _checkpoint_before_mcs(db, path)
         migrate(db)
         birth(db)  # fail early on a non-instance database
+        from . import checkpoints       # an archive this software began and never registered never outlives an open
+        unfinished = checkpoints.remove_unfinished(db, path)
+        if unfinished.get("removed"):
+            log.warning("an archive a checkpoint left unfinished was removed from the checkpoint folder: %s",
+                        ", ".join(unfinished["removed"]))
+        if unfinished.get("left"):
+            _say(f"{', '.join(unfinished['left'])}: {checkpoints.UNFINISHED_ELSEWHERE}.")
         # A dataset forgotten by an earlier version left the weights learned from it (ADR-048): finish that forget
         # once, as a restore of any archive does in its copy. Not an owner's choice: the owner already forgot it.
         from . import governance
@@ -795,6 +813,138 @@ def open_existing(path, *, graph_migration=True):
         db.close()
         raise
     return db
+
+
+# ARCHITECTURE 14: the way past the safety copy taken before the first MCS migration when it cannot be saved. Only the
+# exact value "1" counts; every upgrade that uses it says so on stderr.
+MIGRATE_WITHOUT_CHECKPOINT = "NSF_MIGRATE_WITHOUT_CHECKPOINT"
+UPGRADE_LOCK = ".upgrade.lock"      # in the checkpoint folder: one upgrade at a time across processes
+# What a file holds that `nsf init` wrote and nothing else (_holds_nothing): no safety copy is needed for it.
+_BIRTH_META = {"birth", "config", "graph_rule_migration"}
+_BIRTH_TABLES = {"meta", "counters", "scoring_rules", "sqlite_sequence"}
+SAFETY_COPY_LASTS = ("It is short-lived: the nightly checkpoint job deletes it after the first expiry or forget, and "
+                     "in any case once seven newer checkpoints exist. The lasting way back to the earlier software is "
+                     "your own copy of the file from before the upgrade (docs/operations/MIGRATIONS.md, section 2).")
+
+
+def _say(line):
+    """A line for the owner on stderr: what an upgrade does, which they see whatever logging is set up."""
+    sys.stderr.write(line + "\n")
+    sys.stderr.flush()
+
+
+def _size(n):
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{max(1, round(n / 1e6))} MB"
+
+
+def _holds_nothing(db):
+    """Whether the file holds only what `nsf init` writes (its identity, its settings, the scoring rules it is born
+    with, the state counter) and nothing added since: not an epoch, a reading, a question, web memory, a conversation,
+    an artifact, an imagined record, a changed setting (a deletion-log row) or any other row."""
+    tables = [t for (t,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'") if t not in _BIRTH_TABLES]
+    if any(db.execute(f'SELECT 1 FROM "{t}" LIMIT 1').fetchone() for t in tables):
+        return False
+    return ({k for (k,) in db.execute("SELECT key FROM meta")} <= _BIRTH_META
+            and {n for (n,) in db.execute("SELECT name FROM counters")} <= {"state_version"}
+            and db.execute("SELECT 1 FROM scoring_rules WHERE created_by!='birth' LIMIT 1").fetchone() is None)
+
+
+def _refusal(reason, fix, detail=""):
+    """The one sentence an upgrade stopped for its safety copy says, with both ways forward; the technical part last."""
+    from .schema import MCS_FIRST_VERSION
+    return WritesPaused(
+        f"The upgrade of this individual to this version of NeuroSciFi stopped before applying what this version adds, "
+        f"because the safety copy it saves first could not be saved: {reason}; {fix}, or run the command again with "
+        f"{MIGRATE_WITHOUT_CHECKPOINT}=1 to upgrade without a safety copy. Detail: the checkpoint at schema "
+        f"{MCS_FIRST_VERSION - 1} before migration {MCS_FIRST_VERSION}{': ' + detail if detail else ''}.")
+
+
+_PERMISSION = "let the user that runs NeuroSciFi write there"
+
+
+def _folder_problem(folder):
+    """Why the checkpoint folder cannot take the safety copy (reason, fix), or None."""
+    if folder.exists() and not folder.is_dir():
+        return f"{folder} is a file where its folder should be", "move that file away"
+    if folder.is_dir():
+        if not os.access(folder, os.W_OK | os.X_OK) and folder.stat().st_uid == os.getuid():
+            try:            # a folder of its own: made writable, as checkpoints.create always did (chmod 0700)
+                os.chmod(folder, 0o700)
+            except OSError:
+                pass
+        if not os.access(folder, os.W_OK | os.X_OK):
+            return f"the folder {folder} cannot be written", _PERMISSION
+        return None
+    if not os.access(folder.parent, os.W_OK | os.X_OK):
+        return f"the folder {folder.parent} cannot be written, so {folder.name} cannot be made in it", _PERMISSION
+    return None
+
+
+def _checkpoint_before_mcs(db, path):
+    """Before the first MCS migration (schema.MCS_FIRST_VERSION) runs on an existing individual, take a safety copy:
+    bring the file to the version before it, take a checkpoint of it as it is (checkpoints.create, into
+    checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes
+    (UPGRADE_LOCK; the version is read again once it is held, so however many processes open the file at once exactly
+    one copy is taken and the others find the file migrated). The owner is told on stderr before it starts (it can take
+    a while for a large individual) and when it is saved (with how long it lasts: SAFETY_COPY_LASTS). When it cannot be
+    saved, nothing of migration 22 is applied and WritesPaused says why in one sentence with both ways forward: fix
+    what is wrong (make room, a folder that can be written), or repeat the command with
+    NSF_MIGRATE_WITHOUT_CHECKPOINT=1.
+    No copy is taken for a file already at that version or later, for one that holds only what `nsf init` wrote
+    (_holds_nothing), or with that variable set to 1 (said on stderr). Returns the checkpoint's row, or None."""
+    import fcntl
+    from .schema import MCS_FIRST_VERSION
+    if db.execute("PRAGMA user_version").fetchone()[0] >= MCS_FIRST_VERSION:
+        return None
+    path = Path(path)
+    if os.environ.get(MIGRATE_WITHOUT_CHECKPOINT) == "1":
+        _say(f"{MIGRATE_WITHOUT_CHECKPOINT}=1: this individual is upgraded without a safety copy, so the only way back "
+             "to the earlier software is your own copy of the file from before the upgrade; remove the setting once "
+             "the upgrade is done.")
+        return None
+    if db.execute("PRAGMA query_only").fetchone()[0] or not os.access(path, os.W_OK):
+        raise WritesPaused(f"This individual cannot be upgraded to this version of NeuroSciFi because its file {path} "
+                           "cannot be written; let the user that runs NeuroSciFi write it, then run the command again.")
+    if migrate(db, until=MCS_FIRST_VERSION - 1) >= MCS_FIRST_VERSION or _holds_nothing(db):
+        return None                         # (migrate is safe across processes; open_existing applies the rest)
+    from . import checkpoints       # lazy: checkpoints imports this module
+    folder = checkpoints.default_dir(path)
+    problem = _folder_problem(folder)
+    if problem is None:
+        try:
+            folder.mkdir(mode=0o700, exist_ok=True)
+        except OSError as error:
+            problem = f"the folder {folder} could not be made", _PERMISSION, failure_kind(error)
+    if problem is not None:
+        raise _refusal(*problem)
+    with open(folder / UPGRADE_LOCK, "a") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        if db.execute("PRAGMA user_version").fetchone()[0] >= MCS_FIRST_VERSION:
+            return None                     # another process upgraded the file while this one waited
+        left = checkpoints.remove_unfinished(db, path).get("left")     # what a killed upgrade left, never kept
+        if left:
+            _say(f"{', '.join(left)}: {checkpoints.UNFINISHED_ELSEWHERE}.")
+        latest = db.execute("SELECT id, path FROM checkpoints WHERE status='valid' AND state_version=? "
+                            "ORDER BY id DESC LIMIT 1", (state_version(db) - 1,)).fetchone()
+        if latest and Path(latest[1]).is_file():         # nothing changed since it was taken (an upgrade killed after
+            migrate(db)                                  # registering its copy): it is the safety copy
+            _say(f"Safety copy saved: {latest[1]}. {SAFETY_COPY_LASTS}")
+            return checkpoints._row(db, latest[0])
+        size = path.stat().st_size + (Path(f"{path}-wal").stat().st_size if Path(f"{path}-wal").exists() else 0)
+        needed, free = size + config(db).min_free_bytes, shutil.disk_usage(folder).free
+        if free < needed:
+            raise _refusal(f"it needs about {_size(needed)} free in {folder} and {_size(free)} is free",
+                           "make room there")
+        _say(f"Upgrading this individual to this version of NeuroSciFi: first a safety copy of it, about "
+             f"{_size(size)}, is saved in {folder}, which can take a while for a large individual. If this is interrupted nothing "
+             "is lost, and the next command starts the upgrade again.")
+        try:
+            row = checkpoints.create(db, path, folder, time.time())
+        except (WritesPaused, OSError, ValueError, sqlite3.Error, Conflict) as error:
+            raise _refusal("saving it failed", "make sure the disk has room and works", failure_kind(error)) from None
+        migrate(db)
+        _say(f"Safety copy saved: {row['path']}. {SAFETY_COPY_LASTS}")
+        return row
 
 
 def _hottest_zone():

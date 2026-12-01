@@ -129,7 +129,11 @@ MCS starts from these; it does not close them by being built, and none of them i
 - **Schema changes are forward-only.** The planned MCS migrations run on open whatever the settings; an individual
   file or archive touched by an MCS build cannot be opened or restored by `e4d17af`-era software ("Instance schema N
   is newer than this software"). The rulings add a checkpoint before the first MCS migration and require the
-  rollback sentence to say "the same software".
+  rollback sentence to say "the same software". That checkpoint is a short-lived safety net (the first expiry or
+  forget marks it stale and the nightly rebuild deletes it; otherwise it is pruned within about a week). The
+  lasting way back is the owner's own copy taken at step 1 of the upgrade procedure
+  (`docs/operations/MIGRATIONS.md`, section 2), which holds whatever is forgotten later and must be deleted when
+  it is no longer needed (ARCHITECTURE 14).
 - **A changed noise profile changes what the owner already saw**: beliefs are computed on read, so an applied profile
   rewrites past posteriors. The rulings require a distinct resolution wording (not "resolved by evidence", which
   today's path writes, `instance/executive.py:273`) and an apply-time check that the scope has no open question

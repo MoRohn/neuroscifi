@@ -102,8 +102,16 @@ def test_migration_7_adds_web_tombstones_and_a_claim_time_index():
         "CREATE INDEX web_claims_created ON web_claims(created_at)"]
 
 
+@pytest.fixture
+def no_mcs_checkpoint(monkeypatch):
+    """Opening a file older than the first MCS migration takes a checkpoint first, which adds its registry row and a
+    state version (ARCHITECTURE 14; tests/mcs/test_schema.py proves that, and that nothing else changes). The tests
+    here compare every row and every belief before and after the migrations themselves, so they open without it."""
+    monkeypatch.setenv(store.MIGRATE_WITHOUT_CHECKPOINT, "1")
+
+
 @pytest.mark.parametrize("version", [1, 2, 3, 4, 5])
-def test_old_file_migrates_to_current_with_data_intact(tmp_path, version):
+def test_old_file_migrates_to_current_with_data_intact(tmp_path, version, no_mcs_checkpoint):
     source = _source(tmp_path)
     path = _old_file(tmp_path, source, version)
     with sqlite3.connect(path) as raw:
@@ -174,7 +182,7 @@ def test_old_file_migrates_to_current_with_data_intact(tmp_path, version):
         db.close()
 
 
-def test_version_2_file_with_lazily_created_changepoints_migrates(tmp_path):
+def test_version_2_file_with_lazily_created_changepoints_migrates(tmp_path, no_mcs_checkpoint):
     """Software between migrations 2 and 3 created the table lazily (beliefs.ensure_tables); its rows survive."""
     source = _source(tmp_path)
     path = _old_file(tmp_path, source, 2)

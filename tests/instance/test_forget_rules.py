@@ -131,6 +131,7 @@ def test_the_gaps_are_exactly_these():
                                           ("individual", "voice_segments"), ("webcache", "urls"),
                                           ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
         "forgotten_research_sources_in_surviving_knowledge": (("individual", "web_knowledge"),),
+        "archives_outside_the_registry": (("files", "<stem>.checkpoints/checkpoint-*.nsfa"),),     # MCS lane 1-A
     }
     ruled = {**forget_rules.RULES, "files": forget_rules.FILES}
     named = {pair for gap in forget_rules.GAPS.values() for pair in gap.tables}

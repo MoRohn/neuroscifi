@@ -1054,18 +1054,36 @@ bits, not against itself.
 - Two forward-only migrations: 22 (Wave 1: `mcs_predictions`, `mcs_refs`) and 23 (Wave 4: the other five tables).
   Each is one transaction, `CREATE ... IF NOT EXISTS`, appended last. Migrations run on open whatever the settings
   are (`store.py:764`, `schema.migrate` :1083).
-- **Pre-migration checkpoint.** Before the first MCS migration, `store.open_existing` (:756) takes a checkpoint
-  of the file as it is (schema 21) through `checkpoints.create` (:83), into the individual's usual checkpoint
-  folder (`checkpoints.default_dir` :67), registered like any other. If it cannot be written (no room, folder not
-  writable) the migration does not run and the command stops with one plain sentence naming both ways forward:
-  make room, or repeat the command with `NSF_MIGRATE_WITHOUT_CHECKPOINT=1`. A file with no evidence needs none.
+- **Pre-migration checkpoint: a short-lived safety net, not the way back.** Before the first MCS migration,
+  `store.open_existing` (:756) takes a checkpoint of the file as it is (schema 21) through `checkpoints.create`
+  (:83), into the individual's usual checkpoint folder (`checkpoints.default_dir` :67), registered like any other.
+  - **It does not last.** It is an ordinary checkpoint, so the first sweep that expires anything, or any forget,
+    marks it stale, and the nightly rebuild then deletes it: a stale archive must go, or a forget would not
+    hold. Otherwise the ordinary pruning (the newest 7 are kept) removes it within about a week. An independent
+    review of the schema lane showed this by running it; an earlier version of this section presented the
+    checkpoint as the way back.
+  - **For whom.** For every existing individual that holds anything of the owner's, not only one with evidence.
+  - **When it cannot be taken** (no room, a folder that cannot be written, a failed write) the migration does
+    not run, and the command stops with one plain sentence naming both ways forward: make room, or repeat the
+    command with `NSF_MIGRATE_WITHOUT_CHECKPOINT=1`, which migrates without the safety net.
+  - **One process at a time.** The whole step (check the version, take the checkpoint, migrate) is exclusive
+    across processes, so two commands that open the same file at once cannot both migrate it, or migrate it
+    between another's check and its checkpoint.
+- **The lasting way back is the owner's own copy**, taken at step 1 of the upgrade procedure of
+  `docs/operations/MIGRATIONS.md` (section 2): the individual's file and its sidecar, copied with the services
+  stopped to a folder only the owner can read. That copy holds whatever is forgotten later, since no later
+  forget reaches it; so going back to it means repeating every forget made since, and the copy must be deleted
+  when it is no longer needed.
 - **The rollback sentence, as it is true.** With every MCS setting off, the individual computes what the same
   software computes without MCS. A file that an MCS build has opened cannot be opened by an earlier build
   ("Instance schema 23 is newer than this software", `schema.py:1093-1094`), and an archive restored by an MCS
   build is migrated as it is restored (`checkpoints._replay` :480). Going back to an earlier build therefore means
-  installing it and restoring, with it, the checkpoint taken before the first MCS migration; what was recorded
-  after that checkpoint is not in it. This is the house practice for all 21 earlier migrations; it is said here
-  because the first draft said "exactly as before" without the condition.
+  installing it and putting back the owner's own copy of the file from before the upgrade; or, only while the
+  checkpoint taken before the first MCS migration still exists, unpacking that checkpoint's archive with the
+  earlier build (`nsf archive unpack`; `nsf checkpoint restore` cannot do it, for the two reasons just given). What
+  was recorded after the copy or the checkpoint is not in it, and what was forgotten since is in it again until the
+  forgets are repeated (`docs/operations/MIGRATIONS.md`, section 2, Rollback). This is the house practice for all
+  21 earlier migrations; it is said here because the first draft said "exactly as before" without the condition.
 
 ## 15. Settings, commands, status
 

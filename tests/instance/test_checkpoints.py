@@ -26,14 +26,15 @@ def test_create_registers_and_protects_file(instance, tmp_path):
     assert f.is_file() and cp["path"] == str(f)
     assert oct(f.stat().st_mode & 0o777) == "0o600" and oct(f.parent.stat().st_mode & 0o777) == "0o700"
     assert cp["status"] == "valid" and cp["max_evidence_seq"] == 1 and cp["bytes"] == f.stat().st_size
-    # create bumps state_version, so a clash needs a file already at the next name; it is never overwritten
+    # create bumps state_version, so a clash needs a file already at the next name; it is never overwritten, and
+    # the new archive takes the next free name instead (MCS lane 1-A: an unpacked copy upgraded within a second)
     clash = tmp_path / "cps" / f"checkpoint-20270115T080000Z-{store.state_version(db)}.nsfa"
     clash.write_bytes(b"precious")
-    with pytest.raises(Conflict):
-        checkpoints.create(db, path, tmp_path / "cps", T0)
+    second = checkpoints.create(db, path, tmp_path / "cps", T0)
+    assert second["path"] == str(clash.with_name(clash.stem + "-1.nsfa"))
     assert clash.read_bytes() == b"precious"
     assert checkpoints.verify(db, cp["id"], T0 + 1)["verified_at"] == T0 + 1
-    assert [c["id"] for c in checkpoints.listing(db)] == [cp["id"]]
+    assert [c["id"] for c in checkpoints.listing(db)] == [cp["id"], second["id"]]
 
 
 def test_consistent_backup_with_writer_open(instance, tmp_path):
@@ -414,8 +415,9 @@ def test_restore_drops_voice_sessions_and_audio_forgotten_after_the_checkpoint(i
 def _as_schema_10(db):
     """Put a live individual back at schema 10: web_forgotten with the v10 kind CHECK (no voice kind), and without
     migration 12's node keys, enrolments and nonces, migration 13's retired keys or migration 14's consolidated
-    readings."""
-    db.executescript("BEGIN IMMEDIATE; DROP TABLE forgotten_scopes; DROP TRIGGER graph_erased_stays_invalidated; "
+    readings (nor migration 22's MCS tables, whose triggers name the consolidated readings)."""
+    db.executescript("BEGIN IMMEDIATE; DROP TABLE mcs_refs; DROP TABLE mcs_predictions; "
+                     "DROP TABLE forgotten_scopes; DROP TRIGGER graph_erased_stays_invalidated; "
                      "DROP TRIGGER graph_revisions_never_deleted; "
                      "DROP TABLE evidence_consolidated; "
                      "DROP INDEX tombstones_epoch_seq; "
@@ -972,7 +974,7 @@ CHANGED = {"ask_budget_per_epoch": 7, "ask_budget_window_seconds": 3600, "consol
            "imagine_max_seconds": 5.0, "imagine_max_bytes": 2 << 20, "broadcast": "log", "broadcast_threshold": 0.25,
            "artifact_max_bytes": 8 << 20, "artifact_store_max_bytes": 256 << 20,
            "artifact_adapters": ["example_adapter"], "form_learning": "apply",
-           "console_artifacts": False, "console_artifact_upload": True}
+           "console_artifacts": False, "console_artifact_upload": True, "mcs_observe": True}
 
 
 def test_a_restore_carries_exactly_the_settings_the_owner_may_change(instance, tmp_path):
