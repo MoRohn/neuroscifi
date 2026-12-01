@@ -147,10 +147,27 @@ artifact-id refusal triggers (`schema.py:35`).
 | `mcs_predictions` (22, W1) | `id`; `family`; `target_kind`; `target_ref`; `scope_digest` NULL; `epoch_digest` NULL; `issued_at`; `issued_state_version`; `due_at` NULL; `distribution` JSON; `mechanism`; `mechanism_version`; `settlement_rule`; `outcome_source` NULL; `outcome` JSON NULL; `settled_at` NULL; `status` | PK `id`; `status` in open / settled / void / expired; `outcome_source` in owner / later_reading / heldout_data / host_measurement / own_pipeline; issued columns never rewritten; outcome filled once |
 | `mcs_refs` (22, W1) | `owner_kind`; `owner_id`; `ref_kind`; `ref_id` | PK all four; index (`ref_kind`, `ref_id`) |
 | `mcs_deficiencies` (23, W4) | `id`; `capability`; `scope_digest`; `epoch_digest`; `criterion`; `measure` JSON with exactly the keys a, b, segment_start, to_index, variant (the scope's own counts; **no odds: nothing derived from the pool is stored**, section 3.3); `opened_at`; `opened_state_version`; `status`; `closed_at` NULL; `close_reason` NULL | PK `id`; unique (`capability`, `scope_digest`) where `status` = 'open'; `close_reason` is one of the fixed words no_longer_holds, segment_ended, mechanism_reverted, setting_off, checked by a trigger, so a new reason needs a migration |
-| `mcs_proposals` (23, W4) | `id`; `content_key` NULL; `capability`; `parameter`; `scope_digest`; `epoch_digest`; `deficiency_id`; `from_index`; `to_index`; `rule_version`; `basis` JSON with exactly the keys a, b, segment_start, forward_score, last_a, last_b (the counts and segment start at naming, the accumulated forward score and the counts at the last counted pass; **no preview: it is computed on read**); `state`, of which `ended` is the terminal state of a proposal that a reading leaving its epoch cut short (section 3.3): an `ended` row holds only its scope, parameter, `to_index` (with the `from_index` every row keeps), the segment start and the scope's own reading count when it was named, and whether it had reached `supported`; its forward score, its counts at the last counted pass, its `content_key` and its history are cleared; `outcome` NULL; `history` JSON, each entry with exactly the keys state, at, by, reason, state_version, outcome; `created_at`; `updated_at` | PK `id` = `mp_` + 32 random hex characters; `content_key` unique where not NULL, and it may only be cleared; one non-terminal proposal per (`scope_digest`, `parameter`); never rewritten: `id`, both digests, `deficiency_id`, `created_at`, `capability`, `parameter`, `from_index`, `to_index`, `rule_version`; an applied proposal may become `withdrawn` or `rolled_back` only after a `rolled_back` or `reset` profile revision of that scope and parameter exists (the database enforces the order of section 12.2) |
+| `mcs_proposals` (23, W4) | `id`; `content_key` NULL; `capability`; `parameter`; `scope_digest`; `epoch_digest`; `deficiency_id`; `from_index`; `to_index`; `rule_version`; `basis` JSON with exactly the keys a, b, segment_start, forward_score, last_a, last_b (the counts and segment start at naming, the accumulated forward score and the counts at the last counted pass; **no preview: it is computed on read**); `state`, of which `ended` is the terminal state of a proposal that a reading leaving its epoch cut short (section 3.3): an `ended` row holds only its scope, parameter, `to_index` (with the `from_index` every row keeps), the segment start and the scope's own reading count when it was named, and whether it had reached `supported`; its forward score, its counts at the last counted pass, its `content_key` and its history are cleared; `outcome`, NULL except in an `ended` row, where it is 'supported' when the proposal had reached `supported`, `approved` or `applied` (an earlier version of this row said "`outcome` NULL" for every row; PREREGISTRATION, Correction 47); `history` JSON, each entry with exactly the keys state, at, by, reason, state_version, outcome; `created_at`; `updated_at` | PK `id` = `mp_` + 32 random hex characters; `content_key` unique where not NULL, and it may only be cleared; one non-terminal proposal per (`scope_digest`, `parameter`); never rewritten: `id`, both digests, `deficiency_id`, `created_at`, `capability`, `parameter`, `from_index`, `to_index`, `rule_version`; an applied proposal may become `withdrawn` or `rolled_back` only after a `rolled_back` or `reset` profile revision of that scope and parameter exists (the database enforces the order of section 12.2) |
 | `mcs_profiles` (23, W4) | `scope_digest`; `epoch_digest`; `parameter`; `revision`; `value_index`; `state`; `proposal_id` NULL (it may name a proposal that a forget in the epoch has since ended, section 3.3: the id is random and carries nothing); `applied_at`; `applied_state_version`; `basis` JSON with exactly the keys a, b, segment_start (the counts and segment start at apply) | PK (`scope_digest`, `parameter`, `revision`); `state` in applied / rolled_back / reset; append-only while the scope lives; CHECK `value_index` inside the grid |
 | `mcs_holds` (23, W4) | `id`; `target` (all / capability / scope); `capability` NULL; `scope_digest` NULL; `at`; `by`; `reason`; `cleared_at` NULL; `cleared_by` NULL | `by` in sentinel / owner; `reason` is one of the fixed words reversals, change_rate, registry_integrity, owner_pause, checked by a trigger; a hold on a scope must name its capability; only `cleared_at` and `cleared_by` may change, once, and `cleared_by` must be 'owner' |
 | `mcs_counts` (23, W4) | `capability`; `event`; `n` | PK (`capability`, `event`); `event` is a fixed word (drafted, supported, unsupported, approved, rejected, applied, rolled_back, retained, withdrawn, removed_by_forget, removed_by_expiry); the last two are raised once per forget or per expiry, for each capability whose rows went, not once per scope or row |
+
+**What the database itself enforces, in the schema of Wave 4 as it will be committed** (found and closed in
+the lane's independent review; PREREGISTRATION, Correction 47 records the two that touch registered text):
+
+- every text column of all seven MCS tables requires text type and no NUL byte. SQLite's length, GLOB and JSON
+  reading stop at a NUL, so a name could have been hidden after one; the Wave 1 tables had that hole since
+  schema 22, and migration 23 repairs their checks with three added triggers;
+- JSON columns hold canonical text, with a kind and bounds for each key;
+- a hold on everything or on a capability cannot be deleted; a profile's revisions can be deleted only from the
+  first up; a proposal is drafted from the value in force and applied only over it; a terminal row never
+  changes;
+- **the value in force** is the index of the scope's latest profile revision, whatever its state: a rollback
+  revision carries the index it returns to, and a reset carries the default;
+- the exclusions are read by one function, `lineage.ended_exclusions`.
+
+What it cannot enforce: plain SQL on a raw connection is outside what the database can guard, since a tool can
+switch checks off or drop triggers.
 
 Not created: a competence or retention snapshot (computed on read with `as_of`, so no statistic outlives the
 record it came from); an experiments table (a proposal's forward test is two counts in its own row, section 7.6);
@@ -175,7 +192,7 @@ Therefore:
 |---|---|---|---|---|---|
 | `mcs_predictions`, `mcs_refs` | `ledger.py`, `lineage.py` | closed rows (settled, void, expired) go 400 days after they were closed; an open row 30 days past due becomes `void` if its question was answered or withdrawn, `expired` only if it really ran out; at most 100,000 rows, the oldest closed going first, then the oldest open (`lineage.retain`, below) | **deleted with its refs whenever a learning reading leaves its epoch, or an epoch linked to it, or the epoch is forgotten; every `epoch.match` row on any such loss in any epoch** (below) | in the archive; a restored copy keeps a row only while the live file still holds it (`lineage.replay(copy, live=...)`, below) | owner: all; agent: counts per family; family scope: nothing |
 | `mcs_deficiencies`, `mcs_proposals`, `mcs_profiles`, scope rows of `mcs_holds` | `diagnose.py`, `lifecycle.py`, `sentinel.py`; `lineage.py` deletes | while the scope lives; terminal proposals 400 days | **every row of a scope is deleted when any reading of that scope is forgotten** (the whole scope, or one reading of it): the rows were computed from readings that no longer exist. The scope returns to today's arithmetic and starts again from nothing. **And every non-terminal proposal of the epoch, whatever its scope, is ended when any learning reading leaves that epoch or a linked one: its forward state is deleted and a terminal `ended` row stays** (below). `mcs_counts.removed_by_forget` or `removed_by_expiry` goes up by one | carried; the replay runs the same purge in the copy, so an archive taken before a forget cannot bring a profile back | owner; the belief path reads the current revision |
-| `mcs_holds` with target all or capability | `sentinel.py`, the owner's `nsf mcs pause`; `lineage.py` carries or clears them in a restored copy | permanent | none needed (no scope) | uncleared live holds are carried into the copy, as `quiet` is: a restore never lifts a suspension | owner |
+| `mcs_holds` with target all or capability | `sentinel.py`, the owner's `nsf mcs pause`; `lineage.py` carries or clears them in a restored copy | permanent | none needed (no scope) | uncleared live holds are carried into the copy, as `quiet` is: a restore never lifts a suspension. That is true of a hold on everything or on a capability; a carried hold on a scope is removed by the copy's purge when the copy's archive predates the scope's readings | owner |
 | `mcs_counts` | `lifecycle.py`; `lineage.py` raises `removed_by_forget` and `removed_by_expiry` (each by one per event, a forget or an expiry, for each capability whose rows it removed, whatever the number of scopes or rows; a catch-up of several missed forgets counts once) | permanent | survives on purpose: counts per fixed word, nothing of what was forgotten; they do say that something was in flight when a forget or an expiry came | archived as is | owner; agent |
 | improvement-ledger rows of MCS capabilities | `lifecycle.promote`, owner revert | permanent (existing rule, `strategies.py:26-31`) | none reaches it, so it holds run ids, line numbers and numbers only, never a digest | owner reverts carried by `checkpoints._live_reverts`; the replay then resets every profile of a reverted capability | owner |
 
@@ -274,17 +291,46 @@ R1 and R2 of the main session).**
 - **The two counts.** `removed_by_forget` reveals no forgotten content, but it said how many proposals were in
   flight, and it rose on expiry, which is not a forget. There are now two words, `removed_by_forget` and
   `removed_by_expiry`, each raised once per event, not once per scope whose rows went.
+- **A loss in the scope itself deletes everything of the scope, its exclusions included**
+  (PREREGISTRATION, Correction 47, which corrected two sentences of Correction 46). When a learning reading of
+  the scope itself leaves (the owner's forget of one of its readings, or its own reading expiring unkept),
+  ADR-091 decision 3 deletes every MCS row of the scope: its `unsupported`, `rejected` and `ended` rows, so its
+  exclusions; the proposals the limits of 7.9 count; and its profile revisions, so the scope returns to the
+  shipped value. The scope starts again from nothing: a candidate refuted before can be named again and tested
+  again on new readings, and the limits count again from nothing. The same holds for every scope of an epoch
+  in the catch-up after older software forgot: the older software's deletion log does not say which scope lost
+  the reading, so the catch-up deletes every scope of the epoch dated before the loss whole. The privacy
+  contract decides both: a row that records a test which used a forgotten reading is a derivative of it, and
+  is not kept. So the `ended` row protects against a loss in another scope, not against a loss in the scope's
+  own readings. Each fresh test must still be earned on new readings, with the bound of 1/5 per named candidate
+  (7.7), and every move still needs the owner's approval.
+- **A link reaches one hop.** A loss in epoch A ends the forward tests of an epoch that continues A, not those
+  of an epoch that continues that one, because the belief path pools only the linked epoch's own readings.
+- **A restore drops what the copy does not hold.** A restore from an archive taken before a proposal existed
+  drops that proposal's row, and with it its exclusion, as it always dropped later `unsupported` rows.
+  Exclusions are not carried into a copy as holds are: an exclusion records a test on readings the copy does
+  not hold, and a hold is a suspension that a restore must not lift. A restore is the owner's own act; like
+  the owner's forget, it can give a refuted candidate at most one fresh test, earned on new readings.
+- **Where M1 runs** (PREREGISTRATION, Correction 47). On an individual whose expired readings are not kept
+  (consolidation off, or no room left under `max_consolidated_rows`), M1 names no candidate and drafts no
+  proposal. From the moment that becomes true, every non-terminal proposal of the individual is ended, and
+  `nsf mcs status` says plainly that M1 does not adapt on this individual and why. Profiles in force stay,
+  under the regret check, until a loss of the scope's own reading deletes them. Readings there leave
+  continuously, so a scope's own losses would otherwise erase its exclusions again and again and let a refuted
+  candidate be tested on each new burst of readings.
 - **The cost, said plainly.** Where readings are not kept after they expire (consolidation off, or the cap on
   consolidated readings reached), readings leave continuously, each loss ends every forward test of the epoch,
   and no forward test there can complete: M1 never adapts on such an individual. It is the limitation the
-  ledger already has there.
-- **What it asks of the writers, which are not built.** A profile is rolled back from its scope and parameter,
-  not from its proposal, by the owner's command and by the sentinel alike (7.11, 12.2). The exclusions of 7.5
-  that concern a rollback are read from the profile's revisions. The limits of 7.9 that count a scope's
-  proposals read every proposal row of the segment, the `ended` rows included, so a forget cannot erase a
-  proposal from a limit. And the owner's view must say in plain words that a proposal which was waiting for
-  approval can disappear after a forget, or after readings expired unkept, in its epoch, and is then tested
-  again (15).
+  ledger already has there. Since Correction 47 this is a rule and not only a consequence ("Where M1 runs",
+  below).
+- **What it asks of the writers, which are not built.** A profile is rolled back from its scope and parameter, not
+  from its proposal, by the owner's command and by the sentinel alike (7.11, 12.2). The exclusions of 7.5 that
+  concern a rollback are read from the profile's revisions. The limits of 7.9 that count a scope's proposals read
+  every proposal row of the segment, the `ended` rows included, so a forget in another scope cannot erase a
+  proposal from a limit. The lifecycle enforces the rule of where M1 runs: no naming and no drafting where expired
+  readings are not kept, and the ending of open proposals when that becomes true; and `nsf mcs status` says so (12,
+  15). And the owner's view must say in plain words that a proposal which was waiting for approval can disappear
+  after a forget, or after readings expired unkept, in its epoch, and is then tested again (15).
 
 ### 3.4 The forget-rule registry
 
@@ -630,7 +676,10 @@ force.
 - **Excluded for the rest of the segment** is a to-index that was refuted by the forward test (7.6), rejected or
   rolled back by the owner, rolled back twice by the regret check (7.10), or whose forward test was cut short,
   before it reached `supported`, by a reading leaving the epoch (the `ended` row of section 3.3;
-  PREREGISTRATION, Correction 46). The exclusions are read from the
+  PREREGISTRATION, Correction 46). A proposal that reached `supported` and went back to `experimenting`
+  before it was ended counts as not supported, and its index is excluded. A loss of one of the scope's own
+  readings deletes all of these with the scope's other rows, and the scope starts again from nothing
+  (PREREGISTRATION, Correction 47). The exclusions are read from the
   scope's own proposal rows of the segment (for a refuted or a rejected value: those rows are terminal and
   stay) and, for a value rolled back by the owner or twice by the regret check, from the scope's profile
   revisions, because a forget in the epoch can delete an applied proposal's row while its profile stays
@@ -844,7 +893,7 @@ five closed-form values per scope. No model, no GPU, no window scan.
 | dwell | 8 readings after any revision of the scope before a new deficiency may open | 7.5 |
 | cooldown | 32 readings after a rollback by the sentinel, during which no deficiency may open for the scope | 7.10 |
 | second regret rollback | a value rolled back twice by the regret check in one segment is excluded for that segment | 7.10 |
-| proposed revisions per scope | at most 3 in any 64 readings (rollbacks are counted and reported, never refused). Every proposal row of the segment counts, the `ended` rows of section 3.3 included, here and in every other limit that counts proposals, so a forget cannot erase a proposal from a limit | budget |
+| proposed revisions per scope | at most 3 in any 64 readings (rollbacks are counted and reported, never refused). Every proposal row of the segment counts, the `ended` rows of section 3.3 included, here and in every other limit that counts proposals, so a forget in another scope cannot erase a proposal from a limit; a loss of one of the scope's own readings deletes the scope's proposals with everything else, and the limits count again from nothing (PREREGISTRATION, Correction 47) | budget |
 | proposals awaiting the owner | at most 2 per individual at a time; at most 6 shown per individual per 30 days | the owner's attention |
 | regret odds | 8 | 7.10 |
 | band at a threshold (`registry.BAND`) | 1e-9 nats | a gate statistic within the band of its threshold is decided on the side that moves less (7.5) |
@@ -869,7 +918,9 @@ segment; after a confirmed change the new segment counts from zero):
 the forward log score of the shipped value against the applied one on the readings since the apply, under the model
 the product applies. When **R_s ≥ ln 8 - β** (β = 1e-9, the band of 7.5) the sentinel appends a revision
 `rolled_back` carrying the default index: the scope takes the constant path again, the proposal is recorded
-`rolled_back` with reason `regret`, and the cooldown starts. The reference is always the shipped default, not the
+`rolled_back` with reason `regret`, and the cooldown starts. (The value in force is always the index of the
+scope's latest profile revision, whatever its state: a rollback revision carries the index it returns to, and a
+reset carries the default.) The reference is always the shipped default, not the
 previous profile, so a chain of accepted steps cannot move the baseline it is compared with. A rollback is never
 refused.
 
@@ -1183,7 +1234,7 @@ plasticity`), which is owner activity and checks holds, write regulation and its
 
 | From | To | By | Condition |
 |---|---|---|---|
-| (an open score-gap deficiency) | `drafted` | system | `lifecycle.draft`: refused for an unregistered or `display` parameter, an unpromoted mechanism, a held scope, or while the scope has a non-terminal proposal |
+| (an open score-gap deficiency) | `drafted` | system | `lifecycle.draft`: refused on an individual whose expired readings are not kept (where M1 names no candidate either, and open proposals are ended when that becomes true; section 3.3; PREREGISTRATION, Correction 47), for an unregistered or `display` parameter, an unpromoted mechanism, a held scope, or while the scope has a non-terminal proposal |
 | `drafted` | `experimenting` | system | the candidate and the naming counts are stored; the forward test starts |
 | `experimenting` | `supported` / `unsupported` / `inconclusive` | system | section 7.6: the stored forward score plus the stretch since the last counted pass; nothing is counted and no outcome issued while the scope is suspected of a change or has an open question |
 | `supported` | `approved` | owner (`nsf mcs approve ID`); in mode `apply` (Wave 5 on) the system, citing the owner's logged setting change | - |
@@ -1254,12 +1305,16 @@ free text):
    freeze commit with `git archive`, and no `.pth` file processed: PREREGISTRATION, Correction 46, which corrected
    Correction 45's words, since without `-S` the editable install's `.pth` file loaded the working tree), as every
    arm runs at a look. The freeze records the Python version and platform beside numpy, and a look at another
-   Python minor version is refused. The list is recorded in the rehearsal's output and pinned by the open line; at
-   a second look or a replication the list derived again must equal the first, file for file and hash for hash.
-   Promotion needs every pinned file to hash as at the look: a change to any of them after a look means a new look
-   before promotion. Once a first look has been opened, no pinned file is edited. An earlier version of this item
-   listed the files without `mcs/contracts.py`, which `plasticity.py` and `registry.py` import, so a change to it
-   would not have been pinned (PREREGISTRATION, Correction 39).
+   Python minor version is refused. `seal open` and the look also refuse a platform other than the rehearsal's. The
+   platform is compared as one string: operating system, architecture, C library and its version, and the CPU
+   features numpy was built for and uses. A look on another computer with the same string is allowed; with another
+   string, the rehearsal is run again there first (PREREGISTRATION, Correction 47). The list is recorded in the
+   rehearsal's output and pinned by the open line; at a second look or a replication the list derived again must
+   equal the first, file for file and hash for hash. Promotion needs every pinned file to hash as at the look: a
+   change to any of them after a look means a new look before promotion. Once a first look has been opened, no
+   pinned file is edited. An earlier version of this item listed the files without `mcs/contracts.py`, which
+   `plasticity.py` and `registry.py` import, so a change to it would not have been pinned (PREREGISTRATION,
+   Correction 39).
 
 It does not reuse `strategies._final_run`: that check accepts a line recording `"not_worse": true`
 (`strategies.py:263`), which is weaker than "supported", and resolves the ledger relative to the source tree
@@ -1363,12 +1418,12 @@ row. Nothing in `nsf setup` turns any of the three on.
 | Setting | Values (default first) | Effect | Wave |
 |---|---|---|---|
 | `mcs_observe` | False, True | emission of `change.alarm` and `epoch.match` rows. Off: no MCS row is written; the read-only commands still compute from existing tables | 1 |
-| `mcs_plasticity` | "off", "shadow", "propose" ("apply" is refused; it was to be accepted from Wave 5) | "shadow": the score table and what would be proposed, nothing drafted. "propose": proposals wait for the owner. Nothing is drafted or applied until the mechanism holds a `retain` row. A damaged value reads as "off". **This version has no command that sets it**: the setting exists with migration 23 and stays "off"; `nsf mcs mode off`, `shadow` or `propose` will set it, with the lifecycle (lane 4-C; the command's name is proposed here) | 4 |
+| `mcs_plasticity` | "off", "shadow", "propose" ("apply" is refused; it was to be accepted from Wave 5) | "shadow": the score table and what would be proposed, nothing drafted. "propose": proposals wait for the owner. Nothing is drafted or applied until the mechanism holds a `retain` row. A damaged value reads as "off". Whatever the setting, M1 names no candidate and drafts no proposal on an individual whose expired readings are not kept, and `nsf mcs status` says so (section 3.3; a requirement on the lifecycle, which is not built). **This version has no command that sets it**: the setting exists with migration 23 and stays "off"; `nsf mcs mode off`, `shadow` or `propose` will set it, with the lifecycle (lane 4-C; the command's name is proposed here) | 4 |
 | `WebConfig.independence_relation` | "groups", "shadow" ("tri_state" refused while not reviewed) | section 10 | 2 |
 
 | Wave | Command | Function |
 |---|---|---|
-| 1 | `nsf mcs status` | settings, counts, what is missing, and what does not exist in this wave (holds, deficiencies, proposals, profiles), stated as absent, not shown as empty structures |
+| 1 | `nsf mcs status` | settings, counts, what is missing, and what does not exist in this wave (holds, deficiencies, proposals, profiles), stated as absent, not shown as empty structures. From Wave 4 it also says, in plain words, when M1 does not adapt on this individual because expired readings are not kept, and why |
 | 1 | `nsf mcs observe on`, `nsf mcs observe off` | sets `mcs_observe` (no command was named for it before; it is the only `set_config` call in `neuroscifi.mcs`) |
 | 1 | `nsf mcs predictions [--family F]`, `nsf mcs competencies [--as-of T]`, `nsf mcs inspect ID` | settled predictions with scores, intervals and outcome sources; the registry; any MCS record |
 | 4 | `nsf mcs plasticity [--epoch E]` | per scope: the plain sentence of 7.14 first, then counts, estimate, odds, the value in force |
@@ -1440,7 +1495,7 @@ round exists:
 | `thresholds_sha256` | the SHA-256 of the thresholds file at F, after it passed every check of EVALUATION_PLAN 10.1 (PREREGISTRATION, Correction 21) |
 | `rehearsal` | the record of the rehearsal at F: the `digest`, `output_sha256` and `verdict` of its result line, the `set_digest` and `arm_digests` of its `valid` line, and `voids`, the failed controls of every rehearsal at F that ended void (PREREGISTRATION, Corrections 21 and 33) |
 | `confirmation_sha256` | the SHA-256 of the confirmation file at F, after `seal open` computed its decision again and found "go" (PREREGISTRATION, Correction 32) |
-| `python`, `platform` | the Python version and the platform at open; a look at another Python minor version is refused (PREREGISTRATION, Correction 45) |
+| `python`, `platform` | the Python version and the platform at open; a look at another Python minor version is refused (PREREGISTRATION, Correction 45), and so is a look on a platform whose string differs from the rehearsal's: operating system, architecture, C library and its version, and the CPU features numpy was built for and uses (Correction 47) |
 | `numpy` | the numpy version running at open; `complete` refuses any other (the tool compares with this field; it does not read `pyproject.toml`) |
 | `chain_hash`, `round`, `round_at` | the beacon chain of 16.3; the round R the look commits to; its time |
 | `at`, `margin_seconds`, `push_by` | when the line was written (UTC); 3600; the latest time at which the push may be witnessed (60 s before `round_at`) |
@@ -1719,7 +1774,10 @@ block names exactly that leaf, and some may never be named: the set's digest, an
 decided it, which comparators gate, and the margin, kind and direction of any condition or control. A named
 estimate or bound may move only in the direction worse for the candidate (its own condition towards failing, an
 admissibility entry of P1 towards being met, a control towards failing); a spread may move either way; `seal open`
-checks each direction, and the review's fixed statement says so. So a repair cannot change what the first
+checks each direction, and the review's fixed statement says so. The check compares the computed values as they
+are, with no tolerance band: a move made only by rounding (a bootstrap bound that moves one step the wrong way
+when the true move is about 1e-12) is refused like any other move in the wrong direction, since a band would let
+small moves that favour M1 through (PREREGISTRATION, Correction 47). So a repair cannot change what the first
 rehearsal decided or how an arm behaved on it, and cannot move a figure in the candidate's favour; a fault whose
 honest repair would do either is not repairable under the registration and ends the looks, which is accepted
 because after a void the set is public. The hash of the difference between the freezes is taken from each path's
@@ -2010,6 +2068,25 @@ document only.
 | Columns of a proposal never rewritten | five | ten, and `content_key` may only be cleared | 3.1 | no |
 | `mcs_plasticity` | "apply" accepted from Wave 5; no word on a command | "apply" refused; a damaged value reads as off; no command sets it in this version; `nsf mcs mode` proposed | 15 | no |
 | Migration 23 and the safety copy | "before the first MCS migration", with nothing said of a file at 22 | the same pre-migration copy is taken before version 23 for a file at version 22 | 14; docs/operations/MIGRATIONS.md | no |
+
+Changed on 2026-12-01 after the independent review of the Wave 4 tables (PREREGISTRATION, Correction 47). The
+rows marked "yes" are in Correction 47 because they change or correct text the registration relies on; the others
+are architecture only.
+
+| Topic | Before | Now | Where | In Correction 47 |
+|---|---|---|---|---|
+| A loss of one of the scope's own readings | "a forget cannot erase a proposal from a limit"; nothing said of the scope's exclusions | deletes every MCS row of the scope, its exclusions and counted proposals included; the scope starts again from nothing, and a refuted candidate can be tested once more on new readings. The same for every scope of an epoch in the catch-up after older software forgot | 3.3, 7.5, 7.9; ADR-091 decision 3 | yes |
+| Where M1 runs | "M1 never adapts" where expired readings are not kept, as a consequence | a rule: no candidate named and no proposal drafted there; open proposals ended when it becomes true; `nsf mcs status` says so; profiles in force stay under the regret check | 3.3, 12, 15 | yes |
+| `outcome` of an `ended` row | "`outcome` NULL" | 'supported' when the proposal had reached `supported`, `approved` or `applied`; NULL otherwise. Back in `experimenting` when ended counts as not supported | 3.1, 7.5 | yes |
+| How far a link carries the ending of forward tests | not said | one hop: a loss in epoch A ends the tests of an epoch that continues A, not of one that continues that one | 3.3 | yes |
+| The value in force | read from 7.10 and 7.11 | stated once: the index of the scope's latest profile revision, whatever its state | 3.1, 7.10 | yes |
+| A restore and the exclusions | not said | a restore from an archive taken before a proposal existed drops its row and its exclusion; exclusions are not carried into a copy as holds are | 3.3 | yes |
+| "A restore never lifts a suspension" | said of every carried hold | true of a hold on everything or on a capability; a carried scope hold is removed by the copy's purge when the archive predates the scope's readings | 3.1 | no |
+| Text columns of the seven MCS tables | type and length checked | text type required and no NUL byte, since SQLite's length, GLOB and JSON reading stop at one; migration 23 repairs the Wave 1 checks with three added triggers | 3.1, 14; docs/operations/MIGRATIONS.md | no |
+| JSON columns | a fixed list of keys | canonical text, with a kind and bounds for each key | 3.1 | no |
+| What else the database enforces | not listed | a hold on everything or on a capability cannot be deleted; a profile's revisions are deleted only from the first up; a proposal is drafted from the value in force and applied only over it; a terminal row never changes; `lineage.ended_exclusions` is the exclusion read | 3.1 | no |
+| What the database cannot enforce | not said | plain SQL on a raw connection: a tool can switch checks off or drop triggers | 3.1 | no |
+| A checkpoint's in-progress marker | not said | removed only after the COMMIT that registers the checkpoint, so a kill never leaves an unmarked, unregistered copy (being fixed in code) | 14; docs/operations/MIGRATIONS.md | no |
 
 Open with the owner (none blocks Waves 0 and 1):
 

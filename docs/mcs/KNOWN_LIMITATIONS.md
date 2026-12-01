@@ -188,29 +188,46 @@ section, generated from `instance/forget_rules.py` and pinned by a test). Beside
   relation returns `dependent` or `unresolved`, the strict setting (`tri_state`, refused while not reviewed)
   would hold every admission that rests on corroboration alone, and the track is withdrawn before its
   preregistration, with no look and no verdict (PREREGISTRATION, Correction 44; ARCHITECTURE 10; ADR-088).
-- **Three things a forget does not reach, found on the way, registered as gaps in `instance/forget_rules.py`
-  (and so in FORGET_RULES.md), and owed a repair by a follow-up lane:**
-  1. `web_claims.flags["subject"]` keeps a forgotten partner's name stem after `forget_partner`: the root scrub
-     rewrites a claim's text, title and key, never its flags. The earlier gap `names_inside_urls_and_domains`
-     did not cover it: that one is about a name inside an address or a domain.
-  2. `web_claims.flags["origin"]` and the origin keys keep other pages' hosts and addresses after
-     `forget_source` of those pages. The earlier gap about a forgotten task's sources did not cover it: that one
-     concerns the source list of a surviving knowledge item, not the flags of other claims.
-  3. A host name inside a statement key survives a forget of that domain, in `web_knowledge.key` and in
-     reports. The earlier gap `names_inside_urls_and_domains` lists the addresses and domains of sources and of
-     a knowledge item's source list; it did not list `web_knowledge.key` or the reports, and it describes a
-     name that goes when the owner forgets the source, which here does not go even then.
+- **What a forget of a partner, a camera or a source still does not reach, registered as gaps in
+  `instance/forget_rules.py` (and so in FORGET_RULES.md).** One gap found on the way is repaired: a forgotten
+  partner's or camera's name no longer stays in a claim's stored fields (`names_in_claim_subject_flags`,
+  repaired in `c90a6e2`). Still open, each owed a repair or the owner's decision:
+  1. `names_without_word_boundaries`: a forgotten name where the product stored it without the word boundaries
+     the scrub matches by. Three cases: a name run into a longer outlet name in an attribution line's origin
+     key; a fragment of the name where a stored excerpt was cut inside it; and what an outlet key keeps of a
+     name with a letter outside a-z.
+  2. `forgotten_source_addresses_in_other_pages`: forgetting a source removes its own rows, not another page's
+     record of it. A page whose canonical address is on the forgotten host keeps it, and claims keep its origin
+     keys.
+  3. `forgotten_host_named_in_statements`: a host's name written inside a statement by pages of other hosts
+     survives a forget of that host's domain, in claims, in the knowledge built from them and in task reports.
+  4. The wider `names_inside_urls_and_domains`: a forgotten name inside an address or a domain stays until the
+     owner forgets that source too.
+
+  One known consequence of the repair, being fixed in a follow-up: forgetting a partner whose name is a common
+  word also rewrites that word inside a registry advisory's summary.
 - **Voice and research answers: what the repair of `69d9932` leaves open.** That repair stops a closed voice
   hub from taking or delivering a research answer, and stops a new session from getting one twice. Still true,
   and recorded for the owner: a second research question in one session hides the first answer from voice; and
   a delivery that outlasts the close limit, or a process that dies between the claim and the transcript write,
   can leave the answer unspoken.
-- **On an individual that does not keep expired readings, M1 never adapts.** When a learning reading leaves an
+- **On an individual that does not keep expired readings, M1 does not run.** This is a rule since
+  PREREGISTRATION, Correction 47: there M1 names no candidate and drafts no proposal, open proposals are ended,
+  and `nsf mcs status` says so; profiles in force stay under the regret check. The reason follows. When a
+  learning reading leaves an
   epoch, every non-terminal proposal of that epoch is ended, whatever its scope, because which of a proposal's
   readings were counted depended on the other scopes (ARCHITECTURE 3.3, ruling R2; PREREGISTRATION, Correction
   46). A candidate whose test was cut short before it was supported is then excluded for the segment. With
   consolidation off, or once the cap on consolidated readings is reached, readings leave continuously, so no
-  forward test there can complete. It is the same limitation the ledger has there.
+  forward test there can complete. It is the same limitation the ledger has there. And a scope's own losses
+  would erase its exclusions again and again, letting a refuted candidate be tested anew.
+- **A loss of a scope's own reading lets a refuted candidate be tested once more.** The owner's forget of one
+  of a scope's readings, and the catch-up after older software forgot (for every scope of the epoch dated
+  before the loss), delete the scope's MCS rows whole, its exclusions and the proposals its limits count among
+  them. The privacy contract decides this: a row that records a test which used a forgotten reading is not
+  kept. A restore from an archive taken before a proposal existed drops that proposal's row and its exclusion
+  in the same way. Each fresh test must still be earned on new readings, and every move needs the owner's
+  approval (PREREGISTRATION, Correction 47).
 - **A proposal that was waiting for the owner can disappear.** After a forget in its epoch, or after readings
   there expired without being kept, a supported proposal is ended and tested again from new readings. The
   owner's view is to say so in plain words; the writers that show proposals are not built.

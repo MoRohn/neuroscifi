@@ -7911,7 +7911,8 @@ names could recompute it and show that a forgotten scope existed and was adapted
 2. **MCS rows hold digests and numbers**, never a scope, epoch or partner name; JSON columns refuse free text.
 3. **Any forget that touches a scope's readings deletes every MCS row of that scope**: its predictions,
    deficiencies, proposals, profile revisions and holds. The scope returns to today's arithmetic and starts again
-   from nothing. Only a count per fixed word survives.
+   from nothing. Only a count per fixed word survives. For M1 this includes the scope's exclusions and the
+   proposals its limits count (PREREGISTRATION, Correction 47).
    *For stored predictions the rule is wider, as built (2026-11-30).* The architecture's section 3.3 had the
    narrower text "when the scope is gone or any referenced row is gone", and a review showed a stored alarm
    outliving a forgotten reading it was computed from, and a camera reading moving a partner's alarm in the

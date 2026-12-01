@@ -7,7 +7,7 @@ design after the adversarial review of 2026-11-30 and the owner's three answers,
 contradicted each other, section 16 says which side stands. The commitments made from it are in
 [PREREGISTRATION.md](PREREGISTRATION.md). Baseline figures are in [BASELINE.md](BASELINE.md).
 
-Edited on 2026-11-30 and 2026-12-01 to agree with Corrections 1 to 46 of the preregistration (the
+Edited on 2026-11-30 and 2026-12-01 to agree with Corrections 1 to 47 of the preregistration (the
 FM bound and B-correct's size, A1's role, the look's lines, exclusions, the thresholds file, the placebo-grid arm,
 a void replication, bounds for rates; and, after an independent critic's review of those, the n of a second look,
 what `seal open` checks, the leak audit's false-alarm rate, no replacement of instances; and, on a third pass, P1
@@ -28,7 +28,11 @@ DGX Spark.
    the integrated system) are later tracks with their own preregistrations (section 14).
 2. **The look tests the product path**: the real belief hook, the score-gap deficiency, the forward test, an
    owner whose approval is simulated with a drawn delay and refusal rate, the apply-time checks and the regret
-   check, in temporary individuals. The claim covers mode `propose`.
+   check, in temporary individuals. The claim covers mode `propose` on individuals that keep their expired
+   readings: where they are not kept, M1 names no candidate and drafts no proposal. The driver, which is not
+   built, is to use the product's defaults (consolidation on, the default cap of 1,000,000 consolidated
+   readings) and to forget nothing; the harness lane confirms both when the driver is built, and if either
+   fails, a look is not opened until the preregistration says what changes (Correction 47).
 3. **The unit of replication is a world instance.** Every arm meets the same instance (same readings, proven by a
    digest). All inference is on per-instance paired differences.
 4. **Primary outcome: mean excess log loss per reading at 100 cycles.** The horizon follows from the readings
@@ -972,7 +976,10 @@ control dropped without that makes the look void.
    after it (Correction 45). At the freeze the list of pinned product files is derived, not written: the
    modules loaded by importing `neuroscifi.mcs.plasticity` in a fresh interpreter, joined with those the M1 arm
    reported importing at this rehearsal; it is recorded in the rehearsal's output and pinned by the open line,
-   with the Python version and platform beside numpy. From the first open line on no pinned file changes, and
+   with the Python version and platform beside numpy. The platform is one string (operating system,
+   architecture, C library and its version, and the CPU features numpy was built for and uses); `seal open` and
+   the look refuse another string, and a look on another computer with the same string is allowed
+   (Correction 47). From the first open line on no pinned file changes, and
    at a second look or a replication the list derived again must equal the first, file for file and hash for
    hash (Correction 45). To count, a rehearsal runs the
    look's own order, with the four cheater arms before its `valid` line (controls `V8-XC1` to `V8-XC4`, each

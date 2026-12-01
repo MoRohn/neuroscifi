@@ -49,11 +49,18 @@ registration):
    - After `unsupported`, the refuted to-index is excluded for the segment; the next candidate is the most
      probable grid value whose projection is not excluded. The same exclusion follows the owner's rejection or
      rollback of a value, a second regret rollback of it, and a forward test that was cut short, before it
-     reached `supported`, because a reading left the epoch (Correction 46).
+     reached `supported`, because a reading left the epoch (Correction 46). A loss of one of the scope's own
+     readings deletes the scope's exclusions with everything else of it, and the scope starts again from
+     nothing (Correction 47).
 7. **Authorization:** the owner's approval (mode `propose`); at apply time the forward score is recomputed and no
    question may be open in the epoch.
 8. **After apply:** rolled back to the shipped value when later readings favour it at odds of 8: when the
    regret statistic R ≥ ln 8 - β (Corrections 35 and 45).
+
+**Where M1 runs (Correction 47).** On an individual whose expired readings are not kept (consolidation off, or
+no room left under `max_consolidated_rows`), M1 names no candidate and drafts no proposal; open proposals are
+ended, and profiles in force stay under the regret check. The claim of section 12 covers individuals that keep
+their expired readings.
 
 **The route for sparse scopes, named as it is:** safe defaults, with borrowing for the estimate. A scope with few
 readings keeps the shipped value; what the individual's other scopes show moves its estimate and can open its
@@ -1034,6 +1041,8 @@ How the run and the review are recorded, so that the tool can require them:
   direction worse for M1: for a condition of M1, towards failing it (by the condition's own `direction`); for
   an admissibility entry of P1, towards meeting it; for a control, towards failing it. A spread may differ
   either way. `seal open` checks each direction from the first rehearsal and the replay, and refuses otherwise.
+  The computed values are compared as they are, with no tolerance band: a move made only by rounding is
+  refused like any other move in the wrong direction (Correction 47).
   For each named leaf the correction gives its old and new value and the fault that moves it, and the review's
   statement is: "This repair changes nothing registered; each named figure moves only because of the named
   fault, and only in the direction this file allows."
@@ -1076,7 +1085,7 @@ checkout's `src/neuroscifi`, and compares each reported hash with the hash of th
 through git. The tool does not read the file on disk for this: that the tree is the freeze is its own check,
 and the arm's hash is of the bytes the arm loaded.
 
-**Built, being built, and not built (as of 2026-12-01, after Correction 46; the paragraph of Corrections
+**Built, being built, and not built (as of 2026-12-01, after Correction 47; the paragraph of Corrections
 17, 29, 37 and 40).** This is the one list; the Plan and the Architecture point here and keep none of their own.
 
 **Built and committed** (by the look-tool lane's reports and independent reviews of its code against this file).
@@ -1137,7 +1146,10 @@ and M1's two readers (`3a8f415`). The checkpoints hold:
 the rulings R1 and R2 of Correction 46). Still to be built there, from that correction as the critic ruled
 it: the terminal state `ended` with its exclusion and its place in the limits; the two count words
 `removed_by_forget` and `removed_by_expiry`, once per event; the pre-migration copy before version 23 for a
-file at version 22.
+file at version 22. And from Correction 47, for the lifecycle, which is not built: no candidate named and no
+proposal drafted where expired readings are not kept, open proposals ended when that becomes true, and
+`nsf mcs status` saying so. In the look tool's working tree, uncommitted and under review like the tables: the
+platform compared as one string at `seal open` and at the look (`acceptance/mcs/pinned.py`).
 
 **Not built** (required before the first look):
 
@@ -1171,6 +1183,10 @@ an entry from `sys.modules`, or rewrote a module's `__file__`, would keep that m
 nothing mechanical finds that, and it rests on the review of the mechanism's code. An unpinned product import by M1
 at a look is found, and is the candidate's fault. A look is guaranteed to reproduce (its set drawn again, a replay
 compared field by field) only on the platform, Python minor version and numpy that the open line recorded.
+`seal open` and the look refuse a platform other than the rehearsal's.
+The platform is compared as one string: operating system, architecture, C library and its version, and the CPU
+features numpy was built for and uses. A look on another computer with the same string is allowed; with another
+string, the rehearsal is run again there first (Correction 47).
 
 **Private runs after the round, and a void on demand (Correction 22).** Once the round is published the seed is
 public, so anyone with the freeze can draw the set and run the frozen candidate on it outside the look tool. An
@@ -1212,7 +1228,8 @@ development material; a second look needs a new round and so a fresh draw, with 
 - **Wording.** The mechanism is "per-scope selection of an observation-noise parameter by predictive score". It
   is called metaplastic only with that definition beside it. A positive result is stated in this form and no
   wider: "On synthetic belief-stream worlds of the committed family under its registered weights, driven through
-  the real modules in mode `propose`, choosing each scope's reading error from its own prediction record
+  the real modules in mode `propose` on individuals that keep their expired readings (added by Correction 47),
+  choosing each scope's reading error from its own prediction record
   predicted later readings better
   than the shipped constant, the best single global value, a per-scope plug-in with and without the same limits,
   and a wrong-scope control, by X nats per reading (interval), with alarms, recovery, owner questions and
@@ -2483,14 +2500,20 @@ it is in the Architecture's section 20, under the same date.
        not once per scope whose rows went.
        - *The cost.* Where readings are not kept after they expire (consolidation off, or the cap on
          consolidated readings reached), readings leave continuously, each loss ends every forward test of the
-         epoch, and so no forward test there can complete: **M1 never adapts on such an individual.** That is
+         epoch, and so no forward test there can complete: **M1 never adapts on such an individual** (made a
+         rule by Correction 47, item 2: there M1 names no candidate and drafts no proposal). That is
          the limitation the ledger already has there (Architecture 3.3; KNOWN_LIMITATIONS 9).
        - *On the registered worlds* (one epoch per instance) this changes a number only if the driver forgets
          a reading or lets readings expire without keeping them. Whether it does is to be confirmed by the
          harness lane when the driver is built; it is not known today, and the generator was not read for it.
-       - Direction: **Against M1**: a test in progress, or a supported proposal waiting, is lost; a candidate
-         whose test was cut short is excluded for the segment unless it was already supported; no deletion can
-         give a candidate a second chance.
+       - Direction (as Correction 47 rewrote it; the first version ended "no deletion can give a candidate a
+         second chance", which is false for a loss in the scope itself): **Against M1 for a loss in another
+         scope of the epoch**: a test in progress, or a supported proposal waiting, is lost, and a candidate
+         whose test was cut short is excluded for the segment unless it was already supported. A loss in the
+         scope itself, or the catch-up after older software, deletes the scope's exclusions and counted
+         proposals with everything else, and so can give a refuted candidate one fresh test. Each such test
+         must still be earned on new readings, with the bound of 1/5 per named candidate (Architecture 7.7),
+         and every move still needs the owner's approval.
     8. *What follows for the rules of 7.5 and 7.11, so that R2 loosens nothing.* The proposal row of an applied
        revision can now be gone while its profile is in force. Therefore:
        - a profile is rolled back from its scope, not from its proposal: the owner's `nsf mcs rollback` and the
@@ -2500,6 +2523,88 @@ it is in the Architecture's section 20, under the same date.
          those that concern a refuted or rejected value are read from its terminal proposals, which stay too.
          So a deleted proposal cannot bring an excluded value back;
        - The limits that count a scope's proposals read every proposal row of the segment, the `ended` rows
-         of item 7 included, so a forget cannot erase a proposal from a limit. (The draft of this point let a
-         deleted proposal drop out of the limits in the product; the critic rejected that.)
+         of item 7 included, so a forget in another scope cannot erase a proposal from a limit; a loss in the
+         scope itself erases the scope's proposals, and the limits count again from nothing. (The draft of
+         this point let a deleted proposal drop out of the limits in the product; the critic rejected that.
+         Correction 47 then narrowed the sentence, which had said "a forget cannot erase a proposal from a
+         limit".)
        - Direction: **none**; each keeps a registered rule in force through a forget.
+
+**Correction 47, dated 2026-12-01.** Made after Correction 46 was committed (`3c4cc6a`), when the independent
+reviewer of the Wave 4 tables (migration 23, in the working tree, uncommitted) showed that two sentences of
+Correction 46 are false as built. Its text is the independent critic's ruling, adopted by the main session; the
+author put it in this file's form and changed no rule in it. Verified by the author when it was written: no arm,
+no driver and no benchmark script exists; nothing has been scored; the look ledger is empty. Nothing was run on
+any generated world for this correction. No margin, level, meta-range or planning effect is changed.
+
+47. **What a scope's own loss does; where M1 runs; six smaller points (sections 1, 11 and 12; Architecture 3.1,
+    3.3, 7.5, 7.9, 7.10, 7.11; ADR-091).**
+
+    1. *Two sentences of Correction 46 were false.* Item 7's direction said "no deletion can give a candidate a
+       second chance", and item 8 said "a forget cannot erase a proposal from a limit". Both are true for a
+       reading that leaves another scope of the epoch, which turns that scope's open proposals into `ended`
+       rows. Both are false in two cases.
+       - (i) *A learning reading of the scope itself leaves* (the owner's forget of one of its readings, or its
+         own reading expiring unkept). ADR-091 decision 3 then deletes every MCS row of the scope: its
+         `unsupported`, `rejected` and `ended` rows, its exclusions, the proposals the limits of 7.9 count, and
+         its profile revisions, so the scope returns to the shipped value. The scope starts again from nothing.
+         A candidate refuted before can be named again, and tested again on new readings.
+       - (ii) *The catch-up after older software forgot.* The deletion log of older software does not say which
+         scope lost the reading, so the catch-up deletes every scope of the epoch dated before the loss whole,
+         with the same consequence for each.
+
+       The privacy contract decides both cases: a row that records a test which used a forgotten reading is a
+       derivative of it, and is not kept. Now item 7's direction reads: "Against M1 for a loss in another scope
+       of the epoch: a test in progress, or a supported proposal waiting, is lost, and a candidate whose test
+       was cut short is excluded for the segment unless it was already supported. A loss in the scope itself,
+       or the catch-up after older software, deletes the scope's exclusions and counted proposals with
+       everything else, and so can give a refuted candidate one fresh test. Each such test must still be earned
+       on new readings, with the bound of 1/5 per named candidate (Architecture 7.7), and every move still
+       needs the owner's approval." Item 8's third bullet reads: "...so a forget in another scope cannot erase
+       a proposal from a limit; a loss in the scope itself erases the scope's proposals, and the limits count
+       again from nothing." Direction: **towards M1, compared with the two sentences as they stood**, which
+       claimed more than the built rule gives; the rule itself is not changed by this item.
+    2. *Where M1 runs.* On an individual whose expired readings are not kept (consolidation off, or no room left
+       under `max_consolidated_rows`), M1 names no candidate and drafts no proposal. From the moment that becomes
+       true, every non-terminal proposal of the individual is ended as in Correction 46, item 7, and `nsf mcs
+       status` says plainly that M1 does not adapt on this individual and why. Profiles in force stay, under the
+       regret check, until a loss of the scope's own reading deletes them. Why: there, readings leave continuously,
+       so the scope's own losses would repeatedly erase its exclusions and let a refuted candidate be tested again,
+       for instance on each new burst of readings. This was already the practical effect (Correction 46: "M1 never
+       adapts on such an individual"); it is now a rule the lifecycle enforces. The registered claim (section 12)
+       covers individuals that keep their expired readings. On the registered worlds the driver, which is not
+       built, is to use the defaults (consolidation on; a cap of 1,000,000 consolidated readings against at most
+       about 4,200 readings per instance) and to forget nothing; the harness lane confirms both when the driver is
+       built, and if either fails, a look is not opened until this file says what changes. Direction: **against M1;
+       no registered number changes.**
+    3. *Smaller points, as built.*
+       - (a) An `ended` row keeps `outcome` = 'supported' when the proposal had reached `supported`, `approved`
+         or `applied`, and is NULL otherwise (Architecture 3.1's "outcome NULL" is corrected). A proposal that
+         reached `supported` and went back to `experimenting` before it was ended counts as not supported, and
+         its index is excluded. Direction: **against M1.**
+       - (b) The value in force is the index of the scope's latest profile revision, whatever its state: a
+         rollback revision carries the index it returns to, and a reset carries the default (as 7.10 and 7.11
+         read). Direction: **none.**
+       - (c) A link ends forward tests one hop away. A loss in epoch A ends the tests of an epoch that continues
+         A, not those of an epoch that continues that one, because the belief path pools only the linked
+         epoch's own readings. Direction: **none.**
+       - (d) A restore from an archive taken before a proposal existed drops that proposal's row, and with it
+         its exclusion, as the restore always dropped later `unsupported` rows. Exclusions are not carried into
+         a copy as holds are: an exclusion records a test on readings the copy does not hold, and a hold is a
+         suspension that a restore must not lift. A restore is the owner's own act; like the owner's forget, it
+         can give a refuted candidate at most one fresh test, earned on new readings. Direction: **towards M1
+         if anything**; it happens only by the owner's act, and never in a look.
+       - (e) `seal open` and the look refuse a platform other than the rehearsal's. The platform is compared as
+         one string: operating system, architecture, C library and its version, and the CPU features numpy was
+         built for and uses. A look on another computer with the same string is allowed; with another string,
+         the rehearsal is run again there first. Direction: **none.**
+       - (f) The direction check of Correction 43 compares the computed values as they are. A move made only by
+         rounding, for instance a bootstrap bound that moves one step the wrong way when the true move is about
+         1e-12, is refused like any other move in the wrong direction. That is the safe side, and no tolerance
+         band is added, since a band would let small moves that favour M1 through. Direction: **against M1,
+         negligible.**
+    4. *Brought into line with these, on the critic's ruling:* ADR-091 decision 3 gains "For M1 this includes
+       the scope's exclusions and the proposals its limits count (PREREGISTRATION, Correction 47)."; the
+       wording of a positive result in section 12 gains "on individuals that keep their expired readings"
+       after "in mode `propose`"; and Architecture 20 has rows for the "outcome NULL" fix and the one-hop link
+       rule.
