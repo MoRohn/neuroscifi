@@ -2,18 +2,17 @@
 
 Status: 2026-11-30. Wave 0 of the Metaplastic Cognitive System (MCS) programme. **A design, of which these parts
 were built and independently reviewed by the end of 2026-11-30** (some not yet committed when this was written):
-the Wave 0 foundations named in section 19 (the forget-rule registry; the statistics, verdict, seal and look
-tools; the generator); Wave 1's measurement (`mcs/contracts.py`, `lineage.py`, `ledger.py`, `competence.py`,
-`status.py`, `cli.py`, schema 22); M1's pure core (`mcs/registry.py`, `mcs/plasticity.py`); and the source
-relation in shadow (`webcortex/independence.py`). Not committed when this was written: all of Wave 1's
-measurement (`ledger.py`, `competence.py`, `status.py`, `cli.py`, and the changes to `contracts.py`,
-`lineage.py` and their hooks) and all of the source relation (`webcortex/independence.py` and its hooks).
-Committed: the Wave 0 foundations, the look tool's checkpoints (`9051cd8`, `c349ed2`), schema 22 (`1c8d7db`)
-and M1's pure core (`09d916b`). Everything else is design. Where the built code settled
-something this document left open, or showed a statement here to be false, the section says so and section 20
-lists it. Subject: branch `mcs`, cut from `main` at `3beb6b7`, schema 21. This is the architecture
-after the adversarial review of 2026-11-30 and the owner's three answers of the same day; where it differs from the
-first draft, section 20 says how and why. Companion documents: [EVALUATION_PLAN.md](EVALUATION_PLAN.md),
+the Wave 0 foundations named in section 19 (the forget-rule registry; the statistics, verdict, seal and look tools;
+the generator); Wave 1's measurement (`mcs/contracts.py`, `lineage.py`, `ledger.py`, `competence.py`, `status.py`,
+`cli.py`, schema 22); M1's pure core (`mcs/registry.py`, `mcs/plasticity.py`); and the source relation in shadow
+(`webcortex/independence.py`). Committed by 2026-12-01: the Wave 0 foundations, the look tool's checkpoints
+(`9051cd8`, `c349ed2`, `85ae031`), schema 22 (`1c8d7db`), M1's pure core (`09d916b`), Wave 1's measurement
+(`2adab3f`) and the source relation (`17e2f10`). Not committed when this was written: M1's database readers in
+`mcs/plasticity.py` and the look tool's sixth pass. Everything else is design. Where the built code settled
+something this document left open, or showed a statement here to be false, the section says so and section 20 lists
+it. Subject: branch `mcs`, cut from `main` at `3beb6b7`, schema 21. This is the architecture after the adversarial
+review of 2026-11-30 and the owner's three answers of the same day; where it differs from the first draft, section
+20 says how and why. Companion documents: [EVALUATION_PLAN.md](EVALUATION_PLAN.md),
 [PREREGISTRATION.md](PREREGISTRATION.md), ADR-084 to ADR-093 in
 [ARCHITECTURAL_DECISIONS.md](../architecture/ARCHITECTURAL_DECISIONS.md),
 [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md), [FORGET_RULES.md](FORGET_RULES.md).
@@ -91,7 +90,7 @@ start from what earlier scopes showed. That quantity is reported, not gated (EVA
 | `competence.py` | 1 | Competence registry and retention figures, computed on read | `registry(db, *, as_of)`, `calibration(db, family, *, as_of)`, `retention(db, *, a, b)` | nothing | `evolution.metrics`, `readiness.report`, `executive.precision` |
 | `status.py`, `cli.py` | 1 | One read function for every surface; `nsf mcs` | `section(db, db_path, now, scope)`; `register(sub)` | nothing (the CLI calls `store.set_config` for `nsf mcs observe`, the only such call in the package, and from Wave 4 `lifecycle`) | `self_description._build`, `cli.COMMAND_MODULES` |
 | `registry.py` | 4 | The adaptation surface: parameters, grids, bounds, envelope constants, the excluded list, projection | `PARAMETERS`, `ENVELOPE`, `EXCLUDED` (frozen); `project(name, index)`; `step_allowed(name, old, new)` | - | the shape of `evolution.update_research_policy` |
-| `plasticity.py` | 4 | M1: counts per scope, score table, pooled prior, posterior, the named candidate, the resolver the belief path reads | `table(db) -> dict`; `candidate(db, scope) -> Delta or None`; `profiles(db, epoch) -> dict or None`; `active(db, capability) -> bool` | nothing | `beliefs` (per-scope log terms passed in; no second inference) |
+| `plasticity.py` | 4 | M1: counts per scope, score table, pooled prior, posterior, the named candidate, the resolver the belief path reads | `table(db, *, variant_name) -> dict`; `candidate(db, scope, *, variant_name) -> Delta or None` (the variant is a required keyword, never a default); `profiles(db, epoch) -> dict or None`; `active(db, capability) -> bool` | nothing | `beliefs`: the readers take the confirmed changes and the segment tallies from `beliefs.changes` and `beliefs._aggregate`, and the suspected scopes from the belief path's own detector `beliefs._detect`; no second count and no second inference. Imports `mcs/lineage.py` for scope digests |
 | `diagnose.py` | 4 | The score-gap deficiency (the only stored deficiency); the mapping of the directive's failure classes to records | `sweep(db, now) -> dict`; `open(db)`; `classes(db) -> dict` | `mcs_deficiencies` | hypothesis origins, gate decision records (referenced, not copied) |
 | `lifecycle.py` | 4 | Proposal state machine, forward test, apply, rollback, promotion check | `draft`, `advance`, `decide`, `apply`, `rollback`, `step(db, now)`, `promote(db, capability, ledger_path, result, now)` | `mcs_proposals`, `mcs_profiles`, `mcs_counts` | `strategies.record` (`webcortex/strategies.py:135`) for promotion rows |
 | `homeostasis.py` | 4 (limits), 5 (admission) | `change_allowed` (dwell, cooldown, budgets); later `admit` and `step` for background work | `change_allowed(db, scope, now)`; `admit(db, db_path, activity, *, now)` | nothing | the four existing admission checks (section 11) |
@@ -459,7 +458,14 @@ independently. For a grid value e_i:
 
     L_s(i) = 1/2 [ (1 - e_i)^a e_i^b + (1 - e_i)^b e_i^a ]              ℓ_s(i) = ln L_s(i)
 
-`ℓ_s(i)` at e = 0.10 is `beliefs._fresh(b, a)` (:960-962), computed with the same operations.
+`ℓ_s(i)` at e = 0.10 is `beliefs._fresh(b, a)`, computed with the same operations.
+
+**The current segment**, said in full (PREREGISTRATION, Correction 45, which brought section 1 of the
+preregistration into line with this section): the scope's readings since the latest confirmed change of the
+scope or of the mechanism, as the belief path counts them. M1's readers do not count for themselves: they take
+the confirmed changes and the tallies from the belief path's own functions (`beliefs.changes`,
+`beliefs._aggregate`), the same tally the ledger uses, and they do not call `beliefs._linked_tallies`, so
+readings pooled from a linked earlier epoch stay out of the score.
 
 The one-step-ahead prediction of reading t is q_t(i) = p_(t-1) (1 - e_i) + (1 - p_(t-1)) e_i, where
 p_(t-1) = P(u = 1 | y_1 ... y_(t-1)) = logistic((a_(t-1) - b_(t-1)) ln((1 - e_i)/e_i)). By the chain rule
@@ -490,6 +496,19 @@ is told about them is in 7.14.
 - **The pool** of scope s, O_s: every other camera-root or partner scope of the individual, in any epoch, that
   has at least one reading in its own current segment, is not the scope a change is currently suspected in, and
   has no open question. Each contributes its own segment counts (a_j, b_j).
+  As built and registered (PREREGISTRATION, Correction 45), read to the letter:
+  - "the scope a change is currently suspected in" is the scope the belief path's own detector
+    (`beliefs._detect`, which the readers call) names. A suspected change of the mechanism is in no scope, so it
+    removes no scope from a pool and pauses no forward test (7.6); no revision is applied while a question is
+    open in the epoch, and a confirmed mechanism change ends every segment and every open proposal.
+  - "has no open question" means no unresolved question whose own scope is the scope; "unresolved" is a
+    `resolved_at` that is NULL, as `executive.pending()` reads it, so a question unanswered past its seven days
+    still counts until the next recorded decision expires it. The rival named inside
+    an ambiguous-change question has no question of its own: it stays in pools, and its forward test is not
+    paused. If the change was in the rival, its later readings read as noise there; the reading that would
+    shield the mechanism from that was not taken.
+  - A scope with no reading adds nothing to Λ or N; under the equal-weight variant, where the number of pool
+    scopes enters, only scopes with a reading are counted.
 - **Pooled score** Λ_s(i) = Σ_(j in O_s) ℓ_j(i), and N_s = Σ_(j in O_s) n_j.
 - **Discount** w_s = min(1, m0 / N_s), and w_s = 0 when the pool is empty. m0 = 16 readings is the registered
   prior strength: however many readings the other scopes hold, together they count as at most sixteen.
@@ -914,7 +933,10 @@ sentence, chosen by its state. **The wording is proposed here and is to be confi
 The numbers in the first sentence come from the table of 7.7: about 20 readings is the fastest expected first move
 with no pool (a true reading error of 0.35), and 260 to 350 the slowest (0.05 and 0.15); the count shown is the
 scope's own. Those are expectations; the fewest readings with which any change can be supported at all is 12 from
-the standard setting with no pool, and 6 with one (7.7). The sentences are fixed text with one number; they name no
+the standard setting with no pool, and 6 with one (7.7). "About 20" has no measured figure behind it, and a
+candidate named from the pool can be proposed after a few of the scope's own readings; the figure is measured on
+development worlds after the mechanism's commit, and the sentence is corrected to it, before the owner is asked to
+confirm the wording (PREREGISTRATION, Correction 45). The sentences are fixed text with one number; they name no
 scope other than the one they stand beside, and they are shown in the owner scope only.
 
 ## 8. M2: change sensitivity (later, separate, not designed beyond its measure)
@@ -1156,7 +1178,23 @@ free text):
    the code that is installed. The pinned product files are every module of `src/neuroscifi/mcs/` that the
    mechanism imports, `mcs/contracts.py` among them, and `instance/beliefs.py`; `final.PRODUCT_FILES` is that list.
    By this design it is `mcs/contracts.py`, `mcs/registry.py`, `mcs/plasticity.py`, `mcs/lifecycle.py`,
-   `mcs/homeostasis.py` and `mcs/sentinel.py` (the last three are not built yet), with `instance/beliefs.py`. An
+   `mcs/homeostasis.py` and `mcs/sentinel.py` (the last three are not built yet), with `instance/beliefs.py`.
+   Since M1's readers were built, `plasticity.py` also imports `mcs/lineage.py` and takes its counts from
+   `instance/beliefs.py`, so the list is now derived, not written (PREREGISTRATION, Correction 45): the pinned
+   product files are the union of (a) every `neuroscifi` module in `sys.modules` after
+   `import neuroscifi.mcs.plasticity` in a fresh interpreter, and (b) every module under `src/neuroscifi/`
+   outside `acceptance/` that the M1 arm reported importing at the rehearsal at the freeze. Part (a) is 18
+   files today: M1's own four; `mcs/lineage.py`, `instance/beliefs.py`, `instance/schema.py`,
+   `instance/store.py`, `instance/errors.py`, `lab/source_groups.py` and `lab/core.py`, which M1's path runs or
+   reads; three package files; and four modules imported at module level that are not on M1's path. Part (b)
+   brings in a module imported lazily on M1's real path and the files that write M1's input data
+   (`instance/evidence.py`, `governance.py`, `executive.py`), once an M1 arm imports them. Both are derived in
+   isolated mode (`python -I -B`, a fixed environment, a fresh bytecode cache), as every arm runs at a look.
+   The freeze records the Python version and platform beside numpy, and a look at another Python minor version
+   is refused. The list is recorded in the rehearsal's output and pinned by the open line; at a second look or
+   a replication the list derived again must equal the first, file for file and hash for hash. Promotion needs
+   every pinned file to hash as at the look: a change to any of them after a look means a new look before
+   promotion. Once a first look has been opened, no pinned file is edited. An
    earlier version of this item listed the files without `mcs/contracts.py`, which `plasticity.py` and
    `registry.py` import, so a change to it would not have been pinned (PREREGISTRATION, Correction 39).
 
@@ -1339,6 +1377,7 @@ round exists:
 | `thresholds_sha256` | the SHA-256 of the thresholds file at F, after it passed every check of EVALUATION_PLAN 10.1 (PREREGISTRATION, Correction 21) |
 | `rehearsal` | the record of the rehearsal at F: the `digest`, `output_sha256` and `verdict` of its result line, the `set_digest` and `arm_digests` of its `valid` line, and `voids`, the failed controls of every rehearsal at F that ended void (PREREGISTRATION, Corrections 21 and 33) |
 | `confirmation_sha256` | the SHA-256 of the confirmation file at F, after `seal open` computed its decision again and found "go" (PREREGISTRATION, Correction 32) |
+| `python`, `platform` | the Python version and the platform at open; a look at another Python minor version is refused (PREREGISTRATION, Correction 45) |
 | `numpy` | the numpy version running at open; `complete` refuses any other (the tool compares with this field; it does not read `pyproject.toml`) |
 | `chain_hash`, `round`, `round_at` | the beacon chain of 16.3; the round R the look commits to; its time |
 | `at`, `margin_seconds`, `push_by` | when the line was written (UTC); 3600; the latest time at which the push may be witnessed (60 s before `round_at`) |
@@ -1377,7 +1416,8 @@ pins how many ended void and why; and a void for any cause other than an arm fai
 new freeze: `seal open` refuses when the ledger holds such a void at F (PREREGISTRATION, Correction 33). Otherwise
 a harness that sometimes fails its own controls could be rehearsed until it passed. A rehearsal that did not finish
 is a void rehearsal at F as well: `rehearse` writes a `start` line before it draws, so an interrupted run shows as a
-`start` with nothing after it, and a ledger torn by an interrupted write is closed by a void marker that records
+`start` with no result line and no `void` line after it, whether or not it reached its `valid` line
+(PREREGISTRATION, Correction 45), and a ledger torn by an interrupted write is closed by a void marker that records
 the fragment's hash; only a new freeze clears either. An interrupted or torn replay (16.6) blocks nothing and is run
 again (PREREGISTRATION, Correction 43). The tool sees only the ledger it is given; that every run is in it rests on
 the operator's record. The record is pinned in the open line, the two
@@ -1877,6 +1917,18 @@ preregistration of its track, which is disclosed; EVALUATION_PLAN 14, row S, sta
 a margin of 0.03 on true support lost, and the track is withdrawn; EVALUATION_PLAN 8.4 and PREREGISTRATION 9
 counted the source relation among the programme's four confirmatory claims, and its 0.0125 is not reallocated;
 EVALUATION_PLAN 9.4, control V5, now names what is compared.
+
+Changed on 2026-12-01, when M1's database readers were built (PREREGISTRATION, Correction 45): section
+2 gives `table` and `candidate` their required variant argument and says where the readers take their counts
+and their suspected scopes from; 7.2 says the segment in full; 7.4 says, to the letter, what "suspected" and
+"open question" mean for a pool; 12.4 states how the list of pinned files is derived and held;
+16.2 says when a rehearsal counts as unfinished.
+
+A fault outside MCS, found by the suite and repaired on this branch (`69d9932`): a voice hub that closed while a
+research follow-up finished could deliver the answer into the ended session, so that after a restart the
+answer was never spoken, and a new session could be handed an answer that had already been delivered. A closed
+hub now neither takes nor delivers a research answer, and a new session does not get one twice. What it leaves
+open is in KNOWN_LIMITATIONS 9.
 
 Open with the owner (none blocks Waves 0 and 1):
 

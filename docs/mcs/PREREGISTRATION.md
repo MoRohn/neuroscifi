@@ -24,17 +24,25 @@ partner of an epoch (a scope), the reading error used by the belief model is cho
 {0.05, 0.10, 0.15, 0.20, 0.30} (shipped value 0.10) as follows (Architecture 7, which is part of this
 registration):
 
-1. **Data:** the two counts (a, b) of the scope's corrected readings since its last confirmed change, in its own
-   epoch. No change-rate term exists.
+1. **Data:** the two counts (a, b) of the corrected readings of the scope's current segment, in its own epoch:
+   since the latest confirmed change of the scope or of the mechanism, exactly what the belief path tallies
+   (Architecture 7.2; Correction 45). Readings that the belief path pools from a linked earlier epoch are not
+   in them. No change-rate term exists.
 2. **Score:** ℓ(i) = ln 1/2 + ln[(1 - e_i)^a e_i^b + (1 - e_i)^b e_i^a], the cumulative one-step-ahead log score
    of grid value e_i under the model the product applies.
 3. **Prior:** 1/2 on the value in force, 1/8 on each other value, multiplied by exp(w [Λ(i) - max Λ]), where Λ(i)
-   is the sum of ℓ over the individual's other scopes and w = min(1, m0 / their total readings), 0 without any.
-4. **Deficiency (the gate, a score gap):** posterior odds against the value in force at least 4.
+   is the sum of ℓ over the scope's pool and w = min(1, m0 / the pool's total readings), 0 with an empty pool.
+   The pool is every other camera-root or partner scope of the individual, in any epoch, that has at least one
+   reading in its own current segment, is not the scope a change is currently suspected in, and has no open question
+   (Architecture 7.4; Correction 45). A suspected change of the mechanism is in no scope and removes none. An
+   open question is a question whose own scope is the scope.
+4. **Deficiency (the gate, a score gap):** posterior odds Ω against the value in force above 4: it opens when
+   ln Ω > ln 4 + β and closes when ln Ω ≤ β, with the band β = 1e-9 of section 7 (Corrections 35 and 45).
 5. **Candidate:** the posterior leader, at most `step` grid indices from the value in force, named and fixed when
    the deficiency opens.
 6. **Experiment:** the forward log score F of the named candidate minus that of the value in force, on the
-   scope's readings after the naming: `supported` at ln 5 or more, `unsupported` at -ln 5 or less.
+   scope's readings after the naming: `supported` when F > ln 5 + β, `unsupported` when F ≤ -ln 5 + β
+   (Corrections 35 and 45).
    - Readings that arrive while the scope is suspected of a change or has an open question are not counted in F,
      and no outcome is issued in that time. F is accumulated from one pass of the lifecycle to the next, and a
      stretch is counted only if the scope was clear at both ends.
@@ -43,7 +51,8 @@ registration):
      rollback of a value, and a second regret rollback of it.
 7. **Authorization:** the owner's approval (mode `propose`); at apply time the forward score is recomputed and no
    question may be open in the epoch.
-8. **After apply:** rolled back to the shipped value when later readings favour it at odds of 8.
+8. **After apply:** rolled back to the shipped value when later readings favour it at odds of 8: when the
+   regret statistic R ≥ ln 8 - β (Corrections 35 and 45).
 
 **The route for sparse scopes, named as it is:** safe defaults, with borrowing for the estimate. A scope with few
 readings keeps the shipped value; what the individual's other scopes show moves its estimate and can open its
@@ -785,15 +794,16 @@ and people may read every file at all times.
    the tool writes them: `event`, `look`, `mechanism` (always "M1", Correction 40), `freeze_commit`, `repository`,
    `remote_url`, `branch`, `remote_head`, `preregistration`, `preregistration_sha256`, `generator` (path to SHA-256
    for every file of the generator package at F), `thresholds_sha256` and `rehearsal` (both added by Correction
-   21), `confirmation_sha256` (Correction 32), `repair` (a second look only, Correction 42), `numpy`, `chain_hash`,
-   `round`, `round_at`, `at`, `margin_seconds`, `push_by`, `note`, `digest`. The round is R = ceil((t + 3600 -
-   1595431050) / 30) + 1 for a line written at Unix time t; round r is published at 1595431050 + (r - 1) × 30. The
-   tool refuses a dirty tree, a preregistration that is not the one committed in F, a blank note, a look name
-   already used, a look opened while another is still open, a margin other than 3,600 s (it is a constant, not an
-   argument), a look name outside the list below, a ledger other than `docs/quality/evidence/mcs_final_uses.jsonl`,
-   a remote whose hosting service gives no push record, a freeze not shown on `origin` by `git ls-remote` (never by
-   a local ref), a thresholds file at F that fails a check of Plan 10.1, a freeze with no rehearsal record (both
-   below, Correction 21), and a confirmation file at F that does not read "go" (Correction 32).
+   21), `confirmation_sha256` (Correction 32), `repair` (a second look only, Correction 42), `numpy`, `python` and
+   `platform` (Correction 45), `chain_hash`, `round`, `round_at`, `at`, `margin_seconds`, `push_by`, `note`,
+   `digest`. The round is R = ceil((t + 3600 - 1595431050) / 30) + 1 for a line written at Unix time t; round r is
+   published at 1595431050 + (r - 1) × 30. The tool refuses a dirty tree, a preregistration that is not the one
+   committed in F, a blank note, a look name already used, a look opened while another is still open, a margin
+   other than 3,600 s (it is a constant, not an argument), a look name outside the list below, a ledger other than
+   `docs/quality/evidence/mcs_final_uses.jsonl`, a remote whose hosting service gives no push record, a freeze not
+   shown on `origin` by `git ls-remote` (never by a local ref), a thresholds file at F that fails a check of Plan
+   10.1, a freeze with no rehearsal record (both below, Correction 21), and a confirmation file at F that does not
+   read "go" (Correction 32).
 3. **Completing line** at look time (`seal complete`). Fields, as the tool writes them: `event`, `look`, `opens`,
    `round`, `round_at`, `randomness`, `signature`, `previous_signature`, `chain_hash`, `relays`, `witness`
    (`service`, `repository`, `ref`, `line_commit`, `activity_id`, `activity_type`, `before`, `after`,
@@ -901,9 +911,13 @@ pins how many ended void and why. A void for any cause other than an arm failing
 new freeze** (Correction 33): `seal open` refuses when the scratch ledger holds a void rehearsal at F whose
 failed controls are anything but the tool's own count of arms that failed twice. **A rehearsal that did not
 finish is a void rehearsal at F** (Correction 43). `rehearse` writes a `start` line, with the freeze commit,
-before it draws anything. A rehearsal at F whose `start` line is followed by neither a `valid` nor a `void`
-line was interrupted; and a ledger whose last line was cut short by an interrupted write is closed by
-`rehearse` with a void marker that records the fragment's SHA-256, after which `rehearse` stops. Both count as
+before it draws anything. A rehearsal at F whose `start` line is followed by no result line and no `void` line
+was interrupted, whether or not it reached its `valid` line (Correction 45; Correction 43's sentence said
+"neither a `valid` nor a `void` line", which missed a rehearsal stopped between its `valid` line and its
+result); and a ledger whose last line was cut short by an interrupted write is closed by `rehearse` with a void
+marker that records the fragment's SHA-256, after which `rehearse` stops. A torn `start` line is charged to the
+run of the last `start` before it; when that run is a replay it does not count against the second look
+(Correction 45). Both count as
 void rehearsals at F, with the causes "interrupted" and "torn", and neither is an arm failing twice: only a new
 freeze clears them. A replay (below) that is interrupted or torn does not block the second look: it decides
 nothing by itself and is run again. The tool sees only the ledger it is given; that every run is in it rests on
@@ -1058,63 +1072,72 @@ checkout's `src/neuroscifi`, and compares each reported hash with the hash of th
 through git. The tool does not read the file on disk for this: that the tree is the freeze is its own check,
 and the arm's hash is of the bytes the arm loaded.
 
-**Built, being built, and not built (as of 2026-11-30, after Correction 43; the paragraph of Corrections 17, 29,
+**Built, being built, and not built (as of 2026-12-01, after Correction 45; the paragraph of Corrections 17, 29,
 37 and 40).** This is the one list; the Plan and the Architecture point here and keep none of their own.
 
-**Built** (committed as a checkpoint, `9051cd8`; by the look-tool lane's report and an independent review of the
-code against this file, which found that the tools follow the registration in order, sizes, thresholds and
-statistics): the generator's look sizes, confirmation split and audit sets; the rule with the role "ablation"
-and unresolved conditions; in the statistics the FM bound, the second bound for rates, the no-bound rule and
-P1's projection; the checks of the thresholds file and of the confirmation file; the seal's `open` (thresholds,
-confirmation, the rehearsal record and its voids), `complete` (retry, or abandon), `abandon` and `verify` (the
-set drawn again; the digests of the `valid`, `void` and `result` lines; the output file's hash; the rehearsal's
-files; the confirmation file); and the look tool with what Corrections 3 to 39 asked: n and thresholds from the
-file, the look's order, XG after the `valid` line, no replacement, `reruns`, the words of a replication, the
-second 7-day check, and the comparison of each arm's imported modules with the freeze. Its list of pinned
-product files is `mcs/__init__.py`, `mcs/contracts.py`, `mcs/registry.py`, `mcs/plasticity.py` and
-`instance/beliefs.py`: the mechanism's modules that exist.
+**Built and committed** (by the look-tool lane's reports and independent reviews of its code against this file).
+The look tool's checkpoints are committed: `9051cd8`, `c349ed2` (the code of Correction 42) and `85ae031` (the
+code of Correction 43); its sixth pass is in the working tree, uncommitted. Wave 1's measurement is committed
+(`2adab3f`). The checkpoints hold:
 
-**Built since, or being built** (required before the first look; by the lane's report its third pass is in
-`9051cd8`; its fourth pass, the code of Correction 42, is in the working tree, uncommitted and under review
-when Correction 43 was written):
-
-- **The review's fixes**, none of which changes this file: a zero-tolerance counter above 0 is "harmful" even
+- the generator's look sizes, confirmation split and audit sets; the rule with the role "ablation" and
+  unresolved conditions; in the statistics the FM bound, the second bound for rates, the no-bound rule and P1's
+  projection; the checks of the thresholds file and of the confirmation file; the seal's `open` (thresholds,
+  confirmation, the rehearsal record and its voids), `complete` (retry, or abandon), `abandon` and `verify` (the
+  set drawn again; the digests of the `valid`, `void` and `result` lines; the output file's hash; the
+  rehearsal's files; the confirmation file); and the look tool with what Corrections 3 to 39 asked: n and
+  thresholds from the file, the look's order, XG after the `valid` line, no replacement, `reruns`, the words of
+  a replication, the second 7-day check, and the comparison of each arm's imported modules with the freeze;
+- **the review's fixes**, none of which changes this file: a zero-tolerance counter above 0 is "harmful" even
   when it has no bound (section 10); `seal open` makes every refusal that the look tool would make from the
-  freeze and the ledger; `verify` catches a forged result line; a second look's generator and rule are the first
-  look's (section 9, Correction 39; Architecture 16.6).
-- **What Correction 40 asks:** the margin of each control (`fixed.headroom` for `V4-headroom`, 0 for every
+  freeze and the ledger; `verify` catches a forged result line; a second look's generator and rule are the
+  first look's (section 9, Correction 39; Architecture 16.6);
+- **what Correction 40 asks:** the margin of each control (`fixed.headroom` for `V4-headroom`, 0 for every
   other); P1's projected FAMH with a family that has no bound (Holm over the nine; that family never above);
   `freeze_commit` in a rehearsal's lines, required by `seal open` with the set digest; what a rehearsal must
   contain; look names in order; a record showing no push final only 15 minutes after the round's time; the
-  `leak_audit` entry compared with the audit's evidence file; `contracts.PLASTICITY_MECHANISM` = "M1".
-- **What Correction 41 asks:** the harness returns the per-instance paired differences on B-mixed for C1, C3,
-  P2, W and P1, and the look tool computes each gain's estimate, bounds and spread from them in one step
-  (missing or malformed differences after the `valid` line are the candidate's fault); no second look after an
-  inconclusive first look that records no spreads (a backstop); a condition of P1's admissibility with no bound
-  counts as met; the leak audit's count keeps untestable sets apart, with their own rule; and a generator test
-  that a set of the smallest look size has a testable scope label (it changes no draw).
-- **What Correction 42 asks:** the blocks "Second-look repairs" and "Second-look repair differences" read by
+  `leak_audit` entry compared with the audit's evidence file; `contracts.PLASTICITY_MECHANISM` = "M1";
+- **what Correction 41 asks:** the harness's interface returns the per-instance paired differences on B-mixed
+  for C1, C3, P2, W and P1, and the look tool computes each gain's estimate, bounds and spread from them in one
+  step; no second look after an inconclusive first look that records no spreads; a condition of P1's
+  admissibility with no bound counts as met; the leak audit's count keeps untestable sets apart, with their own
+  rule; a generator test that a set of the smallest look size has a testable scope label;
+- **what Correction 42 asks:** the blocks "Second-look repairs" and "Second-look repair differences" read by
   `seal open`, with `repair` in a second look's open line, and no code difference at all after an inconclusive
-  first look; `final.rehearse` accepting the first freeze's rehearsal seed at a new freeze (the replay), and
-  `seal open` checking the replay's record field by field and the review file; the whole format of the leak
-  audit's evidence file checked, with its numpy version (Plan 10.3); "unchanged" from the harness's count of
-  applied revisions; the exact condition ID, computed by the look tool from each instance's identity digests
-  and count of applied revisions, in every family; the 15 minutes also for a remote that does not show the
-  line's commit; a byte-order mark refused on the thresholds, confirmation and leak-audit files.
-- **What Correction 43 asks beyond what the lane built:** a `start` line for every rehearsal and replay, and an
-  interrupted rehearsal counted as a void at its freeze; `diff_sha256` from each path's mode and blob hash at the
-  two freezes, not from a diff's text, with other modes refused; the fields that may never be named in the
-  differences block, an arm's digest among them; the check that a named estimate or bound moved only in the
-  direction worse for M1; the review's longer fixed statement; a repeated line in a block refused. What it adopts
-  as built: the torn-ledger marker; the control "results"; the leaf rule; the replay at the first look's n, level
-  and Z; the blocks' refusals; both generators checked in a recount; `figures` in the output and the harness's
-  `identity` call.
+  first look; the replay through `final.rehearse`, compared field by field, and the review file; the whole
+  format of the leak audit's evidence file checked, with its numpy version (Plan 10.3); "unchanged" from the
+  harness's count of applied revisions; the exact condition ID; the 15 minutes also for a remote that does not
+  show the line's commit; a byte-order mark refused on the thresholds, confirmation and leak-audit files;
+- **what Correction 43 asks:** a `start` line for every rehearsal and replay; the torn-ledger marker; the
+  control "results"; `diff_sha256` from each path's mode and blob hash at the two freezes, with other modes
+  refused; the leaf rule and the fields that may never be named, an arm's digest among them; the check that a
+  named estimate or bound moved only in the direction worse for M1; the review's longer fixed statement; the
+  blocks' refusals; the replay at the first look's n, level and Z; both generators checked in a recount;
+  `figures` in the output and the harness's `identity` call.
+
+The look tool's list of pinned product files in those checkpoints is written by hand: `mcs/__init__.py`,
+`mcs/contracts.py`, `mcs/registry.py`, `mcs/plasticity.py` and `instance/beliefs.py`. Correction 45 replaces it
+with a derived list.
+
+**Being built, or still to be built, in the look tool** (required before the first look; the sixth pass is
+uncommitted):
+
+- **What Correction 45 asks:** the pinned product files derived, not written: the modules loaded by importing
+  `neuroscifi.mcs.plasticity` in a fresh interpreter, joined with the modules the M1 arm reported importing at
+  the rehearsal at the freeze; that derivation, and every arm at a look, in isolated mode; the Python version
+  and platform recorded beside numpy, and a look at another Python minor version refused; the list recorded in
+  the rehearsal's output and pinned by the open line; equality of the list, file for file and hash for hash, at
+  a second look and at a replication; an unfinished rehearsal recognised by a `start` with no result line and
+  no `void` line; the first rehearsal's `valid` line equal to the `set` stored in the pinned output; `verify`
+  running the replay's comparison again on the committed replay; a path that is not valid UTF-8 refused as a
+  difference between two freezes.
 
 **Not built** (required before the first look):
 
 - **The mechanism** beyond its pure core (`09d916b`: the names, the registered surface with the band, the
-  scorer): the lifecycle, the homeostatic limits, the sentinel and the belief hook. Each module the mechanism
-  comes to import joins the pinned product files (Correction 39).
+  scorer). The database readers `table` and `candidate` exist in `mcs/plasticity.py`, reviewed, uncommitted. Not
+  built: the lifecycle, the homeostatic limits, the sentinel and the belief hook. Every module on the
+  mechanism's path is pinned by the rule of Correction 45.
 - **The harness** (none of it exists, and no arm has been run): every arm, the driver, the metrics and the
   harness's controls; each arm's report of the modules it imported; the confirmation run, which writes
   `mcs_confirmation.json`; the report "no look: withdrawn after a go".
@@ -1184,7 +1207,10 @@ development material; a second look needs a new round and so a fresh draw, with 
   Architecture 7.7. Proposed wording (**to be confirmed by the owner**): "Not enough readings yet to tune this
   one: NeuroSciFi uses its standard setting until it has seen more. (12 readings so far; a change is rarely
   suggested before about 20, and often needs a few hundred.)" The other two states and the line for a whole
-  individual are in Architecture 7.14.
+  individual are in Architecture 7.14. The figure "about 20" has no measured figure behind it, and a candidate
+  named from the pool can be proposed after a few of the scope's own readings: the figure is measured on
+  development worlds after the mechanism's commit, and the sentence is corrected to it, before the owner is
+  asked to confirm the wording (Correction 45).
 - **What the owner is told after a void replication (Correction 11; wording to be confirmed by the owner).**
   "The first test supported this change. The repeat test could not be judged: the test equipment failed its own
   checks before the change was looked at. That is neither a confirmation nor a result against the change. It
@@ -2150,3 +2176,174 @@ level, meta-range or planning effect is changed.
        two counts alone (section 1, step 1, unchanged). S2 now states exactly what differs with `mcs_observe`
        on. Neither changes what M1 computes or what a control compares on the belief surfaces. Direction:
        **none.**
+
+**Correction 45, dated 2026-12-01.** Parts A and B carry the rulings of the independent reviewer of M1's core, who
+checked each point against the readers' code and approved the readers. Parts A, B and C.8 were then changed by the
+independent critic's ruling on the draft, which the main session adopted. Made after Correction 44 was committed
+(`63c2201`), when the lane building M1's database readers (`mcs/plasticity.py`, in the working tree, uncommitted)
+found section 1 of this file and Architecture 7 saying different things about what M1 computes on. Each difference
+is decided here and not assumed. Where the registered words and the product agree, the mechanism under test is the
+product's; the convention of taking the reading harder on the mechanism applies to how a look is judged, not to
+redefining what is judged. Verified by the author when it was written: no arm, no driver and no benchmark script
+exists; nothing has been scored; the look ledger is empty. Nothing was run on any generated world for this
+correction (the reviewer's runs were on staged journals, not on worlds), so where the size or the direction of a
+difference could only be known by running, the entry says that it is not known. No margin, level, meta-range or
+planning effect is changed.
+
+45. **What M1 computes on; the pinned files; an unfinished rehearsal (sections 1 and 11; Architecture 2, 7.2,
+    7.4, 12.4, 16.2).**
+
+    *A. Section 1 against Architecture 7.* Section 1 named Architecture 7 as part of this registration and, in
+    its own item 2, fixed the score "under the model the product applies". Read with item 2, the short words of
+    items 1 and 3 have one coherent reading, the Architecture's, which `daf0107` already defined ("segment":
+    since the latest confirmed change of the scope or of the mechanism; the pool of 7.4 word for word). So
+    "this file governs" resolves nothing here: these entries remove a contradiction inside section 1. The
+    readers were written to the Architecture's text before this correction, and no result of any world informed
+    either. In each case below the registered verdict is computed under the Architecture's text, which is also
+    what the product does, and section 1 is brought into line. Items 1 and 2 are a clarification, not a change
+    of the registered mechanism; where a direction is given as "not known in sign", no reading exists that is
+    provably worse for M1 and still the registered mechanism.
+
+    1. *A scope's data (item 1).* Said: the scope's corrected readings "since its last confirmed change".
+       Architecture 7.2: the readings of the scope's current segment, "exactly what `beliefs._aggregate`
+       tallies", that is since the latest confirmed change of the scope or of the mechanism. Now: item 1 says
+       that. Why: the product predicts a corrected reading as the mechanism's bit XOR the scope's hidden bit.
+       Across a confirmed mechanism change the mechanism's bit flips, so counts that span one do not come from
+       one hidden bit, and the closed form of item 2 is not the product's likelihood there. The anchor, which
+       the reviewer confirmed by running: the table's segment is the segment of the ledger's own count
+       (`ledger.prequential`: the same n, ones and zeros for every scope on its staged journals). Can the two
+       give different numbers on the registered worlds: only in an instance where a mechanism change is
+       confirmed. The worlds generate none
+       (one epoch; reference roots pin the mechanism), so it takes a false mechanism alarm that the simulated
+       owner confirms. How often that happens is not known without running. Direction: **not known in sign;
+       not a loosening.** A confirmed mechanism change costs M1 every scope's counts and ends its open
+       proposals, which is against it; it also keeps readings from two mechanisms out of one count.
+    2. *The pool (item 3).* Said: Λ is the sum "over the individual's other scopes". Architecture 7.4: every other
+       camera-root or partner scope "that has at least one reading in its own current segment, is not the scope a
+       change is currently suspected in, and has no open question", and "in any epoch". Now: item 3 says that,
+       "in any epoch" included (it changes no number on the one-epoch worlds; it is the registered text). Can
+       the two give
+       different numbers: for a scope with no reading, no (its score is 0 for every value, exactly 0 in floating
+       point as the reviewer confirmed, and it adds no reading; under variant V6, where the number of pool scopes
+       enters, Correction 36 already fixed that only scopes with a reading count). For a scope suspected of a
+       change or with an open question, yes, wherever scopes change, which is most of B-mixed; by how much and
+       which way is not known without running. Direction: **not known in sign; not a loosening.** The exclusion is
+       the registered text of 7.4 and mirrors item 6, which already leaves the same readings out of the forward
+       test.
+    3. *The gates (items 4, 6 and 8).* Said: "at least 4"; "at ln 5 or more"; "at -ln 5 or less"; "at odds of
+       8". Correction 35 fixed the exact inequalities with the band β = 1e-9, and section 7 carries them; section
+       1 still had the old words. Now items 4, 6 and 8 give them: a deficiency opens when ln Ω > ln 4 + β and
+       closes when ln Ω ≤ β; `supported` when F > ln 5 + β; `unsupported` when F ≤ -ln 5 + β; rolled back when
+       R ≥ ln 8 - β. Can the two give different numbers: only for a statistic within 1e-9 of its threshold
+       (Correction 35 names the two families of states where that happens). Direction: **against M1, by an
+       amount too small to measure**, as Correction 35 said.
+    4. *Three silences of Architecture 7.4 and 7.6, filled by the readers, each adopted as the literal reading
+       of the registered text. The reviewer confirmed that each is what the code does: the detector names
+       "mechanism", which matches no camera or word scope, and a rival named inside a question is not
+       excluded.*
+       - *A suspected mechanism change names no scope.* 7.4 excludes "the scope a change is currently suspected
+         in"; a suspected change of the mechanism is in no scope, so it removes no scope from a pool, and by
+         the same words it pauses no forward test. What protects against a real one: no revision is applied
+         while any question is open in the epoch (item 7), and a confirmed mechanism change ends every scope's
+         segment and with it every open proposal (item 1 as corrected). Can it differ from the other reading
+         (every scope treated as suspected): only while a mechanism change is suspected, which in the registered
+         worlds is always a false alarm; how often is not known without running. Direction: **towards M1 if
+         anything, compared with that other reading** (M1 keeps counting through a false mechanism alarm). It
+         is kept because it is what the registered words say and what the product does; the other reading is
+         a different mechanism and is not introduced by a correction.
+       - *An open question is a question whose own scope is the scope.* The rival named inside an
+         ambiguous-change question ("was it X or Y?") has no question of its own and is not excluded from a
+         pool, nor is its forward test paused. Can it differ from the other reading (the rival excluded too):
+         yes, wherever such a question is asked; how often and which way is not known without running.
+         Direction: **against M1 if anything, compared with that other reading**: if the change was in the
+         rival, its readings after the change stay in pools and in its own forward test, where they read as
+         noise. The reading that would shield M1 from that is not taken by a correction. "Open" means that
+         the question's `resolved_at` is NULL, as `executive.pending()` reads it: a question unanswered past
+         its seven days still counts as open until the next recorded decision expires it.
+       - *Readings pooled from a linked earlier epoch stay out of M1's score.* Architecture 7.2 says so. The
+         registered worlds have one epoch per instance, so this **cannot change a number on them**. Direction:
+         none.
+    5. *Architecture section 2* showed `table(db)` and `candidate(db, scope)` without the variant, which is a
+       required keyword argument (Correction 36), and did not say that the readers take their counts and their
+       suspected scopes from the belief path's own functions. It says both now. Direction: **none.**
+    6. *Recorded, so that nothing above is read against it.* A sparse scope beside noisy neighbours can be
+       named a candidate from the pool alone: the reviewer staged a scope with counts (3, 0) that was named at
+       0.20 at odds of 95. That is the registered behaviour of Architecture 7.4 (its table of cases says so),
+       and it is not being "adapted on noise" in the sense of 7.7: a move still needs the scope's own forward
+       readings, at least 3, and 14 agreeing readings refute the candidate. The proposed owner sentence "a
+       change is rarely suggested before about 20" (section 12; Architecture 7.14) has no measured figure
+       behind it, and a pool-named candidate can be proposed after a few of the scope's own readings. The
+       figure is measured on development worlds after the mechanism's commit, and the sentence is corrected to
+       it, before the owner is asked to confirm the wording.
+
+    *B. The pinned product files.* The mechanism's readers import `neuroscifi.mcs.lineage` (for scope digests)
+    and `neuroscifi.instance.beliefs` (for the counts and the change detector) at module level, so the look
+    tool's hand-written list (`mcs/__init__.py`, `contracts.py`, `registry.py`, `plasticity.py`,
+    `instance/beliefs.py`) is no longer every file on M1's path. The list is now derived. The rule, as the
+    independent critic ruled it (the reviewer of M1's core had recommended part (a); the critic added part (b),
+    the isolation and the versions):
+
+    The pinned product files are the union of (a) every `neuroscifi` module in `sys.modules` after `import
+    neuroscifi.mcs.plasticity` in a fresh interpreter, and (b) every module under `src/neuroscifi/` outside
+    `acceptance/` that the M1 arm reported importing at the rehearsal at the freeze (Correction 40's report), so a
+    module imported lazily on M1's real path, and the modules that write M1's input data, are pinned. Both are
+    derived in isolated mode (`python -I -B`, an empty environment but a fixed list, and a fresh
+    `PYTHONPYCACHEPREFIX`), so no environment variable and no stale bytecode can change what is loaded; the same
+    applies to every arm at a look. The freeze records the Python version and platform beside numpy, and a look at
+    another Python minor version is refused. Promotion needs every pinned file, these included, to hash as at the
+    look; a change to any of them after a look means a new look before promotion.
+
+    Part (a) today is 18 files (the reviewer's run in a fresh interpreter and the author's static scan of
+    module-level imports agree):
+
+    - M1's own: `mcs/__init__.py`, `mcs/contracts.py`, `mcs/registry.py`, `mcs/plasticity.py`;
+    - on M1's path, their code run or their constants read while M1 computes: `mcs/lineage.py` (scope digests,
+      the table's keys); `instance/beliefs.py` (the tallies, the confirmed changes, the detector);
+      `instance/schema.py` (`has_consolidated`); `instance/store.py` (`birth()`, the digest's salt);
+      `instance/errors.py`; `lab/source_groups.py` and `lab/core.py` (the detector's reference likelihood,
+      `BODY` and `STATES`, which decide which scope is suspected and so who is in each pool);
+    - the package files `neuroscifi/__init__.py`, `instance/__init__.py`, `lab/__init__.py`;
+    - imported at module level and not on M1's path, pinned all the same by the rule: `graph_store.py`,
+      `inputfiles.py`, `instance/datasets.py`, `lab/graph_bench.py`.
+
+    Part (b) cannot be listed before an M1 arm exists. It is what brings in the files that write M1's input
+    data in the product (`instance/evidence.py`, `instance/governance.py`, `instance/executive.py`) and any
+    module imported inside a function on M1's real path: each is pinned once the M1 arm imports it at the
+    rehearsal. What the list still does not cover: a product module that no M1 arm imports and that importing
+    `neuroscifi.mcs.plasticity` does not load. Such a file cannot change a number M1 produces at a look, since
+    no arm ran it.
+
+    The order of events:
+
+    1. The whole mechanism (readers, lifecycle, limits, sentinel and the belief hook in `instance/beliefs.py`)
+       is committed, with the identity matrix of Architecture 13 passing against the pinned baseline.
+    2. Development runs find faults only; implementation choices are listed in part 2.
+    3. Part 2 and the thresholds file are committed; the confirmation and its file follow.
+    4. At the freeze F1 the rehearsal runs and the pinned list is derived from F1 and from the rehearsal,
+       recorded in the rehearsal's output and pinned by the open line.
+    5. From the first open line on, no pinned file changes. At a second look or a replication the list derived
+       again must equal F1's, file for file and hash for hash, or the look is refused.
+
+    "Evaluated again at each freeze" means: freely before the first open line, as a check of equality after it.
+
+    Direction: **against M1** (more files are held fixed, and promotion becomes harder: a change to any pinned
+    file after a look means a new look before promotion).
+
+    *C. From the look tool's review (its fifth pass is committed, `85ae031`; a sixth is being built).*
+
+    6. *An unfinished rehearsal.* Correction 43 said in its heading "A rehearsal that did not finish is a void
+       rehearsal at F", and in its sentence "a `start` with neither a `valid` nor a `void` line after it". A
+       rehearsal stopped after its `valid` line and before its result line was therefore not counted. Now, by
+       the stricter reading: a `start` with no result line and no `void` line after it is an unfinished
+       rehearsal, a void at F ("interrupted"). Direction: **none on a verdict; against M1 if anything** (one
+       more way to need a new freeze).
+    7. *A torn `start` line.* Silent. As built: the fragment is charged to the run of the last `start` before
+       it. When that run is a replay it does not count against the second look. A torn `start` means the
+       process stopped before it drew anything, so nothing of a rehearsal exists to be judged. Direction:
+       **none.**
+    8. *Three more rules* (whether they are built is said only in section 11's list)*:* the first rehearsal's
+       `valid` line must equal
+       the `set` stored in the output that the open line pinned; `verify` runs the replay's comparison again on
+       the committed replay (the fields, the names that may never be named, the directions); and a path that
+       is not valid UTF-8 may not differ between two freezes. Direction: **none on a verdict**; each adds a
+       check.

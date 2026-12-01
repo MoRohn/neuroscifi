@@ -7,12 +7,12 @@ design after the adversarial review of 2026-11-30 and the owner's three answers,
 contradicted each other, section 16 says which side stands. The commitments made from it are in
 [PREREGISTRATION.md](PREREGISTRATION.md). Baseline figures are in [BASELINE.md](BASELINE.md).
 
-Edited on 2026-11-30 to agree with Corrections 1 to 44 of the preregistration (the FM bound and B-correct's size,
-A1's role, the look's lines, exclusions, the thresholds file, the placebo-grid arm, a void replication, bounds for
-rates; and, after an independent critic's review of those, the n of a second look, what `seal open` checks, the
-leak audit's false-alarm rate, no replacement of instances; and, on a third pass, P1 in the go or no-go, the
-confirmation file, the corrected arithmetic floor of the forward test and the band at a gate's threshold). Each
-changed passage names its correction.
+Edited on 2026-11-30 and 2026-12-01 to agree with Corrections 1 to 45 of the preregistration (the
+FM bound and B-correct's size, A1's role, the look's lines, exclusions, the thresholds file, the placebo-grid arm,
+a void replication, bounds for rates; and, after an independent critic's review of those, the n of a second look,
+what `seal open` checks, the leak audit's false-alarm rate, no replacement of instances; and, on a third pass, P1
+in the go or no-go, the confirmation file, the corrected arithmetic floor of the forward test and the band at a
+gate's threshold). Each changed passage names its correction.
 
 Marks: **[part 2]** = a number fixed from development data by the procedure of section 10, before any
 confirmation or sealed run; **[guess]** = an estimate with no recorded measurement behind it.
@@ -968,7 +968,13 @@ control dropped without that makes the look void.
    Then, and only then, the freeze is pushed and the open line written. `seal open` refuses without that record
    and pins it in the open line; a rehearsal that ended void does not count, and a rehearsal that was
    interrupted, or whose ledger was torn by an interrupted write, is a void rehearsal at that freeze
-   (PREREGISTRATION, Correction 43). To count, a rehearsal runs the
+   (PREREGISTRATION, Correction 43); interrupted means a `start` line with no result line and no `void` line
+   after it (Correction 45). At the freeze the list of pinned product files is derived, not written: the
+   modules loaded by importing `neuroscifi.mcs.plasticity` in a fresh interpreter, joined with those the M1 arm
+   reported importing at this rehearsal; it is recorded in the rehearsal's output and pinned by the open line,
+   with the Python version and platform beside numpy. From the first open line on no pinned file changes, and
+   at a second look or a replication the list derived again must equal the first, file for file and hash for
+   hash (Correction 45). To count, a rehearsal runs the
    look's own order, with the four cheater arms before its `valid` line (controls `V8-XC1` to `V8-XC4`, each
    stopped by its guard), XG after the `valid` line with PG at 0 (control V6), and no fault of the candidate;
    its lines record the freeze commit (PREREGISTRATION, Correction 40). Every rehearsal run at F stays in
@@ -1265,11 +1271,13 @@ alone.
 | `acceptance/mcs/seal.py` (built: `open`, `complete`, `abandon`, `verify` with the re-drawing of the set), `final.py` (built: `look`, `rehearse`, the refusals, the draw, the `valid`, `void` and `result` lines; `tests/acceptance/test_mcs_final.py`) | the open and completing lines with their refusals (the push record, the two pinned relays `api.drand.sh` and `drand.cloudflare.com`, the fixed margin, the look names, the numpy version of the open line); the order of 9.4. **To build before the first look:** what PREREGISTRATION 11 lists for `seal.py`, `final.py`, the thresholds checks and the generator; that list is the only one | the refusal list of `acceptance/omni/final.py` |
 | `scripts/bench_mcs_streams.py`, `bench_mcs_power.py`, `bench_mcs_cost.py` | `run`, `tune`, `select`, `audit` (the leak audit's count, section 10 step 7), `confirm`, `rehearse`, `final`; pilots; latency | the command shapes of `scripts/bench_learning_cycles.py` |
 
-Guards that fail a run: each arm in a child process, with ground truth, keys and parameters only in the parent; an
-audit hook in the child, installed before any product import, that refuses opening anything under `acceptance/`
-except the driver, spawning a process, and a non-loopback connection; no seed or key is ever given to the child;
-canaries; the cheater arms prove the guards are load-bearing. These stop a mechanism from reading the answers at
-run time. They are not what keeps the sealed set unseen: that is section 16 of the Architecture.
+Guards that fail a run: each arm in a child process, started in isolated mode (`python -I -B`, an empty environment
+but a fixed list, a fresh `PYTHONPYCACHEPREFIX`: PREREGISTRATION, Correction 45), with ground truth, keys and
+parameters only in the parent; an audit hook in the child, installed before any product import, that refuses
+opening anything under `acceptance/` except the driver, spawning a process, and a non-loopback connection; no seed
+or key is ever given to the child; canaries; the cheater arms prove the guards are load-bearing. These stop a
+mechanism from reading the answers at run time. They are not what keeps the sealed set unseen: that is section 16
+of the Architecture.
 
 Cost, all **[guess]** until the cost pilot: a product-path arm on a B-mixed instance at 100 cycles about 15 s
 (about eight scopes and 950 readings on average, up to 3,100; one belief read and one write per reading; could be

@@ -200,3 +200,8 @@ section, generated from `instance/forget_rules.py` and pinned by a test). Beside
      reports. The earlier gap `names_inside_urls_and_domains` lists the addresses and domains of sources and of
      a knowledge item's source list; it did not list `web_knowledge.key` or the reports, and it describes a
      name that goes when the owner forgets the source, which here does not go even then.
+- **Voice and research answers: what the repair of `69d9932` leaves open.** That repair stops a closed voice
+  hub from taking or delivering a research answer, and stops a new session from getting one twice. Still true,
+  and recorded for the owner: a second research question in one session hides the first answer from voice; and
+  a delivery that outlasts the close limit, or a process that dies between the claim and the transcript write,
+  can leave the answer unspoken.
