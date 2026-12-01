@@ -1071,6 +1071,7 @@ NOT_AT_OPEN = {
     "abandon_look": "the look's own lines, at its second 7-day check",
     "_append": "the ledger as it is when a line is written",
     "_git": "git, when it runs",
+    "names": "the paths git lists when the look or the rehearsal runs (a name that is not UTF-8 in the checkout)",
     "_frozen": "git, when it runs",
     "_generator_at": "git, when it runs",
     "look_names": "the preregistration at HEAD, when the rehearsal runs",
@@ -1254,12 +1255,13 @@ def second_look_entries(site, first_output=None):
 STATS = "src/neuroscifi/acceptance/mcs/stats.py"
 
 
-def second_freeze(site, monkeypatch, verdict, changes=(), repairs=(), differences=(), review=None):
+def second_freeze(site, monkeypatch, verdict, changes=(), repairs=(), differences=(), review=None, first=None):
     """The first look ended `verdict`; a second freeze that changes `changes` (paths outside docs/, a comment
     appended), names `repairs` and `differences` in the preregistration's blocks, commits the first rehearsal's
     ledger and output under docs/quality/evidence/, and (review not False) the review file of Correction 42 for the
-    repaired paths, built here and then changed by `review` (a dict). Returns the first look's open line."""
-    first = finished(site, verdict)
+    repaired paths, built here and then changed by `review` (a dict). Returns the first look's open line (`first`
+    when the first look was already finished by the caller)."""
+    first = first or finished(site, verdict)
     second_look_entries(site, site.tmp / "M1-L1.json" if verdict == "inconclusive" else None)
     monkeypatch.setattr(final, "running_differs", lambda prefix, recorded: [])   # as if this code were that freeze
     for rel in changes:
@@ -1474,6 +1476,134 @@ def test_a_named_figure_may_move_only_in_the_direction_worse_for_m1(site, monkey
         assert set(open_second(site, out)()["repair"]) == {"paths", "diff_sha256", "review_sha256", "replay"}
     else:
         refused(site, "which is not the direction worse for M1", open_second(site, out))
+
+
+def test_a_valid_line_written_into_the_committed_baseline_is_refused(site, monkeypatch):
+    """The review's MEDIUM (pass 6): a self-consistent valid line (digest computed again, the pinned set digest and
+    arm digests, other controls) inserted before the pinned result line; the pinned output records the true one under
+    `set`, so it is refused."""
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,))
+    rel = "docs/quality/evidence/mcs_look_M1-L1_rehearsal.jsonl"
+    rows = [json.loads(x) for x in (site.work / rel).read_text().splitlines()]
+    at = max(i for i, r in enumerate(rows) if r["event"] == "result")
+    true_valid = max(i for i, r in enumerate(rows[:at]) if r["event"] == "valid")
+    forged = {**{k: v for k, v in rows[true_valid].items() if k != "digest"},
+              "controls": {**rows[true_valid]["controls"], "V9": rows[true_valid]["controls"]["V4-C1"]}}
+    forged["digest"] = seal.line_digest(forged)
+    rows.insert(at, forged)
+    site.write(rel, "".join(json.dumps(r) + "\n" for r in rows))
+    site.commit("a valid line written into the first rehearsal")
+    site.push(NOW + 5500)
+    refused(site, "is not the one its pinned output records under `set`", open_second(site))
+
+
+def test_a_first_open_lines_rehearsal_record_is_what_the_baseline_is_compared_with(site, monkeypatch):
+    """The comparison with the first open line's pinned record (the reviewer's mutant R10): an altered tool's first
+    open line whose record names other arm digests (all digests kept consistent) is refused at the second look."""
+    first = finished(site, "void")
+    rows = site.lines()
+    bent = {**{k: v for k, v in first.items() if k != "digest"},
+            "rehearsal": {**first["rehearsal"], "arm_digests": {**first["rehearsal"]["arm_digests"], "C1": "0" * 64}}}
+    bent["digest"] = seal.line_digest(bent)
+    out = []
+    for r in rows:
+        if r.get("digest") == first["digest"]:
+            r = bent
+        elif r.get("opens") == first["digest"]:
+            r = {**{k: v for k, v in r.items() if k != "digest"}, "opens": bent["digest"]}
+            r["digest"] = seal.line_digest(r)
+        out.append(r)
+    site.ledger.write_text("".join(json.dumps(r) + "\n" for r in out))
+    site.commit("the first open line as an altered tool wrote it", seal.LEDGER_NAME)
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,), first=bent)
+    refused(site, "not the one the first open line pinned", open_second(site))
+
+
+def test_a_rehearsal_stopped_after_its_valid_line_is_a_void_at_the_freeze(site):
+    """The coordinator's ruling on Correction 43 (pass 6): a start line with no result and no void line after it is
+    an unfinished rehearsal, whatever else follows; a good run after it does not clear it."""
+    ledger, output = rehearsed(site)
+    rows = [json.loads(x) for x in ledger.read_text().splitlines()]
+    start, valid = rows[0], rows[1]
+    ledger.write_text("".join(json.dumps(r) + "\n" for r in [start, valid] + rows))   # killed after its valid line
+    refused(site, "ended void on \\['interrupted'\\]", lambda: seal.open_look(
+        look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output, repo=site.work,
+        clock=Clock(NOW)))
+
+
+def earlier_of(direction="higher"):
+    """A first rehearsal as replay_moves reads it: one condition G (a gain), its JSON form."""
+    return ({"controls": {}, "admissibility": {"P1": {}}},
+            {"conditions": {"G": {"kind": "gain", "direction": direction, "margin": 0.005}}}, {})
+
+
+@pytest.mark.parametrize("leaf, old, new, ok", [
+    ("lower", 0.01, None, True),            # a lower bound to -infinity: towards failing a gain
+    ("lower", None, 0.01, False),           # from -infinity up: in M1's favour (the reviewer's mutant R03)
+    ("upper", 0.03, None, False),           # an upper bound to +infinity: in M1's favour
+    ("upper", None, 0.03, True),
+    ("estimate", 0.02, 0.019, True),
+    ("estimate", 0.02, 0.020000000000000004, False),                # one ulp in M1's favour
+])
+def test_a_named_bound_moving_to_or_from_null_is_judged_as_infinite(leaf, old, new, ok):
+    """Correction 43, with null (an infinite bound) on one side: a null lower bound is -infinity, a null upper
+    bound +infinity."""
+    name = f"conditions.G.{leaf}"
+    call = lambda: final.replay_moves({name: old}, {name: new}, (name,), earlier_of())   # noqa: E731
+    if ok:
+        call()
+    else:
+        with pytest.raises(seal.Refused, match="not the direction worse for M1"):
+            call()
+
+
+def test_a_move_to_no_bound_brings_a_field_that_can_never_be_named():
+    """A condition that comes to have no bound gains `no_bound` (rule.encode): a leaf present on one side only,
+    which no block may name, so the replay is refused even when its estimate and bounds are named."""
+    old = {"conditions.G.estimate": 0.02, "conditions.G.lower": 0.01, "conditions.G.upper": 0.03}
+    new = {"conditions.G.estimate": None, "conditions.G.lower": None, "conditions.G.upper": None,
+           "conditions.G.no_bound": True}
+    assert not final.nameable("conditions.G.no_bound")
+    with pytest.raises(seal.Refused, match="does not reproduce the first rehearsal in conditions.G.no_bound"):
+        final.replay_moves(old, new, tuple(old), earlier_of())
+
+
+def test_a_path_that_looks_like_a_pathspec_is_read_literally(site):
+    """A file named like git's pathspec magic (":(exclude)f") is read as that file (--literal-pathspecs), so its
+    mode and blob enter the difference's hash."""
+    older = git(site.work, "rev-parse", "HEAD")
+    site.write(":(exclude)f", "f\n")
+    site.commit("a file named like a pathspec")
+    newer = git(site.work, "rev-parse", "HEAD")
+    assert final._moved(site.work, older, newer) == [":(exclude)f"]
+    assert final._entry(site.work, newer, ":(exclude)f") == ["100644", hashlib.sha256(b"f\n").hexdigest()]
+
+
+def test_a_replay_whose_output_does_not_record_its_valid_line_is_refused(site, monkeypatch):
+    """The replay's valid line is the one its output records under `set` (a valid line written into the scratch
+    ledger, digest computed again, does not count)."""
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,))
+    out = replayed(site)
+    ledger, _ = site.scratch("M1-L2")
+    rows = [json.loads(x) for x in ledger.read_text().splitlines()]
+    at = max(i for i, r in enumerate(rows) if r.get("replay") and r["event"] == "result")
+    forged = {**{k: v for k, v in rows[at - 1].items() if k != "digest"}, "reruns": [{"arm": "C1", "instance": "x",
+                                                                                      "error": "x"}]}
+    forged["digest"] = seal.line_digest(forged)
+    rows.insert(at, forged)
+    ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    refused(site, "the replay's output does not record its valid line under `set`", open_second(site, out))
+
+
+def test_a_path_that_is_not_utf_8_is_refused_not_a_crash(site):
+    """The review's LOW (pass 6): a file name that is not valid UTF-8 may not differ between the freezes."""
+    older = git(site.work, "rev-parse", "HEAD")
+    fd = os.open(os.fsencode(str(site.work / "docs")) + b"/caf\xe9.md", os.O_WRONLY | os.O_CREAT, 0o644)
+    os.write(fd, b"a document\n")
+    os.close(fd)
+    site.commit("a file name that is not UTF-8")
+    with pytest.raises(seal.Refused, match="not valid UTF-8"):
+        final._moved(site.work, older, git(site.work, "rev-parse", "HEAD"))
 
 
 @pytest.mark.parametrize("which", ["result", "valid"])

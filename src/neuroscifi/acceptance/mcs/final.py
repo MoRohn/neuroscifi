@@ -245,7 +245,7 @@ def _listing(repo: Path, commit: str, prefix: str) -> dict:
     if out.returncode != 0:
         raise Refused(f"git could not list {prefix} at {commit[:12]}")
     files = {}
-    for rel in filter(None, out.stdout.decode().split("\0")):
+    for rel in seal.names(out.stdout, f"{prefix} at {commit[:12]}"):
         if rel.endswith(".py"):
             files[rel] = _sha(seal._frozen(repo, commit, rel) or b"")
     return files
@@ -385,10 +385,10 @@ def nameable(field: str) -> bool:
 
 def _tree_entry(repo: Path, commit: str, path: str):
     """(mode, object id) of a path in a commit (`git ls-tree`), or None when it is absent."""
-    out = seal._git(repo, "ls-tree", "-z", commit, "--", path)
+    out = seal._git(repo, "--literal-pathspecs", "ls-tree", "-z", commit, "--", path)
     if out.returncode != 0:
         raise Refused(f"git could not list {path} at {commit[:12]}")
-    for item in filter(None, out.stdout.decode().split("\0")):
+    for item in seal.names(out.stdout, f"git ls-tree at {commit[:12]}"):
         meta, _, name = item.partition("\t")
         if name == path:
             mode, _, oid = meta.split(" ")
@@ -466,7 +466,7 @@ def first_rehearsal(repo: Path, commit: str, first: Mapping) -> tuple[dict, dict
     """(valid line, result line, output) of the first rehearsal as committed in this freeze under EVIDENCE_ROOT, found
     by the record the first open line pinned and checked against it (the review's MEDIUM): the result line whose
     digest, computed again, is the pinned one; an intact valid line of it before it; their set digest, arm digests,
-    verdict and output hash the pinned ones; the output file with that hash."""
+    verdict and output hash the pinned ones; the output file with that hash, whose `set` is that valid line."""
     record = first.get("rehearsal") or {}
     want = record.get("digest")
     files = seal._committed(repo, {}, commit)
@@ -501,6 +501,9 @@ def first_rehearsal(repo: Path, commit: str, first: Mapping) -> tuple[dict, dict
         out = seal.strict_json(output[1])
     except ValueError as exc:
         raise Refused(f"the first rehearsal's committed output is not JSON: {exc}") from None
+    if not isinstance(out, dict) or out.get("set") != valid[-1]:
+        raise Refused("the first rehearsal's committed valid line is not the one its pinned output records under "
+                      "`set` (the review's MEDIUM): a valid line written into the ledger is not the rehearsal's")
     return valid[-1], result, out
 
 
@@ -562,12 +565,29 @@ def _replayed(repo: Path, commit: str, first: Mapping, fields, pins: Mapping, si
     output = Path(output_path) if output_path is not None else None
     if output is None or not output.is_file() or _sha(output.read_bytes()) != result.get("output_sha256"):
         raise Refused("the replay's output file does not hash to its result line's output_sha256")
+    replay_compare(repo, commit, first, fields, valid, result, output.read_bytes())
+    return result["digest"]
+
+
+def replay_compare(repo: Path, commit: str, first: Mapping, fields, valid: Mapping, result: Mapping,
+                   output: bytes) -> None:
+    """The replay's valid line, result line and output against the first rehearsal committed in this freeze
+    (first_rehearsal), leaf by leaf (replay_moves); run by seal open (_replayed) and by `seal verify` on the committed
+    replay (the review's MEDIUM: nothing after open re-checked it)."""
     try:
-        replay_out = seal.strict_json(output.read_bytes())
+        replay_out = seal.strict_json(output)
     except ValueError as exc:
         raise Refused(f"the replay's output is not JSON: {exc}") from None
+    if not isinstance(replay_out, dict) or replay_out.get("set") != dict(valid):
+        raise Refused("the replay's output does not record its valid line under `set`")
     earlier = first_rehearsal(repo, commit, first)
-    old, new = _compared(*earlier), _compared(valid, result, replay_out)
+    replay_moves(_compared(*earlier), _compared(valid, result, replay_out), fields, earlier)
+
+
+def replay_moves(old: Mapping, new: Mapping, fields, earlier: tuple) -> None:
+    """Refused unless every leaf that differs between the first rehearsal (`old`) and the replay (`new`) is named in
+    `fields` and moves only in the direction worse for M1 (Correction 43: _toward, _ordered). A leaf present on one
+    side only differs: so a move to "no bound" brings `no_bound`, which can never be named."""
     absent = object()
     differ = sorted(k for k in set(old) | set(new) if old.get(k, absent) != new.get(k, absent))
     unnamed = [k for k in differ if k not in fields]
@@ -579,7 +599,6 @@ def _replayed(repo: Path, commit: str, first: Mapping, fields, pins: Mapping, si
         if way and (_ordered(k, new[k]) - _ordered(k, old[k])) * way <= 0:
             raise Refused(f"the replay moves {k} from {old[k]!r} to {new[k]!r}, which is not the direction worse for "
                           "M1 that Correction 43 allows")
-    return result["digest"]
 
 
 def second_look_repair(repo: Path, commit: str, look: str, first: Mapping, earlier: Mapping, rule_sha256: str,
@@ -637,7 +656,7 @@ def _moved(repo: Path, older: str, newer: str) -> list[str]:
     diff = seal._git(repo, *MOVED, older, newer, "--")
     if diff.returncode != 0:
         raise Refused("git could not compare the two freezes")
-    paths = [p for p in diff.stdout.decode().split("\0") if p]
+    paths = seal.names(diff.stdout, "the paths that differ between the freezes")
     for p in paths:
         _entry(repo, older, p)
         _entry(repo, newer, p)

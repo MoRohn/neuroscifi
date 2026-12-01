@@ -512,6 +512,8 @@ def test_rehearsal_voids_reads_the_runs_of_a_scratch_ledger():
     F = "f" * 40
     cases = [
         ([r("start"), r("valid"), r("result")], []),
+        ([r("start"), r("valid")], [["interrupted"]]),             # stopped after its valid line (the ruling)
+        ([r("start"), r("valid"), r("start"), r("valid"), r("result")], [["interrupted"]]),
         ([r("start"), r("void", failed=["rerun"]), r("result")], [["rerun"]]),
         ([r("start"), r("start"), r("valid"), r("result")], [["interrupted"]]),            # the first never finished
         ([r("start")], [["interrupted"]]),                                                  # the last never finished
@@ -532,7 +534,9 @@ def scratch_rows(ledger):
 
 
 @pytest.mark.parametrize("bend, words", [
-    (lambda v, r: (v, redigest(r, freeze_commit="0" * 40)), "do not record this freeze commit"),
+    (lambda v, r: (redigest(v, freeze_commit="0" * 40), r), "do not record this freeze commit"),
+    # a result line of another freeze leaves F's run unfinished: interrupted (the pass-6 ruling), refused first
+    (lambda v, r: (v, redigest(r, freeze_commit="0" * 40)), "ended void on \\['interrupted'\\]"),
     (lambda v, r: (redigest(v, controls={k: c for k, c in v["controls"].items() if k != "V8-XC3"}), r),
      "lacks the cheater arms' controls V8-XC3"),
     (lambda v, r: (v, redigest(r, conditions={k: c for k, c in r["conditions"].items() if k != "PG"})),
@@ -1065,6 +1069,107 @@ def test_verify_computes_the_gains_id_and_spreads_again_from_the_committed_figur
     rows[-1] = redigest(rows[-1], output_sha256=hashlib.sha256(evidence.read_bytes()).hexdigest())
     rewrite(site, rows)
     assert any(words in p for p in report(site, line)["problems"]), report(site, line)["problems"]
+
+
+def repaired_second_look(site, replay_out):
+    """Open the repaired M1-L2 (with this replay output), complete it, run it, commit its files; returns
+    (open line, a function giving verify's item for M1-L2)."""
+    import test_mcs_final as T
+    line = T.open_second(site, replay_out)()
+    site.commit("open M1-L2", seal.LEDGER_NAME)
+    site.push(NOW + 7260)
+    clock = Clock(seal.round_time(line["round"]) + 5)
+    seal.complete_look(line["digest"], repo=site.work, sleep=clock.sleep, clock=clock)
+    final_run(site, line, Fake(site), out=site.tmp / "M1-L2.json")
+    evidence = site.work / seal.EVIDENCE_ROOT
+    ledger, output = site.scratch("M1-L2")
+    for source, name in ((site.tmp / "M1-L2.json", "mcs_look_M1-L2_output.json"),
+                         (ledger, "mcs_look_M1-L2_rehearsal.jsonl"), (output, "mcs_look_M1-L2_rehearsal_output.json"),
+                         (replay_out, "mcs_look_M1-L2_replay_output.json")):
+        shutil.copyfile(source, evidence / name)
+    site.commit("the second look's result and files")
+    clock = Clock(seal.round_time(line["round"]) + 86400)
+    return line, lambda: next(i for i in seal.verify(repo=site.work, sleep=clock.sleep, clock=clock)
+                              if i["look"] == "M1-L2")
+
+
+def test_verify_compares_the_committed_replay_with_the_first_rehearsal_again(site, monkeypatch):
+    """The review's MEDIUM (pass 6): an altered tool accepted at open a replay that moved SP without naming it; verify
+    makes the comparison again on the committed replay ledger and output and finds it."""
+    import test_mcs_final as T
+    T.second_freeze(site, monkeypatch, "void", (T.STATS,), (T.STATS,))
+    fake = Fake(site)
+    fake.conditions_ = {**fake.conditions_, "SP": T.c("non_inferiority", 0.0005, -0.0005, 0.0015, 0.002)}
+    replay_out = T.replayed(site, fake)
+    real = final.replay_compare
+    monkeypatch.setattr(final, "replay_compare", lambda *a, **k: None)                 # the altered tool
+    line, item = repaired_second_look(site, replay_out)
+    monkeypatch.setattr(final, "replay_compare", real)
+    assert any(p.startswith("the committed replay does not reproduce the first rehearsal as Correction 43 allows: "
+                            "the replay does not reproduce the first rehearsal in conditions.SP.estimate")
+               for p in item()["problems"]), item()
+
+
+def test_open_refuses_a_valid_line_written_into_the_scratch_ledger(site):
+    """Pass 6: at open too, the rehearsal's valid line is the one its output records under `set` (a self-consistent
+    valid line with the run's set and arm digests and the cheater controls, but other controls, does not count)."""
+    ledger, _ = rehearsed(site)
+    rows = scratch_rows(ledger)
+    rows.insert(2, redigest(rows[1], controls={**rows[1]["controls"], "V9": rows[1]["controls"]["V4-C1"]}))
+    ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    refused(site, "the rehearsal's valid line is not the one its output records under `set`",
+            lambda: open_(site, rehearse=False))
+
+
+def test_verify_checks_the_committed_replays_pins_and_n(site, monkeypatch):
+    """Pass 6: an altered tool pinned a replay result line with another n (digest computed again); verify checks the
+    committed replay's pins and n as seal open does."""
+    import test_mcs_final as T
+    T.second_freeze(site, monkeypatch, "void", (T.STATS,), (T.STATS,))
+    replay_out = T.replayed(site)
+    ledger, _ = site.scratch("M1-L2")
+    rows = scratch_rows(ledger)
+    at = max(i for i, r in enumerate(rows) if r.get("replay") and r["event"] == "result")
+    rows[at] = redigest(rows[at], n={**rows[at]["n"], "B-mixed": 50})
+    ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    monkeypatch.setattr(final, "_replayed", lambda *a, **k: rows[at]["digest"])          # the altered tool
+    _, item = repaired_second_look(site, replay_out)
+    assert "the committed replay did not run at this freeze with the first look's n" in item()["problems"]
+
+
+def test_verify_finds_a_valid_line_written_into_a_committed_rehearsal(site):
+    """The review's MEDIUM (pass 6), in verify: the committed rehearsal's valid line is the one its pinned output
+    records under `set`."""
+    line = looked(site)
+    committed = site.work / seal.EVIDENCE_ROOT / "mcs_M1-L1_rehearsal.jsonl"
+    rows = scratch_rows(committed)
+    at = max(i for i, r in enumerate(rows) if r["event"] == "result")
+    rows.insert(at, redigest(rows[at - 1], controls={**rows[at - 1]["controls"], "V9": rows[at - 1]["controls"]["V4-C1"]}))
+    committed.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    site.commit("a valid line written into the rehearsal ledger")
+    assert report(site, line)["problems"] == [
+        "the rehearsal's valid line in docs/quality/evidence/mcs_M1-L1_rehearsal.jsonl is not the one its pinned "
+        "output records"]
+
+
+def test_verify_reports_a_path_that_is_not_utf_8_instead_of_stopping(site, monkeypatch):
+    """The review's LOW (pass 6): a replication whose freeze holds a file name that is not UTF-8, opened by an altered
+    tool; verify reports it and goes on."""
+    import os
+    import test_mcs_final as T
+    T.finished(site, "supported")
+    fd = os.open(os.fsencode(str(site.work / "docs")) + b"/caf\xe9.md", os.O_WRONLY | os.O_CREAT, 0o644)
+    os.write(fd, b"a document\n")
+    os.close(fd)
+    site.commit("a file name that is not UTF-8")
+    site.push(NOW + 3600)
+    real = final._moved
+    monkeypatch.setattr(final, "_moved", lambda repo, a, b: [])                         # the altered tool
+    T.opened(site, "M1-L1-R1", NOW + 7200)
+    monkeypatch.setattr(final, "_moved", real)
+    report_ = seal.verify(repo=site.work)
+    item = next(i for i in report_ if i["look"] == "M1-L1-R1")
+    assert any("not valid UTF-8" in p for p in item["problems"]) and len(report_) == 2
 
 
 def test_verify_checks_a_repaired_second_looks_review_and_replay(site, monkeypatch):
