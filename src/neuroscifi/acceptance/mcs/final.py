@@ -67,10 +67,9 @@ The interface for the arms and the driver (a Harness; the later lane meets it wi
                                        tool checks the report: a non-candidate or control arm whose isolation is not
                                        the expected one voids the look ("isolation"); a candidate arm's, or an M1
                                        arm at a look importing a product module the open line does not pin, is the
-                                       candidate's fault. The tool cannot see a module the arm imports after it
-                                       reports, nor a module object replaced in memory with its file left as it
-                                       was: that rests on the harness (its code is pinned with the measurement
-                                       package). The M1 arm's imports at the rehearsal are part (b) of the pinned
+                                       candidate's fault. What the tool cannot check, and so trusts, is in
+                                       pinned's module docstring (Correction 46 A.5): the harness's own reports, and
+                                       the mechanism not hiding a module. The M1 arm's imports at the rehearsal are part (b) of the pinned
                                        product files (pinned.reported).
                                        Deterministic: two calls give equal data. It may raise.
   controls(context, runs) -> {name: condition of kind "control"}   the controls of EVALUATION_PLAN 9.4 the harness
@@ -593,6 +592,13 @@ def _replayed(repo: Path, commit: str, first: Mapping, fields, pins: Mapping, si
     output = Path(output_path) if output_path is not None else None
     if output is None or not output.is_file() or _sha(output.read_bytes()) != result.get("output_sha256"):
         raise Refused("the replay's output file does not hash to its result line's output_sha256")
+    try:
+        ran = seal.strict_json(output.read_bytes()).get("runtime")
+    except (ValueError, AttributeError):
+        ran = None
+    if ran != (first.get("rehearsal") or {}).get("runtime"):
+        raise Refused("the replay did not run where the first look's rehearsal ran (its output's runtime is not the "
+                      "first rehearsal's: Correction 46)")
     replay_compare(repo, commit, first, fields, valid, result, output.read_bytes())
     return result["digest"]
 
@@ -888,6 +894,11 @@ def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, r
         audit_z = t["data"]["leak_audit"][look_name]["z"]
         seed_commit, seed_prereg = first["freeze_commit"], first["preregistration_sha256"]
         replay_of = (first.get("rehearsal") or {}).get("digest")
+        differ = pinned.runtime_differs((first.get("rehearsal") or {}).get("runtime"))
+        if differ:                           # before the start line: nothing is written or run (Correction 46)
+            raise Refused(f"this computer is not where {look_name}'s rehearsal ran ({', '.join(differ)} differ): its "
+                          "replay runs on the first rehearsal's platform, Python minor version and numpy "
+                          "(Correction 46)")
     else:
         admitted = admit(repo, commit, look_name, mechanism, rows)
         t = admitted["thresholds"]
@@ -1260,7 +1271,8 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
                              "expected": harness.expected, "conditions": conditions, "controls": encoded(controls),
                              "admissibility": {k: encoded(v) for k, v in admissibility.items()}, "reruns": reruns,
                              "audit": safe(audit), "problems": safe(problems), "spreads": spreads,
-                             "figures": figures, "product_files": product, "descriptive": descriptive})
+                             "figures": figures, "product_files": product, "runtime": pinned.runtime(),
+                             "descriptive": descriptive})
     with out.open("xb") as fh:
         fh.write(output)
     if deadline is not None and clock() > deadline:      # Corrections 14 and 28: no result line; the output is kept

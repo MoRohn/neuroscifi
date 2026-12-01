@@ -261,10 +261,12 @@ def test_open_writes_one_line_committing_to_the_round_an_hour_ahead(site):
                                                                                              ).hexdigest(),
                                  "verdict": "supported", "set_digest": valid["set_digest"],
                                  "arm_digests": valid["arm_digests"], "voids": [],
-                                 "product_files": result["pins"]["product_sha256"]}             # Correction 45
+                                 "product_files": result["pins"]["product_sha256"],             # Correction 45
+                                 "runtime": pinned.runtime()}                                   # Correction 46
     assert line["confirmation_sha256"] == hashlib.sha256((site.work / confirmation.NAME).read_bytes()).hexdigest()
     assert line["numpy"] == np.__version__ and line["margin_seconds"] == 3600
-    assert line["python"] == platform.python_version() and line["platform"] == f"{sys.platform}-{platform.machine()}"
+    assert line["python"] == platform.python_version() and line["platform"] == pinned.machine()
+    assert line["platform"].startswith(f"{sys.platform};{platform.machine()};")
     assert line["at"] == "2026-11-30T12:00:07Z"
     assert line["round"] == seal.earliest_round(math.floor(NOW), 3600)
     assert seal.round_time(line["round"]) >= NOW + 3600 > seal.round_time(line["round"] - 1)
@@ -582,6 +584,18 @@ def test_the_rehearsals_pinned_product_files_are_checked_at_open(site, bend, wor
     result = redigest(result, output_sha256=hashlib.sha256(output.read_bytes()).hexdigest())
     ledger.write_text("".join(json.dumps(r) + "\n" for r in (start, valid, result)))
     refused(site, words, lambda: open_(site, rehearse=False))
+
+
+@pytest.mark.parametrize("bend", [None, {"numpy": "2"}, {"numpy": 2, "platform": "p", "python": "3.12"}])
+def test_a_rehearsal_output_that_does_not_record_where_it_ran_does_not_count(site, bend):
+    ledger, output = rehearsed(site)
+    start, valid, result = scratch_rows(ledger)
+    data = json.loads(output.read_text())
+    data["runtime"] = bend
+    output.write_text(json.dumps(data))
+    result = redigest(result, output_sha256=hashlib.sha256(output.read_bytes()).hexdigest())
+    ledger.write_text("".join(json.dumps(r) + "\n" for r in (start, valid, result)))
+    refused(site, "does not record where it ran", lambda: open_(site, rehearse=False))
 
 
 def test_the_rehearsal_set_differs_with_the_freeze_commit():
@@ -1005,8 +1019,10 @@ def test_verify_does_not_draw_with_another_numpy_or_a_generator_that_is_not_the_
     verified(site, line)
     set_line(site, line)
     monkeypatch.setattr(seal.np, "__version__", "1.26.4")
-    assert report(site, line)["problems"] == [f"numpy is 1.26.4 here and {line['numpy']!r} in the open line: "
-                                              "the set is re-drawn with the line's"]
+    assert report(site, line)["problems"] == [
+        f"verify runs here on another numpy than the open line recorded: run verify on the recorded platform "
+        f"({line['platform']!r}, Python {line['python']!r}, numpy {line['numpy']!r}; Correction 46)",
+        f"numpy is 1.26.4 here and {line['numpy']!r} in the open line: the set is re-drawn with the line's"]
     monkeypatch.setattr(seal.np, "__version__", line["numpy"])
     monkeypatch.setattr(final, "SOURCE", site.tmp / "elsewhere")
     [problem] = report(site, line)["problems"]
@@ -1047,6 +1063,36 @@ def test_verify_checks_the_result_line_the_output_file_and_the_rehearsal_record(
     site.ledger.write_text("".join(json.dumps(r) + "\n" for r in look_rows))
     assert any(p.startswith("the result line") and p.endswith("was altered after it was written")
                for p in report(site, line)["problems"])
+
+
+def test_verify_checks_the_pinned_list_of_a_completed_look_before_its_result(site, monkeypatch):
+    """Correction 46 (the reviewer's LOW): every completed open line's pinned list, not only once there is a result
+    line: part (a) derived again, and the list's other files hashed at the freeze while the rehearsal output is not
+    yet committed."""
+    line = published(site)
+    verified(site, line)
+    assert report(site, line)["status"] == "holds"
+    real = pinned.loaded
+    monkeypatch.setattr(pinned, "loaded", lambda repo, commit: {**real(repo, commit),
+                                                                "src/neuroscifi/instance/evidence.py": "0" * 64})
+    assert report(site, line)["problems"] == [
+        "the open line's pinned product files are not part (a) derived again at the freeze joined with the M1 imports "
+        "the committed rehearsal output records (Correction 45)"]
+
+
+def test_verify_reports_and_does_not_refuse_on_another_platform(site, monkeypatch):
+    """Correction 46: elsewhere, verify says to run it on the recorded platform; the rest of the report is still made."""
+    line = published(site)
+    verified(site, line)
+    monkeypatch.setattr(pinned, "machine", lambda: "elsewhere")
+    item = report(site, line)
+    assert item["status"] == "does not hold" and item["problems"][0].startswith(
+        "verify runs here on another platform than the open line recorded: run verify on the recorded platform")
+    rows = lines(site)                                        # an open line whose fields are not its rehearsal's
+    rows[0] = dict(rows[0], numpy="0.0.1")
+    site.ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert "the open line's platform, Python and numpy are not where its rehearsal ran (Correction 46)" in report(
+        site, line)["problems"]
 
 
 def test_verify_derives_the_pinned_product_files_again(site, monkeypatch):

@@ -1472,7 +1472,11 @@ W_BASE = DIFFERENCES["W"]
 
 
 def moved_w(sign):
-    return lambda index: W_BASE(index) + sign * 1e-12
+    """W's differences moved by 1e-4 (pass 8: 1e-12 was too small). The replay draws the first rehearsal's bootstrap
+    resamples (same seed), so every resample's mean moves by the same amount; but a resample whose mean ties the
+    estimate to the last bit can fall on the other side after a move of 1e-12, which moves a BCa bound by one order
+    statistic (2.5e-7 here, the wrong way) for some freeze commits and not others; 1e-4 is far above that step."""
+    return lambda index: W_BASE(index) + sign * 1e-4
 
 
 @pytest.mark.parametrize("fields, change, ok", [
@@ -2249,6 +2253,96 @@ def test_the_second_look_pinned_list_is_the_first_looks_file_for_file(site):
         look="M1-L1-R1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output, repo=site.work,
         clock=Clock(NOW + 7200)))
     assert completed(site, "M1-L1-R1", NOW + 7200)["rehearsal"]["product_files"] == PRODUCT    # the same list opens
+
+
+def test_the_platform_string_is_stable_and_names_what_can_change_floating_point_results():
+    """Correction 46: the same string on every run of one machine; the OS, the architecture, the C library (libm)
+    with its version, numpy's build and dispatched CPU features."""
+    import platform as platform_
+    import sys
+    text = pinned.machine()
+    assert text == pinned.machine()
+    parts = text.split(";")
+    assert parts[:2] == [sys.platform, platform_.machine()] and len(parts) == 5
+    assert parts[3].startswith("numpy simd ") and parts[4].startswith("dispatch ")
+    if sys.platform.startswith("linux"):
+        lib, version = platform_.libc_ver()
+        assert parts[2] == f"{lib} {version}"
+    assert pinned.runtime() == {"numpy": np.__version__, "platform": text, "python": pinned.python()}
+    assert pinned.runtime_differs(pinned.runtime()) == []
+    assert pinned.runtime_differs({**pinned.runtime(), "python": pinned.minor() + ".99"}) == []   # by minor version
+    assert pinned.runtime_differs({**pinned.runtime(), "platform": "x"}) == ["platform"]
+    assert pinned.runtime_differs(None) == pinned.runtime_differs({"numpy": 1}) == ["numpy", "platform", "python"]
+
+
+@pytest.mark.parametrize("field, words", [("platform", "the platform is 'elsewhere' here"),
+                                          ("numpy", "numpy is 0.0.1 here")])
+def test_a_look_elsewhere_is_refused_before_anything_and_runs_afterwards_where_the_rehearsal_ran(site, monkeypatch,
+                                                                                               field, words):
+    """Correction 46: `final look` refuses unless this computer is the rehearsal's (platform, Python minor version,
+    numpy), retryable like the numpy check: refused at seal._environment, after the open line's own checks and before
+    admit(), the draw or any arm (nothing written, nothing drawn); run afterwards on the right machine, the look runs."""
+    line = completed(site)
+    fake = Fake(site)
+    before = site.ledger.read_bytes()
+    with monkeypatch.context() as m:
+        if field == "platform":
+            m.setattr(pinned, "machine", lambda: "elsewhere")
+        else:
+            m.setattr(seal.np, "__version__", "0.0.1")
+        refused(site, words, lambda: run(site, line, fake), fake)
+    assert site.ledger.read_bytes() == before
+    assert run(site, line, fake)["result"]["verdict"] == "supported"
+
+
+@pytest.mark.parametrize("field", ["platform", "numpy"])
+def test_seal_open_runs_where_the_rehearsal_ran_and_the_rehearsal_records_it(site, monkeypatch, field):
+    """The rehearsal's output records where it ran (pinned.runtime()); its record carries it into the open line, and
+    seal open refuses elsewhere, so that the look, which must match both, can run (Correction 46)."""
+    ledger, output = site.scratch("M1-L1")
+    with monkeypatch.context() as m:
+        if field == "platform":                     # rehearsed on another platform
+            m.setattr(pinned, "machine", lambda: "elsewhere")
+        final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
+                       clock=Clock(NOW - 3600))
+    if field == "numpy":                            # with another numpy (the leak audit refuses one here: bent)
+        data = json.loads(output.read_text())
+        data["runtime"]["numpy"] = "0.0.1"
+        output.write_text(json.dumps(data))
+        rows = [json.loads(x) for x in ledger.read_text().splitlines()]
+        rows[-1]["output_sha256"] = hashlib.sha256(output.read_bytes()).hexdigest()
+        rows[-1]["digest"] = seal.line_digest(rows[-1])
+        ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert json.loads(output.read_text())["runtime"][field] in ("elsewhere", "0.0.1")
+    refused(site, f"this computer is not where the rehearsal ran \\({field} differ", lambda: seal.open_look(
+        look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output, repo=site.work,
+        clock=Clock(NOW)))
+    line = opened(site)
+    assert line["rehearsal"]["runtime"] == pinned.runtime() == {k: line[k] for k in pinned.RUNTIME}
+
+
+def test_a_replay_runs_where_the_first_rehearsal_ran(site, monkeypatch):
+    """Correction 46: the replay of a repaired second look is refused elsewhere than the first rehearsal's platform,
+    before its start line; and seal open refuses a replay output that does not record the first rehearsal's runtime."""
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,))
+    ledger, _ = rehearsed(site, "M1-L2")
+    before = ledger.read_bytes()
+    out = site.tmp / "replay.json"
+    with monkeypatch.context() as m:
+        m.setattr(pinned, "machine", lambda: "elsewhere")
+        refused(site, "not where M1-L1's rehearsal ran \\(platform differ", lambda: final.rehearse(
+            "M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=out, repo=site.work,
+            clock=Clock(NOW + 6000), replay=True))
+    assert ledger.read_bytes() == before and not out.exists()
+    out = replayed(site)
+    data = json.loads(out.read_text())
+    data["runtime"] = {**data["runtime"], "platform": "elsewhere"}
+    out.write_text(json.dumps(data))
+    rows = [json.loads(x) for x in ledger.read_text().splitlines()]
+    rows[-1]["output_sha256"] = hashlib.sha256(out.read_bytes()).hexdigest()
+    rows[-1]["digest"] = seal.line_digest(rows[-1])
+    ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    refused(site, "the replay did not run where the first look's rehearsal ran", open_second(site, out))
 
 
 def test_a_look_at_another_python_minor_version_is_refused(site, monkeypatch):

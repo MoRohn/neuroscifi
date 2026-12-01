@@ -21,6 +21,21 @@ namespace package, a sourceless `.pyc`, a file outside the tree), every pinned p
 freeze (refused: a symlink), and no other module may be loaded from that tree (refused: a file of the freeze that
 shadows a module of another package). Every arm at a look and at a rehearsal starts the same way (the harness
 contract, final.py): its report carries `isolation`, which must equal isolation_expected().
+
+What a look trusts here (PREREGISTRATION 11, the trust paragraph; Correction 46 A.5, as the independent reviewer
+confirmed it):
+  - the harness's own report: each arm reports the isolation it started in and the modules it imported. The tool
+    checks the reports, not that they are true: an arm that reported an isolation it did not use, or fewer imports
+    than it made (or that imported a pinned module after reporting), is not found. The harness's code is pinned with
+    the measurement package and reviewed; that is the guard;
+  - the mechanism not hiding a module: code of the mechanism that deleted an entry from `sys.modules`, or rewrote a
+    module's `__file__`, would keep that module out of part (a) and out of the arm's report. Nothing mechanical finds
+    it; it rests on the review of the mechanism's code;
+  - found, not trusted: an unpinned product import by M1 at a look (the candidate's fault), and an isolation report
+    that is not the expected one (own control "isolation", or the candidate's fault).
+Where a look reproduces (Correction 46 A.4): a set drawn again and a replay compared field by field are guaranteed
+only on the platform (machine()), Python minor version and numpy where the rehearsal ran (runtime()); seal open,
+complete, the look and a replay refuse elsewhere, and verify reports it ("run verify on the recorded platform").
 """
 from __future__ import annotations
 
@@ -36,6 +51,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+
+import numpy as np
 
 from . import seal
 
@@ -83,8 +100,41 @@ def python() -> str:
 
 
 def machine() -> str:
-    """The platform recorded in the open line beside numpy and python (Correction 45): system and machine."""
-    return f"{sys.platform}-{platform.machine()}"
+    """The platform recorded in the open line beside numpy and python (Corrections 45 and 46), as one string that is
+    the same for one machine on every run and differs where floating-point results can: the operating system
+    (sys.platform), the architecture (platform.machine()), the C library that holds libm with its version
+    (platform.libc_ver() of this interpreter; on macOS libm is in libSystem, named by the macOS version), and the
+    CPU features numpy was built for and dispatches to on this CPU (its exp and log loops differ with them), e.g.
+    "linux;aarch64;glibc 2.43;numpy simd NEON,ASIMD;dispatch ASIMDHP,SVE". A part that cannot be read is "unknown"."""
+    if sys.platform == "darwin":
+        libm = f"libSystem macOS {platform.mac_ver()[0] or 'unknown'}"
+    else:
+        lib, version = platform.libc_ver()
+        libm = f"{lib} {version}" if lib else "unknown"
+    try:
+        from numpy._core import _multiarray_umath as umath
+        baseline = ",".join(umath.__cpu_baseline__) or "none"
+        dispatch = ",".join(f for f in umath.__cpu_dispatch__ if umath.__cpu_features__.get(f)) or "none"
+    except (ImportError, AttributeError):
+        baseline = dispatch = "unknown"
+    return f"{sys.platform};{platform.machine() or 'unknown'};{libm};numpy simd {baseline};dispatch {dispatch}"
+
+
+RUNTIME = ("numpy", "platform", "python")     # where a run ran (Correction 46): python compared by minor version
+
+
+def runtime() -> dict:
+    """Where this process runs: what a rehearsal's output records and a look must match (Correction 46)."""
+    return {"numpy": np.__version__, "platform": machine(), "python": python()}
+
+
+def runtime_differs(recorded) -> list[str]:
+    """The names of RUNTIME on which this process differs from `recorded` (Python by its minor version); every name
+    when `recorded` does not hold them as strings."""
+    if not isinstance(recorded, Mapping) or not all(isinstance(recorded.get(k), str) for k in RUNTIME):
+        return list(RUNTIME)
+    here = runtime()
+    return [k for k in RUNTIME if (minor(recorded[k]) != minor(here[k]) if k == "python" else recorded[k] != here[k])]
 
 
 def isolation_expected(version: str | None = None) -> dict:
@@ -214,4 +264,5 @@ def pinned_files(result_line: Mapping) -> dict:
 
 
 __all__ = ["ENTRY", "ENVIRONMENT", "FIXED", "FLAGS", "command", "environment", "hashed", "isolation_expected",
-           "loaded", "machine", "minor", "pinned_files", "python", "record", "reported"]
+           "loaded", "machine", "minor", "pinned_files", "python", "record", "reported", "RUNTIME", "runtime",
+           "runtime_differs"]
