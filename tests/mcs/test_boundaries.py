@@ -20,7 +20,10 @@ MODULES = {
     "mcs/__init__.py": set(),
     "mcs/contracts.py": set(),
     "mcs/registry.py": {"neuroscifi.mcs.contracts"},
-    "mcs/plasticity.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.registry"},
+    # Wave 4 lane 4-A: the arithmetic, and its readers (table, candidate): the belief path's tallies and change
+    # detection, and the scope digest
+    "mcs/plasticity.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.registry", "neuroscifi.mcs.lineage",
+                          "neuroscifi.instance.beliefs"},
     "mcs/lineage.py": {"neuroscifi.mcs.contracts", "neuroscifi.instance.store"},     # Wave 1 lane 1-A
     # Wave 1 lane 1-B: the belief path's counting rule and reading error (reading.next), the adapters' Web Cortex reads
     "mcs/ledger.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.lineage", "neuroscifi.instance.store",
@@ -35,7 +38,14 @@ MODULES = {
 }
 # Pure modules: no database, no file, no SQL, no process; only these standard-library modules.
 PURE = {"mcs/__init__.py", "mcs/contracts.py", "mcs/registry.py", "mcs/plasticity.py"}
-PURE_STDLIB = {"__future__", "dataclasses", "decimal", "hashlib", "json", "math", "numbers", "types", "typing"}
+# The database readers a pure module may hold (ARCHITECTURE 2 gives plasticity.py its readers in Wave 4), by the
+# name of the top-level function. The purity rules apply to everything else in the module, which besides may refer
+# to no neuroscifi module but those of PURE_USES and may not call a reader: so the arithmetic is pure, provably, and
+# only the named functions read. A reader is added here by name, never by exempting a file.
+READERS = {"mcs/plasticity.py": {"_counts", "_scored", "_read", "table", "candidate"}}
+PURE_USES = {"neuroscifi.mcs.contracts", "neuroscifi.mcs.registry"}
+PURE_STDLIB = {"__future__", "dataclasses", "decimal", "fractions", "hashlib", "json", "math", "numbers", "types",
+               "typing"}
 PURE_CALLS = {"open", "eval", "exec", "compile", "__import__", "execute", "executemany", "executescript", "commit",
               "write_text", "write_bytes", "connect"}
 # No MCS module imports these (section 2): the measurement side, and the inference gateway (no model is called).
@@ -181,10 +191,28 @@ def _within(name, allowed):
     return any(name == a or name.startswith(a + ".") for a in allowed)
 
 
-def mcs_problems(rel, source, modules=MODULES):
-    """What a module of neuroscifi.mcs does against section 2 (`modules`: the MODULES table to read its row from)."""
+def pure_part(source, readers):
+    """The module's source without its top-level reader functions (`readers`, names), and the readers found."""
+    tree = ast.parse(source)
+    found = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+             and node.name in readers}
+    tree.body = [node for node in tree.body
+                 if not (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in readers)]
+    return ast.unparse(tree), found
+
+
+def mcs_problems(rel, source, modules=MODULES, readers=READERS):
+    """What a module of neuroscifi.mcs does against section 2 (`modules`: the MODULES table to read its row from;
+    `readers`: the READERS table)."""
     problems = []
     names, imported = bindings(source, rel)
+    pure, found = pure_part(source, readers.get(rel, set())) if rel in PURE else (source, set())
+    if rel in PURE:
+        for name in references(pure, names):
+            if name.startswith("neuroscifi") and not _within(name, PURE_USES):
+                problems.append(f"pure part uses {name}")
+        called = {node.id for node in ast.walk(ast.parse(pure)) if isinstance(node, ast.Name)}
+        problems += [f"pure part calls the reader {name}" for name in sorted(called & found)]
     for module in imported:
         if _within(module, NEVER):
             problems.append(f"imports {module}")
@@ -206,14 +234,14 @@ def mcs_problems(rel, source, modules=MODULES):
         for table in SQL_WRITE.findall(text):
             if table not in WRITES.get(rel, set()):
                 problems.append(f"writes {table}")
-        if rel in PURE and SQL.search(text):
+        if rel in PURE and SQL.search(text) and text in strings(pure):
             problems.append(f"pure module carries SQL: {text[:60]!r}")
         if rel in NOT_SENTINEL and "mcs_holds" in text:
             problems.append("names mcs_holds")
     if rel in NOT_SENTINEL and any(_within(m, ("neuroscifi.mcs.sentinel",)) for m in imported):
         problems.append("imports the sentinel")
     if rel in PURE:
-        for node in ast.walk(ast.parse(source)):
+        for node in ast.walk(ast.parse(pure)):
             if isinstance(node, ast.Call):
                 func = node.func
                 called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
@@ -353,6 +381,30 @@ def test_the_mcs_scan_catches(source, expected):
 def test_the_call_scan_catches(source, expected):
     found = mcs_problems("mcs/ledger.py", source, {"mcs/ledger.py": {"neuroscifi.instance", "neuroscifi.webcortex"}})
     assert any(f.startswith(expected) for f in found), found
+
+
+_ROW = {"mcs/plasticity.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.registry", "neuroscifi.instance.beliefs"}}
+_READ = {"mcs/plasticity.py": {"table"}}
+
+
+@pytest.mark.parametrize("source, expected", [
+    ("from ..instance import beliefs\ndef scores(a, b):\n    return beliefs._fresh(b, a)\n",
+     "pure part uses neuroscifi.instance.beliefs._fresh"),
+    ("def table(db):\n    return 1\ndef scores(a, b):\n    return table(None)\n", "pure part calls the reader table"),
+    ("def scores(a, b):\n    return 'SELECT a FROM evidence'\n", "pure module carries SQL"),
+    ("def _counts(db):\n    return db.execute('SELECT 1')\n", "pure module takes a db"),     # not named a reader
+    ("class Reader:\n    def table(self, db):\n        return 1\n", "pure module takes a db"),   # top level only
+    ("from ..instance import beliefs\nTALLY = beliefs._aggregate\n", "pure part uses neuroscifi.instance.beliefs"),
+])
+def test_the_purity_scan_catches_outside_the_named_readers(source, expected):
+    found = mcs_problems("mcs/plasticity.py", source, _ROW, _READ)
+    assert any(f.startswith(expected) for f in found), found
+
+
+def test_a_named_reader_may_read():
+    source = ("from ..instance import beliefs\n"
+              "def table(db):\n    return db.execute('SELECT 1 FROM epochs'), beliefs.changes(db, 'e')\n")
+    assert mcs_problems("mcs/plasticity.py", source, _ROW, _READ) == []
 
 
 def test_the_hook_scan_resolves_relative_imports():
