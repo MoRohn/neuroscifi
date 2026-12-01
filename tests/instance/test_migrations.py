@@ -359,8 +359,9 @@ def test_migration_13_releases_sessions_of_unsigned_nodes(tmp_path):
     path = tmp_path / "v12.sqlite"
     store.create(path, T0).close()
     raw = sqlite3.connect(path, isolation_level=None)
-    raw.executescript("BEGIN; DROP TABLE forgotten_scopes; DROP TRIGGER graph_erased_stays_invalidated; "
-                      "DROP TRIGGER graph_revisions_never_deleted; "
+    # (and without mcs_profiles: migration 24 adds a column to it, which a file at 12 never had to take)
+    raw.executescript("BEGIN; DROP TABLE mcs_profiles; DROP TABLE forgotten_scopes; "
+                      "DROP TRIGGER graph_erased_stays_invalidated; DROP TRIGGER graph_revisions_never_deleted; "
                       "DROP TABLE evidence_consolidated; DROP INDEX tombstones_epoch_seq; "
                       "DROP TABLE node_keys_retired; "
                       "PRAGMA user_version=12; COMMIT;")

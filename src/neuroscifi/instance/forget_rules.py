@@ -851,7 +851,8 @@ INDIVIDUAL = {
               _MCS_W4 + "test_every_forget_kind_leaves_no_row_of_the_scope_by_name_digest_or_content_key")),
     "mcs_profiles": Rule(
         "orphan", "A scope's profile revisions (the parameter value in force): digests, an index, a state word, the "
-        "scope's own counts at apply, and the id of the proposal applied (random; it may name an ended row). "
+        "scope's own counts at apply, the id of the proposal applied (random; it may name an ended row), and who "
+        "wrote it (owner, sentinel or lifecycle: a fixed word, from migration 24). "
         "Append-only while the scope lives; deleted with its scope as mcs_deficiencies, from the first revision up "
         "(the database refuses any other order), so an archive taken before a forget cannot bring a profile back.",
         by=("mcs.lineage:readings_forgotten", "mcs.lineage:purge_orphans"),

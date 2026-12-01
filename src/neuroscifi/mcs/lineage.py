@@ -331,6 +331,32 @@ def purge_orphans(db, *, lost=(), linked=(), count=True, expiry=False) -> dict:
     return removed
 
 
+def end_proposals(db, ids_by_capability, *, word=_REMOVED_BY_EXPIRY) -> dict:
+    """End the given proposals in place, as a reading leaving their epoch does (Correction 46: the registered `ended`
+    shape, which the database checks), in the caller's transaction: for the lifecycle, when the individual stops
+    keeping its expired readings (Correction 47, item 2: every non-terminal proposal of the individual is ended from
+    that moment). `ids_by_capability`: {capability: [proposal ids]}; an id that is not a non-terminal proposal of
+    that capability is left as it is. The event is counted once per capability whose proposals were ended, under
+    `word`: removed_by_expiry by default (the proposals end because expired readings are no longer kept, which is
+    the expiry's own cause), or removed_by_forget. Returns {"mcs_proposals_ended": n} without the zero."""
+    if word not in (_REMOVED_BY_FORGET, _REMOVED_BY_EXPIRY):
+        raise ValueError(f"an ending is counted as {_REMOVED_BY_FORGET} or {_REMOVED_BY_EXPIRY}, not {word!r}")
+    if not present_w4(db):
+        return {}
+    wanted = {i: c for c, ids in dict(ids_by_capability).items() for i in ids}
+    found = {}
+    keys = sorted(wanted)
+    for start in range(0, len(keys), _CHUNK):
+        chunk = keys[start:start + _CHUNK]
+        found |= {i: c for i, c in db.execute(
+            f"SELECT id, capability FROM mcs_proposals WHERE id IN ({','.join('?' * len(chunk))}) "
+            f"AND state IN ({_OPEN_STATES})", chunk) if wanted[i] == c}
+    ended, capabilities = _end(db, found)
+    if capabilities:
+        _count(db, capabilities, word)
+    return ended
+
+
 def ended_exclusions(db, scope_digest, parameter, segment_start) -> set:
     """The to_index values a forget or an unkept expiry excluded for the scope's segment starting at `segment_start`
     (ARCHITECTURE 7.5; Correction 46, B4): those of its `ended` proposals that had not reached `supported`. One of the
@@ -515,7 +541,7 @@ def kept(db) -> dict | None:
 
 
 _PROFILE = ("scope_digest, epoch_digest, parameter, revision, value_index, state, proposal_id, applied_at, "
-            "applied_state_version, basis")
+            "applied_state_version, basis, by")
 _HOLD = "id, target, capability, scope_digest, at, by, reason, cleared_at, cleared_by"
 
 

@@ -393,10 +393,11 @@ def _object_bad(expr, kinds, keys, required):
     return "(" + " OR ".join(parts) + ")"
 
 
-def _history_bad(expr):
-    """SQL: the JSON text `expr` is not a list of history entries (_MCS4_HISTORY_KEYS; some required)."""
+def _history_bad(expr, kinds=None):
+    """SQL: the JSON text `expr` is not a list of history entries (_MCS4_HISTORY_KEYS; some required; `kinds`: what each
+    key may hold, _W4_KINDS unless a later version's)."""
     value = f"(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'array' THEN {expr} END)"
-    entry = _object_bad("e.value", _W4_KINDS, _MCS4_HISTORY_KEYS, _MCS4_HISTORY_REQUIRED)
+    entry = _object_bad("e.value", kinds or _W4_KINDS, _MCS4_HISTORY_KEYS, _MCS4_HISTORY_REQUIRED)
     return f"({value} IS NULL OR EXISTS (SELECT 1 FROM json_each({value}) e WHERE e.type != 'object' OR {entry}))"
 
 
@@ -616,6 +617,39 @@ _NO_IMAGINED_MCS_23 = {
     "mcs_counts": (("capability",), (), {}),
 }
 
+
+# Version 24 (MCS Wave 4, lane 4-C1; PREREGISTRATION Correction 48): who wrote a profile revision (`mcs_profiles.by`),
+# the owner's reasons for rejecting a proposal (a history entry's `reason`), and a deficiency closed because no grid
+# value remains whose projection is not excluded (`no_candidate`). Version 23's statements are left as they were: the
+# triggers holding those word lists are dropped and created again here with the new words (contracts.py's, written out;
+# tests/mcs/test_schema_24.py keeps them equal), so a new file and one at 21, 22 or 23 end with the same schema.
+MCS_BY_VERSION = 24
+MCS_LAST_VERSION = 24       # the last MCS migration: store takes its safety copy before any of them (ARCHITECTURE 14)
+_MCS5_PROFILE_BY = ("owner", "sentinel", "lifecycle")                       # contracts.PROFILE_BY
+_MCS5_REJECT_REASONS = ("not_now", "wrong_value", "do_not_change_this", "other")   # contracts.REJECT_REASONS
+_MCS5_CLOSE_REASONS = _MCS4_CLOSE_REASONS + ("no_candidate",)               # contracts.DEFICIENCY_CLOSE_REASONS
+_W5_KINDS = _W4_KINDS | {"reason": _W4_KINDS["reason"] + _MCS5_REJECT_REASONS}   # contracts.JSON_KINDS
+
+
+def _recreated(name, old, new):
+    """Version 23's trigger `name` with `old` replaced by `new`, created again (its statement is otherwise version
+    23's, word for word)."""
+    statement = _TRIGGERS_23[name]
+    assert statement.count(old) == 1, name
+    return f"DROP TRIGGER IF EXISTS {name};\n" + statement.replace(old, new)
+
+
+_TRIGGERS_24 = {
+    "mcs_deficiencies_closed_once": _recreated("mcs_deficiencies_closed_once", _words(_MCS4_CLOSE_REASONS),
+                                               _words(_MCS5_CLOSE_REASONS)),
+    "mcs_proposals_bounded_json_i": _recreated("mcs_proposals_bounded_json_i", _history_bad("NEW.history"),
+                                               _history_bad("NEW.history", _W5_KINDS)),
+    "mcs_proposals_bounded_json_u": _recreated("mcs_proposals_bounded_json_u", _history_bad("NEW.history"),
+                                               _history_bad("NEW.history", _W5_KINDS)),
+    # a new revision says who wrote it; the column's CHECK holds the word (no NUL, a fixed word)
+    "mcs_profiles_by_given": f"""CREATE TRIGGER IF NOT EXISTS mcs_profiles_by_given BEFORE INSERT ON mcs_profiles
+      WHEN NEW.by IS NULL {_refuse('an MCS profile revision says who wrote it: owner, sentinel or lifecycle')}""",
+}
 
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
@@ -1545,6 +1579,16 @@ MIGRATIONS = [
     -- No reference column of a Wave 4 table may name an imagined record or an artifact (as schema._NO_IMAGINED).
     """ + ";\n".join(_no_imagined_triggers(_NO_IMAGINED_MCS_23).values()) + ";\n"
     + ";\n".join(_no_artifact_triggers(_NO_IMAGINED_MCS_23).values()) + ";\n",
+    # ---- version 24 (MCS Wave 4, lane 4-C1: who wrote a profile revision, the owner's reject reasons, no_candidate) --
+    """
+    -- mcs_profiles.by: owner, sentinel or lifecycle, required of every new revision (mcs_profiles_by_given). The
+    -- revisions written before this version read as 'owner' (the writers did not record it: 'owner' errs against
+    -- M1); the append-only trigger is set aside for that one update, inside this migration's transaction.
+    ALTER TABLE mcs_profiles ADD COLUMN by TEXT CHECK(by IS NULL OR (""" + _txt("by") + """
+      AND by IN (""" + _words(_MCS5_PROFILE_BY) + """)));
+    DROP TRIGGER IF EXISTS mcs_profiles_append_only;
+    UPDATE mcs_profiles SET by = 'owner' WHERE by IS NULL;
+    """ + _TRIGGERS_23["mcs_profiles_append_only"] + ";\n" + ";\n".join(_TRIGGERS_24.values()) + ";\n",
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

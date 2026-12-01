@@ -415,8 +415,11 @@ def test_restore_drops_voice_sessions_and_audio_forgotten_after_the_checkpoint(i
 def _as_schema_10(db):
     """Put a live individual back at schema 10: web_forgotten with the v10 kind CHECK (no voice kind), and without
     migration 12's node keys, enrolments and nonces, migration 13's retired keys or migration 14's consolidated
-    readings (nor migration 22's MCS tables, whose triggers name the consolidated readings)."""
-    db.executescript("BEGIN IMMEDIATE; DROP TABLE mcs_refs; DROP TABLE mcs_predictions; "
+    readings (nor the MCS tables of 22 and 23, whose triggers name the consolidated readings, and one of which
+    migration 24 adds a column to)."""
+    db.executescript("BEGIN IMMEDIATE; DROP TABLE mcs_refs; DROP TABLE mcs_predictions; DROP TABLE mcs_profiles; "
+                     "DROP TABLE mcs_proposals; DROP TABLE mcs_deficiencies; DROP TABLE mcs_holds; "
+                     "DROP TABLE mcs_counts; "
                      "DROP TABLE forgotten_scopes; DROP TRIGGER graph_erased_stays_invalidated; "
                      "DROP TRIGGER graph_revisions_never_deleted; "
                      "DROP TABLE evidence_consolidated; "

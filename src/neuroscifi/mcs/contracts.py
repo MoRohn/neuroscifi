@@ -151,6 +151,10 @@ CONTENT_KEY_HEX = 32
 # ---- profiles (section 3.1 `mcs_profiles`, 7.11) -------------------------------------------------------------------
 
 PROFILE_STATES = ("applied", "rolled_back", "reset")
+# Who wrote a profile revision (migration 24, `mcs_profiles.by`; Correction 48): the owner's command, the sentinel's
+# rollback, or the lifecycle (an apply, a reset when the setting is turned off or the mechanism reverted). Revisions
+# written before migration 24 read as 'owner', which errs against M1.
+PROFILE_BY = ("owner", "sentinel", "lifecycle")
 REVISION_CAUSE_PREFIX = "mcs:profile:r"   # a `belief_revisions` cause is this plus the revision number
 
 # ---- holds (section 3.1 `mcs_holds`) -------------------------------------------------------------------------------
@@ -200,7 +204,11 @@ REASON_NO_LONGER_HOLDS = "no_longer_holds"   # a deficiency closes: the odds fel
 REASON_REGRET = "regret"                     # the sentinel rolled a profile back (7.10)
 REASON_OPEN_QUESTION = "open_question"       # an apply refused while the epoch has an open question (7.12)
 REASONS = (REASON_NO_LONGER_HOLDS, REASON_REGRET, REASON_OPEN_QUESTION)
-DEFICIENCY_CLOSE_REASONS = (REASON_NO_LONGER_HOLDS, "segment_ended", "mechanism_reverted", "setting_off")
+DEFICIENCY_CLOSE_REASONS = (REASON_NO_LONGER_HOLDS, "segment_ended", "mechanism_reverted", "setting_off",
+                            "no_candidate")   # migration 24: no grid value remains whose projection is not excluded
+# The owner's reasons for `nsf mcs reject ID --reason CODE` (migration 24; the documents name none: a minimal list in
+# plain words, for their author to confirm): not now; the value proposed is wrong; never change this scope; another.
+REJECT_REASONS = ("not_now", "wrong_value", "do_not_change_this", "other")
 
 # ---- counts per fixed word (section 3.1 `mcs_counts`) --------------------------------------------------------------
 
@@ -232,7 +240,7 @@ class Delta:
 JSON_KINDS = {"a": "count", "b": "count", "segment_start": "count", "readings": "count", "last_a": "count",
               "last_b": "count", "state_version": "count", "to_index": "index", "forward_score": "score", "at": "time",
               "variant": PROPOSAL_RULE_VERSIONS, "state": PROPOSAL_STATES, "by": ACTORS,
-              "reason": REASONS + DEFICIENCY_CLOSE_REASONS[1:], "outcome": PROPOSAL_OUTCOMES,
+              "reason": REASONS + DEFICIENCY_CLOSE_REASONS[1:4] + REJECT_REASONS, "outcome": PROPOSAL_OUTCOMES,
               "p": "probability", "llr": "score", "value": "bit"}
 W4_JSON_KEYS = tuple(dict.fromkeys(DEFICIENCY_MEASURE_KEYS + PROPOSAL_BASIS_KEYS + ENDED_BASIS_KEYS
                                    + PROPOSAL_HISTORY_KEYS + PROFILE_BASIS_KEYS))

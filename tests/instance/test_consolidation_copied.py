@@ -151,6 +151,8 @@ def _before_the_flags(path):
             "BEGIN; DROP TRIGGER evidence_consolidated_copied_insert; DROP TRIGGER evidence_consolidated_copied_update; "
             "DROP TRIGGER evidence_consolidated_copied_kept; DROP INDEX evidence_consolidated_copied; "
             "ALTER TABLE evidence_consolidated DROP COLUMN copied; "
+            "DROP TRIGGER mcs_profiles_by_given; ALTER TABLE mcs_profiles DROP COLUMN by; "   # (migration 24's, which
+            # runs again after the flags' migration)
             f"PRAGMA user_version={FLAGS - 1}; COMMIT;")
 
 

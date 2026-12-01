@@ -2,7 +2,7 @@
 
 ## 1. How the instance database is versioned
 
-The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (23 with the remaining tables of the Metaplastic Cognitive System; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
+The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
 
 - **Forward only.** Opening an instance with `nsf` applies every pending migration in order, each in one transaction that also sets `user_version`. The version is read again under the write lock, so two processes opening an old file at once apply each migration once; a migration that fails is rolled back. There are no down-migrations. A released migration is never edited; changes arrive as a new migration.
 - **Newer than the software is refused.** If `user_version` is greater than the software's version, the command stops with "Instance schema N is newer than this software (M)" and changes nothing. Do not run older software on a database an upgrade has opened.
@@ -153,6 +153,18 @@ therefore means installing the earlier software and putting back, with it, your 
 while it still exists, the safety copy: `nsf archive unpack` on its archive file); what was recorded after that copy
 is not in it. With every MCS setting off, an individual computes what the same software computes without MCS; it is
 not the earlier software, and the earlier software cannot open the file.
+
+**Version 24 (the Metaplastic Cognitive System, Wave 4).** `mcs_profiles` gains the column `by`: who wrote each
+revision (owner, sentinel or lifecycle). A revision written before this version reads as `owner`, and every new
+revision must say who wrote it. The owner's reasons for rejecting a proposal (not_now, wrong_value,
+do_not_change_this, other) and a deficiency closed because no candidate remains (`no_candidate`) become fixed
+words. It changes no other row and takes milliseconds. Before applying it, the software takes the same safety copy
+as before versions 22 and 23 (one copy, whatever the version the file comes from), with the same refusal and the
+same `NSF_MIGRATE_WITHOUT_CHECKPOINT=1` way past it. Software of schema 23 or earlier refuses a version-24 file
+("Instance schema 24 is newer than this software (23)"); going back means installing the earlier software and
+putting back your own copy of the file from before the upgrade (section 2, Rollback). Unlike versions 22 and 23,
+this migration's statements cannot be run a second time on a file that already has the column; the software runs
+each migration once.
 
 ## 2. Upgrade procedure
 

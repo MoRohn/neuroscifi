@@ -781,7 +781,9 @@ def _version_13_file(tmp_path):
     believed = held(db, "desk")
     db.close()
     raw = sqlite3.connect(path, isolation_level=None)
-    raw.executescript("BEGIN; DROP TABLE forgotten_scopes; DROP TRIGGER graph_erased_stays_invalidated; "
+    # (and without mcs_profiles: migration 24 adds a column to it, which a file at 13 never had to take)
+    raw.executescript("BEGIN; DROP TABLE mcs_profiles; DROP TABLE forgotten_scopes; "
+                      "DROP TRIGGER graph_erased_stays_invalidated; "
                       "DROP TRIGGER graph_revisions_never_deleted; "
                       "DROP TABLE evidence_consolidated; DROP INDEX tombstones_epoch_seq; "
                       "PRAGMA user_version=13; COMMIT;")

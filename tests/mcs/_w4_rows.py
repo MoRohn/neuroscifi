@@ -57,23 +57,25 @@ def draft(db, scope, epoch, did, *, to_index=3, key=True, a=9, b=3, segment_star
     return pid
 
 
-def advance(db, pid, *states, back_to=DEFAULT):
+_PROFILE = "INSERT INTO mcs_profiles(scope_digest,epoch_digest,parameter,revision,value_index,state,proposal_id," \
+    "applied_at,applied_state_version,basis,by) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+
+
+def advance(db, pid, *states, back_to=DEFAULT, by="sentinel"):
     """Move a proposal along `states` as the lifecycle will: the outcome with the state; an apply after its revision
     (the proposal's to_index) is written; a rollback or a withdrawal of an applied proposal after a rolled_back
-    revision (to `back_to`) is written."""
+    revision (to `back_to`, written by `by`) is written."""
     for state in states:
         scope, old, to_index, e = db.execute("SELECT scope_digest, state, to_index, epoch_digest FROM mcs_proposals "
                                              "WHERE id=?", (pid,)).fetchone()
         nxt = db.execute("SELECT coalesce(max(revision), 0) + 1 FROM mcs_profiles WHERE scope_digest=? "
                          "AND parameter=?", (scope, PARAM)).fetchone()[0]
         if state == "applied":
-            db.execute("INSERT INTO mcs_profiles VALUES(?,?,?,?,?,'applied',?,?,?,?)",
-                       (scope, e, PARAM, nxt, to_index, pid, T0, store.state_version(db),
-                        dumps({"a": 12, "b": 3, "segment_start": 2})))
+            db.execute(_PROFILE, (scope, e, PARAM, nxt, to_index, "applied", pid, T0, store.state_version(db),
+                                  dumps({"a": 12, "b": 3, "segment_start": 2}), "lifecycle"))
         if old == "applied" and state in ("withdrawn", "rolled_back"):
-            db.execute("INSERT INTO mcs_profiles VALUES(?,?,?,?,?,'rolled_back',?,?,?,?)",
-                       (scope, e, PARAM, nxt, back_to, pid, T0, store.state_version(db),
-                        dumps({"a": 14, "b": 3, "segment_start": 2})))
+            db.execute(_PROFILE, (scope, e, PARAM, nxt, back_to, "rolled_back", pid, T0, store.state_version(db),
+                                  dumps({"a": 14, "b": 3, "segment_start": 2}), by))
         if state == "withdrawn":
             db.execute("UPDATE mcs_proposals SET state=? WHERE id=?", (state, pid))
         else:

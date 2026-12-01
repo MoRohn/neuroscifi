@@ -812,8 +812,8 @@ def many(db, n, salt, epoch="desk", state="drafted"):
         db.executemany(f"UPDATE mcs_proposals SET state='{step}', outcome={outcome and repr(outcome) or 'NULL'} "
                        "WHERE id=?", ids)
     if state == "applied":
-        db.executemany("INSERT INTO mcs_profiles VALUES(?,?,?,1,3,'applied',?,?,2,?)",
-                       [(s, e, PARAM, p, T0, dumps({"a": 9, "b": 3, "segment_start": 2})) for s, _, p, _ in rows])
+        db.executemany(w4._PROFILE, [(s, e, PARAM, 1, 3, "applied", p, T0, 2, dumps({"a": 9, "b": 3, "segment_start": 2}),
+                                      "lifecycle") for s, _, p, _ in rows])
         db.executemany("UPDATE mcs_proposals SET state='applied' WHERE id=?", ids)
     if state == "withdrawn":
         db.executemany("UPDATE mcs_proposals SET state='withdrawn' WHERE id=?", ids)

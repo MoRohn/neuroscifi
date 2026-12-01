@@ -35,7 +35,7 @@ COLUMNS = {
                       "from_index", "to_index", "rule_version", "basis", "state", "outcome", "history", "created_at",
                       "updated_at"),
     "mcs_profiles": ("scope_digest", "epoch_digest", "parameter", "revision", "value_index", "state", "proposal_id",
-                     "applied_at", "applied_state_version", "basis"),
+                     "applied_at", "applied_state_version", "basis", "by"),
     "mcs_holds": ("id", "target", "capability", "scope_digest", "at", "by", "reason", "cleared_at", "cleared_by"),
     "mcs_counts": ("capability", "event", "n"),
 }
@@ -62,7 +62,8 @@ SOUND = {
                       "updated_at": T0},
     "mcs_profiles": {"scope_digest": SCOPE, "epoch_digest": EPOCH, "parameter": PARAM, "revision": 1,
                      "value_index": 3, "state": "applied", "proposal_id": PID, "applied_at": T0,
-                     "applied_state_version": 6, "basis": dumps({"a": 12, "b": 3, "segment_start": 3})},
+                     "applied_state_version": 6, "basis": dumps({"a": 12, "b": 3, "segment_start": 3}),
+                     "by": "lifecycle"},
     "mcs_holds": {"id": HID, "target": "scope", "capability": CAP, "scope_digest": SCOPE, "at": T0, "by": "sentinel",
                   "reason": "reversals", "cleared_at": None, "cleared_by": None},
     "mcs_counts": {"capability": CAP, "event": "drafted", "n": 1},
@@ -132,7 +133,7 @@ def full(db):
 
 def test_version_23_is_the_wave_4_tables_appended_last():
     number = next(i for i, s in enumerate(schema.MIGRATIONS) if "CREATE TABLE IF NOT EXISTS mcs_deficiencies(" in s)
-    assert number + 1 == schema.MCS_W4_VERSION == 23 == schema.SCHEMA_VERSION == len(schema.MIGRATIONS)
+    assert number + 1 == schema.MCS_W4_VERSION == 23 and schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 24
     assert all(not any(t + "(" in script for t in W4) for script in schema.MIGRATIONS[:number])
 
 
@@ -176,7 +177,7 @@ def test_the_fixed_words_of_the_schema_are_the_contracts_words():
     assert _quoted(schema._MCS4_PROFILE_STATES) == contracts.PROFILE_STATES
     assert _quoted(schema._MCS4_DEFICIENCY_STATUSES) == contracts.DEFICIENCY_STATUSES
     assert _quoted(schema._MCS4_CRITERIA) == contracts.DEFICIENCY_CRITERIA
-    assert schema._MCS4_CLOSE_REASONS == contracts.DEFICIENCY_CLOSE_REASONS
+    assert schema._MCS5_CLOSE_REASONS == contracts.DEFICIENCY_CLOSE_REASONS
     assert schema._MCS4_REASONS == contracts.REASONS and schema._MCS4_ACTORS == contracts.ACTORS
     assert _quoted(schema._MCS4_HOLD_TARGETS) == contracts.HOLD_TARGETS
     assert _quoted(schema._MCS4_HOLD_BY) == contracts.HOLD_BY
@@ -188,7 +189,7 @@ def test_the_fixed_words_of_the_schema_are_the_contracts_words():
     assert schema._MCS4_HISTORY_KEYS == contracts.PROPOSAL_HISTORY_KEYS
     assert schema._MCS4_HISTORY_REQUIRED == contracts.PROPOSAL_HISTORY_REQUIRED
     assert schema._MCS4_PROFILE_KEYS == contracts.PROFILE_BASIS_KEYS
-    assert schema._W4_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS}
+    assert schema._W5_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS}
     assert set(contracts.JSON_KINDS) - set(contracts.W4_JSON_KEYS) == set(contracts.JSON_KEYS)
     bounds = contracts.JSON_BOUNDS
     assert (schema._MCS_COUNT_MAX, schema._MCS_SCORE_MAX, schema._MCS_TIME_MAX, schema._MCS_DIGITS) == \
@@ -608,7 +609,7 @@ def test_a_profile_is_append_only_each_revision_the_next_of_its_scope(proposed):
     refused_row(proposed, "mcs_profiles")                                      # the same revision again
     with pytest.raises(sqlite3.IntegrityError):                               # nor by a REPLACE of it
         proposed.execute(f"INSERT OR REPLACE INTO mcs_profiles({','.join(COLUMNS['mcs_profiles'])}) "
-                         f"VALUES({','.join('?' * 10)})",
+                         f"VALUES({','.join('?' * len(COLUMNS['mcs_profiles']))})",
                          [(SOUND["mcs_profiles"] | {"state": "reset", "value_index": 1})[c]
                           for c in COLUMNS["mcs_profiles"]])
     refused_row(proposed, "mcs_profiles", revision=3)                         # a gap
@@ -771,7 +772,7 @@ def _at(monkeypatch, path, version):
         db.close()
     with closing(sqlite3.connect(path)) as raw:
         assert raw.execute("PRAGMA user_version").fetchone()[0] == version
-        assert raw.execute("SELECT 1 FROM sqlite_master WHERE name='mcs_profiles'").fetchone() is None
+        assert version >= 23 or raw.execute("SELECT 1 FROM sqlite_master WHERE name='mcs_profiles'").fetchone() is None
 
 
 def _dump(path):
@@ -795,7 +796,7 @@ def test_an_individual_of_schema_22_is_copied_then_gains_the_five_empty_tables_a
     before = _dump(path)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 23
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         taken = checkpoints.listing(db)
         assert len(taken) == 1 and taken[0]["status"] == "valid"
         assert taken[0]["state_version"] == dict(before["counters"])["state_version"]
@@ -817,7 +818,7 @@ def test_a_file_going_from_21_to_23_gets_one_copy(tmp_path, monkeypatch):
     _at(monkeypatch, path, 21)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 23
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         assert len(checkpoints.listing(db)) == 1
     finally:
         db.close()
@@ -830,12 +831,12 @@ def test_a_new_file_and_files_upgraded_from_21_and_from_22_hold_the_same_schema_
     fresh = tmp_path / "new.sqlite"
     store.create(fresh, T0).close()
     paths = {"new": fresh}
-    for version in (21, 22):
+    for version in (21, 22, 23):
         paths[version] = tmp_path / f"from{version}.sqlite"
         _at(monkeypatch, paths[version], version)
         store.open_existing(paths[version]).close()
     objects = {name: _objects(path) for name, path in paths.items()}
-    assert objects["new"] == objects[21] == objects[22]
+    assert objects["new"] == objects[21] == objects[22] == objects[23]
     names = {name for _, name, _, _ in objects["new"]}
     assert {"mcs_predictions_shape_i", "mcs_predictions_shape_u", "mcs_refs_shape"} <= names
 

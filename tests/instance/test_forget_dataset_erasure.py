@@ -119,6 +119,7 @@ def test_migration_15_changes_no_row_of_a_version_14_file(tmp_path, monkeypatch)
         "BEGIN; DROP TRIGGER evidence_consolidated_copied_insert; DROP TRIGGER evidence_consolidated_copied_update; "
         "DROP TRIGGER evidence_consolidated_copied_kept; DROP INDEX evidence_consolidated_copied; "
         "ALTER TABLE evidence_consolidated DROP COLUMN copied; "
+        "DROP TABLE mcs_profiles; "          # (migration 24 adds a column to it: a file at 14 has none)
         "DROP TABLE forgotten_scopes; DROP TRIGGER graph_erased_stays_invalidated; "
         "DROP TRIGGER graph_revisions_never_deleted; "
         "DROP TRIGGER graph_identity_immutable; "

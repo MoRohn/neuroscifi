@@ -70,7 +70,40 @@ def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base
     assert config.pop("mcs_plasticity") == "off"
     assert config == json.loads(old_meta.pop("config"))
     born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
-    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (23, 22)    # the schema it was born at
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (schema.SCHEMA_VERSION, 22)
     assert born == born_before and new_meta == old_meta
     with closing(sqlite3.connect(tmp_path / "s1.sqlite")) as made:
-        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 23
+        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 24
+
+
+HEAD_23 = "f663db7"          # the commit lane 4-C1 started from: schema 23
+
+
+@pytest.fixture(scope="module")
+def head(tmp_path_factory):
+    where = tmp_path_factory.mktemp("head23")
+    packed = subprocess.run(["git", "-C", str(_before.ROOT), "archive", "--format=tar", HEAD_23, "src/neuroscifi"],
+                            capture_output=True, check=True, timeout=120).stdout
+    with tarfile.open(fileobj=io.BytesIO(packed)) as tar:
+        tar.extractall(where, filter="data")
+    _before.run(where / "src", where, HERE / "_identity_script.py", where / "head.sqlite", where / "head.json")
+    return where / "head.sqlite", json.loads((where / "head.json").read_text(encoding="utf-8"))
+
+
+def test_s1_against_schema_23_differs_by_migration_24_only(head, tmp_path):
+    """Against the tree lane 4-C1 started from (schema 23): the same outputs; the file differs by mcs_profiles' new
+    column `by`, the three triggers version 24 creates again with the new words, the new trigger requiring `by`, and
+    the schema version (PRAGMA and the birth record). Nothing else, the saved settings included."""
+    head_path, expected = head
+    assert script.run(tmp_path / "s1.sqlite") == expected
+    before, after = _objects(head_path), _objects(tmp_path / "s1.sqlite")
+    changed = {k for k in before if k in after and before[k] != after[k]}
+    assert changed == {("table", "mcs_profiles"), ("trigger", "mcs_deficiencies_closed_once"),
+                       ("trigger", "mcs_proposals_bounded_json_i"), ("trigger", "mcs_proposals_bounded_json_u")}
+    assert set(after) - set(before) == {("trigger", "mcs_profiles_by_given")} and not set(before) - set(after)
+    old, new = _rows(head_path), _rows(tmp_path / "s1.sqlite")
+    assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
+    old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
+    born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (24, 23)
+    assert born == born_before and new_meta == old_meta
