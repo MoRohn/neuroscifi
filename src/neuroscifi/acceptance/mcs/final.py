@@ -882,6 +882,7 @@ def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, r
     if prereg is None:
         raise Refused("the freeze has no preregistration")
     seed_commit, seed_prereg, replay_of = commit, _sha(prereg), None
+    pinned.known()                           # Correction 47: before the start line, nothing written or run
     if replay:
         first, second = _replay_of(look_name, mechanism, rows, prereg)
         admitted = admit(repo, commit, second, mechanism, rows)
@@ -898,7 +899,7 @@ def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, r
         if differ:                           # before the start line: nothing is written or run (Correction 46)
             raise Refused(f"this computer is not where {look_name}'s rehearsal ran ({', '.join(differ)} differ): its "
                           "replay runs on the first rehearsal's platform, Python minor version and numpy "
-                          "(Correction 46)")
+                          f"(Correction 46). {pinned.CURE}")
     else:
         admitted = admit(repo, commit, look_name, mechanism, rows)
         t = admitted["thresholds"]

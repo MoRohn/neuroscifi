@@ -45,14 +45,12 @@ import io
 import json
 import os
 from pathlib import Path
-import platform
 import site
 import subprocess
 import sys
 import tarfile
 import tempfile
 
-import numpy as np
 
 from . import seal
 
@@ -95,46 +93,108 @@ def minor(version: str | None = None) -> str:
 
 
 def python() -> str:
-    """The running Python's version, recorded in the open line (Correction 45)."""
-    return platform.python_version()
+    """The Python version an arm's interpreter reports (PROBE), recorded in the open line (Corrections 45, 47)."""
+    return _probe()["python"]
+
+
+# What an arm's interpreter is (Corrections 46 and 47): read in a child started exactly as an arm starts (command(),
+# environment()), so that nothing of the caller's environment (NPY_DISABLE_CPU_FEATURES or another NPY_* variable, a
+# PYTHONPATH with another numpy) changes it. One string for the platform: the operating system (sys.platform), the
+# architecture (platform.machine()), the C library that holds libm with its version (platform.libc_ver(); on macOS libm
+# is in libSystem, named by the macOS version), and the CPU features numpy was built for and dispatches to on this CPU
+# (its exp and log loops differ with them), e.g. "linux;aarch64;glibc 2.43;numpy simd NEON,ASIMD;dispatch ASIMDHP,SVE".
+# A part that cannot be read is "unknown", and an "unknown" part never equals anything (Correction 47).
+PROBE = r"""
+import json, platform, sys
+sys.path.extend(json.loads(sys.argv[1]))
+if sys.platform == "darwin":
+    libm = "libSystem macOS " + (platform.mac_ver()[0] or "unknown")
+else:
+    lib, version = platform.libc_ver()
+    libm = lib + " " + version if lib and version else "unknown"
+try:
+    import numpy
+    from numpy._core import _multiarray_umath as umath
+    baseline = ",".join(umath.__cpu_baseline__) or "none"
+    dispatch = ",".join(f for f in umath.__cpu_dispatch__ if umath.__cpu_features__.get(f)) or "none"
+    version = numpy.__version__
+except Exception:
+    baseline = dispatch = version = "unknown"
+text = ";".join([sys.platform, platform.machine() or "unknown", libm, "numpy simd " + baseline, "dispatch " + dispatch])
+print(json.dumps({"numpy": version, "platform": text, "python": platform.python_version()}))
+"""
+PARTS = ("the operating system", "the architecture", "the C library (libm)", "numpy's build CPU features",
+         "numpy's CPU features dispatched on this CPU")
+CURE = ("Run it on the machine recorded in the open line, unchanged since the rehearsal (the same C library version, "
+        "the same numpy).")
+_RUNTIME: dict = {}
+
+
+def _probe() -> dict:
+    """{numpy, platform, python} as an arm's interpreter sees them (PROBE in a child started as command() and
+    environment() build it); kept for the process, since nothing of the caller's environment reaches the child."""
+    if sys.executable in _RUNTIME:
+        return dict(_RUNTIME[sys.executable])
+    sites = json.dumps([p for p in site.getsitepackages() if os.path.isdir(p)])
+    with tempfile.TemporaryDirectory(prefix="mcs-runtime-") as tmp:
+        try:
+            run = subprocess.run(command(Path(tmp), "-c", PROBE, sites), env=environment(Path(tmp)), cwd=tmp,
+                                 capture_output=True, timeout=600)
+            out = json.loads(run.stdout) if run.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            out = None
+    if not isinstance(out, dict) or sorted(out) != sorted(RUNTIME) or not all(isinstance(v, str) for v in out.values()):
+        raise Refused("this computer's platform, numpy and Python could not be read in an interpreter started as an "
+                      "arm starts (Correction 47)")
+    _RUNTIME[sys.executable] = out
+    return dict(out)
 
 
 def machine() -> str:
-    """The platform recorded in the open line beside numpy and python (Corrections 45 and 46), as one string that is
-    the same for one machine on every run and differs where floating-point results can: the operating system
-    (sys.platform), the architecture (platform.machine()), the C library that holds libm with its version
-    (platform.libc_ver() of this interpreter; on macOS libm is in libSystem, named by the macOS version), and the
-    CPU features numpy was built for and dispatches to on this CPU (its exp and log loops differ with them), e.g.
-    "linux;aarch64;glibc 2.43;numpy simd NEON,ASIMD;dispatch ASIMDHP,SVE". A part that cannot be read is "unknown"."""
-    if sys.platform == "darwin":
-        libm = f"libSystem macOS {platform.mac_ver()[0] or 'unknown'}"
-    else:
-        lib, version = platform.libc_ver()
-        libm = f"{lib} {version}" if lib else "unknown"
-    try:
-        from numpy._core import _multiarray_umath as umath
-        baseline = ",".join(umath.__cpu_baseline__) or "none"
-        dispatch = ",".join(f for f in umath.__cpu_dispatch__ if umath.__cpu_features__.get(f)) or "none"
-    except (ImportError, AttributeError):
-        baseline = dispatch = "unknown"
-    return f"{sys.platform};{platform.machine() or 'unknown'};{libm};numpy simd {baseline};dispatch {dispatch}"
+    """The platform recorded beside numpy and python (Corrections 45 to 47), as an arm's interpreter sees it (PROBE)."""
+    return _probe()["platform"]
 
 
 RUNTIME = ("numpy", "platform", "python")     # where a run ran (Correction 46): python compared by minor version
 
 
+def unreadable(text) -> list[str]:
+    """The PARTS of a platform string that could not be read ("unknown"); all of them for a string not of five parts."""
+    parts = text.split(";") if isinstance(text, str) else []
+    if len(parts) != len(PARTS):
+        return list(PARTS)
+    return [name for name, part in zip(PARTS, parts) if part == "unknown" or part.endswith(" unknown")]
+
+
+def known() -> None:
+    """Refused when a part of this computer's platform, or numpy's version, could not be read (Correction 47): two such
+    computers could not be told apart. Called at the rehearsal and at seal open, where a refusal spends nothing."""
+    here = runtime()
+    missing = unreadable(here["platform"]) + (["numpy's version"] if here["numpy"] == "unknown" else [])
+    if missing:
+        raise Refused(f"{', '.join(missing)} could not be read on this computer, so it could not be told from another: "
+                      "a rehearsal and a look run only on a computer whose platform can be read (Correction 47)")
+
+
 def runtime() -> dict:
-    """Where this process runs: what a rehearsal's output records and a look must match (Correction 46)."""
-    return {"numpy": np.__version__, "platform": machine(), "python": python()}
+    """Where an arm runs here: what a rehearsal's output records and a look must match (Correction 46)."""
+    return {"numpy": _probe()["numpy"], "platform": machine(), "python": python()}
 
 
 def runtime_differs(recorded) -> list[str]:
-    """The names of RUNTIME on which this process differs from `recorded` (Python by its minor version); every name
-    when `recorded` does not hold them as strings."""
+    """The names of RUNTIME on which this computer differs from `recorded` (Python by its minor version); every name
+    when `recorded` does not hold them as strings. An "unknown" part, here or recorded, never equals anything."""
     if not isinstance(recorded, Mapping) or not all(isinstance(recorded.get(k), str) for k in RUNTIME):
         return list(RUNTIME)
     here = runtime()
-    return [k for k in RUNTIME if (minor(recorded[k]) != minor(here[k]) if k == "python" else recorded[k] != here[k])]
+
+    def differs(k):
+        if k == "python":
+            return minor(recorded[k]) != minor(here[k])
+        if k == "platform":
+            return recorded[k] != here[k] or bool(unreadable(recorded[k]) or unreadable(here[k]))
+        return recorded[k] != here[k] or "unknown" in (recorded[k], here[k])
+    return [k for k in RUNTIME if differs(k)]
 
 
 def isolation_expected(version: str | None = None) -> dict:
@@ -265,4 +325,4 @@ def pinned_files(result_line: Mapping) -> dict:
 
 __all__ = ["ENTRY", "ENVIRONMENT", "FIXED", "FLAGS", "command", "environment", "hashed", "isolation_expected",
            "loaded", "machine", "minor", "pinned_files", "python", "record", "reported", "RUNTIME", "runtime",
-           "runtime_differs"]
+           "runtime_differs", "CURE", "PARTS", "known", "unreadable"]

@@ -1109,6 +1109,9 @@ NOT_AT_OPEN = {
     "hashed": "the M1 arm's imports, reported when the rehearsal runs (part (b), Correction 45); at the look, the open "
               "line's pinned list against the freeze it names",
     "_regular": "git, when it runs (through hashed)",
+    "_probe": "this computer's platform, numpy and Python, read in a child started as an arm starts, when the look or "
+              "the rehearsal runs (Correction 47)",
+    "known": "this computer, when the rehearsal runs: a platform part that cannot be read (Correction 47)",
 }
 
 
@@ -2255,6 +2258,9 @@ def test_the_second_look_pinned_list_is_the_first_looks_file_for_file(site):
     assert completed(site, "M1-L1-R1", NOW + 7200)["rehearsal"]["product_files"] == PRODUCT    # the same list opens
 
 
+OTHER = "linux;x86_64;glibc 2.39;numpy simd SSE,SSE2;dispatch AVX2"     # another computer, every part readable
+
+
 def test_the_platform_string_is_stable_and_names_what_can_change_floating_point_results():
     """Correction 46: the same string on every run of one machine; the OS, the architecture, the C library (libm)
     with its version, numpy's build and dispatched CPU features."""
@@ -2275,7 +2281,7 @@ def test_the_platform_string_is_stable_and_names_what_can_change_floating_point_
     assert pinned.runtime_differs(None) == pinned.runtime_differs({"numpy": 1}) == ["numpy", "platform", "python"]
 
 
-@pytest.mark.parametrize("field, words", [("platform", "the platform is 'elsewhere' here"),
+@pytest.mark.parametrize("field, words", [("platform", "the platform is 'linux;x86_64;glibc 2.39;numpy simd SSE,SSE2;dispatch AVX2' here"),
                                           ("numpy", "numpy is 0.0.1 here")])
 def test_a_look_elsewhere_is_refused_before_anything_and_runs_afterwards_where_the_rehearsal_ran(site, monkeypatch,
                                                                                                field, words):
@@ -2287,7 +2293,7 @@ def test_a_look_elsewhere_is_refused_before_anything_and_runs_afterwards_where_t
     before = site.ledger.read_bytes()
     with monkeypatch.context() as m:
         if field == "platform":
-            m.setattr(pinned, "machine", lambda: "elsewhere")
+            m.setattr(pinned, "machine", lambda: OTHER)
         else:
             m.setattr(seal.np, "__version__", "0.0.1")
         refused(site, words, lambda: run(site, line, fake), fake)
@@ -2302,7 +2308,7 @@ def test_seal_open_runs_where_the_rehearsal_ran_and_the_rehearsal_records_it(sit
     ledger, output = site.scratch("M1-L1")
     with monkeypatch.context() as m:
         if field == "platform":                     # rehearsed on another platform
-            m.setattr(pinned, "machine", lambda: "elsewhere")
+            m.setattr(pinned, "machine", lambda: OTHER)
         final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
                        clock=Clock(NOW - 3600))
     if field == "numpy":                            # with another numpy (the leak audit refuses one here: bent)
@@ -2313,7 +2319,7 @@ def test_seal_open_runs_where_the_rehearsal_ran_and_the_rehearsal_records_it(sit
         rows[-1]["output_sha256"] = hashlib.sha256(output.read_bytes()).hexdigest()
         rows[-1]["digest"] = seal.line_digest(rows[-1])
         ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    assert json.loads(output.read_text())["runtime"][field] in ("elsewhere", "0.0.1")
+    assert json.loads(output.read_text())["runtime"][field] in (OTHER, "0.0.1")
     refused(site, f"this computer is not where the rehearsal ran \\({field} differ", lambda: seal.open_look(
         look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output, repo=site.work,
         clock=Clock(NOW)))
@@ -2329,20 +2335,99 @@ def test_a_replay_runs_where_the_first_rehearsal_ran(site, monkeypatch):
     before = ledger.read_bytes()
     out = site.tmp / "replay.json"
     with monkeypatch.context() as m:
-        m.setattr(pinned, "machine", lambda: "elsewhere")
+        m.setattr(pinned, "machine", lambda: OTHER)
         refused(site, "not where M1-L1's rehearsal ran \\(platform differ", lambda: final.rehearse(
             "M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=out, repo=site.work,
             clock=Clock(NOW + 6000), replay=True))
     assert ledger.read_bytes() == before and not out.exists()
     out = replayed(site)
     data = json.loads(out.read_text())
-    data["runtime"] = {**data["runtime"], "platform": "elsewhere"}
+    data["runtime"] = {**data["runtime"], "platform": OTHER}
     out.write_text(json.dumps(data))
     rows = [json.loads(x) for x in ledger.read_text().splitlines()]
     rows[-1]["output_sha256"] = hashlib.sha256(out.read_bytes()).hexdigest()
     rows[-1]["digest"] = seal.line_digest(rows[-1])
     ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
     refused(site, "the replay did not run where the first look's rehearsal ran", open_second(site, out))
+
+
+U_LIBM = "linux;aarch64;unknown;numpy simd NEON;dispatch SVE"            # a C library that could not be read
+U_NUMPY = "linux;x86_64;musl 1.2.5;numpy simd unknown;dispatch unknown"
+
+
+def test_a_platform_part_that_could_not_be_read_is_named_and_never_equals_anything():
+    """Correction 47 (pass 9): "unknown" would compare equal between two computers that cannot be told apart."""
+    assert pinned.unreadable(pinned.machine()) == []
+    assert pinned.unreadable(U_LIBM) == ["the C library (libm)"]
+    assert pinned.unreadable(U_NUMPY) == ["numpy's build CPU features", "numpy's CPU features dispatched on this CPU"]
+    assert pinned.unreadable("linux;aarch64") == list(pinned.PARTS) == pinned.unreadable(None)
+    assert pinned.unreadable("darwin;arm64;libSystem macOS unknown;numpy simd A;dispatch B") == [
+        "the C library (libm)"]
+
+
+@pytest.mark.parametrize("text, words", [(U_LIBM, "the C library \\(libm\\) could not be read"),
+                                         (U_NUMPY, "numpy's build CPU features, numpy's CPU features dispatched on this "
+                                                   "CPU could not be read")])
+def test_a_computer_whose_platform_cannot_be_read_is_refused_at_the_rehearsal_and_at_open(site, monkeypatch, text,
+                                                                                         words):
+    """Correction 47 (pass 9): refused where a refusal spends nothing: the rehearsal before its start line, seal open
+    before anything is written; and an "unknown" part recorded or here never equals anything at complete or the
+    look (seal._environment), nor in runtime_differs."""
+    ledger, output = rehearsed(site)
+    before = ledger.read_bytes()
+    real = pinned.runtime()
+    with monkeypatch.context() as m:
+        m.setattr(pinned, "_probe", lambda: {**real, "platform": text})
+        refused(site, words, lambda: final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger,
+                                                    out=site.tmp / "new.json", repo=site.work,
+                                                    clock=Clock(NOW - 3600)))
+        assert ledger.read_bytes() == before
+        refused(site, words, lambda: seal.open_look(look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger,
+                                                    rehearsal_output=output, repo=site.work, clock=Clock(NOW)))
+        assert not site.ledger.exists() or site.lines() == []
+        assert pinned.runtime_differs({**real, "platform": text}) == ["platform"]      # equal strings, still differ
+        assert pinned.runtime_differs({**real, "platform": text, "numpy": "unknown"}) == ["numpy", "platform"]
+        m.setattr(pinned, "_probe", lambda: {**real, "numpy": "unknown"})
+        assert pinned.runtime_differs({**real, "numpy": "unknown"}) == ["numpy"]
+        refused(site, "numpy's version could not be read", lambda: seal.open_look(
+            look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output, repo=site.work,
+            clock=Clock(NOW)))
+        m.setattr(pinned, "_probe", lambda: {**real, "platform": text})
+        with pytest.raises(seal.Refused, match="the platform is .* here and .* in the open line"):
+            seal._environment(site.work, {"numpy": np.__version__, "python": real["python"], "platform": text})
+
+
+def test_the_platform_is_read_as_an_arm_sees_it_so_the_callers_environment_changes_nothing(site, monkeypatch):
+    """Correction 47 (pass 9): NPY_DISABLE_CPU_FEATURES in the operator's shell changes numpy's dispatch in a process
+    that inherits it (shown here in a plain child), but not in the child started as an arm starts, where the platform
+    is read: the same string, and a look started from that shell runs."""
+    import os
+    import site as site_
+    import subprocess
+    import sys
+    line = completed(site)
+    recorded = pinned.machine()
+    dispatched = recorded.split(";")[4].removeprefix("dispatch ").split(",")
+    sites = json.dumps([p for p in site_.getsitepackages() if os.path.isdir(p)])
+    plain = subprocess.run([sys.executable, "-c", pinned.PROBE, sites], capture_output=True, text=True, check=True,
+                           env={**os.environ, "NPY_DISABLE_CPU_FEATURES": dispatched[-1]})
+    if dispatched != ["none"]:                         # this machine dispatches a feature that can be turned off
+        assert json.loads(plain.stdout)["platform"] != recorded
+    monkeypatch.setenv("NPY_DISABLE_CPU_FEATURES", dispatched[-1])
+    monkeypatch.setenv("PYTHONPATH", str(site.tmp))
+    monkeypatch.setattr(pinned, "_RUNTIME", {})        # read again, from the operator's shell
+    assert pinned.machine() == recorded and pinned.runtime() == line["rehearsal"]["runtime"]
+    assert run(site, line, Fake(site))["result"]["verdict"] == "supported"
+
+
+def test_a_platform_refusal_says_how_to_cure_it(site, monkeypatch):
+    line = completed(site)
+    monkeypatch.setattr(pinned, "machine", lambda: OTHER)
+    with pytest.raises(seal.Refused) as refusal:
+        seal._environment(site.work, line)
+    assert str(refusal.value).endswith(pinned.CURE) and pinned.CURE == (
+        "Run it on the machine recorded in the open line, unchanged since the rehearsal (the same C library version, "
+        "the same numpy).")
 
 
 def test_a_look_at_another_python_minor_version_is_refused(site, monkeypatch):

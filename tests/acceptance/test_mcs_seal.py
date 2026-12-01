@@ -1019,9 +1019,9 @@ def test_verify_does_not_draw_with_another_numpy_or_a_generator_that_is_not_the_
     verified(site, line)
     set_line(site, line)
     monkeypatch.setattr(seal.np, "__version__", "1.26.4")
+    # the tool's own numpy (the draw's) only: the arms' numpy is read in a child (Correction 47), which this does not
+    # change; another arms' numpy is reported as in test_verify_reports_and_does_not_refuse_on_another_platform
     assert report(site, line)["problems"] == [
-        f"verify runs here on another numpy than the open line recorded: run verify on the recorded platform "
-        f"({line['platform']!r}, Python {line['python']!r}, numpy {line['numpy']!r}; Correction 46)",
         f"numpy is 1.26.4 here and {line['numpy']!r} in the open line: the set is re-drawn with the line's"]
     monkeypatch.setattr(seal.np, "__version__", line["numpy"])
     monkeypatch.setattr(final, "SOURCE", site.tmp / "elsewhere")
@@ -1084,7 +1084,7 @@ def test_verify_reports_and_does_not_refuse_on_another_platform(site, monkeypatc
     """Correction 46: elsewhere, verify says to run it on the recorded platform; the rest of the report is still made."""
     line = published(site)
     verified(site, line)
-    monkeypatch.setattr(pinned, "machine", lambda: "elsewhere")
+    monkeypatch.setattr(pinned, "machine", lambda: "linux;x86_64;glibc 2.39;numpy simd SSE,SSE2;dispatch AVX2")
     item = report(site, line)
     assert item["status"] == "does not hold" and item["problems"][0].startswith(
         "verify runs here on another platform than the open line recorded: run verify on the recorded platform")
@@ -1502,6 +1502,8 @@ def test_the_command_line_in_plain_words(site, monkeypatch, capsys):
     line = lines(site)[0]
     assert f"It commits to drand round {line['round']}" in out and f"push it to main before {line['push_by']}" in out
     assert f"complete --line {line['digest']}" in out
+    assert ("Warning: from now until the look's result, do not update this machine's C library or numpy, or the look "
+            "will be refused and, after seven days, lost.") in out                  # Correction 47 (pass 9)
     site.commit("open", seal.LEDGER_NAME)
     site.push(NOW + 60)
     clock.t = seal.round_time(line["round"]) + 5

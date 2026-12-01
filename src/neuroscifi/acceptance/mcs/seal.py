@@ -725,6 +725,7 @@ def open_look(*, look: str, mechanism: str, note: str, rehearsal_ledger=None, re
     if look not in names:
         raise Refused(f"{look!r} is not a preregistered look name ({', '.join(names)})")
     from . import final, pinned               # imported here: they import this module
+    pinned.known()                            # Correction 47: before anything else is read for the look
     admitted = final.admit(repo, frozen["freeze_commit"], look, mechanism, rows,
                            rehearsal=(rehearsal_ledger, rehearsal_output, replay_output))
     checked, confirmed, record = admitted["thresholds"], admitted["confirmation"], admitted["rehearsal"]
@@ -732,7 +733,7 @@ def open_look(*, look: str, mechanism: str, note: str, rehearsal_ledger=None, re
     if differ:
         raise Refused(f"this computer is not where the rehearsal ran ({', '.join(differ)} differ): the look runs on "
                       "the rehearsal's platform, Python minor version and numpy, so the open line is written there "
-                      "too (Correction 46)")
+                      "too (Correction 46). Open it on the machine where the rehearsal ran, unchanged since.")
     t = math.floor(_seconds(clock(), "the clock"))
     r = earliest_round(t, MARGIN)
     entry = {"event": "open", "look": look, "mechanism": mechanism, **frozen, "thresholds_sha256": checked["sha256"],
@@ -805,13 +806,13 @@ def _environment(repo: Path, row: dict) -> None:
     if not isinstance(row.get("python"), str) or pinned.minor(row["python"]) != pinned.minor():
         raise Refused(f"Python is {pinned.python()} here and {row.get('python')!r} in the open line: a look runs at "
                       "the open line's Python minor version (Correction 45)")
-    if row.get("platform") != pinned.machine():
+    if row.get("platform") != pinned.machine() or pinned.unreadable(row.get("platform")):
         raise Refused(f"the platform is {pinned.machine()!r} here and {row.get('platform')!r} in the open line: a look "
-                      "runs on the platform its rehearsal ran on (Correction 46)")
+                      f"runs on the platform its rehearsal ran on (Corrections 46, 47). {pinned.CURE}")
     differ = pinned.runtime_differs((row.get("rehearsal") or {}).get("runtime"))
     if differ:
         raise Refused(f"this computer is not where the rehearsal ran ({', '.join(differ)} differ): a look runs on the "
-                      "rehearsal's platform, Python minor version and numpy (Correction 46)")
+                      f"rehearsal's platform, Python minor version and numpy (Correction 46). {pinned.CURE}")
     commit = row.get("freeze_commit")
     if not isinstance(commit, str) or not _HEX40_64.fullmatch(commit) or not _has(repo, commit):
         raise Refused("the open line's freeze commit is not in this checkout")
@@ -1481,7 +1482,9 @@ def main(argv=None) -> int:
                   f"Now commit the ledger alone and push it to {line['branch']} before {line['push_by']} UTC. GitHub's "
                   "record of that push is the witness; without it the look cannot be completed and still counts.\n"
                   f"After {line['round_at']} UTC: python -m neuroscifi.acceptance.mcs.seal complete --line "
-                  f"{line['digest']}")
+                  f"{line['digest']}\n"
+                  "Warning: from now until the look's result, do not update this machine's C library or numpy, or "
+                  "the look will be refused and, after seven days, lost.")
         elif args.command == "complete":
             line = complete_look(args.line, repo=args.repo, wait=args.wait, sleep=time.sleep, clock=time.time)
             print(f"Completed look {line['look']}: drand round {line['round']} gave randomness {line['randomness']} "

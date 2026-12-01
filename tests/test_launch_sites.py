@@ -284,6 +284,10 @@ SITES = {
         (1, "owner", "`... seal open | verify` and the look: one isolated interpreter (`python -I -B -S`, a fixed "
                      "environment) that imports the mechanism from the freeze's tree to derive the pinned product "
                      "files (Correction 45), measurement only"),
+    ("neuroscifi.acceptance.mcs.pinned:_probe", "process"):
+        (1, "owner", "`... seal open | complete` and the rehearsal, the look, a replay: one isolated interpreter, "
+                     "started as an arm starts, that reports the platform, numpy and Python an arm sees "
+                     "(Corrections 46, 47), measurement only"),
 }
 
 
