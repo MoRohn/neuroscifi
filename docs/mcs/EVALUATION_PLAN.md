@@ -7,7 +7,7 @@ design after the adversarial review of 2026-11-30 and the owner's three answers,
 contradicted each other, section 16 says which side stands. The commitments made from it are in
 [PREREGISTRATION.md](PREREGISTRATION.md). Baseline figures are in [BASELINE.md](BASELINE.md).
 
-Edited on 2026-11-30 to agree with Corrections 1 to 41 of the preregistration (the FM bound and B-correct's size,
+Edited on 2026-11-30 to agree with Corrections 1 to 42 of the preregistration (the FM bound and B-correct's size,
 A1's role, the look's lines, exclusions, the thresholds file, the placebo-grid arm, a void replication, bounds for
 rates; and, after an independent critic's review of those, the n of a second look, what `seal open` checks, the
 leak audit's false-alarm rate, no replacement of instances; and, on a third pass, P1 in the go or no-go, the
@@ -686,7 +686,13 @@ so its share is expected to be lower. The table by size is in PREREGISTRATION 7.
   at least the first look's n_M. **In both cases n_S equals the first look's n_S.** If the formula asks for more
   than the cap, no second look is opened (PREREGISTRATION, Correction 20). An abandoned first look counts as
   "unsupported", so no second look follows it. The second look's thresholds file equals the first's except for its
-  own entries (10.1).
+  own entries (10.1). What else may differ between the two freezes (PREREGISTRATION, Correction 42): after an
+  inconclusive first look nothing but documents; after a void one also the files of the measurement package,
+  its tests and its scripts that the preregistration's block "Second-look repairs" names, each by a dated
+  correction, and never the product files, the generator or the rule. The second open line records the paths
+  that differ and the hash of the difference. A repair is reviewed by a reviewer independent of its author, and
+  the repaired code must then reproduce the first rehearsal on the first rehearsal's set, field by field, before
+  the second look's own rehearsal; `seal open` requires the record of both (PREREGISTRATION 11).
 - **The replication** after "supported": the same n, the primary gains at two-sided 0.05, every other condition
   unchanged. It cannot create a first "supported"; it can only confirm one or fail to. Its result line reads
   "supported" when the rule says supported, "void" when a control failed and the candidate was not read, and
@@ -717,6 +723,12 @@ and its spread. A gain condition therefore cannot exist without its spread. If t
 malformed after the `valid` line, the gain conditions cannot be computed either, and that is a fault on the
 candidate's side ("unsupported"). P1's differences are returned whether or not P1 is admissible: G-P1 is then
 reported as the cost of governance and does not gate, and its spread still enters the n of a second look.
+
+**"Unchanged", for not_exercised** (PREREGISTRATION, Correction 42). With the differences the harness returns, for
+each B-mixed instance, the number of revisions M1 applied, counted by the harness from the instance's revision
+rows. "Unchanged" is the share of instances in which it is 0; the verdict "not_exercised" (9.3) uses that share and
+not the share of differences that are exactly 0. An instance with no applied revision that differs from C1 is
+counted by the exact condition ID (9.2): with no revision in force M1's arithmetic is C1's.
 
 **P1's admissibility.** A plug-in applied on every read has no envelope and no owner, so it fails the false-move
 ceiling and the revision budget by construction; judged by those it would never gate, and the comparator the
@@ -760,6 +772,7 @@ reported as **the cost of governance**, with the conditions P1 failed.
 | E1 | zero-tolerance | every instance | rows written by MCS to an evidence-side table; model calls; non-loopback connections | must be 0 |
 | RB | zero-tolerance | every instance | rollbacks that are not exact; beliefs that moved with no new reading and no revision | must be 0 |
 | PG | zero-tolerance | every instance | instances in which the placebo-grid arm XG (M1 with a grid of five copies of 0.10) differs from C1 in any belief, prediction or count | must be 0 |
+| ID | zero-tolerance | every instance of every family | instances in which M1 applied no revision and its beliefs, predictions or counts differ from C1's in any respect: its identity digest is not C1's, or, on B-mixed, its paired difference against C1 is not exactly 0 | must be 0 |
 
 **Every condition gates at whatever n the gain comparisons give.** None can be moved to "reported" because its
 spread turned out large: the spread is the frozen candidate's own, so a mechanism that is more erratic on a
@@ -771,6 +784,16 @@ with low projected power is expected to end "inconclusive", which is the conserv
 gain condition may name it, it cannot gate a gain, and it has no admissibility. I1 is met when the lower bound of
 (A1's loss minus M1's) on outlier scopes is above -0.005; the look is "unsupported" when the upper bound is below
 -0.005; otherwise I1 is unresolved. A fault of A1 is the candidate's.
+
+**ID** (PREREGISTRATION, Correction 42). The harness counts, for every instance of every family, the revisions M1
+applied (from the instance's revision rows), and computes for every arm and instance an identity digest: the
+SHA-256 of the canonical JSON of the evidence digest, the predictive probability of every scored reading, every
+belief probe (each scope's probability and whether it is settled), the change alarm at every cycle, and every
+decision and question of the executive with its resolution; numbers as the exact bits of their doubles; the
+mechanism's own records (deficiencies, proposals, the prediction ledger) left out. The look tool computes ID
+from the two digests and the count. It is decided after faults and before "not_exercised". V2 is the control
+that the system with MCS off is the pinned baseline; PG is the placebo-grid arm; ID is the real M1 arm wherever
+it applied nothing.
 
 **PG** (PREREGISTRATION, Correction 10) was control V6. It runs M1's code, so it cannot run before the `valid` line;
 as an exact counter its failure is "harmful". The same check is a control at the rehearsal.
@@ -837,6 +860,8 @@ changes M1's verdict.
    output is published with the abandon line (PREREGISTRATION, Correction 28).
 
 No code of the candidate runs on the look's set before step 5 (PREREGISTRATION, Corrections 5 to 8, 10 and 14).
+The harness receives one deep copy of the worlds for a look and the tool judges with its own, so no arm can alter
+what it is judged on.
 
 **Private runs, and a void on demand.** After the round the seed is public, so the frozen candidate can be run on
 the set outside `final`, and an operator who saw an adverse result could then make the look void (an arm that
@@ -1003,7 +1028,7 @@ and 5; the others are written in part 2. Angle brackets mark a value written in 
 `n`, `derivation` and `leak_audit` are keyed by look name: `M1-L1` in part 2, and `M1-L2` added beside it if
 there is a second look. A replication has no entry of its own; it reads the entry of the look it repeats.
 
-Units are those of PREREGISTRATION 7. A zero-tolerance condition (FAMH's count, E1, RB, PG, S1, PROP, K2 against
+Units are those of PREREGISTRATION 7. A zero-tolerance condition (FAMH's count, E1, RB, PG, ID, S1, PROP, K2 against
 `caps`) has the margin 0 and is not in `margins`.
 
 **What is not in the file, and where it is pinned** (PREREGISTRATION 8): the envelope's constants, in the product
@@ -1015,7 +1040,9 @@ programme's and the mechanism's levels in `stats.py`, all three pinned with the 
 line, so a file that fails spends nothing; `final` runs them all again before anything is drawn.
 
 1. The file is read from the freeze commit, through git, never from a path given to the tool.
-2. Refused: a file that is not one JSON object, that has a key missing or a key not listed here at any level
+2. Refused: a file that begins with a UTF-8 byte-order mark (PREREGISTRATION, Correction 42; the same holds for the
+   files of 10.2 and 10.3); a file that is not one JSON object, that has a key missing or a key not listed here
+   at any level
    (look names under `n`, `derivation` and `leak_audit`, and paths under `evidence`, excepted), or whose
    `schema` or `mechanism` is not the above and the look's.
 3. Refused unless `fixed` equals, key for key and value for value, the table the tool itself holds
@@ -1157,6 +1184,61 @@ What `seal open` does with it, before it writes an open line:
 
 As with the thresholds file, the tool cannot check that the figures were measured honestly, only that the
 decision follows from them and that the files they came from are the hashed ones.
+
+### 10.3 The leak audit's evidence file
+
+`docs/quality/evidence/mcs_leak_audit_<look>.json` (PREREGISTRATION, Corrections 40 and 42) is written by
+`scripts/bench_mcs_streams.py audit` at step 7 and named in the thresholds file's `evidence`. It is one JSON
+object with exactly these keys:
+
+```json
+{
+  "schema": "neuroscifi/mcs/leak-audit/v1",
+  "look": "M1-L1",
+  "sizes": {"B-mixed": "<n_M>", "B-sparse": "<n_S>", "B-correct": 120, "B-homogeneous": 20, "small": 10},
+  "numpy": "<the version the sets were drawn with>",
+  "counts": [
+    {
+      "z": 4,
+      "first": 0,
+      "generator": {"<a path of the generator package>": "<its SHA-256>"},
+      "sets": [
+        {"name": "audit-00",
+         "set_digest": "<the digest of that set>",
+         "scope_tested": "<true when at least one scope label could be tested>",
+         "alarms": [{"level": "<>", "label": "<>", "predictor": "<>", "skill": "<>", "tolerance": "<>"}]}
+      ],
+      "alarms": "<the sets with at least one alarm>",
+      "untestable": "<the sets with no alarm and scope_tested false>",
+      "repeated": "<true when one label and predictor is among the alarms of 2 or more sets>"
+    }
+  ],
+  "totals": {"alarms": "<>", "untestable": "<>", "repeated": "<>", "z": "<>",
+             "recount_alarms": "<a number, or null>", "recount_untestable": "<a number, or null>"}
+}
+```
+
+`counts` holds the count and, when the rule of step 7 asked for one, the recount, in that order. Each has
+exactly 100 `sets`, named in order from `first`: `audit-00` to `audit-99` in the count (`first` 0), `audit-100`
+to `audit-199` in the recount (`first` 100). An alarm is one test past its tolerance, as the audit reports it.
+
+What the thresholds check does with it, and refuses otherwise:
+
+1. The file is read from the freeze through git; its keys are exactly these, at every level.
+2. `look` is the entry's look and `sizes` are that look's sizes from the thresholds file and the generator.
+3. `counts` has one or two entries; the first has `z` 4 and `first` 0, a second has `first` 100 and `z` 5, or 4
+   in the case of a corrected generator; each has 100 sets with the fixed names in order.
+4. The last count's `generator` hashes are those of the generator at the freeze. (In the case of a corrected
+   generator the first count's are the earlier generator's.)
+   **4b.** `numpy` is the version `seal open` records in the open line.
+5. In each count, `alarms`, `untestable` and `repeated` follow from its `sets`.
+6. `totals` follow from `counts`: `alarms`, `untestable` and `repeated` are the first count's; `z` is the last
+   count's; the two recount figures are the second count's, or null when there is none.
+7. The thresholds file's `leak_audit` entry for the look equals `totals`.
+
+The tool does not draw the 200 sets or run the audits again. The script is deterministic at a given generator
+and numpy, so anyone can run it and must get the same file, and each set's digest lets a single set be checked
+alone.
 
 ## 11. Harness and cost
 
