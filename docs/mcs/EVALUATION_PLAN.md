@@ -7,7 +7,7 @@ design after the adversarial review of 2026-11-30 and the owner's three answers,
 contradicted each other, section 16 says which side stands. The commitments made from it are in
 [PREREGISTRATION.md](PREREGISTRATION.md). Baseline figures are in [BASELINE.md](BASELINE.md).
 
-Edited on 2026-11-30 to agree with Corrections 1 to 42 of the preregistration (the FM bound and B-correct's size,
+Edited on 2026-11-30 to agree with Corrections 1 to 43 of the preregistration (the FM bound and B-correct's size,
 A1's role, the look's lines, exclusions, the thresholds file, the placebo-grid arm, a void replication, bounds for
 rates; and, after an independent critic's review of those, the n of a second look, what `seal open` checks, the
 leak audit's false-alarm rate, no replacement of instances; and, on a third pass, P1 in the go or no-go, the
@@ -692,7 +692,14 @@ so its share is expected to be lower. The table by size is in PREREGISTRATION 7.
   correction, and never the product files, the generator or the rule. The second open line records the paths
   that differ and the hash of the difference. A repair is reviewed by a reviewer independent of its author, and
   the repaired code must then reproduce the first rehearsal on the first rehearsal's set, field by field, before
-  the second look's own rehearsal; `seal open` requires the record of both (PREREGISTRATION 11).
+  the second look's own rehearsal; `seal open` requires the record of both (PREREGISTRATION 11). The replay runs
+  at the first look's n, level and Z; a field may differ only if it is named as an exact leaf; and the set, an
+  arm's digest, the verdict, what decided it, the gating comparators and every margin may never be named, so a
+  repair cannot change what the first rehearsal decided or how an arm behaved on it. A named estimate or bound
+  may move only in the direction worse for M1 (a condition of M1 towards failing, an admissibility entry of P1
+  towards being met, a control towards failing); a spread may move either way; `seal open` checks each. A fault
+  whose honest repair would favour M1 on that set therefore ends the looks: accepted, because after a void the
+  set is public (PREREGISTRATION, Correction 43).
 - **The replication** after "supported": the same n, the primary gains at two-sided 0.05, every other condition
   unchanged. It cannot create a first "supported"; it can only confirm one or fail to. Its result line reads
   "supported" when the rule says supported, "void" when a control failed and the candidate was not read, and
@@ -886,7 +893,7 @@ A candidate that beats the oracle where the oracle is optimal, breaks a budget o
 | V9 | equal budget | every non-candidate and control arm was delivered exactly the generator's readings on every instance (its evidence digest is the generator's; a difference voids the look and no instance is replaced for it); the tuning ledger obeys 3.2; every arm's settings read back as registered |
 | V10 | leak audit | passes on the set. A leak voids the look; it is never a reason to drop an instance. Its false-alarm rate on clean sets is counted before any look (section 10, step 7) |
 | V11 | freeze | the tree is the freeze plus ledger lines; every pin matches |
-| - | the tool's own counts | the two runs of every arm identical; no arm failed twice on an instance; every instance has the prefix property (none is replaced) |
+| - | the tool's own counts | the two runs of every arm identical; no arm failed twice on an instance; no non-candidate or control arm returned a result that is not JSON (a NaN, an infinity: "results"; not rerun, and not counted as a failure; from a candidate arm it is the candidate's fault); every instance has the prefix property (none is replaced) |
 
 A control that cannot be run through `final` is named in the rule before the look, with what replaces it; a
 control dropped without that makes the look void.
@@ -957,7 +964,9 @@ control dropped without that makes the look void.
    after a go", with the rehearsal's verdict** (PREREGISTRATION, Correction 32).
 9. **Rehearsal** on the freeze's public rehearsal seed, through `final`, to a result line in a scratch ledger.
    Then, and only then, the freeze is pushed and the open line written. `seal open` refuses without that record
-   and pins it in the open line; a rehearsal that ended void does not count. To count, a rehearsal runs the
+   and pins it in the open line; a rehearsal that ended void does not count, and a rehearsal that was
+   interrupted, or whose ledger was torn by an interrupted write, is a void rehearsal at that freeze
+   (PREREGISTRATION, Correction 43). To count, a rehearsal runs the
    look's own order, with the four cheater arms before its `valid` line (controls `V8-XC1` to `V8-XC4`, each
    stopped by its guard), XG after the `valid` line with PG at 0 (control V6), and no fault of the candidate;
    its lines record the freeze commit (PREREGISTRATION, Correction 40). Every rehearsal run at F stays in
@@ -1228,9 +1237,11 @@ What the thresholds check does with it, and refuses otherwise:
 2. `look` is the entry's look and `sizes` are that look's sizes from the thresholds file and the generator.
 3. `counts` has one or two entries; the first has `z` 4 and `first` 0, a second has `first` 100 and `z` 5, or 4
    in the case of a corrected generator; each has 100 sets with the fixed names in order.
-4. The last count's `generator` hashes are those of the generator at the freeze. (In the case of a corrected
-   generator the first count's are the earlier generator's.)
-   **4b.** `numpy` is the version `seal open` records in the open line.
+4. The last count's `generator` hashes are those of the generator at the freeze. In a recount that follows a
+   raised Z, both counts' are: the generator is the same for both. Only in the case of a corrected generator
+   are the first count's the earlier generator's (PREREGISTRATION, Correction 43).
+   **4b.** `numpy` is the version `seal open` records in the open line, that is the numpy running when it
+   runs.
 5. In each count, `alarms`, `untestable` and `repeated` follow from its `sets`.
 6. `totals` follow from `counts`: `alarms`, `untestable` and `repeated` are the first count's; `z` is the last
    count's; the two recount figures are the second count's, or null when there is none.

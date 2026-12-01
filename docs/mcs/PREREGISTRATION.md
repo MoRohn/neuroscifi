@@ -401,7 +401,9 @@ PG and RB.
 - **The count.** The look tool computes ID itself, from the two digests and the count of applied revisions that
   the harness returns for each instance: the instances in which M1 applied no revision and its identity digest
   is not C1's; and also a B-mixed instance with no applied revision whose paired difference against C1 is not
-  exactly 0.
+  exactly 0. An instance is counted once, even when both hold. The harness supplies the figures through one
+  call of its own (`identity`): for every instance of every family, M1's applied revisions counted from the
+  revision rows, and the identity digests of M1 and of C1 (Correction 43).
 - **Why a zero-tolerance counter.** It is a failure of the identity this file registers in section 1, the same
   class as RB and PG. As a fault it would be decided before harm and could mask harm that was shown; as an
   ordinary condition "not_exercised" would hide it. As a zero-tolerance counter it is decided after faults and
@@ -734,8 +736,10 @@ arithmetic is identical in every state of Architecture 13 and an injected regres
 differs from C1 by exactly 0; no non-candidate arm beats the oracle on stable scopes of B-correct and
 B-homogeneous; no canary leaks and the cheater arms were caught at rehearsal; every arm was delivered exactly
 the generator's readings (evidence digests) and the tuning ledger holds; every non-candidate and control arm ran
-twice with identical results and none failed twice on an instance; every instance has the prefix property
-(Correction 27); the leak audit passes on the set; the tree is the freeze plus ledger lines.
+twice with identical results and none failed twice on an instance; no such arm returned a result that is not
+JSON (a NaN, an infinity, a value JSON cannot hold: the tool's own control "results", Correction 43; it is not
+rerun, because the arms are deterministic, and it is not counted as an arm failing twice); every instance has
+the prefix property (Correction 27); the leak audit passes on the set; the tree is the freeze plus ledger lines.
 
 **No code of the candidate runs on a look's set before the `valid` line (Correction 10).** The arms that run
 before it are C1, C3, P1, P2, W, O, H, XP and XN. The placebo-grid arm XG (M1 with a grid of five copies of
@@ -840,8 +844,10 @@ and people may read every file at all times.
    `event`, `look`, `opens`, `mechanism`, `mode` "propose", `verdict`, `decided_by`, `conditions` (every
    condition's estimate, bounds and margin), `n`, `alpha`, `pins`, `scope_of_claim`, `replicates` (a replication
    only), `output_sha256`, `at`, `digest`. There is no `run` field: a look's lines are tied by `opens`, and the
-   output file is identified by its hash. **n is not an argument of the tool**: it reads n_M, n_S and every
-   threshold from the thresholds file at the freeze (section 8, Correction 9).
+   output file is identified by its hash. The output file holds the figures the tool computed from (`figures`: the
+   per-instance paired differences, the applied revisions and the identity digests), so that `verify` computes the
+   gains, "unchanged", ID and the spreads again from them (Correction 43). **n is not an argument of the tool**: it
+   reads n_M, n_S and every threshold from the thresholds file at the freeze (section 8, Correction 9).
 6. **Verify**, afterwards, by a separate session or the owner on a fresh clone (`seal verify`; it writes nothing
    to the ledger): for every look, re-fetch the round from the two pinned relays and compare; ask the hosting
    service for the push record again; recompute every line's digest and the seed; re-check the preregistered
@@ -891,8 +897,15 @@ A rehearsal that ended "void" has a `void` line and no `valid` line, so it does 
 own controls and no look is opened on it. **Every rehearsal run at F stays in the scratch ledger; the open line
 pins how many ended void and why. A void for any cause other than an arm failing twice can be cleared only by a
 new freeze** (Correction 33): `seal open` refuses when the scratch ledger holds a void rehearsal at F whose
-failed controls are anything but the tool's own count of arms that failed twice. The tool sees only the ledger
-it is given; that every run is in it rests on the operator's record. The rehearsal's verdict is otherwise not a
+failed controls are anything but the tool's own count of arms that failed twice. **A rehearsal that did not
+finish is a void rehearsal at F** (Correction 43). `rehearse` writes a `start` line, with the freeze commit,
+before it draws anything. A rehearsal at F whose `start` line is followed by neither a `valid` nor a `void`
+line was interrupted; and a ledger whose last line was cut short by an interrupted write is closed by
+`rehearse` with a void marker that records the fragment's SHA-256, after which `rehearse` stops. Both count as
+void rehearsals at F, with the causes "interrupted" and "torn", and neither is an arm failing twice: only a new
+freeze clears them. A replay (below) that is interrupted or torn does not block the second look: it decides
+nothing by itself and is run again. The tool sees only the ledger it is given; that every run is in it rests on
+the operator's record. The rehearsal's verdict is otherwise not a
 condition of opening; whether a look opens is decided by the formula of section 8 on confirmation data.
 
 The open line then pins the record in its `rehearsal` field: the result line's `digest`, its `output_sha256`,
@@ -948,6 +961,18 @@ files, the generator (`src/neuroscifi/acceptance/mcs/worlds/`) or the rule (`rul
 - **Recorded.** The second look's open line carries `repair`: the paths outside `docs/` that differ from the
   first look's freeze, and the SHA-256 of the difference between the two freezes on those paths. `seal open`
   refuses a path that differs and is not in the block, and a path in the block that may never change.
+- **The SHA-256 of the difference** (`diff_sha256`, Correction 43) is the SHA-256 of the canonical JSON (the
+  ledger's own form) of the list, in the order of the paths, of [path, [mode, SHA-256 of the blob] at the first
+  look's freeze, [mode, SHA-256 of the blob] at the new freeze], the blob read with `git cat-file blob` and the
+  mode with `git ls-tree`, null for an absent side. The differing paths are listed with
+  `git diff --no-renames --name-only`, so a rename is a deletion and an addition, both of which must be named.
+  A differing entry whose mode is not 100644 or 100755 (a symlink, a submodule) is refused. It is not the hash
+  of a diff's text, which depends on the version of git and on its settings.
+- **What the two blocks may hold** (Correction 43). `seal open` refuses: a path in the block "Second-look
+  repairs" that does not differ between the two freezes; either block not empty after an inconclusive first
+  look; a block "Second-look repair differences" that is not empty while no path is repaired; an entry of that
+  block that is not a field the replay is compared on, or that may never be named (below); a line repeated in
+  a block.
 - **Checked by running, and reviewed.** Before the second look's rehearsal, the repaired code is run on the
   first look's rehearsal set (the first freeze's rehearsal seed) and must reproduce the first rehearsal's
   `set_digest`, `arm_digests`, every condition and the verdict exactly; a field that differs is allowed only if
@@ -960,7 +985,8 @@ files, the generator (`src/neuroscifi/acceptance/mcs/worlds/`) or the rule (`rul
 How the run and the review are recorded, so that the tool can require them:
 
 - **The replay.** `final.rehearse` is run at the new freeze with the first look's name, the first freeze's
-  commit and the first freeze's preregistration hash as its seed, and the first look's n. The generator has not
+  commit and the first freeze's preregistration hash as its seed, and the first look's n, level and Z (the
+  first look's entries of the thresholds file; Correction 43). The generator has not
   changed, so it draws the first rehearsal set again. Its lines go to the second look's scratch ledger, marked
   as a replay of the first rehearsal's result line (that line's digest, which the first open line pinned).
 - **What is compared.** The first rehearsal's ledger and output were committed with the first look's result
@@ -968,24 +994,51 @@ How the run and the review are recorded, so that the tool can require them:
   `arm_digests` (they cover the arms that run before the `valid` line: the comparators and the control arms),
   `controls`, `comparators` and `admissibility`; the result line's `conditions`, `verdict` and `decided_by`;
   the output's spreads. The candidate's arms have no digest of their own; what they did is compared through
-  every condition's estimate and bounds, which must be equal to the last bit.
+  every condition's estimate and bounds, which must be equal to the last bit. The first rehearsal's ledger and
+  output must already be committed in the new freeze when `seal open` runs. The compared fields are taken leaf
+  by leaf; `decided_by` is compared as a set (Correction 43).
 - **Fields that may differ** are those named, one per line, in the block "Second-look repair differences"
   below, and no others. A field is named as it stands in the line, for example `arm_digests.P2` or
   `conditions.FA.upper`. That block is empty now, and is filled only by the correction that names the repair.
-- **The review** is a file committed in the new freeze, `docs/quality/evidence/mcs_repair_review_<look>.json`,
-  with exactly these keys: `schema` ("neuroscifi/mcs/repair-review/v1"); `look`; `first_freeze`; `paths` (the
-  block "Second-look repairs"); `diff_sha256` (the SHA-256 of the difference between the two freezes on those
-  paths); `differences` (the block "Second-look repair differences"); `reviewer` (who, and that they are
-  independent of the lane that wrote the repair); `statement` ("This repair changes nothing registered.");
-  `reviewed_at`. `seal open` refuses unless the file is in the freeze, its paths and differences are the two
-  blocks and the paths that really differ, its `diff_sha256` is the difference computed again, and its
-  statement is that sentence. The review is of exactly that difference, and it is in the freeze the replay
-  runs at, so it comes before the replay. The tool cannot check that the reviewer is independent: that rests
-  on the record.
+  A name is an exact leaf: naming `conditions.FA` does not cover `conditions.FA.upper` (Correction 43).
+- **Fields that may never be named** (Correction 43): `set_digest`; `verdict`; `decided_by`; anything under
+  `comparators` (which comparators gate, and P1's admissibility); and the `margin`, the `kind` and the
+  `direction` of any condition, control or admissibility entry. So a repair can move a figure of the first
+  rehearsal only where the correction names that figure, and it can never move what the first rehearsal
+  decided: the same set, the same gating comparators, the same verdict, decided by the same conditions, at
+  the registered margins. A fault whose honest repair would change what the first rehearsal decided cannot be
+  repaired under this registration, and there is then no second look.
+- **Nor may an arm's digest be named, and a named figure moves one way only** (Correction 43). Nor may an arm's
+  digest be named: an arm's repair must reproduce that arm's digest on the first rehearsal set, so a comparator
+  or control arm behaves as before wherever it did not fault. A named estimate or bound may differ only in the
+  direction worse for M1: for a condition of M1, towards failing it (by the condition's own `direction`); for
+  an admissibility entry of P1, towards meeting it; for a control, towards failing it. A spread may differ
+  either way. `seal open` checks each direction from the first rehearsal and the replay, and refuses otherwise.
+  For each named leaf the correction gives its old and new value and the fault that moves it, and the review's
+  statement is: "This repair changes nothing registered; each named figure moves only because of the named
+  fault, and only in the direction this file allows."
+- **What that costs, said plainly.** Equality of what was decided on one public set says nothing about the
+  look's own set, so the replay alone was too weak; these two rules remove the levers that were left. Their
+  price: a fault whose honest repair would favour M1 on the first rehearsal set cannot be repaired, and it ends
+  the looks at M1 under this registration. That is accepted, because after a void the set is public and such a
+  repair could not be told from one chosen for its effect.
+- **The review** is a file committed in the new freeze, `docs/quality/evidence/mcs_repair_review_<look>.json`, with
+  exactly these keys: `schema` ("neuroscifi/mcs/repair-review/v1"); `look`; `first_freeze`; `paths` (the block
+  "Second-look repairs"); `diff_sha256` (the SHA-256 of the difference between the two freezes on those paths);
+  `differences` (the block "Second-look repair differences"); `reviewer` (who, and that they are independent of the
+  lane that wrote the repair); `statement` (the fixed sentence of the paragraph above: "This repair changes nothing
+  registered; each named figure moves only because of the named fault, and only in the direction this file allows."
+  Correction 42 fixed a shorter sentence, "This repair changes nothing registered."; the tool now requires the
+  longer one, exactly, and refuses the shorter); `reviewed_at`. Of `reviewer` and `reviewed_at` the tool can
+  require only that they are not blank (Correction 43). `seal open` refuses unless the file is in the freeze, its
+  paths and differences are the two blocks and the paths that really differ, its `diff_sha256` is the difference
+  computed again, and its statement is that sentence. The review is of exactly that difference, and it is in the
+  freeze the replay runs at, so it comes before the replay. The tool cannot check that the reviewer is independent:
+  that rests on the record.
 - **In the open line.** `repair` also carries the review file's SHA-256 and the digest of the replay's result
   line; the replay's ledger and output are committed with the second look's result.
 - **When nothing was repaired** (the void came from an arm failing twice, and no path outside `docs/`
-  differs) there is no replay and no review, and `repair` is empty.
+  differs) there is no replay and no review, and `repair` is empty (`{}`).
 
 ### Second-look repairs
 
@@ -1003,10 +1056,10 @@ checkout's `src/neuroscifi`, and compares each reported hash with the hash of th
 through git. The tool does not read the file on disk for this: that the tree is the freeze is its own check,
 and the arm's hash is of the bytes the arm loaded.
 
-**Built, being built, and not built (as of 2026-11-30, after Correction 41; the paragraph of Corrections 17, 29,
+**Built, being built, and not built (as of 2026-11-30, after Correction 43; the paragraph of Corrections 17, 29,
 37 and 40).** This is the one list; the Plan and the Architecture point here and keep none of their own.
 
-**Built** (in the working tree, not yet committed; by the look-tool lane's report and an independent review of the
+**Built** (committed as a checkpoint, `9051cd8`; by the look-tool lane's report and an independent review of the
 code against this file, which found that the tools follow the registration in order, sizes, thresholds and
 statistics): the generator's look sizes, confirmation split and audit sets; the rule with the role "ablation"
 and unresolved conditions; in the statistics the FM bound, the second bound for rates, the no-bound rule and
@@ -1019,7 +1072,9 @@ second 7-day check, and the comparison of each arm's imported modules with the f
 product files is `mcs/__init__.py`, `mcs/contracts.py`, `mcs/registry.py`, `mcs/plasticity.py` and
 `instance/beliefs.py`: the mechanism's modules that exist.
 
-**Being built now** (required before the first look):
+**Built since, or being built** (required before the first look; by the lane's report its third pass is in
+`9051cd8`; its fourth pass, the code of Correction 42, is in the working tree, uncommitted and under review
+when Correction 43 was written):
 
 - **The review's fixes**, none of which changes this file: a zero-tolerance counter above 0 is "harmful" even
   when it has no bound (section 10); `seal open` makes every refusal that the look tool would make from the
@@ -1044,6 +1099,14 @@ product files is `mcs/__init__.py`, `mcs/contracts.py`, `mcs/registry.py`, `mcs/
   applied revisions; the exact condition ID, computed by the look tool from each instance's identity digests
   and count of applied revisions, in every family; the 15 minutes also for a remote that does not show the
   line's commit; a byte-order mark refused on the thresholds, confirmation and leak-audit files.
+- **What Correction 43 asks beyond what the lane built:** a `start` line for every rehearsal and replay, and an
+  interrupted rehearsal counted as a void at its freeze; `diff_sha256` from each path's mode and blob hash at the
+  two freezes, not from a diff's text, with other modes refused; the fields that may never be named in the
+  differences block, an arm's digest among them; the check that a named estimate or bound moved only in the
+  direction worse for M1; the review's longer fixed statement; a repeated line in a block refused. What it adopts
+  as built: the torn-ledger marker; the control "results"; the leaf rule; the replay at the first look's n, level
+  and Z; the blocks' refusals; both generators checked in a recount; `figures` in the output and the harness's
+  `identity` call.
 
 **Not built** (required before the first look):
 
@@ -1948,3 +2011,97 @@ meta-range or planning effect is changed, and nothing registered is loosened.
     - One note that is a rule: a thresholds file, a confirmation file or a leak-audit file that begins with a
       UTF-8 byte-order mark is refused. The lane's code accepted the mark and hashed the raw bytes. The files
       are UTF-8 without it, so that every tool that reads them reads the same thing. Direction: **none.**
+
+**Correction 43, dated 2026-11-30.** Made the same day, after Correction 42 was committed (`93023bf`), when the
+look-tool lane had finished its fourth pass (the code of Correction 42, in the working tree and not yet
+committed) and reported seven places where this file and the Plan were silent, each with the choice it had
+built. Still true: no arm and no driver existed and nothing had been scored. No margin, level, meta-range or
+planning effect is changed, and nothing registered is loosened. Each item says what was silent, what is now
+fixed, whether the lane's choice is adopted, tightened or rejected, and why it cannot help a candidate. Items
+1, 3 and 4 were changed after the independent critic's review of the draft, the same day, before the correction
+was committed; the critic accepted items 2, 5, 6 and 7 as drafted.
+
+43. **Seven points the fourth pass needed settled (sections 7, 10 and 11; Plan 8.4, 9.4, 10 step 9, 10.3;
+    Architecture 16.2, 16.5, 16.6).**
+    1. *A rehearsal that did not finish.* Silent: Correction 33 spoke of rehearsals that ended void, not of a
+       scratch ledger whose last line was cut short. The lane's choice: `rehearse` closes the torn ledger with
+       a void marker, the marker counts as a void rehearsal at that freeze, only a new freeze clears it, and
+       `rehearse` stops; a torn replay does not block the second look. **Adopted, and tightened.** The marker
+       catches only a run interrupted in the middle of a write. Correction 33 says that every rehearsal run at
+       F stays in the scratch ledger, and a run stopped between two lines left none. Now `rehearse` writes a
+       `start` line before it draws, and a `start` with neither a `valid` nor a `void` line after it is a void
+       rehearsal at F too ("interrupted"), cleared only by a new freeze. Why it cannot help a candidate: a
+       rehearsal stopped in the ledger the tool is given leaves a trace and costs a new freeze. A run made
+       elsewhere, or a ledger discarded, is seen by no tool; that none was made rests on the operator's record
+       (section 11). Because a rehearsal at F is deterministic apart from an arm's failures, such a run can
+       foretell the official one but not change it. A replay that is interrupted or torn decides nothing and is
+       run again. Direction: **none on a verdict**; against M1 if anything.
+    2. *An arm's result that is not JSON.* Silent: no control covered a result holding a NaN, an infinity or a
+       value JSON cannot hold. The lane's choice: from a non-candidate or control arm it voids the look under
+       the tool's own control "results", is not rerun and is not counted as an arm failing twice; from a
+       candidate arm it is the candidate's fault. **Adopted.** The arms are deterministic, so a second run
+       would give the same result; and because it is not "an arm failing twice", such a void at a rehearsal is
+       cleared only by a new freeze. Why it cannot help a candidate: before the `valid` line it spends the
+       look; after it, it counts against the candidate. Direction: **none on a verdict.**
+    3. *How the SHA-256 of a repair's difference is computed.* Silent: Correction 42 said "the SHA-256 of the
+       difference between the two freezes on those paths". The lane's choice: the hash of the text of `git diff`
+       with a fixed set of options. **Rejected.** That text depends on the version of git and on settings the
+       options do not fix (the diff algorithm, the number of context lines, the quoting of paths), so the reviewer,
+       `seal open` and `verify` could compute three different hashes of one repair. Now: the SHA-256 of the
+       canonical JSON of the list, in the order of the paths, of [path, [mode, SHA-256 of the blob] at the first
+       look's freeze, [mode, SHA-256 of the blob] at the new freeze], the blob read with `git cat-file blob` and
+       the mode with `git ls-tree`, null for an absent side. The differing paths are listed with `git diff
+       --no-renames --name-only`, so a rename is a deletion and an addition, both of which must be named. A
+       differing entry whose mode is not 100644 or 100755 (a symlink, a submodule) is refused. It names the same
+       difference, a change of mode included, and anyone can compute it. Why it cannot help a candidate: it changes
+       what is hashed, not what may change. Direction: **none.**
+    4. *What the replay is compared on.* Silent: Correction 42 listed the fields and said "a field that differs
+       is allowed only if the correction naming the repair lists it"; it did not say how a field is named, nor
+       at what level and Z the replay runs. The lane's choice: the compared fields taken leaf by leaf; a name
+       in the block must be an exact leaf; `decided_by` compared as a set; the replay at the first look's n,
+       level and Z. **Adopted, and tightened.** Checked against the text of Correction 42: among the compared
+       fields are the ones that decide a verdict, and the block as written could have excused any of them.
+       Now these may never be named: `set_digest`; `verdict`; `decided_by`; anything under `comparators`; and
+       the `margin`, the `kind` and the `direction` of any condition, control or admissibility entry. And,
+       on the critic's ruling, because equality of what was decided on one public set says nothing about the
+       look's own set and an arm's digest and a figure moving in M1's favour were left as levers: "Nor may an
+       arm's digest be named: an arm's repair must reproduce that arm's digest on the first rehearsal set, so a
+       comparator or control arm behaves as before wherever it did not fault. A named estimate or bound may
+       differ only in the direction worse for M1: for a condition of M1, towards failing it (by the condition's
+       own `direction`); for an admissibility entry of P1, towards meeting it; for a control, towards failing
+       it. A spread may differ either way. `seal open` checks each direction from the first rehearsal and the
+       replay, and refuses otherwise. For each named leaf the correction gives its old and new value and the
+       fault that moves it, and the review's statement is: "This repair changes nothing registered; each named
+       figure moves only because of the named fault, and only in the direction this file allows."" That
+       replaces the review file's fixed statement of Correction 42 ("This repair changes nothing registered."):
+       the tool now requires the longer sentence, exactly. What may be named, each as an exact leaf: the
+       estimate or a bound of a condition, a control or an admissibility entry, and a spread. Why it cannot
+       help a candidate: whatever a repair moves, the first rehearsal must come out as it did, on the same set,
+       with the same arms' digests, the same gating comparators, the same verdict and the same deciding
+       conditions at the registered margins, and a figure can move only against M1. The cost, said plainly: a
+       fault whose honest repair would change what the first rehearsal decided, or would favour M1 on that
+       set, is not repairable under this registration, and it ends the looks at M1; that is accepted, because
+       after a void the set is public. Direction: **against M1.**
+    5. *What the two blocks may hold.* Silent. The lane's choice: refused are a named path that does not differ
+       between the freezes, a block that is not empty after an inconclusive first look, a differences block
+       with no repaired path, and a differences entry that is not a compared field. **Adopted**, with two
+       more refusals: an entry that may never be named (item 4), and a line repeated in a block. Why it cannot
+       help a candidate: each refusal removes a way to register a permission that nothing uses. Direction:
+       **none.**
+    6. *The leak audit's evidence file.* Plan 10.3 said "The last count's `generator` hashes are those of the
+       generator at the freeze", and check 4b named "the version `seal open` records". The lane's choice: in a
+       recount that is not a corrected generator both counts' generators must be the freeze's; 4b compares
+       with the numpy running when `seal open` runs. **Adopted**: after a raised Z the generator is the same
+       for both counts, and the version the open line records is the one running. Why it cannot help a
+       candidate: no arm is run for the audit, and the check is stricter than the text was. Direction:
+       **none.**
+    7. *Smaller points*, all **adopted** as built. Of the review file's `reviewer` and `reviewed_at` the tool
+       requires only that they are not blank: it can check no more, and section 11 already says that the
+       reviewer's independence rests on the record. ID counts an instance once even when both of its tests
+       hold. The first rehearsal's ledger and output must be committed in the new freeze when `seal open`
+       runs: the replay is compared with them. The open line's `repair` is `{}` when nothing was repaired. The
+       harness gains one call, `identity`, which gives for every instance of every family M1's applied
+       revisions, counted from the revision rows, and the identity digests of M1 and of C1; and the output
+       file holds `figures` (the per-instance paired differences, the applied revisions, the identity
+       digests), so that `verify` computes the gains, "unchanged", ID and the spreads again. Why none of these
+       can help a candidate: they add checks and records and remove none. Direction: **none.**
