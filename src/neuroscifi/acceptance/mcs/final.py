@@ -55,7 +55,23 @@ The interface for the arms and the driver (a Harness; the later lane meets it wi
                                          "evidence_digest": the SHA-256 of what the driver delivered, computed as
                                                             draws.evidence_digest computes it;
                                          "imports": {absolute path: SHA-256} of every `neuroscifi` module the arm's
-                                                    process imported (Correction 17).
+                                                    process imported (Correction 17), taken from the child's
+                                                    sys.modules as its LAST act, after all its computation, each
+                                                    module's __file__ and the SHA-256 of that file's bytes;
+                                         "isolation": the child's own report, pinned.REPORT evaluated in it, which
+                                                    must equal pinned.isolation_expected() at the look's Python
+                                                    (Correction 45).
+                                       Each arm's child is started as pinned.command() and pinned.environment() build
+                                       it (`python -I -B -S`, a fresh bytecode cache, the environment exactly
+                                       pinned.ENVIRONMENT) and puts the frozen checkout's src/ first on its path. The
+                                       tool checks the report: a non-candidate or control arm whose isolation is not
+                                       the expected one voids the look ("isolation"); a candidate arm's, or an M1
+                                       arm at a look importing a product module the open line does not pin, is the
+                                       candidate's fault. The tool cannot see a module the arm imports after it
+                                       reports, nor a module object replaced in memory with its file left as it
+                                       was: that rests on the harness (its code is pinned with the measurement
+                                       package). The M1 arm's imports at the rehearsal are part (b) of the pinned
+                                       product files (pinned.reported).
                                        Deterministic: two calls give equal data. It may raise.
   controls(context, runs) -> {name: condition of kind "control"}   the controls of EVALUATION_PLAN 9.4 the harness
                                        computes (V1 to V9 and V11, V4 as V4-C1, V4-C3 and V4-headroom, and at a
@@ -123,7 +139,7 @@ from types import MappingProxyType
 
 import numpy as np
 
-from . import confirmation, rule, seal, stats, thresholds
+from . import confirmation, pinned, rule, seal, stats, thresholds
 from .worlds import draws, leak_audit
 from .worlds.streams import REHEARSAL_RANDOMNESS, REHEARSAL_SUFFIX, Domain
 
@@ -143,7 +159,9 @@ IDENTITY_ARMS = ("M1", "C1")           # Correction 42: the identity digests ID 
 # PREREGISTRATION 10; Plan 9.4. "results": an arm whose result is not JSON (a NaN, an infinity, a value JSON cannot
 # hold) has not failed an attempt by chance: the same input gives the same result, so it is not a rerun; it voids the
 # look with its own cause (the review's LOW; the documents name no control for it, see the lane's report).
-OWN_CONTROLS = ("prefix", "repeat", "rerun", "digests", "imports", "results", "margins", "V10")
+# "isolation": an arm that did not start in the isolated mode of Correction 45 (pinned.isolation_expected) voids the
+# look before the valid line (the documents name no control for it; this lane's reading).
+OWN_CONTROLS = ("prefix", "repeat", "rerun", "digests", "imports", "results", "isolation", "margins", "V10")
 MODE = "propose"                       # PREREGISTRATION 1: the claim covers mode propose only
 ABANDON_AFTER = 7 * 86_400             # PREREGISTRATION 7 (Beacon and seal) and 11: abandoned 7 days after the round
 PREFIX_HORIZONS = (14, 30)             # PREREGISTRATION 7 (Horizon): 14 and 30 cycles are read from the same run
@@ -152,11 +170,8 @@ REPLICATION_MAY_CHANGE = "docs/"                  # PREREGISTRATION 9, Correctio
 RULE_NAME = "src/neuroscifi/acceptance/mcs/rule.py"
 HARNESS_NAME = "src/neuroscifi/acceptance/mcs"
 PACKAGE_NAME = "src/neuroscifi"                   # the modules an arm reports it imported live here (Correction 17)
-# ARCHITECTURE 12.4 item 5 and PREREGISTRATION Correction 39: every module of src/neuroscifi/mcs/ that the mechanism
-# imports (the package's __init__ is loaded with any of them), and instance/beliefs.py. lifecycle, homeostasis and
-# sentinel join when they are built: tests/acceptance/test_mcs_final.py holds this list to the mechanism's imports.
-PRODUCT_FILES = tuple(f"src/neuroscifi/{p}" for p in (
-    "mcs/__init__.py", "mcs/contracts.py", "mcs/registry.py", "mcs/plasticity.py", "instance/beliefs.py"))
+# The pinned product files are derived, never written (ARCHITECTURE 12.4 item 5; PREREGISTRATION, Correction 45 part
+# B): pinned.loaded at the freeze, joined with what the M1 arm reported importing at the rehearsal (pinned.reported).
 SCOPE_OF_CLAIM = ("synthetic belief-stream worlds of the committed generator, every range drawn inside the "
                   "meta-ranges of PREREGISTRATION 5 under the weights of ruling R-B, driven through the real modules "
                   "in mode propose")                # PREREGISTRATION 5.1 and 12
@@ -260,10 +275,11 @@ def running_differs(prefix: str, recorded: Mapping) -> list[str]:
                   if rel not in here or rel not in wanted or _sha((SOURCE / rel).read_bytes()) != recorded[rel])
 
 
-def pins_at(repo: Path, commit: str, thresholds_sha256: str, *, running: bool = True) -> dict:
-    """The result line's `pins` for a freeze: the product files of ARCHITECTURE 12.4, the rule, the thresholds file
-    and every file of the measurement package, hashed at the commit. Refused when one is not in the freeze, or (with
-    `running`) when the measurement code running here is not the freeze's."""
+def pins_at(repo: Path, commit: str, thresholds_sha256: str, *, running: bool = True, product=None) -> dict:
+    """The `pins` for a freeze: the product files (`product`, {path: SHA-256}; by default part (a) of Correction 45,
+    pinned.loaded at the commit), the rule, the thresholds file and every file of the measurement package, hashed at
+    the commit. Refused when one is not in the freeze, or (with `running`) when the measurement code running here is
+    not the freeze's."""
     def sha(rel):
         data = seal._frozen(repo, commit, rel)
         if data is None:
@@ -275,8 +291,19 @@ def pins_at(repo: Path, commit: str, thresholds_sha256: str, *, running: bool = 
     if differ:
         raise Refused(f"the measurement code running here is not the freeze's ({', '.join(differ[:3])}): run the look "
                       "from the frozen checkout")
-    return {"product_sha256": {rel.removeprefix("src/"): sha(rel) for rel in PRODUCT_FILES},
-            "rule_sha256": sha(RULE_NAME), "thresholds_sha256": thresholds_sha256, "harness_sha256": harness}
+    files = dict(product) if product is not None else pinned.loaded(repo, commit)
+    return {"product_sha256": files, "rule_sha256": sha(RULE_NAME), "thresholds_sha256": thresholds_sha256,
+            "harness_sha256": harness}
+
+
+def covers(result_pins, pins: Mapping) -> bool:
+    """Whether a result line's pins are `pins` but for its product files, which hold every one of `pins`'s with the
+    same hash (a rehearsal's and a replay's: part (a) joined with what its M1 arm reported, Correction 45)."""
+    if not isinstance(result_pins, Mapping) or not isinstance(result_pins.get("product_sha256"), Mapping):
+        return False
+    rest = {k: v for k, v in result_pins.items() if k != "product_sha256"}
+    return rest == {k: v for k, v in pins.items() if k != "product_sha256"} and all(
+        result_pins["product_sha256"].get(k) == v for k, v in pins["product_sha256"].items())
 
 
 def _margins_known(spec: dict, data: Mapping) -> None:
@@ -369,7 +396,8 @@ REGULAR_MODES = ("100644", "100755")
 def repairable(path: str) -> bool:
     """Whether a path may be named in the block "Second-look repairs" (PREREGISTRATION 11, Correction 42)."""
     return (path.startswith(REPAIRABLE) and not path.startswith(seal.GENERATOR_NAME + "/") and path != RULE_NAME
-            and path not in PRODUCT_FILES and ".." not in path.split("/"))
+            and not (path.startswith(pinned.PACKAGE) and not path.startswith(pinned.EXCLUDED))
+            and ".." not in path.split("/"))
 
 
 def nameable(field: str) -> bool:
@@ -560,7 +588,7 @@ def _replayed(repo: Path, commit: str, first: Mapping, fields, pins: Mapping, si
     valid, result = pairs[-1]
     if seal.line_digest(valid) != valid.get("digest") or seal.line_digest(result) != result.get("digest"):
         raise Refused("a line of the replay was altered after it was written")
-    if result.get("pins") != pins or result.get("n") != sizes:
+    if not covers(result.get("pins"), pins) or result.get("n") != sizes:
         raise Refused("the replay did not run at this freeze with the first look's n")
     output = Path(output_path) if output_path is not None else None
     if output is None or not output.is_file() or _sha(output.read_bytes()) != result.get("output_sha256"):
@@ -715,11 +743,16 @@ def admit(repo, commit: str, look: str, mechanism: str, rows: list, *, rehearsal
     if t["role"] == "second":
         first = next(r for r in opened.values() if r.get("digest") == earlier.get("opens"))
         repair, fields = second_look_repair(repo, commit, look, first, earlier, pins["rule_sha256"], prereg)
-    if earlier is not None and (earlier.get("pins") or {}).get("product_sha256") != pins["product_sha256"]:
+    first_files = (earlier.get("pins") or {}).get("product_sha256") if earlier is not None else None
+    if earlier is not None and (not isinstance(first_files, Mapping) or any(
+            first_files.get(k) != v for k, v in pins["product_sha256"].items())):
         raise Refused("a second look or a replication tests the same frozen mechanism: its product files differ from "
                       "the earlier look's")
     confirmed = confirmation.check(repo, commit, look, mechanism, rows, t, pins)
     record = None if rehearsal is None else seal.rehearsal_record(repo, commit, look, t, pins, *rehearsal[:2])
+    if record is not None and earlier is not None and record["product_files"] != dict(first_files):
+        raise Refused("the pinned product files derived again at this freeze (with this rehearsal's M1 imports) are not "
+                      "the earlier look's, file for file and hash for hash (Correction 45)")
     if rehearsal is not None and repair:
         n = t["data"]["n"][first["look"]]
         repair["replay"] = _replayed(repo, commit, first, fields, pins, draws.look_sizes(n["B-mixed"], n["B-sparse"]),
@@ -768,6 +801,11 @@ def look(open_digest: str, harness: Harness, *, out, repo=REPO, clock=time.time)
     if admitted["repair"] is not None and {k: v for k, v in (row.get("repair") or {}).items() if k != "replay"} != \
             admitted["repair"]:
         raise Refused("the open line's repair is not the freeze's (Correction 42)")
+    listed = (row.get("rehearsal") or {}).get("product_files")
+    if not isinstance(listed, dict) or any(listed.get(k) != v for k, v in pins["product_sha256"].items()) or \
+            pinned.hashed(repo, freeze, listed) != listed:
+        raise Refused("the open line's pinned product files are not the freeze's (Correction 45): part (a) derived "
+                      "again, each file hashed at the freeze")
     _margins_known(spec, t["data"])
     context = dict(look=row["look"], opens=open_digest, mechanism=row["mechanism"], alpha=t["alpha"],
                    replication=t["role"] == "replication", rehearsal=False, bootstrap_seed=stats.bootstrap_seed(seed),
@@ -783,7 +821,8 @@ def look(open_digest: str, harness: Harness, *, out, repo=REPO, clock=time.time)
                 open_digest not in {r.get("digest") for r in now if r.get("event") == "open"}:
             raise Refused("the ledger changed during the look (its open line, or a line for it from elsewhere)")
     return _conduct(context, harness, spec, Domain.sealed(open_digest, repo=repo), "sealed", t["sizes"], pins,
-                    replicates, repo, freeze, ledger, out, clock, still, deadline, t["audit_z"])
+                    replicates, repo, freeze, ledger, out, clock, still, deadline, t["audit_z"], pinned_list=listed,
+                    python=row.get("python"))
 
 
 def _replay_of(look_name: str, mechanism: str, rows: list, prereg: bytes) -> tuple[dict, str]:
@@ -1000,8 +1039,12 @@ def instances_of(sizes: Mapping) -> list[str]:
 
 def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str, sizes: dict, pins: dict,
              replicates, repo: Path, commit: str, ledger: Path, out: Path, clock, still, deadline, audit_z,
-             replay=None) -> dict:
+             replay=None, *, pinned_list=None, python=None) -> dict:
+    """Steps 2 to 7 (module docstring). `pins` hold part (a) of the product files; `pinned_list` is the open line's
+    pinned list at a look (None at a rehearsal, whose list is part (a) joined with its M1 arm's imports); `python`
+    the open line's Python version (None: the running one), which every arm's isolation report must give."""
     mine: list[dict] = []
+    isolated = pinned.isolation_expected(python)
 
     def write(entry):
         entry = {**entry, "at": seal._iso(math.floor(clock()))}
@@ -1057,6 +1100,7 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
     before = NON_CANDIDATE + CONTROL_ARMS
     runs: dict = {arm: {} for arm in before}
     differ, failed, mismatched, foreign, malformed, reruns, problems = [], [], [], [], [], [], []
+    unisolated: list = []
     for iid, world in ([] if prefix_failed else worlds.items()):
         for arm in before:
             got, failures = [], 0
@@ -1084,11 +1128,14 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
             if got[0][0].get("evidence_digest") != delivered[iid]:
                 mismatched.append(f"{arm} on {iid}")
             foreign += [f"{arm} on {iid}: {w}" for w in imports_differ(got[0][0])]
-            if differ or mismatched or foreign:
+            if got[0][0].get("isolation") != isolated:          # Correction 45: started in isolated mode
+                unisolated.append(f"{arm} on {iid} did not start in the isolated mode of Correction 45 "
+                                  f"({got[0][0].get('isolation')!r})")
+            if differ or mismatched or foreign or unisolated:
                 break
-        if failed or differ or mismatched or foreign or malformed:
+        if failed or differ or mismatched or foreign or malformed or unisolated:
             break
-    problems += [f"{p} has no prefix property" for p in prefix_failed] + mismatched + foreign + malformed
+    problems += [f"{p} has no prefix property" for p in prefix_failed] + mismatched + foreign + malformed + unisolated
     private = ctx["thresholds"]                  # the tool's own copy: the harness gets a read-only one
     context = Context(**{**ctx, "thresholds": read_only(private)}, worlds=MappingProxyType(theirs_worlds))
 
@@ -1096,10 +1143,11 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
     own = {"prefix": _count_control(len(prefix_failed)), "repeat": _count_control(len(differ)),
            "rerun": _count_control(len(failed)), "digests": _count_control(len(mismatched)),
            "imports": _count_control(len(foreign)), "results": _count_control(len(malformed)),
-           "margins": _count_control(0),
+           "isolation": _count_control(len(unisolated)), "margins": _count_control(0),
            "V10": _count_control(len(audit["leaks"]) + (0 if audit["scope_tested"] else 1))}
     controls, admissibility = dict(own), {}
-    if not any(own[k]["estimate"] for k in ("prefix", "repeat", "rerun", "digests", "imports", "results")):
+    if not any(own[k]["estimate"] for k in ("prefix", "repeat", "rerun", "digests", "imports", "results",
+                                            "isolation")):
         try:
             theirs = dict(harness.controls(context, runs))
             clash = sorted(set(theirs) & set(own))
@@ -1153,7 +1201,14 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
                     seal.canonical(dict(result))
                 except (TypeError, ValueError) as exc:
                     raise ValueError(f"{arm} on {iid}: its result is not JSON ({exc})") from None
+                if result.get("isolation") != isolated:
+                    raise ValueError(f"{arm} on {iid} did not start in the isolated mode of Correction 45")
                 runs[arm][iid] = dict(result)
+        if pinned_list is not None:          # a look: M1 may import no product module the open line did not pin
+            extra = sorted(set(pinned.reported(repo, commit, runs["M1"], SOURCE)) - set(pinned_list))
+            if extra:
+                raise ValueError(f"M1 imported product modules the open line does not pin ({', '.join(extra[:3])}): "
+                                 "the rehearsal at the freeze did not load them (Correction 45)")
         differences = _differences(harness.differences(context, runs), worlds)
         ident = _identity(harness.identity(context, runs), worlds)
         found = harness.conditions(context, runs)
@@ -1194,12 +1249,18 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
             descriptive = safe(harness.describe(context, runs, verdict.as_dict()))
         except Exception as exc:
             descriptive = {"failed": f"{type(exc).__name__}: {exc}"}
+    try:                                     # Correction 45: what this run loaded and what its M1 arm reported
+        product = pinned.record(pins["product_sha256"], pinned.reported(repo, commit, runs.get("M1", {}), SOURCE))
+    except Refused as exc:
+        product = {"loaded": sorted(pins["product_sha256"]), "m1": None, "sha256": None, "refused": str(exc)}
+    pins = {**pins, "product_sha256": pinned_list if pinned_list is not None else (
+        product["sha256"] if product["sha256"] is not None else pins["product_sha256"])}
     output = seal.canonical({"look": ctx["look"], "opens": ctx["opens"], "rehearsal": ctx["rehearsal"],
                              "set": written["set"], "verdict": safe(verdict.as_dict()), "word": word,
                              "expected": harness.expected, "conditions": conditions, "controls": encoded(controls),
                              "admissibility": {k: encoded(v) for k, v in admissibility.items()}, "reruns": reruns,
                              "audit": safe(audit), "problems": safe(problems), "spreads": spreads,
-                             "figures": figures, "descriptive": descriptive})
+                             "figures": figures, "product_files": product, "descriptive": descriptive})
     with out.open("xb") as fh:
         fh.write(output)
     if deadline is not None and clock() > deadline:      # Corrections 14 and 28: no result line; the output is kept
@@ -1256,6 +1317,6 @@ def redraw_problems(line: Mapping, opened: Mapping, *, repo=REPO) -> list[str]:
 
 
 __all__ = ["ABANDON_AFTER", "CANDIDATE", "COMPARATORS", "CONTROL_ARMS", "Context", "Harness", "MODE",
-           "NON_CANDIDATE", "NOT_REPLICATED", "OWN_CONTROLS", "P1_ADMISSIBLE_IF", "PREFIX_HORIZONS", "PRODUCT_FILES",
+           "NON_CANDIDATE", "NOT_REPLICATED", "OWN_CONTROLS", "P1_ADMISSIBLE_IF", "PREFIX_HORIZONS",
            "Refused", "instances_of", "look", "pins_at", "redraw_problems", "rehearse", "running_differs",
            "set_digest_of"]

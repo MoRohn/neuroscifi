@@ -280,6 +280,10 @@ SITES = {
     ("neuroscifi.acceptance.mcs.seal:fetch_round", "loop"):
         (1, "owner", "`... seal complete | verify`: asks a pinned drand relay for the committed round until it is "
                      "published, bounded"),
+    ("neuroscifi.acceptance.mcs.pinned:loaded", "process"):
+        (1, "owner", "`... seal open | verify` and the look: one isolated interpreter (`python -I -B -S`, a fixed "
+                     "environment) that imports the mechanism from the freeze's tree to derive the pinned product "
+                     "files (Correction 45), measurement only"),
 }
 
 

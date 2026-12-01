@@ -27,7 +27,7 @@ import numpy as np
 import pytest
 import test_mcs_thresholds
 
-from neuroscifi.acceptance.mcs import confirmation, final, rule, seal, stats, thresholds
+from neuroscifi.acceptance.mcs import confirmation, final, pinned, rule, seal, stats, thresholds
 from neuroscifi.acceptance.mcs.worlds import draws, leak_audit
 
 GH = "https://github.com/lane/look.git"
@@ -161,13 +161,31 @@ def p1_figures(n_m, n_s, sizes) -> dict:
     return p1
 
 
+# The product's stand-ins in the site's freeze: importing neuroscifi.mcs.plasticity loads exactly these seven
+# (Correction 45 part (a), worked out by hand: the two package files, mcs/__init__, contracts and registry that
+# plasticity imports, and instance/__init__ and beliefs); `evidence.py` is a product file plasticity does not load,
+# which only an M1 arm's report can bring in (part (b)).
+STAND_INS = {
+    "src/neuroscifi/__init__.py": "# src/neuroscifi/__init__.py\n",
+    "src/neuroscifi/mcs/__init__.py": "# src/neuroscifi/mcs/__init__.py\n",
+    "src/neuroscifi/mcs/contracts.py": "# src/neuroscifi/mcs/contracts.py\n",
+    "src/neuroscifi/mcs/registry.py": "# src/neuroscifi/mcs/registry.py\n",
+    "src/neuroscifi/mcs/plasticity.py": ("# src/neuroscifi/mcs/plasticity.py\nfrom . import contracts, registry  # noqa\n"
+                                         "from ..instance import beliefs  # noqa\n"),
+    "src/neuroscifi/instance/__init__.py": "# src/neuroscifi/instance/__init__.py\n",
+    "src/neuroscifi/instance/beliefs.py": "# src/neuroscifi/instance/beliefs.py\n",
+    "src/neuroscifi/instance/evidence.py": "# src/neuroscifi/instance/evidence.py\n",
+}
+LOADED = sorted(set(STAND_INS) - {"src/neuroscifi/instance/evidence.py"})
+PRODUCT = {rel: hashlib.sha256(STAND_INS[rel].encode()).hexdigest() for rel in LOADED}     # part (a), by hand
+
+
 def confirmation_file(thresholds_text, look="M1-L1", n_m=40, n_s=40, **change):
     """A confirmation file that reads "go" (EVALUATION_PLAN 10.2) at the look's sizes (n_m, n_s)."""
     sizes = draws.look_sizes(n_m, n_s)
     data = {"schema": confirmation.SCHEMA, "mechanism": "M1", "look": look, "set_digest": confirmation_digest(),
             "sizes": confirmation.sizes(),
-            "pins": {"product_sha256": {rel.removeprefix("src/"): hashlib.sha256(f"# {rel}\n".encode()).hexdigest()
-                                        for rel in final.PRODUCT_FILES},
+            "pins": {"product_sha256": dict(PRODUCT),
                      "rule_sha256": RULE_SHA, "thresholds_sha256": hashlib.sha256(thresholds_text.encode()).hexdigest()},
             "controls": {"V1": PASS}, "headroom": {"estimate": 0.02, "lower": 0.015},
             "gains": {c: 0.01 for c in confirmation.GAINS},
@@ -232,7 +250,7 @@ def freeze_files(work):
     for rel, content in ((seal.PREREGISTRATION_NAME, PREREG), (thresholds.NAME, text),
                          *((rel, raw.decode()) for rel, raw in audit_files(data).items()),
                          (confirmation.NAME, json.dumps(confirmation_file(text))),
-                         *((rel, f"# {rel}\n") for rel in final.PRODUCT_FILES)):
+                         *STAND_INS.items()):
         (work / rel).parent.mkdir(parents=True, exist_ok=True)
         (work / rel).write_text(content)
 
@@ -365,7 +383,8 @@ class Fake:
         if iid not in self.digests:
             self.digests[iid] = draws.evidence_digest(world)
         out = {"evidence_digest": "0" * 64 if (arm, iid) in self.bad else self.digests[iid],
-               "readings": len(world.readings), "imports": self.foreign.get((arm, iid), IMPORTS)}
+               "readings": len(world.readings), "imports": self.foreign.get((arm, iid), IMPORTS),
+               "isolation": pinned.isolation_expected()}
         if arm in self.flaky:
             out["calls"] = len(self.calls)
         return out
@@ -421,6 +440,11 @@ def refused(s, words, call, fake=None):
     assert (s.ledger.read_bytes() if s.ledger.exists() else None) == before
     assert not [d for d in DRAWN if d[0] == "sealed"] and (fake is None or fake.calls == [])   # nothing of the look
     assert not s.out.exists()
+
+
+def out_product(s):
+    """The product files a look's or rehearsal's output records (Correction 45)."""
+    return json.loads(s.out.read_text())["product_files"]
 
 
 def thaw(value):
@@ -501,8 +525,8 @@ def test_a_look_runs_in_the_registered_order_and_writes_the_valid_then_the_resul
         assert result["conditions"][k]["lower"] <= 0.02 - 2.707913 * 0.001 * math.sqrt(40 / 39) / math.sqrt(40) + 1e-9
     assert result["pins"]["thresholds_sha256"] == opened_["thresholds_sha256"] == \
         hashlib.sha256((site.work / thresholds.NAME).read_bytes()).hexdigest()
-    assert result["pins"]["product_sha256"] == {
-        rel.removeprefix("src/"): hashlib.sha256(f"# {rel}\n".encode()).hexdigest() for rel in final.PRODUCT_FILES}
+    assert result["pins"]["product_sha256"] == PRODUCT                  # derived (Correction 45): part (a); no M1 import
+    assert out_product(site) == {"loaded": LOADED, "m1": [], "sha256": PRODUCT}
     assert result["pins"]["rule_sha256"] == RULE_SHA
     assert result["scope_of_claim"]["generator"] == opened_["generator"]
     assert result["output_sha256"] == hashlib.sha256(site.out.read_bytes()).hexdigest()
@@ -1082,6 +1106,9 @@ NOT_AT_OPEN = {
     "_parse_iso": "the lines' times, written after the open line",
     "round_time": "the open line's round, after the open line",
     "_seed": "the completing line's seed",
+    "hashed": "the M1 arm's imports, reported when the rehearsal runs (part (b), Correction 45); at the look, the open "
+              "line's pinned list against the freeze it names",
+    "_regular": "git, when it runs (through hashed)",
 }
 
 
@@ -1096,7 +1123,7 @@ def test_every_refusal_the_look_can_make_outside_admit_cannot_be_known_at_open()
     import types
     from neuroscifi.acceptance.mcs import stats as stats_
     modules = {"final": final, "seal": seal, "thresholds": thresholds, "confirmation": confirmation,
-               "stats": stats_, "rule": rule, "draws": draws}
+               "stats": stats_, "rule": rule, "draws": draws, "pinned": pinned}
 
     def tree(fn):
         return ast.parse(inspect.getsource(fn).lstrip()) if not isinstance(fn, ast.AST) else fn
@@ -1983,7 +2010,8 @@ def test_the_measurement_package_reaches_the_product_only_through_the_pinned_reg
     and no module of src/neuroscifi/mcs imports the measurement package (the boundary is one-way)."""
     found = _product_imports(final.SOURCE / final.HARNESS_NAME, "neuroscifi.acceptance.mcs")
     assert found == {("thresholds.py", "neuroscifi.mcs", "registry")}
-    assert "src/neuroscifi/mcs/registry.py" in final.PRODUCT_FILES
+    head = git(final.SOURCE, "rev-parse", "HEAD")
+    assert "src/neuroscifi/mcs/registry.py" in pinned.loaded(final.SOURCE, head)          # pinned (Correction 45)
     import ast
     back = []
     for path in sorted((final.SOURCE / "src/neuroscifi/mcs").rglob("*.py")):
@@ -1994,35 +2022,241 @@ def test_the_measurement_package_reaches_the_product_only_through_the_pinned_reg
     assert back == []
 
 
-# ---- the product files pinned: every module of src/neuroscifi/mcs/ the mechanism imports (Correction 39) -------------
+# ---- the pinned product files, derived (Correction 45) -----------------------------------------------------------
 
-def test_the_pinned_product_files_are_what_the_mechanisms_modules_import():
-    """ARCHITECTURE 12.4 item 5 and PREREGISTRATION Correction 39. Walked from the mechanism (plasticity.py) and every
-    other mechanism module ARCHITECTURE 12.4 names once it exists, through its imports inside src/neuroscifi/mcs/;
-    the package's __init__ is loaded with any of them. A new mechanism module, or a new import of one, that is not
-    pinned fails here."""
-    import ast
-    package = final.SOURCE / "src" / "neuroscifi" / "mcs"
-    roots = [m for m in ("plasticity", "lifecycle", "homeostasis", "sentinel") if (package / f"{m}.py").exists()]
-    seen, todo = {"__init__"}, list(roots)
-    while todo:
-        module = todo.pop()
-        if module in seen:
-            continue
-        seen.add(module)
-        for node in ast.walk(ast.parse((package / f"{module}.py").read_text())):
-            found = []
-            if isinstance(node, ast.ImportFrom) and node.level == 1:
-                found = [node.module.split(".")[0]] if node.module else [a.name for a in node.names]
-            elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("neuroscifi.mcs"):
-                rest = node.module.split(".")[2:]
-                found = rest[:1] if rest else [a.name for a in node.names]
-            elif isinstance(node, ast.Import):
-                found = [a.name.split(".")[2] for a in node.names if a.name.startswith("neuroscifi.mcs.")]
-            todo += [m for m in found if (package / f"{m}.py").exists()]
-    assert "plasticity" in seen and "contracts" in seen and "registry" in seen
-    assert set(final.PRODUCT_FILES) == {f"src/neuroscifi/mcs/{m}.py" for m in seen} | {
-        "src/neuroscifi/instance/beliefs.py"}
+@pytest.fixture
+def product_repo(tmp_path, monkeypatch):
+    """A git repository holding the product's stand-ins; commit(changes) returns the commit of the stand-ins with
+    `changes` ({path: text or bytes, or None to delete}) applied."""
+    monkeypatch.setattr(pinned, "_CACHE", {})             # the commits repeat between tests (fixed dates)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for k, v in (("NAME", "Lane"), ("EMAIL", "lane@example.invalid"), ("DATE", "2026-12-01T12:00:00+00:00")):
+        monkeypatch.setenv(f"GIT_AUTHOR_{k}", v)
+        monkeypatch.setenv(f"GIT_COMMITTER_{k}", v)
+    repo = tmp_path / "product"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+
+    def commit(changes=None):
+        for rel, text in {**STAND_INS, **(changes or {})}.items():
+            path = repo / rel
+            if text is None:
+                path.unlink(missing_ok=True)
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(text if isinstance(text, bytes) else text.encode())
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "--allow-empty", "-m", "stand-ins")
+        return git(repo, "rev-parse", "HEAD")
+    commit.repo = repo
+    return commit
+
+
+def test_part_a_is_every_module_importing_the_mechanism_loads_sorted_with_its_blob_hash(product_repo):
+    """Correction 45 part (a): `import neuroscifi.mcs.plasticity` in an isolated interpreter at the freeze; paths
+    posix, relative to the repository root, sorted; each with the SHA-256 of its blob at the freeze (by hand)."""
+    commit = product_repo()
+    files = pinned.loaded(product_repo.repo, commit)
+    assert files == PRODUCT and list(files) == LOADED
+    pinned._CACHE.clear()                                    # derived again: byte-identical
+    assert json.dumps(pinned.loaded(product_repo.repo, commit)) == json.dumps(files)
+
+
+def test_part_a_is_the_freezes_never_the_working_tree_or_the_callers_environment(product_repo, monkeypatch, tmp_path):
+    """The tree imported from is the commit's (a change on disk is not seen); no variable of the caller's environment
+    reaches the child (PYTHONPATH, PYTHONSTARTUP, PYTHONHOME, PYTHONPYCACHEPREFIX, a sitecustomize or usercustomize on
+    the path), whose environment is exactly pinned.ENVIRONMENT."""
+    commit = product_repo()
+    evil = tmp_path / "evil"
+    (evil / "neuroscifi" / "mcs").mkdir(parents=True)
+    (evil / "neuroscifi" / "__init__.py").write_text("raise SystemExit('the caller environment reached the child')\n")
+    (evil / "sitecustomize.py").write_text("raise SystemExit('sitecustomize ran')\n")
+    (evil / "usercustomize.py").write_text("raise SystemExit('usercustomize ran')\n")
+    (evil / "startup.py").write_text("raise SystemExit('PYTHONSTARTUP ran')\n")
+    for name, value in (("PYTHONPATH", str(evil)), ("PYTHONSTARTUP", str(evil / "startup.py")),
+                        ("PYTHONHOME", str(evil)), ("PYTHONPYCACHEPREFIX", str(evil)), ("PYTHONSAFEPATH", "0")):
+        monkeypatch.setenv(name, value)
+    (product_repo.repo / "src/neuroscifi/mcs/plasticity.py").write_text("from ..instance import evidence  # noqa\n")
+    pinned._CACHE.clear()
+    assert pinned.loaded(product_repo.repo, commit) == PRODUCT
+    assert pinned.ENVIRONMENT == ("HOME", "LANG", "LC_ALL", "PATH", "TMPDIR", "TZ") and pinned.FLAGS == ("-I", "-B",
+                                                                                                         "-S")
+
+
+@pytest.mark.parametrize("changes, words", [
+    ({"src/fractions.py": "x = 1\n", "src/neuroscifi/mcs/plasticity.py": "import fractions  # noqa\n"},
+     "shadows a module of another package \\(fractions"),                         # a file of the freeze shadows
+    ({"src/neuroscifi/ns/mod.py": "x = 1\n", "src/neuroscifi/mcs/plasticity.py": "import neuroscifi.ns.mod  # noqa\n"},
+     "neuroscifi.ns was loaded with no .py file"),                                  # a namespace package
+    ({"src/neuroscifi/mcs/__init__.py": None}, "neuroscifi.mcs was loaded with no .py file"),
+    ({"src/neuroscifi/mcs/plasticity.py": "raise RuntimeError('broken')\n"}, "importing neuroscifi.mcs.plasticity at "
+                                                                              "the freeze .* failed"),
+    ({"src/neuroscifi/mcs/plasticity.py": "from . import acceptance_stub  # noqa\n",
+      "src/neuroscifi/mcs/acceptance_stub.py": "from ..acceptance import x  # noqa\n",
+      "src/neuroscifi/acceptance/__init__.py": "", "src/neuroscifi/acceptance/x.py": ""},
+     "src/neuroscifi/acceptance/__init__.py is not a product module"),
+])
+def test_part_a_refuses_what_is_not_a_regular_module_file_of_the_freeze(product_repo, changes, words):
+    commit = product_repo(changes)
+    with pytest.raises(seal.Refused, match=words):
+        pinned.loaded(product_repo.repo, commit)
+
+
+def test_part_a_refuses_a_derivation_whose_interpreter_was_not_isolated(product_repo, monkeypatch):
+    """The child reports its own flags, environment names, bytecode cache and Python minor version; anything but
+    isolation_expected() is refused (here: started without -S, so site ran)."""
+    commit = product_repo()
+    monkeypatch.setattr(pinned, "FLAGS", ("-I", "-B"))
+    with pytest.raises(seal.Refused, match="was not isolated as required: .*'no_site': 0"):
+        pinned.loaded(product_repo.repo, commit)
+
+
+def test_a_symlinked_or_sourceless_module_is_refused(product_repo, tmp_path):
+    import py_compile
+    commit = product_repo()                                   # a symlinked module file inside the tree
+    (product_repo.repo / "src/neuroscifi/mcs/contracts_real.py").write_text("x = 1\n")
+    (product_repo.repo / "src/neuroscifi/mcs/contracts.py").unlink()
+    (product_repo.repo / "src/neuroscifi/mcs/contracts.py").symlink_to("contracts_real.py")
+    git(product_repo.repo, "add", "-A")
+    git(product_repo.repo, "commit", "-q", "-m", "a symlink")
+    with pytest.raises(seal.Refused, match="src/neuroscifi/mcs/contracts.py is not a regular file in the freeze"):
+        pinned.loaded(product_repo.repo, git(product_repo.repo, "rev-parse", "HEAD"))
+    source = tmp_path / "extra.py"                            # a sourceless .pyc imported in place of a .py
+    source.write_text("x = 1\n")
+    compiled = py_compile.compile(str(source), cfile=str(tmp_path / "extra.pyc"))
+    commit = product_repo({"src/neuroscifi/mcs/contracts.py": STAND_INS["src/neuroscifi/mcs/contracts.py"],
+                           "src/neuroscifi/mcs/extra.pyc": open(compiled, "rb").read(),
+                           "src/neuroscifi/mcs/plasticity.py": "from . import extra  # noqa\n"})
+    with pytest.raises(seal.Refused, match="neuroscifi.mcs.extra was loaded with no .py file"):
+        pinned.loaded(product_repo.repo, commit)
+
+
+def test_a_stale_bytecode_file_and_a_lazy_import_change_nothing_in_part_a(product_repo):
+    """A committed __pycache__ file holding other code is never read (a fresh bytecode cache, -B); a module imported
+    only inside a function is not loaded by the import, so it is part (b)'s to bring in, by the M1 arm's report."""
+    import importlib.util
+    tag = importlib.util.cache_from_source("plasticity.py").split("/")[-1]
+    commit = product_repo({f"src/neuroscifi/mcs/__pycache__/{tag}": b"not bytecode at all",
+                           "src/neuroscifi/mcs/plasticity.py": STAND_INS["src/neuroscifi/mcs/plasticity.py"]
+                           + "def lazily():\n    from ..instance import evidence  # noqa\n"})
+    files = pinned.loaded(product_repo.repo, commit)
+    assert "src/neuroscifi/instance/evidence.py" not in files and set(files) == set(LOADED)
+
+
+def test_part_b_is_what_the_m1_arm_reported_importing_and_empty_when_none_ran(product_repo):
+    commit = product_repo()
+    assert pinned.reported(product_repo.repo, commit, {}, final.SOURCE) == {}          # no M1 arm: part (b) empty
+    runs = {"B-mixed/0": {"imports": {str(final.SOURCE / "src/neuroscifi/instance/evidence.py"): "x",
+                                      str(RULE_FILE): RULE_SHA}}}            # measurement code is never pinned
+    assert pinned.reported(product_repo.repo, commit, runs, final.SOURCE) == {
+        "src/neuroscifi/instance/evidence.py": hashlib.sha256(STAND_INS["src/neuroscifi/instance/evidence.py"].encode(
+        )).hexdigest()}
+
+
+def test_at_head_today_part_a_is_derived_from_the_checkout_and_part_b_is_empty():
+    """At HEAD of this checkout (no M1 arm exists): the rule is the derivation, never a number."""
+    head = git(final.SOURCE, "rev-parse", "HEAD")
+    files = pinned.loaded(final.SOURCE, head)
+    assert {"src/neuroscifi/__init__.py", "src/neuroscifi/mcs/__init__.py", "src/neuroscifi/mcs/contracts.py",
+            "src/neuroscifi/mcs/registry.py", "src/neuroscifi/mcs/plasticity.py"} <= set(files)
+    assert list(files) == sorted(files) and all(r.startswith("src/neuroscifi/") and "/acceptance/" not in r
+                                                for r in files)
+    assert pinned.reported(final.SOURCE, head, {}, final.SOURCE) == {}
+
+
+def test_a_rehearsal_records_both_parts_and_the_open_line_pins_them_with_python_and_platform(site, tmp_path):
+    """Correction 45: the M1 arm's imports join part (a); the rehearsal's output records both, its result line pins
+    the union, and the open line pins it through the rehearsal record, with the Python version and the platform."""
+    evidence = "src/neuroscifi/instance/evidence.py"
+    fake = Fake(site)
+    imports = {**IMPORTS, str(final.SOURCE / evidence): hashlib.sha256(STAND_INS[evidence].encode()).hexdigest()}
+    fake.foreign = {("M1", f"{f}/{i}"): imports for f, n in SMALL.items() for i in range(n)}
+    ledger, output = site.scratch("M1-L1")
+    final.rehearse("M1-L1", fake.harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
+                   clock=Clock(NOW - 3600))
+    union = dict(sorted({**PRODUCT, evidence: imports[str(final.SOURCE / evidence)]}.items()))
+    assert json.loads(output.read_text())["product_files"] == {"loaded": LOADED, "m1": [evidence], "sha256": union}
+    assert seal.read_ledger(ledger)[-1]["pins"]["product_sha256"] == union
+    line = seal.open_look(look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output,
+                          repo=site.work, clock=Clock(NOW))
+    assert line["rehearsal"]["product_files"] == union
+    assert line["python"] == pinned.python() and line["platform"] == pinned.machine()
+    assert pinned.pinned_files({"pins": {"product_sha256": union}}) == union        # for promotion (item 12)
+    for bad in ({}, {"pins": {}}, {"pins": {"product_sha256": {"src/neuroscifi/acceptance/x.py": "0" * 64}}}):
+        with pytest.raises(seal.Refused, match="does not pin the product files"):
+            pinned.pinned_files(bad)
+
+
+def test_a_look_whose_m1_imports_a_product_module_the_open_line_does_not_pin_is_the_candidates_fault(site):
+    line = completed(site)
+    fake = Fake(site)
+    evidence = "src/neuroscifi/instance/evidence.py"
+    imports = {**IMPORTS, str(final.SOURCE / evidence): hashlib.sha256(STAND_INS[evidence].encode()).hexdigest()}
+    fake.foreign = {("M1", "B-mixed/0"): imports}
+    result = run(site, line, fake)["result"]
+    assert result["verdict"] == "unsupported" and "the open line does not pin" in json.loads(
+        site.out.read_text())["verdict"]["fault"]
+    assert result["pins"]["product_sha256"] == PRODUCT
+
+
+def test_an_arm_not_started_in_isolated_mode_voids_or_faults(site):
+    """Correction 45: every arm starts isolated; before the valid line one that did not voids the look ("isolation"),
+    after it a candidate arm's is the candidate's fault."""
+    line = completed(site)
+    fake = Fake(site)
+    real = fake.run_arm
+    fake.run_arm = lambda arm, world: {**real(arm, world), "isolation": {**pinned.isolation_expected(),
+                                                                         "no_site": 0}} if arm == "C3" else \
+        real(arm, world)
+    done = run(site, line, fake)
+    assert done["set"]["event"] == "void" and done["set"]["failed"] == ["isolation"]
+
+
+def test_a_candidate_arm_not_started_in_isolated_mode_is_the_candidates_fault(site):
+    line = completed(site)
+    fake = Fake(site)
+    real = fake.run_arm
+    fake.run_arm = lambda arm, world: {**real(arm, world), "isolation": None} if arm == "XG" else real(arm, world)
+    result = run(site, line, fake)["result"]
+    assert result["verdict"] == "unsupported" and "isolated mode" in json.loads(site.out.read_text())["verdict"]["fault"]
+
+
+def test_the_open_lines_pinned_list_is_checked_again_at_the_look(site, monkeypatch):
+    """The look hashes the open line's list at the freeze again (Correction 45): a list that is not the freeze's is
+    refused before any arm runs."""
+    line = completed(site)
+    fake = Fake(site)
+    monkeypatch.setattr(pinned, "hashed", lambda repo, commit, rels: {r: "0" * 64 for r in rels})
+    refused(site, "the open line's pinned product files are not the freeze's", lambda: run(site, line, fake), fake)
+    assert fake.calls == []
+
+
+def test_the_second_look_pinned_list_is_the_first_looks_file_for_file(site):
+    """Correction 45: from the first open line on, a replication's (or a second look's) list, derived again with its
+    own rehearsal's M1 imports, must equal the first look's, file for file and hash for hash."""
+    finished(site, "supported")
+    site.write("docs/mcs/REPORT.md", "the first look's report\n")
+    site.commit("report")
+    site.push(NOW + 3600)
+    evidence = "src/neuroscifi/instance/evidence.py"
+    fake = Fake(site)
+    imports = {**IMPORTS, str(final.SOURCE / evidence): hashlib.sha256(STAND_INS[evidence].encode()).hexdigest()}
+    fake.foreign = {("M1", f"{f}/{i}"): imports for f, n in SMALL.items() for i in range(n)}
+    ledger, output = site.scratch("M1-L1-R1")
+    final.rehearse("M1-L1-R1", fake.harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
+                   clock=Clock(NOW + 3700))
+    refused(site, "are not the earlier look's, file for file and hash for hash", lambda: seal.open_look(
+        look="M1-L1-R1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output, repo=site.work,
+        clock=Clock(NOW + 7200)))
+    assert completed(site, "M1-L1-R1", NOW + 7200)["rehearsal"]["product_files"] == PRODUCT    # the same list opens
+
+
+def test_a_look_at_another_python_minor_version_is_refused(site, monkeypatch):
+    """Correction 45: the open line's Python minor version, at complete and at the look (retryable, like numpy)."""
+    line = completed(site)
+    fake = Fake(site)
+    monkeypatch.setattr(pinned, "python", lambda: "3.0.1")
+    refused(site, "Python is 3.0.1 here and .* in the open line", lambda: run(site, line, fake), fake)
 
 
 # ---- at the registered sizes, and verify --------------------------------------------------------------------------

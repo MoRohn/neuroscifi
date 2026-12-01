@@ -13,7 +13,9 @@ seal._ls_remote ask only a local path; these tests give them fakes (a bare repos
 import hashlib
 import json
 import math
+import platform
 import shutil
+import sys
 from types import SimpleNamespace
 import urllib.error
 
@@ -23,7 +25,7 @@ from test_mcs_final import (FAIL, GH, NOW, SMALL, Fake, confirmation_file, forge
                             kept_draws, make_site, rehearsed, small, thresholds_file)
 from test_mcs_final import run as final_run
 
-from neuroscifi.acceptance.mcs import confirmation, final, seal, stats, thresholds
+from neuroscifi.acceptance.mcs import confirmation, final, pinned, seal, stats, thresholds
 from neuroscifi.acceptance.mcs.worlds import draws
 from neuroscifi.acceptance.mcs.worlds.streams import Domain
 
@@ -258,9 +260,11 @@ def test_open_writes_one_line_committing_to_the_round_an_hour_ahead(site):
     assert line["rehearsal"] == {"digest": result["digest"], "output_sha256": hashlib.sha256(output.read_bytes()
                                                                                              ).hexdigest(),
                                  "verdict": "supported", "set_digest": valid["set_digest"],
-                                 "arm_digests": valid["arm_digests"], "voids": []}
+                                 "arm_digests": valid["arm_digests"], "voids": [],
+                                 "product_files": result["pins"]["product_sha256"]}             # Correction 45
     assert line["confirmation_sha256"] == hashlib.sha256((site.work / confirmation.NAME).read_bytes()).hexdigest()
     assert line["numpy"] == np.__version__ and line["margin_seconds"] == 3600
+    assert line["python"] == platform.python_version() and line["platform"] == f"{sys.platform}-{platform.machine()}"
     assert line["at"] == "2026-11-30T12:00:07Z"
     assert line["round"] == seal.earliest_round(math.floor(NOW), 3600)
     assert seal.round_time(line["round"]) >= NOW + 3600 > seal.round_time(line["round"] - 1)
@@ -385,12 +389,12 @@ def test_open_refuses_a_freeze_without_the_thresholds_file_or_a_product_file(sit
     site.push(NOW - 3600)
     refused(site, "mcs_thresholds.json is not in the freeze commit", lambda: open_(site, rehearse=False))
     write_thresholds(site, thresholds_file())
-    git(site.work, "rm", "-q", final.PRODUCT_FILES[0])
+    git(site.work, "rm", "-q", "src/neuroscifi/mcs/plasticity.py")      # the mechanism: nothing to derive from
     site.commit("part 2, but a product file missing")
     site.push(NOW - 3000)
     ledger, output = site.scratch("M1-L1")
     ledger.write_text("")
-    refused(site, f"{final.PRODUCT_FILES[0]} is not in the freeze commit", lambda: open_(site, rehearse=False))
+    refused(site, "importing neuroscifi.mcs.plasticity at the freeze .* failed", lambda: open_(site, rehearse=False))
 
 
 def test_open_refuses_without_a_rehearsal_that_ran_to_a_result_at_the_freeze(site):
@@ -433,9 +437,9 @@ def test_open_refuses_a_rehearsal_made_at_another_commit(site):
     ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
     refused(site, "not the freeze's rehearsal set drawn again", lambda: open_(site, rehearse=False))
     ledger.write_text(old[0])
-    site.write(final.PRODUCT_FILES[1], "# another mechanism\n")    # pins changed, and the confirmation's with them
+    site.write("src/neuroscifi/mcs/contracts.py", "# another mechanism\n")   # pins changed, the confirmation's too
     record = confirmation_file((site.work / thresholds.NAME).read_text())
-    record["pins"]["product_sha256"][final.PRODUCT_FILES[1].removeprefix("src/")] = hashlib.sha256(
+    record["pins"]["product_sha256"]["src/neuroscifi/mcs/contracts.py"] = hashlib.sha256(
         b"# another mechanism\n").hexdigest()
     site.write(confirmation.NAME, json.dumps(record))
     site.commit("another mechanism")
@@ -551,6 +555,32 @@ def test_a_rehearsal_that_lacks_what_a_rehearsal_must_contain_does_not_count(sit
     start, valid, result = scratch_rows(ledger)
     valid, result = bend(valid, result)
     ledger.write_text(json.dumps(start) + "\n" + json.dumps(valid) + "\n" + json.dumps(result) + "\n")
+    refused(site, words, lambda: open_(site, rehearse=False))
+
+
+EVIDENCE_PY = "src/neuroscifi/instance/evidence.py"
+
+
+@pytest.mark.parametrize("bend, words", [
+    (lambda p: None, "does not record its product files"),
+    (lambda p: dict(p, m1=[EVIDENCE_PY]), "not part \\(a\\) derived again at the freeze joined with its M1"),
+    (lambda p: dict(p, loaded=p["loaded"][1:]), "not part \\(a\\) derived again at the freeze joined with its M1"),
+    (lambda p: dict(p, sha256={**p["sha256"], EVIDENCE_PY: "0" * 64}), "not part \\(a\\) derived again"),
+    (lambda p: dict(p, m1=["src/neuroscifi/acceptance/mcs/final.py"]), "is not a product module"),
+    (lambda p: dict(p, m1=[EVIDENCE_PY], sha256=dict(sorted({**p["sha256"], EVIDENCE_PY: hashlib.sha256(
+        b"# src/neuroscifi/instance/evidence.py\n").hexdigest()}.items()))), "the rehearsal's pins are not the hashes"),
+])
+def test_the_rehearsals_pinned_product_files_are_checked_at_open(site, bend, words):
+    """Correction 45: the rehearsal output's product files are part (a) derived again at the freeze joined with its M1
+    arm's imports hashed at the freeze, and its result line pins that union (output hash and digests kept consistent:
+    only the content is wrong)."""
+    ledger, output = rehearsed(site)
+    start, valid, result = scratch_rows(ledger)
+    data = json.loads(output.read_text())
+    data["product_files"] = bend(data["product_files"])
+    output.write_text(json.dumps(data))
+    result = redigest(result, output_sha256=hashlib.sha256(output.read_bytes()).hexdigest())
+    ledger.write_text("".join(json.dumps(r) + "\n" for r in (start, valid, result)))
     refused(site, words, lambda: open_(site, rehearse=False))
 
 
@@ -1017,6 +1047,33 @@ def test_verify_checks_the_result_line_the_output_file_and_the_rehearsal_record(
     site.ledger.write_text("".join(json.dumps(r) + "\n" for r in look_rows))
     assert any(p.startswith("the result line") and p.endswith("was altered after it was written")
                for p in report(site, line)["problems"])
+
+
+def test_verify_derives_the_pinned_product_files_again(site, monkeypatch):
+    """Correction 45: verify derives part (a) again at the freeze, takes part (b) from the committed rehearsal output,
+    and compares the union with the open line's pinned list (and the result line's pins with it)."""
+    line = published(site)
+    verified(site, line)
+    final_run(site, line, Fake(site))
+    ledger, output = site.scratch("M1-L1")
+    evidence = site.work / seal.EVIDENCE_ROOT
+    for source, name in ((site.out, "mcs_M1-L1_output.json"), (ledger, "mcs_M1-L1_rehearsal.jsonl"),
+                         (output, "mcs_M1-L1_rehearsal_output.json")):
+        shutil.copyfile(source, evidence / name)
+    site.commit("the look's result, output and rehearsal")
+    assert report(site, line)["status"] == "holds"
+    real = pinned.loaded
+    monkeypatch.setattr(pinned, "loaded", lambda repo, commit: {**real(repo, commit),
+                                                                "src/neuroscifi/instance/evidence.py": "0" * 64})
+    assert report(site, line)["problems"] == [
+        "the open line's pinned product files are not part (a) derived again at the freeze joined with the M1 imports "
+        "the committed rehearsal output records (Correction 45)"]
+    monkeypatch.setattr(pinned, "loaded", real)
+    look_rows = lines(site)                                   # a result line pinning another list
+    look_rows[-1]["pins"] = dict(look_rows[-1]["pins"], product_sha256={})
+    look_rows[-1]["digest"] = seal.line_digest(look_rows[-1])
+    site.ledger.write_text("".join(json.dumps(r) + "\n" for r in look_rows))
+    assert "the result line's pins are not the hashes at the freeze" in report(site, line)["problems"]
 
 
 @pytest.mark.parametrize("name, key", [(confirmation.NAME, "confirmation_sha256"),

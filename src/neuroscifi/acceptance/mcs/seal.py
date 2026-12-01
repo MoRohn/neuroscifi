@@ -677,7 +677,17 @@ def rehearsal_record(repo, commit: str, look: str, checked: dict, pins: dict, le
     pg = (result.get("conditions") or {}).get("PG")
     if not isinstance(pg, dict) or pg.get("estimate") != 0:
         raise Refused("the rehearsal's result line has no placebo-grid condition PG at 0 (Correction 40, control V6)")
-    if result.get("pins") != pins:
+    from . import pinned                      # imported here: it imports this module
+    try:
+        product = strict_json(output.read_bytes()).get("product_files")
+        m1 = [str(r) for r in product["m1"]]
+    except (ValueError, AttributeError, TypeError, KeyError):
+        raise Refused("the rehearsal's output does not record its product files (Correction 45)") from None
+    union = {**pins["product_sha256"], **pinned.hashed(repo, commit, m1)}
+    if product.get("loaded") != sorted(pins["product_sha256"]) or product.get("sha256") != dict(sorted(union.items())):
+        raise Refused("the rehearsal's product files are not part (a) derived again at the freeze joined with its M1 "
+                      "arm's imports (Correction 45)")
+    if result.get("pins") != {**pins, "product_sha256": product["sha256"]}:
         raise Refused("the rehearsal's pins are not the hashes at the freeze: it did not run at this commit")
     if result.get("n") != checked["sizes"]:
         raise Refused("the rehearsal's n is not the thresholds file's n for this look")
@@ -686,6 +696,7 @@ def rehearsal_record(repo, commit: str, look: str, checked: dict, pins: dict, le
     if _set_of(output.read_bytes()) != valid:                # the valid line is the one the run wrote (pass 6)
         raise Refused("the rehearsal's valid line is not the one its output records under `set`")
     return {"digest": result["digest"], "output_sha256": result["output_sha256"], "verdict": result.get("verdict"),
+            "product_files": product["sha256"],
             "set_digest": valid.get("set_digest"), "arm_digests": valid.get("arm_digests"), "voids": voids}
 
 
@@ -709,7 +720,7 @@ def open_look(*, look: str, mechanism: str, note: str, rehearsal_ledger=None, re
     names = frozen.pop("look_names")
     if look not in names:
         raise Refused(f"{look!r} is not a preregistered look name ({', '.join(names)})")
-    from . import final                       # imported here: final imports this module
+    from . import final, pinned               # imported here: they import this module
     admitted = final.admit(repo, frozen["freeze_commit"], look, mechanism, rows,
                            rehearsal=(rehearsal_ledger, rehearsal_output, replay_output))
     checked, confirmed, record = admitted["thresholds"], admitted["confirmation"], admitted["rehearsal"]
@@ -718,6 +729,7 @@ def open_look(*, look: str, mechanism: str, note: str, rehearsal_ledger=None, re
     entry = {"event": "open", "look": look, "mechanism": mechanism, **frozen, "thresholds_sha256": checked["sha256"],
              "confirmation_sha256": confirmed["sha256"], "rehearsal": record,
              **({"repair": admitted["repair"]} if admitted["repair"] is not None else {}), "numpy": np.__version__,
+             "python": pinned.python(), "platform": pinned.machine(),
              "chain_hash": CHAIN_HASH, "round": r, "round_at": _iso(round_time(r)), "at": _iso(t),
              "margin_seconds": MARGIN, "push_by": _iso(round_time(r) - PUSH_LEAD), "note": note}
     entry["digest"] = line_digest(entry)
@@ -780,6 +792,10 @@ def _environment(repo: Path, row: dict) -> None:
     if row.get("numpy") != np.__version__:
         raise Refused(f"numpy is {np.__version__} here and {row.get('numpy')!r} in the open line: the draw depends on "
                       "numpy's version, so the look runs with the line's")
+    from . import pinned                      # imported here: it imports this module
+    if not isinstance(row.get("python"), str) or pinned.minor(row["python"]) != pinned.minor():
+        raise Refused(f"Python is {pinned.python()} here and {row.get('python')!r} in the open line: a look runs at "
+                      "the open line's Python minor version (Correction 45)")
     commit = row.get("freeze_commit")
     if not isinstance(commit, str) or not _HEX40_64.fullmatch(commit) or not _has(repo, commit):
         raise Refused("the open line's freeze commit is not in this checkout")
@@ -1165,8 +1181,8 @@ def _second_look_problems(repo: Path, rows: list, row: dict, files: dict, finish
         try:                                       # the review's MEDIUM: the comparison seal open made, made again
             thresholds_sha = hashlib.sha256(_frozen(repo, commit, thresholds.NAME) or b"").hexdigest()
             n = thresholds.read(repo, commit)[0]["n"][first["look"]]
-            if result.get("pins") != final.pins_at(repo, commit, thresholds_sha, running=False) or result.get(
-                    "n") != draws.look_sizes(n["B-mixed"], n["B-sparse"]):
+            if not final.covers(result.get("pins"), final.pins_at(repo, commit, thresholds_sha, running=False)) or \
+                    result.get("n") != draws.look_sizes(n["B-mixed"], n["B-sparse"]):
                 return ["the committed replay did not run at this freeze with the first look's n"]
             final.replay_compare(repo, commit, first, fields, ours[-1], result, output[1])
         except (Refused, KeyError, TypeError, ValueError) as exc:
@@ -1249,8 +1265,9 @@ def _result_problems(repo: Path, rows: list, row: dict, result: dict, files: dic
         problems.append(f"the rule cannot be run again on the committed output ({exc})")
     try:
         held = _frozen(repo, row["freeze_commit"], final.thresholds.NAME) or b""
+        listed = (row.get("rehearsal") or {}).get("product_files")
         if result.get("pins") != final.pins_at(repo, row["freeze_commit"], hashlib.sha256(held).hexdigest(),
-                                               running=False):
+                                               running=False, product=listed if isinstance(listed, dict) else {}):
             problems.append("the result line's pins are not the hashes at the freeze")
     except (Refused, KeyError) as exc:
         problems.append(f"the pins cannot be computed at the freeze ({exc})")
@@ -1264,6 +1281,24 @@ def _set_of(output: bytes):
     except ValueError:
         return None
     return data.get("set") if isinstance(data, dict) else None
+
+
+def _pinned_problems(repo: Path, row: dict, output) -> list[str]:
+    """The open line's pinned product files against part (a) derived again at the freeze and part (b) as the
+    committed rehearsal output records it (PREREGISTRATION 11, Correction 45)."""
+    from . import pinned                      # imported here: it imports this module
+    listed = (row.get("rehearsal") or {}).get("product_files")
+    try:
+        if output is None:
+            return []                          # reported with the rehearsal's other files
+        m1 = strict_json(output[1])["product_files"]["m1"]
+        want = {**pinned.loaded(repo, row["freeze_commit"]), **pinned.hashed(repo, row["freeze_commit"], m1)}
+    except (Refused, ValueError, KeyError, TypeError) as exc:
+        return [f"the pinned product files cannot be derived again at the freeze ({exc})"]
+    if listed != dict(sorted(want.items())):
+        return ["the open line's pinned product files are not part (a) derived again at the freeze joined with the "
+                "M1 imports the committed rehearsal output records (Correction 45)"]
+    return []
 
 
 def _rehearsal_problems(repo: Path, row: dict, files: dict) -> list[str]:
@@ -1299,6 +1334,7 @@ def _rehearsal_problems(repo: Path, row: dict, files: dict) -> list[str]:
             problems.append(f"the rehearsal's valid line in {rel} is not the one its pinned output records")
         if (result.get("output_sha256"), result.get("verdict")) != (record.get("output_sha256"), record.get("verdict")):
             problems.append(f"the rehearsal's result in {rel} is not the one the open line pinned")
+        problems += _pinned_problems(repo, row, files.get(record.get("output_sha256")))
         voids = rehearsal_voids(lines, result.get("look"), row.get("freeze_commit"))
         if voids != record.get("voids"):
             problems.append(f"the void rehearsals at the freeze in {rel} are not the ones the open line pinned")
