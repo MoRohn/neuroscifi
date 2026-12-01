@@ -41,10 +41,10 @@ def proposed(db):
 
 
 def test_the_words_of_migration_24_are_the_contracts_words():
-    assert schema.MCS_BY_VERSION == schema.MCS_LAST_VERSION == schema.SCHEMA_VERSION == 24
-    assert schema._MCS5_PROFILE_BY == contracts.PROFILE_BY == ("owner", "sentinel", "lifecycle")
+    assert schema.MCS_BY_VERSION == 24 < schema.MCS_LAST_VERSION == schema.SCHEMA_VERSION    # 25: test_schema_25
+    assert schema._MCS5_PROFILE_BY == contracts.PROFILE_BY[:3] == ("owner", "sentinel", "lifecycle")
     assert schema._MCS5_REJECT_REASONS == contracts.REJECT_REASONS
-    assert schema._MCS5_CLOSE_REASONS == contracts.DEFICIENCY_CLOSE_REASONS
+    assert schema._MCS5_CLOSE_REASONS == contracts.DEFICIENCY_CLOSE_REASONS[:5]
     assert contracts.DEFICIENCY_CLOSE_REASONS[:4] == schema._MCS4_CLOSE_REASONS       # no word of 23 changed
     assert schema._W5_KINDS["reason"] == contracts.JSON_KINDS["reason"]
     assert set(contracts.REJECT_REASONS) <= set(contracts.JSON_KINDS["reason"])
@@ -107,7 +107,7 @@ def test_a_file_at_23_is_copied_and_its_revisions_read_as_owner(tmp_path, monkey
         old.close()
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 24
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         assert len(checkpoints.listing(db)) == 1
         assert db.execute("SELECT by FROM mcs_profiles").fetchall() == [("owner",)]
         cols = COLUMNS["mcs_profiles"][:-1]
@@ -125,7 +125,8 @@ def test_one_safety_copy_for_a_file_going_to_24(tmp_path, monkeypatch, version):
     _at(monkeypatch, path, version)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 24 and len(checkpoints.listing(db)) == 1
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
+        assert len(checkpoints.listing(db)) == 1
     finally:
         db.close()
 
@@ -154,9 +155,9 @@ def test_the_software_of_schema_23_refuses_a_file_at_24(tmp_path):
     (where / "open.py").write_text("import sys\nfrom neuroscifi.instance import store\n"
                                    "try:\n    store.open_existing(sys.argv[1])\nexcept Exception as e:\n    print(e)\n")
     said = _before.run(where / "src", where, where / "open.py", path).stdout
-    assert said.startswith("Instance schema 24 is newer than this software (23)")
+    assert said.startswith(f"Instance schema {schema.SCHEMA_VERSION} is newer than this software (23)")
     with closing(sqlite3.connect(path)) as raw:
-        assert raw.execute("PRAGMA user_version").fetchone()[0] == 24
+        assert raw.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
 
 
 # ---- lineage.end_proposals (Correction 47, item 2) -------------------------------------------------------------------

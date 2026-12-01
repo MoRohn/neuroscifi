@@ -136,7 +136,8 @@ PROPOSAL_TRANSITIONS = (("drafted", "experimenting"), ("experimenting", SUPPORTE
                         ("supported", "expired"), ("approved", "applied"), ("approved", "experimenting"),
                         ("applied", "retained"), ("applied", "rolled_back")) + tuple(
     (state, "withdrawn") for state in PROPOSAL_OPEN_STATES) + tuple(
-    (state, "ended") for state in PROPOSAL_OPEN_STATES)     # only by lineage, when a reading leaves the epoch
+    (state, "ended") for state in PROPOSAL_OPEN_STATES) + (   # only by lineage, when a reading leaves the epoch
+    ("approved", "expired"),)   # migration 25 (Correction 48): approved and not applied within 30 days of its approval
 # The states in which a proposal has reached `supported`: one that is ended from one of them keeps outcome
 # 'supported', and its to_index is not excluded for the segment (Correction 46, B2 and B4).
 PROPOSAL_REACHED_SUPPORTED = (SUPPORTED, "approved", "applied")
@@ -154,7 +155,8 @@ PROFILE_STATES = ("applied", "rolled_back", "reset")
 # Who wrote a profile revision (migration 24, `mcs_profiles.by`; Correction 48): the owner's command, the sentinel's
 # rollback, or the lifecycle (an apply, a reset when the setting is turned off or the mechanism reverted). Revisions
 # written before migration 24 read as 'owner', which errs against M1.
-PROFILE_BY = ("owner", "sentinel", "lifecycle")
+PROFILE_BY = ("owner", "sentinel", "lifecycle",
+              "integrity")   # migration 25 (Correction 48): a registry-integrity rollback (no cooldown, not a regret)
 REVISION_CAUSE_PREFIX = "mcs:profile:r"   # a `belief_revisions` cause is this plus the revision number
 
 # ---- holds (section 3.1 `mcs_holds`) -------------------------------------------------------------------------------
@@ -187,6 +189,10 @@ ACTORS = ("system", "owner", "sentinel")
 # names it.
 DEFICIENCY_MEASURE_KEYS = ("a", "b", "segment_start", "to_index", "variant")       # own counts at naming, candidate
 PROPOSAL_BASIS_KEYS = ("a", "b", "segment_start", "forward_score", "last_a", "last_b")    # naming; the forward test
+# Keys a non-ended proposal's basis may hold besides those (migration 25). `paused`: 1 when the last pass was not clear
+# (7.6: the next stretch is not counted), 0 when it was, a bit as JSON_KINDS says; a basis written without it (before
+# migration 25) reads as 0. An `ended` basis holds ENDED_BASIS_KEYS only.
+PROPOSAL_BASIS_OPTIONAL_KEYS = ("paused",)
 ENDED_BASIS_KEYS = ("segment_start", "readings")   # an `ended` proposal: segment start, a + b at naming (Corr. 46)
 PROPOSAL_HISTORY_KEYS = ("state", "at", "by", "reason", "state_version", "outcome")       # one per transition
 PROPOSAL_HISTORY_REQUIRED = ("state", "at", "by", "state_version")    # reason and outcome only when there is one
@@ -205,7 +211,8 @@ REASON_REGRET = "regret"                     # the sentinel rolled a profile bac
 REASON_OPEN_QUESTION = "open_question"       # an apply refused while the epoch has an open question (7.12)
 REASONS = (REASON_NO_LONGER_HOLDS, REASON_REGRET, REASON_OPEN_QUESTION)
 DEFICIENCY_CLOSE_REASONS = (REASON_NO_LONGER_HOLDS, "segment_ended", "mechanism_reverted", "setting_off",
-                            "no_candidate")   # migration 24: no grid value remains whose projection is not excluded
+                            "no_candidate",   # migration 24: no grid value remains whose projection is not excluded
+                            "rolled_back")    # migration 25 (Correction 48): the sentinel's regret rollback closed it
 # The owner's reasons for `nsf mcs reject ID --reason CODE` (migration 24; the documents name none: a minimal list in
 # plain words, for their author to confirm): not now; the value proposed is wrong; never change this scope; another.
 REJECT_REASONS = ("not_now", "wrong_value", "do_not_change_this", "other")
@@ -241,6 +248,6 @@ JSON_KINDS = {"a": "count", "b": "count", "segment_start": "count", "readings": 
               "last_b": "count", "state_version": "count", "to_index": "index", "forward_score": "score", "at": "time",
               "variant": PROPOSAL_RULE_VERSIONS, "state": PROPOSAL_STATES, "by": ACTORS,
               "reason": REASONS + DEFICIENCY_CLOSE_REASONS[1:4] + REJECT_REASONS, "outcome": PROPOSAL_OUTCOMES,
-              "p": "probability", "llr": "score", "value": "bit"}
-W4_JSON_KEYS = tuple(dict.fromkeys(DEFICIENCY_MEASURE_KEYS + PROPOSAL_BASIS_KEYS + ENDED_BASIS_KEYS
-                                   + PROPOSAL_HISTORY_KEYS + PROFILE_BASIS_KEYS))
+              "p": "probability", "llr": "score", "value": "bit", "paused": "bit"}
+W4_JSON_KEYS = tuple(dict.fromkeys(DEFICIENCY_MEASURE_KEYS + PROPOSAL_BASIS_KEYS + PROPOSAL_BASIS_OPTIONAL_KEYS
+                                   + ENDED_BASIS_KEYS + PROPOSAL_HISTORY_KEYS + PROFILE_BASIS_KEYS))

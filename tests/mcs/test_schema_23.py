@@ -133,7 +133,7 @@ def full(db):
 
 def test_version_23_is_the_wave_4_tables_appended_last():
     number = next(i for i, s in enumerate(schema.MIGRATIONS) if "CREATE TABLE IF NOT EXISTS mcs_deficiencies(" in s)
-    assert number + 1 == schema.MCS_W4_VERSION == 23 and schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 24
+    assert number + 1 == schema.MCS_W4_VERSION == 23 and schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 25
     assert all(not any(t + "(" in script for t in W4) for script in schema.MIGRATIONS[:number])
 
 
@@ -171,13 +171,13 @@ def test_the_fixed_words_of_the_schema_are_the_contracts_words():
     assert schema._MCS4_PROPOSAL_STATES == contracts.PROPOSAL_STATES
     assert schema._MCS4_OPEN_STATES == contracts.PROPOSAL_OPEN_STATES
     assert schema._MCS4_REACHED_SUPPORTED == contracts.PROPOSAL_REACHED_SUPPORTED
-    assert schema._MCS4_TRANSITIONS == contracts.PROPOSAL_TRANSITIONS
+    assert contracts.PROPOSAL_TRANSITIONS[:len(schema._MCS4_TRANSITIONS)] == schema._MCS4_TRANSITIONS   # 25: +1
     assert _quoted(schema._MCS4_OUTCOMES) == contracts.PROPOSAL_OUTCOMES
     assert schema._MCS4_RULE_VERSIONS == contracts.PROPOSAL_RULE_VERSIONS
     assert _quoted(schema._MCS4_PROFILE_STATES) == contracts.PROFILE_STATES
     assert _quoted(schema._MCS4_DEFICIENCY_STATUSES) == contracts.DEFICIENCY_STATUSES
     assert _quoted(schema._MCS4_CRITERIA) == contracts.DEFICIENCY_CRITERIA
-    assert schema._MCS5_CLOSE_REASONS == contracts.DEFICIENCY_CLOSE_REASONS
+    assert contracts.DEFICIENCY_CLOSE_REASONS[:len(schema._MCS5_CLOSE_REASONS)] == schema._MCS5_CLOSE_REASONS
     assert schema._MCS4_REASONS == contracts.REASONS and schema._MCS4_ACTORS == contracts.ACTORS
     assert _quoted(schema._MCS4_HOLD_TARGETS) == contracts.HOLD_TARGETS
     assert _quoted(schema._MCS4_HOLD_BY) == contracts.HOLD_BY
@@ -189,7 +189,8 @@ def test_the_fixed_words_of_the_schema_are_the_contracts_words():
     assert schema._MCS4_HISTORY_KEYS == contracts.PROPOSAL_HISTORY_KEYS
     assert schema._MCS4_HISTORY_REQUIRED == contracts.PROPOSAL_HISTORY_REQUIRED
     assert schema._MCS4_PROFILE_KEYS == contracts.PROFILE_BASIS_KEYS
-    assert schema._W5_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS}
+    assert schema._W5_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS
+                                and k not in contracts.PROPOSAL_BASIS_OPTIONAL_KEYS}      # (25's: test_schema_25)
     assert set(contracts.JSON_KINDS) - set(contracts.W4_JSON_KEYS) == set(contracts.JSON_KEYS)
     bounds = contracts.JSON_BOUNDS
     assert (schema._MCS_COUNT_MAX, schema._MCS_SCORE_MAX, schema._MCS_TIME_MAX, schema._MCS_DIGITS) == \
@@ -880,7 +881,8 @@ def test_each_json_column_holds_exactly_its_own_keys(proposed, table, column, ke
         insert(db, "mcs_profiles", revision=3, value_index=1, state="reset", proposal_id=None, basis=dumps(own))
         return
     db.execute(f"UPDATE {table} SET {column}=?", (dumps(own),))
-    for other in set(contracts.W4_JSON_KEYS) - set(keys):
+    optional = contracts.PROPOSAL_BASIS_OPTIONAL_KEYS if table == "mcs_proposals" else ()    # migration 25: paused
+    for other in set(contracts.W4_JSON_KEYS) - set(keys) - set(optional):
         refused(db, f"UPDATE {table} SET {column}=?", (dumps(own | {other: VALID.get(other, 1)}),))
     for missing in keys:
         refused(db, f"UPDATE {table} SET {column}=?", (dumps({k: v for k, v in own.items() if k != missing}),))

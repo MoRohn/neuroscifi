@@ -75,7 +75,7 @@ def refused(db, sql, params=(), match=None):
 def test_version_22_is_the_mcs_tables_appended_last():
     number = next(i for i, s in enumerate(schema.MIGRATIONS) if "CREATE TABLE IF NOT EXISTS mcs_predictions(" in s)
     assert number + 1 == schema.MCS_FIRST_VERSION == 22
-    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 24      # Wave 4's (tests/mcs/test_schema_2[34].py)
+    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 25      # Wave 4's (tests/mcs/test_schema_2[345].py)
     assert all("mcs_" not in script for script in schema.MIGRATIONS[:number])
 
 

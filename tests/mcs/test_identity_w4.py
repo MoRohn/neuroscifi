@@ -73,7 +73,7 @@ def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base
     assert (born.pop("schema_version"), born_before.pop("schema_version")) == (schema.SCHEMA_VERSION, 22)
     assert born == born_before and new_meta == old_meta
     with closing(sqlite3.connect(tmp_path / "s1.sqlite")) as made:
-        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 24
+        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 25
 
 
 HEAD_23 = "f663db7"          # the commit lane 4-C1 started from: schema 23
@@ -99,11 +99,15 @@ def test_s1_against_schema_23_differs_by_migration_24_only(head, tmp_path):
     before, after = _objects(head_path), _objects(tmp_path / "s1.sqlite")
     changed = {k for k in before if k in after and before[k] != after[k]}
     assert changed == {("table", "mcs_profiles"), ("trigger", "mcs_deficiencies_closed_once"),
-                       ("trigger", "mcs_proposals_bounded_json_i"), ("trigger", "mcs_proposals_bounded_json_u")}
-    assert set(after) - set(before) == {("trigger", "mcs_profiles_by_given")} and not set(before) - set(after)
+                       ("trigger", "mcs_proposals_bounded_json_i"), ("trigger", "mcs_proposals_bounded_json_u"),
+                       ("trigger", "mcs_proposals_moved_by_the_rules"), ("trigger", "mcs_profiles_bounded_json"),
+                       ("trigger", "mcs_deficiencies_bounded_json_i"),
+                       ("trigger", "mcs_deficiencies_bounded_json_u")}     # (the last four: migration 25)
+    assert set(after) - set(before) == {("trigger", "mcs_profiles_by_given"),
+                                        ("index", "mcs_holds_uncleared")} and not set(before) - set(after)
     old, new = _rows(head_path), _rows(tmp_path / "s1.sqlite")
     assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
     old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
     born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
-    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (24, 23)
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (25, 23)
     assert born == born_before and new_meta == old_meta

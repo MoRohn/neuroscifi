@@ -2,7 +2,7 @@
 
 ## 1. How the instance database is versioned
 
-The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
+The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
 
 - **Forward only.** Opening an instance with `nsf` applies every pending migration in order, each in one transaction that also sets `user_version`. The version is read again under the write lock, so two processes opening an old file at once apply each migration once; a migration that fails is rolled back. There are no down-migrations. A released migration is never edited; changes arrive as a new migration.
 - **Newer than the software is refused.** If `user_version` is greater than the software's version, the command stops with "Instance schema N is newer than this software (M)" and changes nothing. Do not run older software on a database an upgrade has opened.
@@ -165,6 +165,32 @@ same `NSF_MIGRATE_WITHOUT_CHECKPOINT=1` way past it. Software of schema 23 or ea
 putting back your own copy of the file from before the upgrade (section 2, Rollback). Unlike versions 22 and 23,
 this migration's statements cannot be run a second time on a file that already has the column; the software runs
 each migration once.
+
+**Version 25 (the Metaplastic Cognitive System, Wave 4; PREREGISTRATION Correction 48).** A proposal's `basis` may
+hold `paused`, 0 or 1: whether the last pass of its forward test found the scope not clear (ARCHITECTURE 7.6), which
+the lifecycle had marked by storing the largest count in `last_a` and `last_b`. It is a bit (the integer 0 or 1, as
+the Wave 1 key `value` already is), not a JSON true or false, so that it is checked as every other number of these
+columns is; `true`, `"1"`, `1.0`, `-0` and a key written twice are refused, and an `ended` proposal's basis never
+holds it. From this version no Wave 4 JSON value (a deficiency's measure, a proposal's basis and each entry of its
+history, a profile revision's basis) may hold a key written twice or the integer `-0`; no writer of this software
+produces either, and a stored value without them stays valid. No stored row
+is rewritten: no individual holds a proposal yet (the lifecycle that writes them is not released), so nothing
+converts the old marker, and a basis without `paused` stays valid and reads as 0. An index of the holds in force
+(`mcs_holds_uncleared`) makes the check for a hold read those alone, however many holds were cleared. Three words of
+Correction 48: an `approved` proposal not applied within 30 days may expire, a deficiency may close `rolled_back`
+(the sentinel's regret rollback), and a profile revision may be written by `integrity` (a registry-integrity
+rollback). The words a revision's writer may be were a column CHECK of `mcs_profiles` (version 24), which SQLite
+cannot change in place, so version 25 builds that one table again: its rows are copied aside with their row ids,
+the table is created again with a CHECK on the shape of the word only, the rows are copied back, and its indexes and
+triggers are created again as versions 23 and 24 wrote them, with two exceptions: `mcs_profiles_by_given` now holds
+the words, so a later word never needs a rebuild, and `mcs_profiles_bounded_json` differs from version 23's text by
+the refusal of a key written twice and of `-0`. All of it is one transaction: a failure anywhere leaves the file at version 24 as it was. It changes no
+row's content and takes milliseconds. Before applying it, the software takes the same safety copy as before versions
+22 to 24 (one copy, whatever the version the file comes from), with the same refusal and the same
+`NSF_MIGRATE_WITHOUT_CHECKPOINT=1` way past it. Software of schema 24 or earlier refuses a version-25 file ("Instance
+schema 25 is newer than this software (24)"); going back means installing the earlier software and putting back
+your own copy of the file from before the upgrade (section 2, Rollback). Unlike version 24, this migration's
+statements can run a second time on a file that has them and change nothing.
 
 ## 2. Upgrade procedure
 

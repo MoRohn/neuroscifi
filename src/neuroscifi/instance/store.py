@@ -898,8 +898,8 @@ def _folder_problem(folder):
 
 
 def _checkpoint_before_mcs(db, path):
-    """Before an MCS migration (schema.MCS_FIRST_VERSION 22 to MCS_LAST_VERSION 24) runs on an existing individual,
-    take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take a file at 22 or 23 as it is, take a
+    """Before an MCS migration (schema.MCS_FIRST_VERSION 22 to MCS_LAST_VERSION 25) runs on an existing individual,
+    take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take a file at 22 to 24 as it is, take a
     checkpoint of it (checkpoints.create, into
     checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes
     (UPGRADE_LOCK; the version is read again once it is held, so however many processes open the file at once exactly
@@ -908,7 +908,7 @@ def _checkpoint_before_mcs(db, path):
     saved, no MCS migration is applied and WritesPaused says why in one sentence with both ways forward: fix
     what is wrong (make room, a folder that can be written), or repeat the command with
     NSF_MIGRATE_WITHOUT_CHECKPOINT=1.
-    One copy for a file going from 21 or older to 24, taken at 21. No copy is taken for a file already at 24 or
+    One copy for a file going from 21 or older to 25, taken at 21. No copy is taken for a file already at 25 or
     later, for one that holds only what `nsf init` wrote
     (_holds_nothing), or with that variable set to 1 (said on stderr). Returns the checkpoint's row, or None."""
     import fcntl
@@ -924,7 +924,7 @@ def _checkpoint_before_mcs(db, path):
     if db.execute("PRAGMA query_only").fetchone()[0] or not os.access(path, os.W_OK):
         raise WritesPaused(f"This individual cannot be upgraded to this version of NeuroSciFi because its file {path} "
                            "cannot be written; let the user that runs NeuroSciFi write it, then run the command again.")
-    at = migrate(db, until=MCS_FIRST_VERSION - 1)          # 21, or 22 or 23 for a file already there
+    at = migrate(db, until=MCS_FIRST_VERSION - 1)          # 21, or 22 to 24 for a file already there
     if at >= MCS_LAST_VERSION or _holds_nothing(db):
         return None                         # (migrate is safe across processes; open_existing applies the rest)
     from . import checkpoints       # lazy: checkpoints imports this module

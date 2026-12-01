@@ -624,7 +624,6 @@ _NO_IMAGINED_MCS_23 = {
 # triggers holding those word lists are dropped and created again here with the new words (contracts.py's, written out;
 # tests/mcs/test_schema_24.py keeps them equal), so a new file and one at 21, 22 or 23 end with the same schema.
 MCS_BY_VERSION = 24
-MCS_LAST_VERSION = 24       # the last MCS migration: store takes its safety copy before any of them (ARCHITECTURE 14)
 _MCS5_PROFILE_BY = ("owner", "sentinel", "lifecycle")                       # contracts.PROFILE_BY
 _MCS5_REJECT_REASONS = ("not_now", "wrong_value", "do_not_change_this", "other")   # contracts.REJECT_REASONS
 _MCS5_CLOSE_REASONS = _MCS4_CLOSE_REASONS + ("no_candidate",)               # contracts.DEFICIENCY_CLOSE_REASONS
@@ -650,6 +649,121 @@ _TRIGGERS_24 = {
     "mcs_profiles_by_given": f"""CREATE TRIGGER IF NOT EXISTS mcs_profiles_by_given BEFORE INSERT ON mcs_profiles
       WHEN NEW.by IS NULL {_refuse('an MCS profile revision says who wrote it: owner, sentinel or lifecycle')}""",
 }
+
+# Version 25 (MCS Wave 4, lane 4-C fixes; PREREGISTRATION Correction 48): a proposal's basis may say whether the last
+# pass of its forward test was clear (`paused`, a bit: ARCHITECTURE 7.6), where the lifecycle had stored the largest
+# count in last_a and last_b; the uncleared holds get an index of their own, so the lookup of homeostasis.holds reads
+# them alone, however many holds were cleared; an approved proposal may expire; a deficiency may close `rolled_back`;
+# a profile revision may be written by `integrity`. The triggers holding those lists are dropped and created again
+# with the new words (contracts.py's, written out; tests/mcs/test_schema_25.py keeps them equal). From this version
+# every Wave 4 JSON column (a deficiency's measure, a proposal's basis and each history entry, a profile's basis)
+# also refuses a key written twice (json_each reads both, and a reader keeps one of them) and the integer -0 (a second
+# spelling of 0): their bounded_json triggers are created again with that term. The words of mcs_profiles.by were a column CHECK (version 24), which SQLite
+# cannot change in place: the table is built again, its rows copied with their rowids, its CHECK now the shape of a
+# word and the words in mcs_profiles_by_given, so a later word is a trigger change. No row's content changes: a basis
+# without `paused` stays valid and reads as 0.
+MCS_PAUSED_VERSION = 25
+MCS_LAST_VERSION = 25       # the last MCS migration: store takes its safety copy before any of them (ARCHITECTURE 14)
+_MCS6_BASIS_OPTIONAL = ("paused",)                                          # contracts.PROPOSAL_BASIS_OPTIONAL_KEYS
+_W6_KINDS = _W5_KINDS | {"paused": "bit"}                                   # contracts.JSON_KINDS
+_MCS6_TRANSITIONS = _MCS4_TRANSITIONS + (("approved", "expired"),)          # contracts.PROPOSAL_TRANSITIONS
+_MCS6_CLOSE_REASONS = _MCS5_CLOSE_REASONS + ("rolled_back",)                # contracts.DEFICIENCY_CLOSE_REASONS
+_MCS6_PROFILE_BY = _MCS5_PROFILE_BY + ("integrity",)                        # contracts.PROFILE_BY
+
+
+def _twice(value):
+    """SQL: the JSON object `value` (an expression that is NULL or valid JSON) has a key written twice: json_each reads
+    both, and a reader keeps one of them."""
+    return f"(SELECT count(*) FROM json_each({value})) != (SELECT count(DISTINCT key) FROM json_each({value}))"
+
+
+def _minus_zero(expr):
+    """SQL: the JSON text `expr` holds the integer -0 as a value (a second spelling of 0; a real -0.0 is not it)."""
+    return f"{expr} GLOB '*:-0[,}}]*'"
+
+
+def _object_bad_25(expr, kinds, keys, required):
+    """_object_bad, and from version 25 no key written twice and no -0."""
+    return (f"({_object_bad(expr, kinds, keys, required)} OR "
+            f"{_twice(f'(CASE WHEN json_valid({expr}) THEN {expr} END)')} OR {_minus_zero(expr)})")
+
+
+def _history_bad_25(expr):
+    """_history_bad with version 24's words, and from version 25 no entry with a key written twice and no -0."""
+    value = f"(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'array' THEN {expr} END)"
+    return (f"({_history_bad(expr, _W5_KINDS)} OR EXISTS (SELECT 1 FROM json_each({value}) e WHERE e.type = 'object' "
+            f"AND {_twice('e.value')}) OR {_minus_zero(expr)})")
+
+
+_BASIS_BAD_25 = (f"(CASE WHEN NEW.state = 'ended' THEN {_object_bad('NEW.basis', _W4_KINDS, _MCS4_ENDED_KEYS, _MCS4_ENDED_KEYS)} "
+                 f"ELSE {_object_bad('NEW.basis', _W6_KINDS, _MCS4_BASIS_KEYS + _MCS6_BASIS_OPTIONAL, _MCS4_BASIS_KEYS)} "
+                 f"END OR {_twice('(CASE WHEN json_valid(NEW.basis) THEN NEW.basis END)')} OR {_minus_zero('NEW.basis')})")
+_MEASURE_BAD = _object_bad("NEW.measure", _W4_KINDS, _MCS4_MEASURE_KEYS, _MCS4_MEASURE_KEYS)
+_PROFILE_BASIS_BAD = _object_bad("NEW.basis", _W4_KINDS, _MCS4_PROFILE_KEYS, _MCS4_PROFILE_KEYS)
+
+
+def _recreated_24(name, old, new):
+    """Version 24's statement of trigger `name` (a DROP, then the CREATE) with `old` replaced by `new`."""
+    statement = _TRIGGERS_24[name]
+    assert statement.count(old) == 1, name
+    return statement.replace(old, new)
+
+
+assert all(_TRIGGERS_24[n].count(_history_bad("NEW.history", _W5_KINDS)) == 1
+           for n in ("mcs_proposals_bounded_json_i", "mcs_proposals_bounded_json_u"))
+_TRIGGERS_25 = {name: _recreated_24(name, _BASIS_BAD, _BASIS_BAD_25).replace(
+    _history_bad("NEW.history", _W5_KINDS), _history_bad_25("NEW.history"))
+                for name in ("mcs_proposals_bounded_json_i", "mcs_proposals_bounded_json_u")} | {
+    name: _recreated(name, _MEASURE_BAD, _object_bad_25("NEW.measure", _W4_KINDS, _MCS4_MEASURE_KEYS,
+                                                        _MCS4_MEASURE_KEYS))
+    for name in ("mcs_deficiencies_bounded_json_i", "mcs_deficiencies_bounded_json_u")} | {
+    "mcs_proposals_moved_by_the_rules": _recreated("mcs_proposals_moved_by_the_rules", _TRANSITION, " OR ".join(
+        f"(OLD.state = '{a}' AND NEW.state = '{b}')" for a, b in _MCS6_TRANSITIONS)),
+    "mcs_deficiencies_closed_once": _recreated_24("mcs_deficiencies_closed_once", _words(_MCS5_CLOSE_REASONS),
+                                                  _words(_MCS6_CLOSE_REASONS)),
+}
+# homeostasis.holds: WHERE cleared_at IS NULL AND (...) ORDER BY at, id reads this index in its order, no sort
+_INDEX_25 = "CREATE INDEX IF NOT EXISTS mcs_holds_uncleared ON mcs_holds(at, id) WHERE cleared_at IS NULL"
+# mcs_profiles built again: version 23's table and version 24's column `by`, whose CHECK is now a word's shape; its
+# indexes and triggers are version 23's and 24's statements, but mcs_profiles_by_given, which now holds the words.
+_PROFILE_COLUMNS = ("scope_digest", "epoch_digest", "parameter", "revision", "value_index", "state", "proposal_id",
+                    "applied_at", "applied_state_version", "basis", "by")
+_PROFILES_25 = """CREATE TABLE IF NOT EXISTS mcs_profiles(
+      scope_digest TEXT NOT NULL CHECK(""" + _digest4("scope_digest") + """),
+      epoch_digest TEXT NOT NULL CHECK(""" + _digest4("epoch_digest") + """),
+      parameter TEXT NOT NULL CHECK(""" + _word4("parameter") + """),
+      revision INTEGER NOT NULL CHECK(typeof(revision)='integer' AND revision >= 1),
+      value_index INTEGER NOT NULL CHECK(typeof(value_index) = 'integer' AND value_index >= 0),
+      state TEXT NOT NULL CHECK(""" + _txt("state") + """ AND state IN (""" + _MCS4_PROFILE_STATES + """)),
+      proposal_id TEXT CHECK(proposal_id IS NULL OR (""" + _id4("proposal_id", "mp_") + """)),
+      applied_at REAL NOT NULL CHECK(typeof(applied_at) IN ('real','integer')),
+      applied_state_version INTEGER NOT NULL CHECK(typeof(applied_state_version)='integer'
+        AND applied_state_version >= 0),
+      basis TEXT NOT NULL CHECK(""" + _canonical("basis") + """),
+      by TEXT CHECK(by IS NULL OR (""" + _word4("by") + """)),            -- its words: mcs_profiles_by_given
+      CHECK(parameter != 'beliefs.reading_error' OR value_index <= 4),     -- the grid of registry.PARAMETERS
+      CHECK(revision > 1 OR state = 'applied'),
+      PRIMARY KEY(scope_digest, parameter, revision))"""
+_PROFILE_INDEXES_25 = ("CREATE INDEX IF NOT EXISTS mcs_profiles_epoch ON mcs_profiles(epoch_digest)",
+                       "CREATE INDEX IF NOT EXISTS mcs_profiles_proposal ON mcs_profiles(proposal_id) "
+                       "WHERE proposal_id IS NOT NULL")
+_PROFILE_TRIGGERS_25 = [_TRIGGERS_23[n] for n in ("mcs_profiles_fixed_words", "mcs_profiles_append_only",
+                                                  "mcs_profiles_deleted_from_the_first")]
+assert _TRIGGERS_23["mcs_profiles_bounded_json"].count(_PROFILE_BASIS_BAD) == 1
+_PROFILE_TRIGGERS_25 += [_TRIGGERS_23["mcs_profiles_bounded_json"].replace(       # 23's, but no key twice and no -0
+    _PROFILE_BASIS_BAD, _object_bad_25("NEW.basis", _W4_KINDS, _MCS4_PROFILE_KEYS, _MCS4_PROFILE_KEYS))]
+_PROFILE_TRIGGERS_25 += [f"""CREATE TRIGGER IF NOT EXISTS mcs_profiles_by_given BEFORE INSERT ON mcs_profiles
+      WHEN NEW.by IS NULL OR NEW.by NOT IN ({_words(_MCS6_PROFILE_BY)})
+      {_refuse('an MCS profile revision says who wrote it: owner, sentinel, lifecycle or integrity')}"""]
+_PROFILE_TRIGGERS_25 += [*_no_imagined_triggers({"mcs_profiles": _NO_IMAGINED_MCS_23["mcs_profiles"]}).values(),
+                         *_no_artifact_triggers({"mcs_profiles": _NO_IMAGINED_MCS_23["mcs_profiles"]}).values()]
+_REBUILD_25 = (
+    "DROP TABLE IF EXISTS temp.mcs_profiles_25;\n"
+    "CREATE TEMP TABLE mcs_profiles_25 AS SELECT rowid AS kept_rowid, * FROM main.mcs_profiles;\n"
+    "DROP TABLE main.mcs_profiles;\n" + _PROFILES_25 + ";\n"
+    f"INSERT INTO main.mcs_profiles(rowid, {', '.join(_PROFILE_COLUMNS)}) SELECT kept_rowid, "
+    f"{', '.join(_PROFILE_COLUMNS)} FROM temp.mcs_profiles_25 ORDER BY kept_rowid;\n"
+    "DROP TABLE temp.mcs_profiles_25;\n" + ";\n".join((*_PROFILE_INDEXES_25, *_PROFILE_TRIGGERS_25)) + ";\n")
 
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
@@ -1589,6 +1703,13 @@ MIGRATIONS = [
     DROP TRIGGER IF EXISTS mcs_profiles_append_only;
     UPDATE mcs_profiles SET by = 'owner' WHERE by IS NULL;
     """ + _TRIGGERS_23["mcs_profiles_append_only"] + ";\n" + ";\n".join(_TRIGGERS_24.values()) + ";\n",
+    # ---- version 25 (MCS Wave 4, lane 4-C fixes: a proposal's basis says whether the last pass was clear; held holds)
+    """
+    -- mcs_proposals.basis may hold `paused` (0 or 1) in every state but `ended`; an approved proposal may expire; a
+    -- deficiency may close `rolled_back`; mcs_profiles is built again so that `by` may be `integrity` (its rows
+    -- copied with their rowids, in this migration's transaction, before its triggers exist again). DROP and CREATE
+    -- IF NOT EXISTS throughout, so the statements can run again on a file that has them.
+    """ + ";\n".join(_TRIGGERS_25.values()) + ";\n" + _INDEX_25 + ";\n" + _REBUILD_25,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
