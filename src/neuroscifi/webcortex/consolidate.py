@@ -60,7 +60,7 @@ from datetime import datetime, timezone
 import re
 
 from ..instance import store
-from . import claims as _claims, evolution, knowledge, state
+from . import claims as _claims, evolution, independence, knowledge, state
 from .curiosity import entropy
 
 MIN_RELEVANCE = 0.0          # a cluster needs at least one claim with relevance above this
@@ -612,11 +612,14 @@ def _unverified(verdict, cluster=None) -> list[str]:
     return out
 
 
-def _meets_bar(cluster, cfg, verdict):
+def _meets_bar(cluster, cfg, verdict, *, need=0, decision=None):
     """ADR-038: the ADR-035 state must be 'supported' (corroboration, or a direct authoritative record when nothing
     contradicts) and the cluster has no contradiction. For corroboration the owner's floors apply on top
     (auto_provisional_min_sources independent groups, auto_provisional_min_confidence over the category posterior);
-    they can only raise the ADR-035 bar, never lower it."""
+    they can only raise the ADR-035 bar, never lower it. With independence_relation "tri_state" in force (never while
+    independence.REVIEWED is False) the groups counted must also be pairwise independent (`decision`: what
+    evolution.cluster_verdict filled in; `need`: a further number of groups the caller requires, as the supersession
+    rule's supersession_min_sources)."""
     reasons = []
     if verdict["state"] != "supported":
         reasons += _unverified(verdict)
@@ -629,7 +632,35 @@ def _meets_bar(cluster, cfg, verdict):
                            f"{cfg.auto_provisional_min_confidence:.2f}")
     if cluster.contradicting:
         reasons.append("the sources contradict each other")
+    if verdict["state"] == "supported" and independence.mode(cfg) == independence.TRI_STATE:
+        strict = _strict(cluster, cfg, verdict, decision, need)
+        if strict is not None:
+            reasons.append(f"a stricter source check holds it: {strict[1]}")
     return not reasons, reasons
+
+
+def _strict(cluster, cfg, verdict, decision, need=0):
+    """(reason word, plain clause) when the source relation's requirement (ARCHITECTURE section 10: k independent
+    groups met only by k groups that are pairwise independent) is not met, k being the largest of the verdict's own,
+    auto_provisional_min_sources and `need`; None when it is met or an authority supports the statement
+    (independence.shortfall)."""
+    return independence.shortfall(cluster, verdict, decision,
+                                  need=max(int(cfg.auto_provisional_min_sources), int(need or 0)))
+
+
+def _shadow(summary, cfg, cluster, verdict, decision, kid, need=0, *, revived=False) -> None:
+    """independence_relation "shadow": an admission (or, `revived`, an out-of-date item made current again) the
+    stricter check would have held is noted in the summary (shadow_would_hold: key, knowledge id, reason word, one plain
+    sentence). The other direction (shadow_would_admit) stays empty: the stricter check only adds a condition to this
+    bar, so it can admit nothing this bar holds."""
+    if independence.mode(cfg) != independence.SHADOW:
+        return
+    why = _strict(cluster, cfg, verdict, decision, need)
+    if why is not None:
+        line = (f"Made current again, but a stricter source check would have left it out of date: {why[1]}."
+                if revived else f"Stored, but a stricter source check would have held it: {why[1]}.")
+        summary["shadow_would_hold"].append({"key": cluster.key, "knowledge_id": kid, "reason": why[0],
+                                             "line": line})
 
 
 _LIVE = f"status IN ({','.join('?' * len(state.LIVE_KNOWLEDGE))})"
@@ -1519,15 +1550,26 @@ def _contradict(db, task_id, cluster, item, reason, now, summary, questions, *, 
 
 
 def _strengthen(db, task_id, cluster, item, now, summary, ids_by_key, *, supporting=None, confidence=None,
-                verdict=None):
+                verdict=None, cfg=None, decision=None):
     """Duplication: the cluster restates live knowledge -> refresh it (last_verified_at, supporting claims,
-    sources), never duplicate. Caller owns the txn."""
+    sources), never duplicate. Caller owns the txn. An out-of-date ("stale") item is made provisional again; with
+    independence_relation "tri_state" only when the stricter source check is met (`cfg`, `verdict`, `decision`; else
+    it stays out of date and is listed as held with the reason), and "shadow" notes it when it would not be."""
     supporting = list(cluster.supporting) if supporting is None else supporting
     new_claims = [c for c in supporting if c not in item["supporting"]]
     before = state.finite(item["confidence"], 0.0)
     gain = state.finite(cluster.confidence, 0.0) if confidence is None else confidence
     after = max(before, gain) if new_claims else before
     status = "provisional" if item["status"] == "stale" else item["status"]
+    if item["status"] == "stale" and cfg is not None and independence.mode(cfg) != independence.GROUPS:
+        if independence.mode(cfg) == independence.TRI_STATE:
+            why = _strict(cluster, cfg, verdict, decision)
+            if why is not None:
+                status = "stale"
+                summary["held"].append(_held(cluster, [f"kept out of date, because {why[1]}"])
+                                       | {"knowledge_id": item["id"]})
+        else:
+            _shadow(summary, cfg, cluster, verdict, decision, item["id"], revived=True)
     db.execute("UPDATE web_knowledge SET last_verified_at=?, supporting=?, sources=?, confidence=?, "
                "uncertainty=min(uncertainty, ?), status=?, updated_at=? WHERE id=?",
                (now, state.dumps(item["supporting"] + new_claims),
@@ -1650,16 +1692,18 @@ def _rule_replacement(db, cfg, cluster, item, now, *, freshness, window, focus, 
     if any(_compare(values, polarity, old)[0] == "same" for old in knowledge.rows(
             db, "status='superseded' AND key=?", (item["key"],))):
         return None
+    decision = {}
     verdict = evolution.cluster_verdict(sub, now=now, freshness_class=freshness,
-                                        ttl_overrides=cfg.freshness_ttl or None, window=window)
-    if not _meets_bar(sub, cfg, verdict)[0] or _unaskable_cluster(sub, focus) is not None:
+                                        ttl_overrides=cfg.freshness_ttl or None, window=window, decision=decision)
+    if not _meets_bar(sub, cfg, verdict, need=cfg.supersession_min_sources, decision=decision)[0] or \
+            _unaskable_cluster(sub, focus) is not None:
         return None
-    return sub, verdict, groups
+    return sub, verdict, groups, decision
 
 
 def _replace_by_rule(db, task_id, cfg, found, item, freshness, now, summary, questions, ids_by_key):
     """Write the rule's replacement of `item` (see the section comment). Caller owns the transaction."""
-    sub, verdict, groups = found
+    sub, verdict, groups, decision = found
     previous = dict(zip(RESTORE_COLUMNS, db.execute(
         f"SELECT {', '.join(RESTORE_COLUMNS)} FROM web_knowledge WHERE id=?", (item["id"],)).fetchone()))
     record = {"decided_by": "rule", "supersession": {"rule": RULE, "replaced": item["id"], "groups": groups,
@@ -1692,11 +1736,12 @@ def _replace_by_rule(db, task_id, cfg, found, item, freshness, now, summary, que
               state.finite(sub.confidence, 0.0), {"superseded": item["id"], "reason": differ, "by": "rule"}, now)
     summary["superseded"].append({"old": item["id"], "new": kid, "reason": differ, "by": "rule"})
     summary["provisional"].append(kid)
+    _shadow(summary, cfg, sub, verdict, decision, kid, cfg.supersession_min_sources)
     summary.setdefault("answered_by_rule", []).append(pid)
     ids_by_key[sub.key] = kid
 
 
-def _contested_against(db, task_id, cluster, item, reason, now, summary, questions, ids_by_key, rule=None):
+def _contested_against(db, task_id, cluster, item, reason, now, summary, questions, ids_by_key, rule=None, cfg=None):
     """A contested cluster about live knowledge: compare values first. When the cluster's supporting side states
     the same values and polarity as the item, the item is strengthened by them (confidence never lowered) and
     only claims that really conflict with it are recorded as contradictions, each citing that claim. When the
@@ -1706,8 +1751,9 @@ def _contested_against(db, task_id, cluster, item, reason, now, summary, questio
         try:        # Wave 3 reconciliation (lane U's pattern): a failing rule is the task's "error" event and the
             found = _rule_replacement(db, rule["cfg"], cluster, item, now, freshness=rule["freshness"],   # owner is
                                       window=rule["window"], focus=rule["focus"], echoes=rule.get("echoes"))  # asked
-            if found is not None and not (isinstance(found, tuple) and len(found) == 3):
-                raise TypeError(f"the supersession rule returned {type(found).__name__}, not (side, verdict, groups)")
+            if found is not None and not (isinstance(found, tuple) and len(found) == 4):
+                raise TypeError(f"the supersession rule returned {type(found).__name__}, not (side, verdict, groups, "
+                                "decision)")
         except Exception as exc:          # noqa: BLE001 - the task's "error" event (its type only)
             state.log_event(db, task_id, "error", {"stage": "consolidating: the supersession rule",
                                                    "error": type(exc).__name__}, now)
@@ -1728,7 +1774,7 @@ def _contested_against(db, task_id, cluster, item, reason, now, summary, questio
     support = set(cluster.supporting) or {c.id for c in cluster.claims}
     _strengthen(db, task_id, cluster, item, now, summary, ids_by_key,
                 supporting=[c for c in cluster.supporting if c in support] or [c.id for c in cluster.claims],
-                confidence=state.finite(item["confidence"], 0.0))
+                confidence=state.finite(item["confidence"], 0.0), cfg=cfg)
     for claim in cluster.claims:
         if claim.id in support:
             continue
@@ -1766,6 +1812,8 @@ def run(db, task_id, now, *, holder=None, set_aside=None) -> dict:
                "superseded": [], "contested": [], "held": [], "pending": [], "feedback": 0, "entities": 0,
                "questions_deferred": 0, "review_question": None, "hypotheses": [], "verification": [],
                "predictions_settled": []}
+    if independence.mode(cfg) == independence.SHADOW:    # ARCHITECTURE section 10: only in "shadow" (_shadow)
+        summary["shadow_would_hold"], summary["shadow_would_admit"] = [], []
     # W2: before the file is locked, which stored statement may each cluster restate in other words ({} when the
     # switch is off: nothing below changes, and the summary has no key it did not have).
     from . import semantic
@@ -1845,8 +1893,10 @@ def run(db, task_id, now, *, holder=None, set_aside=None) -> dict:
                                         "reasons": ["every claim comes from a source with instruction-like content "
                                                     "(held, never knowledge)"]})
                 continue
+            decision = {}           # the authority and groups counted (the source relation, ARCHITECTURE section 10)
             verdict = evolution.cluster_verdict(cluster, now=now, freshness_class=freshness,
-                                                ttl_overrides=cfg.freshness_ttl or None, window=window)
+                                                ttl_overrides=cfg.freshness_ttl or None, window=window,
+                                                decision=decision)
             observed.append((cluster, verdict, _statement(cluster)))
             summary["verification"].append({"key": cluster.key, "state": verdict["state"],
                                             "category": verdict.get("category"), "basis": verdict.get("basis")})
@@ -1858,7 +1908,8 @@ def run(db, task_id, now, *, holder=None, set_aside=None) -> dict:
                     _contested_against(db, task_id, cluster, item, reason, now, summary, questions, ids_by_key,
                                        rule={"cfg": cfg, "freshness": freshness, "window": window, "focus": focus,
                                              "echoes": echoes}
-                                       if cfg.supersession == "independent" and rule_may_decide(task) else None)
+                                       if cfg.supersession == "independent" and rule_may_decide(task) else None,
+                                       cfg=cfg)
                     continue
                 described = "; ".join(sorted({c.get("description") or c.get("reason") or ""
                                               for c in cluster.contradicting} - {""})) or "the sources disagree"
@@ -1940,7 +1991,8 @@ def run(db, task_id, now, *, holder=None, set_aside=None) -> dict:
             if item is not None:
                 relation, differ = _compare(values, polarity, item)
                 if relation == "same":   # duplication: strengthen, never duplicate
-                    _strengthen(db, task_id, cluster, item, now, summary, ids_by_key, verdict=verdict)
+                    _strengthen(db, task_id, cluster, item, now, summary, ids_by_key, verdict=verdict, cfg=cfg,
+                                decision=decision)
                     continue
                 if relation == "incomparable":   # the words match, the values say nothing of one another
                     summary["held"].append(_held(cluster, [f"{differ}: not taken for knowledge #{item['id']}, "
@@ -1964,7 +2016,7 @@ def run(db, task_id, now, *, holder=None, set_aside=None) -> dict:
                     summary["held"].append(_held(cluster, [f"owner rejected this before (knowledge "
                                                            f"#{rejected['id']})"]))
                     continue
-                ok, bar = _meets_bar(cluster, cfg, verdict)
+                ok, bar = _meets_bar(cluster, cfg, verdict, decision=decision)
                 shape = _unaskable_cluster(cluster, focus)
                 if newer and ok and shape is not None:
                     summary["held"].append(_held(cluster, [f"not a specific, well-formed claim ({shape}): kept as a "
@@ -1988,6 +2040,7 @@ def run(db, task_id, now, *, holder=None, set_aside=None) -> dict:
                               now)
                     summary["superseded"].append({"old": item["id"], "new": kid, "reason": differ})
                     summary["provisional"].append(kid)
+                    _shadow(summary, cfg, cluster, verdict, decision, kid)
                     ids_by_key[cluster.key] = kid
                     continue
                 why = differ if newer is False else f"{differ}; newer but below the provisional bar ({'; '.join(bar)})"
@@ -1997,7 +2050,7 @@ def run(db, task_id, now, *, holder=None, set_aside=None) -> dict:
             if rejected is not None:
                 summary["held"].append(_held(cluster, [f"owner rejected this before (knowledge #{rejected['id']})"]))
                 continue
-            ok, bar = _meets_bar(cluster, cfg, verdict)
+            ok, bar = _meets_bar(cluster, cfg, verdict, decision=decision)
             if not ok:
                 summary["held"].append(_held(cluster, bar))
                 continue
@@ -2012,6 +2065,7 @@ def run(db, task_id, now, *, holder=None, set_aside=None) -> dict:
             _feedback(db, task_id, kid, cluster.key, "new", None, state.finite(cluster.confidence, 0.0),
                       {"independent_sources": cluster.independent_sources, "basis": verdict.get("basis")}, now)
             summary["provisional"].append(kid)
+            _shadow(summary, cfg, cluster, verdict, decision, kid)
             ids_by_key[cluster.key] = kid
         summary["pending"] += questions.flush(now)
         summary["questions_deferred"] = questions.deferred

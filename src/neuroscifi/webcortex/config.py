@@ -316,6 +316,15 @@ class WebConfig:
     # settings row, as the live file holds it, unless that row is damaged: then the copy keeps the archive's row
     # (checkpoints.CARRIED_ROWS, _carry_rows).
     caution_detail: bool = False
+    # MCS Wave 2 (docs/mcs/ARCHITECTURE.md section 10, ADR-088): how sources are counted before a fact is stored.
+    # "groups" (the default): as today. "shadow": as today, and each research task's summary also notes which facts
+    # a stricter check would have held: it counts two sources only when there is positive evidence that one did not
+    # take the fact from the other, and today no source carries such evidence, so it would hold every fact that rests
+    # on agreeing sources alone (a registry's own record, for example, still counts). Nothing else changes.
+    # "tri_state" (that stricter check in use) cannot be set until it has had an independent review and the owner's
+    # decision (independence.REVIEWED); a saved value that cannot be used reads as "groups". Applies to claims read
+    # while it is set; with "groups" their marks are not read.
+    independence_relation: str = "groups"
 
     @classmethod
     def from_json(cls, text: str | None) -> "WebConfig":

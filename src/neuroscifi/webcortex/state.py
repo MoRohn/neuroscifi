@@ -150,6 +150,16 @@ def _validate(name, value):
             raise ValidationError("origin_grouping must be 'transitive' (a page naming its origin joins it and what it "
                                   "names, as before ADR-063) or 'one_way' (it attaches to one origin)")
         return value
+    if name == "independence_relation":   # MCS Wave 2 (ARCHITECTURE section 10, ADR-088)
+        from . import independence
+        if not isinstance(value, str) or value not in independence.MODES:
+            raise ValidationError("independence_relation must be 'groups' (sources are counted as today) or 'shadow' "
+                                  "(as today, and each task's summary notes which facts a stricter source check "
+                                  "would have held)")
+        if value == independence.TRI_STATE and independence.REVIEWED is not True:
+            raise ValidationError("independence_relation cannot be 'tri_state' yet: the stricter source check has not "
+                                  "had its independent review and your decision; 'groups' and 'shadow' are available")
+        return value
     if name == "allowance_division":      # ADR-064
         from .autonomy import DIVISIONS
         if value not in DIVISIONS:
@@ -582,8 +592,13 @@ CLAIM_COLUMNS = ("id", "task_id", "source_id", "text", "key", "kind", "polarity"
 def claim_from_row(row: dict, settings=None) -> Claim:
     """A stored claim. With `settings` (the WebConfig in force), a mark a rule left while it was on is dropped when
     the rule is now off (Wave 4 fix, measurement review L3: off means off): source_derivation's flags["derivation"],
-    and inside it own_text_provenance's "echo"."""
+    and inside it own_text_provenance's "echo"; and the source relation's flags["independence"] while
+    independence_relation is in force as "groups" (ARCHITECTURE section 10)."""
     flags = row["flags"] if isinstance(row["flags"], dict) else loads(row["flags"], {})
+    if settings is not None and isinstance(flags, dict) and "independence" in flags:
+        from . import independence
+        if independence.mode(settings) == independence.GROUPS:
+            flags = independence.without_mark(flags)
     mark = flags.get("derivation") if isinstance(flags, dict) and settings is not None else None
     if mark is not None:
         if not getattr(settings, "source_derivation", False):

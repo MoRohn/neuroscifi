@@ -996,6 +996,28 @@ def test_caution_detail(individual):
     assert_rolls_back(reference, on_, again)
 
 
+# ---- MCS Wave 2: the three-state source relation (ARCHITECTURE section 10, ADR-088) -------------------------------------
+
+def test_independence_relation(individual):
+    """Off ("groups"): two outlets make their version knowledge and the summary has no shadow list; "shadow": the same
+    knowledge, and the summary notes that the strict source check would have held it; off again: no list, on the next
+    task. ("tri_state" cannot be set: tests/webcortex/test_independence.py.)"""
+    db, _ = individual
+    n = iter(range(1, 100))
+
+    def probe():
+        k = next(n)
+        name, value = f"Quillon{k}", f"8.{k}.0"
+        out = _s_look(db, T0 + k * DAY, name, [
+            ("techledger.example", f"At the moment, {name} {value} is the latest {name} release."),
+            ("buildnotes.example", f"As things stand, {name} {value} is the latest {name} release.")])
+        return _s_rows(db, value), len(out["shadow_would_hold"]) if "shadow_would_hold" in out else None
+    on, off = web_switch(db, "independence_relation", on="shadow", off="groups")
+    reference, on_, again = cycle(on, off, probe)
+    assert reference == (1, None) and on_ == (1, 1)
+    assert_rolls_back(reference, on_, again)
+
+
 # Every switch this file rolls back, and the test that does it (tests/uat/test_uat_setting_lists.py checks that every
 # Wave 1/2 switch of the config classes is here; Wave 2 lane X)
 
@@ -1092,4 +1114,5 @@ SWITCHES = {
     "allowance_division": test_allowance_division,
     "caution_detail": test_caution_detail,
     "mcs_observe": test_mcs_observe,
+    "independence_relation": test_independence_relation,
 }

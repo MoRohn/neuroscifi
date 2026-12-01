@@ -1275,7 +1275,7 @@ def document_origins(documents) -> dict[str, list[str]]:
 
 
 def stamp_origins(claims, documents, *, attribution: bool = False, grouping: str = "transitive",
-                  derivation: bool = False, echo=None) -> dict[str, list[str]]:
+                  derivation: bool = False, echo=None, relation: bool = False) -> dict[str, list[str]]:
     """Add each claim's document_origins keys to its flags["origin"] (in place) and return the origins: copies
     of one story then form one independence group wherever the claims go next (scoring, the report verdict,
     per-claim states, consolidation from stored clusters), not only where the documents are at hand. With
@@ -1289,7 +1289,10 @@ def stamp_origins(claims, documents, *, attribution: bool = False, grouping: str
     pages of these documents its page names or links to (derivation_cites)}, and {"echo": true} besides when `echo`
     (a callable claim -> bool: lane E's check whether the page repeats the individual's own answer; None: no check)
     says so; independence_groups then uses the derivation rule for claims that all carry it. Off: the mark is removed
-    where present, and a claim never marked is left exactly as it was."""
+    where present, and a claim never marked is left exactly as it was.
+    `relation` (WebConfig.independence_relation other than "groups", ARCHITECTURE section 10): each claim gets
+    flags["independence"], what independence.relation reads (independence.stamp); nothing here reads it. Off: the mark
+    is removed where present, and a claim never marked is left exactly as it was."""
     origins = document_origins(documents)
     cites = derivation_cites(documents, claims) if derivation else {}
     echo_failed = None
@@ -1336,6 +1339,22 @@ def stamp_origins(claims, documents, *, attribution: bool = False, grouping: str
         import logging
         logging.getLogger(__name__).warning("the outlets sentences credit could not be read (%s); those claims count "
                                             "as with attribution_independence off", failed)
+    if relation:
+        from . import independence
+        try:        # a failing stamp is logged (its type only); the claims then carry no mark: "unresolved" (fail closed)
+            independence.stamp(claims, documents, origins)
+        except Exception as exc:        # noqa: BLE001 - logged below (its type only), never silent
+            import logging
+            from ..instance.errors import failure_kind
+            logging.getLogger(__name__).warning("the source relation could not be recorded (%s); those sources count "
+                                                "as not known to be independent", failure_kind(exc))
+            for c in claims:
+                if "independence" in (c.flags or {}):
+                    c.flags = {k: v for k, v in c.flags.items() if k != "independence"}
+    else:
+        for c in claims:
+            if "independence" in (c.flags or {}):
+                c.flags = {k: v for k, v in c.flags.items() if k != "independence"}
     return origins
 
 

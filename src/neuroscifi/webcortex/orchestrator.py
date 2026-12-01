@@ -654,9 +654,11 @@ def listing(db, *, family=None, status=None, limit=50) -> list[dict]:
 
 def evidence(db, task_id, *, family=None) -> dict:
     """Show your evidence: sources, claims (untrusted text), links and the episode log of a task."""
+    from . import independence
     task = state.task(db, task_id, family=family)
     return {"task": {k: task[k] for k in ("id", "objective", "mode", "status")}, "sources": state.sources(db, task_id),
-            "claims": [c | {"untrusted": True} for c in state.claims(db, task_id)], "links": state.links(db, task_id),
+            "claims": [c | {"flags": independence.without_mark(c["flags"]), "untrusted": True}   # never the source
+                       for c in state.claims(db, task_id)], "links": state.links(db, task_id),        # relation's mark
             "events": state.events(db, task_id)}
 
 
@@ -2085,10 +2087,13 @@ class _Run:
             found += extracted
         # copies of one story are one source (ADR-035), also when a sentence credits it (ADR-061); with
         # source_derivation and own_text_provenance both on, an echo of the individual's own answer counts for nothing
-        from . import emitted
+        from . import emitted, independence
         origins = claims.stamp_origins(found, self.documents, attribution=self.cfg.attribution_independence,
                                        grouping=self.cfg.origin_grouping, derivation=self.cfg.source_derivation,
-                                       echo=emitted.derivation_hook(self.db, found, self.cfg))
+                                       echo=emitted.derivation_hook(self.db, found, self.cfg),
+                                       # "groups" (the default): today's call, unchanged (ARCHITECTURE section 10)
+                                       **({} if independence.mode(self.cfg) == independence.GROUPS
+                                          else {"relation": True}))
         now = self.clock()
         scored = [claims.score(c, now=now, freshness_class=freshness, ttl_overrides=self.ttl_overrides(),
                                origins=origins) for c in claims.cluster(found)]
@@ -2661,6 +2666,9 @@ def _execute(db, task_id, services, *, resume):
             report["consolidation"] = {k: consolidation[k] for k in ("provisional", "strengthened", "unchanged",
                                                                       "superseded", "contested", "held", "pending",
                                                                       "questions_deferred", "review_question")}
+            # independence_relation "shadow" (ARCHITECTURE section 10): what the stricter source check would have held
+            report["consolidation"] |= {k: consolidation[k] for k in ("shadow_would_hold", "shadow_would_admit")
+                                        if k in consolidation}
             _predict(db, consolidation["provisional"], now)
         except state.LostLease:
             return _lost_lease(db, task_id, run)
