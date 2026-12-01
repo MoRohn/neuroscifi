@@ -32,8 +32,29 @@ Called only by instance/governance.py (every forget of readings and the sweep's 
 only what was removed; the catch-up after a forget it was not told of: purge_orphans; the sweep: retain),
 instance/checkpoints.py (replay) and mcs/ledger.py. A forget of web memory, a dataset or a conversation removes nothing
 an MCS row rests on and calls nothing here.
-Wave 1: the tables of migration 22 (`mcs_predictions`, `mcs_refs`). Migration 23 (Wave 4) adds what readings_forgotten
-and replay must do to `mcs_deficiencies`, `mcs_proposals`, `mcs_profiles` and the scope rows of `mcs_holds`.
+Wave 1: the tables of migration 22 (`mcs_predictions`, `mcs_refs`).
+
+Wave 4, the tables of migration 23 (ARCHITECTURE 3.3; PREREGISTRATION, Correction 46): every row of a scope in
+`mcs_deficiencies`, `mcs_proposals`, `mcs_profiles` and the scope rows of `mcs_holds` goes when any learning reading of
+that scope leaves (an owner's forget of the reading, of its camera or partner, or of its epoch; or an expiry that does
+not keep it consolidated): the rows were computed from readings that no longer exist, and the scope starts again from
+nothing. And, as for the ledger's alarms: when a learning reading leaves an epoch, or the epoch is forgotten, every
+non-terminal proposal of that epoch and of every epoch that continued one (governance's `linked`) is ended in place,
+whatever its scope: its forward state (the score and the counts at the last counted pass) depends on which passes
+counted, and that on the epoch's change detector and open questions, which read every scope of the epoch. An `ended`
+row keeps its scope, parameter, from and to indexes, segment start, the scope's reading count at naming and one bit
+(whether it had reached `supported`), so that a forget can neither give a candidate a fresh forward test nor erase a
+proposal from the limits of 7.9. Deficiencies (their own counts only), profiles and terminal proposals of other scopes
+stay: what of another scope stays in them is the stated residue of ARCHITECTURE 3.3 (a grid index, the fact that a
+deficiency is open, a state word, the write counters). Holds on everything or on a capability, and `mcs_counts`, stay.
+Each event raises `mcs_counts` removed_by_forget, or removed_by_expiry for an expiry, by exactly one for each capability
+whose rows it removed or ended, however many scopes, rows or readings that was: a forget or an expiry (one call of
+readings_forgotten), and a catch-up of removals this module was not told of, counted under the word of what was missed
+(once in all when a forget catches up missed forgets). Plain SQL can delete an `ended` or `unsupported` proposal, and
+so an exclusion of 7.5: only this module may delete Wave 4 rows (tests/mcs/test_boundaries.py), and a raw tool is
+outside what the database can guard. A restore's replay applies the same rule (the copy
+keeps a Wave 4 row only while the live file holds it, ends what the live file ended, and carries the live file's holds
+in) and counts nothing: the live event was counted where it happened, and a copy's counts are its archive's.
 """
 from __future__ import annotations
 
@@ -91,6 +112,15 @@ def digest(db, epoch, channel=None, root=None) -> str:
     return _digest(store.birth(db)["instance_id"], epoch, channel, root)
 
 
+def content_key(db, scope_digest, parameter, from_index, to_index, deficiency_id) -> str:
+    """A proposal's `content_key` (ARCHITECTURE 3.2): the first 32 hex of sha256 of (instance id, the kind
+    'proposal', the scope's digest, the parameter, the from and to indexes, the deficiency's id), one JSON list.
+    What idempotent drafting looks a proposal up by; it is deleted with its row, never kept elsewhere."""
+    text = json.dumps([store.birth(db)["instance_id"], contracts.CONTENT_KEY_KIND, scope_digest, parameter,
+                       from_index, to_index, deficiency_id], ensure_ascii=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("ascii")).hexdigest()[:contracts.CONTENT_KEY_HEX]
+
+
 def _live_epochs(db, salt):
     """{digest: name} of the epochs that hold a learning reading."""
     return {_digest(salt, name, None, None): name for (name,) in db.execute(
@@ -115,31 +145,204 @@ def _delete(db, ids):
     return {table: n for table, n in (("mcs_predictions", predictions), ("mcs_refs", refs)) if n}
 
 
+def present_w4(db) -> bool:
+    """Whether this file has the MCS tables of Wave 4 (schema 23)."""
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mcs_profiles'").fetchone() is not None
+
+
+def _held_w4(db) -> bool:
+    """Whether this file holds a Wave 4 row a forget can concern (a row of a scope; a hold on everything or on a
+    capability, and a count, concern none). At most four probes, each stopping at the first row."""
+    return present_w4(db) and any(db.execute(sql).fetchone() for sql in (
+        "SELECT 1 FROM mcs_deficiencies LIMIT 1", "SELECT 1 FROM mcs_proposals LIMIT 1",
+        "SELECT 1 FROM mcs_profiles LIMIT 1", "SELECT 1 FROM mcs_holds WHERE scope_digest IS NOT NULL LIMIT 1"))
+
+
 def held(db) -> bool:
-    """Whether this file holds any MCS row (one indexed read; False without the MCS tables)."""
-    return present(db) and db.execute("SELECT 1 FROM mcs_predictions LIMIT 1").fetchone() is not None
+    """Whether this file holds any MCS row a forget can concern (a few indexed reads; False without the MCS tables)."""
+    return present(db) and (db.execute("SELECT 1 FROM mcs_predictions LIMIT 1").fetchone() is not None
+                            or _held_w4(db))
 
 
-def purge_orphans(db, *, lost=()) -> dict:
-    """Delete every MCS row that what this file holds no longer supports (the module's docstring), testing every row:
-    the replay of a restore or rewrite (replay), and the catch-up after forgets this module was not told of
-    (governance: a forget made by software older than schema 22 still running on the file; `lost`: {epoch: the state
-    version of the latest such forget}, whose rows issued before it, and every epoch match issued before it, go as in
-    readings_forgotten). Every forget and the
-    sweep test only what they removed (readings_forgotten). Caller owns the transaction. Checkpoints are not touched:
-    the forget that removed what a row rests on already marked the archives that may hold it stale. Returns {table:
-    rows deleted} ({} after one read for a file with no MCS row or no MCS tables)."""
-    if not held(db):
+# The Wave 4 tables a scope's rows are in, each with its index on scope_digest (mcs_profiles: its key's first column).
+_W4_TABLES = (("mcs_deficiencies", "mcs_deficiencies_scope"), ("mcs_proposals", "mcs_proposals_scope"),
+              ("mcs_profiles", "sqlite_autoindex_mcs_profiles_1"), ("mcs_holds", "mcs_holds_scope"))
+_CAPABILITY_OF = {parameter: capability for parameter, capability, *_ in contracts.ADAPTED_PARAMETERS}
+_REMOVED_BY_FORGET, _REMOVED_BY_EXPIRY = contracts.COUNT_EVENTS[-2:]
+_OPEN_STATES = ",".join(f"'{state}'" for state in contracts.PROPOSAL_OPEN_STATES)
+_SUPPORTED_ONCE = ",".join(f"'{state}'" for state in contracts.PROPOSAL_REACHED_SUPPORTED)
+# A proposal ended by a reading leaving its epoch (Correction 46, B2): what it keeps and what it clears. The database
+# refuses any other shape at that transition (schema mcs_proposals_ended_as_registered).
+_END = ("UPDATE mcs_proposals SET state='ended', content_key=NULL, history='[]', basis=json_object('segment_start', "
+        "json_extract(basis, '$.segment_start'), 'readings', json_extract(basis, '$.a') + json_extract(basis, '$.b')), "
+        f"outcome=CASE WHEN state IN ({_SUPPORTED_ONCE}) THEN 'supported' END WHERE id IN ")
+
+
+def _delete_scopes(db, scopes):
+    """Delete every Wave 4 row of these scope digests (the scope rows of mcs_holds among them); a scope's profile
+    revisions from the first up, as the database requires. ({table: rows deleted} without the zeros, the capabilities
+    whose rows went). Index seeks only, per scope."""
+    if not scopes or not present_w4(db):
+        return {}, set()
+    values = {"v": json.dumps(sorted(scopes))}
+    capabilities = set()
+    for table, index in _W4_TABLES:
+        column = "parameter" if table == "mcs_profiles" else "capability"
+        capabilities |= {c for (c,) in db.execute(f"SELECT DISTINCT t.{column} FROM json_each(:v) j CROSS JOIN "
+                                                  f"{table} t INDEXED BY {index} ON t.scope_digest=j.value", values)}
+    removed = {}
+    for table, index in _W4_TABLES:
+        if table == "mcs_profiles":
+            order = db.execute(f"SELECT t.rowid FROM json_each(:v) j CROSS JOIN {table} t INDEXED BY {index} "
+                               "ON t.scope_digest=j.value ORDER BY t.scope_digest, t.parameter, t.revision",
+                               values).fetchall()
+            n = sum(db.execute("DELETE FROM mcs_profiles WHERE rowid=?", row).rowcount for row in order)
+        else:
+            n = db.execute(f"DELETE FROM {table} WHERE rowid IN (SELECT t.rowid FROM json_each(:v) j CROSS JOIN "
+                           f"{table} t INDEXED BY {index} ON t.scope_digest=j.value)", values).rowcount
+        if n:
+            removed[table] = n
+    return removed, {_CAPABILITY_OF.get(c, c) for c in capabilities if c is not None} if removed else set()
+
+
+def _open_proposals(db, versions):
+    """{id: capability} of the non-terminal proposals of these epochs (`versions`: {epoch digest: the state version of
+    the removal}; a proposal is concerned when its deficiency opened before the removal, or it has none to date it by:
+    a removal already logged reaches back only to what was written before it). By the partial index of the
+    non-terminal proposals: never a terminal one, never another epoch's."""
+    if not versions or not present_w4(db):
         return {}
+    found = db.execute(
+        "SELECT p.id, p.capability, p.epoch_digest, d.opened_state_version FROM json_each(:v) j CROSS JOIN "
+        f"mcs_proposals p INDEXED BY mcs_proposals_open_epoch ON p.epoch_digest=j.value AND p.state IN ({_OPEN_STATES}) "
+        "LEFT JOIN mcs_deficiencies d ON d.id=p.deficiency_id", {"v": json.dumps(sorted(versions))}).fetchall()
+    return {i: c for i, c, e, opened in found if opened is None or opened < versions[e]}
+
+
+def _end(db, proposals):
+    """End these proposals ({id: capability}) in place (Correction 46, B1, B2). ({table: rows ended}, capabilities)."""
+    ids = sorted(proposals)
+    n = 0
+    for start in range(0, len(ids), _CHUNK):
+        chunk = ids[start:start + _CHUNK]
+        n += db.execute(f"{_END}({','.join('?' * len(chunk))})", chunk).rowcount
+    return ({"mcs_proposals_ended": n} if n else {}), set(proposals.values()) if n else set()
+
+
+def _count(db, capabilities, word):
+    """Raise (capability, word) by one for each of these capabilities: once per event (the writers' contract of
+    contracts.COUNT_EVENTS: insert a missing row at 0, then UPDATE)."""
+    for capability in sorted(capabilities):
+        db.execute("INSERT INTO mcs_counts(capability,event,n) SELECT ?1, ?2, 0 WHERE NOT EXISTS (SELECT 1 FROM "
+                   "mcs_counts WHERE capability=?1 AND event=?2)", (capability, word))
+        db.execute("UPDATE mcs_counts SET n=n+1 WHERE capability=? AND event=?", (capability, word))
+
+
+def _w4_forgotten(db, salt, scopes, epochs):
+    """The Wave 4 rule for one removal: delete every row of `scopes` (digests); then end every non-terminal proposal of
+    `epochs` ({name: state version}: the epochs a learning reading left or the owner forgot, and those continuing one,
+    which the caller names: governance passes them as `linked`, and a logged removal records them). ({table: rows},
+    the capabilities whose rows went or were ended)."""
+    removed, capabilities = _delete_scopes(db, scopes)
+    ended, more = _end(db, _open_proposals(db, {_digest(salt, e, None, None): v for e, v in epochs.items()}))
+    return _add(removed, ended), capabilities | more
+
+
+def _scopes_of_epochs(db, digests):
+    """The scope digests of the Wave 4 rows of these epoch digests (a scope hold has no epoch: it is found through
+    the scope's other rows, or by the caller's own list of the scope's digests)."""
+    if not digests or not present_w4(db):
+        return set()
+    values = {"v": json.dumps(sorted(digests))}
+    return {d for table in ("mcs_deficiencies", "mcs_proposals", "mcs_profiles") for (d,) in db.execute(
+        f"SELECT DISTINCT t.scope_digest FROM json_each(:v) j CROSS JOIN {table} t INDEXED BY {table}_epoch "
+        "ON t.epoch_digest=j.value", values)}
+
+
+def _w4_orphans(db, salt, epochs, lost):
+    """The scope digests of the Wave 4 rows this file no longer supports (purge_orphans): a scope that holds no
+    learning reading; and a scope of an epoch an unreached removal took readings from (`lost`: {name: the state version
+    of the latest such removal}), when the scope has a row from before that removal (a deficiency opened, or a revision
+    applied, at a lower state version: the file's own order of writes, never a clock) or has none to date it by (a hold
+    alone). Which reading went is not in the log, so every such scope of the epoch goes: more than must, knowingly.
+    `epochs`: {digest: name} of the live epochs. Reads every Wave 4 row of a scope once."""
+    if not _held_w4(db):
+        return set()
+    rows = {d for table, _ in _W4_TABLES for (d,) in db.execute(
+        f"SELECT DISTINCT scope_digest FROM {table} WHERE scope_digest IS NOT NULL")}
+    doomed = rows - _live_scopes(db, salt, sorted(epochs.values()))
+    for name, version in lost.items():
+        d = _digest(salt, name, None, None)
+        scopes = (_scopes_of_epochs(db, {d}) | _live_scopes(db, salt, [name])) & rows
+        dated, early = set(), set()
+        for table, column in (("mcs_deficiencies", "opened_state_version"), ("mcs_profiles", "applied_state_version")):
+            for scope, at in db.execute(f"SELECT scope_digest, {column} FROM {table} INDEXED BY {table}_epoch "
+                                        "WHERE epoch_digest=?", (d,)):
+                dated.add(scope)
+                if at < version:
+                    early.add(scope)
+        doomed |= early | (scopes - dated)
+    return doomed
+
+
+def _versions(epochs):
+    return dict(epochs) if isinstance(epochs, dict) else dict.fromkeys(epochs, float("inf"))
+
+
+def _purge(db, lost, linked):
+    """purge_orphans' work, counting nothing: ({table: rows}, the capabilities whose Wave 4 rows went or were ended)."""
+    if not held(db):
+        return {}, set()
     salt = store.birth(db)["instance_id"]
-    doomed = set(_of_epochs(db, salt, lost))
     epochs = _live_epochs(db, salt)
+    lost, linked = _versions(lost), _versions(linked)
+    w4, capabilities = _w4_forgotten(db, salt, _w4_orphans(db, salt, epochs, lost),
+                                     {e: max(lost.get(e, -1), linked.get(e, -1)) for e in {**lost, **linked}}) \
+        if present_w4(db) else ({}, set())
+    if not present(db) or db.execute("SELECT 1 FROM mcs_predictions LIMIT 1").fetchone() is None:
+        return w4, capabilities
+    every = {**linked, **{e: max(v, linked.get(e, v)) for e, v in lost.items()}}
+    doomed = set(_of_epochs(db, salt, every))
     scoped = {d for (d,) in db.execute("SELECT DISTINCT epoch_digest FROM mcs_predictions "
                                        "WHERE scope_digest IS NOT NULL")}
     scopes = _live_scopes(db, salt, [epochs[d] for d in sorted(scoped) if d in epochs])
     doomed |= {i for (i,) in db.execute(f"SELECT p.id FROM mcs_predictions p WHERE {_UNSUPPORTED}",
                                         {"epochs": json.dumps(sorted(epochs)), "scopes": json.dumps(sorted(scopes))})}
-    return _delete(db, sorted(doomed))
+    return _add(_delete(db, sorted(doomed)), w4), capabilities
+
+
+def purge_orphans(db, *, lost=(), linked=(), count=True, expiry=False) -> dict:
+    """Delete every MCS row that what this file holds no longer supports (the module's docstring), testing every row:
+    the replay of a restore or rewrite (replay), and the catch-up after removals this module was not told of
+    (governance: a forget or an expiry made by software older than schema 22 still running on the file; `lost`:
+    {epoch: the state version of the latest such removal} of the epochs it took readings from, `linked`: of the epochs
+    that continued one of them; the rows issued before it, and every epoch match issued before it, go as in
+    readings_forgotten). Wave 4: every row of a scope that holds no learning reading, and of every scope of an epoch in
+    `lost` with a row from before the removal (_w4_orphans); every non-terminal proposal of an epoch in `lost` or
+    `linked` whose deficiency opened before the removal is ended. With `count` (not for a replay) the catch-up counts
+    as one event (removed_by_expiry when `expiry`: every missed removal was an expiry; else removed_by_forget), once per
+    capability. Every forget and the sweep test only what they removed (readings_forgotten). Caller owns the
+    transaction. Checkpoints are not touched: the forget that removed what a row rests on already marked the archives
+    that may hold it stale. Returns {table: rows deleted} ({} after one read for a file with no MCS row or no MCS
+    tables); "mcs_proposals_ended" counts the proposals ended."""
+    removed, capabilities = _purge(db, lost, linked)
+    if count and capabilities:
+        _count(db, capabilities, _REMOVED_BY_EXPIRY if expiry else _REMOVED_BY_FORGET)
+    return removed
+
+
+def ended_exclusions(db, scope_digest, parameter, segment_start) -> set:
+    """The to_index values a forget or an unkept expiry excluded for the scope's segment starting at `segment_start`
+    (ARCHITECTURE 7.5; Correction 46, B4): those of its `ended` proposals that had not reached `supported`. One of the
+    exclusions of 7.5; the others (refuted, rejected, rolled back by the owner or twice by the regret check) are read
+    from the scope's other terminal proposals and its profile revisions by the lane that builds the deficiency sweep.
+    An index seek on the scope."""
+    if not present_w4(db):
+        return set()
+    return {i for (i,) in db.execute(
+        "SELECT to_index FROM mcs_proposals INDEXED BY mcs_proposals_scope WHERE scope_digest=? AND parameter=? "
+        "AND state='ended' AND outcome IS NULL AND json_extract(basis, '$.segment_start')=?",
+        (scope_digest, parameter, segment_start))}
 
 
 def scope_live(db, epoch, channel, root) -> bool:
@@ -204,7 +407,8 @@ def _of_epochs(db, salt, epochs):
         (_MATCH,)) if issued < latest}
 
 
-def readings_forgotten(db, readings, *, questions=(), epochs=(), roots=(), learning=None, linked=()) -> dict:
+def readings_forgotten(db, readings, *, questions=(), epochs=(), roots=(), learning=None, linked=(), lost=None,
+                       lost_linked=(), lost_expiry=False, expiry=False, count=True) -> dict:
     """What one forget or one expiry removed, applied to the MCS rows, in its transaction (governance._remove): only
     the rows resting on what it removed are looked at, through the indexed digest columns, the target index and
     `mcs_refs`, so the cost follows what was removed, never the number of MCS rows or of readings held.
@@ -221,14 +425,42 @@ def readings_forgotten(db, readings, *, questions=(), epochs=(), roots=(), learn
     held, as a consolidated reading of the same seq, did not leave), or the owner forgot an epoch (`epochs`), every
     prediction of that epoch, of an epoch that names it, of an epoch that continues it (epoch_links now, and `linked`:
     the epochs that continued one of them before this forget took the link), and every epoch match goes (the module's
-    docstring). Wave 4 (migration 23) adds: every row of its tables of a scope one of whose readings the owner forgot.
-    Returns {table: rows deleted}."""
+    docstring). Wave 4 (migration 23): every row of its tables of a scope one of whose learning readings left (as
+    above), of a camera or partner the owner named (in every epoch), and of every scope of an epoch the owner forgot;
+    then every non-terminal proposal of an epoch a learning reading left or the owner forgot, and of an epoch that
+    continued one (`linked`), is ended in place (Correction 46). `lost`, `lost_linked`: the missed removals of
+    purge_orphans, caught up in the same call after this removal's own rule (governance: the forget's own catch-up).
+    With `count`, once per capability whose Wave 4 rows went or were ended: this removal under removed_by_expiry
+    (`expiry`: the sweep's expiry) or removed_by_forget, whenever it removed or ended rows itself; the catch-up under
+    the word of what was missed (`lost_expiry`: every missed removal was an expiry), only for rows this removal would
+    not have reached (rows reachable both ways are this removal's); once in all when the two words are the same. Returns {table: rows deleted} ("mcs_proposals_ended": proposals ended)."""
     readings = list(readings)
+    missed, word = (_REMOVED_BY_EXPIRY if flag else _REMOVED_BY_FORGET for flag in (lost_expiry, expiry))
     if not (readings or questions or epochs or roots) or not held(db):
-        return {}
+        caught, capabilities = _purge(db, lost, lost_linked) if lost is not None else ({}, set())
+        if count and capabilities:
+            _count(db, capabilities, missed)
+        return caught
     salt = store.birth(db)["instance_id"]
-    left = {e for seq, e, _, _ in readings if seq is not None and (learning is None or seq in learning)
-            and not reading_held(db, seq)} | set(epochs)
+    gone = [(e, c, r) for seq, e, c, r in readings if seq is not None and (learning is None or seq in learning)
+            and not reading_held(db, seq)]
+    left = {e for e, _, _ in gone} | set(epochs)
+    w4, more = _w4_forgotten(db, salt, {_digest(salt, e, c, r) for e, c, r in gone if c in contracts.SCOPE_KINDS}
+                             | {_digest(salt, e, c, r) for c, r in roots for (e,) in db.execute("SELECT name FROM epochs")}
+                             | _scopes_of_epochs(db, {_digest(salt, e, None, None) for e in epochs}),
+                             dict.fromkeys(left | (set(linked) if left else set()), float("inf")))
+    # the catch-up after this event's own rule: rows reachable both ways are this event's, and the catch-up counts
+    # only what this event would not have removed or ended
+    caught, capabilities = _purge(db, lost, lost_linked) if lost is not None else ({}, set())
+    w4 = _add(caught, w4)
+    if count and missed == word and capabilities | more:
+        _count(db, capabilities | more, word)
+    elif count:
+        for capabilities_, word_ in ((more, word), (capabilities, missed)):
+            if capabilities_:
+                _count(db, capabilities_, word_)
+    if not present(db) or db.execute("SELECT 1 FROM mcs_predictions LIMIT 1").fetchone() is None:
+        return w4
     doomed_epochs = _of_epochs(db, salt, left | (set(linked) if left else set()))
     if roots:               # a camera or partner named by the owner: its scope in every epoch
         every = [e for (e,) in db.execute("SELECT name FROM epochs")]
@@ -260,7 +492,7 @@ def readings_forgotten(db, readings, *, questions=(), epochs=(), roots=(), learn
                        "mcs_predictions_target ON p.target_kind='question' AND p.target_ref=j.value", asked)
     doomed |= _ids(db, f"{_FROM_VALUES} mcs_refs r INDEXED BY mcs_refs_target ON r.ref_kind='question' "
                        "AND r.ref_id=j.value WHERE r.owner_kind='prediction'", asked)
-    return _delete(db, sorted(doomed))
+    return _add(_delete(db, sorted(doomed)), w4)       # (w4 holds the catch-up's Wave 1 rows too)
 
 
 def ids(db) -> list | None:
@@ -269,7 +501,66 @@ def ids(db) -> list | None:
     return [i for (i,) in db.execute("SELECT id FROM mcs_predictions ORDER BY id")] if present(db) else None
 
 
-def replay(copy, *, live=None) -> dict:
+def kept(db) -> dict | None:
+    """What a restore's copy may keep of the Wave 4 tables, read from the live file (checkpoints._read_forgets):
+    {"deficiencies": ids, "proposals": {id: state}, "profiles": every revision as a list of its columns (a key could
+    name a revision the live file wrote again after a forget), "holds": every hold as a list of its columns}; None for
+    a file without them, which cannot say."""
+    if not present_w4(db):
+        return None
+    return {"deficiencies": [i for (i,) in db.execute("SELECT id FROM mcs_deficiencies ORDER BY id")],
+            "proposals": dict(db.execute("SELECT id, state FROM mcs_proposals ORDER BY id")),
+            "profiles": [list(r) for r in db.execute(f"SELECT {_PROFILE} FROM mcs_profiles ORDER BY 1, 3, 4")],
+            "holds": [list(r) for r in db.execute(f"SELECT {_HOLD} FROM mcs_holds ORDER BY id")]}
+
+
+_PROFILE = ("scope_digest, epoch_digest, parameter, revision, value_index, state, proposal_id, applied_at, "
+            "applied_state_version, basis")
+_HOLD = "id, target, capability, scope_digest, at, by, reason, cleared_at, cleared_by"
+
+
+def _carry_holds(copy, holds):
+    """Into a copy, the live file's holds as the live file has them (ARCHITECTURE 3.3, as `quiet` is carried): an
+    uncleared one the copy lacks is added, and one the owner has cleared since is cleared in the copy, so a restore
+    never lifts a suspension and never sets one the owner lifted. A hold of the copy the live file does not hold is
+    left as it is (a hold is permanent; only a forget of its scope takes one, which the rest of the replay applies).
+    Returns the ids of the holds added or cleared."""
+    changed = set()
+    for row in holds:
+        hold = dict(zip(_HOLD.split(", "), row))
+        mine = copy.execute("SELECT cleared_at FROM mcs_holds WHERE id=?", (hold["id"],)).fetchone()
+        if mine is None and hold["cleared_at"] is None:
+            copy.execute(f"INSERT INTO mcs_holds({_HOLD}) VALUES({','.join('?' * len(row))})", row)
+            changed.add(hold["id"])
+        elif mine is not None and mine[0] is None and hold["cleared_at"] is not None:
+            copy.execute("UPDATE mcs_holds SET cleared_at=?, cleared_by=? WHERE id=?",
+                         (hold["cleared_at"], hold["cleared_by"], hold["id"]))
+            changed.add(hold["id"])
+    return changed
+
+
+def _not_kept(copy, kept):
+    """What of the copy's Wave 4 rows the live file does not hold as the copy does (`kept`: lineage.kept of the live
+    file): (the scope digests of which a deficiency, a profile revision or a scope hold is not held live: the whole
+    scope goes, as a forget takes it whole; the other proposals not held live, which go alone (the retention took
+    them); the copy's open proposals the live file holds ended, which are ended alike)."""
+    deficiencies, proposals = set(kept["deficiencies"]), kept["proposals"]
+    profiles = {json.dumps(r) for r in kept["profiles"]}
+    holds = {r[0] for r in kept["holds"]}
+    scopes = ({d for i, d in copy.execute("SELECT id, scope_digest FROM mcs_deficiencies") if i not in deficiencies}
+              | {r[0] for r in copy.execute(f"SELECT {_PROFILE} FROM mcs_profiles")
+                 if json.dumps(list(r)) not in profiles}
+              | {d for i, d in copy.execute("SELECT id, scope_digest FROM mcs_holds WHERE scope_digest IS NOT NULL")
+                 if i not in holds})
+    rows = [(i, c, d, state) for i, c, d, state in copy.execute(
+        "SELECT id, capability, scope_digest, state FROM mcs_proposals") if d not in scopes]
+    alone = sorted(i for i, _, _, _ in rows if i not in proposals)
+    ended = {i: c for i, c, _, state in rows if proposals.get(i) == "ended"
+             and state in contracts.PROPOSAL_OPEN_STATES}
+    return scopes, alone, ended
+
+
+def replay(copy, *, live=None, kept=None) -> dict:
     """In a restore's or rewrite's copy, last of checkpoints._replay (caller owns the transaction): delete the MCS rows
     the copy no longer supports (purge_orphans: every forget the live file made since the archive was written has by
     then removed from the copy what it removed live), and every row the live file no longer holds (`live`: lineage.ids
@@ -280,15 +571,40 @@ def replay(copy, *, live=None) -> dict:
     holds no row) keeps none; `live` None (a restore with no live file to read forgets from, checkpoints.restore with
     apply_tombstones=False, or a live file without the MCS tables) does what the replay does then for every other
     kind of record: no live forget is applied, and the copy is only tested against what it holds itself
-    (purge_orphans), never emptied for want of an answer. Wave 4 adds the scope rows of migration 23 whose readings
-    the live file forgot since. Returns {table: rows deleted}."""
-    removed = purge_orphans(copy)
-    if live is None or not held(copy):
+    (purge_orphans), never emptied for want of an answer.
+
+    Wave 4 (`kept`: lineage.kept of the live file; None as `live`): the live file's holds are carried in first
+    (_carry_holds); then every row of a scope the copy no longer supports goes (purge_orphans, which counts nothing
+    here); every row of a scope of which the copy holds a deficiency, a profile revision or a scope hold the live file
+    does not (a forget of one reading of a scope that still holds others is not visible in the copy, and an archive
+    taken before it must not bring the scope's profile back); a proposal the live file no longer holds goes alone; and
+    one the live file holds `ended` is ended in the copy too, as the live forget ended it (Correction 46: converted,
+    not deleted). Holds on everything or on a capability are never removed. Returns {table: rows deleted}
+    ("mcs_proposals_ended"; and "mcs_holds_carried": the holds carried that the copy keeps)."""
+    carried = _carry_holds(copy, kept["holds"]) if kept is not None and present_w4(copy) else set()
+    removed = purge_orphans(copy, count=False)
+    if kept is not None and present_w4(copy):
+        scopes, alone, ended = _not_kept(copy, kept)
+        removed = _add(removed, _delete_scopes(copy, scopes)[0])
+        gone = 0
+        for start in range(0, len(alone), _CHUNK):
+            chunk = alone[start:start + _CHUNK]
+            gone += copy.execute(f"DELETE FROM mcs_proposals WHERE id IN ({','.join('?' * len(chunk))})",
+                                 chunk).rowcount
+        removed = _add(_add(removed, {"mcs_proposals": gone} if gone else {}), _end(copy, ended)[0])
+    if carried:
+        still = copy.execute(f"SELECT count(*) FROM mcs_holds WHERE id IN ({','.join('?' * len(carried))})",
+                             sorted(carried)).fetchone()[0]
+        if still:
+            removed["mcs_holds_carried"] = still
+    if live is None or not present(copy) or copy.execute("SELECT 1 FROM mcs_predictions LIMIT 1").fetchone() is None:
         return removed
     keep = set(live)
-    gone = _delete(copy, [i for i in ids(copy) if i not in keep])
-    return {table: removed.get(table, 0) + gone.get(table, 0) for table in ("mcs_predictions", "mcs_refs")
-            if removed.get(table, 0) + gone.get(table, 0)}
+    return _add(removed, _delete(copy, [i for i in ids(copy) if i not in keep]))
+
+
+def _add(a, b):
+    return {k: a.get(k, 0) + b.get(k, 0) for k in {**a, **b} if a.get(k, 0) + b.get(k, 0)}
 
 
 def retain(db, now, *, written=False) -> dict:

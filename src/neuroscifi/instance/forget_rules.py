@@ -103,6 +103,7 @@ _WEB = "tests/webcortex/test_instance_integration.py::"
 _EVOLUTION = "tests/webcortex/test_evolution.py::"
 _LANE_K = "tests/webcortex/test_knowledge_evolution.py::"
 _IMAGINED = "tests/instance/test_imagined.py::"
+_MCS_W4 = "tests/mcs/test_lineage_w4.py::"
 _ARTIFACTS = "tests/artifacts/test_artifact_forget.py::"
 _OWN_RULES = "tests/instance/test_forget_rules.py::"
 _OWN_WEB = "tests/webcortex/test_forget_rules_web.py::"
@@ -815,6 +816,68 @@ INDIVIDUAL = {
         replay=("mcs.lineage:replay",),
         test=(_MCS_LINEAGE + "test_a_forgotten_reading_takes_the_predictions_that_name_it",
               "tests/mcs/test_schema.py::test_a_reference_names_a_held_record_and_goes_with_it")),
+    # ---- MCS, Wave 4 (migration 23; docs/mcs/ARCHITECTURE.md 3.1, 3.3; PREREGISTRATION Correction 46) ----
+    "mcs_deficiencies": Rule(
+        "orphan", "A scope's open or closed score-gap deficiency: a digest for the scope and the epoch, and the scope's "
+        "own counts, segment start, candidate index and variant (no odds: nothing derived from the pool is stored). "
+        "Every row of a scope is deleted in the forget's transaction when any learning reading of that scope leaves "
+        "(a forget of the reading, of its camera or partner, or of its epoch; an expiry that keeps nothing). What "
+        "stays of another scope is the stated residue: the candidate index and the fact that one is open, which the "
+        "lifecycle re-evaluates. A catch-up after older software takes every scope of a touched epoch with a row from "
+        "before that removal. A restored copy keeps a scope's rows only while the live file holds them.",
+        by=("mcs.lineage:readings_forgotten", "mcs.lineage:purge_orphans", "instance.governance:_mcs_forgotten",
+            "instance.governance:mcs_catch_up"),
+        replay=("mcs.lineage:replay", "instance.checkpoints:_replay"),
+        test=(_MCS_W4 + "test_every_forget_kind_leaves_no_row_of_the_scope_by_name_digest_or_content_key",
+              _MCS_W4 + "test_a_copy_keeps_a_scopes_rows_only_while_the_live_file_holds_them",
+              _MCS_W4 + "test_a_targeted_forget_takes_exactly_the_scopes_that_lost_a_reading")),
+    "mcs_proposals": Rule(
+        "orphan", "A proposed revision of one parameter of one scope: digests, indexes, the variant, the scope's own "
+        "counts and forward state, a history of fixed words, times and write counters. Deleted with its scope as "
+        "mcs_deficiencies. Every non-terminal proposal of an epoch a learning reading leaves (or of an epoch that "
+        "continues it, or a forgotten epoch's), whatever its scope, is ENDED in place in the forget's transaction: "
+        "its forward state, content key and history cleared, its from and to indexes, segment start, reading count at "
+        "naming and whether it had reached supported kept, so a loss elsewhere in the epoch can neither give a "
+        "candidate a fresh test nor erase a proposal from the limits. A loss in the scope itself, and the catch-up "
+        "after older software, delete the scope's rows, its exclusions and counted proposals included, so a refuted "
+        "candidate can get one fresh test, earned on new readings (PREREGISTRATION Correction 47). The content key, a "
+        "digest of the scope, goes with the row or is cleared. "
+        "A restored copy ends what the live file ended and keeps only rows the live file holds.",
+        by=("mcs.lineage:readings_forgotten", "mcs.lineage:purge_orphans", "instance.governance:_mcs_forgotten",
+            "instance.governance:mcs_catch_up"),
+        replay=("mcs.lineage:replay", "instance.checkpoints:_replay"),
+        test=(_MCS_W4 + "test_a_reading_leaving_an_epoch_ends_its_forward_tests_in_place",
+              _MCS_W4 + "test_what_survives_of_b_equals_a_twin_that_never_held_the_forgotten_reading",
+              _MCS_W4 + "test_every_forget_kind_leaves_no_row_of_the_scope_by_name_digest_or_content_key")),
+    "mcs_profiles": Rule(
+        "orphan", "A scope's profile revisions (the parameter value in force): digests, an index, a state word, the "
+        "scope's own counts at apply, and the id of the proposal applied (random; it may name an ended row). "
+        "Append-only while the scope lives; deleted with its scope as mcs_deficiencies, from the first revision up "
+        "(the database refuses any other order), so an archive taken before a forget cannot bring a profile back.",
+        by=("mcs.lineage:readings_forgotten", "mcs.lineage:purge_orphans"),
+        replay=("mcs.lineage:replay", "instance.checkpoints:_replay"),
+        test=(_MCS_W4 + "test_every_forget_kind_leaves_no_row_of_the_scope_by_name_digest_or_content_key",
+              _MCS_W4 + "test_a_copy_keeps_a_scopes_rows_only_while_the_live_file_holds_them")),
+    "mcs_holds": Rule(
+        "orphan", "Holds of M1. A hold on a scope (its digest) is deleted with its scope as mcs_deficiencies. A hold on "
+        "everything or on a capability holds no scope and is a setting: never deleted (the database refuses it); a "
+        "restore carries the live file's uncleared holds into the copy and clears there what the owner cleared, so a "
+        "restore never lifts a suspension nor sets one the owner lifted.",
+        by=("mcs.lineage:readings_forgotten", "mcs.lineage:purge_orphans"),
+        replay=("mcs.lineage:replay", "instance.checkpoints:_replay"),
+        test=(_MCS_W4 + "test_every_forget_kind_leaves_no_row_of_the_scope_by_name_digest_or_content_key",
+              _MCS_W4 + "test_the_live_holds_are_carried_into_a_copy_and_a_cleared_one_is_cleared")),
+    "mcs_counts": Rule(
+        "numbers", "Counts per capability and fixed word, only ever raised, never deleted. For each capability, the "
+        "event's own word (removed_by_forget for a forget, removed_by_expiry for an expiry) rises by one when that "
+        "event itself removed or ended rows; a catch-up of removals older software made rises the word of what was "
+        "missed by one, only for rows the event would not have reached (rows reachable both ways are the event's); "
+        "never per scope or row: nothing of what was forgotten. A copy keeps its archive's counts.",
+        test=(_MCS_W4 + "test_what_a_forget_counts_is_one_event",
+              _MCS_W4 + "test_one_forget_with_a_catch_up_to_do_counts_once",
+              _MCS_W4 + "test_an_expiry_that_catches_up_a_missed_forget_counts_each_under_its_own_word",
+              _MCS_W4 + "test_a_forget_that_catches_up_a_missed_expiry_counts_each_under_its_own_word",
+              "tests/mcs/test_schema_23.py::test_a_count_is_only_ever_raised_and_kept")),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "

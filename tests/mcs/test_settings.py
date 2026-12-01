@@ -1,9 +1,8 @@
 """The owner's MCS setting of Wave 1 (docs/mcs/ARCHITECTURE.md 15): `mcs_observe`, False (the default) or True. It is
 validated like every other setting, a damaged saved value reads as off and is named by the status path, every change
 is logged with who made it, a restore and a rewrite carry the live value (never looser: off is the cautious value),
-and nothing else of MCS can be set yet: `mcs_plasticity` (with "apply", Wave 5) is Wave 4's."""
+and `mcs_plasticity` (Wave 4's, tests/mcs/test_schema_23.py) refuses "apply" (Wave 5)."""
 from contextlib import closing
-from dataclasses import asdict
 import io
 import json
 import sqlite3
@@ -86,17 +85,18 @@ def test_a_file_saved_before_the_setting_existed_reads_it_as_off(individual):
     assert store.config(db).mcs_observe is False and store.setting_problems(db) == []
 
 
-@pytest.mark.parametrize("mode", list(contracts.PLASTICITY_MODES) + ["observe"])
-def test_no_plasticity_mode_can_be_set_in_wave_1_and_apply_least_of_all(individual, mode):
-    """contracts.PLASTICITY_MODES holds "apply", accepted from Wave 5 only; `mcs_plasticity` itself is Wave 4's
-    setting (ARCHITECTURE 15, 19.3 lane 4-C), so in Wave 1 every value of it is refused and nothing is written."""
+@pytest.mark.parametrize("mode", ["apply", "observe"])
+def test_no_plasticity_mode_but_wave_4s_can_be_set_and_apply_least_of_all(individual, mode):
+    """contracts.PLASTICITY_MODES holds "apply", accepted from Wave 5 only; `mcs_plasticity` is Wave 4's setting
+    (ARCHITECTURE 15, lane 4-C0: off, shadow and propose, tests/mcs/test_schema_23.py), so "apply" and anything that
+    is not a mode are refused and nothing is written."""
     db, _ = individual
     assert "apply" in contracts.PLASTICITY_MODES
-    with pytest.raises(ValidationError, match="cannot be changed"):
+    with pytest.raises(ValidationError, match="mcs_plasticity"):
         store.set_config(db, {"mcs_plasticity": mode}, T0)
-    assert "mcs_plasticity" not in asdict(store.config(db))
+    assert store.config(db).mcs_plasticity == "off"
     saved(db, mcs_plasticity="apply")                                   # a hand-edited row changes nothing either
-    assert "mcs_plasticity" not in asdict(store.config(db))
+    assert store.config(db).mcs_plasticity == "off"
 
 
 @pytest.mark.parametrize("live, archived", [(True, False), (False, True)])

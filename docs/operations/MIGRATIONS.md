@@ -2,7 +2,7 @@
 
 ## 1. How the instance database is versioned
 
-The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (22 with the first tables of the Metaplastic Cognitive System; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
+The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (23 with the remaining tables of the Metaplastic Cognitive System; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
 
 - **Forward only.** Opening an instance with `nsf` applies every pending migration in order, each in one transaction that also sets `user_version`. The version is read again under the write lock, so two processes opening an old file at once apply each migration once; a migration that fails is rolled back. There are no down-migrations. A released migration is never edited; changes arrive as a new migration.
 - **Newer than the software is refused.** If `user_version` is greater than the software's version, the command stops with "Instance schema N is newer than this software (M)" and changes nothing. Do not run older software on a database an upgrade has opened.
@@ -102,9 +102,30 @@ forget, the sweep and a restore's replay delete the rows that what they removed 
 the tables while it is off: with every MCS setting off the individual computes what the same software computes
 without MCS.
 
-**The safety copy before it.** The first time this software opens an existing individual older than version 22, it
+**Version 23 (the Metaplastic Cognitive System, Wave 4; docs/mcs/ARCHITECTURE.md sections 3 and 14).** Five tables,
+IF NOT EXISTS throughout, all empty until the owner turns the mechanism on, which no command of this version does:
+`mcs_deficiencies`, `mcs_proposals`, `mcs_profiles`, `mcs_holds` and `mcs_counts`, with their indexes and triggers.
+No column holds a scope, epoch or partner name (only instance-salted digests); the JSON columns hold a fixed list
+of keys each, checked by the database, and none holds a number derived from another scope; close reasons and hold
+reasons are fixed words. Every text column refuses a NUL byte and anything that is not text. Version 23 also
+repairs the shape checks of the two version-22 tables (`mcs_predictions`, `mcs_refs`) with three added triggers:
+they had accepted text with a NUL byte in it. Every forget, the sweep and a restore's replay delete the rows that
+what they removed leaves unsupported. It reads and rewrites no existing row; it takes milliseconds. One setting comes with it,
+`mcs_plasticity` (off, shadow or propose; default off; "apply" is refused; a damaged value reads as off and
+`nsf config` names it; a restore carries the live value). No command of this version sets it. Software at schema 22
+refuses a version-23 file ("Instance schema 23 is newer than this software"); rollback is the owner's own copy taken
+before the upgrade (section 2, "Rollback").
+
+**The safety copy is taken before version 23 too.** A file older than 22 gets the copy described below at version
+21 and is then brought to 23. The software takes the same pre-migration copy before applying version 23 to a file at version 22.
+It is the same copy, with the same lock, the same message and the same two ways forward when it cannot be saved.
+A checkpoint's in-progress marker is removed only after the write that registers the checkpoint has been
+committed, so a process killed in between never leaves an unmarked, unregistered copy of the individual.
+The way back that lasts is, as for every upgrade, your own copy from step 1 of section 2.
+
+**The safety copy before version 22.** The first time this software opens an existing individual older than version 22, it
 brings the file to version 21, takes a checkpoint of it as it then is (into the usual `<stem>.checkpoints` folder,
-registered like any other), and only then applies version 22, all under one lock, so that however many processes
+registered like any other), and only then applies versions 22 and 23, all under one lock, so that however many processes
 open the file at once (console, Pocket bridge, a command) exactly one copy is taken and the others find the file
 migrated. The lock is a `flock` on a file in that folder, which may not hold between machines on a network
 filesystem: during an upgrade, only one machine opens the individual. It says on stderr, before it starts, that a safety copy is being saved and that this can take a while for a

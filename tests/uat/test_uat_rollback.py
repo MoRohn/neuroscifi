@@ -1085,6 +1085,23 @@ def test_mcs_observe(individual):
     assert_rolls_back(reference, on_, again)
 
 
+def test_mcs_plasticity(individual):
+    """MCS Wave 4 (docs/mcs/ARCHITECTURE.md 15; lane 4-C0 adds the setting, its readers are later lanes'):
+    "mcs_plasticity" "propose" makes the settings the individual acts on say "propose"; "off" again, they say off on
+    the next call, in the same process; no row of the Wave 4 tables or of the evidence journal is written or removed
+    either way ("apply" is refused: tests/mcs/test_schema_23.py)."""
+    db, _ = individual
+
+    def probe():
+        return (store.config(db).mcs_plasticity,
+                *(db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in (
+                    "mcs_deficiencies", "mcs_proposals", "mcs_profiles", "mcs_holds", "mcs_counts", "evidence")))
+    on, off = instance_switch(db, "mcs_plasticity", "propose", "off")
+    reference, on_, again = cycle(on, off, probe)
+    assert reference == ("off", 0, 0, 0, 0, 0, 0) and on_ == ("propose", 0, 0, 0, 0, 0, 0)
+    assert_rolls_back(reference, on_, again)
+
+
 SWITCHES = {
     "internal_state_history": test_internal_state_history, "predictive_regulation": test_predictive_regulation,
     "executive_rule": test_executive_rule, "decision_information": test_decision_information,
@@ -1114,5 +1131,6 @@ SWITCHES = {
     "allowance_division": test_allowance_division,
     "caution_detail": test_caution_detail,
     "mcs_observe": test_mcs_observe,
+    "mcs_plasticity": test_mcs_plasticity,
     "independence_relation": test_independence_relation,
 }

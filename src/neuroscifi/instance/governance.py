@@ -211,7 +211,7 @@ def _flags_scrubber(roots, sub, folded, site_names):
                      page wrote): the root's own normalised form (claims._name_key, so case, hyphens and spaces are
                      gone) becomes "name:<kind>:#<digest>", a credited key the claim's sentence built from the root
                      inside a longer outlet name the same in its place (_credited_runs), any other through `sub`. Kept
-                     as it is: a key that is the site name of a stored source (`site_names()`: that source's domain
+                     as it is: a key that is the site name of a stored source (`site_named`: that source's domain
                      keeps the name, and so the credit keeps grouping with it), an origin key "site:<host>" or
                      "doc:<url>" (a source's identity, as URLs and domains);
       package, record_id  a registry record's name and identity (the registry's own spelling, lowercased in an id):
@@ -904,7 +904,7 @@ def _remove(db, where, params, now, *, reason, cause, kind, target, drop_epoch=N
              "roots": [({"partner": "word"}.get(k, k), root) for k, _, root in (s.partition(":") for s in scopes)]}
     early = {}
     if not rows and not folded_rows and not any(derived.values()):
-        _mcs_forgotten(db, early, [], questions, None, **named, linked=linked)
+        _mcs_forgotten(db, early, [], questions, None, **named, linked=linked, expiry=kind == "sweep")
         if not early:
             return None
     kept, turned_away = set(), 0
@@ -981,7 +981,7 @@ def _remove(db, where, params, now, *, reason, cause, kind, target, drop_epoch=N
                         (kind, target, now, json.dumps(effects, sort_keys=True))).lastrowid
     _mcs_removed(effects, early.get("mcs_removed", {}))
     _mcs_forgotten(db, effects, [(r[0], r[2], r[3], r[4]) for r in rows], questions, logged, **named,
-                   learning=learning, linked=linked)
+                   learning=learning, linked=linked, expiry=kind == "sweep", count=not early.get("mcs_removed"))
     # after the log row: an epoch's row outlives its forget, so that row is what says the epoch is gone
     cascaded = _imagined_cascade(db, effects, now, forms)
     if cascaded.get("imagined_removed") or cascaded.get("mcs_removed"):
@@ -1052,12 +1052,21 @@ def _mcs_missed_epochs(db, logged=None):
     before it: a log row's state version is its place in the file's own order of writes, the same counter a
     prediction's issued_state_version holds (a log row without one is taken as after every row). Conservative: an
     epoch a removal only expired memory-only events of, or kept consolidated, is named too."""
+    lost, linked, _ = _mcs_missed_removals(db, logged)
+    return {e: max(lost.get(e, -1), linked.get(e, -1)) for e in {**lost, **linked}}
+
+
+def _mcs_missed_removals(db, logged=None):
+    """_mcs_missed_epochs apart: ({epoch: version} of the epochs the missed removals took readings from or forgot,
+    {epoch: version} of those revised as continuing one, whether every missed removal was an expiry). The Wave 4 rows
+    of a scope go only for the first (mcs.lineage: the scope may have lost a reading); a continuing epoch's open
+    proposals are ended."""
     row = db.execute("SELECT value FROM meta WHERE key=?", (MCS_CHECKED_KEY,)).fetchone()
     try:
         checked = int(row[0]) if row else 0
     except (TypeError, ValueError):
         checked = 0
-    epochs = {}
+    lost, linked, kinds = {}, {}, set()
     for kind, target, effects in db.execute(
             f"SELECT target_kind, target_id, effects FROM deletion_log WHERE id>? AND id IS NOT ? AND target_kind IN "
             f"({','.join('?' * len(_MCS_KINDS))})", (checked, logged, *_MCS_KINDS)):
@@ -1068,26 +1077,32 @@ def _mcs_missed_epochs(db, logged=None):
         effects = effects if isinstance(effects, dict) else {}
         version = effects.get("state_version")
         version = version if isinstance(version, int) and not isinstance(version, bool) else float("inf")
-        named = [e for e in [*(effects.get("epochs") or []), *(effects.get("linked_epochs_revised") or [])]
-                 if isinstance(e, str)] + ([target] if kind == "epoch" else [])
-        for e in named:
-            epochs[e] = max(epochs.get(e, version), version)
-    return epochs
+        kinds.add(kind)
+        for epochs, named in ((lost, [*(effects.get("epochs") or []), *([target] if kind == "epoch" else [])]),
+                              (linked, effects.get("linked_epochs_revised") or [])):
+            for e in named:
+                if isinstance(e, str):
+                    epochs[e] = max(epochs.get(e, version), version)
+    return lost, linked, kinds == {"sweep"}
 
 
-def _mcs_forgotten(db, effects, readings, questions, logged, *, epochs=(), roots=(), learning=None, linked=()):
+def _mcs_forgotten(db, effects, readings, questions, logged, *, epochs=(), roots=(), learning=None, linked=(),
+                   expiry=False, count=True):
     """What this removal of readings (and of a forgotten epoch's questions, and the epoch, camera or partner the owner
     named) leaves unsupported among the MCS rows, tested on what it removed (`learning`: which removed seqs were
     learning readings; `linked`: the epochs that continued a source of the removal); and, first, for a removal that is
     logged (`logged`: its deletion_log id), every row once that an earlier removal did not reach. A removal not logged
     (_remove's early test of what the owner named) leaves the catch-up and its mark to the logged one or to the sweep's
-    mcs_catch_up. Caller owns the txn."""
+    mcs_catch_up. The whole call is one event for mcs_counts (`expiry`: the sweep's; `count` False when this removal
+    already counted it, in _remove's early test). Caller owns the txn."""
     if not lineage.held(db):
         return
-    if logged is not None and _mcs_missed(db, logged):
-        _mcs_removed(effects, lineage.purge_orphans(db, lost=_mcs_missed_epochs(db, logged)))
+    lost, lost_linked, lost_expiry = _mcs_missed_removals(db, logged) \
+        if logged is not None and _mcs_missed(db, logged) else (None, {}, False)
     _mcs_removed(effects, lineage.readings_forgotten(db, readings, questions=questions, epochs=epochs, roots=roots,
-                                                     learning=learning, linked=linked))
+                                                     learning=learning, linked=linked, lost=lost,
+                                                     lost_linked=lost_linked, lost_expiry=lost_expiry, expiry=expiry,
+                                                     count=count))
     if logged is not None:
         mcs_checked(db)
 
@@ -1100,7 +1115,8 @@ def mcs_catch_up(db):
     between the earlier forget and now holds the rows just removed)."""
     if not lineage.held(db) or not _mcs_missed(db):
         return {}, []
-    removed = lineage.purge_orphans(db, lost=_mcs_missed_epochs(db))
+    lost, linked, expiry = _mcs_missed_removals(db)
+    removed = lineage.purge_orphans(db, lost=lost, linked=linked, expiry=expiry)
     mcs_checked(db)
     if not removed:
         return removed, []

@@ -20,16 +20,23 @@ PID = contracts.PREDICTION_ID_PREFIX + "0" * contracts.PREDICTION_ID_HEX
 HEX = "0123456789abcdef"
 IMAGINED = "imagined:" + HEX * 2
 ARTIFACT = "artifact-" + HEX * 2
+W4_TABLES = ("mcs_deficiencies", "mcs_proposals", "mcs_profiles", "mcs_holds", "mcs_counts")    # migration 23
 COLUMNS = ("id", "family", "target_kind", "target_ref", "scope_digest", "epoch_digest", "issued_at",
            "issued_state_version", "due_at", "distribution", "mechanism", "mechanism_version", "settlement_rule",
            "outcome_source", "outcome", "settled_at", "status")
+
+
+def dumps(value):
+    """JSON as the ledger writes it: canonical (migration 23 refuses any other text, so that no JSON5 or spacing can
+    carry anything)."""
+    return json.dumps(value, separators=(",", ":"))
 
 
 def row(**changes):
     """A sound open prediction, with `changes`."""
     base = {"id": PID, "family": "change.alarm", "target_kind": "question", "target_ref": "7",
             "scope_digest": HEX, "epoch_digest": HEX[::-1], "issued_at": T0, "issued_state_version": 3,
-            "due_at": None, "distribution": json.dumps({"p": 0.7, "llr": 1.25}),
+            "due_at": None, "distribution": dumps({"p": 0.7, "llr": 1.25}),
             "mechanism": "beliefs.detect_change", "mechanism_version": "v1", "settlement_rule": "owner_answer",
             "outcome_source": None, "outcome": None, "settled_at": None, "status": "open"}
     return base | changes
@@ -67,7 +74,8 @@ def refused(db, sql, params=(), match=None):
 
 def test_version_22_is_the_mcs_tables_appended_last():
     number = next(i for i, s in enumerate(schema.MIGRATIONS) if "CREATE TABLE IF NOT EXISTS mcs_predictions(" in s)
-    assert number + 1 == schema.MCS_FIRST_VERSION == 22 == schema.SCHEMA_VERSION == len(schema.MIGRATIONS)
+    assert number + 1 == schema.MCS_FIRST_VERSION == 22
+    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 23      # Wave 4's (tests/mcs/test_schema_23.py)
     assert all("mcs_" not in script for script in schema.MIGRATIONS[:number])
 
 
@@ -78,7 +86,7 @@ def test_a_new_individual_has_the_two_tables_with_exactly_these_columns(db):
     assert [r[1] for r in sorted(db.execute("PRAGMA table_info(mcs_refs)"), key=lambda r: r[5]) if r[5]] == \
         ["owner_kind", "owner_id", "ref_kind", "ref_id"]
     indexes = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='index' "
-                                              "AND tbl_name LIKE 'mcs%' AND sql IS NOT NULL")}
+                                              "AND tbl_name IN ('mcs_predictions','mcs_refs') AND sql IS NOT NULL")}
     assert indexes == {"mcs_predictions_target", "mcs_predictions_scope", "mcs_predictions_epoch",
                        "mcs_predictions_family", "mcs_predictions_due", "mcs_refs_target"}
     assert [r[2] for r in db.execute("PRAGMA index_info(mcs_refs_target)")] == ["ref_kind", "ref_id"]
@@ -126,10 +134,10 @@ def test_every_word_the_contracts_allow_is_accepted(db):
             for r in contracts.SETTLEMENT_RULES):
         insert(db, id=contracts.PREDICTION_ID_PREFIX + f"{n + 200:032x}", mechanism=predictor,
                mechanism_version=version, settlement_rule=rule,
-               distribution=json.dumps({key: 0.5 for key in contracts.JSON_KEYS}))
+               distribution=dumps({key: 0.5 for key in contracts.JSON_KEYS}))
     for n, (family, source) in enumerate(zip(contracts.STORED_FAMILIES * 3, contracts.OUTCOME_SOURCES)):
         insert(db, id=contracts.PREDICTION_ID_PREFIX + f"{n + 1:032x}", family=family, status="settled",
-               outcome_source=source, outcome=json.dumps({"value": 1}), settled_at=T0 + 1)
+               outcome_source=source, outcome=dumps({"value": 1}), settled_at=T0 + 1)
     for n, status in enumerate(("void", "expired")):
         insert(db, id=contracts.PREDICTION_ID_PREFIX + f"{n + 100:032x}", status=status, settled_at=T0 + 1)
     insert(db, scope_digest=None, epoch_digest=None)
@@ -147,17 +155,17 @@ def test_every_word_the_contracts_allow_is_accepted(db):
     {"issued_at": "yesterday"}, {"issued_at": None}, {"issued_state_version": -1}, {"issued_state_version": 1.5},
     {"issued_state_version": "3x"}, {"due_at": "soon"},
     {"distribution": "not json"}, {"distribution": "[0.5]"}, {"distribution": "0.5"},
-    {"distribution": json.dumps({"p": 0.5, "value": list(range(2000))})},
+    {"distribution": dumps({"p": 0.5, "value": list(range(2000))})},
     {"outcome_source": "the owner"}, {"status": "settled"}, {"status": "closed"},
-    {"status": "open", "outcome": json.dumps({"value": 1}), "outcome_source": "owner"},
-    {"status": "settled", "outcome": json.dumps({"value": 1}), "settled_at": T0},
+    {"status": "open", "outcome": dumps({"value": 1}), "outcome_source": "owner"},
+    {"status": "settled", "outcome": dumps({"value": 1}), "settled_at": T0},
     {"status": "settled", "outcome_source": "owner", "settled_at": T0},
-    {"status": "void", "outcome": json.dumps({"value": 1}), "outcome_source": "owner", "settled_at": T0},
+    {"status": "void", "outcome": dumps({"value": 1}), "outcome_source": "owner", "settled_at": T0},
     {"status": "void"}, {"status": "open", "settled_at": T0},
     {"status": "settled", "outcome": "[1]", "outcome_source": "owner", "settled_at": T0},
 ])
 def test_a_prediction_that_breaks_a_check_is_refused(db, changes):
-    with pytest.raises(sqlite3.IntegrityError, match="(CHECK|NOT NULL) constraint failed"):
+    with pytest.raises(sqlite3.IntegrityError, match="(CHECK|NOT NULL) constraint failed|text without a NUL"):
         insert(db, **changes)
 
 
@@ -185,6 +193,7 @@ def test_the_closed_checks_stand_without_the_trigger_a_later_migration_may_repla
     family a contracts' family, every target kind and predictor's word of the right shape and every target reference
     bounded."""
     db.execute("DROP TRIGGER mcs_predictions_fixed_words")
+    db.execute("DROP TRIGGER mcs_predictions_shape_i")         # (migration 23's; this proves version 22's CHECKs)
     with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
         insert(db, **changes)
 
@@ -201,7 +210,7 @@ FREE_TEXT = [{"p": 0.5, "why": "the camera moved"}, {"p": 0.5, "why": "Camera"},
 def test_mcs_json_columns_refuse_free_text(db, value):
     """ARCHITECTURE 17 (prompt injection: no MCS column holds free text): numbers, booleans and fixed words in
     objects and lists three levels deep, nothing else, in what is issued and in the outcome."""
-    text = json.dumps(value)
+    text = dumps(value)
     with pytest.raises(sqlite3.IntegrityError, match="numbers, booleans and fixed words only"):
         insert(db, distribution=text)
     insert(db)
@@ -212,10 +221,10 @@ def test_mcs_json_columns_refuse_free_text(db, value):
 
 def test_an_escape_does_not_hide_free_text(db):
     with pytest.raises(sqlite3.IntegrityError, match="fixed words only"):
-        insert(db, distribution='{"p": 0.5, "w": "\\u0041na"}')
+        insert(db, distribution='{"p":0.5,"w":"\\u0041na"}')
     with pytest.raises(sqlite3.IntegrityError):
         insert(db, distribution='{"p": NaN}')
-    insert(db, distribution=json.dumps({"p": 0.5, "llr": -1.25, "value": [1, 2.5, True, [False]]}))
+    insert(db, distribution=dumps({"p": 0.5, "llr": -1.25, "value": [1, 2.5, True, [False]]}))
 
 
 def test_a_row_names_only_what_is_held_when_it_is_written(db):
@@ -230,7 +239,7 @@ def test_a_row_names_only_what_is_held_when_it_is_written(db):
     db.execute("DELETE FROM evidence WHERE seq=5")
     with pytest.raises(sqlite3.IntegrityError, match="names what this individual holds"):
         db.execute("INSERT INTO mcs_refs VALUES('prediction',?,'reading','5')", (PID,))
-    with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed|text without a NUL"):
         insert(db, id=PID[:-1] + "1", distribution=b'{"p":0.5}')
 
 
@@ -292,6 +301,7 @@ def test_a_reference_names_a_held_record_and_goes_with_it(db):
 def test_the_reference_checks_stand_without_the_triggers(db, bad):
     db.execute("DROP TRIGGER mcs_refs_fixed_words")
     db.execute("DROP TRIGGER mcs_refs_name_a_held_record")
+    db.execute("DROP TRIGGER mcs_refs_shape")                  # (migration 23's; this proves version 22's CHECKs)
     with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
         db.execute("INSERT INTO mcs_refs VALUES(?,?,?,?)", bad)
 
@@ -305,11 +315,11 @@ def test_no_reference_column_may_name_an_imagined_record_or_an_artifact(db, valu
         with pytest.raises(sqlite3.IntegrityError, match=message):
             insert(db, **{column: value})
     with pytest.raises(sqlite3.IntegrityError, match=message):          # a string of the JSON, as stored
-        insert(db, distribution=json.dumps({"p": value}))
+        insert(db, distribution=dumps({"p": value}))
     insert(db)
     with pytest.raises(sqlite3.IntegrityError, match=message):
         db.execute("UPDATE mcs_predictions SET status='settled', outcome=?, outcome_source='owner', settled_at=? "
-                   "WHERE id=?", (json.dumps({"value": value}), T0, PID))
+                   "WHERE id=?", (dumps({"value": value}), T0, PID))
     for column in ("owner_id", "ref_id"):
         values = {"owner_kind": "prediction", "owner_id": PID, "ref_kind": "question", "ref_id": "7"} | {column: value}
         with pytest.raises(sqlite3.IntegrityError, match=message):
@@ -369,8 +379,8 @@ def test_an_individual_of_schema_21_is_checkpointed_then_migrated_and_nothing_el
     finally:
         db.close()
     after = _dump(path)
-    assert set(after) - set(before) == {"mcs_predictions", "mcs_refs"}
-    assert after["mcs_predictions"] == after["mcs_refs"] == []
+    assert set(after) - set(before) == {"mcs_predictions", "mcs_refs", *W4_TABLES}
+    assert all(after[t] == [] for t in set(after) - set(before))
     assert after["checkpoints"][:len(before["checkpoints"])] == before["checkpoints"]
     assert dict(after["counters"]) == dict(before["counters"]) | {
         "state_version": dict(before["counters"])["state_version"] + 1}

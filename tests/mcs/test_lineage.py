@@ -315,7 +315,8 @@ def test_nothing_to_do_is_one_read_and_a_file_without_the_tables_is_left_alone(i
     statements = traced(db)
     assert lineage.readings_forgotten(db, [(seqs[("desk", PARTNER)][0], "desk", "word", PARTNER)]) == {}
     db.set_trace_callback(None)
-    assert len(statements) == 2          # whether the tables exist, whether they hold a row
+    # whether the tables exist, whether they hold a row: Wave 1's two, then Wave 4's (lane 4-C0) one and four
+    assert len(statements) == 7
     with closing(sqlite3.connect(tmp_path / "bare.sqlite")) as bare:
         assert not lineage.present(bare)
         assert lineage.purge_orphans(bare) == {} and lineage.readings_forgotten(bare, [(1, "e", "word", "r")]) == {}
@@ -726,7 +727,8 @@ def test_a_targeted_forget_removes_what_the_full_test_removes_of_what_it_forgot(
             lost |= {e for e in epochs if lineage.digest(db, e) in named.get("epochs", ())}
             explained = _resting_on(full, lost)             # of the rows held before the forget
             with monkeypatch.context() as m:
-                m.setattr(lineage, "readings_forgotten", lambda d, readings, **kw: lineage.purge_orphans(d))
+                m.setattr(lineage, "readings_forgotten", lambda d, readings, lost=None, lost_linked=(), **kw: lineage.purge_orphans(
+                    d, lost=lost or (), linked=lost_linked))
                 act(full)
             live, kept = held(db), held(full)
             full.close()

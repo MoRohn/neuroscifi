@@ -132,9 +132,11 @@ def create(db, db_path, out_dir, now, *, policy="cold"):
     # The folder lock from packing to registering, and a marker in the individual's own checkpoint folder naming the
     # file about to be written (by name there; by absolute path when out_dir is another folder): if this process dies
     # before registering it, the next open or sweep removes that file from the own folder, or names it when it lies
-    # elsewhere (remove_unfinished). The marker is cleared inside the transaction that registers the archive, so a
-    # kill between the two leaves an archive that is reported, never one that is registered and still marked; an
-    # archive that is not registered in the end is removed here (never kept unreachable).
+    # elsewhere (remove_unfinished). The marker is cleared only after the COMMIT that registers the archive: a kill
+    # before that COMMIT leaves a marked, unregistered file, which the next open removes; a kill between the COMMIT and
+    # the clearing leaves a registered archive still marked, whose marker remove_unfinished drops without touching the
+    # archive (it never removes one the registry lists). Never an unmarked, unregistered copy. An archive that is not
+    # registered in the end is removed here (never kept unreachable).
     own = default_dir(db_path)
     elsewhere = out_dir.resolve() != own.resolve()
     made_own = elsewhere and not own.exists()      # (made for the marker only: removed again once it is empty)
@@ -182,11 +184,14 @@ def _create(db, db_path, out_dir, now, policy, own, elsewhere, stamp, version, l
                     "status) VALUES(?,?,?,?,?,?,?,?)",
                     (str(path), policy, digest, size, version, max_seq, now, "stale" if raced else "valid"))
                 store.bump_state_version(db)
-                _unmark(own, db_path)       # before the COMMIT that registers it
         except BaseException:
             path.unlink(missing_ok=True)
             _unmark(own, db_path)
             raise
+        # Only after the COMMIT that registers it: a kill before that leaves a marked file the next open removes; a kill
+        # between the COMMIT and this leaves a registered archive and its marker, which remove_unfinished drops without
+        # touching the archive (it never removes one the registry lists). Never an unmarked, unregistered copy.
+        _unmark(own, db_path)
     row = _row(db, cursor.lastrowid)
     if raced:
         row["warning"] = ("a deletion committed while this archive was written, so it may still hold the deleted "
@@ -274,7 +279,8 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
                     "internal_state_history", "predictive_regulation", "executive_rule", "decision_information",
                     *store.IMAGINE_SWITCHES, "imagine_max_seconds", "imagine_max_bytes",
                     "broadcast", "broadcast_threshold", *store.ARTIFACT_SETTINGS,
-                    "mcs_observe")      # MCS Wave 1 (ARCHITECTURE 15): off, the cautious value, when damaged
+                    "mcs_observe",      # MCS Wave 1 (ARCHITECTURE 15): off, the cautious value, when damaged
+                    "mcs_plasticity")   # MCS Wave 4 (ARCHITECTURE 15): off when damaged, as for mcs_observe
 
 
 # Every other settings row of `meta` is the owner's current choice too (owner decision 2026-11-30: "Keep current
@@ -805,6 +811,10 @@ def _live_settings(db):
             acts = "on" if effective[name] else "off"
             warnings.append(f"the live instance's saved {name} ({value!r}) is not true or false; it acts as "
                             f"{acts} there, and {acts} was carried into the copy")
+        elif name == "mcs_plasticity":
+            carried[name] = effective[name]
+            warnings.append(f"the live instance's saved {name} ({value!r}) is not a valid value; it acts as off "
+                            "there, and off was carried into the copy")
         else:
             warnings.append(f"the live instance's saved {name} ({value!r}) is not a valid value and was not carried; "
                             "the copy keeps the archive's")
@@ -906,6 +916,9 @@ def _read_forgets(db, now, wanted=None):
         # The MCS predictions the live file holds: the copy keeps no other (lineage.replay; None: the live file has no
         # MCS tables to ask, and the copy is then tested only against itself, as with no live file).
         "mcs": lineage.ids(db),
+        # The Wave 4 rows and holds the live file holds (migration 23): the copy keeps no other row of a scope, and
+        # takes the live holds in (lineage.replay; None: no Wave 4 tables to ask).
+        "mcs_w4": lineage.kept(db),
         "roots": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_roots").fetchall(),
         # One kind of a name the other channel still holds (governance.scrub_roots scoped; schema 15).
         "forgotten_scopes": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_scopes").fetchall(),
@@ -1190,7 +1203,9 @@ def _replay(copy, forgets, now):
     # (an artifact removed above took its form outcomes with it, by schema 21's trigger)
     outcomes_removed = _learn().replay(copy, forgets.get("form_outcomes") if forgets else None, version)
     # Last of all: the MCS rows that what the copy no longer holds leaves unsupported (ARCHITECTURE 3.3).
-    mcs_removed = lineage.replay(copy, live=forgets.get("mcs") if forgets else None)
+    mcs_removed = lineage.replay(copy, live=forgets.get("mcs") if forgets else None,
+                                 kept=forgets.get("mcs_w4") if forgets else None)
+    mcs_holds_carried = mcs_removed.pop("mcs_holds_carried", 0)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")
@@ -1211,7 +1226,8 @@ def _replay(copy, forgets, now):
             **({"artifacts_removed": artifacts_removed} if artifacts_removed else {}),
             **({"artifact_holds_carried": holds_carried} if holds_carried else {}),
             **({"form_outcomes_removed": outcomes_removed} if outcomes_removed else {}),
-            **({"mcs_removed": mcs_removed} if mcs_removed else {})} | (
+            **({"mcs_removed": mcs_removed} if mcs_removed else {}),
+            **({"mcs_holds_carried": mcs_holds_carried} if mcs_holds_carried else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 
 
@@ -1302,7 +1318,8 @@ UNFINISHED_ELSEWHERE = ("an archive a checkpoint of this individual began in ano
 
 def remove_unfinished(db, db_path) -> dict:
     """What this software's own checkpoint began and did not finish registering, which its marker (_mark, in the
-    individual's checkpoint folder, cleared in the transaction that registers the archive) names. In the individual's
+    individual's checkpoint folder, cleared only after the COMMIT that registers the archive: a marker naming a
+    registered archive is dropped and the archive kept) names. In the individual's
     checkpoint folder (default_dir) that file is removed, with the marker, and the working folders of dead processes
     (archive.sweep_partials). Nothing else is ever removed: not an archive another individual or older software wrote,
     not one moved or copied in, not one the marker names when the registry lists it, nor any when the registry's

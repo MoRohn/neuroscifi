@@ -1,0 +1,76 @@
+"""ARCHITECTURE 13, state S1 for migration 23 (lane 4-C0): with `mcs_plasticity` off and no Wave 4 row, the
+individual computes what the tree this lane started from computes (LANE_BASE: schema 22, the Wave 1 tables), bit for
+bit, and the file it leaves differs from that tree's only by the new empty schema objects, the schema version (in
+PRAGMA user_version and in the birth record's schema_version) and the new setting's default in the saved settings.
+
+The comparator is _identity_script.py run by LANE_BASE's code, read from git and run in a subprocess (as
+test_identity.py does against the tree before MCS)."""
+from contextlib import closing
+import io
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import tarfile
+
+import pytest
+
+from neuroscifi.instance import schema
+import _before
+import _identity_script as script
+
+HERE = Path(__file__).resolve().parent
+LANE_BASE = "e714250"         # the commit lane 4-C0 started from: schema 22
+W4 = ("mcs_deficiencies", "mcs_proposals", "mcs_profiles", "mcs_holds", "mcs_counts")
+
+
+@pytest.fixture(scope="module")
+def base(tmp_path_factory):
+    where = tmp_path_factory.mktemp("base")
+    packed = subprocess.run(["git", "-C", str(_before.ROOT), "archive", "--format=tar", LANE_BASE, "src/neuroscifi"],
+                            capture_output=True, check=True, timeout=120).stdout
+    with tarfile.open(fileobj=io.BytesIO(packed)) as tar:
+        tar.extractall(where, filter="data")
+    _before.run(where / "src", where, HERE / "_identity_script.py", where / "base.sqlite", where / "base.json")
+    with closing(sqlite3.connect(where / "base.sqlite")) as made:
+        assert made.execute("PRAGMA user_version").fetchone()[0] == 22
+    return where / "base.sqlite", json.loads((where / "base.json").read_text(encoding="utf-8"))
+
+
+def _objects(path):
+    with closing(sqlite3.connect(path)) as raw:
+        return {(t, n): sql for t, n, sql in raw.execute("SELECT type, name, sql FROM sqlite_master")}
+
+
+def _rows(path):
+    with closing(sqlite3.connect(path)) as raw:
+        tables = [n for (n,) in raw.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        return {t: raw.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall() for t in tables}
+
+
+def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base, tmp_path):
+    base_path, expected = base
+    now = script.run(tmp_path / "s1.sqlite")
+    assert now == expected                          # every compute, explain, decide, alarm, match and table row
+
+    before, after = _objects(base_path), _objects(tmp_path / "s1.sqlite")
+    assert {k: v for k, v in after.items() if k in before} == before          # nothing of the base changed
+    added = set(after) - set(before)
+    repaired = {"mcs_predictions_shape_i", "mcs_predictions_shape_u", "mcs_refs_shape"}   # the Wave 1 tables' checks
+    assert repaired <= {n for _, n in added}
+    assert all(any(n == t or n.startswith(t + "_") or n.startswith("sqlite_autoindex_" + t) for t in W4)
+               for _, n in added if n not in repaired)
+    assert {n for t, n in added if t == "table"} == set(W4)
+
+    old, new = _rows(base_path), _rows(tmp_path / "s1.sqlite")
+    assert all(new[t] == [] for t in W4)
+    assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
+    old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
+    config = json.loads(new_meta.pop("config"))
+    assert config.pop("mcs_plasticity") == "off"
+    assert config == json.loads(old_meta.pop("config"))
+    born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (23, 22)    # the schema it was born at
+    assert born == born_before and new_meta == old_meta
+    with closing(sqlite3.connect(tmp_path / "s1.sqlite")) as made:
+        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 23

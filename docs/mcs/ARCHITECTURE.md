@@ -1372,7 +1372,9 @@ bits, not against itself.
 
 ## 14. Migrations, the pre-migration checkpoint, and what rollback means
 
-- Two forward-only migrations: 22 (Wave 1: `mcs_predictions`, `mcs_refs`) and 23 (Wave 4: the other five tables).
+- Two forward-only migrations: 22 (Wave 1: `mcs_predictions`, `mcs_refs`; built) and 23 (Wave 4: the other five
+  tables and the setting `mcs_plasticity`; built, under review). The current version is 23. Version 23 also
+  repairs the shape checks of the two Wave 1 tables, with three added triggers (section 3.1).
   Each is one transaction, `CREATE ... IF NOT EXISTS`, appended last. Migrations run on open whatever the settings
   are (`store.py:764`, `schema.migrate` :1083).
 - **Pre-migration checkpoint: a short-lived safety net, not the way back.** Before the first MCS migration,
@@ -1384,6 +1386,12 @@ bits, not against itself.
     review of the schema lane showed this by running it; an earlier version of this section presented the
     checkpoint as the way back.
   - **For whom.** For every existing individual that holds anything of the owner's, not only one with evidence.
+  - **Before version 23 too.** A file older than 22 gets the copy at version 21 and then both migrations. The
+    software takes the same pre-migration copy before applying version 23 to a file at version 22. A
+    checkpoint's in-progress marker is removed only after the COMMIT that registers it, so a kill never leaves
+    an unmarked, unregistered copy of the individual. (The first
+    draft of this item left that step without a copy, on the condition that no build stopping at 22 is
+    released; the independent critic rejected the condition: one rule, whatever is released.)
   - **When it cannot be taken** (no room, a folder that cannot be written, a failed write) the migration does
     not run, and the command stops with one plain sentence naming both ways forward: make room, or repeat the
     command with `NSF_MIGRATE_WITHOUT_CHECKPOINT=1`, which migrates without the safety net.
@@ -1397,7 +1405,8 @@ bits, not against itself.
   when it is no longer needed.
 - **The rollback sentence, as it is true.** With every MCS setting off, the individual computes what the same
   software computes without MCS. A file that an MCS build has opened cannot be opened by an earlier build
-  ("Instance schema 23 is newer than this software", `schema.py:1093-1094`), and an archive restored by an MCS
+  ("Instance schema 23 is newer than this software"; a build at schema 22 refuses a version-23 file in the same
+  words, as a build at 21 refuses a version-22 file), and an archive restored by an MCS
   build is migrated as it is restored (`checkpoints._replay` :480). Going back to an earlier build therefore means
   installing it and putting back the owner's own copy of the file from before the upgrade; or, only while the
   checkpoint taken before the first MCS migration still exists, unpacking that checkpoint's archive with the
@@ -2086,7 +2095,7 @@ are architecture only.
 | JSON columns | a fixed list of keys | canonical text, with a kind and bounds for each key | 3.1 | no |
 | What else the database enforces | not listed | a hold on everything or on a capability cannot be deleted; a profile's revisions are deleted only from the first up; a proposal is drafted from the value in force and applied only over it; a terminal row never changes; `lineage.ended_exclusions` is the exclusion read | 3.1 | no |
 | What the database cannot enforce | not said | plain SQL on a raw connection: a tool can switch checks off or drop triggers | 3.1 | no |
-| A checkpoint's in-progress marker | not said | removed only after the COMMIT that registers the checkpoint, so a kill never leaves an unmarked, unregistered copy (being fixed in code) | 14; docs/operations/MIGRATIONS.md | no |
+| A checkpoint's in-progress marker | not said | removed only after the COMMIT that registers the checkpoint, so a kill never leaves an unmarked, unregistered copy (built with migration 23) | 14; docs/operations/MIGRATIONS.md | no |
 
 Open with the owner (none blocks Waves 0 and 1):
 

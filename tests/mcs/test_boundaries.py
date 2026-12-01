@@ -51,7 +51,11 @@ PURE_CALLS = {"open", "eval", "exec", "compile", "__import__", "execute", "execu
 # No MCS module imports these (section 2): the measurement side, and the inference gateway (no model is called).
 NEVER = ("neuroscifi.acceptance", "neuroscifi.inference")
 # The MCS tables each module may INSERT into, UPDATE or DELETE from (section 2: none on a table it does not own).
-WRITES: dict[str, set] = {"mcs/lineage.py": {"mcs_predictions", "mcs_refs"},
+# Wave 4 lane 4-C0: lineage deletes a forgotten scope's rows of migration 23, carries the live holds into a restored
+# copy, and raises mcs_counts' removed_by_forget (ARCHITECTURE 3.3 names lifecycle.py the only writer of mcs_counts:
+# reported, the forget's own count cannot be written by lifecycle in the forget's transaction).
+WRITES: dict[str, set] = {"mcs/lineage.py": {"mcs_predictions", "mcs_refs", "mcs_deficiencies", "mcs_proposals",
+                                             "mcs_profiles", "mcs_holds", "mcs_counts"},
                           "mcs/ledger.py": {"mcs_predictions", "mcs_refs"}}
 # Calls no MCS module makes (section 2), and calls only the named modules make.
 FORBIDDEN = {"neuroscifi.instance.rules.register", "neuroscifi.webcortex.state.set_config", "neuroscifi.background.cli",
@@ -437,3 +441,13 @@ def test_reading_the_registry_is_not_an_assignment():
     source = ("from ..mcs import registry\nm0 = registry.ENVELOPE.pool_strength\n"
               "step = getattr(registry.ENVELOPE, 'step')\nx = registry.variant('V1')\n")
     assert registry_assignments(source, "instance/beliefs.py") == []
+
+
+def test_only_lineage_ends_a_proposal():
+    """PREREGISTRATION Correction 46, B1: a proposal becomes `ended` only when a reading leaves its epoch, by
+    mcs/lineage.py in the forget's transaction, never by the lifecycle or a command. The database holds the row's
+    shape at that transition (schema mcs_proposals_ended_as_registered); which module writes it is held here: no
+    product module but mcs/lineage.py writes the state `ended` of mcs_proposals (lane 4-C0)."""
+    writes = re.compile(r"UPDATE\s+mcs_proposals\s+SET\b[^;]*?'ended'", re.I | re.S)
+    found = {rel for rel, text in _sources(".").items() if writes.search(text)}
+    assert found == {"mcs/lineage.py"}

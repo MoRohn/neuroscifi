@@ -86,6 +86,8 @@ DIGEST_HEX = 16                       # lineage.digest: sha256 of (instance id, 
 # ---- the owner's settings, by wave (section 15) ------------------------------------------------------------------
 
 OBSERVE_SETTING = "mcs_observe"        # Wave 1: False (default) or True; emission of change.alarm and epoch.match
+PLASTICITY_SETTING = "mcs_plasticity"  # Wave 4: PLASTICITY_MODES; "apply" is refused by the settings until Wave 5
+SETTABLE_PLASTICITY_MODES = ("off", "shadow", "propose")   # what `store.set_config` accepts for it now
 
 # ---- the mechanism and its owner settings (sections 12.1, 12.4, 15) ----------------------------------------------
 
@@ -106,16 +108,45 @@ SCOPE_KINDS = ("camera", "word")
 # ---- deficiencies (section 3.1 `mcs_deficiencies`, 7.5) ------------------------------------------------------------
 
 DEFICIENCY_OPEN = "open"
+# Fixed by the lane that added the table (migration 23): a deficiency is open or closed; its criterion is the score
+# gap (7.5, the only stored deficiency); it closes because its odds fell (no_longer_holds), its segment ended (a
+# confirmed change), the mechanism was reverted, or the owner's mcs_plasticity was set off (12.2's causes of a
+# proposal's withdrawal, which rests on it).
+DEFICIENCY_STATUSES = (DEFICIENCY_OPEN, "closed")
+DEFICIENCY_CRITERIA = ("score_gap",)
+DEFICIENCY_ID_PREFIX = "md_"         # then 32 random hex characters, for the reason of 3.2 (an id carries nothing)
+DEFICIENCY_ID_HEX = 32
 
 # ---- proposals (section 3.1 `mcs_proposals`, 3.2, 7.6, 12.2) -------------------------------------------------------
 
 PROPOSAL_ID_PREFIX = "mp_"           # then 32 random hex characters (secrets.token_hex(16)); the id carries nothing
 PROPOSAL_ID_HEX = 32
 PROPOSAL_STATES = ("drafted", "experimenting", "supported", "unsupported", "inconclusive", "approved", "rejected",
-                   "expired", "applied", "retained", "rolled_back", "withdrawn")
+                   "expired", "applied", "retained", "rolled_back", "withdrawn",
+                   "ended")     # Correction 46: a reading left the epoch before the proposal reached a terminal state
 # What the forward test of a proposal can end in (7.6). `harmful` is not produced for a scope.
 SUPPORTED, UNSUPPORTED, INCONCLUSIVE = "supported", "unsupported", "inconclusive"
 PROPOSAL_OUTCOMES = (SUPPORTED, UNSUPPORTED, INCONCLUSIVE)
+# 12.2: a proposal starts `drafted`; these are its non-terminal states (at most one per scope and parameter), the
+# others are terminal; and the transitions 12.2 allows (from, to), besides staying where it is.
+PROPOSAL_FIRST_STATE = "drafted"
+PROPOSAL_OPEN_STATES = ("drafted", "experimenting", "supported", "approved", "applied")
+PROPOSAL_TRANSITIONS = (("drafted", "experimenting"), ("experimenting", SUPPORTED), ("experimenting", UNSUPPORTED),
+                        ("experimenting", INCONCLUSIVE), ("supported", "approved"), ("supported", "rejected"),
+                        ("supported", "expired"), ("approved", "applied"), ("approved", "experimenting"),
+                        ("applied", "retained"), ("applied", "rolled_back")) + tuple(
+    (state, "withdrawn") for state in PROPOSAL_OPEN_STATES) + tuple(
+    (state, "ended") for state in PROPOSAL_OPEN_STATES)     # only by lineage, when a reading leaves the epoch
+# The states in which a proposal has reached `supported`: one that is ended from one of them keeps outcome
+# 'supported', and its to_index is not excluded for the segment (Correction 46, B2 and B4).
+PROPOSAL_REACHED_SUPPORTED = (SUPPORTED, "approved", "applied")
+# A proposal's `rule_version` is the registered variant of M1 it was named under (Delta.variant; registry.VARIANTS,
+# which imports this module, so the names are written out and a test keeps them equal).
+PROPOSAL_RULE_VERSIONS = ("V1", "V2", "V3", "V4", "V5", "V6")
+# The content_key of 3.2: the digest of (instance, kind, scope digest, parameter, from, to, deficiency), this kind,
+# 32 hex (lineage.content_key); deleted with its row.
+CONTENT_KEY_KIND = "proposal"
+CONTENT_KEY_HEX = 32
 
 # ---- profiles (section 3.1 `mcs_profiles`, 7.11) -------------------------------------------------------------------
 
@@ -127,6 +158,41 @@ REVISION_CAUSE_PREFIX = "mcs:profile:r"   # a `belief_revisions` cause is this p
 HOLD_TARGETS = ("all", "capability", "scope")
 HOLD_BY = ("sentinel", "owner")
 HOLD_CLEARED_BY = ("owner",)
+HOLD_ID_PREFIX = "mh_"               # then 32 random hex characters
+HOLD_ID_HEX = 32
+# Why a hold was set (section 11, the Wave 4 checks that hold, and the owner's `nsf mcs pause`).
+HOLD_REASONS = ("reversals", "change_rate", "registry_integrity", "owner_pause")
+
+# ---- what the Wave 4 tables are about (sections 6, 12) -------------------------------------------------------------
+
+# The capabilities a Wave 4 row may name (the improvement-ledger capabilities of the registered experiment
+# parameters), and each adapted parameter with its capability and the size of its grid (registry.PARAMETERS, which
+# imports this module, so they are written out and a test keeps them equal): `value_index`, `from_index` and
+# `to_index` lie in [0, grid size).
+CAPABILITIES = (PLASTICITY_CAPABILITY,)
+ADAPTED_PARAMETERS = (("beliefs.reading_error", PLASTICITY_CAPABILITY, 5, 1),)     # name, capability, grid, default
+# Who moved a proposal (12.2), in its history.
+ACTORS = ("system", "owner", "sentinel")
+# The only keys the JSON columns of the Wave 4 tables may hold, per column, each as JSON_KINDS allows (migration 23
+# holds the database to them; a test keeps the two equal). The rule (the main session's ruling R1, Correction 46): no
+# stored real number may outlive a reading it was computed from, so these columns hold only what comes from the
+# scope's OWN readings, indexes and fixed words. No odds, pooled prior, posterior, leader or preview (each depends on
+# other scopes' readings, 7.3 and 7.11): they are computed on read. What stays pool- or epoch-derived is the stated
+# residue of ARCHITECTURE 3.3 (the grid index `to_index`, the fact that a deficiency is open, a terminal state word,
+# the write counters): the lifecycle closes an open deficiency with no_longer_holds when the current pool no longer
+# names it.
+DEFICIENCY_MEASURE_KEYS = ("a", "b", "segment_start", "to_index", "variant")       # own counts at naming, candidate
+PROPOSAL_BASIS_KEYS = ("a", "b", "segment_start", "forward_score", "last_a", "last_b")    # naming; the forward test
+ENDED_BASIS_KEYS = ("segment_start", "readings")   # an `ended` proposal: segment start, a + b at naming (Corr. 46)
+PROPOSAL_HISTORY_KEYS = ("state", "at", "by", "reason", "state_version", "outcome")       # one per transition
+PROPOSAL_HISTORY_REQUIRED = ("state", "at", "by", "state_version")    # reason and outcome only when there is one
+PROFILE_BASIS_KEYS = ("a", "b", "segment_start")                                    # own counts at apply
+# What a key's number may be in every MCS JSON column (the Wave 1 keys p, llr, value too), by kind: JSON_KINDS, after
+# Delta, gives each key its kind or the fixed words it may hold. No empty object, and no run of more than
+# JSON_DIGITS_MAX digits anywhere in a JSON text, so that a number's digits cannot carry text.
+JSON_BOUNDS = {"count": (0, 2 ** 53 - 1), "index": (0, 4), "score": (-1e9, 1e9), "time": (0.0, 1e10),
+               "probability": (0.0, 1.0), "bit": (0, 1)}
+JSON_DIGITS_MAX = 20
 
 # ---- reason codes (7.5, 7.10, 7.12) --------------------------------------------------------------------------------
 
@@ -134,11 +200,16 @@ REASON_NO_LONGER_HOLDS = "no_longer_holds"   # a deficiency closes: the odds fel
 REASON_REGRET = "regret"                     # the sentinel rolled a profile back (7.10)
 REASON_OPEN_QUESTION = "open_question"       # an apply refused while the epoch has an open question (7.12)
 REASONS = (REASON_NO_LONGER_HOLDS, REASON_REGRET, REASON_OPEN_QUESTION)
+DEFICIENCY_CLOSE_REASONS = (REASON_NO_LONGER_HOLDS, "segment_ended", "mechanism_reverted", "setting_off")
 
 # ---- counts per fixed word (section 3.1 `mcs_counts`) --------------------------------------------------------------
 
+# The writers' contract (the database refuses anything else, an UPSERT and a REPLACE included): a row missing for a
+# (capability, event) is inserted at 0, then raised with UPDATE ... SET n = n + 1. removed_by_forget and
+# removed_by_expiry (lineage) rise by one per event, a forget or an expiry, for each capability whose rows it removed or
+# ended, whatever the number of scopes or rows (Correction 46); a catch-up of several missed removals counts once.
 COUNT_EVENTS = ("drafted", "supported", "unsupported", "approved", "rejected", "applied", "rolled_back", "retained",
-                "withdrawn", "removed_by_forget")
+                "withdrawn", "removed_by_forget", "removed_by_expiry")
 
 
 @dataclass(frozen=True)
@@ -156,3 +227,12 @@ class Delta:
     a: int
     b: int
     variant: str
+
+
+JSON_KINDS = {"a": "count", "b": "count", "segment_start": "count", "readings": "count", "last_a": "count",
+              "last_b": "count", "state_version": "count", "to_index": "index", "forward_score": "score", "at": "time",
+              "variant": PROPOSAL_RULE_VERSIONS, "state": PROPOSAL_STATES, "by": ACTORS,
+              "reason": REASONS + DEFICIENCY_CLOSE_REASONS[1:], "outcome": PROPOSAL_OUTCOMES,
+              "p": "probability", "llr": "score", "value": "bit"}
+W4_JSON_KEYS = tuple(dict.fromkeys(DEFICIENCY_MEASURE_KEYS + PROPOSAL_BASIS_KEYS + ENDED_BASIS_KEYS
+                                   + PROPOSAL_HISTORY_KEYS + PROFILE_BASIS_KEYS))
