@@ -144,7 +144,10 @@ def _scrub_value(value, roots, sub, kind=None, *, scoped=False, keyed=None, skip
     return value
 
 
-def _scrub_text(text, roots, sub, *, as_json=False, scoped=False, keyed=None, skip=()):
+def _scrub_text(text, roots, sub, *, as_json=False, scoped=False, keyed=None, skip=(), rules=None):
+    """A JSON object or array is scrubbed value by value and written back only when a value changed (a value naming
+    nothing keeps its bytes); rules: a column's own rules for a JSON object (_flags_scrubber, _baseline_scrubber).
+    Text that is not a JSON object or array (a damaged JSON value too) is scrubbed as prose."""
     if text is None:
         return None
     if as_json:
@@ -153,8 +156,233 @@ def _scrub_text(text, roots, sub, *, as_json=False, scoped=False, keyed=None, sk
         except ValueError:
             parsed = None
         if isinstance(parsed, (dict, list)):
-            return _dump(_scrub_value(parsed, roots, sub, scoped=scoped, keyed=keyed, skip=skip))
+            new = rules(parsed) if rules is not None and isinstance(parsed, dict) else \
+                _scrub_value(parsed, roots, sub, scoped=scoped, keyed=keyed, skip=skip)
+            return text if new == parsed else _dump(new)
     return _scrub_value(text, roots, sub, scoped=scoped)
+
+
+def _relabel_tokens(tokens, roots, forms, partial=()):
+    """tokens (a list) with each root whose key forms (_key_forms; forms: {root: groups}) all appear among them
+    relabelled: one label where the first of them stood, the others dropped. A root in `partial` (its claim held the
+    whole name: _partial_keys) is relabelled by the groups that are there, however few."""
+    for root, groups in forms.items():
+        hit = [next((i for i, t in enumerate(tokens) if isinstance(t, str) and t in group), None) for group in groups]
+        if root in partial:
+            hit = [i for i in hit if i is not None]
+        if not hit or None in hit:
+            continue
+        drop = set(hit)
+        tokens = [f"{roots[root][0]}:#{roots[root][1]}" if i == min(drop) else t
+                  for i, t in enumerate(tokens) if i not in drop or i == min(drop)]
+    return tokens
+
+
+def _bare(text):
+    """An outlet key's form of text (webcortex.claims._name_key without its prefix), a label kept whole."""
+    return "".join(part if re.fullmatch(_LABEL, part) else re.sub(r"[^a-z0-9]", "", part.lower())
+                   for part in re.split(f"({_LABEL})", text))
+
+
+def _credited_runs(text, wanted, sub):
+    """{outlet key: relabelled key} for the outlet keys in `wanted` that a credit in `text` (the claim's own sentence,
+    before the text scrub) built from a run of words naming a forgotten root at word boundaries inside a longer
+    outlet name: "according to Zqkestrel Labs" -> `name:zqkestrellabs` -> `name:partner:#<digest>labs`. The run is
+    found as webcortex.claims.attribution_keys makes its key (up to five words, a possessive 's dropped)."""
+    words = list(re.finditer(r"[\w&'’-]+", text or ""))
+    out = {}
+    for i in range(len(words)):
+        for j in range(i, min(i + 5, len(words))):
+            run = text[words[i].start():words[j].end()]
+            run = re.sub(r"['’]s$", "", run)
+            key = "name:" + re.sub(r"[^a-z0-9]", "", run.lower())
+            if key in wanted and key not in out and (named := sub(run)) != run:
+                out[key] = "name:" + _bare(named)
+    return out
+
+
+def _flags_scrubber(roots, sub, folded, site_names):
+    """(parsed flags, row) -> flags with each forgotten root relabelled, for a claim's flags (webcortex.claims
+    extract_claims and stamp_origins write them); row: the claim's stored values before this scrub. Each holds a root
+    in the form the product wrote it in:
+      subject        the question's word stems the statement's key holds: tokens of the key, relabelled as the key's
+                     are (_relabel_tokens over _key_forms, after `sub`; partially when the key is: _partial_keys);
+      origin, credited  outlet keys "name:<normalised name>" (an attribution line's or a credit's outlet: words the
+                     page wrote): the root's own normalised form (claims._name_key, so case, hyphens and spaces are
+                     gone) becomes "name:<kind>:#<digest>", a credited key the claim's sentence built from the root
+                     inside a longer outlet name the same in its place (_credited_runs), any other through `sub`. Kept
+                     as it is: a key that is the site name of a stored source (`site_names()`: that source's domain
+                     keeps the name, and so the credit keeps grouping with it), an origin key "site:<host>" or
+                     "doc:<url>" (a source's identity, as URLs and domains);
+      package, record_id  a registry record's name and identity (the registry's own spelling, lowercased in an id):
+                     the root in any case with the scrub's word boundaries (`folded`, as an entity's normalised name);
+      derivation     stays: its "cites" are other pages' site labels (a host's identity) and "echo" a boolean;
+      anything else  (primary_subject, a provider's words) as prose, through `sub`.
+    What stays of a root without word boundaries: forget_rules GAPS names_without_word_boundaries."""
+    forms = {root: groups for root in sorted(roots) if (groups := _key_forms(root))}
+    names = {}
+    for root in sorted(roots):
+        if key := _outlet_key(root):
+            names.setdefault(f"name:{key}", f"name:{roots[root][0]}:#{roots[root][1]}")
+    bodies = sorted({key[len("name:"):] for key in names})
+
+    def scrub(parsed, row):
+        runs = {}
+        credited = parsed.get("credited")
+        if isinstance(credited, list):
+            wanted = {v for v in credited if isinstance(v, str) and v not in names and
+                      any(b in v[len("name:"):] for b in bodies) and v.startswith("name:")}
+            if wanted:
+                runs = _credited_runs(row.get("text"), wanted, sub)
+
+        def outlet(value):
+            if not isinstance(value, str) or value.startswith(("site:", "doc:")):
+                return value
+            new = names.get(value) or runs.get(value)
+            if new is None:
+                return sub(value)
+            return value if value in site_names() else new
+
+        out = {}
+        for key, value in parsed.items():
+            if key == "subject" and isinstance(value, list):
+                out[key] = _relabel_tokens([_scrub_value(t, roots, sub) for t in value], roots, forms,
+                                           row.get("partial", ()))
+            elif key in ("origin", "credited") and isinstance(value, list):
+                out[key] = [outlet(v) for v in value]
+            elif key in ("record_id", "package"):
+                out[key] = _scrub_value(value, roots, folded)
+            elif key == "derivation":
+                out[key] = value
+            else:       # a key the product does not write is a string like any other
+                out[sub(key)] = _scrub_value(value, roots, sub)
+        return out
+
+    return scrub
+
+
+def _record_scrubber(roots, sub, folded):
+    """(parsed provider record, row) -> record, for a registry source's metadata (webcortex.claims.registry_record):
+    its identifiers (package, name, repo) in any case with the scrub's word boundaries, as a registry claim's are; its
+    URL and domain fields stay; anything else as prose."""
+    def scrub(parsed, row):
+        return {sub(key): value if key in _SOURCE_FIELDS else
+                _scrub_value(value, roots, folded if key in _RECORD_NAMES else sub) for key, value in parsed.items()}
+    return scrub
+
+
+def _baseline_scrubber(roots, keyed, folded):
+    """(parsed baseline, row) -> baseline with each forgotten root relabelled, for a monitor's baseline
+    (webcortex.scheduler snapshot, merge_baseline): its "claims" map and "seen_keys" list are keyed by a claim's subject
+    key, relabelled as every copy of the key is (`keyed`; scheduler.compare meets a relabelled key in the next run's
+    key that has a token in the label's place), or by "record:<record id>", relabelled as a claim's record_id is; its
+    "urls" are sources' identities and stay, and so does anything else."""
+    def key(value):
+        if not isinstance(value, str):
+            return value
+        if value.startswith("record:"):
+            return "record:" + _scrub_value(value[len("record:"):], roots, folded)
+        return keyed(value)
+
+    def scrub(parsed, row):
+        out = dict(parsed)
+        if isinstance(parsed.get("claims"), dict):
+            out["claims"] = {key(k): v for k, v in parsed["claims"].items()}
+        if isinstance(parsed.get("seen_keys"), list):
+            out["seen_keys"] = [key(k) for k in parsed["seen_keys"]]
+        return out
+
+    return scrub
+
+
+def _registry_claim(flags_text):
+    """Whether a claim's stored flags mark a registry record's templated statement (claims.REGISTRY_RECORDS)."""
+    from ..webcortex import claims
+    try:
+        flags = json.loads(flags_text or "{}")
+    except ValueError:
+        return False
+    return isinstance(flags, dict) and flags.get("record") in claims.REGISTRY_RECORDS
+
+
+def _registry_source(metadata_text):
+    """Whether a source's stored provider record is a registry's (as webcortex.claims.registry_record reads it)."""
+    from ..webcortex import claims
+    try:
+        md = json.loads(metadata_text or "{}")
+    except ValueError:
+        return False
+    if not isinstance(md, dict):
+        return False
+    provider = md.get("provider") or md.get("source")
+    return (isinstance(provider, str) and provider.strip().lower() in {p.lower() for p in claims.REGISTRY_PROVIDERS}) \
+        or any(md.get(k) for k in claims.REGISTRY_KEYS)
+
+
+def _registry_copies(db, roots, folded, needles):
+    """The text a registry record's templated statement and title are copied as, mapped to their relabelled form
+    (`folded`: the registry's own spelling, in any case): {statement or title as stored: relabelled}, the statement
+    also as knowledge.quote cuts it. The scrub replaces a whole statement wherever it is copied (a checkpoint, a
+    knowledge item, a prediction, a link) and a title where a value is that title (a knowledge item's source list),
+    never a lowercase word elsewhere. Returns (statements, titles)."""
+    from ..webcortex import knowledge
+    statements, titles = {}, {}
+    if not needles:
+        return statements, titles
+    match = " OR ".join("instr(lower(text),?)>0 OR instr(lower(coalesce(title,'')),?)>0" for _ in needles)
+    for text, title, flags in db.execute(f"SELECT text, title, flags FROM web_claims WHERE kind='metadata' AND "
+                                         f"({match})", [n for n in needles for _ in (0, 1)]):
+        if not _registry_claim(flags):
+            continue
+        if (new := _scrub_value(text, roots, folded)) != text:
+            statements[text] = new
+            if knowledge.quote(text) != text:
+                statements.setdefault(knowledge.quote(text), knowledge.quote(new))
+        if title and (new := _scrub_value(title, roots, folded)) != title:
+            titles[title] = new
+    match = " OR ".join("instr(lower(coalesce(title,'')),?)>0" for _ in needles)
+    for title, metadata in db.execute(f"SELECT title, metadata FROM web_sources WHERE {match}", needles):
+        if _registry_source(metadata) and (new := _scrub_value(title, roots, folded)) != title:
+            titles[title] = new
+    return statements, titles
+
+
+def _copies_sub(copies, sub):
+    """`sub` that first replaces each whole registry statement of `copies` (_registry_copies) wherever it stands, and
+    a value that is a registry title as a whole."""
+    statements, titles = copies
+    if not statements and not titles:
+        return sub
+    pattern = re.compile("|".join(re.escape(old) for old in sorted(statements, key=len, reverse=True))) \
+        if statements else None
+
+    def replace(text):
+        if text in titles:
+            return sub(titles[text])
+        return sub(pattern.sub(lambda m: statements[m.group(0)], text) if pattern else text)
+
+    return replace
+
+
+def _partial_keys(db, roots, forms):
+    """{subject key: roots} for the keys a claim produced from a sentence that names a forgotten root whole, at the
+    scrub's word boundaries, while claim_key kept only some of the root's tokens ("Lumen ... Alice-zq9 says." ->
+    `alic latest lumen releas`): such a key is relabelled by the tokens it holds (_relabel_tokens partial), in every
+    copy (the same key, the same choice). Decided from the claim's text before the text scrub; a key no such claim
+    produced is left (another Alice keeps `alic`)."""
+    out = {}
+    for root, groups in forms.items():
+        if len(groups) < 2:
+            continue
+        one = _scrubber({root: roots[root]})
+        forms_of = name_forms(root)
+        for key, text in db.execute(f"SELECT DISTINCT key, text FROM web_claims WHERE "
+                                    f"{' OR '.join('instr(text,?)>0' for _ in forms_of)}", forms_of):
+            tokens = set(key.split(" "))
+            present = sum(1 for group in groups if tokens & group)
+            if 0 < present < len(groups) and one(text) != text:
+                out.setdefault(key, set()).add(root)
+    return out
 
 
 def _key_forms(root):
@@ -171,7 +399,16 @@ def _key_forms(root):
     return groups
 
 
-def _key_scrubber(db, roots, sub, instance_id):
+def _outlet_key(root):
+    """What an outlet key "name:<...>" holds of a root (webcortex.claims._name_key: lowercased, only a-z and 0-9
+    kept). Empty when that drops a letter of the name ("Zoë" -> "zo"): such a key no longer holds the name, and it is
+    another outlet's key too ("Zo")."""
+    from ..webcortex import claims
+    key = claims._name_key(root)[len("name:"):]
+    return key if key == re.sub(r"[\W_]", "", root.casefold()) else ""
+
+
+def _key_scrubber(db, roots, sub, instance_id, partial=None):
     """key -> key with each forgotten root relabelled, for the subject keys the product makes (claim_key) and copies
     (web_claims, web_knowledge, web_feedback, web_hypotheses, and every JSON "key" field: claim-link details,
     prediction criteria, task checkpoints and reports, events). The root as taught goes as in prose (`sub`); its key
@@ -189,23 +426,17 @@ def _key_scrubber(db, roots, sub, instance_id):
     yet (one pass: the choice is made once per key and kept for all its copies). A copy replayed from an archive holds
     the same items as the live file did when the forget ran, so it makes the same choice; only an item the live file
     had forgotten before this forget, which the copy still holds while its roots are scrubbed, can push the copy to
-    the next generation."""
+    the next generation.
+
+    partial: {key: roots} whose tokens go even when claim_key kept only some of them (_partial_keys)."""
     forms = {root: groups for root in sorted(roots) if (groups := _key_forms(root))}
+    partial = partial or {}
     chosen = {}
 
     def relabel(key):
         if key in chosen:
             return chosen[key]
-        new = sub(key)
-        tokens = new.split(" ")
-        for root, groups in forms.items():
-            hit = [next((i for i, t in enumerate(tokens) if t in group), None) for group in groups]
-            if None in hit:
-                continue
-            drop = set(hit)
-            tokens = [f"{roots[root][0]}:#{roots[root][1]}" if i == min(drop) else t
-                      for i, t in enumerate(tokens) if i not in drop or i == min(drop)]
-        new = " ".join(tokens)
+        new = " ".join(_relabel_tokens(sub(key).split(" "), roots, forms, partial.get(key, ())))
         if new != key:
             generation = 1
             while True:
@@ -228,16 +459,18 @@ _SCRUB_TABLES = (  # table, scrubbed columns, columns stored as JSON
     # Web Cortex text (migration 6): an owner-authorised task may name a partner (ADR-019, ADR-029).
     ("web_tasks", ("objective", "result", "checkpoint", "error"), ("result", "checkpoint")),
     ("web_events", ("detail",), ("detail",)),
-    ("web_sources", ("title",), ()),
-    ("web_claims", ("text", "title", "key"), ()),
+    # A source's flags (injection findings quote the page) and its provider's record (a package's or author's name).
+    ("web_sources", ("title", "flags", "metadata"), ("flags", "metadata")),
+    ("web_claims", ("text", "title", "key", "flags"), ("flags",)),
     ("web_claim_links", ("detail",), ("detail",)),
     ("web_knowledge", ("statement", "key", "contradicting", "note", "sources"), ("contradicting", "sources")),
     # ... and reaches the hypotheses, feedback keys and predictions made from it, a monitor's topic (a name taught
     # after the monitor was set: a held name is refused there) and, by voice (migration 9), what was said.
     ("web_hypotheses", ("statement", "key", "note"), ()),
     ("web_feedback", ("key",), ()),
-    ("web_predictions", ("expectation", "criteria"), ("criteria",)),
-    ("web_monitors", ("topic",), ()),
+    # A prediction's detail keeps the observations that did not settle it (each with its statement and key).
+    ("web_predictions", ("expectation", "criteria", "detail"), ("criteria", "detail")),
+    ("web_monitors", ("topic", "baseline"), ("baseline",)),
     ("voice_sessions", ("context",), ("context",)),
     ("voice_segments", ("text", "corrected_text", "detail"), ("detail",)),
 )
@@ -246,7 +479,15 @@ _KEY_COLUMNS = {("web_claims", "key"), ("web_knowledge", "key"), ("web_feedback"
 # A source's URL and domain stay in these JSON columns: they are the source's identity, which a forget of the source
 # (or its replay into an older copy) looks for; relabelling a URL that holds the name would hide it from that forget.
 _SOURCE_FIELDS = ("url", "final_url", "canonical_url", "domain")
-_SKIP_FIELDS = {("web_knowledge", "sources"): _SOURCE_FIELDS, ("voice_segments", "detail"): _SOURCE_FIELDS}
+# A registry record's identifiers in its provider record (webcortex.claims._metadata_statements reads them).
+_RECORD_NAMES = ("package", "name", "repo")
+_SKIP_FIELDS = {("web_knowledge", "sources"): _SOURCE_FIELDS, ("voice_segments", "detail"): _SOURCE_FIELDS,
+                ("web_sources", "flags"): _SOURCE_FIELDS, ("web_sources", "metadata"): _SOURCE_FIELDS}
+# JSON columns with rules of their own (_flags_scrubber, _baseline_scrubber): they hold a root also in the forms the
+# product normalised it to (lowercased, an outlet key, a subject key).
+_RULED_COLUMNS = {("web_claims", "flags"), ("web_monitors", "baseline"), ("web_sources", "metadata"),
+                  ("web_claims", "text"), ("web_claims", "title"), ("web_sources", "title")}
+# (a registry record's statement and title are rewritten through _registry_copies, which finds them in any case)
 # Every scrubbed column whose CHECK caps its length (read from the schema; tests/instance/test_forget_rules.py
 # checks this list against it): a label is longer than most names, so a scrubbed value is cut to the cap rather than
 # failing the forget (and a restore's replay of it).
@@ -268,12 +509,16 @@ def _drop_in_process_copies():
 
 def scrub_roots(db, roots, *, scoped=False):
     """Replace forgotten roots in belief_revisions, pending, decisions, the Web Cortex text columns (task
-    objectives, reports and checkpoints, events, source titles, claims, claim-link details, knowledge and the titles
-    of its source lists, hypotheses, feedback keys, predictions and their criteria, monitor topics) and the voice
-    transcripts (detail included) and session contexts (_SCRUB_TABLES): a bare root in its name_forms, and in subject
-    keys and their copies also in its key forms (_key_scrubber); a value with a CHECK on its length is cut to it
-    (_SCRUB_LIMITS). Delete their changepoints and links; delete the named entities that are one of them and relabel
-    those that contain one (_named_entities).
+    objectives, reports and checkpoints, events, source titles, flags and provider records, claims and their flags,
+    claim-link details, knowledge and the titles of its source lists, hypotheses, feedback keys, predictions with their
+    criteria and tracked observations, monitor topics and baselines) and the voice transcripts (detail included) and
+    session contexts (_SCRUB_TABLES): a bare root in its name_forms, in subject keys and their copies also in its key
+    forms (_key_scrubber; a key that kept part of a root a claim named whole: _partial_keys), in a claim's flags, a
+    registry's record and a monitor's baseline also in the forms the product normalised it to (_flags_scrubber,
+    _record_scrubber, _baseline_scrubber), and a registry record's statement and title in any case wherever they are
+    copied (_registry_copies); a value with a CHECK on its length is cut to it (_SCRUB_LIMITS). Delete
+    their changepoints and links; delete the named entities that are one of them and relabel those that contain one
+    (_named_entities).
 
     Caller owns the transaction. roots: {root: (kind, digest)} with kind 'camera' or 'partner'. Returns the
     number of rows rewritten or deleted. Works on any migrated connection to an instance file (also a
@@ -301,19 +546,50 @@ def scrub_roots(db, roots, *, scoped=False):
                                 scopes).rowcount
         sub = _scrubber(chunk, scoped=scoped)
         own = {f"{chunk[root][0]}:{root}": root for root in chunk} if scoped else {}
+        forms = {root: groups for root in sorted(chunk) if (groups := _key_forms(root))}
+        partial = {} if scoped else _partial_keys(db, chunk, forms)
         # A scoped forget leaves bare names, and a key holds bare names only.
-        keyed = None if scoped else _key_scrubber(db, chunk, sub, store.birth(db)["instance_id"])
+        keyed = None if scoped else _key_scrubber(db, chunk, sub, store.birth(db)["instance_id"], partial)
         # Summaries are written with ensure_ascii, so a non-ASCII root is stored in its escaped form; keys hold the
         # root's key forms (_key_forms).
         needles = sorted({escaped for root in chunk for form in ((root,) if scoped else name_forms(root))
                           for escaped in (form, json.dumps(form)[1:-1])} | (
             set() if scoped else {f for root in chunk for group in _key_forms(root) for f in group}))
+        # The forms the product normalised a root to: lowercased (a registry's spelling, a record id, a key), as an
+        # outlet key. A claim's flags, a monitor's baseline and a registry record hold them (_RULED_COLUMNS); a
+        # scoped forget leaves bare names, so it reads none of them and leaves a baseline as it is.
+        normalised = [] if scoped else sorted({escaped for root in chunk for form in (
+            root.casefold(), _outlet_key(root), *(f for group in forms.get(root, ()) for f in group)) if form
+            for escaped in (form, json.dumps(form)[1:-1])} - set(needles))
+        folded = _scrubber(chunk, any_case=True)
+        copies = ({}, {}) if scoped else _registry_copies(db, chunk, folded, sorted({n for n in normalised + needles
+                                                                               if n == n.lower()}))
+        text_sub = _copies_sub(copies, sub)
+        sites = []
+
+        def site_names():
+            """The site names of the stored sources (claims._identity_keys), read once and only when needed."""
+            if not sites:
+                from ..webcortex import claims
+                sites.append({claims._name_key(claims.site_label(d)) for (d,) in db.execute(
+                    "SELECT domain FROM web_sources UNION SELECT domain FROM web_claims") if d})
+            return sites[0]
+
+        rules = {("web_monitors", "baseline"): lambda parsed, row: parsed} if scoped else {
+            ("web_claims", "flags"): _flags_scrubber(chunk, sub, folded, site_names),
+            ("web_sources", "metadata"): _record_scrubber(chunk, text_sub, folded),
+            ("web_monitors", "baseline"): _baseline_scrubber(chunk, keyed, folded)}
         for table, columns, json_columns in _SCRUB_TABLES:
-            match = " OR ".join(f"instr({c},?)>0" for c in columns for _ in needles)
-            params = [n for _ in columns for n in needles]
+            wanted = {c: needles + normalised if (table, c) in _RULED_COLUMNS else needles for c in columns}
+            match = " OR ".join(f"instr({c},?)>0" for c in columns for _ in wanted[c])
+            params = [n for c in columns for n in wanted[c]]
             for row in db.execute(f"SELECT rowid,{','.join(columns)} FROM {table} WHERE {match}", params).fetchall():
                 old = list(row[1:])
                 new = old
+                stored = dict(zip(columns, old))
+                registry = not scoped and table == "web_sources" and _registry_source(stored["metadata"])
+                if table == "web_claims" and not scoped:
+                    stored["partial"] = partial.get(stored["key"], ())
                 if own and columns[0] == "scope" and old[0] in own:
                     # A question or decision about the forgotten scope itself: every mention of the name is it.
                     root = own[old[0]]
@@ -321,10 +597,19 @@ def scrub_roots(db, roots, *, scoped=False):
                     whole = _scrubber(one)
                     new = [_scrub_text(text, one, whole, as_json=column in json_columns)
                            for column, text in zip(columns, new)]
-                new = [keyed(text) if keyed is not None and text is not None and (table, column) in _KEY_COLUMNS
-                       else _scrub_text(text, chunk, sub, as_json=column in json_columns, scoped=scoped, keyed=keyed,
-                                        skip=_SKIP_FIELDS.get((table, column), ()))
-                       for column, text in zip(columns, new)]
+                scrubbed = []
+                for column, text in zip(columns, new):
+                    rule = rules.get((table, column))
+                    if (table, column) == ("web_sources", "metadata") and not registry:
+                        rule = None         # another provider's record: prose, its URL fields kept
+                    if keyed is not None and text is not None and (table, column) in _KEY_COLUMNS:
+                        text = keyed(text)
+                    else:       # a registry record's statement and title: text_sub (_registry_copies)
+                        text = _scrub_text(text, chunk, text_sub, as_json=column in json_columns, scoped=scoped,
+                                           keyed=keyed, skip=_SKIP_FIELDS.get((table, column), ()),
+                                           rules=None if rule is None else (lambda parsed, f=rule: f(parsed, stored)))
+                    scrubbed.append(text)
+                new = scrubbed
                 new = [text[:_SCRUB_LIMITS[(table, column)]] if (table, column) in _SCRUB_LIMITS and text else text
                        for column, text in zip(columns, new)]
                 if new != old:

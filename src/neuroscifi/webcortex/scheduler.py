@@ -207,29 +207,87 @@ def _restated(key, info, old_claims) -> bool:
     return False
 
 
+# A key a forget relabelled (instance/governance.py _key_scrubber): the forgotten name's tokens became one label
+# `<kind>:#<digest>` and the key took the suffix ` #<digest of the key it was>`.
+_LABEL_TOKEN = re.compile(r"(?:camera|partner):#[0-9a-f]{16}")
+_KEY_SUFFIX = re.compile(r"#[0-9a-f]{16}")
+
+
+def _relabelled(keys) -> list:
+    """[(key, its tokens other than labels, its number of labels)] for the keys of a baseline a forget relabelled; a
+    record's key ("record:<record id>", one token) as (key, a pattern of it with any name in the label's place, 0)."""
+    out = []
+    for key in keys:
+        if ":#" not in key:
+            continue
+        if key.startswith("record:"):
+            parts = _LABEL_TOKEN.split(key)
+            if len(parts) > 1:
+                out.append((key, re.compile(r"[^\s:@/]+".join(map(re.escape, parts))), 0))
+            continue
+        tokens = key.split(" ")
+        if tokens and _KEY_SUFFIX.fullmatch(tokens[-1]):
+            tokens = tokens[:-1]
+        labels = sum(1 for t in tokens if _LABEL_TOKEN.fullmatch(t))
+        if labels:
+            out.append((key, sorted(t for t in tokens if not _LABEL_TOKEN.fullmatch(t)), labels))
+    return out
+
+
+def _restates(key, entry) -> bool:
+    """Whether `key` restates a relabelled baseline key (_relabelled): its other tokens all there and exactly one more
+    token in each label's place (the name the owner forgot, read again); a record's id with any name there."""
+    _, rest, labels = entry
+    if not labels:
+        return key.startswith("record:") and bool(rest.fullmatch(key))
+    tokens = key.split(" ")
+    if len(tokens) != len(rest) + labels:
+        return False
+    left = list(tokens)
+    for t in rest:
+        if t not in left:
+            return False
+        left.remove(t)
+    return True
+
+
+def _through_labels(keys, relabelled) -> dict:
+    """{new key: the relabelled baseline key it restates}, one to one: a new key that restates two of them, or a
+    baseline key two new keys restate, is matched to none (which statement the forgotten name was cannot be told)."""
+    found = {key: [entry[0] for entry in relabelled if _restates(key, entry)] for key in keys}
+    counts = {}
+    for olds in found.values():
+        for old in olds:
+            counts[old] = counts.get(old, 0) + 1
+    return {key: olds[0] for key, olds in found.items() if len(olds) == 1 and counts[olds[0]] == 1}
+
+
 def compare(baseline: dict, current: dict, consolidation=None) -> dict:
     """Meaningful change between a monitor's baseline and a run's snapshot (module docstring, step 1)."""
     from .consolidate import _key_tokens
     old_urls, old_claims = baseline.get("urls") or {}, baseline.get("claims") or {}
     seen = set(baseline.get("seen_keys") or []) | set(old_claims)
     seen_tokens = [_key_tokens(k) for k in seen]
+    relabelled = _relabelled(seen)              # empty unless a forget relabelled a key of this baseline
+    via = _through_labels([k for k in current["claims"] if k not in seen], relabelled) if relabelled else {}
     new_urls = sorted(u for u in current["urls"] if u not in old_urls)
     changed_content = sorted(u for u, h in current["urls"].items() if u in old_urls and old_urls[u] != h)
     new_claims, changed_values = [], []
     for key, info in current["claims"].items():
         corroborated = info["status"] == "corroborated" and int(info.get("groups", 2)) >= 2
         primary = info["status"] == "single_source" and bool(info["primary"])
-        if key in old_claims and (old_claims[key].get("values") or not info["values"]):
-            before = old_claims[key]
+        known = via.get(key, key)       # a relabelled statement is reported by its relabelled key, not the name read
+        if known in old_claims and (old_claims[known].get("values") or not info["values"]):
+            before = old_claims[known]
             # A value change needs a value before and after: a value appearing where none was stated is a new
             # statement, judged below like any new claim, not a change of a known one.
             values_changed = bool(before["values"]) and bool(info["values"]) and \
                 _written(before["values"]) != _written(info["values"])
             if (before["polarity"] != info["polarity"] or values_changed) and (corroborated or primary):
-                changed_values.append({"key": key, "before": before["values"], "after": info["values"],
+                changed_values.append({"key": known, "before": before["values"], "after": info["values"],
                                        "polarity": [before["polarity"], info["polarity"]]})
             continue
-        if key in seen or _similar_seen(key, seen_tokens) or _restated(key, info, old_claims):
+        if key in seen or key in via or _similar_seen(key, seen_tokens) or _restated(key, info, old_claims):
             continue        # seen in an earlier run: the search mix changed, the knowledge did not
         if corroborated or (primary and state.finite(info.get("relevance"), 0.0) >= PRIMARY_RELEVANCE):
             new_claims.append(key)

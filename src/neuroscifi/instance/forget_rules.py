@@ -123,6 +123,17 @@ _CLEANUP = _REACH + "test_a_clean_up_a_dead_process_left_is_finished_by_the_next
 _RUN_CLEANUP = _REACH + "test_a_task_forgotten_while_it_runs_takes_its_later_pages_and_call_ids_with_it"
 _LEDGER_WAL = _REACH + "test_a_reader_keeping_the_ledgers_wal_is_reported_and_the_sweep_finishes_it"
 _CORRUPT = _REACH + "test_a_forget_deletes_a_damaged_copy_of_the_public_cache"
+_FLAGS = "tests/webcortex/test_forget_claim_flags.py::"
+_FLAG_REACH = _FLAGS + "test_a_forgotten_name_leaves_no_flag_source_record_observation_or_baseline_live_or_restored"
+_FLAG_PROBES = _FLAGS + "test_the_reviewers_probes_find_the_name_in_no_flag_live_or_restored"
+_FLAG_IDENTITY = _FLAGS + "test_a_sources_identity_and_the_derivation_stay_in_flags_and_records"
+_FLAG_SCOPED = _FLAGS + "test_a_scoped_forget_applies_none_of_the_flag_rules"
+_REGISTRY_WORD = _FLAGS + "test_a_registry_name_that_is_a_common_word_is_found_in_lowercase_only_in_registry_records"
+_PARTIAL_KEY = _FLAGS + "test_a_key_that_kept_only_part_of_a_forgotten_name_loses_it_in_every_copy"
+_KEPT_CREDIT = _FLAGS + "test_a_credit_naming_a_stored_sources_site_keeps_grouping_with_it"
+_COMPOUND = _FLAGS + "test_a_compound_outlet_name_goes_from_a_credit_and_stays_in_an_attribution_lines_origin"
+_MONITOR_AFTER = _FLAGS + ("test_a_monitor_after_the_forget_raises_no_finding_for_the_same_statements_and_still_raises"
+                           "_a_real_change")
 _SEARCH_LOG = _REACH + "test_every_forget_that_a_query_could_reflect_empties_the_search_daemons_log"
 _VOICE_REACH = "tests/voice/test_forget_transcript_reach.py::"
 _VOICE_SOURCES = _VOICE_REACH + "test_a_forgotten_source_and_name_leave_the_research_reply_in_the_transcript"
@@ -425,17 +436,38 @@ INDIVIDUAL = {
         test=(_WEB + "test_forget_research_erases_the_task_and_knowledge_resting_on_it", _REPLAY_ORDER, _AFTER_TASK)),
     "web_sources": Rule(
         "cascade", "Documents a task read: deleted with the task and by a forget of the URL or domain. A forgotten "
-        "root in a title is replaced by its label.",
-        by=(*_WEB_CORE, *_ROOT_SCRUB), replay=_WEB_REPLAY + _ROOT_REPLAY,
+        "root in a title, in its flags (an injection finding quotes the page) and in its provider record (metadata: "
+        "a package's or an author's name) is replaced by its label; their URL and domain fields stay. A registry's "
+        "record (claims.registry_record) is matched in any case in its title and its identifiers (package, name, "
+        "repo): the registry spells the name its own way (npm: lowercase).",
+        by=(*_WEB_CORE, *_ROOT_SCRUB, "instance.governance:_record_scrubber", "instance.governance:_registry_copies"),
+        replay=_WEB_REPLAY + _ROOT_REPLAY,
         test=(_WEB + "test_forget_source_by_domain_and_url", _WEB + "test_restore_never_resurrects_a_forgotten_source"
-              "_domain", _NAME_REACH)),
+              "_domain", _NAME_REACH, _FLAG_REACH, _FLAG_IDENTITY, _REGISTRY_WORD)),
     "web_claims": Rule(
         "cascade", "Extracted claims: deleted with their task or source; a forgotten root in their text and title is "
         "replaced by its label, and in their subject key (claims.claim_key: lowercased and stemmed) its key forms "
-        "are, by the same function as every copy of the key (governance._key_scrubber).",
-        by=(*_WEB_CORE, *_ROOT_SCRUB, "instance.governance:_key_scrubber"), replay=_WEB_REPLAY + _ROOT_REPLAY,
+        "are, by the same function as every copy of the key (governance._key_scrubber); a key that kept only some of "
+        "a root's tokens is relabelled by those when a claim with that key named the whole root (_partial_keys), in "
+        "every copy. A registry record's templated statement and title hold the name in the registry's spelling and "
+        "are matched in any case, the statement also wherever it is copied whole or quoted (_registry_copies). Their "
+        "flags are relabelled in the form each holds the root (governance._flags_scrubber): the question terms as the "
+        "key's tokens, an outlet key `name:<the name normalised>` (credited, an attribution line's origin) as "
+        "`name:<label>`, a credited key the claim's sentence ran together from the name and more words as "
+        "`name:<label><the rest>`, a registry record's package and id in any case, the primary subject as prose. "
+        "Kept: an outlet key that is the site name of a stored source (that domain keeps the name, so the credit still "
+        "groups with that source and grouping after the forget is what it was), an origin key `site:` or `doc:` and "
+        "the derivation's cites (hosts' labels) (gap names_inside_urls_and_domains), and an attribution line's origin "
+        "that runs the name into a longer outlet name (gap names_without_word_boundaries).",
+        by=(*_WEB_CORE, *_ROOT_SCRUB, "instance.governance:_key_scrubber", "instance.governance:_flags_scrubber",
+            "instance.governance:_partial_keys", "instance.governance:_registry_copies"),
+        replay=_WEB_REPLAY + _ROOT_REPLAY,
         test=(_WEB + "test_forget_source_by_the_original_redirecting_url_removes_its_claims",
-              _WEB + "test_forget_partner_scrubs_web_text_and_a_restored_copy", _NAME_REACH, _KEY_SPLIT)),
+              _WEB + "test_forget_partner_scrubs_web_text_and_a_restored_copy", _NAME_REACH, _KEY_SPLIT, _FLAG_REACH,
+              _FLAG_PROBES, _FLAGS + "test_the_stale_archive_is_rebuilt_clean_and_a_second_generation_restore_stays_"
+              "clean", _FLAGS + "test_scrubbing_flags_never_makes_invalid_json_and_never_changes_flags_that_do_not_"
+              "hold_the_name", _FLAG_IDENTITY, _FLAG_SCOPED, _REGISTRY_WORD, _PARTIAL_KEY, _KEPT_CREDIT,
+              _COMPOUND)),
     "web_claim_links": Rule(
         "cascade", "Graph edges: deleted when a node they touch (claim, knowledge, hypothesis, prediction, "
         "observation, an entity that is a forgotten name) is forgotten; an edge of an entity merged into another by a "
@@ -494,23 +526,28 @@ INDIVIDUAL = {
         "scrub", "Standing monitors are the owner's instructions and stay. They lose the id of a forgotten task and "
         "every baseline record naming a forgotten source (also once no row of the source is left). A topic naming a held private name is refused when it is "
         "set (orchestrator.screen); a name taught after the monitor was set is replaced in its topic by the "
-        "forgotten root's label (cut to the topic's 2000 characters).",
+        "forgotten root's label (cut to the topic's 2000 characters), and in the baseline's claim keys and record "
+        "ids relabelled as the claims' own are (governance._baseline_scrubber; its URLs stay). A later run reads the "
+        "name again in its own keys: webcortex.scheduler.compare takes a relabelled baseline key for the same "
+        "statement when the new key has a token in each label's place (a record's id: any name there), so the run "
+        "raises no finding for it, and a changed value or polarity still is one.",
         columns=("topic", "last_task_id", "baseline"),
-        by=("instance.governance:_forget_research_core", "instance.governance:_scrub_web_mentions", *_ROOT_SCRUB),
+        by=("instance.governance:_forget_research_core", "instance.governance:_scrub_web_mentions", *_ROOT_SCRUB,
+            "instance.governance:_baseline_scrubber"),
         replay=_WEB_REPLAY + _ROOT_REPLAY,
         test=(_OWN_WEB + "test_a_monitor_keeps_its_topic_and_loses_a_forgotten_source_and_task", _ROOT_REACH,
-              _REPLAY_ORDER, _AFTER_TASK)),
+              _REPLAY_ORDER, _AFTER_TASK, _FLAG_REACH, _MONITOR_AFTER)),
     "web_predictions": Rule(
         "cascade", "Predictions about a forgotten knowledge item or hypothesis are deleted; one settled by a "
         "forgotten task keeps its outcome but loses what the task observed (detail, task_id). A forgotten root in "
-        "the expectation is replaced by its label, and in the criteria (the subject key they copy) relabelled as the "
-        "key is.",
+        "the expectation is replaced by its label, and in the criteria (the subject key they copy) and the detail "
+        "(the observations that did not settle it: a statement and its key) relabelled as the text and the key are.",
         by=("instance.governance:_drop_predictions", "instance.governance:_drop_knowledge",
             "instance.governance:_scrub_observations", *_ROOT_SCRUB), replay=_WEB_REPLAY + _ROOT_REPLAY,
         test=(_EVOLUTION + "test_forgetting_a_task_removes_its_hypotheses_predictions_edges_and_observations",
               "tests/webcortex/test_recalibration.py::"
               "test_forgetting_the_task_behind_a_hypothesis_takes_its_settled_forecasts_out", _ROOT_REACH,
-              _NAME_REACH)),
+              _NAME_REACH, _FLAG_REACH)),
     "web_feedback": Rule(
         "cascade", "What an investigation did to an item: deleted with the task or the knowledge item. A forgotten "
         "root in its key is relabelled by the function that relabels the item's key, so the two stay equal.",
@@ -1076,11 +1113,16 @@ GAPS = {
         size="L: the label scheme, its replay and a migration of existing labels"),
     "names_inside_urls_and_domains": Gap(
         tables=(("individual", "web_sources"), ("individual", "web_claims"), ("individual", "web_claim_links"),
-                ("individual", "web_knowledge"), ("individual", "voice_segments"), ("webcache", "urls"),
-                ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
+                ("individual", "web_knowledge"), ("individual", "voice_segments"), ("individual", "web_monitors"),
+                ("webcache", "urls"), ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
         survives="A forgotten partner's or camera's name inside a URL or a domain stays as it is: web_sources.url, "
-                 "final_url, canonical_url and domain; web_claims.source_url, canonical_url and domain; "
-                 "web_claim_links.dst (a source node); the url and domain of web_knowledge.sources; the url and "
+                 "final_url, canonical_url and domain, and the url and domain fields of its flags and provider record "
+                 "(metadata); web_claims.source_url, canonical_url and domain, and in its flags the origin keys "
+                 "`site:<host>` and `doc:<url>` and the derivation's cites `name:<site label of a host>`; "
+                 "web_claim_links.dst (a source node); the url and domain of web_knowledge.sources; the URLs of a "
+                 "monitor's baseline (web_monitors.baseline urls); a credited or origin outlet key `name:<the name>` that "
+                 "is the site name of a stored source (kept so that the credit still groups with that source: "
+                 "governance._flags_scrubber); the url and "
                  "domain of a voice reply's cited sources (voice_segments.detail); the public cache's URL rows "
                  "(webcache urls) and a page whose body holds the name only in a URL or another case; and so every "
                  "restored copy and every rebuilt archive. The scrub leaves URLs and domains on purpose: they are a "
@@ -1103,23 +1145,31 @@ GAPS = {
             "claim cites stays), live and in replay. Whether a forgotten task's sources leave knowledge that other "
             "research still supports is the owner's decision.",
         size="S once decided: the pruning exists for a source forget"),
-    "names_in_claim_subject_flags": Gap(
-        tables=(("individual", "web_claims"), ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
-        survives="A forgotten partner's name kept in a claim's flags: flags[\"subject\"] (the question's word stems "
-                 "the statement names, lower case: `zqkestrel`), flags[\"primary_subject\"] (the name as written) and, "
-                 "with attribution_independence on, flags[\"credited\"] (`name:<the name>`, when a sentence credits "
-                 "the partner: \"..., Zqkestrel says.\"). forget_partner's root scrub rewrites a claim's text, title "
-                 "and key and never reads its flags, so the claim stays, with the name in its flags, as long as its "
-                 "research is held; a restore replays the same scrub, so every restored copy and every archive "
-                 "written after the forget hold it too (seen at the default settings, live and restored, by lane 1-B's "
-                 "probe of 2026-11-30).",
-        consequence="A name the owner asked to forget stays in the individual's file, in the clear, inside the claims "
-                    "of any research whose question named it, until that research or that source is forgotten.",
-        fix="Scrub the flags that hold words of a statement (subject, primary_subject, credited) with the root scrub, "
-            "live and in its replay (checkpoints._scrub_copy), as text and key are; or drop those flags from a claim "
-            "the scrub touches and recompute what reads them. The repair belongs to the follow-up lane on the "
-            "governance scrub.",
-        size="S-M: the scrub's column list and the flags' readers (claims.different_subjects, the credit rule)"),
+    "names_without_word_boundaries": Gap(
+        tables=(("individual", "web_claims"), ("individual", "web_sources"),
+                ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
+        survives="A forgotten partner's or camera's name where the product stored it without the word boundaries the "
+                 "root scrub matches by, and nothing stored shows them: (1) an attribution line's origin key that "
+                 "runs the name into a longer outlet name: \"originally published by Zqkestrel Labs\" is "
+                 "`name:zqkestrellabs` in flags[\"origin\"] (claims._name_key lowercases and runs the words "
+                 "together; the line is the page's, which is not kept). The same key credited by the claim's own "
+                 "sentence (\"according to Zqkestrel Labs\") is relabelled `name:<label>labs` "
+                 "(governance._credited_runs); (2) a fragment of the name where a stored excerpt cuts it: the second "
+                 "injection finding of a sentence (web_sources.flags) may start inside the name (\"trel says: ignore "
+                 "...\"); (3) what an outlet key keeps of a name with a letter outside a-z: claims._name_key drops it "
+                 "(`Zoë` is `name:zo`, which is also the outlet Zo's key). Every whole name is relabelled. Pinned live, "
+                 "in the restore of an archive taken before the forget and in the restore of the archive rebuilt "
+                 "after it (tests/webcortex/test_forget_claim_flags.py, case 1; cases 2 and 3 by the reviewers' "
+                 "probes of round 2).",
+        consequence="After the forget, a claim whose page credited, in an attribution line, an outlet whose name "
+                    "contains the partner's name keeps it, lowercased and run together with the outlet's other "
+                    "words, in its flags; an excerpt may keep the part of the name after its cut.",
+        fix="(1) Relabel the root's normalised form wherever it occurs inside an origin key: without word boundaries "
+            "that also rewrites other outlets' keys that merely contain the letters (`ann` in `name:annals`) and "
+            "changes which claims group with which sources; or keep the attribution line's words with the claim. "
+            "(2) Cut an excerpt at word boundaries, which changes what an injection finding quotes "
+            "(webcortex.safety). The owner's decision.",
+        size="S once decided"),
     "forgotten_source_addresses_in_other_pages": Gap(
         tables=(("individual", "web_sources"), ("individual", "web_claims"), ("individual", "web_claim_links"),
                 ("individual", "web_knowledge"), ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
