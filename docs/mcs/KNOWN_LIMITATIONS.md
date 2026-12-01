@@ -159,3 +159,44 @@ section, generated from `instance/forget_rules.py` and pinned by a test). Beside
 - **What a voice client already received stays on that device.** A forget removes the lines from the file, from
   every archive it rewrites and from the running hub's memory; it cannot recall what a phone or console has
   already shown or played.
+
+## 9. Limits found when Wave 1 and the source relation were built and reviewed (2026-11-30)
+
+- **On an individual that does not keep expired readings, two of the ledger's families stay empty.** A stored
+  prediction (`change.alarm`, `epoch.match`) is deleted whenever a learning reading leaves its epoch
+  (ARCHITECTURE 3.3). With consolidation off (not the default), or once `max_consolidated_rows` turns readings
+  away, every reading leaves when it expires, so every stored prediction of its epoch goes with it: on 60 staged
+  days with consolidation off, 11 rows were written and none was kept. Such an individual never reaches the
+  floor of 20 outcomes for "noticing a change" and "recognising an earlier setup", and `nsf mcs status` says so.
+  This is kept on purpose: under the owner's retention settings (consolidation off, or the cap on consolidated
+  readings reached) expired readings leave nothing, and a figure computed from them would be the one derivative
+  that outlives them. A narrower exact rule exists (an alarm would go only when a reading of its own 64-reading
+  window leaves). Under the narrower rule an alarm would live as long as the readings of its own window, so
+  such an individual would show a rolling record over its retention period; `epoch.match` would still go on any
+  loss, since its posterior uses every epoch. The narrower rule is not built; the wider one is kept because it
+  is simpler and errs on the side of deleting.
+- **The same rule deletes more than it must where readings are kept.** Every `epoch.match` row goes when any
+  epoch loses a learning reading, and alarms of linked epochs go with their neighbour's. A forget therefore
+  costs the ledger more history than the forgotten readings strictly require.
+- **Two strata of the ledger are not built**: by the decision in force and by "habit applies". No record holds
+  the decision in force at each reading. The two breaks of the audit that these were to close stay open.
+- **History of the next-reading score is not a record of what was shown.** `--as-of T` for `reading.next` gives
+  the readings held now and settled by T, over each scope's current segment; readings forgotten or expired
+  since are not in it.
+- **The source relation never confirms independence.** Nothing in the product stores an owner's declaration of
+  independent publishers, and one project's records across registries are its own publications. So the
+  relation returns `dependent` or `unresolved`, the strict setting (`tri_state`, refused while not reviewed)
+  would hold every admission that rests on corroboration alone, and the track is withdrawn before its
+  preregistration, with no look and no verdict (PREREGISTRATION, Correction 44; ARCHITECTURE 10; ADR-088).
+- **Three things a forget does not reach, found on the way, registered as gaps in `instance/forget_rules.py`
+  (and so in FORGET_RULES.md), and owed a repair by a follow-up lane:**
+  1. `web_claims.flags["subject"]` keeps a forgotten partner's name stem after `forget_partner`: the root scrub
+     rewrites a claim's text, title and key, never its flags. The earlier gap `names_inside_urls_and_domains`
+     did not cover it: that one is about a name inside an address or a domain.
+  2. `web_claims.flags["origin"]` and the origin keys keep other pages' hosts and addresses after
+     `forget_source` of those pages. The earlier gap about a forgotten task's sources did not cover it: that one
+     concerns the source list of a surviving knowledge item, not the flags of other claims.
+  3. A host name inside a statement key survives a forget of that domain, in `web_knowledge.key` and in
+     reports. The earlier gap `names_inside_urls_and_domains` lists the addresses and domains of sources and of
+     a knowledge item's source list; it did not list `web_knowledge.key` or the reports, and it describes a
+     name that goes when the owner forgets the source, which here does not go even then.

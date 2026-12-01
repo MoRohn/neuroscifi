@@ -1,8 +1,17 @@
 # MCS architecture and component contracts (deliverable D)
 
-Status: 2026-11-30. Wave 0 of the Metaplastic Cognitive System (MCS) programme. **Design only: nothing described
-here is built** except the Wave 0 foundations named in section 19 (the forget-rule registry; the statistics,
-verdict and seal modules). Subject: branch `mcs`, cut from `main` at `3beb6b7`, schema 21. This is the architecture
+Status: 2026-11-30. Wave 0 of the Metaplastic Cognitive System (MCS) programme. **A design, of which these parts
+were built and independently reviewed by the end of 2026-11-30** (some not yet committed when this was written):
+the Wave 0 foundations named in section 19 (the forget-rule registry; the statistics, verdict, seal and look
+tools; the generator); Wave 1's measurement (`mcs/contracts.py`, `lineage.py`, `ledger.py`, `competence.py`,
+`status.py`, `cli.py`, schema 22); M1's pure core (`mcs/registry.py`, `mcs/plasticity.py`); and the source
+relation in shadow (`webcortex/independence.py`). Not committed when this was written: all of Wave 1's
+measurement (`ledger.py`, `competence.py`, `status.py`, `cli.py`, and the changes to `contracts.py`,
+`lineage.py` and their hooks) and all of the source relation (`webcortex/independence.py` and its hooks).
+Committed: the Wave 0 foundations, the look tool's checkpoints (`9051cd8`, `c349ed2`), schema 22 (`1c8d7db`)
+and M1's pure core (`09d916b`). Everything else is design. Where the built code settled
+something this document left open, or showed a statement here to be false, the section says so and section 20
+lists it. Subject: branch `mcs`, cut from `main` at `3beb6b7`, schema 21. This is the architecture
 after the adversarial review of 2026-11-30 and the owner's three answers of the same day; where it differs from the
 first draft, section 20 says how and why. Companion documents: [EVALUATION_PLAN.md](EVALUATION_PLAN.md),
 [PREREGISTRATION.md](PREREGISTRATION.md), ADR-084 to ADR-093 in
@@ -77,10 +86,10 @@ start from what earlier scopes showed. That quantity is reported, not gated (EVA
 | Module | Wave | Responsibility | Public functions | Writes | Extends, does not duplicate |
 |---|---|---|---|---|---|
 | `contracts.py` | 1 | Fixed names: families, outcome sources, states, reason codes, id prefixes | constants, frozen dataclasses | - | `provenance.py` (uses `PREDICTION`; adds no kind) |
-| `lineage.py` | 1 | What a forget and a restore do to MCS rows; scope digests | `digest(db, epoch, channel, root)`; `purge_orphans(db) -> dict`; `readings_forgotten(db, scopes) -> dict`; `replay(copy) -> dict` | deletes MCS rows | `governance.root_digest`, the orphan purge of `imagined.py` |
-| `ledger.py` | 1 | One read interface over predictions with a real outcome; the scoring rules | `emit`, `settle`, `settled(db, family, *, since, as_of, scope)`, `score(rows)`, `prequential(db, epoch)` | `mcs_predictions` | `web_predictions`, `evolution.calibration` (read through adapters, never copied) |
-| `competence.py` | 1 | Competence registry and retention figures, computed on read | `registry(db, *, as_of)`, `calibration`, `retention(db, *, a, b)` | nothing | `evolution.metrics`, `readiness.report`, `executive.precision` |
-| `status.py`, `cli.py` | 1 | One read function for every surface; `nsf mcs` | `section(db, db_path, now, scope)`; `register(sub)` | nothing (the CLI calls `lifecycle` and `store.set_config`) | `self_description._build`, `cli.COMMAND_MODULES` |
+| `lineage.py` | 1 | What a forget, an expiry, a restore and retention do to MCS rows; scope digests | `digest(db, epoch, channel=None, root=None)`; `purge_orphans(db, *, lost=()) -> dict`; `readings_forgotten(db, readings, *, questions=(), epochs=(), roots=(), learning=None, linked=()) -> dict`; `replay(copy, *, live=None) -> dict`; `retain(db, now) -> dict`; `ids(db)`; `epoch_live`, `scope_live`, `reading_held` | deletes MCS rows | `governance.root_digest`, the orphan purge of `imagined.py` |
+| `ledger.py` | 1 | One read interface over predictions with a real outcome; the scoring rules | `emit`, `settle`, `settled(db, family, *, since, as_of, scope)`, `score(rows)`, `prequential(db, epoch)`, `counts(db, *, as_of=None)`, `described(exc)` | `mcs_predictions` (retention is `lineage.retain`, not the ledger's) | `web_predictions`, read through the public adapter `evolution.settled_predictions(...)`, never copied |
+| `competence.py` | 1 | Competence registry and retention figures, computed on read | `registry(db, *, as_of)`, `calibration(db, family, *, as_of)`, `retention(db, *, a, b)` | nothing | `evolution.metrics`, `readiness.report`, `executive.precision` |
+| `status.py`, `cli.py` | 1 | One read function for every surface; `nsf mcs` | `section(db, db_path, now, scope)`; `register(sub)` | nothing (the CLI calls `store.set_config` for `nsf mcs observe`, the only such call in the package, and from Wave 4 `lifecycle`) | `self_description._build`, `cli.COMMAND_MODULES` |
 | `registry.py` | 4 | The adaptation surface: parameters, grids, bounds, envelope constants, the excluded list, projection | `PARAMETERS`, `ENVELOPE`, `EXCLUDED` (frozen); `project(name, index)`; `step_allowed(name, old, new)` | - | the shape of `evolution.update_research_policy` |
 | `plasticity.py` | 4 | M1: counts per scope, score table, pooled prior, posterior, the named candidate, the resolver the belief path reads | `table(db) -> dict`; `candidate(db, scope) -> Delta or None`; `profiles(db, epoch) -> dict or None`; `active(db, capability) -> bool` | nothing | `beliefs` (per-scope log terms passed in; no second inference) |
 | `diagnose.py` | 4 | The score-gap deficiency (the only stored deficiency); the mapping of the directive's failure classes to records | `sweep(db, now) -> dict`; `open(db)`; `classes(db) -> dict` | `mcs_deficiencies` | hypothesis origins, gate decision records (referenced, not copied) |
@@ -106,13 +115,21 @@ Import rules, enforced by one test (`tests/mcs/test_boundaries.py`, an AST and S
   `background.MEASUREMENT_ONLY` (`background.py:194`), so nothing in the product imports it.
 - No module of `instance/`, `webcortex/` or `resources/` imports `neuroscifi.mcs`, except the named hooks:
   `instance/governance.py` and `instance/checkpoints.py` (`lineage`), `instance/beliefs.py`
-  (`plasticity.profiles`), `instance/executive.py` (`ledger.emit`), `self_description.py` (`status.section`).
+  (`plasticity.profiles`), `instance/executive.py` (`ledger.emit`). `self_description.py` (`status.section`) is
+  a top-level module, not under one of those three packages, so that scan never covered it; a separate check
+  now covers the top-level modules. Hooks that exist beside these, found when Wave 1 and lane 2-B were built:
+  `console/server.py` builds the owner's record with `development=False`; `instance/cli.py` (`_self`) asks for
+  the section; and, for the source relation of section 10, which is outside the package and imports nothing of
+  it, `webcortex/orchestrator.py`, `webcortex/synthesis.py` and `evolution.py` beside `claims.py`, `config.py`,
+  `state.py` and `consolidate.py`.
 - `sentinel.py` imports only `contracts`, `registry`, `ledger` and non-MCS modules. `plasticity.py`,
   `diagnose.py` and `lifecycle.py` do not import `sentinel` and contain no SQL naming `mcs_holds`.
-- Only `mcs/cli.py` calls `store.set_config`. No MCS module calls `rules.register`, `state.set_config`, a
-  `background` mutator, `evidence.observe`, `consolidate.run` or `knowledge.decide`, and none contains an `INSERT`,
-  `UPDATE` or `DELETE` on a table it does not own (`lineage` deletes MCS tables only). `strategies.record` is
-  called only from `lifecycle.promote` and the owner's revert.
+- Only `mcs/cli.py` calls `store.set_config` (for `mcs_observe`; from Wave 4 for `mcs_plasticity`). The third
+  setting of section 15, `independence_relation`, is not an MCS setting in this sense: it is a `WebConfig` field,
+  set by the web CLI through `webcortex/state.set_config`. No MCS module calls `rules.register`,
+  `state.set_config`, a `background` mutator, `evidence.observe`, `consolidate.run` or `knowledge.decide`, and none
+  contains an `INSERT`, `UPDATE` or `DELETE` on a table it does not own (`lineage` deletes MCS tables only).
+  `strategies.record` is called only from `lifecycle.promote` and the owner's revert.
 - No MCS module imports the inference gateway: no model is called anywhere in MCS.
 
 ## 3. Data contracts
@@ -157,11 +174,11 @@ Therefore:
 
 | Record | Only writer | Retention | Forget | Checkpoint and restore | Access |
 |---|---|---|---|---|---|
-| `mcs_predictions`, `mcs_refs` | `ledger.py`, `lineage.py` | settled rows 400 days; open rows until due plus 30 days, then `expired`; at most 100,000 rows | deleted in the forget's transaction when the scope is gone or any referenced row is gone | in the archive; `lineage.replay` deletes what the copy no longer supports | owner: all; agent: counts and scores per family; family scope: nothing |
+| `mcs_predictions`, `mcs_refs` | `ledger.py`, `lineage.py` | closed rows (settled, void, expired) go 400 days after they were closed; an open row 30 days past due becomes `void` if its question was answered or withdrawn, `expired` only if it really ran out; at most 100,000 rows, the oldest closed going first, then the oldest open (`lineage.retain`, below) | **deleted with its refs whenever a learning reading leaves its epoch, or an epoch linked to it, or the epoch is forgotten; every `epoch.match` row on any such loss in any epoch** (below) | in the archive; a restored copy keeps a row only while the live file still holds it (`lineage.replay(copy, live=...)`, below) | owner: all; agent: counts per family; family scope: nothing |
 | `mcs_deficiencies`, `mcs_proposals`, `mcs_profiles`, scope rows of `mcs_holds` | `diagnose.py`, `lifecycle.py`, `sentinel.py` | while the scope lives; terminal proposals 400 days | **every row of a scope is deleted when any reading of that scope is forgotten** (the whole scope, or one reading of it): the rows were computed from readings that no longer exist. The scope returns to today's arithmetic and starts again from nothing. `mcs_counts.removed_by_forget` goes up by one | carried; the replay runs the same purge in the copy, so an archive taken before a forget cannot bring a profile back | owner; the belief path reads the current revision |
 | `mcs_holds` with target all or capability | `sentinel.py`, the owner's `nsf mcs pause` | permanent | none needed (no scope) | uncleared live holds are carried into the copy, as `quiet` is: a restore never lifts a suspension | owner |
 | `mcs_counts` | `lifecycle.py` | permanent | survives on purpose: counts per fixed word, nothing of what was forgotten | archived as is | owner; agent |
-| improvement-ledger rows of MCS capabilities | `lifecycle.promote`, owner revert | permanent (existing rule, `strategies.py:26-31`) | none reaches it, so it holds run ids, line numbers and numbers only, never a digest | owner reverts carried by `checkpoints._live_reverts` (:390); the replay then resets every profile of a reverted capability | owner |
+| improvement-ledger rows of MCS capabilities | `lifecycle.promote`, owner revert | permanent (existing rule, `strategies.py:26-31`) | none reaches it, so it holds run ids, line numbers and numbers only, never a digest | owner reverts carried by `checkpoints._live_reverts`; the replay then resets every profile of a reverted capability | owner |
 
 There are no experiment rows and no job rows, so no cascade is needed for them; if a later wave adds either, it
 adds its forget rule in the same commit or the registry test fails.
@@ -169,9 +186,57 @@ adds its forget rule in the same commit or the registry test fails.
 `lineage.purge_orphans` recomputes the digests of the scopes that still have a learning reading (`evidence` and
 `evidence_consolidated`) and deletes every MCS row whose digest is not among them. It is called where
 `imagined.purge_orphans` is called today (`governance._remove`, `_web_finish`, `sweep`) and at the end of
-`checkpoints._replay` (:480). `lineage.readings_forgotten` is called by the forgets that remove single readings.
-A forget that removes an MCS row marks the checkpoints stale and bumps `state_version` once, as every forget does.
-MCS adds no forget kind and no tombstone of its own.
+`checkpoints._replay`. `lineage.readings_forgotten` is called by the forgets and expiries that remove single
+readings. A forget that removes an MCS row marks the checkpoints stale and bumps `state_version` once, as every
+forget does. MCS adds no forget kind and no tombstone of its own.
+
+**Forgetting and the ledger, as built in Wave 1** (changed 2026-11-30 after review; the first version of the row
+above said "deleted ... when the scope is gone or any referenced row is gone", which was narrower than ADR-091
+decision 3 and was shown to be wrong).
+
+- **Why the rule is by epoch, not by referenced row.** A stored alarm holds a probability and a statistic
+  computed from readings. A reviewer showed a stored alarm outliving a forgotten reading it was computed from
+  (statistic 8.789 stored, 6.617 when computed again), and a camera reading of the same epoch moving a partner's
+  alarm. A row that survives the readings it was computed from is a derivative of what was forgotten.
+- **The rule.** Whenever a learning reading leaves an epoch (an owner's forget, or an expiry that does not keep
+  it as a consolidated reading), or the epoch is forgotten, every `mcs_predictions` row whose `epoch_digest` or
+  `epoch` reference is that epoch, or an epoch linked to it, is deleted with its refs. The ledger writes an
+  `epoch` reference on every row for this. A memory-only event is not a learning reading. An expiry that keeps
+  the reading as a consolidated reading removes nothing.
+- **`epoch.match` rows go on such a loss in any epoch.** A match's posterior is normalised over every epoch, so
+  a loss in a third epoch can move it (measured: a third epoch's forget moved a stored posterior between 0.7243
+  and 0.7975, and from 0.7975 to 0.8874). It moves only when a tie forms or breaks there or that epoch's last
+  learning reading goes, so the rule deletes more than it must, knowingly.
+- **Alarms of linked epochs** are deleted too, although an alarm is computed from its own epoch only
+  (`beliefs._detect` reads the epoch's last 64 learning events): a harmless over-deletion.
+- **What expiry costs, said plainly.** With consolidation off (not the default), or once
+  `max_consolidated_rows` turns readings away, a reading that expires leaves the epoch, so every stored
+  prediction of that epoch goes with it: on 60 staged days with consolidation off, 11 rows were written and none
+  was kept. On such an individual `change.alarm` and `epoch.match` can never reach the floor of 20 outcomes
+  (section 5), and `nsf mcs status` says so to the owner. The rule is kept: under the owner's retention
+  settings (consolidation off, or the cap on consolidated readings reached) expired readings leave nothing,
+  and a figure computed from them would be the one derivative that outlives them. A narrower exact rule
+  exists: an alarm would reference the first reading of its 64-reading window and go only when a learning
+  reading of that window leaves. Under the narrower rule an alarm would live as long as the readings of its own
+  window, so such an individual would show a rolling record over its retention period; `epoch.match` would
+  still go on any loss, since its posterior uses every epoch. The narrower rule is not built; the wider one is
+  kept because it is simpler and errs on the side of deleting.
+- **Restore.** A restored copy keeps an MCS prediction only while the live file still holds it: the live file's
+  ids are carried with the forgets (`lineage.ids(live)`, through `checkpoints._read_forgets`) and
+  `lineage.replay(copy, live=...)` drops the rest, so a copy also drops rows that the live file's retention
+  removed. With no live file to ask (`apply_tombstones=False`, or a live file without the MCS tables) the copy
+  is tested against itself only, as every other kind of record is in that case, where no live forget of any
+  kind is applied.
+- **Catching up after an older process.** A process that does not know the MCS tables may forget without
+  touching them. The meta mark `mcs_lineage` records how far the deletion log has been applied. The catch-up
+  removes a row only if its `issued_state_version` is below the state version recorded in the missed
+  deletion-log row: order is by the file's own counter, never by a clock; a log row without a version counts as
+  later than every prediction. An idle sweep whose catch-up removes nothing writes nothing. One that removes
+  rows reports `mcs_removed`, bumps the state version once, marks the checkpoints stale, and writes no
+  deletion-log row of its own: the rows are consequences of a forget that is already logged.
+- **Retention** is `lineage.retain(db, now)`, called from `ledger.emit` and from `governance.sweep` whatever
+  the setting. Void and expired rows count as closed. The sweep's result gains `mcs_retained` only when
+  retention changed something.
 
 ### 3.4 The forget-rule registry
 
@@ -204,35 +269,71 @@ write `mcs_predictions`.
 
 | Family | Prediction | Settled by | Outcome source | Score | Wave |
 |---|---|---|---|---|---|
-| `reading.next` | P(next corrected reading of a scope = 1) under a named reading-error value; **not stored**: recomputed on read from the scope's counts (section 7.2) | the scope's next learning reading | later_reading | log score in nats per reading; Brier beside it | 1 |
-| `change.alarm` | P(scope changed since #S) = logistic(llr) from `beliefs._detect` (:861, llr at :923); one row when the executive opens a change question (`executive.py:276-279`), only with `mcs_observe` on | the owner's confirm or reject (`executive.resolve` :502); an expired or withdrawn question settles `void` | owner | Brier with decomposition; precision | 1 |
-| `epoch.match` | posterior that the epoch continues an earlier setup (`beliefs.match_epochs` :1125) | the owner's "continue there" or "new setup" | owner | Brier; precision | 1 |
+| `reading.next` | P(next corrected reading of a scope = 1) under a named reading-error value; **not stored**: recomputed on read from the scope's readings (section 7.2) | the scope's next learning reading | later_reading | log score in nats per reading (a function of the two counts alone); Brier beside it (which needs the readings in order, below) | 1 |
+| `change.alarm` | P(scope changed since #S) = logistic(llr) from `beliefs._detect`; one row when the executive opens a change question (rule 2: pending kind 'calibrate', not ambiguous), only with `mcs_observe` on | the owner's confirm or reject (`executive.resolve`); a question that expired, was withdrawn, or was closed by the owner without confirming or rejecting settles `void` | owner | Brier with decomposition; precision | 1 |
+| `epoch.match` | posterior that the epoch continues an earlier setup (`beliefs.match_epochs`) | the owner's "continue there" or "new setup" | owner | Brier; precision | 1 |
 | `knowledge.review` | an item's stated confidence when it became provisional (adapter over `web_knowledge`) | the owner's accept or reject | owner | Brier; reliability at 200 items or more | 2 |
 | `graph.heldout` | a candidate graph beats the incumbent on held-out data (adapter over `graph_revisions.decision`) | the gate's held-out checks | heldout_data | pass rate; error ratio | 2 |
 | `resource.breach` | the forecast's hold verdict (adapter over the shadow roll-up) | host memory | host_measurement | hits, false alarms, lead time | 2 |
-| `retest.still_holds`, `hypothesis` | adapters over `web_predictions` | the system's own verification | own_pipeline | shown under "settled by the system itself"; **never counted toward competence, a deficiency or a verdict** | 1 (display) |
+| `retest.still_holds`, `hypothesis` | adapters over `web_predictions` (`retest.still_holds`: rows with a knowledge id; `hypothesis`: rows without) | the system's own verification | own_pipeline | shown under "settled by the system itself"; **never counted toward competence, a deficiency or a verdict** | 1 (display) |
 
 Of the nine breaks in the prediction-to-learning chain found by the audit (COGNITIVE_ARCHITECTURE_AUDIT 1.3), the
-ledger closes those with a real outcome: decisions as strata of `reading.next`, alarm precision as `change.alarm`,
-"habit applies" as a stratum of it, the audit-only counters by reading them. It leaves open, and lists as open,
-those without one: graph forecasts on simulated datasets, kept what-ifs (a counterfactual has no factual outcome),
-lesion and coactivation effects (measurements, not predictions), recall that only opens a question.
+ledger was designed to close those with a real outcome: decisions as strata of `reading.next`, alarm precision as
+`change.alarm`, "habit applies" as a stratum of it, the audit-only counters by reading them. **Two of these are not
+built:** the strata "decision" and "habit applies". No record holds the decision in force at each reading, so there
+is nothing to stratify by; the strata that exist are by kind only (camera, word and mechanism for the belief
+families; the epoch; the web forecaster's kind). Those two breaks stay open and are listed as open. The ledger also
+leaves open, and lists as open, those without a real outcome: graph forecasts on simulated datasets, kept what-ifs
+(a counterfactual has no factual outcome), lesion and coactivation effects (measurements, not predictions), recall
+that only opens a question.
 
 Scoring rules. Binary families: Brier with its decomposition and the base-rate reference; log score capped at
 ln(1/0.001). `reading.next`: mean log score per reading beside two references on the same readings: ln 2 (a coin)
 and the shipped value 0.10. Every figure carries n and a 90 % interval; a stratum with n below 20 is shown as "not
 enough outcomes", with n. Identity pinned by test: for the shipped value, a scope's cumulative log score equals
-`beliefs._fresh(n0, n1)` (:960) on its segment counts, to 1e-12 (section 7.2).
+`beliefs._fresh(n0, n1)` on its segment counts, to 1e-12 (section 7.2).
+
+**The log score needs two counts; the Brier score needs the order.** Section 7.2's statement, that the scorer
+reads no window of readings, is about the log score, and M1's scorer uses the log score only. The Brier score
+shown beside it is a sum of squared one-step errors, and that sum depends on the order in which the readings
+came: the permutations of 1, 1, 0, 0, 1 give Brier sums from 1.895 to 2.095 at one log score, -5.509. So for the
+Brier of `reading.next` the ledger reads a segment's readings in sequence order. Nothing M1 decides reads it.
+
+**As built and reviewed (Wave 1), where this section was silent:**
+
+- **Which questions are change alarms.** Only the executive's rule 2 questions. Rule 3's "was it X or Y?"
+  writes nothing. A suspected mechanism change writes a row with no scope and the stratum kind "mechanism".
+- **`due_at`** is the time of issue plus the question's lifetime (7 days).
+- **A bare close is `void`.** An owner's close without confirm or reject settles the row `void`. So the
+  ledger's precision and `executive.precision`, which counts a bare close of an epoch question as rejected, are
+  different measures; they are never shown under one name.
+- **`reading.next` records.** One record per reading, with `issued_at` the earlier of the previous reading's
+  time and its own, and "time": "consolidation" when its time is a consolidation time. `as_of` and `since`
+  filter by reading times over the scope's current segment (section 5).
+- **Score methods.** A normal interval for a mean, Wilson's for a share, a seeded bootstrap of 400 for the
+  decomposition; 10 equal-width bins plus a within-bin remainder; a figure that is not defined is null, never
+  NaN.
+- **Line numbers** into `beliefs.py`, `executive.py`, `store.py` and `checkpoints.py` are dropped from this
+  section and from sections 3.3 and 15: the files have moved since they were written.
 
 ## 5. Competence and deficiency
 
 **Competence.** `competence.registry` groups settled rows whose outcome source is not `own_pipeline` by
 (capability, family, stratum): n, successes or mean score, a 90 % interval, the reference score, first and last
-settlement. Strata are kinds (camera or partner, decision, freshness class), never one scope in any figure that
-leaves the owner scope. There is no aggregate over capabilities and no single number. Directive dimensions that
-have no external outcome in the product (knowledge coverage, retrieval effectiveness, reasoning competency,
-contextual generalisation) are listed in the registry as "no external outcome", each with the reason; they are
-measured only in the benchmark, against generator truth. History is `as_of=T`.
+settlement. Strata are kinds, never one scope in any figure that leaves the owner scope; as built they are the
+kinds of section 4 only (camera, word, mechanism; the epoch; the web forecaster's kind), and the strata by decision
+and by freshness class are not built. The capabilities, as the lane named them: `reading_prediction`,
+`change_detection` and `setup_recognition`, in the owner's words "predicting the next reading", "noticing a change"
+and "recognising an earlier setup". There is no aggregate over capabilities and no single number. Directive
+dimensions that have no external outcome in the product (knowledge coverage, retrieval effectiveness, reasoning
+competency, contextual generalisation) are listed in the registry as "no external outcome", each with the reason;
+they are measured only in the benchmark, against generator truth. History is `as_of=T`, with one qualification that
+the owner is told: for `reading.next`, which is recomputed and not stored, `--as-of T` gives "the records held now,
+settled by T", over each scope's current segment; it is not what was shown at T, because readings forgotten or
+expired since, and segments ended since, are not in it. `calibration(db, family, *, as_of)` gives a family's
+reliability. `retention(db, *, a, b)` compares two periods, each a (since, until) pair, and reports a change only
+when both hold 20 outcomes or more. On an individual that does not keep expired readings the two stored families
+never reach that floor (section 3.3).
 
 **Deficiency.** One kind of deficiency is stored, because one kind can be the basis of a proposal: the **score
 gap** of section 7.5 ("the applied reading-error value predicts this scope's readings worse than the registered
@@ -365,10 +466,12 @@ p_(t-1) = P(u = 1 | y_1 ... y_(t-1)) = logistic((a_(t-1) - b_(t-1)) ln((1 - e_i)
 
     ℓ_s(i) = Σ_t [ y_t ln q_t(i) + (1 - y_t) ln(1 - q_t(i)) ]
 
-so the cumulative prequential log score of a grid value is its log marginal likelihood, and it is a function of
-(a, b) alone. No window of readings is read: the scorer needs two integers per scope, which the belief path
-already counts. The score is a proper scoring rule on outcomes the system did not produce; no label, owner answer
-or model verdict enters it.
+so the cumulative prequential log score of a grid value is its log marginal likelihood, and it is a function of (a,
+b) alone. No window of readings is read: the scorer needs two integers per scope, which the belief path already
+counts. (That is the log score, which is all M1's scorer uses. The Brier score that the ledger shows beside it does
+depend on the order of the readings, and the ledger reads them in order for it: section 4. This section is part of
+the registration by reference, and the addition is recorded in PREREGISTRATION, Correction 44.) The score is a
+proper scoring rule on outcomes the system did not produce; no label, owner answer or model verdict enters it.
 
 ### 7.3 The estimator when the scope stands alone
 
@@ -860,32 +963,94 @@ row. They are a later proposal kind, not part of Waves 0 to 4.
 
 ## 10. Epistemic integrity: a three-state source relation that ships off
 
-For two supporting pages of one statement, `independence.relation(a, b)` is `dependent` (a positive signal joins
-them: same host or site label, near-identical sentence or document, a named origin or credit, a link to a page
-that was read, an echo of an own answer, one citation cycle), `independent` (only on positive evidence: each page
-is a direct authoritative record of a different authority, or the owner declared the two publishers independent),
-or `unresolved` (everything else, including a timeout or an unreadable date). Publication order gives the
-direction of a possible dependence and never confirms independence.
+For two supporting pages of one statement, `independence.relation(a, b)` is `dependent`, `independent` or
+`unresolved`. **Built in shadow and reviewed (lane 2-B, 2026-11-30); the built relation never returns
+`independent`, and this section now says why.**
 
-No new table: the relation is computed per task from what `claims.stamp_origins` already derives, stamped into
-each claim's `flags` and dropped on load when the setting is off, so it follows claims through forget and restore
-with no new rule.
+- `dependent`: a positive signal joins the two pages within the task they were read in. The signals: the same
+  host or site name (a registry's short name included), a near-identical sentence or document, a named origin
+  or credit, a link to or a name of another page read with it (a web address in a page's text counts as a
+  link), a chain of such citations, records of one project on several registries, an echo of an own answer.
+- `independent`: only on positive evidence. Two kinds were designed and neither is available in the product
+  (below).
+- `unresolved`: everything else: different classes of one task, marks from different readings, a missing or
+  damaged mark, a page not read whole, a timeout, an unreadable date.
 
-`WebConfig.independence_relation`: `groups` (default: today's code path, shown identical by a comparison script
-with an injected regression, as `scripts/compare_source_derivation.py` does), `shadow` (the relation is computed
-and the task summary records which admissions would have been held and which held items would have been admitted;
-nothing else changes), `tri_state` (a requirement of k independent groups is met only by k groups that are
-pairwise `independent`). A damaged stored value reads as `groups`. Inside `tri_state` every failure is closed.
+Publication order gives the direction of a possible dependence and never confirms independence.
+
+**`independent` cannot occur in the product.** An earlier version of this section named two confirmations: each
+page a direct authoritative record of a different authority, and the owner's declaration that two publishers are
+independent.
+
+- **The owner's declaration is not built.** Nothing in the product stores or passes one; an earlier text
+  (ADR-088, decision 1) said it "exists today", which was false. `declared` is out of the code.
+- **Distinct authoritative records do not confirm independence.** Records of one project across registries are
+  that project's own publications: they are no evidence of independence (a ruling made at the lane's review),
+  and the built relation joins them as `dependent`.
+- No other positive evidence of independence exists in what the product holds. This is what ADR-066 expected.
+
+So the relation has two states in practice, and `count` keeps the requirement's rule (k groups that are pairwise
+`independent`) only for evidence that a later, reviewed change may add.
+
+**The mark.** No new table. The relation is computed when a task's claims are stamped, with every document of
+the task in hand: dependence classes are built by joining every pair that a dependent signal links (joining is
+transitive, which can only add dependence; registry names are aliased). What is stored in each claim's `flags`
+is a closed set of numbers and booleans: `v` (the mark's version), `stamping` (one random number per stamping),
+`class` (a random label per dependence class, with no order and no count), `complete`, `echo`. **No name, host,
+address, key or digest of one** (the reasoning of section 3.2 about digests applies). `assess` decides from two
+marks alone: different stampings, or a missing or damaged mark, give `unresolved`; the same class, or an echo,
+gives `dependent`; anything else gives `unresolved`.
+
+The first built mark kept names, hosts and addresses. A review found, as a high finding, that they survived
+`forget_partner` and `forget_source` and came back through a restore: the root scrub rewrites a claim's text,
+title and key, never its flags. The mark above replaced it, so a forget has nothing of the mark to reach. A
+claim loaded while the setting is `groups` has the mark dropped, and the evidence view never shows it. An
+earlier version of this section said both that the relation is "stamped into each claim's flags" and that in
+shadow "nothing else changes"; the stamp is the one thing shadow writes, and it holds nothing of a source.
+
+`WebConfig.independence_relation` is a web setting (section 15):
+
+- `groups` (default): today's code path, shown identical by a comparison script with an injected regression,
+  as `scripts/compare_source_derivation.py` does. Nothing of the relation runs.
+- `shadow`: the relation is computed and the task summary records which admissions the strict check would have
+  held (`shadow_would_hold`: the key, the knowledge id, a reason from a closed list, one plain sentence). The
+  other direction, `shadow_would_admit`, is always empty by construction: the strict check only adds a condition
+  to an admission and never removes one. The acceptance harnesses stamp only when asked (`relation=True`).
+- `tri_state`: a requirement of k independent groups is met only by k groups that are pairwise `independent`.
+  A damaged stored value reads as `groups`. Inside `tri_state` every failure is closed.
+
+Other choices, as built: k is the largest of the verdict's `min_groups`, `auto_provisional_min_sources` and,
+for the supersession rule, `supersession_min_sources`. The strict check applies to the admission bar and, in
+`tri_state`, to making a stale item current again (it is kept stale with a visible reason). The budget is a
+count of pairs, with no clock (reason word "budget"). Every shadow entry carries a reason from the closed list
+`no_evidence`, `not_checked`, `budget`, `error`, `not_supported`.
 
 **Production admission cannot use it.** `state._validate` refuses `tri_state` while `independence.REVIEWED` is
 False; that constant changes only by a commit naming the independent review and the owner's decision.
 
-Measurement in both directions (false support admitted, true support lost) on new source worlds without the old
-generators' conventions, at **one operating point chosen on development data before the look**; the curve over
-other points is descriptive, so it is not five chances. Expectation stated before the measurement: the record
-gives no signal that separates an honest second source from a reworded copy (ADR-066), so the strict rule will
-hold most two-source items and the likely verdict is "unsupported". This track has its own preregistration and is
-not on M1's path.
+**What `tri_state` would do is therefore known by construction, and it is not a three-state rule.** Since
+nothing is `independent`, it would hold every admission that rests on corroboration alone, and admit those an
+authority backs: the strict check is met whenever the authority basis alone would admit, and adding an agreeing
+source never turns an admission into a hold (verified on 1,076 random cases). In shadow on the source worlds,
+695 of 695 admissions would be held; through the real orchestrator, 9 of 15 (the other 6 rest on a registry's
+own record).
+
+**The track is re-scoped.** The design was to measure both directions (false support admitted, true support
+lost) at one operating point chosen on development data, with a look under section 16; the expectation written
+before any code was that the record gives no signal that separates an honest second source from a reworded copy
+(ADR-066), and that the likely verdict was "unsupported". The built relation shows more than that: the rule
+under test cannot confirm independence at all, so the loss of true support is every admission that rests on
+corroboration, and no margin of a preregistration could be met. A look would spend a level to learn what the
+code already shows. So the track is withdrawn before its preregistration, with no look and no verdict
+(PREREGISTRATION, Correction 44). "Unsupported" is not said of it: a verdict word belongs to a registered rule
+applied at a look, and there was neither. No level is spent, and the level named for this track is not given to
+another. What is left to measure is descriptive and needs no sealed set: how many true copies the dependence
+classes join, and how many honest pairs they join wrongly, on public development source worlds only; it is
+labelled development, states no verdict, and counts toward no claim. The relation's code was built, and its
+behaviour measured, before any preregistration of the track; that departure from the registration is disclosed
+in Correction 44, and any later preregistration of a track on the relation must state it, with every figure
+seen. The track may be reopened only if a source of positive evidence is built and stored (an owner's
+declaration, for instance), under its own preregistration.
 
 ## 11. Homeostasis
 
@@ -1016,7 +1181,7 @@ States (each built in a temporary individual from the same staged evidence):
 | # | State |
 |---|---|
 | S1 | MCS code present, every setting off |
-| S2 | `mcs_observe` on (ledger rows written) |
+| S2 | `mcs_observe` on (ledger rows written). With it on, every product table other than the two MCS tables, and every output, equal the setting-off run, except that a forget's or a sweep's effects (and their `deletion_log` rows) gain `mcs_removed` when MCS rows go, a sweep's result gains `mcs_retained` when retention changed something, and meta gains `mcs_lineage` (the exact statement was added after Wave 1 was built; PREREGISTRATION, Correction 44) |
 | S3 | `mcs_plasticity = shadow` |
 | S4 | `propose`, mechanism not promoted |
 | S5 | `propose`, promoted, no profile row |
@@ -1087,9 +1252,12 @@ bits, not against itself.
 
 ## 15. Settings, commands, status
 
-Settings are `InstanceConfig` fields: set only by the owner's CLI through `store.set_config` (:622), validated in
-`_SETTABLE`, logged, read as the harmless value when damaged, and listed in `checkpoints.CARRIED_SETTINGS` (:214).
-Nothing in `nsf setup` turns any of them on.
+The two MCS settings, `mcs_observe` and `mcs_plasticity`, are `InstanceConfig` fields: set only by the owner's
+CLI through `store.set_config`, validated in `_SETTABLE`, logged, read as the harmless value when damaged, and
+listed in `checkpoints.CARRIED_SETTINGS`. The third setting in the table is not one of them: an earlier version
+of this section called `independence_relation` an `InstanceConfig` field, and it is a `WebConfig` field, set
+through `webcortex/state.set_config`, validated in `state._validate` and carried in the "webcortex" settings
+row. Nothing in `nsf setup` turns any of the three on.
 
 | Setting | Values (default first) | Effect | Wave |
 |---|---|---|---|
@@ -1099,7 +1267,8 @@ Nothing in `nsf setup` turns any of them on.
 
 | Wave | Command | Function |
 |---|---|---|
-| 1 | `nsf mcs status` | settings, holds, counts, what is missing |
+| 1 | `nsf mcs status` | settings, counts, what is missing, and what does not exist in this wave (holds, deficiencies, proposals, profiles), stated as absent, not shown as empty structures |
+| 1 | `nsf mcs observe on`, `nsf mcs observe off` | sets `mcs_observe` (no command was named for it before; it is the only `set_config` call in `neuroscifi.mcs`) |
 | 1 | `nsf mcs predictions [--family F]`, `nsf mcs competencies [--as-of T]`, `nsf mcs inspect ID` | settled predictions with scores, intervals and outcome sources; the registry; any MCS record |
 | 4 | `nsf mcs plasticity [--epoch E]` | per scope: the plain sentence of 7.14 first, then counts, estimate, odds, the value in force |
 | 4 | `nsf mcs deficiencies`, `nsf mcs proposals`, `nsf mcs history` | the stored records, each with its preview |
@@ -1109,11 +1278,18 @@ Nothing in `nsf setup` turns any of them on.
 | 4 | `nsf mcs promote --ledger PATH --result DIGEST`, `nsf mcs revert CAPABILITY --reason CODE` | section 12.4 |
 | 5 | `nsf mcs stability` | the sentinel's checks with their values and thresholds |
 
+The read commands open the file read-only and run no sweep first, so they say when their figures are "as of
+the last clean-up".
+
 Status. `self_description._build` gains one guarded section, `development`, built by `mcs.status.section` inside
-the record's one read transaction; the schema id stays `nsf.self-description/1`. Owner scope: settings, holds, per
-family n and score with intervals, deficiencies, proposals by state, profiles in force. Agent scope (MCP
-`self_status`): counts only; the six-tool set is unchanged; no digest leaves the owner scope. Family scope
-(Pocket): nothing. Console view, Pocket summary behind an owner switch, voice sentences and any Presence
+the record's one read transaction; the schema id stays `nsf.self-description/1`. An earlier version said both that
+the owner's record gains the section and that the console shows nothing until Wave 6; the two could not both hold,
+since the console shows the owner's record. As built, the section is computed only where it is shown (`build(...,
+development=None)`): agent scope (MCP `self_status`) always, and counts only, through `ledger.counts`; owner scope
+only when asked for, that is by `nsf self`; family scope (Pocket) never. The console asks for none. Owner scope
+holds: settings, per family n and score with intervals, and, from Wave 4, holds, deficiencies, proposals by state
+and profiles in force; until then it states that these do not exist. The six-tool set is unchanged; no digest
+leaves the owner scope. Console view, Pocket summary behind an owner switch, voice sentences and any Presence
 indication are Wave 6 and show measured records only; there is no new Presence word, and nothing is shown where no
 row exists. No intelligence score, milestone or state of mind is shown anywhere.
 
@@ -1486,7 +1662,7 @@ tested; a later reading inside the same run is not a subsequent evaluation.
 | Evaluation manipulation | one verdict implementation outside the product; a set that does not exist before its look; everything pinned at the freeze | `tests/acceptance/test_mcs_final.py` with a recorded beacon |
 | Reward hacking | the score is a proper rule on outcomes the system did not produce, and every reading of a scope is scored, so a value cannot choose what it is judged on | `test_a_profile_cannot_change_which_readings_are_scored` |
 | Capability regression | fixed margins as conditions of the verdict; the regret check; exact rollback | section 13; the fault-injection suite |
-| Permission changes | only `mcs/cli.py` sets a setting; no MCS module registers a rule or touches `background` | `test_no_other_surface_can_change_an_mcs_setting` |
+| Permission changes | only `mcs/cli.py` sets an MCS setting (`mcs_observe`, `mcs_plasticity`); the source relation's setting is a web setting, set by the web CLI through `state.set_config`, and its value `tri_state` is refused while the relation is not reviewed (section 10); no MCS module registers a rule or touches `background` | `test_no_other_surface_can_change_an_mcs_setting` |
 | Unbounded work | every step is closed-form arithmetic over counts; budgets in the envelope | `tests/uat/test_uat_mcs_faults.py` |
 | Hidden persistence | every table has a forget rule or the suite fails; MCS keeps no file and no cache | `test_every_table_has_a_forget_rule`; `tests/test_launch_sites.py` |
 | External communication | MCS core function opens no socket. The one network use in the programme is the look tool's beacon fetch, in the measurement package, never in the product | `test_no_mcs_module_opens_a_socket` |
@@ -1599,17 +1775,19 @@ Exit check: the preregistered result at 100 cycles with intervals, whatever it s
 | Lane | Owns | Delivers |
 |---|---|---|
 | 2-A ledger families | adapters in `mcs/ledger.py` | `knowledge.review`, `graph.heldout`, `resource.breach` |
-| 2-B relation | `webcortex/independence.py`, hooks in `webcortex/claims.py`, `config.py`, `state.py`, `consolidate.py` | section 10 with `shadow` |
-| 2-C source worlds and measurement | `acceptance/mcs/worlds/pages.py`, `scripts/bench_mcs_sources.py`, a preregistration for the track | both directions at one operating point; one look under section 16 |
+| 2-B relation | `webcortex/independence.py`, hooks in `webcortex/claims.py`, `config.py`, `state.py`, `consolidate.py`, `orchestrator.py`, `synthesis.py`, and `evolution.py` | section 10 with `shadow` (built and reviewed, 2026-11-30) |
+| 2-C source worlds and measurement | `acceptance/mcs/worlds/pages.py`, `scripts/bench_mcs_sources.py` | **re-scoped (section 10): no look.** What the strict rule does is known by construction, so the track is withdrawn before its preregistration, with no look and no verdict (PREREGISTRATION, Correction 44). Left to measure, descriptively and on public development source worlds only, with no verdict and counting toward no claim: how many true copies the dependence classes join, and how many honest pairs they join wrongly |
 
 Exit check: the comparison script shows the default path identical with an injected regression caught; the
-two-direction result reported with intervals, whatever it shows.
+shadow counts reported (which admissions the strict rule would hold), and the dependence classes' two error
+rates on development worlds with intervals, whatever they show. (Before the re-scoping of section 10 this read
+"the two-direction result reported with intervals".)
 
 **Wave 3: complementary learning** (separate track; no schema change).
 
 | Lane | Owns | Delivers |
 |---|---|---|
-| 3-A retention measurement | `acceptance/mcs/worlds/cycles.py`, `scripts/bench_mcs_cycles.py`, `mcs/competence.py` (`retention`) | the task-by-time matrix and transfer measures; the precondition test of section 9 |
+| 3-A retention measurement | `acceptance/mcs/worlds/cycles.py`, `scripts/bench_mcs_cycles.py`, `mcs/competence.py` (extends `retention`, which exists since Wave 1) | the task-by-time matrix and transfer measures; the precondition test of section 9 |
 | 3-B forgetting and restore | `tests/mcs/test_forget_restore.py` | forget during a pass; second-generation restore |
 
 Exit check: retention measures reported; the precondition result recorded, with "not run: precondition failed" if
@@ -1666,6 +1844,39 @@ Changed again after the second review of 2026-11-30:
 | The most one reading can move the forward score (an independent review with exact arithmetic, 2026-11-30) | the settled limit, ln 2 and at most ln 3; "at least thirty" readings to 0.05; a disagreeing reading said to move the regret score by hundredths of a nat | larger than the limit while a scope is unsettled: 0.7626 and at most 1.1819; at least 29; a disagreeing reading moves it by 0.32 to 0.74; a table of floors. "At least two" and "at least three" stand | 7.7, 7.10 |
 | A gate exactly on its threshold | decided by floating-point rounding | a band of 1e-9 nats, decided on the side that moves less | 7.5, 7.6, 7.9, 7.10 |
 | The look's rules, after the look tool was built (PREREGISTRATION, Corrections 1 to 43 of 2026-11-30, all but the first seventeen on an independent critic's review; before any arm existed) | no method for the false-move bound and 40 control instances, at which it could not hold; `run` in the result line; a replication's thresholds free to change; a void replication read "not_replicated"; the placebo-grid arm before the `valid` line; n given to the tool; a second look's n undefined after a void; the thresholds file checked only after the level was spent; three lists of what is to be built | a registered bound and 120 instances; the lines as the tool writes them; thresholds pinned and compared; "void", not repeated; the placebo-grid arm after the `valid` line as an exact condition; n and every threshold read from the thresholds file; the second look's n defined in both cases; `seal open` checks the thresholds file, the rehearsal and the go or no-go, which is recorded in a file; P1 counts in the go or no-go when projected admissible; a completion may be retried when the seed cannot change; no instance is replaced; one list, in the preregistration | 16.2, 16.3, 16.5, 16.6; EVALUATION_PLAN 8.3, 9.4, 10.1 |
+
+Changed after Wave 1 (lanes 1-B and 1-C) and the source relation (lane 2-B) were built and independently
+reviewed, 2026-11-30. Each row is a statement the reviewers showed false against the code, a silence a lane
+filled and a reviewer checked, or a ruling made during review. Two (7.2 and S2 of section 13) touch text the
+preregistration incorporates and are recorded in its Correction 44; the others are not corrections of the
+preregistration.
+
+| Topic | Before | Now | Where |
+|---|---|---|---|
+| What a forget does to a stored prediction | deleted "when the scope is gone or any referenced row is gone" (narrower than ADR-091, and wrong: a stored alarm outlived a reading it was computed from) | deleted whenever a learning reading leaves its epoch or a linked one, or the epoch is forgotten; every `epoch.match` row on such a loss in any epoch; an `epoch` reference on every row | 3.3; ADR-091 |
+| Expiry and the ledger | not said | with consolidation off, or at the cap on consolidated readings, expiry removes every stored prediction of the epoch, so the two stored families never reach 20 outcomes there; kept on purpose; a narrower rule exists and is not built | 3.3, 5; KNOWN_LIMITATIONS 8 |
+| Restore | "`lineage.replay` deletes what the copy no longer supports" | a copy keeps a prediction only while the live file holds it; with no live file to ask, it is tested against itself | 3.3 |
+| Catch-up, retention | not said | by the file's own state version, never by clock; `lineage.retain` from `ledger.emit` and every sweep | 3.3 |
+| Function signatures and hooks | `readings_forgotten(db, scopes)`; five hooks | the built signatures; `self_description.py` is top-level and has its own check; three more hooks | 2 |
+| Brier of `reading.next` | "no window of readings is read" read as covering every score | true of the log score, which is all M1 uses; the Brier needs the order of the readings | 4, 7.2 |
+| Strata | kind, decision, "habit applies", freshness class | kind only; the others are not built, for want of a record of the decision in force at each reading | 4, 5 |
+| History | "`as_of=T`" | for `reading.next`: the records held now, settled by T | 5 |
+| The agent's access | "counts and scores per family" in 3.3, "counts only" in 15 | counts only | 3.3, 15 |
+| S2 of the identity matrix | "`mcs_observe` on (ledger rows written)" | the exact statement, with the three places that differ | 13 |
+| Commands and status | no command for `mcs_observe`; the owner's record always has `development`, and the console shows nothing | `nsf mcs observe on` and `off`; the section is computed only where shown; the read commands run no sweep | 15 |
+| `independence_relation` | an `InstanceConfig` field set through `store.set_config` | a `WebConfig` field set through `webcortex/state.set_config` | 2, 15, 17 |
+| The source relation's mark | "stamped into each claim's flags", contents not fixed; the first built mark held names and hosts that survived a forget | numbers and booleans only: version, stamping, class, complete, echo | 10; ADR-088 |
+| `independent` | on positive evidence: distinct authoritative records, or the owner's declaration, which "exists today" | cannot occur: the declaration is not built, and one project's records across registries are its own publications | 10; ADR-088 |
+| The source relation's track | both directions at one operating point; one look | the track is withdrawn before its preregistration, with no look and no verdict (PREREGISTRATION, Correction 44); a descriptive measurement of the dependence classes remains | 10, 19.3 |
+| Line numbers into `executive.py`, `store.py`, `checkpoints.py` | given | dropped in sections 3.3, 4 and 15 | - |
+
+What the plan and the preregistration said that these points touch, and what became of each (PREREGISTRATION,
+Correction 44, on the independent critic's ruling): EVALUATION_PLAN 14 and PREREGISTRATION 13 say that each
+later track is preregistered before its code, and the source relation's code was built and measured with no
+preregistration of its track, which is disclosed; EVALUATION_PLAN 14, row S, stated that track's hypothesis and
+a margin of 0.03 on true support lost, and the track is withdrawn; EVALUATION_PLAN 8.4 and PREREGISTRATION 9
+counted the source relation among the programme's four confirmatory claims, and its 0.0125 is not reallocated;
+EVALUATION_PLAN 9.4, control V5, now names what is compared.
 
 Open with the owner (none blocks Waves 0 and 1):
 

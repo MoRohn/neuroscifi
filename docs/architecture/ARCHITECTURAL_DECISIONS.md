@@ -7708,8 +7708,9 @@ Nothing is built. The re-test path is the existing one and is unchanged.
 
 # ADR-088 A three-state source relation that ships off and cannot reach production admission. R
 
-Status: accepted (design), 2026-11-30; nothing built yet. Design: `docs/mcs/ARCHITECTURE.md` section 10. Builds
-on ADR-066 and ADR-067, whose rules stay off and stay as recorded.
+Status: accepted (design), 2026-11-30. **Built in shadow and independently reviewed the same day**
+(`webcortex/independence.py`, lane 2-B), which changed decisions 1, 2, 5 and 6 as marked below. Design:
+`docs/mcs/ARCHITECTURE.md` section 10. Builds on ADR-066 and ADR-067, whose rules stay off and stay as recorded.
 
 ## Context
 
@@ -7723,11 +7724,22 @@ the cost of excessive rejection of valid independent evidence".
 
 ## Decision
 
-1. **Three states.** `dependent` on a positive signal; `independent` only on positive evidence (two confirmation
-   signals exist today: distinct authoritative records, and the owner's declaration); `unresolved` otherwise,
-   including every timeout and unreadable date.
+1. **Three states.** `dependent` on a positive signal; `independent` only on positive evidence; `unresolved`
+   otherwise, including every timeout and unreadable date. *Corrected 2026-11-30.* This decision said that two
+   confirmation signals "exist today: distinct authoritative records, and the owner's declaration". Neither does.
+   Nothing in the product stores or passes an owner's declaration of independent publishers: it is not built, and
+   `declared` is out of the code. And records of one project across registries are that project's own publications,
+   so they are no evidence of independence (a ruling made at the lane's review), and the built relation joins them
+   as `dependent`. No other positive evidence of independence exists in what the product holds, so **`independent`
+   cannot occur in the product**, and the built relation has two states in practice.
 2. **No new table.** The relation is computed per task from what the claims path already derives and is stamped
    into claim flags that are dropped on load when the setting is off.
+   *Fixed 2026-11-30, after a high review finding.* The first built mark kept names, hosts and addresses, which
+   survived `forget_partner` and `forget_source` and came back through a restore. The stored mark is now a
+   closed set of numbers and booleans: its version, one random number per stamping, a random label per
+   dependence class (no order, no count), `complete` and `echo`; no name, host, address, key or digest of one.
+   Dependence classes are built at stamp time with all of the task's documents in hand, and the relation is
+   decided from two marks alone.
 3. **Ships off.** `independence_relation` defaults to `groups` (today's code path, shown identical by a comparison
    script with an injected regression); `shadow` records what would have been held or admitted and changes
    nothing; a damaged value reads as `groups`.
@@ -7739,6 +7751,18 @@ the cost of excessive rejection of valid independent evidence".
 6. **Expected result, stated before the measurement:** the record gives no signal that separates an honest second
    source from a reworded copy, so the strict rule will hold most two-source items; the likely verdict is
    "unsupported". That is a valid result, and the setting stays at `groups`.
+   *What the built relation shows, 2026-11-30 (decisions 5 and 6).* Because nothing is `independent`, the strict
+   rule would hold every admission that rests on corroboration alone and admit those an authority backs (adding
+   an agreeing source never turns an admission into a hold: verified on 1,076 random cases). In shadow on the
+   source worlds 695 of 695 admissions would be held; through the real orchestrator 9 of 15, the other 6 resting
+   on a registry's own record. The result of decision 5's measurement is therefore known by construction.
+   On the independent critic's ruling: the track is withdrawn before its preregistration, with no look and no
+   verdict (PREREGISTRATION, Correction 44). No level is spent and none is reallocated. "Unsupported" is not
+   said of it: a verdict word belongs to a registered rule applied at a look. What remains is a descriptive
+   measurement of the dependence classes on public development source worlds (true copies joined, honest pairs
+   joined wrongly), labelled development, with no verdict. The setting stays at `groups`. The track may be
+   reopened only if a source of positive evidence is built and stored, under its own preregistration, which
+   must state that the relation's code and the figures above came before it.
 
 ## Alternatives rejected
 
@@ -7867,8 +7891,9 @@ The tables are added by a forward-only migration and stay; with the setting off 
 
 Status: accepted, 2026-11-30. **The registry is built** in Wave 0 (`src/neuroscifi/instance/forget_rules.py`,
 `tests/instance/test_forget_rules.py`, `tests/webcortex/test_forget_rules_web.py`, the generated
-`docs/mcs/FORGET_RULES.md`); the MCS tables and their rules are design only. Design: `docs/mcs/ARCHITECTURE.md`
-section 3.
+`docs/mcs/FORGET_RULES.md`). The two tables of Wave 1 (`mcs_predictions`, `mcs_refs`) and their rules are built
+and were independently reviewed on 2026-11-30, which sharpened decisions 3 and 5 as marked below; the tables of
+Wave 4 are design only. Design: `docs/mcs/ARCHITECTURE.md` section 3.
 
 ## Context
 
@@ -7887,10 +7912,30 @@ names could recompute it and show that a forgotten scope existed and was adapted
 3. **Any forget that touches a scope's readings deletes every MCS row of that scope**: its predictions,
    deficiencies, proposals, profile revisions and holds. The scope returns to today's arithmetic and starts again
    from nothing. Only a count per fixed word survives.
+   *For stored predictions the rule is wider, as built (2026-11-30).* The architecture's section 3.3 had the
+   narrower text "when the scope is gone or any referenced row is gone", and a review showed a stored alarm
+   outliving a forgotten reading it was computed from, and a camera reading moving a partner's alarm in the
+   same epoch. Now: whenever a learning reading leaves an epoch (an owner's forget, or an expiry that does not
+   keep it as a consolidated reading), or the epoch is forgotten, every stored prediction of that epoch or of an
+   epoch linked to it is deleted with its references; and every `epoch.match` row is deleted on such a loss in
+   any epoch, because a match's posterior is normalised over every epoch. The rule deletes more than it must,
+   knowingly. Its cost: on an individual that does not keep expired readings (consolidation off, or the cap on
+   consolidated readings reached) no stored prediction outlives its epoch's readings, so the two stored families
+   never reach the floor of 20 outcomes there. That is accepted: under the owner's retention settings
+   (consolidation off, or the cap on consolidated readings reached) expired readings leave nothing, and a
+   figure computed from them would be the one derivative that outlives them. Under the narrower rule an alarm
+   would live as long as the readings of its own window, so such an individual would show a rolling record over
+   its retention period; `epoch.match` would still go on any loss, since its posterior uses every epoch. The
+   narrower rule is not built; the wider one is kept because it is simpler and errs on the side of deleting.
 4. **Proposal ids are random.** Idempotent drafting uses a separate content key that is deleted with the row. No
    other table keeps a proposal id; there is no transition log.
 5. **A restore cannot bring a profile back**: the replay runs the same purge in the copy; uncleared holds and the
    owner's reverts are carried into it.
+   *For stored predictions, as built (2026-11-30):* a restored copy keeps a prediction only while the live file
+   still holds it; with no live file to ask, the copy is tested against itself only, as every other kind of
+   record is in that case. A process that does not know the MCS tables may forget without touching them; the
+   next process that does catches up from the deletion log, ordering by the file's own state version, never by
+   a clock.
 6. **The needle test** searches every text value of every table for the scope's name, for its digest and for the
    recomputed content key, in the live file and in a copy restored from an archive taken before the forget.
 7. **MCS adds no forget kind and no tombstone of its own.**

@@ -668,7 +668,9 @@ exact. FM has its own bound (section 7).
   by the exact condition ID of section 7: "harmful" (Correction 42).
 
 Multiplicity: 0.05 for the programme's four confirmatory claims; 0.0125 for M1; 0.01 for its first look and
-0.0025 for its single second look, never pooled. Inside a look every condition must hold (a conjunction), so each
+0.0025 for its single second look, never pooled. (One of the four, the source relation, was withdrawn before
+its preregistration; its 0.0125 is not reallocated, and M1, re-testing and the integrated system keep 0.0125
+each: Correction 44.) Inside a look every condition must hold (a conjunction), so each
 is tested at its own level with no further correction; the gating comparators of H-M1 are likewise a conjunction.
 H-S is tested only after H-M1 holds, at the look's level. The nine harm families are Holm-adjusted; each
 family's bound at its Holm level is the more conservative of the paired-t and the BCa bound, as every bound of a
@@ -1206,7 +1208,9 @@ development material; a second look needs a new round and so a fresh draw, with 
 ## 13. What this file does not register
 
 The source relation, re-testing, change sensitivity (M2) and the integrated system: each gets its own
-pre-registration before its code. The instrument checks of the ledger and the registries are controls, not
+pre-registration before its code. (For the source relation this was not kept: its code was built in shadow and
+its behaviour measured before any preregistration of the track, and the track is withdrawn. The departure is
+disclosed in Correction 44.) The instrument checks of the ledger and the registries are controls, not
 hypotheses of gain (Plan 14). Mode `apply` (standing authorization) is outside this claim. An individual-level
 variant of the sparse route (one shared value for an individual's sparse scopes, tested on their pooled later
 readings) is future work and is not part of M1.
@@ -2105,3 +2109,44 @@ was committed; the critic accepted items 2, 5, 6 and 7 as drafted.
        file holds `figures` (the per-instance paired differences, the applied revisions, the identity
        digests), so that `verify` computes the gains, "unchanged", ID and the spreads again. Why none of these
        can help a candidate: they add checks and records and remove none. Direction: **none.**
+
+**Correction 44, dated 2026-11-30.** Made the same day, after Correction 43 was committed (`a979086`), when
+Wave 1's measurement (lanes 1-B and 1-C) and the source relation (lane 2-B) had been built and independently
+reviewed. Its text was drafted by the independent critic, in its ruling on the author's draft of the
+Architecture's changes for those lanes, and adopted by the main session. Verified by the author when it was
+written: no arm, no driver and no benchmark script exists (`src/neuroscifi/acceptance/mcs/` holds the look
+tools and the generator only); nothing has been scored; and the look ledger
+(`docs/quality/evidence/mcs_final_uses.jsonl`) is empty, so no level has been spent on any claim. No margin,
+level, meta-range or planning effect is changed.
+
+44. **Track S withdrawn; four registered statements brought into line with built code (sections 9 and 13; Plan
+    8.4, 9.4, 14; Architecture 7.2, 13).**
+    1. *Track S.* Said (section 9; Plan 8.4): "four confirmatory claims in the programme (M1, the source
+       relation, re-testing, the integrated system), 0.0125 each"; Plan 14 row S gave its hypothesis and a
+       margin of 0.03 on true support lost. Now: track S is withdrawn before its preregistration. No look is
+       opened, no level is spent, and no verdict is stated. The finding, from development: the built relation
+       (`webcortex/independence.py`, in shadow) cannot return `independent`, since no positive evidence of
+       independence exists in what the product holds. The strict rule would therefore hold every admission
+       that rests on corroboration alone, and the registered margin on true support lost could not be met. The
+       0.0125 named for S is not reallocated: M1, re-testing and the integrated system keep 0.0125 each. The
+       track may be reopened only if a source of positive evidence is built and stored, under its own
+       preregistration. Direction: **none on M1.**
+    2. *Code before preregistration.* Section 13 and Plan 14 say each later track is preregistered before its
+       code. The relation's code was built in shadow on 2026-11-30 (lane 2-B), and its behaviour was measured
+       before any preregistration of the track: shadow counts on the existing source worlds (695 of 695
+       admissions held), through the real orchestrator (9 of 15), and on 1,076 random cases. Those three
+       figures are the lane's and its independent reviewer's, who ran them; the author of this file did not.
+       This is a departure from section 13, disclosed here. Any later preregistration of a track on the
+       relation states it, with every figure seen, and cannot claim to precede its code. A descriptive
+       measurement of the dependence classes (true copies joined, honest pairs joined wrongly) may run on
+       public development source worlds only. It is labelled development, states no verdict, and counts toward
+       no claim.
+    3. *Control V5 (Plan 9.4).* "Differs by exactly 0 on every instance and metric" compares the metrics of
+       Plan 7 and each instance's identity digest (as ID defines it). The results of a sweep or a forget, the
+       meta table and the MCS tables are not compared: with `mcs_observe` on they differ by design
+       (Architecture 13, S2). Direction: **none**; it names what was compared.
+    4. *Architecture 7.2 and 13, S2, both registered by reference.* 7.2 now adds that the ledger's Brier score
+       of `reading.next` reads the readings in order, while M1's scorer uses the log score, a function of the
+       two counts alone (section 1, step 1, unchanged). S2 now states exactly what differs with `mcs_observe`
+       on. Neither changes what M1 computes or what a control compares on the belief surfaces. Direction:
+       **none.**

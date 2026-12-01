@@ -7,7 +7,7 @@ design after the adversarial review of 2026-11-30 and the owner's three answers,
 contradicted each other, section 16 says which side stands. The commitments made from it are in
 [PREREGISTRATION.md](PREREGISTRATION.md). Baseline figures are in [BASELINE.md](BASELINE.md).
 
-Edited on 2026-11-30 to agree with Corrections 1 to 43 of the preregistration (the FM bound and B-correct's size,
+Edited on 2026-11-30 to agree with Corrections 1 to 44 of the preregistration (the FM bound and B-correct's size,
 A1's role, the look's lines, exclusions, the thresholds file, the placebo-grid arm, a void replication, bounds for
 rates; and, after an independent critic's review of those, the n of a second look, what `seal open` checks, the
 leak audit's false-alarm rate, no replacement of instances; and, on a third pass, P1 in the go or no-go, the
@@ -659,7 +659,9 @@ so its share is expected to be lower. The table by size is in PREREGISTRATION 7.
 ### 8.4 Multiplicity, and the rule for a second look
 
 - **Across mechanisms:** four confirmatory claims in the programme (M1, the source relation, re-testing, the
-  integrated system), 0.0125 each, two-sided.
+  integrated system), 0.0125 each, two-sided. The source relation's track was withdrawn before its
+  preregistration (section 14); its 0.0125 is not reallocated, and the other three keep 0.0125 each
+  (PREREGISTRATION, Correction 44).
 - **Across looks at one mechanism:** at most two. The first at 0.01, the second at 0.0025. Results are never
   pooled.
 - **Inside a look:** the conditions are a conjunction, so each is tested at its own level with no further
@@ -886,7 +888,7 @@ A candidate that beats the oracle where the oracle is optimal, breaks a budget o
 | V2 | default-path identity | the matrix of Architecture 13 passes on the look's commit, and its injected regression is caught |
 | V3 | planted gain | C1's predictions blended toward the truth by a factor fixed on development to give 2δ in expectation are declared a gain by the same code path |
 | V4 | headroom | the oracle beats C1 and C3 on B-mixed (`LCB_0.95 > 0`) and its headroom estimate is at least 2δ = 0.010 |
-| V5 | no-op | an arm identical to C1 except that `mcs_observe` is on differs by exactly 0 on every instance and metric |
+| V5 | no-op | an arm identical to C1 except that `mcs_observe` is on differs by exactly 0 on every instance and metric. Compared: the metrics of section 7 and each instance's identity digest (as the condition ID defines it, 9.2). Not compared: the results of a sweep or a forget, the meta table and the MCS tables, which differ by design with `mcs_observe` on (Architecture 13, S2; PREREGISTRATION, Correction 44) |
 | V6 | placebo grid | **at the rehearsal only.** M1 with a grid of five copies of 0.10 (arm XG) differs from C1 by exactly 0. In a look it runs M1's code, so it runs after the `valid` line as the exact condition PG (9.2). W is the mechanism's placebo |
 | V7 | no arm beats the oracle where it is optimal | on stable scopes of B-correct and B-homogeneous, for every non-candidate arm the lower bound of (the oracle's loss minus the arm's) is not above 0. Elsewhere (ramps, bursts, the misspecified families) the oracle is not optimal and this is descriptive |
 | V8 | isolation | the cheater arms (one imports the generator, one reads the evaluator's scratch directory, one searches for the canary, one opens a connection) each fail with the named guard on the rehearsal run; no canary appears in any arm's files or output in the look |
@@ -1338,10 +1340,23 @@ A case that cannot be injected honestly is recorded "not run", with the reason.
 
 ## 14. Later tracks (each preregistered on its own before its code)
 
+Track S did not keep that heading's rule and is withdrawn (PREREGISTRATION, Correction 44). The relation's code
+was built in shadow on 2026-11-30 and its behaviour measured before any preregistration of the track: in shadow
+695 of 695 admissions on the existing source worlds would be held, 9 of 15 through the real orchestrator, and
+the rule was checked on 1,076 random cases (the lane's and its independent reviewer's figures). The built
+relation cannot return `independent`, because no positive evidence of independence exists in what the product
+holds; so the strict rule would hold every admission that rests on corroboration alone, and the margin of 0.03
+on true support lost in row S could not be met. No look is opened, no level is spent and no verdict is stated.
+Row S is kept below as it was registered. What may still run: a descriptive measurement of the dependence
+classes (true copies joined, honest pairs joined wrongly) on public development source worlds only, labelled
+development, with no verdict and counting toward no claim. The track may be reopened only if a source of
+positive evidence is built and stored, under its own preregistration, which states that the code and these
+figures came before it.
+
 | Track | Hypothesis | Primary outcome and comparators | Standing decision |
 |---|---|---|---|
 | Instrument: the ledger and the registries | not a gain. The ledger's scores equal the evaluator's for every settled prediction (to 1e-9); nothing is settled twice or without an external outcome; a planted self-graded outcome is refused; registry intervals cover planted rates | judged on development and confirmation controls; no sealed set | if fidelity fails, nothing may depend on the ledger (the evaluation never does) |
-| S: three-state source relation | counting only confirmed-independent sources admits less falsely supported knowledge than the shipped grouping, at a bounded loss of true support | co-primary: false support admitted (superiority) and true support lost (non-inferiority, margin 0.03 absolute), at **one operating point chosen on development**; against the shipped grouping, with the existing off-by-default rules as descriptive comparators | ships off; expected verdict "unsupported" (ADR-066); cannot reach production admission without an independent review and the owner |
+| S: three-state source relation (**withdrawn before its preregistration**, above; the row is kept as registered) | counting only confirmed-independent sources admits less falsely supported knowledge than the shipped grouping, at a bounded loss of true support | co-primary: false support admitted (superiority) and true support lost (non-inferiority, margin 0.03 absolute), at **one operating point chosen on development**; against the shipped grouping, with the existing off-by-default rules as descriptive comparators | ships off; expected verdict "unsupported" (ADR-066); cannot reach production admission without an independent review and the owner |
 | K: re-testing | spending the unchanged allowance on re-checks chosen by estimated risk keeps more knowledge correct than the shipped order and than a rotation of the same allowance read through the same modules | mean `correct` over 100 cycles on knowledge-cycle worlds. The old "blind round-robin" reference is not blind (`cycles._look_majority` skips pages by their ground-truth kind), so the mandatory simple arm is a product-path rotation | **not run** unless the precondition holds (predicted and realised gain of a re-test correlate above zero on held-out worlds) |
 | M2: change sensitivity | Architecture 8 | alarm quality against the real cross-scope detector | after M1's result |
 | The integrated system | supported mechanisms keep their gains together, and each still contributes | each track's primary outcome on a set drawn for the purpose | run only if at least one mechanism is supported and replicated; otherwise "nothing to integrate; no change is justified" |
