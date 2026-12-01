@@ -22,6 +22,15 @@ math.fsum, so a result does not depend on the order the instances came in, and a
   superiority, non_inferiority   one-sided tests against an absolute margin
   split_alpha, look_alphas, next_look_alpha   Bonferroni across confirmatory comparisons; first look and one re-look;
                             every open line of the ledger spends a look's level
+  excess_log_loss           the primary outcome: mean KL(Bern(theta) || Bern(q)), reading- or stream-weighted
+  bootstrap_seed            a look's bootstrap seed from its 32-byte seed
+  ratio_of_sums, ratio_bounds   rates from counts: ratio of sums; the more conservative of the linearised t bound
+                            and the paired cluster bootstrap over instances; "no bound" when too few instances carry
+                            the rate or too many resamples had to be drawn again
+  fm_bound                  the false-move share's Clopper-Pearson bound on effective counts
+  p1_instances, projected_bound, projected_holm, projected_admissibility
+                            P1's admissibility projected from the confirmation split to the look's sizes
+  holm_lower_bounds         Holm's step-down on one-sided lower bounds (the per-family harm condition)
   log_loss, clipped_count, brier, murphy, calibration_error, risk_coverage   proper scores and calibration
   average_incremental_accuracy, backward_transfer, forward_transfer, forgetting, recovery_time, restricted_mean
                             continual learning from a task-by-time accuracy matrix
@@ -33,6 +42,7 @@ sd at n = 3, 5, 10, 20, 40: the draft's 3.26 / 1.68 / 1.00 / 0.66 / 0.45 are rig
 from __future__ import annotations
 
 from collections.abc import Mapping
+import hashlib
 import math
 import re
 from statistics import NormalDist
@@ -48,6 +58,10 @@ RELOOK = 0.0025                # the single re-look: PER_COMPARISON - FIRST_LOOK
 RESAMPLES = 10_000             # bootstrap resamples of instances (evaluation.md 6.3)
 SPREAD_FACTOR = 1.2            # n is computed for a spread 1.2 times the development estimate (PREREGISTRATION 7)
 POWERED_AT = 2.0               # gains are powered at 2 delta (critique2.md CRITICAL 3)
+REDRAW_LIMIT = 0.05            # PREREGISTRATION 9, Correction 13: more resamples drawn again than this share: no bound
+MIN_POSITIVE = 2               # PREREGISTRATION 9, Correction 13: instances with a positive denominator, per arm
+FM_ALPHA = 0.05                # PREREGISTRATION 7: FM's bound is one-sided 0.95
+PROJECTED_ALPHA = 0.05         # PREREGISTRATION 8, Correction 30: P1's projected bounds are one-sided 0.05
 REPLICATION = re.compile(r"-R[0-9]+$")     # a replication look's name ends in -R1, -R2, ...
 
 _NORMAL = NormalDist()
@@ -506,6 +520,378 @@ def non_inferiority(d, alpha: float, margin: float, *, method: str = "conservati
     return _test(d, alpha, margin, -margin, method, resamples, seed)
 
 
+# ---- the look's own statistics (PREREGISTRATION 3, 9; EVALUATION_PLAN 7.1, 8.3, 8.4) ------------------------------
+
+def excess_log_loss(theta, q, streams=None, eps: float = CLIP) -> float:
+    """The primary outcome (PREREGISTRATION 3, EVALUATION_PLAN 7.1), in nats per reading: the mean over readings of
+    KL(Bern(theta_t) || Bern(q_t)) = theta ln(theta / q) + (1 - theta) ln((1 - theta) / (1 - q)), with theta_t the
+    generator's true probability that the corrected reading is 1 and q_t the arm's predictive probability clipped
+    to [eps, 1 - eps] (eps = CLIP = 0.001; clipped_count says how many were moved). A term with theta exactly 0 or 1
+    keeps only its other half (0 ln 0 = 0). theta is never clipped.
+
+    Reading-weighted by default: every reading passed counts once (the caller passes an instance's scored readings
+    in cycles 1 to 100). `streams` (one label per reading, e.g. the scope's root) gives the stream-weighted variant
+    instead: the mean over streams of each stream's own mean."""
+    t = _probabilities(theta, "theta")
+    a = _probabilities(q, "q")
+    if a.size != t.size:
+        raise ValueError(f"q has {a.size} values for {t.size} true probabilities")
+    if isinstance(eps, bool) or not isinstance(eps, (int, float)) or not 0 < eps < 0.5:
+        raise ValueError("eps must lie strictly between 0 and 0.5")
+    c = np.clip(a, eps, 1.0 - eps)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        one = np.where(t > 0, t * np.log(t / c), 0.0)
+        zero = np.where(t < 1, (1.0 - t) * np.log((1.0 - t) / (1.0 - c)), 0.0)
+    kl = one + zero
+    if streams is None:
+        return _mean(kl)
+    if isinstance(streams, (str, bytes, Mapping)):
+        raise TypeError("streams must be a sequence of labels, one per reading")
+    labels = list(streams)
+    if len(labels) != t.size:
+        raise ValueError(f"streams has {len(labels)} labels for {t.size} readings")
+    by: dict = {}
+    for label, value in zip(labels, kl.tolist()):
+        by.setdefault(label, []).append(value)
+    return math.fsum(math.fsum(v) / len(v) for v in by.values()) / len(by)
+
+
+def bootstrap_seed(look_seed: bytes) -> int:
+    """The bootstrap seed of a look (PREREGISTRATION 9, EVALUATION_PLAN 8.3): the first 8 bytes, big-endian, of
+    SHA-256(look seed || 'bootstrap'), the look seed being the 32 bytes of seal.derive_seed."""
+    if not isinstance(look_seed, bytes) or len(look_seed) != 32:
+        raise ValueError("a look's seed is 32 bytes")
+    return int.from_bytes(hashlib.sha256(look_seed + b"bootstrap").digest()[:8], "big")
+
+
+def _counts(arm, name: str, width: int = 2) -> dict:
+    if not isinstance(arm, Mapping) or not arm:
+        raise TypeError(f"{name} must be a non-empty mapping of instance id to a pair of counts")
+    out = {}
+    for key, pair in arm.items():
+        if isinstance(pair, (str, bytes, Mapping)) or not hasattr(pair, "__len__") or len(pair) != width:
+            raise ValueError(f"{name}: instance {key} is not a pair of counts")
+        n, d = _values(list(pair), f"{name}: instance {key}")
+        if n < 0 or d < 0:
+            raise ValueError(f"{name}: instance {key} has a negative count")
+        out[key] = (float(n), float(d))
+    return out
+
+
+def _paired_counts(candidate, comparator) -> tuple[np.ndarray, np.ndarray | None]:
+    """(candidate counts as an n x 2 array, the comparator's or None), in sorted instance order."""
+    cand = _counts(candidate, "the candidate's counts")
+    comp = None if comparator is None else _counts(comparator, "the comparator's counts")
+    if comp is not None:
+        one_side = sorted(map(str, set(cand) ^ set(comp)))
+        if one_side:
+            raise ValueError(f"instances present in one arm only: {', '.join(one_side[:5])}"
+                             f"{' ...' if len(one_side) > 5 else ''}; the comparison is on common instances")
+    try:
+        keys = sorted(cand)
+    except TypeError:
+        raise ValueError("instance ids must be of one sortable kind") from None
+    return np.array([cand[k] for k in keys]), (None if comp is None else np.array([comp[k] for k in keys]))
+
+
+def _ratio(a: np.ndarray) -> float:
+    den = math.fsum(a[:, 1].tolist())
+    return math.fsum(a[:, 0].tolist()) / den if den > 0 else math.nan
+
+
+def ratio_of_sums(candidate: Mapping, comparator: Mapping | None = None) -> float:
+    """A rate from counts (PREREGISTRATION 9): sum of numerators / sum of denominators over instances; with a
+    comparator, the candidate's ratio minus the comparator's on the same instances. Each arm maps instance id to
+    (numerator, denominator); an instance with (0, 0) contributes nothing (e.g. no abrupt change, Plan 7.2). NaN when
+    an arm's denominators sum to 0."""
+    a, b = _paired_counts(candidate, comparator)
+    return _ratio(a) - (0.0 if b is None else _ratio(b))
+
+
+def _linearised(arm: np.ndarray) -> np.ndarray:
+    """z_i = (a_i - R b_i) / mean(b), R = sum(a) / sum(b) (PREREGISTRATION 9, Correction 12)."""
+    return (arm[:, 0] - _ratio(arm) * arm[:, 1]) / (math.fsum(arm[:, 1].tolist()) / arm.shape[0])
+
+
+def _linearised_bounds(pairs: list, estimate: float, level: float, side: str) -> tuple[float, float]:
+    """estimate -/+ t[n - 1] sd(z) / sqrt(n), z the linearised values (for two arms, the difference of theirs)."""
+    z = _linearised(pairs[0]) - (_linearised(pairs[1]) if len(pairs) > 1 else 0.0)
+    se = summary(z)["se"]
+    low_p, high_p = _levels(level, side)
+    df = z.size - 1
+    lower = estimate - t_quantile(1.0 - low_p, df) * se if low_p is not None else -math.inf
+    upper = estimate + t_quantile(high_p, df) * se if high_p is not None else math.inf
+    return lower, upper
+
+
+def _ratio_bootstrap(pairs: list, estimate: float, level: float, side: str, method: str, resamples: int, seed: int,
+                     redraw_limit: float) -> tuple[float, float, int]:
+    """(lower, upper, resamples drawn again); (nan, nan, r) once more than redraw_limit of the draws would be redrawn."""
+    low_p, high_p = _levels(level, side)
+    n = pairs[0].shape[0]
+    rng = np.random.default_rng(seed)
+    values: list[np.ndarray] = []
+    have = redrawn = 0
+    most = redraw_limit / (1.0 - redraw_limit) * resamples     # above it, redrawn / (B + redrawn) > redraw_limit
+    chunk = max(1, 2_000_000 // n)
+    while have < resamples:
+        idx = rng.integers(0, n, size=(min(chunk, resamples - have), n))
+        sums = [(arm[idx, 0].sum(axis=1), arm[idx, 1].sum(axis=1)) for arm in pairs]
+        ok = np.all([den > 0 for _, den in sums], axis=0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            stat = sums[0][0] / sums[0][1] - (sums[1][0] / sums[1][1] if len(pairs) > 1 else 0.0)
+        values.append(stat[ok])
+        have += int(np.count_nonzero(ok))
+        redrawn += int(ok.size - np.count_nonzero(ok))
+        if redrawn > most:
+            return math.nan, math.nan, redrawn
+    stats_ = np.sort(np.concatenate(values)[:resamples])
+    if np.all(stats_ == stats_[0]):
+        return ((float(stats_[0]) if low_p is not None else -math.inf),
+                (float(stats_[0]) if high_p is not None else math.inf), redrawn)
+    if method == "bca":
+        below = (np.count_nonzero(stats_ < estimate) + 0.5 * np.count_nonzero(stats_ == estimate)) / resamples
+        z0 = _NORMAL.inv_cdf(min(max(below, 0.5 / resamples), 1.0 - 0.5 / resamples))
+        loo = np.array([_ratio(np.delete(pairs[0], i, axis=0))
+                        - (_ratio(np.delete(pairs[1], i, axis=0)) if len(pairs) > 1 else 0.0) for i in range(n)])
+        u = _mean(loo) - loo
+        den = 6.0 * math.fsum((u ** 2).tolist()) ** 1.5
+        acc = math.fsum((u ** 3).tolist()) / den if den > 0 else 0.0
+
+    def at(p):
+        if method == "bca":
+            z = _NORMAL.inv_cdf(p)
+            p = _NORMAL.cdf(z0 + (z0 + z) / (1.0 - acc * (z0 + z)))
+        return float(np.quantile(stats_, p))
+
+    return (at(low_p) if low_p is not None else -math.inf), (at(high_p) if high_p is not None else math.inf), redrawn
+
+
+def ratio_bounds(candidate: Mapping, comparator: Mapping | None = None, level: float = 0.95, side: str = "two", *,
+                 method: str = "conservative", resamples: int = RESAMPLES, seed: int = 0,
+                 redraw_limit: float = REDRAW_LIMIT, min_positive: int = MIN_POSITIVE) -> dict:
+    """Bounds of ratio_of_sums (PREREGISTRATION 9, Corrections 12 and 13; EVALUATION_PLAN 8.3). Returns {"estimate",
+    "lower", "upper", "bounded", "why", "redrawn", "drawn", "method"}.
+
+    Two bounds, and by default ("conservative") the more conservative of them in each direction:
+      t     the linearised t bound: estimate -/+ t[n - 1] sd(z) / sqrt(n), z_i = (a_i - R b_i) / mean(b) for one
+            arm's rate R = sum(a) / sum(b), and for a difference of two arms the difference of their z_i;
+      bca   the paired cluster bootstrap over instances: each resample draws instances with replacement (numpy's
+            default generator seeded with `seed`), the SAME draw serves both arms, and the ratio is recomputed from
+            the resampled sums; BCa as bootstrap_bounds (z0 from the share below the estimate, the jackknife
+            acceleration of the leave-one-instance-out ratios). "percentile" is available for reports and tests.
+    Instances are taken in sorted id order, so the result does not depend on the mappings' order.
+
+    A resample in which an arm's denominators sum to 0 has no ratio; it is drawn again and counted ("redrawn"; "drawn"
+    is resamples + redrawn). NO BOUND ("bounded": False, both bounds infinite, "why" saying which): the denominator is
+    positive in fewer than `min_positive` instances of either arm, or more than `redraw_limit` of the resamples drawn
+    had to be drawn again. Such a condition is neither met nor failed (rule.py); it is never a refusal."""
+    if method not in ("conservative", "t", "bca", "percentile"):
+        raise ValueError(f"method must be 'conservative', 't', 'bca' or 'percentile', got {method!r}")
+    resamples = _count(resamples, "resamples", 100)
+    if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)):
+        raise TypeError("seed must be a whole number")
+    redraw_limit = _fraction(redraw_limit, "redraw_limit")
+    min_positive = _count(min_positive, "min_positive", 2)
+    _levels(level, side)
+    a, b = _paired_counts(candidate, comparator)
+    pairs = [a] if b is None else [a, b]
+    estimate = _ratio(a) - (0.0 if b is None else _ratio(b))
+    out = {"estimate": estimate, "lower": -math.inf, "upper": math.inf, "bounded": False, "why": None,
+           "redrawn": 0, "drawn": 0, "method": method}
+    few = [what for arm, what in zip(pairs, ("the candidate", "the comparator"))
+           if np.count_nonzero(arm[:, 1] > 0) < min_positive]
+    if few:
+        out["why"] = (f"{' and '.join(few)}'s denominator is positive in fewer than {min_positive} instances: no "
+                      "bound (Correction 13)")
+        return out
+    bounds = []
+    if method in ("conservative", "t"):
+        bounds.append(_linearised_bounds(pairs, estimate, level, side))
+    if method != "t":
+        low, high, redrawn = _ratio_bootstrap(pairs, estimate, level, side, "percentile" if method == "percentile"
+                                              else "bca", resamples, seed, redraw_limit)
+        out["redrawn"], out["drawn"] = redrawn, resamples + redrawn
+        if math.isnan(low):
+            out["why"] = (f"more than {redraw_limit:g} of the resamples drawn had no ratio and were drawn again: no "
+                          "bound (Correction 13)")
+            return out
+        bounds.append((low, high))
+    out.update(lower=min(lo for lo, _ in bounds), upper=max(hi for _, hi in bounds), bounded=True)
+    return out
+
+
+def _beta_quantile(a: float, b: float, p: float) -> float:
+    """The p quantile of Beta(a, b), a and b > 0, by bisection on the regularized incomplete beta."""
+    lo, hi = 0.0, 1.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if mid in (lo, hi):
+            break
+        if _betainc(a, b, mid, 1.0 - mid) < p:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def fm_bound(counts: Mapping, alpha: float = FM_ALPHA) -> dict:
+    """The bounds of the false-move share FM (PREREGISTRATION 7, Correction 1; EVALUATION_PLAN 8.3). `counts`:
+    {B-correct instance: (k_i, m_i)}, m_i its scored scopes with at least one reading by cycle 100 and k_i of them
+    ever revised. N = sum m_i, k = sum k_i; the worst-case design effect for scopes moving together with their
+    instance gives N_eff = N^2 / sum m_i^2 (never more than the number of instances) and k_eff = k N_eff / N.
+    Clopper-Pearson on the effective counts, one-sided at alpha:
+      upper  the 1 - alpha quantile of Beta(k_eff + 1, N_eff - k_eff); 1 when k_eff >= N_eff; with k = 0 it is
+             1 - alpha^(1 / N_eff) exactly
+      lower  the alpha quantile of Beta(k_eff, N_eff - k_eff + 1); 0 when k = 0
+    Returns {"estimate": k / N, "lower", "upper", "n_eff", "k_eff", "units": N, "revised": k}. FM holds when upper is
+    at most the margin and is breached when lower is above it (a budget condition of rule.py, direction "lower")."""
+    alpha = _fraction(alpha, "alpha")
+    if not isinstance(counts, Mapping) or not counts:
+        raise TypeError("counts must be a non-empty mapping of instance to (revised scopes, scopes)")
+    k_i, m_i = [], []
+    for key, pair in counts.items():
+        if isinstance(pair, (str, bytes, Mapping)) or not hasattr(pair, "__len__") or len(pair) != 2:
+            raise ValueError(f"instance {key}: (revised scopes, scopes) is a pair of whole numbers")
+        k, m = (_count(x, f"instance {key}: a count", 0) for x in pair)
+        if k > m:
+            raise ValueError(f"instance {key}: {k} revised scopes of {m}")
+        k_i.append(k)
+        m_i.append(m)
+    n, k = sum(m_i), sum(k_i)
+    if n == 0:
+        raise ValueError("no scope with a reading: the share has no unit")
+    n_eff = n * n / sum(m * m for m in m_i)
+    k_eff = k * n_eff / n
+    if k_eff >= n_eff:
+        upper = 1.0
+    elif k == 0:
+        upper = 1.0 - alpha ** (1.0 / n_eff)
+    else:
+        upper = _beta_quantile(k_eff + 1.0, n_eff - k_eff, 1.0 - alpha)
+    lower = 0.0 if k == 0 else _beta_quantile(k_eff, n_eff - k_eff + 1.0, alpha)
+    return {"estimate": k / n, "lower": lower, "upper": upper, "n_eff": n_eff, "k_eff": k_eff, "units": n,
+            "revised": k}
+
+
+def holm_lower_bounds(differences: Mapping, threshold: float, alpha: float, *, method: str = "conservative",
+                      resamples: int = RESAMPLES, seed: int = 0) -> dict:
+    """Holm's step-down (EVALUATION_PLAN 8.4, the per-family harm condition FAMH of 9.2) on one-sided lower bounds.
+    `differences`: {family: paired differences}, oriented so that a larger value is the harm tested for (FAMH: M1's
+    loss minus C1's per instance); the hypothesis of family j is "its mean is at most `threshold`".
+
+    With m families: every family not yet shown is judged by its lower bound at confidence 1 - alpha / k, k the
+    number of families not yet shown (k = m at the first step); every family whose bound is above `threshold` is
+    shown; repeat with the new k until a step shows none. This is Holm's procedure for any bound that widens as its
+    level rises. Returns {family: {"lower": its Holm-adjusted lower bound (the bound at the last level it was judged
+    at), "alpha": that level, "above": shown}}. method as superiority ("conservative" by default)."""
+    if not isinstance(differences, Mapping) or not differences:
+        raise TypeError("differences must be a non-empty mapping of family to paired differences")
+    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not math.isfinite(threshold):
+        raise ValueError("threshold must be a finite number")
+    alpha = _fraction(alpha, "alpha")
+    if alpha >= 0.5:
+        raise ValueError("alpha of a one-sided bound must be below 0.5")
+    out: dict = {}
+    left = list(differences)
+    while left:
+        level = alpha / len(left)
+        shown = []
+        for name in left:
+            lower, _ = _bounds(differences[name], 1.0 - level, "lower", method, resamples, seed)
+            out[name] = {"lower": lower, "alpha": level, "above": bool(lower > threshold)}
+            if out[name]["above"]:
+                shown.append(name)
+        if not shown:
+            break
+        left = [name for name in left if name not in shown]
+    return out
+
+
+def p1_instances(n_mixed: int, n_sparse: int, *, b_correct: int = 120, b_homogeneous: int = 20,
+                 small: int = 10, small_families: int = 9) -> dict:
+    """The number of instances each condition of P1's admissibility has in the look (PREREGISTRATION 8, the table of
+    Correction 30; EVALUATION_PLAN 10.2): FA, Q, CW, R1 on B-mixed and B-sparse; DD, REC, T on B-mixed; SP on
+    B-sparse; MC on B-correct (120, Correction 2); HOM on B-homogeneous (20); MIS on the nine small families pooled
+    (90); FAMH per small family (10, with Holm over the nine)."""
+    n_mixed, n_sparse = _count(n_mixed, "n_mixed", 2), _count(n_sparse, "n_sparse", 2)
+    return {**{c: n_mixed + n_sparse for c in ("FA", "Q", "CW", "R1")}, **{c: n_mixed for c in ("DD", "REC", "T")},
+            "SP": n_sparse, "MC": b_correct, "HOM": b_homogeneous, "MIS": small * small_families, "FAMH": small}
+
+
+def projected_bound(estimate: float, sd: float, instances: int, alpha: float = PROJECTED_ALPHA) -> float:
+    """P1's one-sided bound projected to the look (Correction 30): the confirmation estimate less t x sd / sqrt(n),
+    t the 1 - alpha quantile of Student's t at n - 1 degrees of freedom and n the instances the condition has in the
+    look; sd is the confirmation standard deviation of the per-instance values (linearised for a rate). The
+    estimate is oriented so that a larger value is better for P1 (rule.py's direction "higher"), so this is the side
+    on which P1 could fail; FAMH's estimates are losses, and its bound is the same expression read as harm."""
+    for value, what in ((estimate, "estimate"), (sd, "sd")):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{what} must be a finite number")
+    if sd < 0:
+        raise ValueError("sd cannot be negative")
+    n = _count(instances, "instances", 2)
+    alpha = _fraction(alpha, "alpha")
+    return float(estimate) - t_quantile(1.0 - alpha, n - 1) * float(sd) / math.sqrt(n)
+
+
+def projected_holm(families: Mapping, instances: int, threshold: float, alpha: float = PROJECTED_ALPHA) -> dict:
+    """Holm's step-down over families (as holm_lower_bounds) on projected bounds: {family: (estimate, sd)} of a loss
+    (larger is harm) at `instances` per family. A family whose estimate or sd is None stays among the families Holm
+    counts but has no bound (lower None) and is never shown above (PREREGISTRATION, Correction 40 item 5: Holm stays
+    over the nine). Returns {family: {"lower", "alpha", "above"}}."""
+    if not isinstance(families, Mapping) or not families:
+        raise TypeError("families must be a non-empty mapping of family to (estimate, sd)")
+    out: dict = {}
+    left = list(families)
+    while left:
+        level = alpha / len(left)
+        shown = []
+        for name in left:
+            estimate, sd = families[name]
+            lower = None if estimate is None or sd is None else projected_bound(estimate, sd, instances, level)
+            out[name] = {"lower": lower, "alpha": level, "above": bool(lower is not None and lower > threshold)}
+            if out[name]["above"]:
+                shown.append(name)
+        if not shown:
+            break
+        left = [name for name in left if name not in shown]
+    return out
+
+
+def projected_admissibility(p1: Mapping, margins: Mapping, instances: Mapping, famh: float,
+                            alpha: float = PROJECTED_ALPHA) -> dict:
+    """Whether P1 counts in the go or no-go (PREREGISTRATION 8, Correction 30; EVALUATION_PLAN 10.2). `p1`:
+    {condition: {"estimate", "sd"}} for each of FA, DD, REC, Q, CW, R1, SP, MC, HOM, T, MIS (P1 against C1 on the
+    confirmation split, oriented so that larger is better for P1; estimate and sd None when the split has none),
+    and "FAMH": {"families": {family: {"estimate", "sd"}}} (P1's loss minus C1's). `margins`: each condition's
+    margin; `instances`: p1_instances(...); `famh`: the per-family harm threshold (0.01).
+
+    A condition is met when its projected bound is above -margin, and also when it has no estimate or no spread on the
+    confirmation split (estimate or sd None, Correction 39); FAMH is met when no family's Holm-adjusted projected
+    bound exceeds `famh`; Holm is over every family, and one with no estimate or no spread has no bound and is never
+    shown harmed (Correction 40 item 5). Every estimate is oriented so that larger is better for P1, FAMH's are losses
+    (EVALUATION_PLAN 10.2, Signs). Returns {condition: {"estimate",
+    "sd", "instances", "bound", "margin", "met"}, "FAMH": {"families": {f: {"estimate", "sd", "bound"}}, "margin",
+    "met"}, "counts": every condition met}."""
+    out: dict = {}
+    for name, entry in p1.items():
+        if name == "FAMH":
+            continue
+        estimate, sd = entry.get("estimate"), entry.get("sd")
+        bound = None if estimate is None or sd is None else projected_bound(estimate, sd, instances[name], alpha)
+        out[name] = {"estimate": estimate, "sd": sd, "instances": instances[name], "bound": bound,
+                     "margin": margins[name], "met": bool(bound is None or bound > -margins[name])}
+    families = (p1.get("FAMH") or {}).get("families") or {}
+    holm = projected_holm({f: (e.get("estimate"), e.get("sd")) for f, e in families.items()}, instances["FAMH"],
+                          famh, alpha) if families else {}
+    out["FAMH"] = {"families": {f: {"estimate": e.get("estimate"), "sd": e.get("sd"),
+                                    "bound": holm[f]["lower"] if f in holm else None} for f, e in families.items()},
+                   "margin": famh, "met": not any(h["above"] for h in holm.values())}
+    out["counts"] = all(v["met"] for k, v in out.items() if k != "counts")
+    return out
+
+
 # ---- alpha -----------------------------------------------------------------------------------------------------------
 
 def split_alpha(total: float = FAMILY_ALPHA, comparisons: int = CONFIRMATORY) -> float:
@@ -766,7 +1152,10 @@ def restricted_mean(times, censored, cap: float) -> float:
 
 __all__ = ["CLIP", "CONFIRMATORY", "FAMILY_ALPHA", "FIRST_LOOK", "PER_COMPARISON", "POWERED_AT", "RELOOK",
            "REPLICATION", "RESAMPLES", "SPREAD_FACTOR", "average_incremental_accuracy", "backward_transfer",
-           "bootstrap_bounds", "brier", "calibration_error", "clipped_count", "conservative_bounds", "forgetting",
-           "forward_transfer", "gain_power", "instances_for_gain", "instances_needed", "log_loss", "look_alphas", "minimum_detectable_effect", "murphy", "next_look_alpha",
-           "non_inferiority", "paired_differences", "paired_power", "recovery_time", "restricted_mean", "risk_coverage",
-           "split_alpha", "summary", "superiority", "t_bounds", "t_cdf", "t_quantile"]
+           "bootstrap_bounds", "bootstrap_seed", "brier", "calibration_error", "clipped_count", "conservative_bounds",
+           "excess_log_loss", "fm_bound", "PROJECTED_ALPHA", "p1_instances", "projected_admissibility",
+           "projected_bound", "projected_holm", "FM_ALPHA", "MIN_POSITIVE", "REDRAW_LIMIT", "forgetting", "forward_transfer", "gain_power", "holm_lower_bounds",
+           "instances_for_gain", "instances_needed", "log_loss", "look_alphas", "minimum_detectable_effect", "murphy",
+           "next_look_alpha", "non_inferiority", "paired_differences", "paired_power", "ratio_bounds",
+           "ratio_of_sums", "recovery_time", "restricted_mean", "risk_coverage", "split_alpha", "summary",
+           "superiority", "t_bounds", "t_cdf", "t_quantile"]

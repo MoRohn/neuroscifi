@@ -408,7 +408,8 @@ def test_public_splits_are_disjoint_domains_from_fixed_labels():
     evidence = [draws.evidence_digest(w) for worlds in sets.values() for w in worlds]
     assert len(evidence) == len(set(evidence))
     assert draws.PUBLIC_SIZES["development"] == {"B-mixed": 20, "B-sparse": 20, **{f: 5 for f in draws.FAMILIES[2:]}}
-    assert draws.PUBLIC_SIZES["confirmation"] == {"B-mixed": 20, "B-sparse": 20, "B-correct": 10, "B-homogeneous": 10}
+    assert draws.PUBLIC_SIZES["confirmation"] == {"B-mixed": 20, "B-sparse": 20, "B-correct": 10, "B-homogeneous": 10,
+                                                  **{f: 10 for f in draws.SMALL_FAMILIES}}
 
 
 def test_a_domain_cannot_be_made_by_hand_or_from_an_unknown_split():
@@ -443,7 +444,7 @@ def test_the_sealed_domain_is_reached_only_from_a_completed_look(tmp_path):
     with pytest.raises(seal.Refused):
         Domain.sealed("f" * 64, repo=tmp_path)
     worlds = draws.sealed_set(digest, 40, 40, repo=tmp_path, horizon=1)
-    assert len(worlds) == 40 + 40 + 40 + 20 + 90
+    assert len(worlds) == 40 + 40 + 120 + 20 + 90          # 2n + 230 (Correction 2)
     assert {w.truth["domain"] for w in worlds} == {"sealed"}
     public = {draws.evidence_digest(w) for w in draws.public_set("development", horizon=1)}
     assert not public & {draws.evidence_digest(w) for w in worlds}
@@ -477,13 +478,117 @@ def test_a_sealed_seed_equal_to_a_public_or_rehearsal_seed_is_refused(tmp_path, 
         Domain.sealed(digest, repo=tmp_path)
 
 
+# the digest of the confirmation split's first 60 instances at horizon 1, computed before Correction 30 added the small
+# families (the full set's digest at horizon 100 before the change: 01189c742f7f9f875930d542ecf489a4830bf0c33e489a1e0f
+# ebd179ff9a71e9, checked against the same draws after it)
+CONFIRMATION_BEFORE = "5e7787ae9e86735dfcea16c1f9e5a3b0cc88fd5861ad343f1b472ea25bc4fdf1"
+
+
+def test_a_set_of_the_smallest_look_size_has_a_testable_scope_label():
+    """Correction 41: at n_M = n_S = 40 (the smallest look, PREREGISTRATION 8) a clean set has a scope label the leak
+    audit can test at either Z of the thresholds file (leak_audit.ZS), so the audit cannot void the smallest look for
+    want of one; and the test changes no draw: each world of the set is the one drawn alone by domain, family and
+    index (draws.look_sizes)."""
+    worlds = draws.audit_set(1, 40, 40)
+    assert len(worlds) == sum(draws.look_sizes(40, 40).values()) == 310
+    digest = draws.set_digest(worlds)
+    for z in leak_audit.ZS:
+        result = leak_audit.audit(worlds, z)
+        assert not leak_audit.voids(result) and result["leaks"] == []
+        assert any(r["level"] == "scope" and r["status"] == "within" for r in result["rows"])
+    assert draws.set_digest(worlds) == digest
+    for w in (worlds[0], worlds[-1]):
+        alone = draws.draw(draws.audit_domain(1), w.family, w.truth["index"])
+        assert draws.evidence_digest(alone) == draws.evidence_digest(w)
+
+
 def test_look_sizes_are_the_preregistrations():
-    assert draws.look_sizes(40, 60) == {"B-mixed": 40, "B-sparse": 60, "B-correct": 40, "B-homogeneous": 20,
-                                        **{f: 10 for f in draws.SMALL_FAMILIES}}
+    assert draws.look_sizes(40, 60) == {"B-mixed": 40, "B-sparse": 60, "B-correct": 120, "B-homogeneous": 20,
+                                        **{f: 10 for f in draws.SMALL_FAMILIES}}      # B-correct: Correction 2
     assert draws.look_sizes(110, 400)["B-mixed"] == 110 and draws.LOOK_CEILING == 400     # the budget cap's ceiling
     for bad in ((30, 40), (40, 410), (45, 40), (True, 40)):
         with pytest.raises(ValueError):
             draws.look_sizes(*bad)
+
+
+def test_the_leak_audits_clean_sets_are_public_sets_under_their_own_labels():
+    """PREREGISTRATION 8, Correction 25: seeds are the SHA-256 of neuroscifi/mcs/worlds/audit-00 onwards."""
+    d0, d100 = draws.audit_domain(0), draws.audit_domain(100)
+    assert (d0.kind, d0.tag, d100.tag) == ("public", "public:audit-00", "public:audit-100")
+    want = hashlib.sha256(b"neuroscifi/mcs/worlds/audit-00").digest()
+    assert d0.stream("x").random() == seal.stream(want, "public:audit-00/x").random()
+    first = draws.draw(d0, "B-correct", 0, horizon=14)
+    assert first.truth["domain"] == "public" and first.truth["tag"] == "public:audit-00"
+    assert draws.digest(first) != draws.digest(draws.draw(draws.audit_domain(1), "B-correct", 0, horizon=14))
+    assert draws.digest(first) != draws.digest(draws.development("B-correct", 0, horizon=14))
+    assert (draws.AUDIT_SETS, draws.AUDIT_RECOUNT) == (range(0, 100), range(100, 200))     # fixed: Correction 31
+    assert draws.audit_domain(199).tag == "public:audit-199"
+    for bad in (-1, 200, True, "00"):
+        with pytest.raises(ValueError):
+            draws.audit_domain(bad)
+
+
+def test_the_four_kinds_of_domain_cannot_collide(tmp_path, monkeypatch):
+    """Audit domains are the fourth constructor (streams.Domain.audit): their tags differ from every split's,
+    rehearsal's and sealed look's, their seeds from every split's, and a sealed domain refuses an audit seed."""
+    tags = {Domain.public(s).tag for s in streams.PUBLIC_SPLITS}
+    audits = {Domain.audit(k).tag for k in (*streams.AUDIT_SETS, *streams.AUDIT_RECOUNT)}
+    rehearsal = Domain.rehearsal("1" * 40, "2" * 64, "M1-L1").tag
+    assert len(audits) == 200 and not audits & tags and rehearsal not in audits | tags
+    seeds = {streams.audit_seed(k) for k in (*streams.AUDIT_SETS, *streams.AUDIT_RECOUNT)}
+    assert len(seeds) == 200 and not seeds & {streams.split_seed(s) for s in streams.PUBLIC_SPLITS}
+    digest, _ = _ledger(tmp_path)
+    monkeypatch.setattr(seal, "seed_of", lambda d, repo: streams.audit_seed(37))
+    with pytest.raises(DomainError, match="audit set's seed"):
+        Domain.sealed(digest, repo=tmp_path)
+    assert Domain.sealed.__doc__ and "four ways" in streams.__doc__
+
+
+def test_the_audits_z_is_4_or_5_and_the_alarms_are_listed_by_label_and_predictor():
+    """PREREGISTRATION 8, Correction 31."""
+    assert leak_audit.ZS == (4.0, 5.0)
+    # tolerance = 0.02 + Z x max(0.25 sqrt(1/n1 + 1/n0), se): with n1 = n0 = 50 the first term is 0.05
+    assert leak_audit.tolerance(50, 50) == pytest.approx(0.02 + 4 * 0.05)
+    assert leak_audit.tolerance(50, 50, 0.0, 5) == pytest.approx(0.02 + 5 * 0.05)
+    assert leak_audit.tolerance(50, 50, 0.07, 5) == pytest.approx(0.02 + 5 * 0.07)
+    for bad in (3, 4.5, 6, True):
+        with pytest.raises(ValueError):
+            leak_audit.tolerance(50, 50, 0.0, bad)
+    within = {"level": "scope", "label": "noise", "predictor": "stump:channel", "status": "within"}
+
+    def result(*leaks, tested=True):
+        rows = ([within] if tested else []) + [dict(within, status="leak", label=l, predictor=p) for l, p in leaks]
+        return {"leaks": [r for r in rows if r["status"] == "leak"], "rows": rows}
+    clean = {f"audit-{k:02d}": result() for k in range(5)}
+    assert leak_audit.alarms(clean) == {"alarms": 0, "sets": [], "untestable": 0, "untestable_sets": [], "by": {},
+                                        "repeated": False}
+    two = {**clean, "audit-01": result(("noise", "logistic")), "audit-03": result(tested=False)}
+    # Correction 41: a set with no leak alarm and no testable scope label is counted apart, as untestable
+    assert leak_audit.alarms(two) == {"alarms": 1, "sets": ["audit-01"], "untestable": 1,
+                                      "untestable_sets": ["audit-03"], "by": {"noise/logistic": ["audit-01"]},
+                                      "repeated": False}
+    again = {**two, "audit-04": result(("noise", "logistic"), ("regime", "centroid"), tested=False)}
+    out = leak_audit.alarms(again)
+    assert out["alarms"] == 2 and out["untestable"] == 1 and out["repeated"] is True
+    assert out["by"] == {"noise/logistic": ["audit-01", "audit-04"], "regime/centroid": ["audit-04"]}
+
+
+def test_a_set_audited_at_z_5_has_wider_tolerances_than_at_4():
+    worlds = _audit_set(Domain.public("development"))
+    four, five = leak_audit.audit(worlds), leak_audit.audit(worlds, 5)
+    pairs = [(a["tolerance"], b["tolerance"]) for a, b in zip(four["rows"], five["rows"]) if a["skill"] is not None]
+    assert pairs and all(b > a for a, b in pairs)
+
+
+def test_the_confirmation_split_has_the_nine_small_families_and_its_earlier_instances_are_unchanged():
+    """PREREGISTRATION Correction 30: 10 of each small family were added; the 60 instances it had before are the
+    same instances (the digest of each family's first draws before the change, pinned here)."""
+    assert draws.PUBLIC_SIZES["confirmation"] == {"B-mixed": 20, "B-sparse": 20, "B-correct": 10,
+                                                  "B-homogeneous": 10, **{f: 10 for f in draws.SMALL_FAMILIES}}
+    domain = Domain.public("confirmation")
+    before = {"B-mixed": 20, "B-sparse": 20, "B-correct": 10, "B-homogeneous": 10}
+    worlds = [draws.draw(domain, f, i, horizon=1) for f, n in before.items() for i in range(n)]
+    assert draws.set_digest(worlds) == CONFIRMATION_BEFORE
 
 
 # ---- canonical serialisation --------------------------------------------------------------------------------------------

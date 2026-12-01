@@ -1,13 +1,16 @@
 """Seed domains, named sub-streams and the stable primitive draws of the MCS world generator (EVALUATION_PLAN 4.6,
 ARCHITECTURE 16.4).
 
-Domains. Every world is drawn inside a Domain, and a Domain can be made in three ways only:
+Domains. Every world is drawn inside a Domain, and a Domain can be made in four ways only:
 
   Domain.public(split)          split in PUBLIC_SPLITS (development, selection, confirmation); its 32-byte seed is
                                 SHA-256 of the fixed label SPLIT_LABEL.format(split) (nobody chooses a seed by hand)
   Domain.rehearsal(freeze_commit, preregistration_sha256, look)
                                 the freeze's public rehearsal seed of ARCHITECTURE 16.5: seal.derive_seed with the
                                 look's name followed by "-rehearsal" and a randomness of 64 zeros; a public domain
+  Domain.audit(k)               k in AUDIT_SETS or AUDIT_RECOUNT (audit-00 to audit-199, PREREGISTRATION 8,
+                                Corrections 25 and 31): a clean public set for counting the leak audit's false alarms;
+                                its seed is SHA-256 of SPLIT_LABEL.format("audit-NN"), as a split's is of its label
   Domain.sealed(open_digest, repo=...)
                                 the ONLY way to a sealed domain: the seed is seal.seed_of(open_digest), i.e. the seed
                                 that `seal complete` wrote into the ledger's completing line, recomputed from the open
@@ -16,8 +19,9 @@ Domains. Every world is drawn inside a Domain, and a Domain can be made in three
 
 The guard (both directions). A Domain records its kind ("public" or "sealed") and a tag that prefixes every stream
 name: "public:<split>", "public:rehearsal:<look>" or "sealed:<look>". So the same seed bytes give different worlds
-in a public and in a sealed domain, a sealed domain refuses a seed equal to any public split's seed or to its look's
-rehearsal seed, the public constructors accept a split NAME only (never bytes), and the set functions check the
+in a public and in a sealed domain, the tags of the four kinds never coincide ("public:<split>",
+"public:audit-NN", "public:rehearsal:<look>", "sealed:<look>"), a sealed domain refuses a seed equal to any public
+split's or audit set's seed or to its look's rehearsal seed, the public constructors accept a split NAME only (never bytes), and the set functions check the
 kind (require_kind): a development or held-out path cannot produce a sealed instance and a sealed path cannot
 produce a public one. Domain() itself raises; the constructors pass a private key.
 
@@ -48,6 +52,9 @@ PUBLIC_SPLITS = ("development", "selection", "confirmation")
 SPLIT_LABEL = "neuroscifi/mcs/worlds/{}"       # the fixed label whose SHA-256 is a public split's seed
 REHEARSAL_SUFFIX = "-rehearsal"                # ARCHITECTURE 16.5
 REHEARSAL_RANDOMNESS = "0" * 64
+AUDIT_LABEL = "audit-{:02d}"                   # PREREGISTRATION 8, Corrections 25 and 31: the labels are fixed
+AUDIT_SETS = range(0, 100)                     # the count: audit-00 to audit-99
+AUDIT_RECOUNT = range(100, 200)                # the one recount: audit-100 to audit-199
 KINDS = ("public", "sealed")
 _KEY = object()                                # only the constructors below hold it
 _ALPHABET = "abcdefghijklmnopqrstuvwxyz"
@@ -57,6 +64,14 @@ _NORMAL = NormalDist()
 
 class DomainError(ValueError):
     """A draw that would cross the line between public and sealed worlds, or an unknown split."""
+
+
+def audit_seed(k: int) -> bytes:
+    """The 32-byte seed of leak-audit set k: SHA-256 of SPLIT_LABEL.format(AUDIT_LABEL.format(k))."""
+    if isinstance(k, bool) or not isinstance(k, int) or not (k in AUDIT_SETS or k in AUDIT_RECOUNT):
+        raise DomainError(f"an audit set is one of the fixed labels {AUDIT_LABEL.format(0)} to "
+                          f"{AUDIT_LABEL.format(AUDIT_RECOUNT[-1])}")
+    return hashlib.sha256(SPLIT_LABEL.format(AUDIT_LABEL.format(k)).encode("utf-8")).digest()
 
 
 def split_seed(split: str) -> bytes:
@@ -94,6 +109,11 @@ class Domain:
         return cls("public", f"public:rehearsal:{look}", seed, key=_KEY)
 
     @classmethod
+    def audit(cls, k: int) -> "Domain":
+        """Leak-audit set k's public domain (module docstring)."""
+        return cls("public", f"public:{AUDIT_LABEL.format(k)}", audit_seed(k), key=_KEY)
+
+    @classmethod
     def sealed(cls, open_digest: str, *, repo=None) -> "Domain":
         """The sealed domain of a completed look, from the ledger only (seal.seed_of)."""
         repo = Path(seal.REPO if repo is None else repo)
@@ -101,8 +121,8 @@ class Domain:
         opens = [row for row in seal.read_ledger(repo / seal.LEDGER_NAME)
                  if row.get("event") == "open" and row.get("digest") == open_digest]
         row = opens[-1]
-        if seed in {split_seed(s) for s in PUBLIC_SPLITS}:
-            raise DomainError("a sealed seed may not be a public split's seed")
+        if seed in {split_seed(s) for s in PUBLIC_SPLITS} | {audit_seed(k) for k in (*AUDIT_SETS, *AUDIT_RECOUNT)}:
+            raise DomainError("a sealed seed may not be a public split's or an audit set's seed")
         rehearsal = seal.derive_seed(row["freeze_commit"], row["preregistration_sha256"],
                                      row["look"] + REHEARSAL_SUFFIX, REHEARSAL_RANDOMNESS)
         if seed == rehearsal:

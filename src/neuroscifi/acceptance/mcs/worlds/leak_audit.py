@@ -48,7 +48,9 @@ Tolerances, fixed here in the commit that adds the generator, before any mechani
   (delta-method) standard error of the test balanced accuracy with instances as clusters. Z = 4.0 puts one test's
   false alarm near 3e-5 one-sided under normality, so the audit's hundred-odd tests fail a clean generator rarely
   (the cluster standard error from a few dozen instances is itself uncertain by some 15 %, which Z = 4 covers);
-  FLOOR = 0.02 (two points of balanced accuracy) is a floor for very large audits. A skill past its tolerance is a
+  FLOOR = 0.02 (two points of balanced accuracy) is a floor for very large audits. Z becomes Z_RAISED = 5 only by
+  the rule of PREREGISTRATION 8 (Correction 31): 2 or more of 100 clean sets alarm and no label and predictor alarms
+  twice; a look's audit takes Z from its thresholds entry (alarms tallies the count by label and predictor). A skill past its tolerance is a
   leak whatever the size; a test whose tolerance exceeds MAX_TOLERANCE = 0.25 has too few units (or instances) to
   vouch for anything and is otherwise "not testable"; an audit with no testable scope label refuses (AuditTooSmall),
   so a small set cannot pass by being small. The leaks tests/acceptance/test_mcs_worlds.py plants (a name, an
@@ -65,6 +67,8 @@ from .draws import DAY, World
 
 FLOOR = 0.02
 Z = 4.0
+Z_RAISED = 5.0      # PREREGISTRATION 8, Correction 31: Z after 2 or more false alarms in 100 that do not repeat
+ZS = (Z, Z_RAISED)  # the only values; a look takes its entry's from the thresholds file
 MAX_TOLERANCE = 0.25
 RIDGE = 1.0
 NEWTON_STEPS = 25
@@ -192,9 +196,15 @@ def cluster_se(pred: np.ndarray, y: np.ndarray, groups: np.ndarray) -> float:
     return 0.5 * math.sqrt(count / (count - 1) * float(((u + v) ** 2).sum()))
 
 
-def tolerance(n1: int, n0: int, se: float = 0.0) -> float:
-    """The largest skill allowed (module docstring)."""
-    return FLOOR + Z * max(independent_bound(n1, n0), se)
+def _z(z) -> float:
+    if isinstance(z, bool) or z not in ZS:
+        raise ValueError(f"Z is {Z:g} or, by the rule of Correction 31, {Z_RAISED:g}; not {z!r}")
+    return float(z)
+
+
+def tolerance(n1: int, n0: int, se: float = 0.0, z: float = Z) -> float:
+    """The largest skill allowed (module docstring); z is Z or Z_RAISED."""
+    return FLOOR + _z(z) * max(independent_bound(n1, n0), se)
 
 
 def _stump(x: np.ndarray, y: np.ndarray, xt: np.ndarray) -> np.ndarray:
@@ -234,15 +244,15 @@ def _logistic(x: np.ndarray, y: np.ndarray, xt: np.ndarray) -> np.ndarray:
     return at @ beta > 0
 
 
-def _judge(base: dict, predictor: str, pred: np.ndarray, yt: np.ndarray, gt: np.ndarray) -> dict:
+def _judge(base: dict, predictor: str, pred: np.ndarray, yt: np.ndarray, gt: np.ndarray, z: float) -> dict:
     n1, n0 = int(yt.sum()), int((~yt).sum())
     skill = _balanced(pred, yt) - 0.5
-    tol = tolerance(n1, n0, cluster_se(pred, yt, gt))
+    tol = tolerance(n1, n0, cluster_se(pred, yt, gt), z)
     status = "leak" if skill > tol else ("within" if tol <= MAX_TOLERANCE else "not testable")
     return base | {"predictor": predictor, "skill": skill, "tolerance": tol, "n_test": [n1, n0], "status": status}
 
 
-def _audit_table(level: str, rows: list[dict], features: tuple, labels: tuple) -> list[dict]:
+def _audit_table(level: str, rows: list[dict], features: tuple, labels: tuple, z: float) -> list[dict]:
     out = []
     for label in labels:
         use = [row for row in rows if row["labels"].get(label) is not None]
@@ -253,8 +263,8 @@ def _audit_table(level: str, rows: list[dict], features: tuple, labels: tuple) -
         gt = np.array([row["group"] for row in test])
         base = {"level": level, "label": label}
         n1, n0 = int(yt.sum()), int((~yt).sum())
-        if tolerance(n1, n0) > MAX_TOLERANCE or y.all() or not y.any():
-            out.append(base | {"predictor": "all", "skill": None, "tolerance": tolerance(n1, n0), "n_test": [n1, n0],
+        if tolerance(n1, n0, z=z) > MAX_TOLERANCE or y.all() or not y.any():
+            out.append(base | {"predictor": "all", "skill": None, "tolerance": tolerance(n1, n0, z=z), "n_test": [n1, n0],
                                "status": "not testable"})
             continue
 
@@ -269,31 +279,57 @@ def _audit_table(level: str, rows: list[dict], features: tuple, labels: tuple) -
             xt, ext = column(test, name)
             if (~ex).sum() and (~ext).sum() and np.ptp(x[~ex]) > 0 and y[~ex].any() and not y[~ex].all():
                 pred = _stump(x[~ex], y[~ex], xt[~ext])
-                out.append(_judge(base, f"stump:{name}", pred, yt[~ext], gt[~ext]))
+                out.append(_judge(base, f"stump:{name}", pred, yt[~ext], gt[~ext], z))
             fill = float(x[~ex].mean()) if (~ex).sum() else 0.0
             matrix.append(np.where(ex, fill, x))
             matrix_t.append(np.where(ext, fill, xt))
         x, xt = np.array(matrix).T, np.array(matrix_t).T
         for name, fn in (("centroid", _centroid), ("logistic", _logistic)):
-            out.append(_judge(base, name, fn(x, y, xt), yt, gt))
+            out.append(_judge(base, name, fn(x, y, xt), yt, gt, z))
     return out
 
 
-def audit(worlds) -> dict:
+def audit(worlds, z: float = Z) -> dict:
     """The battery on a set of worlds: {"passed", "leaks", "not_testable", "rows"} (rows: every test with its skill,
-    tolerance and status). passed is False when any test is past its tolerance."""
+    tolerance and status). passed is False when any test is past its tolerance. z: Z, or Z_RAISED by the rule of
+    Correction 31 (a look takes it from its thresholds entry)."""
+    z = _z(z)
     tables = _tables(list(worlds))
-    rows = (_audit_table("scope", tables["scope"], SCOPE_FEATURES, SCOPE_LABELS)
-            + _audit_table("reading", tables["reading"], READING_FEATURES, READING_LABELS)
-            + _audit_table("instance", tables["instance"], INSTANCE_FEATURES, INSTANCE_LABELS))
+    rows = (_audit_table("scope", tables["scope"], SCOPE_FEATURES, SCOPE_LABELS, z)
+            + _audit_table("reading", tables["reading"], READING_FEATURES, READING_LABELS, z)
+            + _audit_table("instance", tables["instance"], INSTANCE_FEATURES, INSTANCE_LABELS, z))
     leaks = [row for row in rows if row["status"] == "leak"]
     untested = sorted({(row["level"], row["label"]) for row in rows if row["status"] == "not testable"})
     return {"passed": not leaks, "leaks": leaks, "not_testable": untested, "rows": rows}
 
 
-def check(worlds) -> dict:
-    """audit(worlds), raising LeakFound on any leak and AuditTooSmall when no scope label could be tested."""
-    result = audit(worlds)
+def voids(result: dict) -> bool:
+    """Whether an audit's result would void a look: a leak, or no scope label that could be tested."""
+    return bool(result["leaks"]) or not any(r["level"] == "scope" and r["status"] == "within" for r in result["rows"])
+
+
+def alarms(results: dict) -> dict:
+    """The false-alarm count of PREREGISTRATION 8 (Corrections 25, 31 and 41) over clean public sets: `results` is
+    {set label: audit(...) of that set}. The sets that would void a look are counted in two kinds kept apart:
+    "alarms", the sets with a leak alarm ("sets": their labels), and "untestable", the sets with no leak alarm that no
+    scope label could test ("untestable_sets"). Also "by": {"<label>/<predictor>": the labels of the sets on which
+    that hidden label and predictor alarmed}, and "repeated": whether one label and predictor alarmed on 2 or more
+    sets (a leak of the generator, not a false alarm)."""
+    sets = sorted(name for name, result in results.items() if result["leaks"])
+    untestable = sorted(name for name, result in results.items() if voids(result) and not result["leaks"])
+    by: dict = {}
+    for name, result in sorted(results.items()):
+        for row in result["leaks"]:
+            key = f"{row['label']}/{row['predictor']}"
+            if name not in by.setdefault(key, []):
+                by[key].append(name)
+    return {"alarms": len(sets), "sets": sets, "untestable": len(untestable), "untestable_sets": untestable, "by": by,
+            "repeated": any(len(v) >= 2 for v in by.values())}
+
+
+def check(worlds, z: float = Z) -> dict:
+    """audit(worlds, z), raising LeakFound on any leak and AuditTooSmall when no scope label could be tested."""
+    result = audit(worlds, z)
     if result["leaks"]:
         worst = max(result["leaks"], key=lambda row: row["skill"] - row["tolerance"])
         raise LeakFound(f"{len(result['leaks'])} leak(s); worst: {worst['predictor']} predicts {worst['level']} "
@@ -305,4 +341,4 @@ def check(worlds) -> dict:
 
 __all__ = ["AuditTooSmall", "EXEMPT", "FIXED_NOISE", "FLOOR", "INSTANCE_FEATURES", "INSTANCE_LABELS", "LeakFound",
            "MAX_TOLERANCE", "MIX_FAMILIES", "READING_FEATURES", "READING_LABELS", "SCOPE_FEATURES", "SCOPE_LABELS",
-           "Z", "audit", "check", "cluster_se", "independent_bound", "tolerance"]
+           "Z", "ZS", "Z_RAISED", "alarms", "audit", "check", "voids", "cluster_se", "independent_bound", "tolerance"]

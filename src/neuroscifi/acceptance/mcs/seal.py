@@ -19,9 +19,15 @@ The steps (the ledger is always LEDGER_NAME and the preregistration PREREGISTRAT
             GitHub (no witness could be had); a freeze commit not reachable from the remote branch's head as
             `git ls-remote` reports it from the remote itself (a local or remote-tracking ref proves nothing); a
             preregistration whose bytes are not the freeze commit's; a generator package (GENERATOR_NAME) with no
-            file at the freeze commit; a blank note. The margin is MARGIN = 3,600 s, a constant with no argument
-            and no override. The line commits to the first round published at or after (its time + MARGIN) and
-            records numpy's version and the SHA-256 of every file of the generator package at the freeze commit.
+            file at the freeze commit; a blank note; a thresholds file at the freeze that fails a check of
+            EVALUATION_PLAN 10.1 (thresholds.check); a confirmation file that fails a check of 10.2 or does not read
+            "go" (confirmation.check); and no rehearsal record at the freeze, or a void rehearsal at the freeze for
+            anything but an arm failing twice (rehearsal_record: the scratch ledger and output of `final.rehearse`,
+            given as --rehearsal-ledger and --rehearsal-output). The
+            margin is MARGIN = 3,600 s, a constant with no argument and no override. The line commits to the first round published at or after (its time + MARGIN) and
+            records numpy's version, the SHA-256 of every file of the generator package at the freeze commit, the
+            thresholds file's SHA-256 (`thresholds_sha256`), the confirmation file's (`confirmation_sha256`) and the
+            rehearsal record (`rehearsal`, with its `voids`).
             Then: commit the line alone and push it by `push_by` (PUSH_LEAD seconds before the round).
   complete  `... complete --line DIGEST` refuses: a line that is missing, altered, abandoned, already completed or
             not the last open one, or whose margin or round is not the rule's; another numpy version than the
@@ -32,13 +38,22 @@ The steps (the ledger is always LEDGER_NAME and the preregistration PREREGISTRAT
             round that the two pinned relays (RELAYS, run by different organisations) do not both return with the
             same round, randomness, signature and previous signature, or whose randomness is not the SHA-256 of
             its signature. Then it appends the completing line: round, randomness, signature, previous signature,
-            both relays, the witness, the seed, numpy's version.
-  abandon   `... abandon --line DIGEST --note TEXT` closes an open line that will not be completed. The line still
-            counts as a look (stats.next_look_alpha counts every open line). Nothing is ever rewritten.
+            both relays, the witness, the seed, numpy's version. A refusal for a cause that cannot change the seed (a
+            relay or the hosting service not answering, the environment not yet the line's, the round not yet
+            published) says that complete may be run again until 7 days after the round; only a missing or late push
+            record, or relays that disagree (Abandon), say that the line is to be abandoned (Correction 21).
+  abandon   `... abandon --line DIGEST --note TEXT [--output PATH]` closes an open line that will not be completed,
+            or a completed look that has no result line (Corrections 14 and 28), recording the SHA-256 of an output
+            already computed. The line still counts as a look (stats.next_look_alpha counts every open line).
+            Nothing is ever rewritten.
   verify    `... verify` checks every look in the ledger: for each completed one it re-fetches the round from both
             relays, re-asks the hosting service for the witness, recomputes the seed and re-checks the preregistered
-            name, the round arithmetic, the preregistration and the generator at the freeze; it prints "holds" or
-            exactly what does not.
+            name, the round arithmetic, the preregistration and the generator at the freeze; it recomputes the digest
+            of every valid, void and result line; for a look with a valid (or void) line it draws the set again from
+            the seed and compares its digest with the line's (final.redraw_problems); for a look with a result line
+            (or an abandon line recording an output) it finds the committed output file by its SHA-256 and checks
+            the committed rehearsal ledger and output against the open line's `rehearsal`; it compares the
+            confirmation file at the freeze with `confirmation_sha256`; it prints "holds" or exactly what does not.
   draw      derive_seed / seed_of give the 32-byte seed; generator(seed) is the look's numpy Generator and
             stream(seed, name) a named sub-stream, so adding a draw in one family never shifts another.
 
@@ -93,6 +108,7 @@ STREAM_DOMAIN = b"neuroscifi/mcs/stream/v1"
 REPO = Path(__file__).resolve().parents[4]
 LEDGER_NAME = "docs/quality/evidence/mcs_final_uses.jsonl"
 LEDGER = REPO / LEDGER_NAME
+EVIDENCE_ROOT = "docs/quality/evidence"       # where a look's output and scratch files are committed
 PREREGISTRATION_NAME = "docs/mcs/PREREGISTRATION.md"
 GENERATOR_NAME = "src/neuroscifi/acceptance/mcs/worlds"
 LOOK_NAMES_HEADING = "### Look names"
@@ -107,6 +123,10 @@ _GITHUB = re.compile(r"(?:https://github\.com/|git@github\.com:|ssh://git@github
 
 class Refused(ValueError):
     """A step the tool will not take (a dirty tree, an unpushed freeze, an altered line, no witness, ...)."""
+
+
+class Abandon(Refused):
+    """A completion refused for good: the push record is missing or late, or the relays disagree (Correction 21)."""
 
 
 # ---- drand rounds ----------------------------------------------------------------------------------------------------
@@ -247,16 +267,39 @@ def agreed_round(r: int, **kw) -> dict:
     signature. Returns that answer with "relays": the hosts asked."""
     answers = [fetch_round(r, host=host, **kw) for host in RELAYS]
     if any(a != answers[0] for a in answers[1:]):
-        raise Refused(f"the relays {', '.join(RELAYS)} do not give the same round {r}: one of them is not drand's "
-                      "answer, so nothing is drawn")
+        raise Abandon(f"the relays {', '.join(RELAYS)} do not give the same round {r}: one of them is not drand's "
+                      "answer, so nothing is drawn; abandon this look")
     return {**answers[0], "relays": list(RELAYS)}
 
 
 # ---- the ledger ------------------------------------------------------------------------------------------------------
 
 def canonical(entry: dict) -> bytes:
-    """The bytes a line's digest is computed over: JSON, sorted keys, no spaces, ASCII."""
-    return json.dumps(entry, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    """The bytes a line's digest is computed over: JSON, sorted keys, no spaces, ASCII. NaN and infinity are not
+    JSON and are refused (ValueError): no line and no output file holds one."""
+    return json.dumps(entry, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("ascii")
+
+
+def strict_json(raw):
+    """JSON as the look's files are read (ValueError otherwise): no NaN or Infinity token, no number too large to be
+    a finite float (1e999 would be read as infinity), and no key twice in one object (a later key would silently
+    win)."""
+    def pairs(items):
+        keys = [k for k, _ in items]
+        twice = sorted({k for k in keys if keys.count(k) > 1})
+        if twice:
+            raise ValueError(f"the key {twice[0]!r} appears twice in one object")
+        return dict(items)
+
+    def constant(name):
+        raise ValueError(f"{name} is not JSON")
+
+    def finite(text):
+        value = float(text)
+        if not math.isfinite(value):
+            raise ValueError(f"the number {text[:20]} is not a finite float")
+        return value
+    return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant, parse_float=finite)
 
 
 def line_digest(entry: dict) -> str:
@@ -265,32 +308,77 @@ def line_digest(entry: dict) -> str:
 
 
 def _rows(text: str, where) -> list[dict]:
+    """The ledger's lines. A line that is not a JSON object (strict_json) is refused, with two exceptions that the
+    tool itself makes: a last line with no newline is a write that was interrupted (reported as such: `seal
+    abandon` can still close the look), and such a fragment followed by the abandon line that closed it (its `torn`
+    is the fragment's SHA-256) is skipped."""
+    parts = text.split("\n")
+    torn = parts[-1] if parts[-1].strip() else None
+    lines = parts[:-1] + ([torn] if torn is not None else [])
     rows = []
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(lines, 1):
         if not line.strip():
             continue
         try:
-            row = json.loads(line)
+            row = strict_json(line)
         except ValueError:
             row = None
-        if not isinstance(row, dict):
-            raise Refused(f"line {number} of {where} is not a JSON object: the ledger was edited by hand")
-        rows.append(row)
+        if isinstance(row, dict) and not (torn is not None and number == len(lines)):
+            rows.append(row)
+            continue
+        if torn is not None and number == len(lines):
+            raise Refused(f"line {number} of {where} is incomplete: a write was interrupted before its end; nothing "
+                          "after it is read. `seal abandon --line DIGEST --note TEXT` can still close the look")
+        try:
+            following = next((strict_json(x) for x in lines[number:] if x.strip()), None)
+        except ValueError:
+            following = None
+        if isinstance(following, dict) and following.get("event") == "abandon" and following.get("torn") == \
+                hashlib.sha256(line.encode("utf-8")).hexdigest():
+            continue                             # a torn write, closed by the abandon line that follows it
+        raise Refused(f"line {number} of {where} is not a JSON object: the ledger was edited by hand")
     return rows
 
 
 def read_ledger(path) -> list[dict]:
     """Every line of the ledger as a dict ([] when the file does not exist). A line that is not a JSON object is
-    refused: the ledger is written only by this tool."""
+    refused: the ledger is written only by this tool (_rows)."""
     path = Path(path)
     return _rows(path.read_text(encoding="utf-8"), path) if path.exists() else []
 
 
-def _append(path: Path, entry: dict) -> None:
+def torn_tail(path) -> str | None:
+    """The fragment of an interrupted write at the end of the ledger (a last line with no newline), or None."""
+    path = Path(path)
+    if not path.exists():
+        return None
+    tail = path.read_text(encoding="utf-8").split("\n")[-1]
+    return tail if tail.strip() else None
+
+
+def _append(path: Path, entry: dict, *, after_torn: bool = False) -> None:
+    """Append one line durably: refused when the ledger ends in an interrupted write (unless this is the abandon
+    line that closes it, after_torn), written in one write, then the file and its directory fsynced before
+    returning, so a `valid` line is on disk before any candidate arm starts."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(entry, sort_keys=True) + "\n")
-        fh.flush()
+    data = (json.dumps(entry, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+    if (torn_tail(path) is not None) != after_torn:
+        raise Refused(f"{path} ends in an interrupted write: only `seal abandon` may write after it")
+    if after_torn:
+        data = b"\n" + data
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    try:
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view):]
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    directory = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def _words(value, what: str) -> str:
@@ -448,8 +536,78 @@ def freeze_check(repo, *, freeze: str = "HEAD", branch: str | None = None, remot
 
 # ---- open, complete, abandon -----------------------------------------------------------------------------------------
 
-def open_look(*, look: str, mechanism: str, note: str, repo=REPO, freeze: str = "HEAD", branch: str | None = None,
-              remote: str = "origin", clock=time.time) -> dict:
+VOID_CLEARED_HERE = ["rerun"]     # Correction 33: only a void from an arm failing twice may be rehearsed again at F
+CHEATER_CONTROLS = ("V8-XC1", "V8-XC2", "V8-XC3", "V8-XC4")   # Correction 40: a rehearsal's cheater arms
+
+
+def rehearsal_record(repo, commit: str, look: str, checked: dict, pins: dict, ledger_path, output_path) -> dict:
+    """The open line's `rehearsal` (PREREGISTRATION 11, Corrections 21 and 33), or Refused. The rehearsal set at this
+    freeze is drawn again here from its public rehearsal seed (a draw only); a rehearsal line is at this freeze when
+    its lines record F as their `freeze_commit` and its set digest is that set's (Correction 40). The scratch ledger
+    holds every rehearsal run at F: a void one whose failed controls are anything but VOID_CLEARED_HERE (the tool's
+    own count of arms that failed twice) is refused (it can be cleared only by a new freeze); the last valid line at F
+    followed by its result line, both marked rehearsal, digests intact, is the record. It counts only if it contains
+    what a rehearsal must (Correction 40): the cheater arms' controls CHEATER_CONTROLS in the valid line, the
+    placebo-grid condition PG at 0 in the result line, and no fault of the candidate in the output; the result's pins
+    are the freeze's (`pins`), its n is the thresholds file's for the look, and the output file hashes to its
+    output_sha256. Returns {"digest", "output_sha256", "verdict" of the result
+    line, "set_digest", "arm_digests" of the valid line, "voids": the failed controls of every void rehearsal at F}."""
+    from . import final                       # imported here: final imports this module
+    from .worlds.streams import Domain
+    rows = read_ledger(ledger_path) if ledger_path is not None and Path(ledger_path).is_file() else []
+    ours = [r for r in rows if r.get("look") == look and r.get("rehearsal") is True]
+    pairs, last = [], None
+    for r in ours:                            # final.rehearse writes its valid or void line, then its result line
+        if r.get("event") in ("valid", "void"):
+            last = r
+        elif r.get("event") == "result" and last is not None:
+            pairs.append((last, r))
+            last = None
+    if not any(s.get("event") == "valid" for s, _ in pairs):
+        raise Refused(f"no rehearsal of {look} that ran to a result at the freeze (a valid line and then a result line "
+                      "in the scratch ledger; a void rehearsal does not count): run final.rehearse first")
+    prereg = _frozen(Path(repo), commit, PREREGISTRATION_NAME) or b""
+    at_f = final.set_digest_of(Domain.rehearsal(commit, hashlib.sha256(prereg).hexdigest(), look), checked["sizes"])
+    voids = [r.get("failed") for r in ours if r.get("event") == "void" and r.get("set_digest") == at_f
+             and r.get("freeze_commit") == commit]
+    blocking = [v for v in voids if v != VOID_CLEARED_HERE]
+    if blocking:
+        raise Refused(f"a rehearsal at this freeze ended void on {blocking[0]}: only a void from an arm failing twice "
+                      "can be rehearsed again at the same freeze; anything else needs a new freeze (Correction 33)")
+    valid, result = [(s, r) for s, r in pairs if s.get("event") == "valid"][-1]
+    if line_digest(result) != result.get("digest") or line_digest(valid) != valid.get("digest"):
+        raise Refused("a line of the rehearsal was altered after it was written")
+    if valid.get("freeze_commit") != commit or result.get("freeze_commit") != commit:
+        raise Refused("the rehearsal's lines do not record this freeze commit (Correction 40)")
+    output = Path(output_path) if output_path is not None else None
+    if output is None or not output.is_file() or hashlib.sha256(output.read_bytes()).hexdigest() != result.get(
+            "output_sha256"):
+        raise Refused("the rehearsal's output file does not hash to its result line's output_sha256")
+    try:
+        fault = strict_json(output.read_bytes()).get("verdict", {}).get("fault")
+    except (ValueError, AttributeError):
+        raise Refused("the rehearsal's output file is not the look tool's JSON") from None
+    if fault is not None:
+        raise Refused(f"the rehearsal's output records a fault of the candidate ({fault}): it does not count")
+    missing = [c for c in CHEATER_CONTROLS if c not in (valid.get("controls") or {})]
+    if missing:
+        raise Refused(f"the rehearsal's valid line lacks the cheater arms' controls {', '.join(missing)}: a rehearsal "
+                      "runs them before its valid line (Correction 40)")
+    pg = (result.get("conditions") or {}).get("PG")
+    if not isinstance(pg, dict) or pg.get("estimate") != 0:
+        raise Refused("the rehearsal's result line has no placebo-grid condition PG at 0 (Correction 40, control V6)")
+    if result.get("pins") != pins:
+        raise Refused("the rehearsal's pins are not the hashes at the freeze: it did not run at this commit")
+    if result.get("n") != checked["sizes"]:
+        raise Refused("the rehearsal's n is not the thresholds file's n for this look")
+    if valid.get("set_digest") != at_f:
+        raise Refused("the rehearsal's set is not the freeze's rehearsal set drawn again")
+    return {"digest": result["digest"], "output_sha256": result["output_sha256"], "verdict": result.get("verdict"),
+            "set_digest": valid.get("set_digest"), "arm_digests": valid.get("arm_digests"), "voids": voids}
+
+
+def open_look(*, look: str, mechanism: str, note: str, rehearsal_ledger=None, rehearsal_output=None, repo=REPO,
+              freeze: str = "HEAD", branch: str | None = None, remote: str = "origin", clock=time.time) -> dict:
     """Check everything (module docstring), then append the open line to the ledger and return it."""
     look, mechanism = _words(look, "the look's name"), _words(mechanism, "the mechanism")
     note = _words(note, "a note (it is the ledger line's reason)")
@@ -467,9 +625,14 @@ def open_look(*, look: str, mechanism: str, note: str, repo=REPO, freeze: str = 
     names = frozen.pop("look_names")
     if look not in names:
         raise Refused(f"{look!r} is not a preregistered look name ({', '.join(names)})")
+    from . import final                       # imported here: final imports this module
+    admitted = final.admit(repo, frozen["freeze_commit"], look, mechanism, rows,
+                           rehearsal=(rehearsal_ledger, rehearsal_output))
+    checked, confirmed, record = admitted["thresholds"], admitted["confirmation"], admitted["rehearsal"]
     t = math.floor(_seconds(clock(), "the clock"))
     r = earliest_round(t, MARGIN)
-    entry = {"event": "open", "look": look, "mechanism": mechanism, **frozen, "numpy": np.__version__,
+    entry = {"event": "open", "look": look, "mechanism": mechanism, **frozen, "thresholds_sha256": checked["sha256"],
+             "confirmation_sha256": confirmed["sha256"], "rehearsal": record, "numpy": np.__version__,
              "chain_hash": CHAIN_HASH, "round": r, "round_at": _iso(round_time(r)), "at": _iso(t),
              "margin_seconds": MARGIN, "push_by": _iso(round_time(r) - PUSH_LEAD), "note": note}
     entry["digest"] = line_digest(entry)
@@ -554,7 +717,11 @@ def _environment(repo: Path, row: dict) -> None:
         raise Refused(f"{row.get('look')!r} is not a preregistered look name")
 
 
-def push_witness(repo, line: dict) -> dict:
+NO_PUSH_FINAL_AFTER = 900   # PREREGISTRATION 11, Correction 40: a record showing no push is final this long after
+                            # the round's time; read earlier it may lag the push, and the refusal is retried
+
+
+def push_witness(repo, line: dict, clock=None) -> dict:
     """The hosting service's record that the open line was public in time, or Refused. Asks the remote itself
     (`git ls-remote`) for the branch's head; finds the first commit in its history whose ledger holds exactly this
     line; asks GitHub (_activity) for the branch's updates; and takes the earliest update whose new head contains
@@ -580,7 +747,8 @@ def push_witness(repo, line: dict) -> dict:
             line_commit = sha
             break
     if line_commit is None:
-        raise Refused(f"no commit on the remote's {branch} holds this exact open line: commit it and push it")
+        raise Abandon(f"no commit on the remote's {branch} holds this exact open line: the push record is missing; "
+                      "abandon this look")
     deadline = round_time(line.get("round")) - PUSH_LEAD
     pushes = []
     for item in _activity(repository, ref):
@@ -597,11 +765,15 @@ def push_witness(repo, line: dict) -> dict:
         if when.tzinfo is not None:
             pushes.append((when.timestamp(), item))
     if not pushes:
-        raise Refused(f"GitHub has no record of a push that brought the open line (commit {line_commit[:12]}) to "
-                      f"{branch}: without that witness the look cannot be completed; abandon it")
+        words = (f"GitHub has no record of a push that brought the open line (commit {line_commit[:12]}) to "
+                 f"{branch}")
+        if clock is not None and clock() < round_time(line.get("round")) + NO_PUSH_FINAL_AFTER:
+            raise Refused(f"{words} yet: the record can lag a push; it is final from "
+                          f"{_iso(round_time(line.get('round')) + NO_PUSH_FINAL_AFTER)} UTC")
+        raise Abandon(f"{words}: without that witness the look cannot be completed; abandon it")
     when, item = min(pushes, key=lambda p: p[0])
     if when > deadline:
-        raise Refused(f"GitHub records the open line reaching {branch} at {_iso(when)} UTC, after {_iso(deadline)} UTC "
+        raise Abandon(f"GitHub records the open line reaching {branch} at {_iso(when)} UTC, after {_iso(deadline)} UTC "
                       f"({PUSH_LEAD} s before round {line['round']}): its randomness could have been known; abandon "
                       "this look")
     return {"service": "github", "repository": repository, "ref": ref, "line_commit": line_commit,
@@ -616,13 +788,23 @@ def complete_look(digest: str, *, repo=REPO, wait: float = WAIT, retry: float = 
     repo = Path(repo).resolve()
     ledger = repo / LEDGER_NAME
     row = _open_line(read_ledger(ledger), digest)
-    _environment(repo, row)
+    from .final import ABANDON_AFTER          # the 7-day limit is a constant of the look tool (PREREGISTRATION 8)
     due = round_time(row["round"])
-    if clock() < due:
-        raise Refused(f"round {row['round']} is published at {_iso(due)} UTC; it is {_iso(clock())} UTC here: "
-                      "complete after the round's time")
-    witness = push_witness(repo, row)
-    beacon = agreed_round(row["round"], wait=wait, retry=retry, sleep=sleep, clock=clock)
+    if clock() > due + ABANDON_AFTER:
+        raise Refused(f"it is more than 7 days after round {row['round']}: the look is abandoned (it counts as "
+                      "\"unsupported\"); abandon this look")
+    try:
+        _environment(repo, row)
+        if clock() < due:
+            raise Refused(f"round {row['round']} is published at {_iso(due)} UTC; it is {_iso(clock())} UTC here: "
+                          "complete after the round's time")
+        witness = push_witness(repo, row, clock)
+        beacon = agreed_round(row["round"], wait=wait, retry=retry, sleep=sleep, clock=clock)
+    except Abandon:
+        raise
+    except Refused as exc:                    # a cause that cannot change the seed: retry (Correction 21)
+        raise Refused(f"{exc}. Nothing was written and this cannot change the seed: complete may be run again until "
+                      f"{_iso(due + ABANDON_AFTER)} UTC, 7 days after the round") from None
     row = _open_line(read_ledger(ledger), digest)
     seed = derive_seed(row["freeze_commit"], row["preregistration_sha256"], row["look"], beacon["randomness"])
     entry = {"event": "complete", "look": row["look"], "opens": digest, "round": beacon["round"],
@@ -634,15 +816,39 @@ def complete_look(digest: str, *, repo=REPO, wait: float = WAIT, retry: float = 
     return entry
 
 
-def abandon_look(digest: str, *, note: str, repo=REPO, clock=time.time) -> dict:
-    """Close an open line that will not be completed: append an abandon line (it still counts as a look)."""
+def abandon_look(digest: str, *, note: str, output=None, repo=REPO, clock=time.time) -> dict:
+    """Close an open line that will not be completed, or a completed look that has no result line (Corrections 14
+    and 28): append an abandon line (it still counts as a look, and as "unsupported"). `output`: the path of an
+    output already computed; its SHA-256 is recorded as `output_sha256`. When the ledger ends in an interrupted write,
+    the abandon line follows it and records the fragment's SHA-256 as `torn`, so that readers skip that fragment and
+    nothing else."""
     note = _words(note, "a note (why the look is abandoned)")
     ledger = Path(repo).resolve() / LEDGER_NAME
-    row = _find_open(read_ledger(ledger), digest)
+    torn = torn_tail(ledger)
+    rows = read_ledger(ledger) if torn is None else _rows(
+        ledger.read_text(encoding="utf-8")[:-len(torn)], ledger)
+    if not isinstance(digest, str) or not _HEX64.fullmatch(digest):
+        raise Refused("the line is named by its digest: 64 lowercase hex characters, as open printed it")
+    match = [r for r in rows if r.get("event") == "open" and r.get("digest") == digest]
+    if not match or line_digest(match[-1]) != digest:
+        raise Refused(f"no open line with digest {digest[:12]}... in the ledger: it is missing or was altered")
+    row = match[-1]
+    completed, abandoned = _closed(rows)
+    if digest in abandoned:
+        raise Refused(f"look {row.get('look')!r} was abandoned: it stays a look and cannot be completed")
+    if any(r.get("event") == "result" and r.get("opens") == digest for r in rows):
+        raise Refused(f"look {row.get('look')!r} already completed with a result line: it is not abandoned")
     entry = {"event": "abandon", "look": row["look"], "opens": digest, "note": note,
              "at": _iso(math.floor(_seconds(clock(), "the clock")))}
+    if output is not None:
+        path = Path(output)
+        if not path.is_file():
+            raise Refused(f"the output {output} is not a file")
+        entry["output_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if torn is not None:
+        entry["torn"] = hashlib.sha256(torn.encode("utf-8")).hexdigest()
     entry["digest"] = line_digest(entry)
-    _append(ledger, entry)
+    _append(ledger, entry, after_torn=torn is not None)
     return entry
 
 
@@ -653,9 +859,14 @@ def verify(*, repo=REPO, wait: float = 60, retry: float = RETRY, sleep=time.slee
     completed look, "abandoned (counts as a look)" or "open, not completed (counts as a look)" otherwise. For a
     completed look: both lines intact; the preregistered name, the preregistration and the generator at the freeze
     commit; the round arithmetic; the witness asked again of GitHub; the round fetched again from both relays and
-    equal to the recorded one; the seed recomputed. Meant for a separate session or the owner, on a fresh clone."""
+    equal to the recorded one; the seed recomputed; and, when the look has a valid or void line, the set drawn again
+    from the seed with the frozen generator and its digest compared with the line's (PREREGISTRATION 11 item 6;
+    final.redraw_problems). Meant for a separate session or the owner, on a fresh clone."""
     repo = Path(repo).resolve()
     rows = read_ledger(repo / LEDGER_NAME)
+    cache: dict = {}
+    digests = [r.get("digest") for r in rows]
+    twice = {d for d in digests if digests.count(d) > 1}
     origin = _git(repo, "remote", "get-url", "origin")
     report, overlap, still = [], {}, {}
     completed, abandoned = _closed(rows)
@@ -696,7 +907,22 @@ def verify(*, repo=REPO, wait: float = 60, retry: float = RETRY, sleep=time.slee
                     problems.append(f"the line names the repository {row.get('repository')!r}, not this clone's origin")
             except Refused as exc:
                 problems.append(str(exc))
+        if isinstance(commit, str) and _HEX40_64.fullmatch(commit) and _has(repo, commit):
+            from .confirmation import NAME as CONFIRMATION       # imported here: they import this module
+            from .thresholds import NAME as THRESHOLDS
+            for name, key in ((CONFIRMATION, "confirmation_sha256"), (THRESHOLDS, "thresholds_sha256")):
+                held = _frozen(repo, commit, name)
+                if held is None or hashlib.sha256(held).hexdigest() != row.get(key):
+                    problems.append(f"{name} at the freeze is not the one the open line pinned")
+        mine = [r for r in rows if r.get("digest") == digest or r.get("opens") == digest]
+        if any(r.get("digest") in twice for r in mine):
+            problems.append("a line of this look appears more than once in the ledger")
         ends = [r for r in rows if r.get("event") == "complete" and r.get("opens") == digest]
+        results = [r for r in rows if r.get("event") == "result" and r.get("opens") == digest]
+        if results and not ends:
+            problems.append("a result line for a look that was not completed")
+        if results and digest in abandoned:
+            problems.append("the look was both abandoned and given a result line")
         if digest in abandoned and not ends:
             report.append({"look": row.get("look"), "opens": digest, "status": "abandoned (counts as a look)",
                            "problems": problems})
@@ -706,8 +932,10 @@ def verify(*, repo=REPO, wait: float = 60, retry: float = RETRY, sleep=time.slee
                            "status": "open, not completed (counts as a look)", "problems": problems})
             continue
         end = ends[-1]
-        if len(ends) > 1 or digest in abandoned:
-            problems.append("the line was completed more than once or also abandoned")
+        try:
+            one_completion(rows, digest)
+        except Refused as exc:
+            problems.append(str(exc))
         if line_digest(end) != end.get("digest"):
             problems.append("the completing line was altered after it was written")
         try:
@@ -729,9 +957,140 @@ def verify(*, repo=REPO, wait: float = 60, retry: float = RETRY, sleep=time.slee
                 problems.append("the recorded seed is not the one the lines give")
         except (KeyError, ValueError) as exc:
             problems.append(f"the seed cannot be recomputed ({exc})")
+        drawn = [r for r in rows if r.get("event") in ("valid", "void") and r.get("opens") == digest]
+        if len(drawn) > 1:
+            problems.append("the look has more than one valid or void line")
+        if drawn:
+            from . import final              # imported here: final imports this module
+            try:
+                problems += final.redraw_problems(drawn[-1], row, repo=repo)
+            except (Refused, ValueError) as exc:
+                problems.append(f"the set cannot be drawn again: {exc}")
+        if len(results) > 1:
+            problems.append("the look has more than one result line")
+        problems += [f"the result line {r.get('digest', '')[:12]}... was altered after it was written"
+                     for r in results if line_digest(r) != r.get("digest")]
+        if results:
+            problems += _result_problems(repo, rows, row, results[0], _committed(repo, cache))
+        outputs = [r.get("output_sha256") for r in results] + [
+            r.get("output_sha256") for r in rows if r.get("event") == "abandon" and r.get("opens") == digest
+            and "output_sha256" in r]
+        if outputs or results:
+            files = _committed(repo, cache)
+            problems += [f"no committed file under {EVIDENCE_ROOT} has the output's SHA-256 {str(sha)[:12]}..."
+                         for sha in outputs if sha not in files]
+        if results:
+            problems += _rehearsal_problems(repo, row, _committed(repo, cache))
         report.append({"look": row.get("look"), "opens": digest,
                        "status": "does not hold" if problems else "holds", "problems": problems})
     return report
+
+
+def _committed(repo: Path, cache: dict) -> dict:
+    """{SHA-256: (path, bytes)} of every file committed under EVIDENCE_ROOT at HEAD, read through git (the committed
+    blob, not the working tree: the review's HIGH 4). A look's output files and scratch ledger are committed with its
+    result and found by their hash, since no line records a path (Correction 40)."""
+    if "files" not in cache:
+        out = _git(repo, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", EVIDENCE_ROOT)
+        cache["files"] = {}
+        for rel in filter(None, out.stdout.decode().split("\0")) if out.returncode == 0 else []:
+            data = _frozen(repo, "HEAD", rel)
+            if data is not None:
+                cache["files"][hashlib.sha256(data).hexdigest()] = (rel, data)
+    return cache["files"]
+
+
+def _result_problems(repo: Path, rows: list, row: dict, result: dict, files: dict) -> list[str]:
+    """A result line against everything it rests on (the review's HIGH 4): exactly one valid or void line, before
+    it; the committed output file with its hash, whose look, open line, word, set line and conditions are the lines';
+    rule.decide run again on the output's conditions with the set line's controls and admissibility, giving the
+    line's verdict (and the replication's word) and decided_by; and the line's pins equal to the hashes at the
+    freeze."""
+    from . import final, rule, stats          # imported here: they import this module
+    digest, problems = row.get("digest"), []
+    at = next(i for i, r in enumerate(rows) if r is result)
+    sets = [(i, r) for i, r in enumerate(rows) if r.get("event") in ("valid", "void") and r.get("opens") == digest]
+    if len(sets) != 1 or sets[0][0] > at:
+        return problems + ["the result line does not follow exactly one valid or void line of its look"]
+    set_line = sets[0][1]
+    found = files.get(result.get("output_sha256"))
+    if found is None:
+        return problems                       # reported with the other outputs
+    try:
+        output = strict_json(found[1])
+    except ValueError as exc:
+        return problems + [f"the committed output {found[0]} is not JSON ({exc})"]
+    for key, want in (("look", result.get("look")), ("opens", digest), ("word", result.get("verdict")),
+                      ("set", set_line), ("conditions", result.get("conditions"))):
+        if output.get(key) != want:
+            problems.append(f"the committed output's {key} is not the ledger's")
+    fault = (output.get("verdict") or {}).get("fault")
+
+    def candidate():
+        if fault is not None:
+            raise ValueError(fault)
+        return output.get("conditions")
+    try:
+        again = rule.decide(set_line.get("controls") or {}, candidate, output.get("expected") or {},
+                            final.COMPARATORS, comparator_results=set_line.get("admissibility") or {})
+        word = again.verdict
+        if stats.REPLICATION.search(str(row.get("look"))) and word not in ("supported", "void"):
+            word = final.NOT_REPLICATED
+        decided = result.get("decided_by")          # in the expected conditions' order, which JSON keys do not keep
+        if word != result.get("verdict") or (fault is None and (not isinstance(decided, list) or sorted(
+                again.decided_by) != sorted(str(x) for x in decided))):
+            problems.append(f"the rule, run again on the committed output, gives {word!r} "
+                            f"({', '.join(again.decided_by)}), not the result line's {result.get('verdict')!r}")
+    except (ValueError, TypeError) as exc:
+        problems.append(f"the rule cannot be run again on the committed output ({exc})")
+    try:
+        held = _frozen(repo, row["freeze_commit"], final.thresholds.NAME) or b""
+        if result.get("pins") != final.pins_at(repo, row["freeze_commit"], hashlib.sha256(held).hexdigest(),
+                                               running=False):
+            problems.append("the result line's pins are not the hashes at the freeze")
+    except (Refused, KeyError) as exc:
+        problems.append(f"the pins cannot be computed at the freeze ({exc})")
+    return problems
+
+
+def _rehearsal_problems(repo: Path, row: dict, files: dict) -> list[str]:
+    """The committed rehearsal ledger and output against the open line's `rehearsal` (Correction 21)."""
+    record = row.get("rehearsal")
+    if not isinstance(record, dict) or not isinstance(record.get("digest"), str):
+        return ["the open line has no rehearsal record"]
+    problems = []
+    if record.get("output_sha256") not in files:
+        problems.append(f"no committed file under {EVIDENCE_ROOT} has the rehearsal output's SHA-256")
+    for rel, data in files.values():
+        if record["digest"].encode("ascii") not in data:
+            continue
+        try:
+            lines = _rows(data.decode("utf-8"), rel)
+        except (Refused, UnicodeDecodeError):
+            continue
+        at = [i for i, r in enumerate(lines) if r.get("event") == "result" and r.get("digest") == record["digest"]
+              and r.get("rehearsal") is True]
+        if not at:
+            continue
+        result = lines[at[-1]]
+        valid = [r for r in lines[:at[-1]] if r.get("event") == "valid" and r.get("look") == result.get("look")
+                 and r.get("rehearsal") is True]
+        if line_digest(result) != record["digest"]:
+            problems.append(f"the rehearsal's result line in {rel} was altered after it was written")
+        if not valid or line_digest(valid[-1]) != valid[-1].get("digest"):
+            problems.append(f"the rehearsal ledger {rel} has no intact valid line before its result")
+        elif (valid[-1].get("set_digest"), valid[-1].get("arm_digests")) != (record.get("set_digest"),
+                                                                              record.get("arm_digests")):
+            problems.append(f"the rehearsal's valid line in {rel} is not the one the open line pinned")
+        if (result.get("output_sha256"), result.get("verdict")) != (record.get("output_sha256"), record.get("verdict")):
+            problems.append(f"the rehearsal's result in {rel} is not the one the open line pinned")
+        voids = [r.get("failed") for r in lines if r.get("event") == "void" and r.get("rehearsal") is True
+                 and r.get("look") == result.get("look") and r.get("set_digest") == record.get("set_digest")
+                 and r.get("freeze_commit") == row.get("freeze_commit")]
+        if voids != record.get("voids"):
+            problems.append(f"the void rehearsals at the freeze in {rel} are not the ones the open line pinned")
+        return problems
+    return problems + [f"no committed file under {EVIDENCE_ROOT} holds the rehearsal's result line"]
 
 
 # ---- the seed --------------------------------------------------------------------------------------------------------
@@ -777,15 +1136,24 @@ def stream(seed: bytes, name: str) -> np.random.Generator:
     return generator(hashlib.sha256(_prefixed(STREAM_DOMAIN, _seed(seed), name.encode("utf-8"))).digest())
 
 
+def one_completion(rows: list, digest: str) -> tuple[dict, dict]:
+    """(the open line, its completing line): exactly one of each for the look, in that order; Refused otherwise (a
+    second completing line, or one before its open line, is never read: the review's MEDIUM)."""
+    opens = [i for i, row in enumerate(rows) if row.get("event") == "open" and row.get("digest") == digest]
+    done = [i for i, row in enumerate(rows) if row.get("event") == "complete" and row.get("opens") == digest]
+    if not opens or not done:
+        raise Refused(f"no completed look with open line {str(digest)[:12]}... in the ledger")
+    if len(opens) != 1 or len(done) != 1 or done[0] < opens[0]:
+        raise Refused(f"the look {str(digest)[:12]}... does not have exactly one open line and after it exactly one "
+                      "completing line")
+    return rows[opens[0]], rows[done[0]]
+
+
 def seed_of(digest: str, *, repo=REPO) -> bytes:
     """The seed of a completed look, recomputed from its open line and its completing line (Refused when either is
     missing or altered, or the recorded seed is not the recomputed one)."""
     rows = read_ledger(Path(repo) / LEDGER_NAME)
-    opens = [row for row in rows if row.get("event") == "open" and row.get("digest") == digest]
-    done = [row for row in rows if row.get("event") == "complete" and row.get("opens") == digest]
-    if not opens or not done:
-        raise Refused(f"no completed look with open line {str(digest)[:12]}... in the ledger")
-    row, end = opens[-1], done[-1]
+    row, end = one_completion(rows, digest)
     if line_digest(row) != digest or line_digest(end) != end.get("digest"):
         raise Refused("a line of this look was altered after it was written")
     if end.get("round") != row.get("round"):
@@ -809,12 +1177,15 @@ def main(argv=None) -> int:
     o.add_argument("--freeze", default="HEAD", help="the freeze commit (default HEAD); it must be pushed")
     o.add_argument("--branch", default=None, help="the remote branch the freeze is on (default: this branch)")
     o.add_argument("--remote", default="origin", help="the remote's name (default origin)")
+    o.add_argument("--rehearsal-ledger", required=True, help="the scratch ledger final.rehearse wrote at the freeze")
+    o.add_argument("--rehearsal-output", required=True, help="the output file final.rehearse wrote at the freeze")
     c = sub.add_parser("complete", help="fetch the committed round and write the completing line")
     c.add_argument("--line", required=True, help="the open line's digest, as open printed it")
     c.add_argument("--wait", type=float, default=WAIT, help=f"seconds to keep asking after the round (default {WAIT})")
     a = sub.add_parser("abandon", help="close an open line that will not be completed (it still counts as a look)")
     a.add_argument("--line", required=True, help="the open line's digest")
     a.add_argument("--note", required=True, help="why it is abandoned")
+    a.add_argument("--output", default=None, help="an output already computed, whose SHA-256 the line records")
     v = sub.add_parser("verify", help="re-check every look against the relays and GitHub's record")
     for p in (o, c, a, v):
         p.add_argument("--repo", default=str(REPO), help="the repository (default: this checkout)")
@@ -822,6 +1193,7 @@ def main(argv=None) -> int:
     try:
         if args.command == "open":
             line = open_look(look=args.look, mechanism=args.mechanism, note=args.note, repo=args.repo,
+                             rehearsal_ledger=args.rehearsal_ledger, rehearsal_output=args.rehearsal_output,
                              freeze=args.freeze, branch=args.branch, remote=args.remote, clock=time.time)
             print(f"Opened look {line['look']} for {line['mechanism']}.\n"
                   f"The line is written in {LEDGER_NAME} (digest {line['digest']}).\n"
@@ -838,7 +1210,7 @@ def main(argv=None) -> int:
                   f"The set's seed is {line['seed']}; anyone can regenerate the set from the two ledger lines.\n"
                   "Commit and push the ledger.")
         elif args.command == "abandon":
-            line = abandon_look(args.line, note=args.note, repo=args.repo, clock=time.time)
+            line = abandon_look(args.line, note=args.note, output=args.output, repo=args.repo, clock=time.time)
             print(f"Abandoned look {line['look']}. It still counts as a look. Commit and push the ledger.")
         else:
             report = verify(repo=args.repo, sleep=time.sleep, clock=time.time)
@@ -849,17 +1221,17 @@ def main(argv=None) -> int:
                 for problem in item["problems"]:
                     print(f"  - {problem}")
             return 1 if any(item["problems"] for item in report) else 0
-    except (Refused, ValueError) as exc:
+    except (Refused, ValueError, ArithmeticError, TypeError) as exc:     # every bad value is a refusal
         print(f"refused: {exc}", file=sys.stderr)
         return 2
     return 0
 
 
-__all__ = ["CHAIN_HASH", "DOMAIN", "GENERATOR_NAME", "GENESIS", "HOST", "LEDGER", "LEDGER_NAME", "LOOK_NAMES_HEADING",
+__all__ = ["Abandon", "CHAIN_HASH", "DOMAIN", "GENERATOR_NAME", "GENESIS", "HOST", "LEDGER", "LEDGER_NAME", "LOOK_NAMES_HEADING",
            "MARGIN", "PERIOD", "PREREGISTRATION_NAME", "PUSH_LEAD", "RELAYS", "Refused", "STREAM_DOMAIN",
            "abandon_look", "agreed_round", "canonical", "complete_look", "derive_seed", "earliest_round",
            "fetch_round", "freeze_check", "generator", "github_repository", "line_digest", "look_names", "open_look",
-           "push_witness", "read_ledger", "round_at", "round_time", "round_url", "seed_encoding", "seed_of", "stream",
+           "push_witness", "read_ledger", "rehearsal_record", "round_at", "round_time", "round_url", "seed_encoding", "seed_of", "stream",
            "verify"]
 
 if __name__ == "__main__":

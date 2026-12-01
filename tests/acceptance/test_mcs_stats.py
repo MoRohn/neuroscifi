@@ -483,11 +483,344 @@ def test_recovery_time_and_its_restricted_mean_by_hand():
     assert stats.restricted_mean([3, 3], [1, 1], 5) == 5.0
 
 
+# ---- the look's own statistics: excess log loss, the bootstrap seed, ratios of sums, Holm ----------------------------
+
+def test_the_excess_log_loss_by_hand_reading_and_stream_weighted():
+    # KL(Bern(.2) || Bern(.5)) = .2 ln(.2/.5) + .8 ln(.8/.5); a forecast equal to the truth costs 0; q = 1 is clipped
+    # to .999, so KL(Bern(.3) || Bern(.999)) = .3 ln(.3/.999) + .7 ln(.7/.001)
+    a = 0.2 * math.log(0.4) + 0.8 * math.log(1.6)
+    c = 0.3 * math.log(0.3 / 0.999) + 0.7 * math.log(0.7 / 0.001)
+    assert a == pytest.approx(0.1927448, abs=1e-7) and c == pytest.approx(4.2248645, abs=1e-6)
+    theta, q = [0.2, 0.1, 0.3], [0.5, 0.1, 1.0]
+    assert stats.excess_log_loss(theta, q) == pytest.approx((a + 0.0 + c) / 3, abs=1e-15)
+    assert stats.clipped_count(q) == 1
+    # stream-weighted: the mean over streams of each stream's mean: ((a + 0) / 2 + c) / 2
+    assert stats.excess_log_loss(theta, q, ["x", "x", "y"]) == pytest.approx((a / 2 + c) / 2, abs=1e-15)
+    # a true probability of exactly 0 or 1 keeps only its other half; theta itself is never clipped
+    assert stats.excess_log_loss([0.0, 1.0], [0.25, 0.25]) == pytest.approx((math.log(1 / 0.75) + math.log(4)) / 2,
+                                                                           abs=1e-15)
+    assert stats.excess_log_loss([0.37, 0.9], [0.37, 0.9]) == 0.0
+
+
+def test_the_bootstrap_seed_is_the_first_eight_bytes_of_the_hash_of_seed_and_word():
+    import hashlib
+    seed = bytes(range(32))
+    want = int.from_bytes(hashlib.sha256(bytes(range(32)) + b"bootstrap").digest()[:8], "big")
+    assert stats.bootstrap_seed(seed) == want and 0 <= want < 2 ** 64
+    assert stats.bootstrap_seed(bytes(32)) != want
+    for bad in (b"short", "00" * 32):
+        with pytest.raises(ValueError):
+            stats.bootstrap_seed(bad)
+
+
+def bounds(*args, **kw):
+    out = stats.ratio_bounds(*args, **kw)
+    return out["lower"], out["upper"]
+
+
+def test_a_ratio_of_sums_and_its_paired_cluster_bootstrap_by_hand():
+    # Two instances, (numerator, denominator): (1, 4) and (3, 2). The ratio of sums is 4/6; a resample of two is both
+    # the first (P = 1/4: ratio 1/4), one of each (1/2: 4/6) or both the second (1/4: 3/2).
+    cand = {"i1": (1, 4), "i2": (3, 2)}
+    assert stats.ratio_of_sums(cand) == pytest.approx(4 / 6, abs=1e-15)
+    assert bounds(cand, None, 0.9, method="percentile") == (0.25, 1.5)   # the 0.05 and 0.95 quantiles: the support's ends
+    # paired with a comparator (2, 4), (3, 2) on the SAME resampled instances: the difference is -1/4 (both first),
+    # 4/6 - 5/6 = -1/6 (one of each) or 0 (both second); unpaired resampling would also give -5/6 + 1/4 and others
+    comp = {"i1": (2, 4), "i2": (3, 2)}
+    assert stats.ratio_of_sums(cand, comp) == pytest.approx(-1 / 6, abs=1e-15)
+    lo, hi = bounds(cand, comp, 0.9, method="percentile")
+    assert lo == pytest.approx(-0.25, abs=1e-15) and hi == 0.0
+    lo, hi = bounds(cand, comp, 0.4, method="percentile")              # the 0.3 and 0.7 quantiles: the middle
+    assert lo == pytest.approx(-1 / 6, abs=1e-15) and hi == pytest.approx(-1 / 6, abs=1e-15)
+
+
+def test_the_linearised_t_bound_of_a_rate_by_hand():
+    # (a, b) = (1, 4), (3, 2), (2, 2): R = 6 / 8 = 0.75 and mean(b) = 8 / 3, so z_i = (a_i - 0.75 b_i) / (8/3) =
+    # -0.75, 0.5625, 0.1875 (mean 0). sd = sqrt((0.5625 + 0.31640625 + 0.03515625) / 2) = sqrt(0.45703125) and
+    # se = sd / sqrt(3); with t[0.975, df 2] = 4.302653 the two-sided 0.95 bounds are 0.75 -/+ 4.302653 se.
+    cand = {"a": (1, 4), "b": (3, 2), "c": (2, 2)}
+    se = math.sqrt(0.45703125) / math.sqrt(3)
+    out = stats.ratio_bounds(cand, None, 0.95, method="t")
+    assert out["estimate"] == 0.75 and out["bounded"] and (out["redrawn"], out["drawn"]) == (0, 0)
+    assert out["lower"] == pytest.approx(0.75 - 4.302653 * se, abs=1e-6)
+    assert out["upper"] == pytest.approx(0.75 + 4.302653 * se, abs=1e-6)
+    # a difference of two arms: z is the difference of the arms' z. The comparator (2, 4), (2, 2), (2, 2): R' = 0.75,
+    # z' = (2 - 3) / (8/3), (2 - 1.5) / (8/3), the same = -0.375, 0.1875, 0.1875; z - z' = -0.375, 0.375, 0 (sd 0.375)
+    comp = {"a": (2, 4), "b": (2, 2), "c": (2, 2)}
+    out = stats.ratio_bounds(cand, comp, 0.95, "lower", method="t")
+    assert out["estimate"] == 0.0 and out["upper"] == math.inf
+    assert out["lower"] == pytest.approx(-2.919986 * 0.375 / math.sqrt(3), abs=1e-6)     # t[0.95, df 2] = 2.919986
+
+
+def test_a_rate_takes_the_more_conservative_of_the_t_and_the_bootstrap_bound():
+    rng = np.random.default_rng(3)
+    cand = {f"i{k:02d}": (float(rng.poisson(2)), float(rng.integers(1, 9))) for k in range(25)}
+    comp = {k: (n + float(rng.integers(0, 2)), d) for k, (n, d) in cand.items()}
+    t = stats.ratio_bounds(cand, comp, 0.95, method="t")
+    b = stats.ratio_bounds(cand, comp, 0.95, method="bca", seed=8)
+    both = stats.ratio_bounds(cand, comp, 0.95, seed=8)
+    assert (both["lower"], both["upper"]) == (min(t["lower"], b["lower"]), max(t["upper"], b["upper"]))
+    assert (t["lower"], t["upper"]) != (b["lower"], b["upper"]) and both["method"] == "conservative"
+    assert both["drawn"] == stats.RESAMPLES and both["redrawn"] == 0
+
+
+def test_with_unit_denominators_the_ratio_bootstrap_is_the_bootstrap_of_the_mean():
+    # d = 0, 3, 0, 0 as in test_the_bootstrap_bounds_by_hand_on_a_skewed_sample: BCa lower bound at 0.7 is 0.75 and
+    # the percentile upper bound at 0.9 is 1.5, computed there by hand
+    counts = {"a": (0.0, 1), "b": (3.0, 1), "c": (0.0, 1), "d": (0.0, 1)}
+    assert bounds(counts, None, 0.7, "lower", method="bca")[0] == 0.75
+    assert bounds(counts, None, 0.9, "upper", method="percentile")[1] == 1.5
+    assert bounds(counts, None, 0.9, "upper")[0] == -math.inf
+    # the acceleration's sign shows in the upper tail: the 0.94 level (z = 1.5548) moves to Phi(z0 + (z0 + z) /
+    # (1 - .0962 (z0 + z))) = Phi(1.9925) = .9768, past P(K <= 2) = .9492, so the bound is 2.25 (the percentile
+    # bound is 1.5); with the sign turned it would move to Phi(1.4725) = .9296 and stay at 1.5
+    assert bounds(counts, None, 0.94, "upper", method="bca")[1] == 2.25
+    assert bounds(counts, None, 0.94, "upper", method="percentile")[1] == 1.5
+
+
+def test_resamples_drawn_again_are_counted_and_too_many_or_too_few_instances_give_no_bound():
+    # (0, 0) contributes nothing. Of three instances one carries no denominator: a resample of three has none with
+    # probability (1/3)^3 = 1/27, so about 10,000 / 26 = 385 are drawn again (3.7 % < 5 %), and every defined
+    # resample has ratio exactly 1/2
+    three = {"a": (0, 0), "b": (1, 2), "c": (2, 4)}
+    out = stats.ratio_bounds(three, None, 0.95, method="percentile")
+    assert (out["lower"], out["upper"], out["bounded"]) == (0.5, 0.5, True)
+    assert 300 < out["redrawn"] < 470 and out["drawn"] == 10_000 + out["redrawn"]
+    # two of four carry none: (1/2)^4 = 6.25 % of the draws have no ratio, above the 5 % limit: no bound
+    four = {"a": (0, 0), "b": (1, 2), "c": (2, 4), "d": (0, 0)}
+    out = stats.ratio_bounds(four, None, 0.95)
+    assert (out["lower"], out["upper"], out["bounded"]) == (-math.inf, math.inf, False)
+    assert "drawn again" in out["why"] and out["redrawn"] > 0.05 / 0.95 * 10_000 and out["estimate"] == 0.5
+    # a rate carried by fewer than two instances in either arm: no bound (never a refusal), the estimate kept
+    for cand, comp in (({"a": (0, 0), "b": (1, 2)}, None), ({"a": (1, 0), "b": (1, 0)}, None),
+                       ({"a": (1, 2), "b": (1, 2)}, {"a": (0, 0), "b": (1, 2)})):
+        out = stats.ratio_bounds(cand, comp)
+        assert not out["bounded"] and (out["lower"], out["upper"]) == (-math.inf, math.inf)
+        assert "fewer than 2 instances" in out["why"]
+    assert math.isnan(stats.ratio_bounds({"a": (1, 0), "b": (1, 0)})["estimate"])
+    assert stats.ratio_bounds(three, None, min_positive=3)["bounded"] is False
+    with pytest.raises(ValueError, match="one arm only"):
+        stats.ratio_bounds(three, {"a": (0, 0), "b": (1, 2)})
+    for bad in ({"a": (1, -2), "b": (1, 2)}, {"a": (1,), "b": (1, 2)}, {"a": "12", "b": (1, 2)}, {}):
+        with pytest.raises((ValueError, TypeError)):
+            stats.ratio_of_sums(bad)
+    with pytest.raises(ValueError):
+        stats.ratio_bounds(three, method="basic")
+
+
+def test_the_ratio_bootstrap_depends_on_the_seed_and_not_on_the_order_of_instances():
+    rng = np.random.default_rng(11)
+    cand = {f"i{k:02d}": (float(rng.poisson(3)), float(rng.integers(5, 15))) for k in range(30)}
+    comp = {k: (n + float(rng.integers(0, 3)), d) for k, (n, d) in cand.items()}
+    first = bounds(cand, comp, 0.95, method="bca", seed=4)
+    assert bounds(dict(reversed(list(cand.items()))), comp, 0.95, method="bca", seed=4) == first
+    assert bounds(cand, comp, 0.95, method="bca", seed=5) != first
+    assert first[0] <= stats.ratio_of_sums(cand, comp) <= first[1]
+
+
+# ---- the FM bound, checked against arithmetic that does not use stats.py ---------------------------------------------
+
+def binomial_tail_quantile(n, a, p):
+    """The x with P(Bin(n, x) >= a) = p: for whole a and b, the p quantile of Beta(a, n - a + 1)."""
+    lo, hi = 0.0, 1.0
+    for _ in range(100):
+        x = (lo + hi) / 2
+        tail = sum(math.comb(n, j) * x ** j * (1 - x) ** (n - j) for j in range(a, n + 1))
+        lo, hi = (x, hi) if tail < p else (lo, x)
+    return (lo + hi) / 2
+
+
+def beta_quantile_by_integration(a, b, p):
+    """Beta(a, b)'s p quantile from its density, integrated by Simpson's rule after u = t^a (smooth for any a > 0):
+    int_0^x t^(a-1) (1-t)^(b-1) dt = (1/a) int_0^(x^a) (1 - u^(1/a))^(b-1) du."""
+    log_beta = math.lgamma(a) + math.lgamma(b) - math.lgamma(a + b)
+
+    def cdf(x):
+        top, n = x ** a, 4000
+        h = top / n
+        f = [(1 - (i * h) ** (1 / a)) ** (b - 1) for i in range(n + 1)]
+        integral = h / 3 * (f[0] + f[-1] + 4 * sum(f[1:-1:2]) + 2 * sum(f[2:-1:2]))
+        return integral / a / math.exp(log_beta)
+    lo, hi = 0.0, 1.0
+    for _ in range(60):
+        x = (lo + hi) / 2
+        lo, hi = (x, hi) if cdf(x) < p else (lo, x)
+    return (lo + hi) / 2
+
+
+def test_the_fm_bound_with_no_scope_revised_is_one_minus_alpha_to_one_over_n_eff():
+    # ten instances of five scopes: N = 50, sum m^2 = 250, N_eff = 10; U = 1 - 0.05^(1/10); Beta(1, 10)'s CDF is
+    # 1 - (1 - x)^10, so (1 - U)^10 = 0.05 checks it
+    out = stats.fm_bound({f"i{i}": (0, 5) for i in range(10)})
+    assert (out["n_eff"], out["k_eff"], out["units"], out["revised"], out["estimate"], out["lower"]) == \
+        (10.0, 0.0, 50, 0, 0.0, 0.0)
+    assert out["upper"] == pytest.approx(0.258866, abs=1e-6) and (1 - out["upper"]) ** 10 == pytest.approx(0.05)
+    # the registered size: 120 instances of six scopes, nothing revised: U = 1 - exp(ln 0.05 / 120) = 0.024655 <= 0.05
+    out = stats.fm_bound({f"i{i}": (0, 6) for i in range(120)})
+    assert out["n_eff"] == pytest.approx(120.0) and out["upper"] == pytest.approx(0.024655, abs=1e-6)
+    # the first registered size: 40 instances can never pass (U >= 1 - 0.05^(1/40) = 0.0722 > 0.05)
+    assert stats.fm_bound({f"i{i}": (0, 6) for i in range(40)})["upper"] == pytest.approx(0.072158, abs=1e-6)
+
+
+def test_the_fm_bound_when_an_instances_scopes_move_together():
+    # two of ten five-scope instances wholly revised: k = 10, N = 50, N_eff = 10, k_eff = 2. Upper: Beta(3, 8)'s 0.95
+    # quantile, i.e. P(Bin(10, x) >= 3) = 0.95; lower: Beta(2, 9)'s 0.05 quantile, P(Bin(10, x) >= 2) = 0.05
+    counts = {f"i{i}": ((5, 5) if i < 2 else (0, 5)) for i in range(10)}
+    out = stats.fm_bound(counts)
+    assert (out["n_eff"], out["k_eff"], out["estimate"]) == (10.0, 2.0, 0.2)
+    assert out["upper"] == pytest.approx(binomial_tail_quantile(10, 3, 0.95), abs=1e-9)
+    assert out["lower"] == pytest.approx(binomial_tail_quantile(10, 2, 0.05), abs=1e-9)
+    assert out["upper"] == pytest.approx(0.506901, abs=1e-6) and out["lower"] == pytest.approx(0.036771, abs=1e-6)
+
+
+def test_the_fm_bound_with_one_instance_and_with_every_scope_revised():
+    # one instance: N_eff = 49 / 49 = 1. Nothing revised: U = 1 - 0.05 = 0.95. All revised: k_eff = N_eff, U = 1, and
+    # the lower bound is Beta(1, 1)'s 0.05 quantile, 0.05
+    assert stats.fm_bound({"only": (0, 7)})["upper"] == pytest.approx(0.95)
+    out = stats.fm_bound({"only": (7, 7)})
+    assert out["upper"] == 1.0 and out["lower"] == pytest.approx(0.05, abs=1e-9)
+
+
+def test_the_fm_bound_with_unequal_sizes_uses_kishs_effective_counts():
+    # m = 2, 4, 6 and k = 0, 1, 0: N = 12, sum m^2 = 56, N_eff = 144 / 56 = 18/7, k_eff = 1 x (18/7) / 12 = 3/14.
+    # Upper: Beta(3/14 + 1, 18/7 - 3/14)'s 0.95 quantile; lower: Beta(3/14, 18/7 - 3/14 + 1)'s 0.05 quantile, both
+    # from the density integrated here
+    out = stats.fm_bound({"a": (0, 2), "b": (1, 4), "c": (0, 6)})
+    assert out["n_eff"] == pytest.approx(18 / 7, abs=1e-15) and out["k_eff"] == pytest.approx(3 / 14, abs=1e-15)
+    assert out["upper"] == pytest.approx(beta_quantile_by_integration(3 / 14 + 1, 18 / 7 - 3 / 14, 0.95), abs=1e-6)
+    assert out["lower"] == pytest.approx(beta_quantile_by_integration(3 / 14, 18 / 7 - 3 / 14 + 1, 0.05), abs=1e-6)
+    assert out["n_eff"] < 3                            # never more than the number of instances
+    # an instance whose scopes hold no reading adds nothing
+    assert stats.fm_bound({"a": (0, 2), "b": (1, 4), "c": (0, 6), "d": (0, 0)}) == out
+
+
+def test_the_fm_bound_refuses_counts_that_are_not_counts():
+    for bad in ({}, {"a": (2, 1)}, {"a": (-1, 3)}, {"a": (1.5, 3)}, {"a": (0, 0)}, {"a": (1, 2, 3)}, {"a": "02"}):
+        with pytest.raises((ValueError, TypeError)):
+            stats.fm_bound(bad)
+
+
+def test_holm_steps_down_on_one_sided_lower_bounds_by_hand():
+    # Two instances give one degree of freedom, where Student's t is Cauchy: the one-sided quantile at 1 - a is
+    # cot(pi a). d = (m - s, m + s) has mean m and standard error s, so its lower bound at 1 - a is m - cot(pi a) s.
+    # m / s: A 101 (shown at a = .05/4, cot = 25.45), B 22 (not at .05/4; shown at .05/3, cot = 19.08), C 15 (not
+    # at .05/3; shown at .05/2, cot = 12.71), D 5 (not even at .05, cot = 6.31).
+    def cot(a):
+        return 1 / math.tan(math.pi * a)
+    d = {"A": [10.0, 10.2], "B": [2.1, 2.3], "C": [1.4, 1.6], "D": [0.4, 0.6]}
+    out = stats.holm_lower_bounds(d, 0.0, 0.05, method="t")
+    assert {k: v["above"] for k, v in out.items()} == {"A": True, "B": True, "C": True, "D": False}
+    assert out["A"]["alpha"] == pytest.approx(0.05 / 4) and out["A"]["lower"] == pytest.approx(10.1 - cot(0.0125) * 0.1)
+    assert out["B"]["alpha"] == pytest.approx(0.05 / 3) and out["B"]["lower"] == pytest.approx(2.2 - cot(0.05 / 3) * 0.1)
+    assert out["C"]["alpha"] == pytest.approx(0.05 / 2) and out["C"]["lower"] == pytest.approx(1.5 - cot(0.025) * 0.1)
+    assert out["D"]["alpha"] == pytest.approx(0.05 / 1) and out["D"]["lower"] == pytest.approx(0.5 - cot(0.05) * 0.1)
+    # with A at m / s = 5 the step-down never starts: nothing is shown at .05/4, so B and C are not shown either
+    out = stats.holm_lower_bounds({**d, "A": [0.4, 0.6]}, 0.0, 0.05, method="t")
+    assert not any(v["above"] for v in out.values())
+    assert all(v["alpha"] == pytest.approx(0.05 / 4) for v in out.values())
+    # a bound equal to the threshold is not above it (zero spread: the bound is the mean, 0.01)
+    assert not stats.holm_lower_bounds({"E": [0.01, 0.01]}, 0.01, 0.05, method="t")["E"]["above"]
+    # the threshold is the margin: with 1.2 only A is above it (B's bound at .05/3 is 2.2 - 1.908 = 0.29)
+    assert [k for k, v in stats.holm_lower_bounds(d, 1.2, 0.05, method="t").items() if v["above"]] == ["A"]
+    for bad in (lambda: stats.holm_lower_bounds({}, 0.0, 0.05), lambda: stats.holm_lower_bounds(d, 0.0, 0.5),
+                lambda: stats.holm_lower_bounds(d, float("nan"), 0.05)):
+        with pytest.raises((ValueError, TypeError)):
+            bad()
+
+
+# ---- P1's admissibility projected to the look's sizes (PREREGISTRATION 8, Correction 30) -----------------------------
+
+def test_the_instances_each_p1_condition_has_in_the_look():
+    assert stats.p1_instances(110, 90) == {"FA": 200, "Q": 200, "CW": 200, "R1": 200, "DD": 110, "REC": 110,
+                                           "T": 110, "SP": 90, "MC": 120, "HOM": 20, "MIS": 90, "FAMH": 10}
+
+
+def test_a_projected_bound_is_the_estimate_less_t_sd_over_root_n_at_the_looks_count():
+    # t[0.95, df 9] = 1.833113 (tabulated): 0.0 - 1.833113 x 0.5 / sqrt(10); t[0.95, df 199] = 1.652547
+    assert stats.projected_bound(0.0, 0.5, 10) == pytest.approx(-1.833113 * 0.5 / math.sqrt(10), abs=1e-6)
+    assert stats.projected_bound(0.3, 2.0, 200) == pytest.approx(0.3 - 1.652547 * 2.0 / math.sqrt(200), abs=1e-6)
+    assert stats.projected_bound(0.25, 0.0, 40) == 0.25
+    for bad in ((math.nan, 1.0, 10), (0.0, -1.0, 10), (0.0, 1.0, 1), (0.0, 1.0, 2.5)):
+        with pytest.raises((ValueError, TypeError)):
+            stats.projected_bound(*bad)
+
+
+def test_projected_holm_is_holms_step_down_on_the_projected_bounds():
+    # the same means and sds as raw samples of ten (five at m - a and five at m + a, a = sd sqrt(9/10)) give the same
+    # Holm bounds through holm_lower_bounds with the t method
+    fams = {"A": (0.30, 0.05), "B": (0.08, 0.06), "C": (0.02, 0.01), "D": (0.0, 0.02)}
+    raw = {k: [m - sd * math.sqrt(0.9)] * 5 + [m + sd * math.sqrt(0.9)] * 5 for k, (m, sd) in fams.items()}
+    by_raw = stats.holm_lower_bounds(raw, 0.01, 0.05, method="t")
+    by_projection = stats.projected_holm(fams, 10, 0.01)
+    assert {k: v["above"] for k, v in by_projection.items()} == {k: v["above"] for k, v in by_raw.items()}
+    for k in fams:
+        assert by_projection[k]["lower"] == pytest.approx(by_raw[k]["lower"], abs=1e-12)
+        assert by_projection[k]["alpha"] == by_raw[k]["alpha"]
+    # with no spread the bounds are the means: A, B and C exceed 0.01 at their levels, D does not
+    flat = stats.projected_holm({k: (m, 0.0) for k, (m, _) in fams.items()}, 10, 0.01)
+    assert [k for k, v in flat.items() if v["above"]] == ["A", "B", "C"]
+
+
+def p1_entries(**change):
+    base = {c: {"estimate": 0.0, "sd": 0.001} for c in ("FA", "DD", "REC", "Q", "CW", "R1", "SP", "MC", "HOM", "T",
+                                                        "MIS")}
+    base["FAMH"] = {"families": {f"F{i}": {"estimate": 0.0, "sd": 0.001} for i in range(9)}}
+    base.update(change)
+    return base
+
+
+MARGINS_P1 = {"FA": 1.0, "DD": 6, "REC": 8, "Q": 1.0, "CW": 2.0, "R1": 0.01, "SP": 0.002, "MC": 0.002, "HOM": 0.002,
+              "T": 0.002, "MIS": 0.005}
+
+
+def test_p1_counts_when_every_condition_is_projected_met_and_a_missing_estimate_counts_as_met():
+    counts = stats.p1_instances(110, 110)
+    out = stats.projected_admissibility(p1_entries(), MARGINS_P1, counts, 0.01)
+    assert out["counts"] is True and out["FAMH"]["met"] is True
+    assert out["SP"]["instances"] == 110 and out["SP"]["margin"] == 0.002
+    assert out["SP"]["bound"] == pytest.approx(-stats.t_quantile(0.95, 109) * 0.001 / math.sqrt(110), abs=1e-15)
+    # SP: an estimate of -0.0015 with sd 0.01 at 110 instances: -0.0015 - 1.659 x 0.01 / sqrt(110) = -0.00308 < -0.002
+    out = stats.projected_admissibility(p1_entries(SP={"estimate": -0.0015, "sd": 0.01}), MARGINS_P1, counts, 0.01)
+    assert out["SP"]["met"] is False and out["counts"] is False
+    assert out["SP"]["bound"] == pytest.approx(-0.0015 - 1.658848 * 0.01 / math.sqrt(110), abs=1e-6)
+    # the same estimate at a look of 400 per family: -0.0015 - 1.648 x 0.01 / sqrt(400) = -0.00232: still not met;
+    # with sd 0.005, -0.0015 - 1.649 x 0.005 / 20 = -0.00191: met
+    big = stats.p1_instances(400, 400)
+    assert stats.projected_admissibility(p1_entries(SP={"estimate": -0.0015, "sd": 0.005}), MARGINS_P1, big,
+                                         0.01)["SP"]["met"] is True
+    # no estimate on the confirmation split: met
+    out = stats.projected_admissibility(p1_entries(MIS={"estimate": None, "sd": None}), MARGINS_P1, counts, 0.01)
+    assert out["MIS"] == {"estimate": None, "sd": None, "instances": 90, "bound": None, "margin": 0.005, "met": True}
+    # FAMH: one family whose Holm-adjusted bound exceeds 0.01 makes P1 not count
+    famh = p1_entries()
+    famh["FAMH"]["families"]["F3"] = {"estimate": 0.05, "sd": 0.001}
+    out = stats.projected_admissibility(famh, MARGINS_P1, counts, 0.01)
+    assert out["FAMH"]["met"] is False and out["counts"] is False and out["FAMH"]["margin"] == 0.01
+    assert out["FAMH"]["families"]["F3"]["bound"] == pytest.approx(
+        0.05 - stats.t_quantile(1 - 0.05 / 9, 9) * 0.001 / math.sqrt(10), abs=1e-12)
+    # no spread on the confirmation split counts as met too (Correction 39), for a condition and for FAMH
+    out = stats.projected_admissibility(p1_entries(SP={"estimate": -0.5, "sd": None}), MARGINS_P1, counts, 0.01)
+    assert out["SP"]["met"] is True and out["SP"]["bound"] is None and out["counts"] is True
+    # Correction 40 item 5: a family with no spread has no bound and is never shown harmed, Holm stays over the
+    # nine, and the other families are still judged (at 0.05 / 9 for the first step)
+    famh = p1_entries()
+    famh["FAMH"]["families"]["F3"] = {"estimate": 0.05, "sd": None}
+    out = stats.projected_admissibility(famh, MARGINS_P1, counts, 0.01)
+    assert out["FAMH"]["met"] is True and out["FAMH"]["families"]["F3"]["bound"] is None
+    assert out["FAMH"]["families"]["F0"]["bound"] == pytest.approx(
+        0.0 - stats.t_quantile(1 - 0.05 / 9, 9) * 0.001 / math.sqrt(10), abs=1e-15)
+    famh["FAMH"]["families"]["F5"] = {"estimate": 0.05, "sd": 0.001}    # harm in another family is still shown
+    out = stats.projected_admissibility(famh, MARGINS_P1, counts, 0.01)
+    assert out["FAMH"]["met"] is False and out["counts"] is False
+
+
 # ---- inputs ----------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("call", [
     lambda: stats.summary([1.0]),
     lambda: stats.summary([1.0, float("nan")]),
+    lambda: stats.conservative_bounds([0.02, float("inf"), 0.03], 0.99, "two"),   # what the gains rest on too
+    lambda: stats.conservative_bounds([0.02, float("nan"), 0.03], 0.99, "two"),
     lambda: stats.summary([[1.0, 2.0]]),
     lambda: stats.t_bounds([1, 2], 1.0),
     lambda: stats.t_bounds([1, 2], 0.9, "both"),

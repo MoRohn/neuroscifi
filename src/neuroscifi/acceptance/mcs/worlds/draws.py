@@ -95,7 +95,7 @@ import json
 import math
 
 from .. import seal
-from .streams import (Domain, DomainError, chance, expit, hex_token, integer, log_uniform, logit, permutation,
+from .streams import (AUDIT_LABEL, AUDIT_RECOUNT, AUDIT_SETS, Domain, DomainError, chance, expit, hex_token, integer, log_uniform, logit, permutation,
                       poisson, quantise, require_kind, token, truncated_normal, uniform)
 
 DAY = 86_400
@@ -741,20 +741,26 @@ def draw(domain: Domain, family: str, index: int, *, horizon: int = MAX_HORIZON,
 PUBLIC_SIZES = {      # EVALUATION_PLAN 4.6 (B-readhazard as every other small family)
     "development": {"B-mixed": 20, "B-sparse": 20, **{f: 5 for f in FAMILIES[2:]}},
     "selection": {"B-mixed": 20, "B-sparse": 20},
-    "confirmation": {"B-mixed": 20, "B-sparse": 20, "B-correct": 10, "B-homogeneous": 10},
+    # the nine small families at 10 each were added by PREREGISTRATION Correction 30 (P1's projected admissibility);
+    # each instance has its own named streams, so no earlier instance of the split changed
+    "confirmation": {"B-mixed": 20, "B-sparse": 20, "B-correct": 10, "B-homogeneous": 10,
+                     **{f: 10 for f in SMALL_FAMILIES}},
 }
 
 
 LOOK_CEILING = 400      # instances per primary family: the hard ceiling of the compute-budget cap (R-D)
+B_CORRECT = 120         # PREREGISTRATION 5 and Correction 2 (40 before it): the instances FM needs to be a test
 
 
 def look_sizes(n_mixed: int, n_sparse: int) -> dict:
     """The instances of a look (PREREGISTRATION 5): n_M and n_S are multiples of 10 from 40 to the hard ceiling of
-    400; the cap in force is the compute budget's, fixed as a number in part 2 (PREREGISTRATION 8, ruling R-D)."""
+    400; the cap in force is the compute budget's, fixed as a number in part 2 (PREREGISTRATION 8, ruling R-D).
+    B-correct has B_CORRECT instances (Correction 2). A size changes no draw: an instance is a function of its
+    domain, family and index only."""
     for name, n in (("n_M", n_mixed), ("n_S", n_sparse)):
         if isinstance(n, bool) or not isinstance(n, int) or not 40 <= n <= LOOK_CEILING or n % 10:
             raise ValueError(f"{name} is a multiple of 10 from 40 to {LOOK_CEILING} (PREREGISTRATION 8)")
-    return {"B-mixed": n_mixed, "B-sparse": n_sparse, "B-correct": 40, "B-homogeneous": 20,
+    return {"B-mixed": n_mixed, "B-sparse": n_sparse, "B-correct": B_CORRECT, "B-homogeneous": 20,
             **{f: 10 for f in SMALL_FAMILIES}}
 
 
@@ -774,6 +780,20 @@ def rehearsal_set(freeze_commit: str, preregistration_sha256: str, look: str, n_
     """The freeze's public rehearsal set (ARCHITECTURE 16.5), at a look's sizes."""
     return _set(Domain.rehearsal(freeze_commit, preregistration_sha256, look), "public",
                 look_sizes(n_mixed, n_sparse), horizon)
+
+
+def audit_domain(k: int) -> Domain:
+    """Leak-audit set k's public domain (streams.Domain.audit; PREREGISTRATION 8, Corrections 25 and 31): only the
+    fixed labels audit-00 to audit-199 exist, and nobody chooses a first label."""
+    try:
+        return Domain.audit(k)
+    except DomainError as exc:
+        raise ValueError(str(exc)) from None
+
+
+def audit_set(k: int, n_mixed: int, n_sparse: int, *, horizon: int = MAX_HORIZON) -> list[World]:
+    """Leak-audit set k at a look's sizes, for counting the audit's false alarms on clean sets (no arm is run)."""
+    return _set(audit_domain(k), "public", look_sizes(n_mixed, n_sparse), horizon)
 
 
 def sealed_set(open_digest: str, n_mixed: int, n_sparse: int, *, repo=None,
@@ -853,9 +873,9 @@ def task_by_time(world: World) -> dict:
             "readings": counts, "relation": {s["root"]: world.truth["relations"][s["root"]] for s in tasks}}
 
 
-__all__ = ["CHANGING", "CONTROL_READING_ERROR", "CONTROL_REFERENCE_ERROR", "CONTROL_REFERENCE_FLIP", "DAY",
+__all__ = ["AUDIT_LABEL", "AUDIT_RECOUNT", "AUDIT_SETS", "B_CORRECT", "CHANGING", "CONTROL_READING_ERROR", "CONTROL_REFERENCE_ERROR", "CONTROL_REFERENCE_FLIP", "DAY",
            "FAMILIES", "HAZARD_PER_CYCLE", "HORIZONS", "MAX_HORIZON", "META_RANGES", "OBSERVATION_FIELDS",
-           "PAIR_GAP_CYCLES", "PER_READING_HAZARD", "PLAN_FIXED", "PUBLIC_SIZES", "RAMP_CYCLES", "READINGS_PER_CYCLE",
+           "PAIR_GAP_CYCLES", "audit_domain", "audit_set", "PER_READING_HAZARD", "PLAN_FIXED", "PUBLIC_SIZES", "RAMP_CYCLES", "READINGS_PER_CYCLE",
            "READING_CLOCK", "REGIMES", "SMALL_FAMILIES", "STRATA", "UNREGISTERED", "World", "canonical",
            "change_points", "check_ranges", "development", "digest", "draw", "draw_ranges", "evidence_digest",
            "exposure", "from_canonical", "hazard_key", "look_sizes", "observation", "oracle_errors", "owner_answer",

@@ -28,12 +28,17 @@ with the names of the conditions that decided it. The order is fixed: controls; 
 exercised; unsupported; the conjunction for supported. There is no weighted sum anywhere: each condition is judged
 alone against its own margin, so no size of gain can make up for one failed constraint.
 
-Comparators have roles (`comparators`, preregistered): {name: {"role": "harm" | "gating", "admissible_if": (names)}}.
-Exactly one comparator has role "harm" and it always gates. A "gating" comparator may be CONDITIONAL: it gates only
+Comparators have roles (`comparators`, preregistered): {name: {"role": "harm" | "gating" | "ablation",
+"admissible_if": (names)}}. Exactly one comparator has role "harm" and it always gates. An "ablation" (A1, the
+candidate's own code with one part off: PREREGISTRATION 10, Correction 3) is the comparator of non-inferiority
+conditions only: no gain condition may name it, it gates no gain, it has no `admissible_if`, and a condition against
+it that fails is "unsupported", never "harmful". A "gating" comparator may be CONDITIONAL: it gates only
 if every condition named in its `admissible_if` is met on the comparator's OWN results (`comparator_results`:
 {comparator: {condition name: condition}}, computed by the harness from the non-candidate arms; for P1, its own
 FA, DD, REC, ... against C1). Admissibility is decided here, before `on_valid` and before the candidate is read, so
-nothing of the candidate can move it. An inadmissible comparator does not gate: the conditions against it are still
+nothing of the candidate can move it. One of those conditions with no bound counts as met (PREREGISTRATION,
+Correction 41: what cannot be evaluated does not remove the gate), and its reason says so. An inadmissible
+comparator does not gate: the conditions against it are still
 read, checked and judged, and are listed as "not admissible (reported)". That is the ONLY way a condition does not
 gate: there is no "reported, not gated" kind, flag or option.
 
@@ -44,7 +49,20 @@ condition like any other: the harness computes its estimate and bounds from the 
 A condition is a mapping {estimate, lower, upper, margin, direction, kind} (gain conditions may add "unchanged",
 the share of instances whose paired difference is exactly 0). direction "higher" means a larger value is better
 for the candidate (or, for a control, is what the control needs); "lower" the opposite. lower <= estimate <= upper,
-all finite (an open one-sided bound may be -inf / +inf on its open side). By kind:
+all finite, except that an open side of a bound is infinite: -inf (or null) for `lower`, +inf (or null) for
+`upper`.
+
+A gain, non-inferiority or budget condition (RATE_KINDS) with BOTH bounds infinite has NO BOUND (PREREGISTRATION 9,
+Correction 13: a rate whose bootstrap had to draw too many resamples again, or that too few instances carry): its
+estimate may be a number, NaN or null, and it is judged unresolved (neither met nor failed; the verdict cannot be
+"supported" on it). A zero-tolerance condition is an exact counter judged by its estimate alone, which must be a
+finite number; its bounds are irrelevant. A control's estimate must be a finite number, and a control with an
+infinite bound on the side that matters does not pass.
+
+The JSON form (encode): no NaN and no infinity ever reaches a ledger line or an output file. An infinite `lower` is
+written null, an infinite `upper` null, a NaN estimate null, and a condition with no bound carries "no_bound": true.
+check() reads that form exactly as the in-memory one, so `verify` can run decide() again on the recorded
+conditions. By kind:
 
   gain             estimate = paired difference against one comparator; margin = minimum useful size (>= 0, in the
                    direction of "better"). Shown: lower > 0 and estimate >= margin (direction "lower": upper < 0 and
@@ -69,13 +87,15 @@ import math
 VERDICTS = ("void", "supported", "harmful", "unsupported", "inconclusive", "not_exercised")
 KINDS = ("gain", "non_inferiority", "zero_tolerance", "budget", "control")
 DIRECTIONS = ("higher", "lower")
-ROLES = ("harm", "gating")
+ROLES = ("harm", "gating", "ablation")
 FIELDS = frozenset({"estimate", "lower", "upper", "margin", "direction", "kind"})
-OPTIONAL = frozenset({"unchanged"})
+OPTIONAL = frozenset({"unchanged", "no_bound"})
+RATE_KINDS = ("gain", "non_inferiority", "budget")   # the kinds a "no bound" applies to (Correction 13)
 NOT_EXERCISED_SHARE = 0.8      # evaluation.md 7.2: unchanged in at least 80 % of instances
 GATES = "gating"
 HARM_GATES = "gating (harm comparator)"
 NOT_ADMISSIBLE = "not admissible (reported)"
+ABLATION = "ablation (non-inferiority only)"
 
 
 @dataclass(frozen=True)
@@ -105,6 +125,11 @@ def _number(value, what: str, *, open_side: float | None = None) -> float:
     return value
 
 
+def _bound(value, what: str, side: float) -> float:
+    """A bound: a finite number, or its open side (null, or that infinity)."""
+    return side if value is None else _number(value, what, open_side=side)
+
+
 def _check(name: str, cond) -> dict:
     """The condition, validated; raises Malformed with plain words."""
     if not isinstance(cond, Mapping):
@@ -119,12 +144,23 @@ def _check(name: str, cond) -> dict:
     if cond["direction"] not in DIRECTIONS:
         raise Malformed(f"{name}: direction must be 'higher' or 'lower', not {cond['direction']!r}")
     out = {"kind": cond["kind"], "direction": cond["direction"],
-           "estimate": _number(cond["estimate"], f"{name}: estimate"),
-           "lower": _number(cond["lower"], f"{name}: lower", open_side=-math.inf),
-           "upper": _number(cond["upper"], f"{name}: upper", open_side=math.inf),
+           "lower": _bound(cond["lower"], f"{name}: lower", -math.inf),
+           "upper": _bound(cond["upper"], f"{name}: upper", math.inf),
            "margin": _number(cond["margin"], f"{name}: margin")}
-    if not out["lower"] <= out["estimate"] <= out["upper"]:
-        raise Malformed(f"{name}: lower <= estimate <= upper does not hold")
+    estimate = cond["estimate"]
+    if out["kind"] in RATE_KINDS and _unbounded(out):     # no bound: a number, NaN or null (Correction 13)
+        if estimate is None:
+            out["estimate"] = math.nan
+        elif isinstance(estimate, bool) or not isinstance(estimate, (int, float)) or math.isinf(estimate):
+            raise Malformed(f"{name}: estimate is not a number")
+        else:
+            out["estimate"] = float(estimate)
+    else:
+        out["estimate"] = _number(estimate, f"{name}: estimate")
+        if out["kind"] != "zero_tolerance" and not out["lower"] <= out["estimate"] <= out["upper"]:
+            raise Malformed(f"{name}: lower <= estimate <= upper does not hold")
+    if "no_bound" in cond and (cond["no_bound"] is not True or out["kind"] not in RATE_KINDS or not _unbounded(out)):
+        raise Malformed(f"{name}: 'no_bound' is true, and only on a rate condition with both bounds infinite")
     if out["kind"] in ("gain", "non_inferiority") and out["margin"] < 0:
         raise Malformed(f"{name}: a {out['kind']} margin is a size and cannot be negative")
     if out["kind"] == "non_inferiority" and out["margin"] == 0:
@@ -141,6 +177,30 @@ def _check(name: str, cond) -> dict:
     return out
 
 
+def encode(c: dict) -> dict:
+    """A checked condition (check) in its JSON form: no NaN, no infinity (module docstring)."""
+    out = {"kind": c["kind"], "direction": c["direction"], "margin": c["margin"],
+           "lower": None if c["lower"] == -math.inf else c["lower"],
+           "upper": None if c["upper"] == math.inf else c["upper"],
+           "estimate": None if math.isnan(c["estimate"]) else c["estimate"]}
+    if "unchanged" in c:
+        out["unchanged"] = c["unchanged"]
+    if c["kind"] in RATE_KINDS and _unbounded(c):
+        out["no_bound"] = True
+    return out
+
+
+def check(name: str, cond) -> dict:
+    """The condition checked and normalised (bounds as floats, an infinite open side, a NaN estimate where there is
+    no bound); Malformed with plain words otherwise."""
+    return _check(name, cond)
+
+
+def _unbounded(c: dict) -> bool:
+    """Both bounds infinite: the condition has no bound."""
+    return c["lower"] == -math.inf and c["upper"] == math.inf
+
+
 def _better(c: dict) -> tuple[float, float, float]:
     """(estimate, lower, upper) turned so that larger is better."""
     if c["direction"] == "higher":
@@ -149,7 +209,8 @@ def _better(c: dict) -> tuple[float, float, float]:
 
 
 def _within(c: dict) -> bool:
-    """A budget or control met: the bound on the side that matters is within the margin."""
+    """A budget or control met: the bound on the side that matters is within the margin (an infinite bound never
+    is)."""
     return c["upper"] <= c["margin"] if c["direction"] == "lower" else c["lower"] >= c["margin"]
 
 
@@ -161,8 +222,10 @@ def _breached(c: dict) -> bool:
 def _judge(c: dict) -> tuple[str, str]:
     """('met' | 'harm' | 'excluded' | 'open', plain words) for one candidate condition."""
     kind = c["kind"]
-    if kind == "zero_tolerance":
+    if kind == "zero_tolerance":             # an exact counter: its estimate decides, its bounds are irrelevant
         return ("met", "counter is 0") if c["estimate"] == 0 else ("harm", f"counter is {c['estimate']:g}, not 0")
+    if _unbounded(c):
+        return "open", "no bound (Correction 13): neither met nor failed"
     if kind == "budget":
         if _within(c):
             return "met", "within its cap"
@@ -205,15 +268,25 @@ def _expected(expected: Mapping) -> dict:
 
 
 def _comparators(comparators: Mapping, spec: dict) -> tuple[str, dict]:
-    """(the harm comparator, {conditional comparator: its admissible_if names}), checked against the conditions."""
+    """(the harm comparator, {conditional comparator: its admissible_if names}), checked against the conditions. A
+    harm or gating comparator needs a gain against it; an ablation needs a condition against it and admits no gain
+    and no admissible_if."""
     if not isinstance(comparators, Mapping) or not comparators:
         raise ValueError("comparators: the preregistered {name: {'role', 'admissible_if'}} is required")
     harm, conditional = [], {}
     for name, c in comparators.items():
         if not isinstance(c, Mapping) or not set(c) <= {"role", "admissible_if"} or c.get("role") not in ROLES:
-            raise ValueError(f"comparator {name}: {{'role': 'harm' or 'gating', optional 'admissible_if'}}")
+            raise ValueError(f"comparator {name}: {{'role': 'harm', 'gating' or 'ablation', optional 'admissible_if'}}")
         if c["role"] == "harm":
             harm.append(name)
+        if c["role"] == "ablation":
+            against = [kind for kind, comp in spec.values() if comp == name]
+            if "admissible_if" in c:
+                raise ValueError(f"comparator {name}: an ablation has no admissibility")
+            if not against or set(against) != {"non_inferiority"}:
+                raise ValueError(f"comparator {name}: an ablation is the comparator of non-inferiority conditions only, "
+                                 "and of at least one")
+            continue
         if "admissible_if" in c:
             names = c["admissible_if"]
             if c["role"] == "harm":
@@ -279,7 +352,7 @@ def decide(controls: Mapping, candidate: Callable[[], Mapping], expected: Mappin
         return Verdict("void", tuple(failed), False, reasons=reasons)
 
     # 2. the comparators' admissibility, from their own results only, before anything of the candidate is read
-    status = {name: GATES for name in comparators}
+    status = {name: ABLATION if c["role"] == "ablation" else GATES for name, c in comparators.items()}
     status[harm_comparator] = HARM_GATES
     stray = sorted(str(n) for n in set(comparator_results) - set(conditional))
     if stray:
@@ -299,6 +372,8 @@ def decide(controls: Mapping, candidate: Callable[[], Mapping], expected: Mappin
             if c["kind"] == "control":
                 return Verdict("void", (name,), False, reasons={name: f"{cname} is a control, not an outcome"})
             state, words = _judge(c)
+            if c["kind"] in RATE_KINDS and _unbounded(c):    # Correction 41: what cannot be evaluated does not
+                state, words = "met", "no bound: counts as met for admissibility (Correction 41)"  # remove the gate
             reasons[f"{name}: {cname}"] = words
             if state != "met":
                 unmet.append(cname)
@@ -365,5 +440,5 @@ def decide(controls: Mapping, candidate: Callable[[], Mapping], expected: Mappin
     return verdict("inconclusive", [n for n in gating if judged[n][0] != "met"])
 
 
-__all__ = ["DIRECTIONS", "FIELDS", "GATES", "HARM_GATES", "KINDS", "Malformed", "NOT_ADMISSIBLE",
+__all__ = ["ABLATION", "DIRECTIONS", "RATE_KINDS", "check", "encode", "FIELDS", "GATES", "HARM_GATES", "KINDS", "Malformed", "NOT_ADMISSIBLE",
            "NOT_EXERCISED_SHARE", "ROLES", "VERDICTS", "Verdict", "decide"]

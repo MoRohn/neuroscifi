@@ -1,24 +1,31 @@
 """acceptance/mcs/seal.py: sealed sets by construction, every protection a refusal. The drand arithmetic on known
 rounds; the preregistered look names; the refusals before an open line (a name not preregistered, a second open
 look, a dirty tree, a freeze the remote itself does not show, a remote that is not GitHub, a changed
-preregistration, no generator; no margin to choose); the refusals before a completing line (no witness, a push
-witnessed too late, the line gone from the remote, local time before the round, another numpy, a tree or generator
-that is not the freeze, relays that disagree, a margin that is not the rule's); abandon; verify; and the seed's fixed
-encoding. No test reaches the network: tests/conftest.py replaces seal._fetch and seal._activity with failures and
-lets seal._ls_remote ask only a local path; these tests give them fakes (a bare repository stands for GitHub)."""
-from datetime import datetime, timezone
+preregistration, no generator, a thresholds file that fails a check of EVALUATION_PLAN 10.1, no rehearsal that ran to
+a result at the freeze; no margin to choose); the refusals before a completing line (no witness, a push witnessed too
+late, the line gone from the remote, local time before the round, another numpy, a tree or generator that is not
+the freeze, relays that disagree, a margin that is not the rule's, the 7-day limit), and which of them may be retried
+and which close the line; abandon, of an open or a completed look without a result, with the output's hash; verify,
+with the set drawn again, the result line, the output file and the rehearsal record; and the seed's fixed encoding.
+No test reaches the network: tests/conftest.py replaces seal._fetch and seal._activity with failures and lets
+seal._ls_remote ask only a local path; these tests give them fakes (a bare repository stands for GitHub). The site
+(the frozen repository with the measurement package, the thresholds file and the rehearsal) is test_mcs_final's."""
 import hashlib
 import json
 import math
-import os
-import subprocess
+import shutil
 from types import SimpleNamespace
 import urllib.error
 
 import numpy as np
 import pytest
+from test_mcs_final import (FAIL, GH, NOW, SMALL, Fake, confirmation_file, forget_kept_draws, write_thresholds,  # noqa: F401,E501
+                            kept_draws, make_site, rehearsed, small, thresholds_file)
+from test_mcs_final import run as final_run
 
-from neuroscifi.acceptance.mcs import seal, stats
+from neuroscifi.acceptance.mcs import confirmation, final, seal, stats, thresholds
+from neuroscifi.acceptance.mcs.worlds import draws
+from neuroscifi.acceptance.mcs.worlds.streams import Domain
 
 # drand round 1 of the default chain, as api.drand.sh and drand.cloudflare.com both served it (checked by hand on
 # 2026-11-30): its randomness is the SHA-256 of its signature.
@@ -27,10 +34,8 @@ ROUND_1 = {"round": 1, "randomness": "101297f1ca7dc44ef6088d94ad5fb7ba03455dc33d
                         "10104990e7cb424998203d8f7de586fb7fa5f60045417a432684f85093b06ca91c769f0e7ca19268375e659c2a23"
                         "52b4655",
            "previous_signature": "176f93498eac9ca337150b46d21dd58673ea4e3581185f869672e59fa4cb390a"}
-GH = "https://github.com/lane/sealed.git"
 NAMES = "### Look names\n\n```text\nM1-L1\nM1-L2\nM1-L1-R1\n```\n"
 PREREG = "conditions, margins, n = 40\n\n" + NAMES
-NOW = datetime(2026, 11, 30, 12, 0, 7, tzinfo=timezone.utc).timestamp()
 
 
 def beacon(r, signature=b"look"):
@@ -52,58 +57,15 @@ class Clock:
 
 
 def git(repo, *args):
+    import subprocess
     return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
-
-
-class Site:
-    """A checkout whose origin is a GitHub URL; a bare repository stands for GitHub, `events` for its activity
-    record, `answers` for what each relay says."""
-
-    def __init__(self, work, bare):
-        self.work, self.bare, self.events, self.answers, self.calls = work, bare, [], {}, []
-
-    @property
-    def ledger(self):
-        return self.work / seal.LEDGER_NAME
-
-    def push(self, at, ref="main"):
-        heads = git(self.bare, "for-each-ref", "--format=%(objectname)", f"refs/heads/{ref}")
-        git(self.work, "push", "-q", "--force", str(self.bare), f"HEAD:refs/heads/{ref}")
-        self.events.append({"id": len(self.events) + 1, "activity_type": "push", "ref": f"refs/heads/{ref}",
-                            "before": heads or "0" * 40, "after": git(self.work, "rev-parse", "HEAD"),
-                            "timestamp": seal._iso(at)})
-
-    def commit(self, message="ledger", *paths):
-        git(self.work, "add", *(paths or ("-A",)))
-        git(self.work, "commit", "-q", "-m", message)
 
 
 @pytest.fixture
 def site(tmp_path, monkeypatch):
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    for k, v in (("NAME", "Lane"), ("EMAIL", "lane@example.invalid")):
-        monkeypatch.setenv(f"GIT_AUTHOR_{k}", v)
-        monkeypatch.setenv(f"GIT_COMMITTER_{k}", v)
-    bare, work = tmp_path / "github.git", tmp_path / "work"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
-    subprocess.run(["git", "init", "-q", "-b", "main", str(work)], check=True)
-    for rel, text in ((seal.PREREGISTRATION_NAME, PREREG), (f"{seal.GENERATOR_NAME}/__init__.py", ""),
-                      (f"{seal.GENERATOR_NAME}/draw.py", "def draw(seed):\n    return seed\n"),
-                      (".gitignore", "*.local.py\n")):
-        (work / rel).parent.mkdir(parents=True, exist_ok=True)
-        (work / rel).write_text(text)
-    s = Site(work, bare)
-    s.commit("freeze")
-    git(work, "remote", "add", "origin", GH)
-    s.push(NOW - 86400)
-    guarded = seal._ls_remote
-    monkeypatch.setattr(seal, "_ls_remote", lambda url, branch: guarded(str(bare) if url == GH else url, branch))
-
-    def activity(repository, ref):          # every event, whatever ref was asked: the witness filters itself
-        assert repository == "lane/sealed" and ref == "refs/heads/main"
-        return [dict(e) for e in s.events]
-    monkeypatch.setattr(seal, "_activity", activity)
+    """test_mcs_final's site, with every relay's answer recorded (`answers`, `calls`)."""
+    s = make_site(tmp_path, monkeypatch)
+    s.answers, s.calls = {}, []
 
     def fetch(url, timeout):
         s.calls.append(url)
@@ -113,9 +75,13 @@ def site(tmp_path, monkeypatch):
     return s
 
 
-def open_(s, clock=NOW, **kw):
-    args = {"look": "M1-L1", "mechanism": "M1", "note": "first sealed look at M1", "repo": s.work,
-            "clock": Clock(clock), **kw}
+def open_(s, clock=NOW, rehearse=True, **kw):
+    """seal open with the rehearsal record of the current freeze (rehearse=False: the scratch paths of no rehearsal,
+    for a refusal that must come before that check)."""
+    look = kw.pop("look", "M1-L1")
+    ledger, output = rehearsed(s, look) if rehearse else s.scratch(look)
+    args = {"look": look, "mechanism": "M1", "note": "first sealed look at M1", "repo": s.work, "clock": Clock(clock),
+            "rehearsal_ledger": ledger, "rehearsal_output": output, **kw}
     return seal.open_look(**args)
 
 
@@ -141,6 +107,8 @@ def refused(s, words, call):
     with pytest.raises(seal.Refused, match=words):
         call()
     assert (s.ledger.read_bytes() if s.ledger.exists() else None) == before
+
+
 
 
 # ---- drand rounds ----------------------------------------------------------------------------------------------------
@@ -252,6 +220,7 @@ def test_look_names_are_one_fenced_block_under_the_fixed_heading():
             seal.look_names(text)
 
 
+
 # ---- open ------------------------------------------------------------------------------------------------------------
 
 def test_open_writes_one_line_committing_to_the_round_an_hour_ahead(site):
@@ -260,12 +229,20 @@ def test_open_writes_one_line_committing_to_the_round_an_hour_ahead(site):
     assert line["event"] == "open" and line["look"] == "M1-L1" and line["mechanism"] == "M1"
     head = git(site.work, "rev-parse", "HEAD")
     assert line["freeze_commit"] == head == line["remote_head"]
-    assert (line["repository"], line["remote_url"], line["branch"]) == ("lane/sealed", GH, "main")
+    assert (line["repository"], line["remote_url"], line["branch"]) == ("lane/look", GH, "main")
     assert line["preregistration"] == seal.PREREGISTRATION_NAME
-    assert line["preregistration_sha256"] == hashlib.sha256(PREREG.encode()).hexdigest()
-    assert line["generator"] == {f"{seal.GENERATOR_NAME}/__init__.py": hashlib.sha256(b"").hexdigest(),
-                                 f"{seal.GENERATOR_NAME}/draw.py":
-                                     hashlib.sha256(b"def draw(seed):\n    return seed\n").hexdigest()}
+    assert line["preregistration_sha256"] == hashlib.sha256((site.work / seal.PREREGISTRATION_NAME).read_bytes()
+                                                            ).hexdigest()
+    assert line["generator"] == {f"{seal.GENERATOR_NAME}/{p.name}": hashlib.sha256(p.read_bytes()).hexdigest()
+                                 for p in (final.SOURCE / seal.GENERATOR_NAME).glob("*.py")}
+    assert line["thresholds_sha256"] == hashlib.sha256((site.work / thresholds.NAME).read_bytes()).hexdigest()
+    ledger, output = site.scratch("M1-L1")
+    valid, result = [json.loads(x) for x in ledger.read_text().splitlines()]
+    assert line["rehearsal"] == {"digest": result["digest"], "output_sha256": hashlib.sha256(output.read_bytes()
+                                                                                             ).hexdigest(),
+                                 "verdict": "supported", "set_digest": valid["set_digest"],
+                                 "arm_digests": valid["arm_digests"], "voids": []}
+    assert line["confirmation_sha256"] == hashlib.sha256((site.work / confirmation.NAME).read_bytes()).hexdigest()
     assert line["numpy"] == np.__version__ and line["margin_seconds"] == 3600
     assert line["at"] == "2026-11-30T12:00:07Z"
     assert line["round"] == seal.earliest_round(math.floor(NOW), 3600)
@@ -277,7 +254,7 @@ def test_open_writes_one_line_committing_to_the_round_an_hour_ahead(site):
 
 def test_open_has_no_margin_to_choose(site):
     with pytest.raises(TypeError):
-        open_(site, margin=600)
+        open_(site, rehearse=False, margin=600)
     with pytest.raises(SystemExit):
         seal.main(["open", "--look", "M1-L1", "--mechanism", "M1", "--note", "x", "--margin", "600",
                    "--repo", str(site.work)])
@@ -285,34 +262,34 @@ def test_open_has_no_margin_to_choose(site):
 
 
 def test_open_refuses_a_name_that_is_not_preregistered(site):
-    refused(site, "not a preregistered look name", lambda: open_(site, look="M1-L9"))
+    refused(site, "not a preregistered look name", lambda: open_(site, rehearse=False, look="M1-L9"))
     (site.work / seal.PREREGISTRATION_NAME).write_text("conditions, margins, n = 40\n")
     site.commit("drop the list")
     site.push(NOW - 3600)
-    refused(site, "no heading", lambda: open_(site))
+    refused(site, "no heading", lambda: open_(site, rehearse=False))
 
 
 def test_open_refuses_a_blank_note_or_name(site):
     for kw, words in (({"note": "  "}, "note"), ({"look": ""}, "look"), ({"mechanism": "b\nc"}, "one line")):
-        refused(site, words, lambda: open_(site, **kw))
+        refused(site, words, lambda: open_(site, rehearse=False, **kw))
 
 
 def test_open_refuses_a_tree_that_is_not_the_freeze(site):
     (site.work / "scratch.txt").write_text("x")
-    refused(site, "uncommitted changes", lambda: open_(site))
+    refused(site, "uncommitted changes", lambda: open_(site, rehearse=False))
     (site.work / "scratch.txt").unlink()
     first = git(site.work, "rev-parse", "HEAD")
     (site.work / "mechanism.py").write_text("x = 1\n")
     site.commit("after the freeze")
     site.push(NOW - 3600)
-    refused(site, "differs from the freeze commit", lambda: open_(site, freeze=first))
+    refused(site, "differs from the freeze commit", lambda: open_(site, rehearse=False, freeze=first))
 
 
 def test_open_refuses_a_freeze_the_remote_does_not_show_even_with_a_faked_local_ref(site):
     (site.work / "mechanism.py").write_text("x = 1\n")
     site.commit("not pushed")
     git(site.work, "update-ref", "refs/remotes/origin/main", "HEAD")      # the attack of critique2.md CRITICAL 1.4
-    refused(site, "not on the remote's main", lambda: open_(site))
+    refused(site, "not on the remote's main", lambda: open_(site, rehearse=False))
     site.push(NOW - 3600)
     assert open_(site)["freeze_commit"] == git(site.work, "rev-parse", "HEAD")
 
@@ -324,12 +301,13 @@ def test_open_refuses_a_remote_head_this_checkout_does_not_have(site, tmp_path):
     git(other, "add", "-A")
     git(other, "commit", "-q", "-m", "elsewhere")
     git(other, "push", "-q", "origin", "main")
-    refused(site, "git fetch first", lambda: open_(site))
+    refused(site, "git fetch first", lambda: open_(site, rehearse=False))
 
 
 def test_the_remote_is_asked_without_any_local_git_rewrite(site, tmp_path, monkeypatch):
     """An `insteadOf` in the global or the checkout's git configuration could send ls-remote to a repository the
     agent controls. _ls_remote runs with no global or system configuration and outside the checkout."""
+    import subprocess
     decoy = tmp_path / "decoy"
     decoy.mkdir()
     config = tmp_path / "gitconfig"
@@ -345,7 +323,7 @@ def test_the_remote_is_asked_without_any_local_git_rewrite(site, tmp_path, monke
 
 def test_open_refuses_a_remote_that_is_not_github(site):
     git(site.work, "remote", "set-url", "origin", str(site.bare))
-    refused(site, "not on GitHub: a look needs a witness", lambda: open_(site))
+    refused(site, "not on GitHub: a look needs a witness", lambda: open_(site, rehearse=False))
     assert seal.github_repository("git@github.com:o/r.git") == "o/r"
     assert seal.github_repository("ssh://git@github.com/o/r") == "o/r"
     for bad in ("https://github.com.evil.example/o/r", "https://gitlab.com/o/r.git", "/srv/r.git"):
@@ -356,25 +334,245 @@ def test_open_refuses_a_remote_that_is_not_github(site):
 def test_open_refuses_a_preregistration_that_is_not_the_frozen_one(site):
     git(site.work, "update-index", "--assume-unchanged", seal.PREREGISTRATION_NAME)    # the tree looks clean
     (site.work / seal.PREREGISTRATION_NAME).write_text(PREREG + "n = 20\n")
-    refused(site, "not the one committed in the freeze commit", lambda: open_(site))
+    refused(site, "not the one committed in the freeze commit", lambda: open_(site, rehearse=False))
 
 
 def test_open_refuses_a_freeze_without_the_generator(site):
     git(site.work, "rm", "-q", "-r", seal.GENERATOR_NAME)
     site.commit("no generator")
     site.push(NOW - 3600)
-    refused(site, "has no file in the freeze commit", lambda: open_(site))
+    refused(site, "has no file in the freeze commit", lambda: open_(site, rehearse=False))
+
+
+@pytest.mark.parametrize("change, words", [
+    (lambda d: d.update(cap=45), "the cap 45"),
+    (lambda d: d["fixed"].update(delta=0.004), "fixed is not PREREGISTRATION 7"),
+    (lambda d: d["sizes"].update({"B-correct": 40}), "not the generator's"),
+    (lambda d: d["leak_audit"]["M1-L1"].update(alarms=2), "does not allow a look"),
+    (lambda d: d["n"]["M1-L1"].update({"B-mixed": 50}), "not the formula's"),
+])
+def test_open_refuses_a_thresholds_file_that_fails_a_check_before_any_level_is_spent(site, change, words):
+    """Correction 21: a look whose n is wrong or above the cap spends nothing."""
+    data = thresholds_file()
+    change(data)
+    write_thresholds(site, data)
+    site.commit("part 2, wrong")
+    site.push(NOW - 3600)
+    refused(site, words, lambda: open_(site, rehearse=False))
+    assert stats.next_look_alpha(lines(site), "M1") == stats.FIRST_LOOK
+
+
+def test_open_refuses_a_freeze_without_the_thresholds_file_or_a_product_file(site):
+    git(site.work, "rm", "-q", thresholds.NAME)
+    site.commit("no part 2 yet")
+    site.push(NOW - 3600)
+    refused(site, "mcs_thresholds.json is not in the freeze commit", lambda: open_(site, rehearse=False))
+    write_thresholds(site, thresholds_file())
+    git(site.work, "rm", "-q", final.PRODUCT_FILES[0])
+    site.commit("part 2, but a product file missing")
+    site.push(NOW - 3000)
+    ledger, output = site.scratch("M1-L1")
+    ledger.write_text("")
+    refused(site, f"{final.PRODUCT_FILES[0]} is not in the freeze commit", lambda: open_(site, rehearse=False))
+
+
+def test_open_refuses_without_a_rehearsal_that_ran_to_a_result_at_the_freeze(site):
+    refused(site, "no rehearsal of M1-L1 that ran to a result", lambda: open_(site, rehearse=False))
+    ledger, output = site.scratch("M1-L1")
+    fake = Fake(site)
+    fake.controls_["V1"] = FAIL                              # a void rehearsal does not count
+    final.rehearse("M1-L1", fake.harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
+                   clock=Clock(NOW - 3600))
+    assert [json.loads(x)["event"] for x in ledger.read_text().splitlines()] == ["void", "result"]
+    refused(site, "no rehearsal of M1-L1 that ran to a result", lambda: open_(site, rehearse=False))
+    ledger, output = rehearsed(site)
+    good = ledger.read_text()
+    rows = [json.loads(x) for x in good.splitlines()]
+    for change, words in ((lambda: output.write_bytes(output.read_bytes() + b" "), "does not hash"),
+                          (lambda: ledger.write_text(good.replace('"supported"', '"inconclusive"')), "altered"),
+                          (lambda: ledger.write_text("".join(json.dumps(r) + "\n" for r in rows[:1])), "ran to a result")):
+        change()
+        refused(site, words, lambda: open_(site, rehearse=False))
+        rehearsed(site)
+    bent = dict(rows[1], n={**SMALL, "B-mixed": 50})
+    bent["digest"] = seal.line_digest(bent)
+    ledger.write_text(json.dumps(rows[0]) + "\n" + json.dumps(bent) + "\n")
+    refused(site, "n is not the thresholds file's", lambda: open_(site, rehearse=False))
+
+
+def test_open_refuses_a_rehearsal_made_at_another_commit(site):
+    ledger, output = rehearsed(site)
+    old = (ledger.read_text(), output.read_bytes())
+    site.write("docs/mcs/NOTES.md", "a document\n")            # pins unchanged; the rehearsal seed is the commit's
+    site.commit("a note")
+    site.push(NOW - 3600)
+    ledger.write_text(old[0])
+    output.write_bytes(old[1])
+    refused(site, "do not record this freeze commit", lambda: open_(site, rehearse=False))
+    rows = [json.loads(x) for x in old[0].splitlines()]       # lines that claim this commit: the set gives them away
+    for r in rows:
+        r["freeze_commit"] = git(site.work, "rev-parse", "HEAD")
+        r["digest"] = seal.line_digest(r)
+    ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    refused(site, "not the freeze's rehearsal set drawn again", lambda: open_(site, rehearse=False))
+    ledger.write_text(old[0])
+    site.write(final.PRODUCT_FILES[1], "# another mechanism\n")    # pins changed, and the confirmation's with them
+    record = confirmation_file((site.work / thresholds.NAME).read_text())
+    record["pins"]["product_sha256"][final.PRODUCT_FILES[1].removeprefix("src/")] = hashlib.sha256(
+        b"# another mechanism\n").hexdigest()
+    site.write(confirmation.NAME, json.dumps(record))
+    site.commit("another mechanism")
+    site.push(NOW - 3000)
+    refused(site, "do not record this freeze commit", lambda: open_(site, rehearse=False))
+
+
+def test_a_void_rehearsal_at_an_earlier_freeze_is_cleared_by_the_new_freeze(site):
+    """Correction 33: a void for anything but an arm failing twice is cleared only by a new freeze, and then it is."""
+    ledger, output = site.scratch("M1-L1")
+    fake = Fake(site)
+    fake.controls_["V3"] = FAIL
+    final.rehearse("M1-L1", fake.harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
+                   clock=Clock(NOW - 7200))
+    void = ledger.read_text()
+    site.write("docs/mcs/HARNESS.md", "the planted gain repaired\n")         # a new freeze, a new rehearsal set
+    site.commit("a new freeze")
+    site.push(NOW - 5000)
+    output.unlink()
+    final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
+                   clock=Clock(NOW - 3600))
+    assert ledger.read_text().startswith(void)                               # the void stays in the scratch ledger
+    line = seal.open_look(look="M1-L1", mechanism="M1", note="after the repair", rehearsal_ledger=ledger,
+                          rehearsal_output=output, repo=site.work, clock=Clock(NOW))
+    assert line["rehearsal"]["voids"] == []
 
 
 def test_one_look_open_at_a_time_and_one_look_per_name(site):
     first = open_(site)
-    refused(site, "'M1-L1' is still open", lambda: open_(site, look="M1-L2"))
+    refused(site, "'M1-L1' is still open", lambda: open_(site, rehearse=False, look="M1-L2"))
     seal.abandon_look(first["digest"], note="the harness failed its rehearsal", repo=site.work, clock=Clock(NOW))
-    refused(site, "already has a look named 'M1-L1'", lambda: open_(site))
-    assert open_(site, look="M1-L2")["look"] == "M1-L2"
+    refused(site, "already has a look named 'M1-L1'", lambda: open_(site, rehearse=False))
+    data = thresholds_file()
+    data["n"]["M1-L2"], data["derivation"]["M1-L2"] = data["n"]["M1-L1"], data["derivation"]["M1-L1"]
+    data["leak_audit"]["M1-L2"] = data["leak_audit"]["M1-L1"]
+    write_thresholds(site, data)
+    site.commit("part 2 for M1-L2", thresholds.NAME, thresholds.LEAK_AUDIT_FILE.format("M1-L2"))
+    site.push(NOW - 3000)
+    refused(site, "abandoned: unsupported", lambda: open_(site, rehearse=False, look="M1-L2"))   # Correction 15
     with site.ledger.open("a") as fh:
         fh.write("not json\n")
-    refused(site, "edited by hand", lambda: open_(site, look="M1-L1-R1"))
+    refused(site, "edited by hand", lambda: open_(site, rehearse=False, look="M1-L1-R1"))
+
+
+def rewrite(s, rows):
+    s.ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def redigest(row, **change):
+    out = {**{k: v for k, v in row.items() if k != "digest"}, **change}
+    out["digest"] = seal.line_digest(out)
+    return out
+
+
+def test_look_names_are_opened_in_their_order(site):
+    """Correction 40: M1-L2 only after M1-L1's open line; M1-L1 not when the mechanism already has an open line; a
+    replication only when its base look is in the ledger. All refused by admit(), before any rehearsal is read."""
+    refused(site, "M1-L2 follows M1-L1, which has no open line in the ledger",
+            lambda: open_(site, rehearse=False, look="M1-L2"))
+    refused(site, "M1-L1-R1 repeats M1-L1, which has no open line in the ledger",
+            lambda: open_(site, rehearse=False, look="M1-L1-R1"))
+    first = open_(site)
+    seal.abandon_look(first["digest"], note="x", repo=site.work, clock=Clock(NOW))
+    o, a = lines(site)
+    other = redigest(o, look="M1-L2")
+    rewrite(site, [other, redigest(a, look="M1-L2", opens=other["digest"])])   # an altered tool's M1-L2 alone
+    refused(site, "M1-L1 is the first look, and M1 already has an open line", lambda: open_(site, rehearse=False))
+
+
+def scratch_rows(ledger):
+    return [json.loads(x) for x in ledger.read_text().splitlines()]
+
+
+@pytest.mark.parametrize("bend, words", [
+    (lambda v, r: (v, redigest(r, freeze_commit="0" * 40)), "do not record this freeze commit"),
+    (lambda v, r: (redigest(v, controls={k: c for k, c in v["controls"].items() if k != "V8-XC3"}), r),
+     "lacks the cheater arms' controls V8-XC3"),
+    (lambda v, r: (v, redigest(r, conditions={k: c for k, c in r["conditions"].items() if k != "PG"})),
+     "no placebo-grid condition PG at 0"),
+    (lambda v, r: (v, redigest(r, conditions={**r["conditions"], "PG": {**r["conditions"]["PG"], "estimate": 0.5}})),
+     "no placebo-grid condition PG at 0"),
+])
+def test_a_rehearsal_that_lacks_what_a_rehearsal_must_contain_does_not_count(site, bend, words):
+    """Correction 40: the rehearsal record requires F in its lines, the cheater arms' controls V8-XC1..4 in its valid
+    line and the placebo grid PG at 0 in its result line (digests kept consistent: only the content is wrong)."""
+    ledger, _ = rehearsed(site)
+    valid, result = scratch_rows(ledger)
+    valid, result = bend(valid, result)
+    ledger.write_text(json.dumps(valid) + "\n" + json.dumps(result) + "\n")
+    refused(site, words, lambda: open_(site, rehearse=False))
+
+
+def test_the_rehearsal_set_differs_with_the_freeze_commit():
+    """What makes rehearsal_record's filter of void lines by freeze_commit redundant with its filter by set digest
+    (the mutation pass's survivor L11): the rehearsal seed has the freeze commit as a field (Domain.rehearsal), so the
+    set drawn at another commit has another digest."""
+    prereg = hashlib.sha256(PREREG.encode()).hexdigest()
+    a, b = (final.set_digest_of(Domain.rehearsal(c * 40, prereg, "M1-L1"), SMALL) for c in "ab")
+    assert a != b
+
+
+def test_a_rehearsal_whose_output_records_a_candidate_fault_does_not_count(site):
+    ledger, output = site.scratch("M1-L1")
+    fake = Fake(site)
+    fake.differences_.pop("W")                                  # the candidate's fault: no paired differences
+    final.rehearse("M1-L1", fake.harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
+                   clock=Clock(NOW - 3600))
+    refused(site, "records a fault of the candidate", lambda: open_(site, rehearse=False))
+
+
+def test_an_interrupted_write_is_reported_and_abandon_closes_the_look(site):
+    """The review's MEDIUM: a torn last line is reported precisely; only `seal abandon` may write after it, and the
+    readers then skip exactly that fragment."""
+    line = published(site)
+    with site.ledger.open("a") as fh:
+        fh.write('{"event": "complete", "look": "M1-')
+    for call in (lambda: seal.complete_look(line["digest"], repo=site.work), lambda: seal.read_ledger(site.ledger),
+                 lambda: open_(site, rehearse=False, look="M1-L2")):
+        with pytest.raises(seal.Refused, match="line 2 of .* is incomplete: a write was interrupted"):
+            call()
+    end = seal.abandon_look(line["digest"], note="the write was interrupted", repo=site.work, clock=Clock(NOW))
+    assert end["torn"] == hashlib.sha256(b'{"event": "complete", "look": "M1-').hexdigest()
+    assert seal.read_ledger(site.ledger) == [line, end]
+    with site.ledger.open("a") as fh:                            # another fragment, not closed by an abandon line
+        fh.write('{"x": 1\n')
+    with pytest.raises(seal.Refused, match="line 4 of .* is not a JSON object"):
+        seal.read_ledger(site.ledger)
+
+
+def test_every_append_is_fsynced_with_its_directory(site, monkeypatch):
+    """The review's MEDIUM: an appended line is on disk (the file and its directory fsynced) before the tool goes on;
+    a crash cannot be simulated here, so the calls themselves are checked."""
+    synced = []
+    real = seal.os.fsync
+
+    def fsync(fd):
+        synced.append(seal.os.path.realpath(f"/proc/self/fd/{fd}"))
+        return real(fd)
+    monkeypatch.setattr(seal.os, "fsync", fsync)
+    rehearsed(site)                    # the rehearsal's own appends (when not already cached) are not counted here
+    synced.clear()
+    open_(site)
+    assert synced == [str(site.ledger.resolve()), str(site.ledger.parent.resolve())]
+
+
+@pytest.mark.parametrize("raw", ['{"event": "open", "event": "abandon"}', '{"x": NaN}', '{"x": Infinity}',
+                                 '{"x": 1e999}', "[1]"])
+def test_a_ledger_line_that_is_not_strict_json_is_refused(site, raw):
+    """The review's LOW and HIGH 1: duplicate keys, NaN and infinities are not JSON the tool writes."""
+    open_(site)
+    with site.ledger.open("a") as fh:
+        fh.write(raw + "\n")
+    with pytest.raises(seal.Refused, match="line 2 of .* is not a JSON object"):
+        seal.read_ledger(site.ledger)
 
 
 # ---- complete --------------------------------------------------------------------------------------------------------
@@ -388,7 +586,7 @@ def test_complete_records_the_round_both_relays_the_witness_and_the_seed(site):
     assert done["event"] == "complete" and done["opens"] == line["digest"] and done["round"] == line["round"]
     assert {k: done[k] for k in b} == b and done["relays"] == list(seal.RELAYS)
     line_commit = git(site.work, "rev-parse", "HEAD")
-    assert done["witness"] == {"service": "github", "repository": "lane/sealed", "ref": "refs/heads/main",
+    assert done["witness"] == {"service": "github", "repository": "lane/look", "ref": "refs/heads/main",
                                "line_commit": line_commit, "activity_id": 2, "activity_type": "push",
                                "before": site.events[0]["after"], "after": line_commit,
                                "timestamp": seal._iso(NOW + 60)}
@@ -397,12 +595,12 @@ def test_complete_records_the_round_both_relays_the_witness_and_the_seed(site):
     assert done["numpy"] == np.__version__ and done["digest"] == seal.line_digest(done)
 
 
-def test_a_back_dated_line_cannot_be_completed(site):
-    """The old test opened a line an hour in the past and completed it. The witness is GitHub's clock: the line
-    reached the remote after its round's randomness could be known."""
+def test_a_back_dated_line_cannot_be_completed_and_is_to_be_abandoned(site):
+    """The witness is GitHub's clock: the line reached the remote after its round's randomness could be known."""
     line = published(site, clock=NOW - 3600, push_at=NOW)
-    refused(site, "after .* before round", lambda: complete(site, line["digest"]))
-    assert site.calls == []
+    with pytest.raises(seal.Abandon, match="after .* before round .*abandon this look"):
+        complete(site, line["digest"])
+    assert site.calls == [] and len(lines(site)) == 1
 
 
 @pytest.mark.parametrize("lead, ok", [(60, True), (59, False), (-30, False)])
@@ -416,18 +614,37 @@ def test_the_push_must_be_witnessed_a_minute_before_the_round(site, lead, ok):
         refused(site, "could have been known; abandon", lambda: complete(site, line["digest"]))
 
 
-def test_complete_refuses_without_a_witness(site):
+def test_complete_refuses_without_a_witness_and_says_to_abandon(site):
     line = open_(site)
-    refused(site, "no commit on the remote's main holds this exact open line", lambda: complete(site, line["digest"]))
+    refused(site, "no commit on the remote's main holds this exact open line: the push record is missing; abandon",
+            lambda: complete(site, line["digest"]))
     site.commit("open", seal.LEDGER_NAME)
     refused(site, "no commit on the remote's main holds", lambda: complete(site, line["digest"]))   # committed only
     site.push(NOW + 60)
     site.events.pop()                                        # pushed, but the service has no record of it
-    refused(site, "GitHub has no record of a push", lambda: complete(site, line["digest"]))
+    # Correction 40: read before round + 15 minutes, "no record" may be the record lagging: a retryable refusal
+    due = seal.round_time(line["round"])
+    assert seal.NO_PUSH_FINAL_AFTER == 900
+    for at in (due + 5, due + seal.NO_PUSH_FINAL_AFTER - 1):
+        with pytest.raises(seal.Refused, match=f"no record of a push .* yet: the record can lag.*{RETRY}") as caught:
+            complete(site, line["digest"], at=at)
+        assert not isinstance(caught.value, seal.Abandon)
+    # from round + 15 minutes on it is final: abandon
+    with pytest.raises(seal.Abandon, match="GitHub has no record of a push.*abandon it"):
+        complete(site, line["digest"], at=due + seal.NO_PUSH_FINAL_AFTER)
     site.events.append({"id": 9, "activity_type": "push", "ref": "refs/heads/elsewhere", "before": "0" * 40,
                         "after": git(site.work, "rev-parse", "HEAD"), "timestamp": seal._iso(NOW + 60)})
     refused(site, "GitHub has no record of a push", lambda: complete(site, line["digest"]))
     assert site.calls == []
+
+
+def test_a_late_push_record_is_final_whenever_it_is_read(site):
+    """Correction 40: a record of the push after round - 60 s is final at once, even read before round + 15 min."""
+    line = open_(site)
+    site.commit("open", seal.LEDGER_NAME)
+    site.push(seal.round_time(line["round"]) - 30)
+    with pytest.raises(seal.Abandon, match="could have been known; abandon"):
+        complete(site, line["digest"], at=seal.round_time(line["round"]) + 5)
 
 
 def test_complete_refuses_a_line_that_is_no_longer_on_the_remote(site):
@@ -443,17 +660,27 @@ def test_complete_refuses_a_remote_that_is_not_github(site):
         seal.push_witness(site.work, {**line, "remote_url": "https://gitlab.com/lane/sealed.git"})
 
 
-def test_complete_refuses_before_the_round(site):
+RETRY = "Nothing was written and this cannot change the seed: complete may be run again until"
+
+
+def test_a_refusal_that_cannot_change_the_seed_may_be_retried_until_the_7_day_limit(site, monkeypatch):
+    """Correction 21: the relay or the host not answering, the environment not yet the line's, the round not yet
+    published: complete says it may be run again, and until when; the line is not to be abandoned for it."""
     line = published(site)
-    refused(site, "complete after the round's time",
+    until = seal._iso(seal.round_time(line["round"]) + final.ABANDON_AFTER)
+    refused(site, f"complete after the round's time. {RETRY} {until} UTC",
             lambda: complete(site, line["digest"], at=seal.round_time(line["round"]) - 1))
-    assert site.calls == []
-
-
-def test_complete_refuses_another_numpy(site, monkeypatch):
-    line = published(site)
-    monkeypatch.setattr(seal.np, "__version__", "1.26.4")
-    refused(site, "numpy is 1.26.4 here", lambda: complete(site, line["digest"]))
+    with monkeypatch.context() as m:
+        m.setattr(seal.np, "__version__", "1.26.4")
+        refused(site, f"numpy is 1.26.4 here.*{RETRY}", lambda: complete(site, line["digest"]))
+    with monkeypatch.context() as m:
+        m.setattr(seal, "_fetch", lambda url, timeout: (_ for _ in ()).throw(urllib.error.URLError("unreachable")))
+        refused(site, f"could not be fetched.*{RETRY}", lambda: complete(site, line["digest"], wait=10))
+    with monkeypatch.context() as m:
+        m.setattr(seal, "_activity", lambda repository, ref: (_ for _ in ()).throw(
+            seal.Refused("GitHub's activity record could not be read (HTTP 502)")))
+        refused(site, f"could not be read.*{RETRY}", lambda: complete(site, line["digest"]))
+    assert complete(site, line["digest"])["event"] == "complete"        # the retry succeeds, with the same seed
 
 
 def test_complete_refuses_a_tree_or_generator_that_is_not_the_freeze(site):
@@ -462,17 +689,26 @@ def test_complete_refuses_a_tree_or_generator_that_is_not_the_freeze(site):
     extra.write_text("BIAS = 1\n")
     refused(site, "the generator on disk is not the open line's", lambda: complete(site, line["digest"]))
     extra.unlink()
-    (site.work / seal.GENERATOR_NAME / "draw.py").write_text("def draw(seed):\n    return 0\n")
+    (site.work / seal.GENERATOR_NAME / "draws.py").write_text("def draw(seed):\n    return 0\n")
     refused(site, "uncommitted changes", lambda: complete(site, line["digest"]))
     site.commit("tune the generator")
     refused(site, "differs from the freeze commit", lambda: complete(site, line["digest"]))
     assert site.calls == []
 
 
-def test_complete_refuses_relays_that_disagree_and_writes_nothing(site):
+def test_complete_refuses_relays_that_disagree_and_says_to_abandon(site):
     line = published(site)
     site.answers["drand.cloudflare.com"] = lambda r: beacon(r, b"a relay answered by the agent")
-    refused(site, "do not give the same round", lambda: complete(site, line["digest"]))
+    with pytest.raises(seal.Abandon, match="do not give the same round.*abandon this look"):
+        complete(site, line["digest"])
+    assert len(lines(site)) == 1
+
+
+def test_complete_refuses_after_the_7_day_limit(site):
+    line = published(site)
+    refused(site, "more than 7 days after round .*abandon this look",
+            lambda: complete(site, line["digest"], at=seal.round_time(line["round"]) + final.ABANDON_AFTER + 1))
+    assert site.calls == []
 
 
 @pytest.mark.parametrize("change, words", [
@@ -500,9 +736,10 @@ def test_complete_refuses_a_missing_altered_completed_or_abandoned_line(site):
     site.ledger.write_text(text)
     complete(site, line["digest"])
     refused(site, "already completed", lambda: complete(site, line["digest"]))
-    refused(site, "already completed", lambda: seal.abandon_look(line["digest"], note="x", repo=site.work))
     assert len(site.calls) == 2
 
+
+# ---- abandon ---------------------------------------------------------------------------------------------------------
 
 def test_an_abandoned_line_stays_a_look_and_cannot_be_completed(site):
     line = published(site)
@@ -512,7 +749,30 @@ def test_an_abandoned_line_stays_a_look_and_cannot_be_completed(site):
     refused(site, "was abandoned", lambda: complete(site, line["digest"]))
     refused(site, "was abandoned", lambda: seal.abandon_look(line["digest"], note="again", repo=site.work))
     refused(site, "note", lambda: seal.abandon_look("0" * 64, note=" ", repo=site.work))
+    refused(site, "missing or was altered", lambda: seal.abandon_look("0" * 64, note="x", repo=site.work))
     assert stats.next_look_alpha(lines(site), "M1") == stats.RELOOK
+
+
+def test_a_completed_look_without_a_result_may_be_abandoned_with_its_outputs_hash(site, tmp_path):
+    """Corrections 14 and 28: past the 7-day limit before the result line, the output is published with the abandon
+    line, which records its SHA-256."""
+    line = published(site)
+    complete(site, line["digest"])
+    output = tmp_path / "late.json"
+    refused(site, "is not a file", lambda: seal.abandon_look(line["digest"], note="late", output=output,
+                                                             repo=site.work))
+    output.write_bytes(b'{"verdict": "inconclusive"}')
+    end = seal.abandon_look(line["digest"], note="past the limit", output=output, repo=site.work, clock=Clock(NOW))
+    assert end["output_sha256"] == hashlib.sha256(b'{"verdict": "inconclusive"}').hexdigest()
+    assert end["digest"] == seal.line_digest(end) and lines(site)[-1] == end
+
+
+def test_a_look_with_a_result_line_is_not_abandoned(site):
+    line = published(site)
+    complete(site, line["digest"])
+    final_run(site, line, Fake(site))
+    refused(site, "already completed with a result line", lambda: seal.abandon_look(line["digest"], note="x",
+                                                                                     repo=site.work))
 
 
 def test_seed_of_refuses_an_altered_completion(site):
@@ -529,17 +789,26 @@ def test_seed_of_refuses_an_altered_completion(site):
 
 # ---- verify ----------------------------------------------------------------------------------------------------------
 
+def verified(s, line):
+    """Complete the look, commit and push it."""
+    complete(s, line["digest"])
+    s.commit("complete", seal.LEDGER_NAME)
+    s.push(seal.round_time(line["round"]) + 100)
+
+
+def report(s, line):
+    clock = Clock(seal.round_time(line["round"]) + 86400)
+    [item] = seal.verify(repo=s.work, sleep=clock.sleep, clock=clock)
+    return item
+
+
 def test_verify_says_holds_or_exactly_what_does_not(site):
     line = published(site)
-    complete(site, line["digest"])
-    site.commit("complete", seal.LEDGER_NAME)
-    site.push(seal.round_time(line["round"]) + 100)
-    clock = Clock(seal.round_time(line["round"]) + 86400)
-    report = seal.verify(repo=site.work, sleep=clock.sleep, clock=clock)
-    assert report == [{"look": "M1-L1", "opens": line["digest"], "status": "holds", "problems": []}]
+    verified(site, line)
+    assert report(site, line) == {"look": "M1-L1", "opens": line["digest"], "status": "holds", "problems": []}
     site.answers["drand.cloudflare.com"] = site.answers["api.drand.sh"] = lambda r: beacon(r, b"other")
     site.events.pop(1)                     # GitHub's record of the open line's push is gone; only the later one
-    [item] = seal.verify(repo=site.work, sleep=clock.sleep, clock=clock)
+    item = report(site, line)
     assert item["status"] == "does not hold"
     assert any(p.startswith("witness: GitHub records the open line reaching main") for p in item["problems"])
     assert "the relays' randomness is not the one recorded" in item["problems"]
@@ -559,8 +828,7 @@ def test_verify_finds_a_completion_written_by_an_altered_tool(site):
         fh.write(json.dumps(done) + "\n")
     site.commit("open and complete at once", seal.LEDGER_NAME)
     site.push(seal.round_time(line["round"]) + 600)
-    clock = Clock(seal.round_time(line["round"]) + 86400)
-    [item] = seal.verify(repo=site.work, sleep=clock.sleep, clock=clock)
+    item = report(site, line)
     assert item["status"] == "does not hold"
     assert any("could have been known" in p for p in item["problems"])
     assert "the relays' randomness is not the one recorded" in item["problems"]
@@ -569,15 +837,233 @@ def test_verify_finds_a_completion_written_by_an_altered_tool(site):
 def test_verify_reports_abandoned_and_open_lines_as_looks(site):
     first = open_(site)
     seal.abandon_look(first["digest"], note="rehearsal failed", repo=site.work)
-    second = open_(site, look="M1-L2")
-    report = seal.verify(repo=site.work)
-    assert [(i["look"], i["status"], i["problems"]) for i in report] == [
-        ("M1-L1", "abandoned (counts as a look)", []), ("M1-L2", "open, not completed (counts as a look)", [])]
-    assert report[1]["opens"] == second["digest"]
-    # a ledger where a second line was opened while the first was still open (only an altered tool writes it)
     rows = lines(site)
-    site.ledger.write_text("".join(json.dumps(r) + "\n" for r in (rows[0], rows[2], rows[1])))
+    second = dict(first, look="M1-L2", note="by hand")         # only an altered tool writes a second open line
+    second["digest"] = seal.line_digest(second)
+    site.ledger.write_text("".join(json.dumps(r) + "\n" for r in rows + [second]))
+    report_ = seal.verify(repo=site.work)
+    assert [(i["look"], i["status"], i["problems"]) for i in report_] == [
+        ("M1-L1", "abandoned (counts as a look)", []), ("M1-L2", "open, not completed (counts as a look)", [])]
+    assert report_[1]["opens"] == second["digest"]
+    site.ledger.write_text("".join(json.dumps(r) + "\n" for r in (rows[0], second, rows[1])))
     assert seal.verify(repo=site.work)[1]["problems"] == ["opened while look 'M1-L1' was still open"]
+
+
+def set_line(s, line, event="valid", sizes=None, **change):
+    """A valid (or void) line as final.py writes it, with the set drawn from the look's seed."""
+    sizes = sizes or draws.look_sizes(40, 40)
+    entry = {"event": event, "look": line["look"], "opens": line["digest"], "n": sizes,
+             "instances": final.instances_of(sizes), "reruns": [],
+             "set_digest": final.set_digest_of(Domain.sealed(line["digest"], repo=s.work), sizes), **change}
+    entry["digest"] = seal.line_digest(entry)
+    with s.ledger.open("a") as fh:
+        fh.write(json.dumps(entry) + "\n")
+    return entry
+
+
+def test_verify_draws_the_set_again_and_compares_its_digest_with_the_valid_line(site):
+    line = published(site)
+    verified(site, line)
+    valid = set_line(site, line)
+    assert len(valid["instances"]) == sum(SMALL.values())
+    assert report(site, line)["status"] == "holds"
+    rows = lines(site)
+    bent = {**{k: v for k, v in valid.items() if k != "digest"}, "set_digest": "ab" * 32}
+    bent["digest"] = seal.line_digest(bent)              # a consistent rewrite: only drawing the set again finds it
+    site.ledger.write_text("".join(json.dumps(r) + "\n" for r in rows[:-1] + [bent]))
+    assert report(site, line)["problems"] == ["the set drawn again from the seed does not have the digest the line "
+                                              "recorded"]
+
+
+@pytest.mark.parametrize("change, words", [
+    ({"note": "edited"}, "the valid line was altered after it was written"),
+    ({"instances": ["B-mixed/1"]}, "instance list is not the one its sizes give"),
+    ({"n": {**SMALL, "B-correct": 3}}, "not a look's sizes"),
+])
+def test_verify_says_exactly_what_does_not_hold_about_the_drawn_set(site, change, words):
+    line = published(site)
+    verified(site, line)
+    valid = set_line(site, line)
+    rows = lines(site)
+    bent = {**valid, **change}
+    if "note" not in change:
+        bent["digest"] = seal.line_digest(bent)
+    site.ledger.write_text("".join(json.dumps(r) + "\n" for r in rows[:-1] + [bent]))
+    item = report(site, line)
+    assert item["status"] == "does not hold" and len(item["problems"]) == 1 and words in item["problems"][0]
+
+
+def test_verify_draws_a_void_looks_set_too_and_refuses_two_set_lines(site):
+    line = published(site)
+    verified(site, line)
+    set_line(site, line, event="void")
+    assert report(site, line)["status"] == "holds"
+    set_line(site, line)
+    assert report(site, line)["problems"] == ["the look has more than one valid or void line"]
+
+
+def test_verify_does_not_draw_with_another_numpy_or_a_generator_that_is_not_the_freezes(site, monkeypatch):
+    line = published(site)
+    verified(site, line)
+    set_line(site, line)
+    monkeypatch.setattr(seal.np, "__version__", "1.26.4")
+    assert report(site, line)["problems"] == [f"numpy is 1.26.4 here and {line['numpy']!r} in the open line: "
+                                              "the set is re-drawn with the line's"]
+    monkeypatch.setattr(seal.np, "__version__", line["numpy"])
+    monkeypatch.setattr(final, "SOURCE", site.tmp / "elsewhere")
+    [problem] = report(site, line)["problems"]
+    assert problem.startswith("the generator running here is not the freeze's")
+
+
+def test_verify_checks_the_result_line_the_output_file_and_the_rehearsal_record(site):
+    """Correction 17 and 21: every result line's digest; the committed output file by its SHA-256; the committed
+    rehearsal ledger and output against the open line's `rehearsal`."""
+    line = published(site)
+    verified(site, line)
+    final_run(site, line, Fake(site))
+    evidence = site.work / seal.EVIDENCE_ROOT
+    item = report(site, line)
+    assert item["status"] == "does not hold" and item["problems"] == [
+        f"no committed file under {seal.EVIDENCE_ROOT} has the output's SHA-256 "
+        f"{lines(site)[-1]['output_sha256'][:12]}...",
+        f"no committed file under {seal.EVIDENCE_ROOT} has the rehearsal output's SHA-256",
+        f"no committed file under {seal.EVIDENCE_ROOT} holds the rehearsal's result line"]
+    ledger, output = site.scratch("M1-L1")
+    for source, name in ((site.out, "mcs_M1-L1_output.json"), (ledger, "mcs_M1-L1_rehearsal.jsonl"),
+                         (output, "mcs_M1-L1_rehearsal_output.json")):
+        shutil.copyfile(source, evidence / name)
+    site.commit("the look's result, output and rehearsal")
+    assert report(site, line) == {"look": "M1-L1", "opens": line["digest"], "status": "holds", "problems": []}
+    # a rehearsal ledger whose valid line is not the pinned one
+    rows = [json.loads(x) for x in (evidence / "mcs_M1-L1_rehearsal.jsonl").read_text().splitlines()]
+    rows[0] = dict(rows[0], arm_digests={})
+    rows[0]["digest"] = seal.line_digest(rows[0])
+    (evidence / "mcs_M1-L1_rehearsal.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    site.commit("a rehearsal ledger rewritten")
+    assert report(site, line)["problems"] == [
+        "the rehearsal's valid line in docs/quality/evidence/mcs_M1-L1_rehearsal.jsonl is not the one the open line "
+        "pinned"]
+    # an altered result line of the look
+    look_rows = lines(site)
+    look_rows[-1]["verdict"] = "supported, really"
+    site.ledger.write_text("".join(json.dumps(r) + "\n" for r in look_rows))
+    assert any(p.startswith("the result line") and p.endswith("was altered after it was written")
+               for p in report(site, line)["problems"])
+
+
+@pytest.mark.parametrize("name, key", [(confirmation.NAME, "confirmation_sha256"),
+                                       (thresholds.NAME, "thresholds_sha256")])
+def test_verify_compares_the_confirmation_and_thresholds_files_with_the_open_lines_hashes(site, name, key):
+    line = published(site)
+    verified(site, line)
+    assert report(site, line)["problems"] == []
+    rows = lines(site)
+    bent = dict(rows[0], **{key: "0" * 64})                   # a line written by an altered tool, digest consistent
+    bent["digest"] = seal.line_digest(bent)
+    site.ledger.write_text(json.dumps(bent) + "\n")
+    [item] = seal.verify(repo=site.work)
+    assert item["problems"] == [f"{name} at the freeze is not the one the open line pinned"]
+
+
+def looked(s, verdict="supported"):
+    """A whole look: opened, completed, run, and its output and rehearsal committed with its lines."""
+    line = published(s)
+    verified(s, line)
+    final_run(s, line, Fake(s, verdict))
+    evidence = s.work / seal.EVIDENCE_ROOT
+    ledger, output = s.scratch("M1-L1")
+    for source, name in ((s.out, "mcs_M1-L1_output.json"), (ledger, "mcs_M1-L1_rehearsal.jsonl"),
+                         (output, "mcs_M1-L1_rehearsal_output.json")):
+        shutil.copyfile(source, evidence / name)
+    s.commit("the look's result, output and rehearsal")
+    assert report(s, line) == {"look": "M1-L1", "opens": line["digest"], "status": "holds", "problems": []}
+    return line
+
+
+def test_verify_finds_a_forged_verdict_with_a_consistent_output(site):
+    """The review's HIGH 4: the verdict, the output's word and every hash rewritten consistently; only running the
+    rule again on the committed output finds it."""
+    line = looked(site, "inconclusive")
+    evidence = site.work / seal.EVIDENCE_ROOT / "mcs_M1-L1_output.json"
+    out = json.loads(evidence.read_text())
+    out["word"] = out["verdict"]["verdict"] = "supported"
+    evidence.write_text(json.dumps(out))
+    site.commit("a forged output")
+    rows = lines(site)
+    rows[-1] = redigest(rows[-1], verdict="supported", output_sha256=hashlib.sha256(evidence.read_bytes()).hexdigest())
+    rewrite(site, rows)
+    [problem] = report(site, line)["problems"]
+    assert problem.startswith("the rule, run again on the committed output, gives 'inconclusive'")
+
+
+def test_verify_finds_an_output_hash_that_names_another_committed_file(site):
+    line = looked(site)
+    rows = lines(site)
+    rows[-1] = redigest(rows[-1], output_sha256=line["rehearsal"]["output_sha256"])   # the rehearsal's output
+    rewrite(site, rows)
+    problems = report(site, line)["problems"]
+    assert "the committed output's opens is not the ledger's" in problems
+    assert "the committed output's set is not the ledger's" in problems
+
+
+def test_verify_finds_pins_that_are_not_the_freezes(site):
+    line = looked(site)
+    rows = lines(site)
+    rows[-1] = redigest(rows[-1], pins={**rows[-1]["pins"], "rule_sha256": "0" * 64})
+    rewrite(site, rows)
+    assert report(site, line)["problems"] == ["the result line's pins are not the hashes at the freeze"]
+
+
+@pytest.mark.parametrize("edit, words", [
+    (lambda r: [r[0], r[1], r[3]], "the result line does not follow exactly one valid or void line of its look"),
+    (lambda r: [r[0], r[1], r[3], r[2]], "the result line does not follow exactly one valid or void line of its look"),
+    (lambda r: [r[0], r[2], r[3]], "a result line for a look that was not completed"),
+    (lambda r: [r[0], r[1], r[2], r[2], r[3]], "a line of this look appears more than once in the ledger"),
+    (lambda r: [r[0], r[1], redigest(r[1], at="2026-12-01T00:00:00Z"), r[2], r[3]],
+     "does not have exactly one open line and after it exactly one completing line"),
+    (lambda r: [r[0], r[1], redigest(r[1], at="2026-12-01T00:00:00Z")],          # and no set line to draw again
+     "does not have exactly one open line and after it exactly one completing line"),
+    (lambda r: r + [redigest({"event": "abandon", "look": "M1-L1", "opens": r[0]["digest"], "note": "x",
+                              "at": "2026-12-01T00:00:00Z"})], "the look was both abandoned and given a result line"),
+])
+def test_verify_finds_a_removed_reordered_or_duplicated_line(site, edit, words):
+    line = looked(site)
+    rewrite(site, edit(lines(site)))
+    item = report(site, line)
+    assert item["status"] != "holds" and any(words in p for p in item["problems"]), item["problems"]
+
+
+def test_verify_compares_the_rehearsals_voids_with_the_open_line(site):
+    line = looked(site)
+    committed = site.work / seal.EVIDENCE_ROOT / "mcs_M1-L1_rehearsal.jsonl"
+    rows = scratch_rows(committed)
+    void = redigest(rows[0], event="void", failed=["rerun"])        # a void rehearsal the open line did not pin
+    committed.write_text("".join(json.dumps(r) + "\n" for r in [void] + rows))
+    site.commit("a rehearsal ledger with a void")
+    assert report(site, line)["problems"] == [
+        "the void rehearsals at the freeze in docs/quality/evidence/mcs_M1-L1_rehearsal.jsonl are not the ones the open "
+        "line pinned"]
+
+
+def test_verify_reads_the_committed_blob_not_the_working_tree(site):
+    line = looked(site)
+    evidence = site.work / seal.EVIDENCE_ROOT / "mcs_M1-L1_output.json"
+    evidence.write_text("{}")                                    # changed on disk, not committed
+    assert report(site, line)["status"] == "holds"
+
+
+def test_verify_checks_the_output_recorded_by_an_abandon_line(site, tmp_path):
+    line = published(site)
+    verified(site, line)
+    output = tmp_path / "late.json"
+    output.write_bytes(b"{}")
+    seal.abandon_look(line["digest"], note="past the limit", output=output, repo=site.work)
+    item = report(site, line)
+    assert item["problems"] == [f"no committed file under {seal.EVIDENCE_ROOT} has the output's SHA-256 "
+                                f"{hashlib.sha256(b'{}').hexdigest()[:12]}..."]
+    shutil.copyfile(output, site.work / seal.EVIDENCE_ROOT / "late.json")
+    site.commit("the late output")
+    assert report(site, line)["status"] == "holds"
 
 
 # ---- the seed --------------------------------------------------------------------------------------------------------
@@ -613,15 +1099,20 @@ def test_the_generator_and_its_named_streams_are_fixed_and_independent():
         seal.stream(seed, "")
 
 
+
+
 # ---- the command line ------------------------------------------------------------------------------------------------
 
 def test_the_command_line_in_plain_words(site, monkeypatch, capsys):
     repo = ["--repo", str(site.work)]
-    assert seal.main(["open", "--look", "M1-L1", "--mechanism", "M1", "--note", "   ", *repo]) == 2
+    ledger, output = rehearsed(site)
+    rehearsal = ["--rehearsal-ledger", str(ledger), "--rehearsal-output", str(output)]
+    assert seal.main(["open", "--look", "M1-L1", "--mechanism", "M1", "--note", "   ", *rehearsal, *repo]) == 2
     assert "refused: a note" in capsys.readouterr().err and lines(site) == []
     clock = Clock(NOW)
     monkeypatch.setattr(seal, "time", SimpleNamespace(time=clock, sleep=clock.sleep))
-    assert seal.main(["open", "--look", "M1-L1", "--mechanism", "M1", "--note", "first look", *repo]) == 0
+    assert seal.main(["open", "--look", "M1-L1", "--mechanism", "M1", "--note", "first look", *rehearsal,
+                      *repo]) == 0
     out = capsys.readouterr().out
     line = lines(site)[0]
     assert f"It commits to drand round {line['round']}" in out and f"push it to main before {line['push_by']}" in out
@@ -637,4 +1128,22 @@ def test_the_command_line_in_plain_words(site, monkeypatch, capsys):
     assert "already completed" in capsys.readouterr().err
     assert seal.main(["verify", *repo]) == 0
     assert capsys.readouterr().out == "M1-L1: holds\n"
-    assert seal.main(["abandon", "--line", line["digest"], "--note", "x", *repo]) == 2
+    output.write_bytes(b"a late output")
+    assert seal.main(["abandon", "--line", line["digest"], "--note", "x", "--output", str(output), *repo]) == 0
+    assert lines(site)[-1]["output_sha256"] == hashlib.sha256(b"a late output").hexdigest()
+
+
+@pytest.mark.parametrize("value", ["10" * 200, "1e999"])
+def test_the_command_line_refuses_a_number_too_large_in_plain_words(site, capsys, value):
+    """The review's LOW: an overflowing number in the thresholds file is a refusal (exit 2), never a traceback."""
+    text = json.dumps(thresholds_file()).replace('"C1": 0.001', f'"C1": {value}', 1)
+    assert text != json.dumps(thresholds_file())
+    site.write(thresholds.NAME, text)
+    site.commit("part 2 with an overflowing spread", thresholds.NAME)
+    site.push(NOW - 3600)
+    ledger, output = site.scratch("M1-L1")
+    args = ["open", "--look", "M1-L1", "--mechanism", "M1", "--note", "x", "--rehearsal-ledger", str(ledger),
+            "--rehearsal-output", str(output), "--repo", str(site.work)]
+    assert seal.main(args) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("refused: ") and "Traceback" not in err and lines(site) == []

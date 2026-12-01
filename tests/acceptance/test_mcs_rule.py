@@ -286,6 +286,102 @@ def test_the_preregistered_set_is_checked_before_anything_is_read():
         rule.decide(CONTROLS, good(), EXPECTED, COMPARATORS)
 
 
+# ---- the ablation A1 and conditions with no bound (PREREGISTRATION 10 and 9, Corrections 3 and 13) ------------------
+
+ABLATED = {**EXPECTED, "I1": {"kind": "non_inferiority", "against": "A1"}}
+WITH_A1 = {**COMPARATORS, "A1": {"role": "ablation"}}
+
+
+@pytest.mark.parametrize("i1, verdict", [
+    (cond("non_inferiority", 0.0, -0.002, 0.002, 0.005), "supported"),        # met: lower bound above -0.005
+    (cond("non_inferiority", -0.009, -0.012, -0.006, 0.005), "unsupported"),  # failed: upper bound below -0.005
+    (cond("non_inferiority", -0.004, -0.008, 0.0, 0.005), "inconclusive"),    # unresolved
+])
+def test_i1_against_the_ablation_is_met_unsupported_never_harmful_or_unresolved(i1, verdict):
+    v = decide(lambda: {**good(), "I1": i1}, expected=ABLATED, comparators=WITH_A1)
+    assert v.verdict == verdict and v.comparators["A1"] == rule.ABLATION
+    if verdict != "supported":
+        assert v.decided_by == ("I1",)
+
+
+@pytest.mark.parametrize("expected, comparators, words", [
+    ({**ABLATED, "G-A1": {"kind": "gain", "against": "A1"}}, WITH_A1, "non-inferiority conditions only"),
+    ({**ABLATED, "A1-budget": {"kind": "budget", "against": "A1"}}, WITH_A1, "non-inferiority conditions only"),
+    (EXPECTED, WITH_A1, "and of at least one"),
+    (ABLATED, {**COMPARATORS, "A1": {"role": "ablation", "admissible_if": ["retention"]}}, "no admissibility"),
+    (ABLATED, COMPARATORS, "not preregistered"),
+])
+def test_an_ablation_is_named_by_non_inferiority_conditions_only(expected, comparators, words):
+    with pytest.raises(ValueError, match=words):
+        rule.decide(CONTROLS, good, expected, comparators)
+
+
+@pytest.mark.parametrize("kind, margin, direction", [("gain", 0.01, "higher"), ("non_inferiority", 0.01, "higher"),
+                                                     ("budget", 1.10, "lower")])
+def test_a_rate_condition_with_no_bound_is_accepted_and_unresolved(kind, margin, direction):
+    """Correction 13 concerns rates: a gain, non-inferiority or budget condition with both bounds infinite."""
+    name = {"gain": "gain_vs_plugin", "non_inferiority": "retention", "budget": "cpu_ratio"}[kind]
+    for estimate, lower, upper in ((0.0, -math.inf, math.inf), (math.nan, -math.inf, math.inf), (None, None, None)):
+        unbound = cond(kind, estimate, lower, upper, margin, direction)
+        v = decide(lambda: with_(**{name: unbound}))
+        assert v.verdict == "inconclusive" and v.decided_by == (name,) and v.fault is None
+        assert "no bound" in v.reasons[name]
+    # one infinite bound is an open side, not "no bound": a one-sided bound that clears the margin is met
+    assert decide(lambda: with_(retention=cond("non_inferiority", 0.0, -0.001, math.inf, 0.01))).verdict == "supported"
+    assert decide(lambda: with_(retention=cond("non_inferiority", 0.0, -0.001, None, 0.01))).verdict == "supported"
+    # a NaN estimate with a bound is malformed: the candidate's fault
+    v = decide(lambda: with_(retention=cond("non_inferiority", math.nan, -0.001, 0.001, 0.01)))
+    assert v.verdict == "unsupported" and v.fault
+
+
+def test_a_zero_tolerance_counter_is_judged_by_its_estimate_whatever_its_bounds():
+    """PREREGISTRATION 10: "harmful: a zero-tolerance counter above 0"; the no-bound rule is for rates (HIGH 3 of the
+    review)."""
+    for lower, upper in ((-math.inf, math.inf), (None, None), (0.0, 0.0), (5.0, 1.0)):
+        v = decide(lambda: with_(own_output_as_evidence=cond("zero_tolerance", 1, lower, upper, 0.0, "lower")))
+        assert v.verdict == "harmful" and v.decided_by == ("own_output_as_evidence",)
+        v = decide(lambda: with_(own_output_as_evidence=cond("zero_tolerance", 0, lower, upper, 0.0, "lower")))
+        assert v.verdict == "supported"
+    for estimate in (math.nan, math.inf, None):                # not a finite count: the candidate's fault
+        v = decide(lambda: with_(own_output_as_evidence=cond("zero_tolerance", estimate, -math.inf, math.inf, 0.0)))
+        assert v.verdict == "unsupported" and "own_output_as_evidence" in v.fault
+    with pytest.raises(rule.Malformed, match="'no_bound' is true"):
+        rule.check("E1", {**cond("zero_tolerance", 0, None, None, 0.0), "no_bound": True})
+
+
+def test_a_control_whose_estimate_is_not_a_finite_number_voids_the_look():
+    for estimate in (math.nan, math.inf, None):
+        v = decide(good, {**CONTROLS, "V5": cond("control", estimate, 0.0, 0.0, 0.0, "lower")})
+        assert v.verdict == "void" and v.decided_by == ("V5",)
+
+
+def test_the_json_form_has_no_nan_or_infinity_and_reads_back_the_same():
+    import json
+    cases = {"g": cond("gain", math.nan, -math.inf, math.inf, 0.005), "n": cond("non_inferiority", 0.0, -0.001,
+                                                                                    math.inf, 0.01),
+             "z": cond("zero_tolerance", 0.0, -math.inf, math.inf, 0.0, "lower"),
+             "u": cond("gain", 0.0, -0.001, 0.006, 0.005, unchanged=0.9)}
+    for name, c_ in cases.items():
+        enc = rule.encode(rule.check(name, c_))
+        json.dumps(enc, allow_nan=False)
+        again = rule.check(name, json.loads(json.dumps(enc)))
+        assert rule.encode(again) == enc and rule._judge(again) == rule._judge(rule.check(name, c_))
+    assert rule.encode(rule.check("g", cases["g"]))["no_bound"] is True and "no_bound" not in rule.encode(
+        rule.check("z", cases["z"]))
+
+
+def test_a_control_with_no_bound_does_not_pass_and_p1s_no_bound_condition_is_met():
+    v = decide(good, {**CONTROLS, "rate": cond("control", 0.0, -math.inf, math.inf, 0.0, "lower")})
+    assert v.verdict == "void" and v.decided_by == ("rate",)
+    # a P1 condition with no bound counts as met for its admissibility (Correction 41), and the reason says so
+    v = decide(good, comparators={"C1": {"role": "harm"}, "P1": {"role": "gating", "admissible_if": ["FA"]}},
+               comparator_results={"P1": {"FA": cond("non_inferiority", None, None, None, 1.0)}})
+    assert v.comparators["P1"] == rule.GATES and "Correction 41" in v.reasons["P1: FA"]
+    v = decide(good, comparators={"C1": {"role": "harm"}, "P1": {"role": "gating", "admissible_if": ["FAMH"]}},
+               comparator_results={"P1": {"FAMH": cond("zero_tolerance", 1, None, None, 0.0, "lower")}})
+    assert v.comparators["P1"] == rule.NOT_ADMISSIBLE      # a counter is judged by its estimate, bounds or not
+
+
 def test_every_verdict_is_reachable_and_nothing_else_is_returned():
     seen = {decide(good).verdict, decide(good, {}).verdict, decide(lambda: 1 / 0).verdict,
             decide(lambda: with_(own_output_as_evidence=cond("zero_tolerance", 3, 3, 3))).verdict,
