@@ -23,18 +23,24 @@ the freeze (thresholds.check: no argument for n). In this order, writing the led
      two runs must be identical ("repeat"). One failed attempt is allowed per arm and instance over both runs; a
      second voids the look ("rerun"); every failed attempt is listed (`reruns`). A run whose evidence digest is not
      the generator's ("digests", V9) or that imported a module that is not the freeze's ("imports") voids the look;
-     nothing is replaced. At the first cause of a void no further arm runs.
+     nothing is replaced. A run that is not JSON (a NaN, an infinity, a value JSON cannot hold) is not an attempt
+     that failed by chance: it voids the look with its own cause ("results"). At the first cause of a void no
+     further arm runs.
   4. The harness's controls and P1's own conditions (its admissibility), decided by rule.decide before anything of
      the candidate is read. A control or a P1 condition whose margin is not the file's voids the look ("margins").
   5. A ledger line "valid" (written by rule.decide's on_valid, so before the candidate), or "void" with the failed
      controls.
   6. Only after "valid": the candidate, its ablations and the placebo-grid arm (CANDIDATE: M1, A1, A2, XG), once
-     each per instance, then the harness's paired differences, from which this tool computes the gain conditions and
-     their spreads (Correction 41), and the harness's other conditions. A run with another evidence digest or a
-     module that is not the freeze's, missing or malformed differences, a condition whose margin is not the file's,
-     or any other fault, is the candidate's ("unsupported" by the rule), never a void.
+     each per instance, then the harness's paired differences and its applied-revision counts and identity digests,
+     from which this tool computes the gain conditions, `unchanged`, the exact condition ID and the spreads in one
+     step (`computed`; Corrections 41 and 42), and the harness's other conditions. A run with another evidence
+     digest, a module that is not the freeze's or a result that is not JSON, missing or malformed differences,
+     counts or digests, a harness that gives a gain or ID itself, a condition whose margin is not the file's, or any
+     other fault, is the candidate's ("unsupported" by the rule), never a void.
   7. rule.decide's verdict; the output file, with the spreads (the standard deviation of the per-instance paired
-     differences on B-mixed against C1, C3, P2, W and P1, from which a second look's n is computed); the 7-day limit
+     differences on B-mixed against C1, C3, P2, W and P1, from which a second look's n is computed) and `figures`,
+     the per-instance differences, applied revisions and identity digests, from which `seal verify` computes the
+     gains, ID and the spreads again; the 7-day limit
      checked again (an abandon line written meanwhile ends the look: nothing more is written);
      the result line, or past the limit an abandon line that records the output's SHA-256 (Correction 28). A
      replication's result reads "supported" when the rule says supported, "void" when it says void, and
@@ -61,6 +67,17 @@ The interface for the arms and the driver (a Harness; the later lane meets it wi
   conditions(context, runs) -> {name: condition}      every condition of `expected` but the gains, each with the
                                        file's margin (thresholds.margin_for); called only after the valid line, with
                                        every arm's runs.
+  identity(context, runs) -> {"applied_revisions": {instance id: n}, "identity": {"M1": {instance id: digest},
+                                       "C1": {instance id: digest}}}   REQUIRED (PREREGISTRATION 7 and 9, Correction 42):
+                                       for every instance of every family, the number of revisions M1 applied,
+                                       counted by the harness from the instance's revision rows (never reported by
+                                       the arm; a revision applied and rolled back was applied), and the identity
+                                       digest of M1 and of C1 (the SHA-256 of the canonical JSON of section 7's five
+                                       items, numbers as the exact bits of their doubles, computed in the parent
+                                       process with the same code for every arm). From them this tool computes
+                                       `unchanged` (the share of B-mixed instances with no applied revision) and ID
+                                       (identity_count). Missing or malformed figures after the valid line are the
+                                       candidate's fault; a harness that gives ID itself is too.
   differences(context, runs) -> {comparator: {instance id: difference}}   REQUIRED (PREREGISTRATION 8, Correction 41):
                                        for C1, C3, P2, W and P1 (P1's whether or not it is admissible), the paired
                                        difference on every B-mixed instance, the comparator's excess log loss minus
@@ -71,7 +88,7 @@ The interface for the arms and the driver (a Harness; the later lane meets it wi
                                        candidate's fault ("unsupported"); a harness that gives a gain condition itself
                                        is too.
   expected                             the preregistered conditions, as rule.decide takes them, with the gains named
-                                       as GAINS; recorded in the valid line. The comparators and their roles are
+                                       as GAINS and ID as "zero_tolerance"; recorded in the valid line. The comparators and their roles are
                                        COMPARATORS, fixed here.
   describe(context, runs, verdict) -> mapping   optional: descriptive results (H-S, the cost of governance, ...),
                                        stored in the output file; a failure or a non-JSON answer is recorded, never
@@ -121,7 +138,12 @@ COMPARATORS = {"C1": {"role": "harm"}, "C3": {"role": "gating"}, "P2": {"role": 
 # The gain conditions, which this tool computes itself from the harness's paired differences (PREREGISTRATION 8,
 # Correction 41; the names are Correction 40's): the gain against each comparator of H-M1 (PREREGISTRATION 2, 4).
 GAINS = {"G-C1": "C1", "G-C3": "C3", "G-P2": "P2", "G-W": "W", "G-P1": "P1"}
-OWN_CONTROLS = ("prefix", "repeat", "rerun", "digests", "imports", "margins", "V10")   # PREREGISTRATION 10; Plan 9.4
+IDENTITY = "ID"            # PREREGISTRATION 7 and 9, Correction 42: the exact condition this tool computes itself
+IDENTITY_ARMS = ("M1", "C1")           # Correction 42: the identity digests ID compares
+# PREREGISTRATION 10; Plan 9.4. "results": an arm whose result is not JSON (a NaN, an infinity, a value JSON cannot
+# hold) has not failed an attempt by chance: the same input gives the same result, so it is not a rerun; it voids the
+# look with its own cause (the review's LOW; the documents name no control for it, see the lane's report).
+OWN_CONTROLS = ("prefix", "repeat", "rerun", "digests", "imports", "results", "margins", "V10")
 MODE = "propose"                       # PREREGISTRATION 1: the claim covers mode propose only
 ABANDON_AFTER = 7 * 86_400             # PREREGISTRATION 7 (Beacon and seal) and 11: abandoned 7 days after the round
 PREFIX_HORIZONS = (14, 30)             # PREREGISTRATION 7 (Horizon): 14 and 30 cycles are read from the same run
@@ -163,6 +185,7 @@ class Harness:
     admissibility: Callable
     conditions: Callable
     differences: Callable
+    identity: Callable
     expected: Mapping
     describe: Callable | None = None
 
@@ -183,8 +206,8 @@ def _harness(harness) -> dict:
     """The harness checked; returns the expected conditions as {name: (kind, comparator)}."""
     if not isinstance(harness, Harness):
         raise Refused("the harness is a final.Harness (run_arm, controls, admissibility, conditions, differences, "
-                      "expected)")
-    for name in ("run_arm", "controls", "admissibility", "conditions", "differences"):
+                      "identity, expected)")
+    for name in ("run_arm", "controls", "admissibility", "conditions", "differences", "identity"):
         if not callable(getattr(harness, name)):
             raise Refused(f"the harness's {name} is not callable")
     if harness.describe is not None and not callable(harness.describe):
@@ -197,6 +220,9 @@ def _harness(harness) -> dict:
     if {n: against for n, (kind, against) in spec.items() if kind == "gain"} != GAINS:
         raise Refused(f"the harness's expected gains are not {', '.join(GAINS)}, each against its comparator: the tool "
                       "computes them from the paired differences (Correction 41)")
+    if spec.get(IDENTITY) != ("zero_tolerance", None):
+        raise Refused(f"the harness's expected conditions lack {IDENTITY}, the exact condition of Correction 42 "
+                      "(zero tolerance, no comparator): the tool computes it from the identity digests")
     try:
         seal.canonical(dict(harness.expected))
     except (TypeError, ValueError):
@@ -314,10 +340,143 @@ def read_only(value):
     return copy.deepcopy(value)
 
 
-SECOND_LOOK_REPAIRABLE = (HARNESS_NAME + "/", "tests/acceptance/test_mcs_", "scripts/bench_mcs_")
-# ARCHITECTURE 16.6: after a VOID first look the new freeze may also differ in "the harness repair a void required".
-# Read here as the measurement package (but never the generator or the rule, Correction 39 and PREREGISTRATION 10),
-# its tests and the harness's scripts.
+# PREREGISTRATION 11 and Correction 42: after a void first look, of the files outside docs/ only those the block
+# "Second-look repairs" names may differ, and a named path must be under one of these and never the generator, the
+# rule or a product file. After an inconclusive first look nothing outside docs/ differs.
+REPAIRABLE = (HARNESS_NAME + "/", "tests/acceptance/test_mcs_", "scripts/bench_mcs_")
+REVIEW_FILE = "docs/quality/evidence/mcs_repair_review_{}.json"       # PREREGISTRATION 11, Correction 42
+REVIEW_SCHEMA = "neuroscifi/mcs/repair-review/v1"
+REVIEW_KEYS = ("schema", "look", "first_freeze", "paths", "diff_sha256", "differences", "reviewer", "statement",
+               "reviewed_at")
+REVIEW_STATEMENT = "This repair changes nothing registered."
+# What a replay is compared on with the first rehearsal (PREREGISTRATION 11, Correction 42): the valid line's,
+# the result line's and the output's fields, by name; a field that may differ is named in the block "Second-look
+# repair differences" as it stands in the line (e.g. arm_digests.P2, conditions.FA.upper).
+REPLAY_FIELDS = {"valid": ("set_digest", "arm_digests", "controls", "comparators", "admissibility"),
+                 "result": ("conditions", "verdict", "decided_by"), "output": ("spreads",)}
+# The difference between the two freezes on the repaired paths, hashed (the open line's diff_sha256): git's binary
+# diff with full object names, no colour, no external or text-converting driver, no rename detection and fixed
+# prefixes, so that it does not depend on the user's git configuration (the command is this lane's; the documents
+# say only "the SHA-256 of the difference").
+REPAIR_DIFF = ("diff", "--binary", "--full-index", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+               "--src-prefix=a/", "--dst-prefix=b/")
+
+
+def repairable(path: str) -> bool:
+    """Whether a path may be named in the block "Second-look repairs" (PREREGISTRATION 11, Correction 42)."""
+    return (path.startswith(REPAIRABLE) and not path.startswith(seal.GENERATOR_NAME + "/") and path != RULE_NAME
+            and path not in PRODUCT_FILES and ".." not in path.split("/"))
+
+
+def repair_diff(repo: Path, older: str, newer: str, paths) -> str:
+    """The SHA-256 of the difference between two freezes on these paths (REPAIR_DIFF)."""
+    out = seal._git(repo, *REPAIR_DIFF, older, newer, "--", *sorted(paths))
+    if out.returncode != 0:
+        raise Refused("git could not compute the difference between the two freezes on the repaired paths")
+    return _sha(out.stdout)
+
+
+def _review(repo: Path, commit: str, look: str, first: Mapping, paths, fields, diff_sha: str) -> str:
+    """The review file of a repair (PREREGISTRATION 11, Correction 42), checked; returns its SHA-256."""
+    rel = REVIEW_FILE.format(look)
+    raw = seal._frozen(repo, commit, rel)
+    if raw is None:
+        raise Refused(f"{rel} is not in the freeze: a repair is reviewed, in the freeze its replay runs at, before "
+                      "the second look (Correction 42)")
+    try:
+        data = seal.strict_json(raw)
+    except ValueError as exc:
+        raise Refused(f"{rel} is not JSON: {exc}") from None
+    if not isinstance(data, dict) or set(data) != set(REVIEW_KEYS):
+        raise Refused(f"{rel} does not have exactly the keys {', '.join(REVIEW_KEYS)}")
+    want = {"schema": REVIEW_SCHEMA, "look": look, "first_freeze": first.get("freeze_commit"), "paths": list(paths),
+            "diff_sha256": diff_sha, "differences": list(fields), "statement": REVIEW_STATEMENT}
+    wrong = [k for k, v in want.items() if data[k] != v]
+    if wrong:
+        raise Refused(f"{rel}: {', '.join(wrong)} not as required (the schema, this look, the first freeze, the two "
+                      "blocks, the difference computed again and the fixed statement)")
+    for key in ("reviewer", "reviewed_at"):
+        if not isinstance(data[key], str) or not data[key].strip():
+            raise Refused(f"{rel}: {key} is blank")
+    return _sha(raw)
+
+
+def _flat(value, prefix: str = "") -> dict:
+    """{dotted path: leaf} of a JSON value (lists are leaves)."""
+    if isinstance(value, Mapping) and value:
+        out = {}
+        for k, v in value.items():
+            out.update(_flat(v, f"{prefix}.{k}" if prefix else str(k)))
+        return out
+    return {prefix: value}
+
+
+def _replayed(repo: Path, commit: str, first: Mapping, fields, pins: Mapping, sizes: Mapping, ledger_path,
+              output_path) -> str:
+    """The replay record (PREREGISTRATION 11, Correction 42): in the scratch ledger, the last valid line and its
+    result line marked as a replay of the first rehearsal's result line, at this freeze, digests intact, with this
+    freeze's pins and the first look's n; its output file; and field by field equal to the first rehearsal's committed
+    ledger and output, but for the fields `fields` names. Returns the replay's result line digest."""
+    want = (first.get("rehearsal") or {}).get("digest")
+    rows = seal.read_ledger(ledger_path) if ledger_path is not None and Path(ledger_path).is_file() else []
+    ours = [r for r in rows if r.get("rehearsal") is True and r.get("replay") == want and r.get("look") ==
+            first.get("look") and r.get("freeze_commit") == commit]
+    pairs, last = [], None
+    for r in ours:
+        if r.get("event") in ("valid", "void"):
+            last = r
+        elif r.get("event") == "result" and last is not None:
+            pairs.append((last, r))
+            last = None
+    if not pairs or pairs[-1][0].get("event") != "valid":
+        raise Refused(f"no replay of {first.get('look')}'s rehearsal that ran to a result at this freeze: a repaired "
+                      "second look needs it (Correction 42; final.rehearse with replay=True)")
+    valid, result = pairs[-1]
+    if seal.line_digest(valid) != valid.get("digest") or seal.line_digest(result) != result.get("digest"):
+        raise Refused("a line of the replay was altered after it was written")
+    if result.get("pins") != pins or result.get("n") != sizes:
+        raise Refused("the replay did not run at this freeze with the first look's n")
+    output = Path(output_path) if output_path is not None else None
+    if output is None or not output.is_file() or _sha(output.read_bytes()) != result.get("output_sha256"):
+        raise Refused("the replay's output file does not hash to its result line's output_sha256")
+    files = seal._committed(repo, {}, commit)
+    first_out = files.get((first.get("rehearsal") or {}).get("output_sha256"))
+    first_rows, at = [], []
+    for rel, data in files.values():                 # the committed file that holds the first rehearsal's result line
+        if not (isinstance(want, str) and want.encode("ascii") in data):
+            continue
+        try:
+            first_rows = seal._rows(data.decode("utf-8"), rel)
+        except (Refused, UnicodeDecodeError):
+            continue
+        at = [i for i, r in enumerate(first_rows) if r.get("event") == "result" and r.get("digest") == want
+              and r.get("rehearsal") is True]
+        if at:
+            break
+    if first_out is None or not at:
+        raise Refused(f"the first rehearsal's ledger and output are not committed in this freeze under "
+                      f"{seal.EVIDENCE_ROOT} (Correction 42: the replay is compared with them)")
+    first_valid = [r for r in first_rows[:at[-1]] if r.get("event") == "valid" and r.get("rehearsal") is True]
+    if not first_valid:
+        raise Refused("the first rehearsal's committed ledger has no valid line before its result")
+    try:
+        sides = [(v, r, seal.strict_json(o)) for v, r, o in ((first_valid[-1], first_rows[at[-1]], first_out[1]),
+                                                              (valid, result, output.read_bytes()))]
+    except ValueError as exc:
+        raise Refused(f"an output of the rehearsal or of its replay is not JSON: {exc}") from None
+    flat = []
+    for v, r, o in sides:
+        picked = {**{k: v.get(k) for k in REPLAY_FIELDS["valid"]}, **{k: r.get(k) for k in REPLAY_FIELDS["result"]},
+                  **{k: (o.get(k) if isinstance(o, dict) else None) for k in REPLAY_FIELDS["output"]}}
+        picked["decided_by"] = sorted(map(str, picked["decided_by"] or []))
+        flat.append(_flat(picked))
+    absent = object()
+    differ = sorted(k for k in set(flat[0]) | set(flat[1]) if flat[0].get(k, absent) != flat[1].get(k, absent))
+    unnamed = [k for k in differ if k not in fields]
+    if unnamed:
+        raise Refused(f"the replay does not reproduce the first rehearsal in {', '.join(unnamed[:5])}: a field may "
+                      "differ only when the block \"Second-look repair differences\" names it (Correction 42)")
+    return result["digest"]
 
 
 def _moved(repo: Path, older: str, newer: str) -> list[str]:
@@ -336,12 +495,17 @@ def admit(repo, commit: str, look: str, mechanism: str, rows: list, *, rehearsal
         it, the measurement code running here the freeze's) and the confirmation file (confirmation.check);
       - for a replication: the freeze differs from the repeated look's only under docs/, and the product files hash
         as that look's result line pinned (its thresholds file is compared in thresholds.check);
-      - for a second look (the review's HIGH 5; ARCHITECTURE 16.6, Corrections 4 and 39): the product files and the
-        rule hash as the first look's result line pinned, the generator is the first open line's, and the freeze
-        differs from the first look's only under docs/, and after a void first look also in
-        SECOND_LOOK_REPAIRABLE (never the generator or the rule);
-      - with `rehearsal` = (scratch ledger, output): the rehearsal record (seal.rehearsal_record).
-    Returns {"thresholds", "pins", "confirmation", "rehearsal", "replicates"}."""
+      - for a second look (ARCHITECTURE 16.6; PREREGISTRATION 11, Corrections 39 and 42): the product files and the
+        rule hash as the first look's result line pinned and the generator is the first open line's; after an
+        inconclusive first look nothing outside docs/ differs and both repair blocks are empty; after a void one a
+        path outside docs/ differs only when the block "Second-look repairs" names it, the block names only paths
+        that may change (`repairable`) and that do differ, and the differences block names only replayed fields;
+        when a path differs the review file is checked (`_review`) and `repair` is {"paths", "diff_sha256",
+        "review_sha256"}, else {};
+      - with `rehearsal` = (scratch ledger, output[, replay output]): the rehearsal record (seal.rehearsal_record),
+        and for a repaired second look the replay record (`_replayed`), whose result digest joins `repair`.
+    Returns {"thresholds", "pins", "confirmation", "rehearsal", "replicates", "repair" (None but for a second
+    look)}."""
     repo = Path(repo).resolve()
     prereg = seal._frozen(repo, commit, seal.PREREGISTRATION_NAME)
     if prereg is None:
@@ -372,6 +536,7 @@ def admit(repo, commit: str, look: str, mechanism: str, rows: list, *, rehearsal
             raise Refused(f"the replication's freeze differs from {t['key']}'s outside {REPLICATION_MAY_CHANGE} "
                           f"({', '.join(moved[:3])}): the same frozen mechanism, rule and thresholds")
         replicates = base["digest"]
+    repair, first, fields = None, None, ()
     if t["role"] == "second":
         first = next(r for r in opened.values() if r.get("digest") == earlier.get("opens"))
         if (earlier.get("pins") or {}).get("rule_sha256") != pins["rule_sha256"]:
@@ -379,19 +544,45 @@ def admit(repo, commit: str, look: str, mechanism: str, rows: list, *, rehearsal
         if seal._generator_at(repo, commit) != first.get("generator"):
             raise Refused("once a first look has been opened the generator is not changed (Correction 39): its files "
                           "differ from the first look's open line")
-        allowed = (REPLICATION_MAY_CHANGE,) + (SECOND_LOOK_REPAIRABLE if earlier.get("verdict") == "void" else ())
-        moved = [p for p in _moved(repo, first["freeze_commit"], commit)
-                 if not p.startswith(allowed) or p.startswith(seal.GENERATOR_NAME + "/") or p == RULE_NAME]
-        if moved:
-            raise Refused(f"the second look's freeze differs from {first.get('look')}'s in ({', '.join(moved[:3])}): "
-                          "only documents, the second look's n and, after a void, the harness repair it required may "
-                          "change (ARCHITECTURE 16.6)")
+        paths, fields = seal.repair_blocks(prereg)
+        never = [p for p in paths if not repairable(p)]
+        if never:
+            raise Refused(f"the block \"Second-look repairs\" names {never[0]}, which may never change (only files of "
+                          f"{', '.join(REPAIRABLE)}, never the generator, the rule or a product file; Correction 42)")
+        unknown = [f for f in fields if f.split(".", 1)[0] not in sum(REPLAY_FIELDS.values(), ())]
+        if unknown:
+            raise Refused(f"the block \"Second-look repair differences\" names {unknown[0]}, which is not a field a "
+                          "replay is compared on")
+        if earlier.get("verdict") != "void" and (paths or fields):
+            raise Refused("after an inconclusive first look nothing is repaired: the repair blocks are empty "
+                          "(Correction 42)")
+        moved = [p for p in _moved(repo, first["freeze_commit"], commit) if not p.startswith(REPLICATION_MAY_CHANGE)]
+        unnamed = [p for p in moved if p not in paths]
+        if unnamed:
+            raise Refused(f"the second look's freeze differs from {first.get('look')}'s in ({', '.join(unnamed[:3])}): "
+                          "after an inconclusive first look only documents may differ, after a void one only "
+                          "documents and the paths the block \"Second-look repairs\" names (Correction 42)")
+        unmoved = [p for p in paths if p not in moved]
+        if unmoved or (fields and not paths):
+            raise Refused(f"the repair blocks name {', '.join(unmoved[:3]) or 'fields'} but "
+                          f"{'it does not differ' if unmoved else 'no path is repaired'}: they name exactly what "
+                          "the repair changes (Correction 42)")
+        repair = {}
+        if paths:
+            diff_sha = repair_diff(repo, first["freeze_commit"], commit, paths)
+            repair = {"paths": list(paths), "diff_sha256": diff_sha,
+                      "review_sha256": _review(repo, commit, look, first, paths, fields, diff_sha)}
     if earlier is not None and (earlier.get("pins") or {}).get("product_sha256") != pins["product_sha256"]:
         raise Refused("a second look or a replication tests the same frozen mechanism: its product files differ from "
                       "the earlier look's")
     confirmed = confirmation.check(repo, commit, look, mechanism, rows, t, pins)
-    record = None if rehearsal is None else seal.rehearsal_record(repo, commit, look, t, pins, *rehearsal)
-    return {"thresholds": t, "pins": pins, "confirmation": confirmed, "rehearsal": record, "replicates": replicates}
+    record = None if rehearsal is None else seal.rehearsal_record(repo, commit, look, t, pins, *rehearsal[:2])
+    if rehearsal is not None and repair:
+        n = t["data"]["n"][first["look"]]
+        repair["replay"] = _replayed(repo, commit, first, fields, pins, draws.look_sizes(n["B-mixed"], n["B-sparse"]),
+                                     rehearsal[0], rehearsal[2] if len(rehearsal) > 2 else None)
+    return {"thresholds": t, "pins": pins, "confirmation": confirmed, "rehearsal": record, "replicates": replicates,
+            "repair": repair}
 
 
 # ---- the look and the rehearsal ------------------------------------------------------------------------------------
@@ -431,6 +622,9 @@ def look(open_digest: str, harness: Harness, *, out, repo=REPO, clock=time.time)
     if (row.get("thresholds_sha256"), row.get("confirmation_sha256")) != (t["sha256"],
                                                                           admitted["confirmation"]["sha256"]):
         raise Refused("the open line pinned another thresholds or confirmation file than the freeze holds")
+    if admitted["repair"] is not None and {k: v for k, v in (row.get("repair") or {}).items() if k != "replay"} != \
+            admitted["repair"]:
+        raise Refused("the open line's repair is not the freeze's (Correction 42)")
     _margins_known(spec, t["data"])
     context = dict(look=row["look"], opens=open_digest, mechanism=row["mechanism"], alpha=t["alpha"],
                    replication=t["role"] == "replication", rehearsal=False, bootstrap_seed=stats.bootstrap_seed(seed),
@@ -449,11 +643,40 @@ def look(open_digest: str, harness: Harness, *, out, repo=REPO, clock=time.time)
                     replicates, repo, freeze, ledger, out, clock, still, deadline, t["audit_z"])
 
 
-def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, repo=REPO, clock=time.time) -> dict:
+def _replay_of(look_name: str, mechanism: str, rows: list, prereg: bytes) -> tuple[dict, str]:
+    """(the first look's open line, the second look's name) for a replay of `look_name`'s rehearsal
+    (PREREGISTRATION 11, Correction 42): the look is the mechanism's first, opened, with a void result, and the
+    second look is not yet opened."""
+    order = [n for n in seal.look_names(prereg) if not stats.REPLICATION.search(n)]
+    first = [r for r in rows if r.get("event") == "open" and r.get("look") == look_name
+             and r.get("mechanism") == mechanism]
+    if look_name not in order or order.index(look_name) != 0 or not first or len(order) < 2:
+        raise Refused(f"a replay repeats the first look's rehearsal: {look_name} is not an opened first look")
+    result = thresholds._result(rows, first[-1].get("digest"))
+    if result is None or result.get("verdict") != "void":
+        raise Refused(f"a replay follows a void first look (the only one a repair may follow); {look_name} is "
+                      f"{'without a result' if result is None else result.get('verdict')}")
+    if any(r.get("event") == "open" and r.get("look") == order[1] for r in rows):
+        raise Refused(f"{order[1]} is already opened: the replay comes before the second look's open line")
+    return first[-1], order[1]
+
+
+def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, repo=REPO, clock=time.time,
+             replay: bool = False) -> dict:
     """The rehearsal of EVALUATION_PLAN 10 step 9 and ARCHITECTURE 16.5: the whole look, candidate included, on the
     freeze's public rehearsal seed (HEAD, which must be a clean tree), into a scratch ledger outside the checkout,
     with n and every threshold from the thresholds file at HEAD. Its lines carry "rehearsal": true and "opens": null;
-    it may be repeated. `seal open` checks its record."""
+    it may be repeated. `seal open` checks its record.
+
+    replay=True (PREREGISTRATION 11, Correction 42): the replay of a repaired second look. `look_name` is the first
+    look's; it runs at HEAD (the new freeze, which admit() checks for the second look) on the FIRST freeze's
+    rehearsal seed (its commit and preregistration hash), with the first look's n, level and leak-audit Z, and its
+    lines carry "replay": the digest of the first rehearsal's result line, which the first open line pinned.
+
+    A scratch ledger that ends in an interrupted write is closed first by a void marker line (failed ["torn"],
+    recording the fragment's SHA-256 as `torn`, at this freeze and on its rehearsal set); seal.rehearsal_record
+    counts it as a void rehearsal at this freeze, which only a new freeze clears (Correction 33: it is not an arm
+    failing twice; the documents do not name this case). The rehearsal then stops: it could not be counted."""
     repo = Path(repo).resolve()
     spec = _harness(harness)
     out = _output(out, repo)
@@ -463,12 +686,42 @@ def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, r
     mechanism = seal._words(mechanism, "the mechanism")
     commit = seal._commit(repo, "HEAD")
     seal._clean_and_frozen(repo, commit)
-    admitted = admit(repo, commit, look_name, mechanism, seal.read_ledger(repo / seal.LEDGER_NAME))
-    t, pins = admitted["thresholds"], admitted["pins"]
-    _margins_known(spec, t["data"])
+    rows = seal.read_ledger(repo / seal.LEDGER_NAME)
     prereg = seal._frozen(repo, commit, seal.PREREGISTRATION_NAME)
-    seed = seal.derive_seed(commit, _sha(prereg), look_name + REHEARSAL_SUFFIX, REHEARSAL_RANDOMNESS)
-    context = dict(look=look_name, opens=None, mechanism=mechanism, alpha=t["alpha"],
+    if prereg is None:
+        raise Refused("the freeze has no preregistration")
+    seed_commit, seed_prereg, replay_of = commit, _sha(prereg), None
+    if replay:
+        first, second = _replay_of(look_name, mechanism, rows, prereg)
+        admitted = admit(repo, commit, second, mechanism, rows)
+        if not admitted["repair"]:
+            raise Refused(f"nothing outside docs/ differs from {look_name}'s freeze: no repair, so no replay "
+                          "(Correction 42)")
+        t = admitted["thresholds"]
+        n = t["data"]["n"][look_name]
+        sizes, alpha = draws.look_sizes(n["B-mixed"], n["B-sparse"]), thresholds.FIXED["alpha"]["first"]
+        audit_z = t["data"]["leak_audit"][look_name]["z"]
+        seed_commit, seed_prereg = first["freeze_commit"], first["preregistration_sha256"]
+        replay_of = (first.get("rehearsal") or {}).get("digest")
+    else:
+        admitted = admit(repo, commit, look_name, mechanism, rows)
+        t = admitted["thresholds"]
+        sizes, alpha, audit_z = t["sizes"], t["alpha"], t["audit_z"]
+    pins = admitted["pins"]
+    _margins_known(spec, t["data"])
+    domain = Domain.rehearsal(seed_commit, seed_prereg, look_name)
+    torn = seal.torn_tail(ledger)
+    if torn is not None:
+        marker = {"event": "void", "look": look_name, "opens": None, "failed": ["torn"],
+                  "reasons": {"torn": "the scratch ledger ended in an interrupted write"}, "problems": [],
+                  "torn": _sha(torn.encode("utf-8")), "rehearsal": True, "freeze_commit": commit,
+                  "set_digest": set_digest_of(domain, sizes), "at": seal._iso(math.floor(clock()))}
+        marker["digest"] = seal.line_digest(marker)
+        seal._append(ledger, marker, after_torn=True)
+        raise Refused("the scratch ledger ended in an interrupted write: it is closed by a void marker, which counts "
+                      "as a void rehearsal at this freeze; only a new freeze clears it (Correction 33)")
+    seed = seal.derive_seed(seed_commit, seed_prereg, look_name + REHEARSAL_SUFFIX, REHEARSAL_RANDOMNESS)
+    context = dict(look=look_name, opens=None, mechanism=mechanism, alpha=alpha,
                    replication=t["role"] == "replication", rehearsal=True, bootstrap_seed=stats.bootstrap_seed(seed),
                    thresholds=t["data"])
 
@@ -477,8 +730,8 @@ def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, r
         now = seal.read_ledger(ledger) if mine else []
         if [r.get("digest") for r in now[len(now) - len(mine):]] != [m["digest"] for m in mine]:
             raise Refused("the scratch ledger changed during the rehearsal")
-    return _conduct(context, harness, spec, Domain.rehearsal(commit, _sha(prereg), look_name), "public", t["sizes"],
-                    pins, None, repo, commit, ledger, out, clock, still, None, t["audit_z"])
+    return _conduct(context, harness, spec, domain, "public", sizes, pins, None, repo, commit, ledger, out, clock,
+                    still, None, audit_z, replay_of)
 
 
 # ---- steps 2 to 7 ----------------------------------------------------------------------------------------------------
@@ -499,12 +752,18 @@ def _audit(worlds, z) -> dict:
             "scope_tested": any(r["level"] == "scope" and r["status"] == "within" for r in result["rows"])}
 
 
+def _mixed(worlds) -> list[str]:
+    """The B-mixed instance ids, in the order the differences are taken (sorted ids; the bounds and the spread do not
+    depend on the order)."""
+    return sorted(i for i in worlds if i.startswith("B-mixed/"))
+
+
 def _differences(found, worlds: Mapping) -> dict:
     """The harness's paired differences, checked (PREREGISTRATION 8, Correction 41): {comparator: [difference per
-    B-mixed instance, in instance order]} for C1, C3, P2, W and P1 (P1's whether or not it is admissible), each a
+    B-mixed instance, in _mixed order]} for C1, C3, P2, W and P1 (P1's whether or not it is admissible), each a
     finite number, the comparator's loss minus M1's (PREREGISTRATION 3). ValueError when they are missing or
     malformed: after the valid line that is the candidate's fault ("unsupported")."""
-    mixed = sorted(i for i in worlds if i.startswith("B-mixed/"))
+    mixed = _mixed(worlds)
     if not isinstance(found, Mapping) or set(found) != set(GAINS.values()):
         raise ValueError("the harness gave no paired differences against C1, C3, P2, W and P1 (Correction 41)")
     out = {}
@@ -519,19 +778,68 @@ def _differences(found, worlds: Mapping) -> dict:
     return out
 
 
-def _gain(d: list, alpha: float, seed: int, fixed: Mapping, *, unchanged: bool) -> dict:
+def _identity(found, worlds: Mapping) -> dict:
+    """What the harness returns for the exact condition ID and for "unchanged" (PREREGISTRATION 7 and 9, Correction
+    42), checked: {"applied_revisions": {instance id: the number of revisions M1 applied, counted by the harness from
+    the instance's revision rows}, "identity": {"M1": {instance id: identity digest}, "C1": {...}}}, for every
+    instance of every family, a count a whole number and a digest 64 lowercase hex characters. ValueError otherwise:
+    after the valid line that is the candidate's fault."""
+    ids = sorted(worlds)
+    if not isinstance(found, Mapping) or set(found) != {"applied_revisions", "identity"}:
+        raise ValueError("the harness gave no applied_revisions and identity digests (Correction 42)")
+    applied, digests = found["applied_revisions"], found["identity"]
+    if not isinstance(applied, Mapping) or sorted(applied) != ids or not all(
+            isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in applied.values()):
+        raise ValueError("the applied revisions are not one whole number per instance of every family")
+    if not isinstance(digests, Mapping) or set(digests) != set(IDENTITY_ARMS):
+        raise ValueError(f"the identity digests are not given for {' and '.join(IDENTITY_ARMS)}")
+    for arm in IDENTITY_ARMS:
+        if not isinstance(digests[arm], Mapping) or sorted(digests[arm]) != ids or not all(
+                isinstance(v, str) and seal._HEX64.fullmatch(v) for v in digests[arm].values()):
+            raise ValueError(f"the identity digests of {arm} are not one SHA-256 per instance of every family")
+    return {"applied_revisions": {i: applied[i] for i in ids},
+            "identity": {arm: {i: digests[arm][i] for i in ids} for arm in IDENTITY_ARMS}}
+
+
+def identity_count(ident: Mapping, mixed: list, c1_differences: list) -> list[str]:
+    """The instances ID counts (PREREGISTRATION 7, Correction 42): those in which M1 applied no revision and its
+    identity digest is not C1's, and the B-mixed ones with no applied revision whose paired difference against C1 is
+    not exactly 0 (each instance once)."""
+    applied, digest = ident["applied_revisions"], ident["identity"]
+    counted = {i for i, n in applied.items() if n == 0 and digest["M1"][i] != digest["C1"][i]}
+    counted |= {i for i, d in zip(mixed, c1_differences) if applied[i] == 0 and d != 0.0}
+    return sorted(counted)
+
+
+def _identity_condition(counted: list) -> dict:
+    """ID as an exact counter (zero tolerance, margin 0; above 0 is "harmful", PREREGISTRATION 10)."""
+    n = float(len(counted))
+    return {"kind": "zero_tolerance", "estimate": n, "lower": n, "upper": n, "margin": 0.0, "direction": "lower"}
+
+
+def _gain(d: list, alpha: float, seed: int, fixed: Mapping, *, unchanged: float | None = None) -> dict:
     """A gain condition from its paired differences (PREREGISTRATION 8, Correction 41): the estimate is their mean;
     the bounds are the more conservative of the paired-t and the BCa bound (PREREGISTRATION 9; stats.
     conservative_bounds, fixed.resamples resamples, the look's bootstrap seed), at two-sided `alpha`, i.e. one-sided
     bounds at alpha / 2 on each side (PREREGISTRATION 9: the look's level, 0.05 for a replication); the margin is delta.
-    Against C1 it also reports `unchanged`, the share of instances whose difference is exactly 0: the instances in
-    which M1 applied no revision, whose arithmetic is C1's bit for bit (PREREGISTRATION 1 and 9)."""
+    Against C1 it also carries `unchanged`: the share of B-mixed instances in which M1 applied no revision, from the
+    harness's count of applied revisions (PREREGISTRATION 9, Correction 42), given here."""
     lower, upper = stats.conservative_bounds(d, 1.0 - alpha, "two", resamples=fixed["resamples"], seed=seed)
     out = {"kind": "gain", "estimate": math.fsum(d) / len(d), "lower": lower, "upper": upper,
            "margin": fixed["delta"], "direction": "higher"}
-    if unchanged:
-        out["unchanged"] = sum(1 for v in d if v == 0.0) / len(d)
+    if unchanged is not None:
+        out["unchanged"] = unchanged
     return out
+
+
+def computed(differences: Mapping, ident: Mapping, mixed: list, alpha: float, seed: int, fixed: Mapping) -> dict:
+    """Everything this tool computes itself from the harness's per-instance figures, in one step: the gain conditions
+    (with `unchanged` against C1), ID, and the spreads. `seal.verify` calls it again on the committed output."""
+    unchanged = sum(1 for i in mixed if ident["applied_revisions"][i] == 0) / len(mixed)
+    conditions = {name: _gain(differences[c], alpha, seed, fixed, unchanged=unchanged if c == "C1" else None)
+                  for name, c in GAINS.items()}
+    conditions[IDENTITY] = _identity_condition(identity_count(ident, mixed, differences["C1"]))
+    return {"conditions": conditions, "spreads": {c: stats.summary(d)["sd"] for c, d in differences.items()}}
 
 
 def instances_of(sizes: Mapping) -> list[str]:
@@ -541,7 +849,8 @@ def instances_of(sizes: Mapping) -> list[str]:
 
 
 def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str, sizes: dict, pins: dict,
-             replicates, repo: Path, commit: str, ledger: Path, out: Path, clock, still, deadline, audit_z) -> dict:
+             replicates, repo: Path, commit: str, ledger: Path, out: Path, clock, still, deadline, audit_z,
+             replay=None) -> dict:
     mine: list[dict] = []
 
     def write(entry):
@@ -549,6 +858,8 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
         if ctx["opens"] is None:
             entry["rehearsal"] = True
             entry["freeze_commit"] = commit          # Correction 40: a rehearsal's lines record their freeze
+            if replay is not None:
+                entry["replay"] = replay             # Correction 42: a replay of the first rehearsal's result
         entry["digest"] = seal.line_digest(entry)
         still(mine)
         seal._append(ledger, entry)
@@ -592,19 +903,25 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
     # 3. every non-candidate and control arm, twice per instance; the first cause of a void stops the arms
     before = NON_CANDIDATE + CONTROL_ARMS
     runs: dict = {arm: {} for arm in before}
-    differ, failed, mismatched, foreign, reruns, problems = [], [], [], [], [], []
+    differ, failed, mismatched, foreign, malformed, reruns, problems = [], [], [], [], [], [], []
     for iid, world in ([] if prefix_failed else worlds.items()):
         for arm in before:
             got, failures = [], 0
-            while len(got) < 2 and failures < 2:
+            while len(got) < 2 and failures < 2 and not malformed:
                 try:
                     result = harness.run_arm(arm, theirs_worlds[iid])
                     if not isinstance(result, Mapping):
                         raise TypeError(f"returned a {type(result).__name__}, not a mapping")
-                    got.append((dict(result), _sha(seal.canonical(dict(result)))))
                 except Exception as exc:     # an arm's failure is rerun once, then voids the look
                     failures += 1
                     reruns.append({"arm": arm, "instance": iid, "error": f"{type(exc).__name__}: {exc}"})
+                    continue
+                try:
+                    got.append((dict(result), _sha(seal.canonical(dict(result)))))
+                except (TypeError, ValueError) as exc:   # not JSON: deterministic, its own cause, never a rerun
+                    malformed.append(f"{arm} on {iid}: its result is not JSON ({type(exc).__name__}: {exc})")
+            if malformed:
+                break
             if failures >= 2:
                 failed.append(f"{arm} on {iid}")
                 break
@@ -616,19 +933,20 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
             foreign += [f"{arm} on {iid}: {w}" for w in imports_differ(got[0][0])]
             if differ or mismatched or foreign:
                 break
-        if failed or differ or mismatched or foreign:
+        if failed or differ or mismatched or foreign or malformed:
             break
-    problems += [f"{p} has no prefix property" for p in prefix_failed] + mismatched + foreign
+    problems += [f"{p} has no prefix property" for p in prefix_failed] + mismatched + foreign + malformed
     private = ctx["thresholds"]                  # the tool's own copy: the harness gets a read-only one
     context = Context(**{**ctx, "thresholds": read_only(private)}, worlds=MappingProxyType(theirs_worlds))
 
     # 4. the checks on those arms: this tool's own and the harness's; P1's admissibility and its margins
     own = {"prefix": _count_control(len(prefix_failed)), "repeat": _count_control(len(differ)),
            "rerun": _count_control(len(failed)), "digests": _count_control(len(mismatched)),
-           "imports": _count_control(len(foreign)), "margins": _count_control(0),
+           "imports": _count_control(len(foreign)), "results": _count_control(len(malformed)),
+           "margins": _count_control(0),
            "V10": _count_control(len(audit["leaks"]) + (0 if audit["scope_tested"] else 1))}
     controls, admissibility = dict(own), {}
-    if not any(own[k]["estimate"] for k in ("prefix", "repeat", "rerun", "digests", "imports")):
+    if not any(own[k]["estimate"] for k in ("prefix", "repeat", "rerun", "digests", "imports", "results")):
         try:
             theirs = dict(harness.controls(context, runs))
             clash = sorted(set(theirs) & set(own))
@@ -678,20 +996,27 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
                 wrong = imports_differ(result)
                 if wrong:
                     raise ValueError(f"{arm} on {iid} imported modules that are not the freeze's: {wrong[0]}")
+                try:                         # a candidate arm's result that is not JSON is the candidate's fault
+                    seal.canonical(dict(result))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f"{arm} on {iid}: its result is not JSON ({exc})") from None
                 runs[arm][iid] = dict(result)
         differences = _differences(harness.differences(context, runs), worlds)
+        ident = _identity(harness.identity(context, runs), worlds)
         found = harness.conditions(context, runs)
         if isinstance(found, Mapping):
-            given = sorted(set(found) & set(GAINS))
+            given = sorted(set(found) & (set(GAINS) | {IDENTITY}))
             if given:
-                raise ValueError(f"the harness gave the gain conditions {', '.join(given)}; the tool computes them "
-                                 "from the paired differences (Correction 41)")
+                raise ValueError(f"the harness gave the conditions {', '.join(given)}; the tool computes them from "
+                                 "the paired differences and the identity digests (Corrections 41 and 42)")
             wrong = _wrong_margins(found, {n: k for n, (k, _) in spec.items()}, private)
             if wrong:
                 raise ValueError(f"a margin that is not the thresholds file's: {wrong[0]}")
-            found = {**found, **{name: _gain(differences[c], ctx["alpha"], ctx["bootstrap_seed"], private["fixed"],
-                                             unchanged=c == "C1") for name, c in GAINS.items()}}
-        seen["spreads"] = {c: stats.summary(d)["sd"] for c, d in differences.items()}
+            mixed = _mixed(worlds)
+            mine_ = computed(differences, ident, mixed, ctx["alpha"], ctx["bootstrap_seed"], private["fixed"])
+            found = {**found, **mine_["conditions"]}
+            seen["spreads"] = mine_["spreads"]
+            seen["figures"] = {"differences": {c: dict(zip(mixed, d)) for c, d in differences.items()}, **ident}
         seen["conditions"] = found
         return found
 
@@ -703,10 +1028,10 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
                                 **drawn_set})
 
     # 7. the verdict, the spreads, the output file, the 7-day limit again, the result (or abandon) line
-    conditions, spreads = {}, None
+    conditions, spreads, figures = {}, None, None
     if verdict.candidate_read and verdict.fault is None:
         conditions = encoded(seen["conditions"])
-        spreads = seen["spreads"]
+        spreads, figures = seen["spreads"], seen["figures"]
     word = verdict.verdict
     if ctx["replication"] and word not in ("supported", "void"):
         word = NOT_REPLICATED
@@ -721,7 +1046,7 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
                              "expected": harness.expected, "conditions": conditions, "controls": encoded(controls),
                              "admissibility": {k: encoded(v) for k, v in admissibility.items()}, "reruns": reruns,
                              "audit": safe(audit), "problems": safe(problems), "spreads": spreads,
-                             "descriptive": descriptive})
+                             "figures": figures, "descriptive": descriptive})
     with out.open("xb") as fh:
         fh.write(output)
     if deadline is not None and clock() > deadline:      # Corrections 14 and 28: no result line; the output is kept

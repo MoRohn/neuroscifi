@@ -6,14 +6,16 @@ line (`confirmation_sha256`); `seal verify` compares that hash again.
 check(repo, commit, look, mechanism, rows, checked, pins) refuses (seal.Refused, with a sentence saying what is
 wrong):
   1. a file that is not in the freeze commit (read through git);
-  2. a file that is not one JSON object, that has a key missing or a key not listed in 10.2 (control names, family
-     names and evidence paths excepted), or whose schema or mechanism is not SCHEMA / thresholds.MECHANISM and the
-     look's, or whose look is not the first look's name;
+  2. a file that begins with a UTF-8 byte-order mark (Correction 42), that is not one JSON object, that has a key
+     missing or a key not listed in 10.2 (control names, family names and evidence paths excepted), or whose schema
+     or mechanism is not SCHEMA / thresholds.MECHANISM and the look's, or whose look is not the first look's name;
   3. a set digest or sizes that are not those of the confirmation split drawn again (draws.public_set);
   4. pins that are not the freeze's product and rule hashes, or a thresholds hash that is not the file the first
      look is opened under;
-  5. a decision that does not follow from the figures at every step: every control passes, judged as rule.py judges
-     a control (no control: none passes); headroom.lower at least the thresholds file's headroom; for each of P1's
+  5. a control whose margin is not the thresholds file's (thresholds.margin_for: fixed.headroom for V4-headroom, 0
+     for every other; Correction 40), FAMH's families not exactly the nine small families, and a decision that does
+     not follow from the figures at every step: every control passes, judged as rule.py judges a control (no
+     control: none passes); headroom.lower at least the thresholds file's headroom; for each of P1's
      conditions the look's instance count, the projected bound, the file's margin and whether it is met
      (stats.projected_admissibility; a bound agrees within REL / ABS); p1_counts; the smallest gain over C1, C3, P2
      and W, and P1 when it counts, at least delta / 2; decision GO when all hold and NO_LOOK otherwise;
@@ -130,8 +132,10 @@ def _judge(repo, commit: str, look: str, mechanism: str, raw: bytes, sha: str, c
     for name in P1_CONDITIONS[:-1]:
         _keys(data["p1"][name], P1_ENTRY, f"p1.{name}")
     _keys(data["p1"]["FAMH"], ("families", "margin", "met"), "p1.FAMH")
-    if not isinstance(data["p1"]["FAMH"]["families"], dict):
-        raise Refused(f"{NAME}: p1.FAMH.families is not an object")
+    if not isinstance(data["p1"]["FAMH"]["families"], dict) or set(data["p1"]["FAMH"]["families"]) != set(
+            draws.SMALL_FAMILIES):
+        raise Refused(f"{NAME}: p1.FAMH.families is not one entry for each of the nine small families "
+                      f"({', '.join(draws.SMALL_FAMILIES)}): FAMH is over the nine (PREREGISTRATION 4, Correction 40)")
     for family, entry in data["p1"]["FAMH"]["families"].items():
         _keys(entry, FAMILY_ENTRY, f"p1.FAMH.families.{family}")
     if not isinstance(data["controls"], dict) or not isinstance(data["evidence"], dict):
@@ -146,8 +150,14 @@ def _judge(repo, commit: str, look: str, mechanism: str, raw: bytes, sha: str, c
         raise Refused(f"{NAME}: the pinned product files or rule are not the freeze's")
     if data["pins"]["thresholds_sha256"] != checked["sha256"]:
         raise Refused(f"{NAME}: the pinned thresholds file is not the one the look is opened under")
-    # 5. the decision, computed again
+    # 5. the decision, computed again; each control at its registered margin first (Correction 40: fixed.headroom
+    # for V4-headroom, 0 for every other), as the look tool holds the harness's controls
     fixed = checked["data"]["fixed"]
+    for name, cond in data["controls"].items():
+        want = thresholds.margin_for(checked["data"], name, "control")
+        margin = cond.get("margin") if isinstance(cond, Mapping) else None
+        if isinstance(margin, bool) or not isinstance(margin, (int, float)) or margin != want:
+            raise Refused(f"{NAME}: the control {name} has margin {margin!r}, the thresholds file's is {want!r}")
     controls = bool(data["controls"]) and all(_passes(n, c) for n, c in data["controls"].items())
     headroom = data["headroom"]["lower"]
     if isinstance(headroom, bool) or not isinstance(headroom, (int, float)):

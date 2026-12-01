@@ -118,6 +118,19 @@ def bend(path, value):
     (bend(("pins", "product_sha256"), {}), "pinned product files or rule"),
     (bend(("pins", "thresholds_sha256"), "4" * 64), "pinned thresholds file"),
     (bend(("controls",), {"V1": {**PASS, "upper": 0.5}}), "does not follow from the figures \\('no look'\\)"),
+    # Correction 40 (the review's MEDIUM): each control at its registered margin, never a margin of its own
+    (bend(("controls",), {"V1": {**PASS, "estimate": 3.0, "lower": 3.0, "upper": 3.0, "margin": 5.0}}),
+     "the control V1 has margin 5.0, the thresholds file's is 0.0"),
+    (bend(("controls",), {"V4-headroom": {**PASS, "estimate": 0.02, "lower": 0.012, "upper": 0.03, "margin": 0.0,
+                                          "direction": "higher"}}),
+     "the control V4-headroom has margin 0.0, the thresholds file's is 0.01"),
+    (bend(("controls",), {"V1": {**PASS, "margin": True}}), "the control V1 has margin True"),
+    # FAMH is over the nine small families (the review's MEDIUM)
+    (bend(("p1", "FAMH", "families"), {}), "is not one entry for each of the nine small families"),
+    (lambda d: d["p1"]["FAMH"]["families"].update(
+        {"B-other": d["p1"]["FAMH"]["families"].pop("B-burst")}), "is not one entry for each of the nine"),
+    (lambda d: [d["p1"]["FAMH"]["families"].pop(f) for f in draws.SMALL_FAMILIES[3:]],
+     "is not one entry for each of the nine"),
     (bend(("controls",), {}), "does not follow from the figures \\('no look'\\)"),     # no control: none passes
     (bend(("headroom", "lower"), 0.0099), "does not follow from the figures \\('no look'\\)"),
     (bend(("gains", "W"), 0.0024), "does not follow from the figures \\('no look'\\)"),   # below delta / 2 = 0.0025
@@ -160,6 +173,21 @@ def test_an_evidence_file_is_checked_by_its_hash(repo):
     assert check(repo, named, extra={"docs/quality/evidence/conf.json": b"{}"})["data"]["decision"] == "go"
     with pytest.raises(seal.Refused, match="not the one hashed"):
         check(repo, named, extra={"docs/quality/evidence/conf.json": b"{ }"})
+
+
+def test_a_file_that_begins_with_a_byte_order_mark_is_refused(repo):
+    """PREREGISTRATION, Correction 42."""
+    doc = document()
+    t_sha = hashlib.sha256(json.dumps(doc).encode()).hexdigest()
+    with pytest.raises(seal.Refused, match="byte-order mark"):
+        check(repo, raw=seal.BOM + json.dumps(record(t_sha)).encode())
+
+
+def test_the_headroom_control_passes_at_its_own_margin(repo):
+    """V4-headroom carries fixed.headroom (Correction 40) and passes when its lower bound is above it."""
+    headroom = {"kind": "control", "estimate": 0.02, "lower": 0.012, "upper": 0.03, "margin": 0.010,
+                "direction": "higher"}
+    assert check(repo, bend(("controls",), {"V1": PASS, "V4-headroom": headroom}))["data"]["decision"] == "go"
 
 
 def test_the_file_is_read_from_the_freeze(repo):

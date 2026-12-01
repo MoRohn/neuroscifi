@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 
+import numpy as np
 import pytest
 
 from neuroscifi.acceptance.mcs import seal, thresholds
@@ -27,18 +28,44 @@ def entry(sigma=SIGMA, sigma_sparse=0.010, n_m=110, n_s=110, alarms=0):
              "recount_untestable": None})
 
 
-def audit_file(totals) -> bytes:
-    """The leak audit's count as the harness lane writes it (Correction 40); the check reads its totals."""
-    return json.dumps({"totals": totals, "sets": [], "z": totals.get("z")}).encode()
+def leak_count(index: int, z, alarms: int, untestable: int, repeated: bool, generator: dict) -> dict:
+    """One count of EVALUATION_PLAN 10.3, written by hand: its first `alarms` sets each with one alarm (the first two
+    on the same label and predictor when `repeated`), then `untestable` sets with no alarm and no scope label
+    tested, then clean sets."""
+    start = (0, 100)[index]
+    sets = []
+    for j in range(100):
+        label = "noise" if repeated and j < 2 else f"label-{j}"
+        sets.append({"name": f"audit-{start + j:02d}", "set_digest": hashlib.sha256(f"set {start + j}".encode()).hexdigest(),
+                     "scope_tested": not alarms <= j < alarms + untestable,
+                     "alarms": [{"level": "scope", "label": label, "predictor": "stump", "skill": 0.31,
+                                 "tolerance": 0.12}] if j < alarms else []})
+    return {"z": z, "first": start, "generator": dict(generator), "sets": sets, "alarms": alarms,
+            "untestable": untestable, "repeated": repeated}
 
 
-def counted(data) -> dict:
-    """The leak-audit count files of every look of `data`, named in its evidence with their hashes."""
+def audit_file(look, totals, sizes, generator=None) -> bytes:
+    """The leak audit's evidence file of EVALUATION_PLAN 10.3 (Corrections 40 and 42) whose totals are `totals`:
+    the count at Z 4 and, when the entry has a recount, the recount at the entry's Z."""
+    generator = generator or {}
+    recount = totals.get("recount_alarms") is not None
+    counts = [leak_count(0, 4 if recount else totals.get("z"), totals.get("alarms"), totals.get("untestable"),
+                         totals.get("repeated"), generator)]
+    if recount:
+        counts.append(leak_count(1, totals.get("z"), totals["recount_alarms"], totals.get("recount_untestable"), False,
+                                 generator))
+    return json.dumps({"schema": thresholds.LEAK_SCHEMA, "look": look, "sizes": dict(sizes),
+                       "numpy": np.__version__, "counts": counts, "totals": totals}).encode()
+
+
+def counted(data, generator=None) -> dict:
+    """The leak-audit evidence files of every look of `data`, named in its evidence with their hashes."""
     if not isinstance(data, dict) or not isinstance(data.get("leak_audit"), dict) or not isinstance(
-            data.get("evidence"), dict):
+            data.get("evidence"), dict) or not isinstance(data.get("n"), dict):
         return {}
-    files = {thresholds.LEAK_AUDIT_FILE.format(k): audit_file(v) for k, v in data["leak_audit"].items()
-             if isinstance(v, dict)}
+    files = {thresholds.LEAK_AUDIT_FILE.format(k): audit_file(k, v, {**data["n"].get(k, {}), **data["sizes"]},
+                                                               generator)
+             for k, v in data["leak_audit"].items() if isinstance(v, dict) and isinstance(data["n"].get(k), dict)}
     data["evidence"].update({p: hashlib.sha256(b).hexdigest() for p, b in files.items()})
     return files
 
@@ -84,6 +111,11 @@ def check(repo, data, look="M1-L1", rows=(), mechanism="M1", extra=None, count=T
     files = counted(data) if count else {}
     commit = repo.commit({**files, thresholds.NAME: data, **(extra or {})})
     return thresholds.check(repo.path, commit, look, mechanism, list(rows))
+
+
+def la(alarms, untestable, repeated, z, recount=None, recount_untestable=None):
+    return {"alarms": alarms, "untestable": untestable, "repeated": repeated, "z": z, "recount_alarms": recount,
+            "recount_untestable": recount_untestable}
 
 
 def line(**fields):
@@ -178,14 +210,88 @@ def test_the_leak_audit_entry_is_the_totals_of_its_count_file(repo):
     name = thresholds.LEAK_AUDIT_FILE.format("M1-L1")
     commit = repo.commit({**files, thresholds.NAME: data})
     assert thresholds.check(repo.path, commit, "M1-L1", "M1", [])["audit_z"] == 4
-    other = la(1, 0, False, 4)                       # a count file that says one alarm, an entry that says none
-    data["evidence"][name] = hashlib.sha256(audit_file(other)).hexdigest()
-    commit = repo.commit({name: audit_file(other), thresholds.NAME: data})
+    other = audit_file("M1-L1", la(1, 0, False, 4), {**data["n"]["M1-L1"], **data["sizes"]})   # one alarm; the entry none
+    data["evidence"][name] = hashlib.sha256(other).hexdigest()
+    commit = repo.commit({name: other, thresholds.NAME: data})
     with pytest.raises(seal.Refused, match="is not the totals of"):
         thresholds.check(repo.path, commit, "M1-L1", "M1", [])
     del data["evidence"][name]
     commit = repo.commit({thresholds.NAME: data})
     with pytest.raises(seal.Refused, match="evidence does not name docs/quality/evidence/mcs_leak_audit_M1-L1.json"):
+        thresholds.check(repo.path, commit, "M1-L1", "M1", [])
+
+
+@pytest.mark.parametrize("change, words", [
+    (lambda f: f.update(extra=1), "the file does not have exactly the keys"),                         # 1
+    (lambda f: f["counts"][0].pop("generator"), "the count does not have exactly the keys"),
+    (lambda f: f["counts"][0]["sets"][5].update(note="x"), "set audit-05 does not have exactly the keys"),
+    (lambda f: f["counts"][0]["sets"][0]["alarms"].append(
+        {"level": "scope", "label": "x", "predictor": "y", "skill": 0.3}), "an alarm of audit-00 does not have"),
+    (lambda f: f.update(schema="neuroscifi/mcs/leak-audit/v0"), "the schema is"),
+    (lambda f: f.update(look="M1-L2"), "its look and sizes are not M1-L1's"),                          # 2
+    (lambda f: f["sizes"].update({"B-mixed": 120}), "its look and sizes are not M1-L1's"),
+    (lambda f: f["sizes"].update(small=5), "its look and sizes are not M1-L1's"),
+    (lambda f: f["counts"][0].update(z=5), "the count is at Z 5 from 0, not at Z 4 from 0"),             # 3
+    (lambda f: f["counts"][0].update(first=100), "the count is at Z 4 from 100"),
+    (lambda f: f["counts"][0]["sets"].pop(), "does not hold the 100 sets audit-00 to audit-99 in order"),
+    (lambda f: f["counts"][0]["sets"].reverse(), "does not hold the 100 sets audit-00 to audit-99 in order"),
+    (lambda f: f["counts"].extend([f["counts"][0]] * 2), "counts holds the count and at most one recount"),
+    (lambda f: f["counts"][0].update(generator={"src/x.py": "0" * 64}), "the generator the sets were drawn"),  # 4
+    (lambda f: f.update(numpy="1.26.4"), "were drawn with numpy '1.26.4'"),                                 # 4b
+    (lambda f: f["counts"][0].update(alarms=1), "alarms, untestable and repeated are not what its sets give"),  # 5
+    (lambda f: f["counts"][0].update(untestable=1), "alarms, untestable and repeated are not what its sets give"),
+    (lambda f: f["counts"][0].update(repeated=True), "alarms, untestable and repeated are not what its sets give"),
+    (lambda f: f["counts"][0]["sets"][3].update(set_digest="xyz"), "is not a digest"),
+    (lambda f: f["counts"][0]["sets"][3].update(scope_tested=1), "is not a digest, a scope_tested"),
+    (lambda f: f["totals"].update(z=5), "its totals are not what its counts give"),                       # 6
+    (lambda f: f["totals"].update(recount_alarms=0), "its totals are not what its counts give"),
+])
+def test_the_leak_audit_file_is_checked_as_plan_10_3_says(repo, change, words):
+    """EVALUATION_PLAN 10.3 checks 1 to 7 and 4b (PREREGISTRATION, Correction 42)."""
+    data = document()
+    name = thresholds.LEAK_AUDIT_FILE.format("M1-L1")
+    f = json.loads(counted(data)[name])
+    change(f)
+    raw = json.dumps(f).encode()
+    data["evidence"][name] = hashlib.sha256(raw).hexdigest()
+    commit = repo.commit({name: raw, thresholds.NAME: data})
+    with pytest.raises(seal.Refused, match=words):
+        thresholds.check(repo.path, commit, "M1-L1", "M1", [])
+
+
+@pytest.mark.parametrize("entry_", [la(3, 0, False, 5, 1, 0), la(3, 0, True, 4, 0, 0), la(0, 1, False, 4),
+                                    la(2, 0, False, 5, 0, 1)])
+def test_a_leak_audit_file_with_a_recount_follows_from_its_two_counts(repo, entry_):
+    """Check 6: alarms, untestable and repeated are the count's, z and the recount figures the recount's; a recount
+    at Z 4 is a corrected generator's, whose first count's generator is not compared (check 4)."""
+    data = document()
+    data["leak_audit"]["M1-L1"] = entry_
+    name = thresholds.LEAK_AUDIT_FILE.format("M1-L1")
+    f = json.loads(counted(data)[name])
+    if entry_["z"] == 4 and entry_["recount_alarms"] is not None:
+        f["counts"][0]["generator"] = {"src/neuroscifi/acceptance/mcs/worlds/draws.py": "1" * 64}
+        raw = json.dumps(f).encode()
+        data["evidence"][name] = hashlib.sha256(raw).hexdigest()
+    else:
+        raw = json.dumps(f).encode()
+    commit = repo.commit({name: raw, thresholds.NAME: data})
+    assert thresholds.check(repo.path, commit, "M1-L1", "M1", [])["audit_z"] == entry_["z"]
+
+
+@pytest.mark.parametrize("which", ["thresholds", "leak"])
+def test_a_file_that_begins_with_a_byte_order_mark_is_refused(repo, which):
+    """PREREGISTRATION, Correction 42: the files are UTF-8 without a byte-order mark."""
+    data = document()
+    files = counted(data)
+    name = thresholds.LEAK_AUDIT_FILE.format("M1-L1")
+    if which == "leak":
+        files[name] = seal.BOM + files[name]
+        data["evidence"][name] = hashlib.sha256(files[name]).hexdigest()
+        text = json.dumps(data).encode()
+    else:
+        text = seal.BOM + json.dumps(data).encode()
+    commit = repo.commit({**files, thresholds.NAME: text})
+    with pytest.raises(seal.Refused, match="byte-order mark"):
         thresholds.check(repo.path, commit, "M1-L1", "M1", [])
 
 
@@ -349,11 +455,6 @@ def test_an_altered_result_line_of_an_earlier_look_is_refused(repo):
     rows[1]["verdict"] = "inconclusive"
     with pytest.raises(seal.Refused, match="altered after it was written"):
         check(repo, second(sigma=SIGMA, evidence=False), "M1-L2", rows)
-
-
-def la(alarms, untestable, repeated, z, recount=None, recount_untestable=None):
-    return {"alarms": alarms, "untestable": untestable, "repeated": repeated, "z": z, "recount_alarms": recount,
-            "recount_untestable": recount_untestable}
 
 
 @pytest.mark.parametrize("entry_, allowed", [

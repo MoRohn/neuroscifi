@@ -221,6 +221,22 @@ def test_look_names_are_one_fenced_block_under_the_fixed_heading():
 
 
 
+def test_the_repair_blocks_are_two_fenced_blocks_each_possibly_empty():
+    """PREREGISTRATION 11, Correction 42: "### Second-look repairs" and "### Second-look repair differences"."""
+    def text(repairs="", differences=""):
+        return (NAMES + "\n### Second-look repairs\n\n```\n" + repairs + "```\n\n"
+                "### Second-look repair differences\n\n```\n" + differences + "```\n")
+    assert seal.repair_blocks(text()) == ((), ())
+    assert seal.repair_blocks(text("scripts/bench_mcs_a.py\nsrc/x.py\n", "conditions.FA.upper\n").encode()) == (
+        ("scripts/bench_mcs_a.py", "src/x.py"), ("conditions.FA.upper",))
+    for bad, words in ((text("a\na\n"), "each once"), (text("", "a b\n"), "without spaces"),
+                       (NAMES, "no heading '### Second-look repairs'"),
+                       (text() + "### Second-look repairs\n```\n```\n", "more than one heading"),
+                       (NAMES + "### Second-look repairs\n```\nx\n", "not closed")):
+        with pytest.raises(seal.Refused, match=words):
+            seal.repair_blocks(bad)
+
+
 # ---- open ------------------------------------------------------------------------------------------------------------
 
 def test_open_writes_one_line_committing_to_the_round_an_hour_ahead(site):
@@ -548,6 +564,22 @@ def test_an_interrupted_write_is_reported_and_abandon_closes_the_look(site):
         seal.read_ledger(site.ledger)
 
 
+@pytest.mark.parametrize("event", ["complete", "valid", "void", "result", "abandon", "open"])
+def test_a_whole_line_written_without_its_newline_never_comes_back_after_abandon(site, event):
+    """The review's MEDIUM: a line written whole but without its newline is a torn write; once the abandon line
+    names it (`torn`), it is skipped whether or not it parses, and no reader takes it as a row (thresholds._result
+    would otherwise read a forged first-look verdict)."""
+    line = published(site)
+    whole = redigest({"event": event, "look": "M1-L1", "opens": line["digest"], "verdict": "inconclusive"})
+    fragment = json.dumps(whole)
+    with site.ledger.open("a") as fh:
+        fh.write(fragment)
+    end = seal.abandon_look(line["digest"], note="interrupted", repo=site.work, clock=Clock(NOW))
+    assert end["torn"] == hashlib.sha256(fragment.encode()).hexdigest()
+    assert seal.read_ledger(site.ledger) == [line, end]
+    assert thresholds._result(seal.read_ledger(site.ledger), line["digest"]) is None
+
+
 def test_every_append_is_fsynced_with_its_directory(site, monkeypatch):
     """The review's MEDIUM: an appended line is on disk (the file and its directory fsynced) before the tool goes on;
     a crash cannot be simulated here, so the calls themselves are checked."""
@@ -616,8 +648,16 @@ def test_the_push_must_be_witnessed_a_minute_before_the_round(site, lead, ok):
 
 def test_complete_refuses_without_a_witness_and_says_to_abandon(site):
     line = open_(site)
-    refused(site, "no commit on the remote's main holds this exact open line: the push record is missing; abandon",
-            lambda: complete(site, line["digest"]))
+    due = seal.round_time(line["round"])
+    # Correction 42: a remote that does not show the line's commit is retried until 15 minutes after the round
+    for at in (due + 5, due + seal.NO_PUSH_FINAL_AFTER - 1):
+        with pytest.raises(seal.Refused, match=f"no commit on the remote's main holds this exact open line yet: it is "
+                                               f"final from .*{RETRY}") as caught:
+            complete(site, line["digest"], at=at)
+        assert not isinstance(caught.value, seal.Abandon)
+    with pytest.raises(seal.Abandon, match="no commit on the remote's main holds this exact open line: the push "
+                                           "record is missing; abandon"):
+        complete(site, line["digest"], at=due + seal.NO_PUSH_FINAL_AFTER)
     site.commit("open", seal.LEDGER_NAME)
     refused(site, "no commit on the remote's main holds", lambda: complete(site, line["digest"]))   # committed only
     site.push(NOW + 60)
@@ -978,6 +1018,72 @@ def looked(s, verdict="supported"):
     s.commit("the look's result, output and rehearsal")
     assert report(s, line) == {"look": "M1-L1", "opens": line["digest"], "status": "holds", "problems": []}
     return line
+
+
+@pytest.mark.parametrize("bend, words", [
+    (lambda out: out["figures"]["differences"]["C1"].update({"B-mixed/0": 0.5}), "G-C1 is not what its figures give"),
+    (lambda out: out["figures"]["applied_revisions"].update({"B-burst/0": 0}), "ID is not what its figures give"),
+    (lambda out: out["spreads"].update(W=0.5), "spreads are not what its figures give"),
+    (lambda out: out.pop("figures"), "does not store the per-instance figures"),
+])
+def test_verify_computes_the_gains_id_and_spreads_again_from_the_committed_figures(site, bend, words):
+    """The review's LOW: the output stores the per-instance differences, applied revisions and identity digests, and
+    verify computes every gain, `unchanged`, ID and spread again from them (with the look's seed and level)."""
+    line = looked(site)
+    evidence = site.work / seal.EVIDENCE_ROOT / "mcs_M1-L1_output.json"
+    out = json.loads(evidence.read_text())
+    bend(out)
+    if "ID" in words:                                   # B-burst/0's digests differ: no revision there now counts
+        out["figures"]["identity"]["M1"]["B-burst/0"] = "e" * 64
+    evidence.write_text(json.dumps(out))
+    site.commit("a forged output")
+    rows = lines(site)
+    rows[-1] = redigest(rows[-1], output_sha256=hashlib.sha256(evidence.read_bytes()).hexdigest())
+    rewrite(site, rows)
+    assert any(words in p for p in report(site, line)["problems"]), report(site, line)["problems"]
+
+
+def test_verify_checks_a_repaired_second_looks_review_and_replay(site, monkeypatch):
+    """PREREGISTRATION 11, Correction 42: the open line's `repair` against the review file at the freeze, the
+    difference computed again and the committed replay ledger."""
+    import test_mcs_final as T
+    T.second_freeze(site, monkeypatch, "void", (T.STATS,), (T.STATS,))
+    replay_out = T.replayed(site)
+    line = T.open_second(site, replay_out)()
+    site.commit("open M1-L2", seal.LEDGER_NAME)
+    site.push(NOW + 7260)
+    clock = Clock(seal.round_time(line["round"]) + 5)
+    seal.complete_look(line["digest"], repo=site.work, sleep=clock.sleep, clock=clock)
+    final_run(site, line, Fake(site), out=site.tmp / "M1-L2.json")
+    evidence = site.work / seal.EVIDENCE_ROOT
+    ledger, output = site.scratch("M1-L2")
+    for source, name in ((site.tmp / "M1-L2.json", "mcs_look_M1-L2_output.json"),
+                         (ledger, "mcs_look_M1-L2_rehearsal.jsonl"), (output, "mcs_look_M1-L2_rehearsal_output.json"),
+                         (replay_out, "mcs_look_M1-L2_replay_output.json")):
+        shutil.copyfile(source, evidence / name)
+    site.commit("the second look's result and files")
+    clock = Clock(seal.round_time(line["round"]) + 86400)
+
+    def item():
+        return next(i for i in seal.verify(repo=site.work, sleep=clock.sleep, clock=clock) if i["look"] == "M1-L2")
+    assert item() == {"look": "M1-L2", "opens": line["digest"], "status": "holds", "problems": []}
+    good = site.ledger.read_text()
+    for key, words in (("review_sha256", "the repair's review file at the freeze is not the one the open line pinned"),
+                       ("diff_sha256", "the difference between the two freezes on the repaired paths is not the "
+                                       "one pinned"),
+                       ("replay", "holds the replay's result line")):
+        rows = [json.loads(x) for x in good.splitlines()]          # a consistent rewrite of the open line
+        at = next(i for i, r in enumerate(rows) if r.get("digest") == line["digest"])
+        rows[at] = redigest(rows[at], repair={**rows[at]["repair"], key: "0" * 64})
+        rows = [redigest(r, opens=rows[at]["digest"]) if r.get("opens") == line["digest"] else r for r in rows]
+        rewrite(site, rows)
+        assert any(words in p for p in next(
+            i for i in seal.verify(repo=site.work, sleep=clock.sleep, clock=clock) if i["look"] == "M1-L2")[
+                "problems"]), key
+    site.ledger.write_text(good)
+    (evidence / "mcs_look_M1-L2_rehearsal.jsonl").unlink()
+    site.commit("the scratch ledger removed")
+    assert f"no committed file under {seal.EVIDENCE_ROOT} holds the replay's result line" in item()["problems"]
 
 
 def test_verify_finds_a_forged_verdict_with_a_consistent_output(site):

@@ -5,9 +5,9 @@ adds check 8 (`margin_for`: a condition whose margin is not the file's is a faul
 
 check(repo, commit, look, mechanism, rows) refuses (seal.Refused, with a sentence saying what is wrong):
   1. a file that is not in the freeze commit (it is read through git, never from a path given to the tool);
-  2. a file that is not one JSON object, that has a key missing or a key not listed in 10.1 at any level (look names
-     under n, derivation and leak_audit, and paths under evidence, excepted), whose schema is not SCHEMA, or whose
-     mechanism is not MECHANISM and the look's;
+  2. a file that begins with a UTF-8 byte-order mark (Correction 42), that is not one JSON object, that has a key
+     missing or a key not listed in 10.1 at any level (look names under n, derivation and leak_audit, and paths
+     under evidence, excepted), whose schema is not SCHEMA, or whose mechanism is not MECHANISM and the look's;
   3. `fixed` that is not FIXED (PREREGISTRATION 7, written once here) key for key and value for value, or `sizes`
      that are not the generator's (draws.look_sizes);
   4. a cap that is not a multiple of 10 from 40 to the ceiling, or an n that is not a multiple of 10 from 40 to the
@@ -18,9 +18,11 @@ check(repo, commit, look, mechanism, rows) refuses (seal.Refused, with a sentenc
      inconclusive first look and the part-2 spreads after a void one, and n_S and its spread the first look's; a
      second look after a first look that was neither inconclusive nor void (abandoned included), and a third look;
   6. (the look's n is the entry named by the look; a replication reads the entry of the look it repeats);
-  7. an evidence file that is not in the freeze with its recorded hash, or a leak-audit entry that does not allow a
-     look by the rule of EVALUATION_PLAN 10 step 7 (audit_allows: three shapes do; the corrected generator's only
-     for a first look, Correction 39);
+  7. an evidence file that is not in the freeze with its recorded hash; a leak audit's evidence file of the look
+     that is not named in evidence or fails a check of EVALUATION_PLAN 10.3 (_leak_file, Correction 42), of which
+     the last is that the entry equals its totals; or a leak-audit entry that does not allow a look by the rule of
+     EVALUATION_PLAN 10 step 7 (audit_allows: three shapes do; the corrected generator's only for a first look,
+     Correction 39);
   9. for a second look, a file that differs from the first look's file (at the first look's freeze) outside the
      second look's added entries; for a replication, a file whose hash is not the one pinned in the result line of
      the look it repeats, or a repeated look whose result is not "supported".
@@ -41,6 +43,7 @@ import math
 from . import seal, stats
 from ...mcs import registry                       # the mechanism's grid and variants, pinned with the product files
 from .worlds import draws
+from .worlds.streams import AUDIT_LABEL, AUDIT_RECOUNT, AUDIT_SETS
 
 NAME = "docs/quality/evidence/mcs_thresholds.json"
 SCHEMA = "neuroscifi/mcs/thresholds/v1"
@@ -92,6 +95,11 @@ EVIDENCE_ROOT = "docs/quality/evidence/"         # EVALUATION_PLAN 10.1: evidenc
 LEAK_AUDIT_FILE = "docs/quality/evidence/mcs_leak_audit_{}.json"   # PREREGISTRATION 8, Correction 40
 PSEUDO_COUNTS = (0, 1, 2, 4, 8, 16)              # PREREGISTRATION 6: the plug-in's pseudo-counts
 HEADROOM_CONTROL = "V4-headroom"                 # PREREGISTRATION 8, Correction 40: the one control with a margin
+LEAK_SCHEMA = "neuroscifi/mcs/leak-audit/v1"     # EVALUATION_PLAN 10.3, PREREGISTRATION Correction 42: its keys
+LEAK_KEYS = ("schema", "look", "sizes", "numpy", "counts", "totals")
+COUNT_KEYS = ("z", "first", "generator", "sets", "alarms", "untestable", "repeated")
+SET_KEYS = ("name", "set_digest", "scope_tested", "alarms")
+ALARM_KEYS = ("level", "label", "predictor", "skill", "tolerance")
 
 Refused = seal.Refused
 
@@ -355,12 +363,7 @@ def check(repo, commit: str, look: str, mechanism: str, rows: list) -> dict:
     counted = LEAK_AUDIT_FILE.format(key)
     if counted not in data["evidence"]:
         raise Refused(f"{NAME}: evidence does not name {counted}, the leak audit's count (Correction 40)")
-    try:
-        totals = seal.strict_json(seal._frozen(repo, commit, counted) or b"null")
-    except ValueError:
-        totals = None
-    if not isinstance(totals, dict) or not same(totals.get("totals"), audit):
-        raise Refused(f"leak_audit.{key} is not the totals of {counted} (Correction 40)")
+    _leak_file(repo, commit, key, {"B-mixed": want_m, "B-sparse": want_s, **generator_sizes()}, audit)
     if role == "second" and audit["repeated"] is True:
         raise Refused(f"leak_audit.{key} says the generator leaked and was corrected: once a first look has been "
                       "opened the generator is not changed, so no further look is opened (Correction 39)")
@@ -371,6 +374,89 @@ def check(repo, commit: str, look: str, mechanism: str, rows: list) -> dict:
     return {"data": data, "sha256": sha, "key": key, "role": role, "alpha": alpha,
             "n": {"B-mixed": want_m, "B-sparse": want_s}, "sizes": draws.look_sizes(want_m, want_s),
             "audit_z": audit["z"], "earlier": earlier}
+
+
+def _leak_file(repo, commit: str, key: str, sizes: Mapping, audit: Mapping) -> None:
+    """EVALUATION_PLAN 10.3 (PREREGISTRATION, Corrections 40 and 42): the leak audit's evidence file of the look,
+    checked: 1. read from the freeze, exactly the keys of 10.3 at every level; 2. its look and the look's sizes;
+    3. one or two counts, the first at Z 4 from audit-00, a second from audit-100 at Z 5 (or 4 for a corrected
+    generator), each of the 100 sets with the fixed names in order; 4. the last count's generator the freeze's (and
+    the first's too unless the generator was corrected); 4b. numpy the version running here, which `seal open`
+    records in the open line; 5. each count's alarms, untestable and repeated following from its sets; 6. the totals
+    following from the counts; 7. the thresholds file's entry equal to the totals."""
+    rel = LEAK_AUDIT_FILE.format(key)
+    raw = seal._frozen(repo, commit, rel)
+    try:
+        data = seal.strict_json(raw if raw is not None else b"null")
+    except ValueError as exc:
+        raise Refused(f"{rel} is not JSON: {exc}") from None
+
+    def keys(value, want, where):
+        if not isinstance(value, dict) or set(value) != set(want):
+            raise Refused(f"{rel}: {where} does not have exactly the keys {', '.join(want)} (EVALUATION_PLAN 10.3)")
+
+    def number(value, where, whole=False):
+        good = not isinstance(value, bool) and isinstance(value, int if whole else (int, float))
+        if not good or (not whole and not math.isfinite(value)) or (whole and value < 0):
+            raise Refused(f"{rel}: {where} is not a{' whole' if whole else ''} number")
+    keys(data, LEAK_KEYS, "the file")
+    if data["schema"] != LEAK_SCHEMA:
+        raise Refused(f"{rel}: the schema is {data['schema']!r}, not {LEAK_SCHEMA!r}")
+    if data["look"] != key or not same(data["sizes"], dict(sizes)):                                  # 2
+        raise Refused(f"{rel}: its look and sizes are not {key}'s {dict(sizes)}")
+    if data["numpy"] != seal.np.__version__:                                                        # 4b
+        raise Refused(f"{rel}: the sets were drawn with numpy {data['numpy']!r}, not {seal.np.__version__}, the "
+                      "version the open line records")
+    counts = data["counts"]
+    if not isinstance(counts, list) or len(counts) not in (1, 2):                                   # 3
+        raise Refused(f"{rel}: counts holds the count and at most one recount")
+    for i, count in enumerate(counts):
+        where = ("the count", "the recount")[i]
+        keys(count, COUNT_KEYS, where)
+        start = (AUDIT_SETS, AUDIT_RECOUNT)[i][0]
+        zs = (FIXED["audit_z"],) if i == 0 else (FIXED["audit_z_raised"], FIXED["audit_z"])
+        if isinstance(count["z"], bool) or count["z"] not in zs or not same(count["first"], start):
+            raise Refused(f"{rel}: {where} is at Z {count['z']!r} from {count['first']!r}, not at Z "
+                          f"{' or '.join(map(str, zs))} from {start}")
+        names = [AUDIT_LABEL.format(k) for k in range(start, start + FIXED["audit_sets"])]
+        if not isinstance(count["sets"], list) or [s.get("name") if isinstance(s, dict) else None
+                                                    for s in count["sets"]] != names:
+            raise Refused(f"{rel}: {where} does not hold the {FIXED['audit_sets']} sets {names[0]} to {names[-1]} in "
+                          "order")
+        if not isinstance(count["generator"], dict) or not all(
+                isinstance(v, str) and seal._HEX64.fullmatch(v) for v in count["generator"].values()):
+            raise Refused(f"{rel}: {where}'s generator is not {{path: SHA-256}}")
+        by: dict = {}
+        for s in count["sets"]:
+            keys(s, SET_KEYS, f"{where}'s set {s['name']}")
+            if not isinstance(s["set_digest"], str) or not seal._HEX64.fullmatch(s["set_digest"]) \
+                    or not isinstance(s["scope_tested"], bool) or not isinstance(s["alarms"], list):
+                raise Refused(f"{rel}: {where}'s set {s['name']} is not a digest, a scope_tested and a list of alarms")
+            for a in s["alarms"]:
+                keys(a, ALARM_KEYS, f"an alarm of {s['name']}")
+                if not all(isinstance(a[k], str) for k in ("level", "label", "predictor")):
+                    raise Refused(f"{rel}: an alarm of {s['name']} does not name its level, label and predictor")
+                number(a["skill"], f"an alarm's skill in {s['name']}")
+                number(a["tolerance"], f"an alarm's tolerance in {s['name']}")
+                by.setdefault((a["label"], a["predictor"]), set()).add(s["name"])
+        want = {"alarms": sum(1 for s in count["sets"] if s["alarms"]),                                # 5
+                "untestable": sum(1 for s in count["sets"] if not s["alarms"] and not s["scope_tested"]),
+                "repeated": any(len(v) >= 2 for v in by.values())}
+        if not all(same(count[k], v) for k, v in want.items()):
+            raise Refused(f"{rel}: {where}'s alarms, untestable and repeated are not what its sets give {want}")
+    generator = seal._generator_at(repo, commit)                                                    # 4
+    corrected = len(counts) == 2 and counts[1]["z"] == FIXED["audit_z"]
+    if counts[-1]["generator"] != generator or (not corrected and counts[0]["generator"] != generator):
+        raise Refused(f"{rel}: the generator the sets were drawn with is not the freeze's")
+    recount = counts[1] if len(counts) == 2 else None                                              # 6
+    totals = {"alarms": counts[0]["alarms"], "untestable": counts[0]["untestable"],
+              "repeated": counts[0]["repeated"], "z": counts[-1]["z"],
+              "recount_alarms": recount["alarms"] if recount else None,
+              "recount_untestable": recount["untestable"] if recount else None}
+    if not same(data["totals"], totals):
+        raise Refused(f"{rel}: its totals are not what its counts give {totals}")
+    if not same(data["totals"], dict(audit)):                                                       # 7
+        raise Refused(f"leak_audit.{key} is not the totals of {rel} (Correction 40)")
 
 
 def _whole(value) -> bool:

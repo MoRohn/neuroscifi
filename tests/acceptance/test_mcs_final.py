@@ -25,12 +25,20 @@ import subprocess
 
 import numpy as np
 import pytest
+import test_mcs_thresholds
 
 from neuroscifi.acceptance.mcs import confirmation, final, rule, seal, stats, thresholds
 from neuroscifi.acceptance.mcs.worlds import draws, leak_audit
 
 GH = "https://github.com/lane/look.git"
-PREREG = "conditions and margins\n\n### Look names\n\n```text\nM1-L1\nM1-L2\nM1-L1-R1\nM1-L2-R1\n```\n"
+def prereg(repairs=(), differences=()) -> str:
+    """The stand-in preregistration: its look names and the two blocks of Correction 42 (empty unless given)."""
+    return ("conditions and margins\n\n### Look names\n\n```text\nM1-L1\nM1-L2\nM1-L1-R1\nM1-L2-R1\n```\n\n"
+            "### Second-look repairs\n\n```\n" + "".join(f"{p}\n" for p in repairs) + "```\n\n"
+            "### Second-look repair differences\n\n```\n" + "".join(f"{f}\n" for f in differences) + "```\n")
+
+
+PREREG = prereg()
 NOW = datetime(2026, 11, 30, 12, 0, 7, tzinfo=timezone.utc).timestamp()
 SMALL = {"B-mixed": 40, "B-sparse": 40, **{f: 2 for f in draws.FAMILIES[2:]}}
 SIGMA = {c: 0.001 for c in thresholds.COMPARATORS}          # tiny spreads: the formula gives its minimum, 40
@@ -107,12 +115,16 @@ def entry(sigma=SIGMA, n_m=40, n_s=40):     # the thresholds file's entries of o
         "alarms": 0, "untestable": 0, "repeated": False, "z": 4, "recount_alarms": None, "recount_untestable": None}
 
 
+# The generator package as the site's freeze holds it (freeze_files copies the checkout's .py files): the hashes a
+# leak audit's evidence file records (EVALUATION_PLAN 10.3 check 4).
+GENERATOR = {path.relative_to(final.SOURCE).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+             for path in sorted((final.SOURCE / seal.GENERATOR_NAME).rglob("*.py"))}
+
+
 def audit_files(data) -> dict:
-    """The leak audit's count file of every look of a thresholds file (Correction 40), named in its evidence."""
-    files = {thresholds.LEAK_AUDIT_FILE.format(k): json.dumps({"totals": v, "sets": []}).encode()
-             for k, v in data["leak_audit"].items()}
-    data["evidence"].update({p: hashlib.sha256(b).hexdigest() for p, b in files.items()})
-    return files
+    """The leak audit's evidence file of every look of a thresholds file (EVALUATION_PLAN 10.3, Corrections 40 and
+    42), named in its evidence."""
+    return test_mcs_thresholds.counted(data, GENERATOR)
 
 
 def thresholds_file(look="M1-L1"):
@@ -299,7 +311,7 @@ FAIL = c("control", 1.0, 1.0, 1.0, 0.0, "lower")
 EXPECTED = {**{f"G-{k}": {"kind": "gain", "against": k} for k in ("C1", "C3", "P2", "W", "P1")},
             "SP": {"kind": "non_inferiority", "against": "C1"}, "HOM-C3": {"kind": "non_inferiority", "against": "C3"},
             "I1": {"kind": "non_inferiority", "against": "A1"}, "FM": "budget", "E1": "zero_tolerance",
-            "PG": "zero_tolerance"}
+            "PG": "zero_tolerance", "ID": "zero_tolerance"}
 MET = {"SP": c("non_inferiority", 0.0, -0.001, 0.001, 0.002), "HOM-C3": c("non_inferiority", 0.0, -0.001, 0.001, 0.002),
        "I1": c("non_inferiority", 0.0, -0.002, 0.002, 0.005),
        "FM": c("budget", 0.0, 0.0, 0.0265, 0.05, "lower"), "E1": c("zero_tolerance", 0.0, 0.0, 0.0, 0.0, "lower"),
@@ -336,6 +348,8 @@ class Fake:
     def __init__(self, s, verdict="supported"):
         conditions, differences = VERDICTS[verdict]
         self.s, self.conditions_, self.differences_ = s, dict(conditions), {**DIFFERENCES, **differences}
+        self.applied_ = (lambda iid: 0) if verdict == "not_exercised" else (lambda iid: 1)
+        self.differs_ = set()
         self.calls, self.fail, self.bad, self.flaky, self.foreign = [], {}, set(), set(), {}
         self.controls_ = {"V4-C1": PASS, "V4-C3": PASS, "V4-headroom": c("control", 0.02, 0.012, 0.03, 0.010)}
         self.p1 = dict(P1_MET)
@@ -373,9 +387,22 @@ class Fake:
         ids = [i for i in context.worlds if i.startswith("B-mixed/")]
         return {k: {i: f(int(i.split("/")[1])) for i in ids} for k, f in self.differences_.items()}
 
+    def identity(self, context, runs):
+        """M1 applied `applied_` revisions in every instance (1 unless set); with none applied, M1's identity digest is
+        C1's unless the instance is in `differs_`."""
+        out = {"applied_revisions": {}, "identity": {"M1": {}, "C1": {}}}
+        for i in context.worlds:
+            n = self.applied_(i)
+            out["applied_revisions"][i] = n
+            out["identity"]["C1"][i] = hashlib.sha256(f"C1 {i}".encode()).hexdigest()
+            out["identity"]["M1"][i] = (out["identity"]["C1"][i] if n == 0 and i not in self.differs_
+                                        else hashlib.sha256(f"M1 {i}".encode()).hexdigest())
+        return out
+
     def harness(self, **kw):
         return final.Harness(run_arm=self.run_arm, controls=self.controls, admissibility=self.admissibility,
-                             conditions=self.conditions, differences=self.differences, expected=EXPECTED, **kw)
+                             conditions=self.conditions, differences=self.differences, identity=self.identity,
+                             expected=EXPECTED, **kw)
 
     def candidate_calls(self):
         return [call for call in self.calls if call[0] in final.CANDIDATE]
@@ -454,7 +481,10 @@ def test_a_look_runs_in_the_registered_order_and_writes_the_valid_then_the_resul
     assert result == done["result"] and valid == done["set"]
     assert result["verdict"] == "supported" and result["mode"] == "propose" and result["mechanism"] == "M1"
     assert result["decided_by"] == list(EXPECTED)
-    assert {k: v for k, v in result["conditions"].items() if k not in final.GAINS} == {
+    # ID, computed by the tool (Correction 42): M1 applied a revision in every instance, so none is counted
+    assert result["conditions"]["ID"] == {"kind": "zero_tolerance", "direction": "lower", "margin": 0.0,
+                                          "estimate": 0.0, "lower": 0.0, "upper": 0.0}
+    assert {k: v for k, v in result["conditions"].items() if k not in final.GAINS and k != "ID"} == {
         k: rule.encode(rule.check(k, v)) for k, v in MET.items()} and result["alpha"] == 0.01
     # the gains, computed by the tool from the paired differences (Correction 41): C1's are 0.02 and 0.03 on alternate
     # instances, mean 0.025, sd 0.005 sqrt(40/39); at two-sided 0.01 the paired-t bounds are 0.025 -/+ t[0.995, 39]
@@ -747,15 +777,29 @@ def test_a_nan_in_a_harness_control_is_a_void_with_its_result_line(site):
     no_nan(site.ledger)
 
 
-def test_an_arm_whose_run_is_not_json_has_failed_an_attempt(site):
+@pytest.mark.parametrize("bad", [math.nan, math.inf, {1, 2}])
+def test_an_arm_whose_run_is_not_json_voids_with_its_own_cause_never_a_rerun(site, bad):
+    """The review's LOW: a result that is not JSON is deterministic, not an attempt that failed by chance; before the
+    valid line it voids the look as "results" (not "rerun", the one void a rehearsal may clear at its freeze)."""
     line = completed(site)
     fake = Fake(site)
     real = fake.run_arm
-    fake.run_arm = lambda arm, world: {**real(arm, world), "score": math.nan} if arm == "H" else real(arm, world)
+    fake.run_arm = lambda arm, world: {**real(arm, world), "score": bad} if arm == "H" else real(arm, world)
     run(site, line, fake)
     void = site.lines()[2]
-    assert void["failed"] == ["rerun"] and [r["arm"] for r in void["reruns"]] == ["H", "H"]
-    assert "NaN" in void["reruns"][0]["error"] or "JSON" in void["reruns"][0]["error"]
+    assert void["failed"] == ["results"] and void["reruns"] == [] and fake.candidate_calls() == []
+    assert "its result is not JSON" in void["problems"][0]
+    assert sum(1 for call in fake.calls if call[0] == "H") == 1          # not run again
+
+
+def test_a_candidate_arm_whose_run_is_not_json_is_the_candidates_fault(site):
+    line = completed(site)
+    fake = Fake(site)
+    real = fake.run_arm
+    fake.run_arm = lambda arm, world: {**real(arm, world), "score": math.nan} if arm == "A1" else real(arm, world)
+    result = run(site, line, fake)["result"]
+    assert result["verdict"] == "unsupported"
+    assert "A1 on" in json.loads(site.out.read_text())["verdict"]["fault"]
 
 
 def test_a_describe_that_is_not_json_is_recorded_and_never_costs_the_result(site):
@@ -848,6 +892,95 @@ def test_gains_come_only_from_the_paired_differences(site, change, words):
     assert result["verdict"] == "unsupported" and words in json.loads(site.out.read_text())["verdict"]["fault"]
 
 
+# ---- Correction 42: unchanged and the exact condition ID --------------------------------------------------------
+
+def none_applied(iid):
+    return 0
+
+
+@pytest.mark.parametrize("where, why", [
+    ("B-burst/1", "digest"),          # a small family: ID counts every instance of every family
+    ("B-mixed/3", "digest"),
+    ("B-mixed/4", "difference"),      # no revision, digests equal, but a paired difference against C1 not 0
+    ("B-mixed/5", "both"),            # counted once
+])
+def test_an_instance_with_no_applied_revision_that_differs_from_c1_is_counted_by_id_and_is_harmful(site, where, why):
+    """PREREGISTRATION 7 and 10, Correction 42: ID is a zero-tolerance counter; above 0 is "harmful"."""
+    line = completed(site)
+    fake = Fake(site)
+    fake.applied_ = lambda iid: 0 if iid == where else 1
+    if why in ("digest", "both"):
+        fake.differs_ = {where}
+    if why in ("difference", "both"):
+        fake.differences_["C1"] = lambda index: 0.0 if index != int(where.split("/")[1]) else 0.02
+    else:
+        fake.differences_["C1"] = DIFFERENCES["C1"] if where.startswith("B-burst") else (
+            lambda index: 0.0 if index == int(where.split("/")[1]) else DIFFERENCES["C1"](index))
+    result = run(site, line, fake)["result"]
+    assert result["conditions"]["ID"]["estimate"] == 1.0
+    assert result["verdict"] == "harmful" and "ID" in result["decided_by"]
+
+
+def test_an_applied_revision_is_not_counted_by_id_whatever_the_digests(site):
+    line = completed(site)
+    fake = Fake(site)                         # a revision in every instance: digests differ, ID 0
+    result = run(site, line, fake)["result"]
+    assert result["conditions"]["ID"]["estimate"] == 0.0 and result["verdict"] == "supported"
+
+
+def test_unchanged_is_the_share_of_instances_with_no_applied_revision_not_of_zero_differences(site):
+    """Correction 42: "unchanged" from the harness's count of applied revisions. Here every difference against C1 is
+    exactly 0 yet M1 applied a revision in every instance (a revision applied and rolled back): unchanged is 0, so
+    the look is not "not_exercised" (the tool's earlier measure would have said it was); with no revision applied
+    anywhere it is."""
+    line = completed(site)
+    fake = Fake(site)
+    fake.differences_["C1"] = lambda index: 0.0
+    result = run(site, line, fake)["result"]
+    assert result["conditions"]["G-C1"]["unchanged"] == 0.0 and result["verdict"] != "not_exercised"
+    out = json.loads(site.out.read_text())
+    assert set(out["figures"]) == {"differences", "applied_revisions", "identity"}
+    assert out["figures"]["applied_revisions"]["B-burst/0"] == 1
+
+
+@pytest.mark.parametrize("change, words", [
+    (lambda f: setattr(f, "identity", lambda c, r: None), "no applied_revisions and identity digests"),
+    (lambda f: setattr(f, "applied_", lambda iid: -1), "not one whole number per instance"),
+    (lambda f: setattr(f, "applied_", lambda iid: True), "not one whole number per instance"),
+    (lambda f: setattr(f, "identity", lambda c, r: {**Fake.identity(f, c, r), "identity": {"M1": {}}}),
+     "not given for M1 and C1"),
+    (lambda f: f.conditions_.update(ID=c("zero_tolerance", 0.0, 0.0, 0.0, 0.0, "lower")), "the tool computes them"),
+])
+def test_identity_figures_that_are_missing_or_malformed_are_the_candidates_fault(site, change, words):
+    line = completed(site)
+    fake = Fake(site)
+    change(fake)
+    result = run(site, line, fake)["result"]
+    assert result["verdict"] == "unsupported" and words in json.loads(site.out.read_text())["verdict"]["fault"]
+
+
+def test_a_torn_scratch_ledger_is_closed_by_the_rehearsal_and_counts_as_a_void_at_the_freeze(site, tmp_path):
+    """The review's MEDIUM: the next rehearse closes an interrupted write with its own void marker (failed "torn"),
+    which seal.rehearsal_record counts as a void rehearsal at the freeze (Correction 33: only a new freeze clears it;
+    the documents do not name this case), and the fragment never reads as a row."""
+    ledger, output = site.scratch("M1-L1")
+    rehearsed(site)
+    fragment = '{"event": "valid", "look": "M1-L1"}'           # whole JSON, written without its newline
+    with ledger.open("a") as fh:
+        fh.write(fragment)
+    with pytest.raises(seal.Refused, match="is incomplete"):
+        seal.read_ledger(ledger)
+    with pytest.raises(seal.Refused, match="closed by a void marker"):
+        final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=tmp_path / "again.json",
+                       repo=site.work, clock=Clock(NOW - 1800))
+    rows = seal.read_ledger(ledger)
+    assert rows[-1]["failed"] == ["torn"] and rows[-1]["torn"] == hashlib.sha256(fragment.encode()).hexdigest()
+    assert [r["event"] for r in rows] == ["valid", "result", "void"]
+    with pytest.raises(seal.Refused, match="ended void on \\['torn'\\]"):
+        seal.open_look(look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output,
+                       repo=site.work, clock=Clock(NOW))
+
+
 def test_a_look_with_two_completing_lines_is_refused(site):
     line = completed(site)
     rows = site.lines()
@@ -861,37 +994,88 @@ def test_a_look_with_two_completing_lines_is_refused(site):
         seal.seed_of(line["digest"], repo=site.work)
 
 
-def test_every_refusal_of_the_look_is_open_time_or_cannot_be_known_then():
-    """The review's HIGH 2: everything that depends only on the freeze and the ledger is admit(), which seal open runs
-    too. Every other refusal that look() or rehearse() makes is listed here with why seal open cannot know it."""
+# Why each function that look() or rehearse() reach outside admit() may refuse something seal open did not: what
+# it refuses cannot be known when the open line is written (the review's HIGH 2 and its LOW on this test).
+NOT_AT_OPEN = {
+    "look": "the look's own open line, its completion and later lines, the clock at the look, the open line against "
+            "the freeze it names, the ledger while the look runs",
+    "rehearse": "the rehearsal's own scratch path, its ledger while it runs, the freeze's preregistration at HEAD, "
+                "a replay with nothing repaired",
+    "_replay_of": "a replay's first look and its result, read when the replay runs",
+    "_harness": "the harness, given to the look and not to seal open",
+    "_output": "the output path, given to the look and not to seal open",
+    "margin_for": "the harness's expected conditions (through _margins_known), given to the look only",
+    "_environment": "this computer when the look runs (numpy, the tree, the generator on disk)",
+    "_clean_and_frozen": "the checkout when the look or the rehearsal runs",
+    "_commit": "the checkout's HEAD when the rehearsal runs",
+    "_words": "the mechanism argument of the rehearsal",
+    "_rows": "the ledger as it is read then: lines written after the open line, or an interrupted write",
+    "seed_of": "the completing line, written after the open line",
+    "one_completion": "the completing lines, written after the open line",
+    "abandon_look": "the look's own lines, at its second 7-day check",
+    "_append": "the ledger as it is when a line is written",
+    "_git": "git, when it runs",
+    "_frozen": "git, when it runs",
+    "_generator_at": "git, when it runs",
+    "look_names": "the preregistration at HEAD, when the rehearsal runs",
+    "_fenced": "the preregistration at HEAD, when the rehearsal runs (through look_names)",
+    "_result": "the first look's result line, read when a replay runs",
+    "_ancestor": "git, when it runs",
+    "_seconds": "the clock",
+    "_parse_iso": "the lines' times, written after the open line",
+    "round_time": "the open line's round, after the open line",
+    "_seed": "the completing line's seed",
+}
+
+
+def test_every_refusal_the_look_can_make_outside_admit_cannot_be_known_at_open():
+    """The review's HIGH 2, and its LOW on the first version of this test: walk the call graph from final.look and
+    final.rehearse through the measurement package (calls by name within a module and through the module names
+    seal, thresholds, confirmation, stats, rule, draws and final), not descending into admit(), which seal open runs
+    too; every function reached that raises Refused or Abandon must be listed in NOT_AT_OPEN with why seal open cannot
+    know its cause. A new refusal in a new helper fails here until it is classified."""
     import ast
     import inspect
-    known_later = {
-        "the output": "the output path is given to the look, not to seal open",
-        "no open line with digest": "the look's own open line",
-        "the open line was altered": "after the open line was written",
-        "was abandoned": "after the open line was written",
-        "is not completed": "completion comes after the open line",
-        "already has a valid": "lines written after the open line",
-        "is more than 7 days": "the clock at the look",
-        "the open line pinned another": "the open line, compared with the freeze it names",
-        "a rehearsal writes a scratch ledger": "the rehearsal's own scratch path",
-        "the ledger changed during the look": "lines written while the look runs",
-        "the scratch ledger changed during the rehearsal": "lines written while the rehearsal runs",
-    }
-    found = []
-    for function in (final.look, final.rehearse):
-        for node in ast.walk(ast.parse(inspect.getsource(function).lstrip())):
-            if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call) and getattr(node.exc.func, "id",
-                                                                                          "") == "Refused":
-                text = node.exc.args[0]
-                words = "".join(v.value for v in text.values if isinstance(v, ast.Constant)) if isinstance(
-                    text, ast.JoinedStr) else getattr(text, "value", "")
-                found.append(words)
-    unclassified = [f for f in found if not any(k in f for k in known_later)]
-    assert unclassified == [] and len(found) >= 9
-    # and both run admit() on the ledger before the look's open line
-    assert "admit(" in inspect.getsource(final.look) and "admit(" in inspect.getsource(final.rehearse)
+    import types
+    from neuroscifi.acceptance.mcs import stats as stats_
+    modules = {"final": final, "seal": seal, "thresholds": thresholds, "confirmation": confirmation,
+               "stats": stats_, "rule": rule, "draws": draws}
+
+    def tree(fn):
+        return ast.parse(inspect.getsource(fn).lstrip()) if not isinstance(fn, ast.AST) else fn
+
+    def callees(module, fn):
+        out = set()
+        for node in ast.walk(tree(fn)):
+            if not isinstance(node, ast.Call):
+                continue
+            f = node.func
+            if isinstance(f, ast.Name) and isinstance(getattr(module, f.id, None), types.FunctionType):
+                out.add((module.__name__, f.id))
+            elif isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in modules and \
+                    isinstance(getattr(modules[f.value.id], f.attr, None), types.FunctionType):
+                out.add((modules[f.value.id].__name__, f.attr))
+        return out
+
+    def raises(fn):
+        return [n for n in ast.walk(tree(fn)) if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call) and (
+            getattr(n.exc.func, "id", "") in ("Refused", "Abandon") or getattr(n.exc.func, "attr", "") in (
+                "Refused", "Abandon"))]
+    by_name = {m.__name__: m for m in modules.values()}
+    seen, todo = set(), [(final.__name__, "look"), (final.__name__, "rehearse")]
+    while todo:
+        key = todo.pop()
+        if key in seen or key[1] == "admit":
+            continue
+        seen.add(key)
+        module = by_name[key[0]]
+        todo += sorted(callees(module, getattr(module, key[1])))
+    refusing = sorted({name for mod, name in seen if raises(getattr(by_name[mod], name))})
+    assert [name for name in refusing if name not in NOT_AT_OPEN] == []
+    assert {"look", "rehearse", "_harness", "_output", "margin_for", "_environment", "seed_of"} <= set(refusing)
+    # and both run admit() on the ledger before the look's open line, as seal open does
+    assert "admit" in {n for _, n in callees(final, final.look)} & {n for _, n in callees(final, final.rehearse)}
+    assert "admit" in {n for _, n in callees(seal, seal.open_look)}
 
 
 # ---- replication and the second look ---------------------------------------------------------------------------------
@@ -1011,44 +1195,218 @@ def second_look_entries(site, first_output=None):
     write_thresholds(site, data)
 
 
-def open_second(site):
+STATS = "src/neuroscifi/acceptance/mcs/stats.py"
+
+
+def second_freeze(site, monkeypatch, verdict, changes=(), repairs=(), differences=(), review=None):
+    """The first look ended `verdict`; a second freeze that changes `changes` (paths outside docs/, a comment
+    appended), names `repairs` and `differences` in the preregistration's blocks, commits the first rehearsal's
+    ledger and output under docs/quality/evidence/, and (review not False) the review file of Correction 42 for the
+    repaired paths, built here and then changed by `review` (a dict). Returns the first look's open line."""
+    first = finished(site, verdict)
+    second_look_entries(site, site.tmp / "M1-L1.json" if verdict == "inconclusive" else None)
+    monkeypatch.setattr(final, "running_differs", lambda prefix, recorded: [])   # as if this code were that freeze
+    for rel in changes:
+        path = site.work / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text((path.read_text() if path.exists() else "") + "\n# repaired after the first look\n")
+    ledger, output = site.scratch("M1-L1")
+    site.write("docs/quality/evidence/mcs_look_M1-L1_rehearsal.jsonl", ledger.read_text())
+    site.write("docs/quality/evidence/mcs_look_M1-L1_rehearsal_output.json", output.read_text())
+    site.write(seal.PREREGISTRATION_NAME, prereg(repairs, differences))
+    site.commit("the second freeze")
+    if repairs and review is not False:
+        body = {"schema": final.REVIEW_SCHEMA, "look": "M1-L2", "first_freeze": first["freeze_commit"],
+                "paths": list(repairs), "diff_sha256": final.repair_diff(site.work, first["freeze_commit"],
+                                                                         git(site.work, "rev-parse", "HEAD"), repairs),
+                "differences": list(differences), "reviewer": "a reviewer of another lane, independent of it",
+                "statement": final.REVIEW_STATEMENT, "reviewed_at": "2026-12-01T09:00:00Z", **(review or {})}
+        site.write(final.REVIEW_FILE.format("M1-L2"), json.dumps(body))
+        site.commit("the repair's review")
+    site.push(NOW + 5000)
+    return first
+
+
+def replayed(site, fake=None):
+    """The second look's own rehearsal, then the replay of the first rehearsal into the same scratch ledger
+    (PREREGISTRATION 11, Correction 42); returns the replay's output path."""
+    ledger, _ = rehearsed(site, "M1-L2")
+    out = site.tmp / "replay.json"
+    out.unlink(missing_ok=True)
+    final.rehearse("M1-L1", (fake or Fake(site)).harness(), mechanism="M1", ledger=ledger, out=out, repo=site.work,
+                   clock=Clock(NOW + 6000), replay=True)
+    return out
+
+
+def open_second(site, replay_output=None):
     ledger, output = site.scratch("M1-L2")
     return lambda: seal.open_look(look="M1-L2", mechanism="M1", note="x", rehearsal_ledger=ledger,
-                                  rehearsal_output=output, repo=site.work, clock=Clock(NOW + 7200))
+                                  rehearsal_output=output, replay_output=replay_output, repo=site.work,
+                                  clock=Clock(NOW + 7200))
 
 
-def test_after_a_void_first_look_the_harness_may_be_repaired_but_not_the_generator_or_the_rule(site, monkeypatch):
-    """The review's HIGH 5; ARCHITECTURE 16.6, Correction 39: after a void, the harness repair the void required may
-    change; the generator and the rule never; the check is made at seal open (admit)."""
-    finished(site, "void")
-    second_look_entries(site)
-    site.write("scripts/bench_mcs_streams.py", "# the harness repaired after the void\n")
-    site.commit("repair")
-    site.push(NOW + 5000)
-    assert completed(site, "M1-L2", NOW + 7200)["look"] == "M1-L2"
-
-
-@pytest.mark.parametrize("rel, words", [
-    (f"{seal.GENERATOR_NAME}/draws.py", "the generator is not changed"),
-    (final.RULE_NAME, "a second look keeps the rule"),
+@pytest.mark.parametrize("verdict, changes, repairs, words", [
+    # after a void first look
+    ("void", (STATS,), (), "differs from M1-L1's in \\(src/neuroscifi/acceptance/mcs/stats.py\\)"),
+    ("void", ("src/neuroscifi/acceptance/mcs/seal.py",), (), "differs from M1-L1's in .*seal.py"),
+    ("void", ("src/neuroscifi/acceptance/mcs/final.py",), (), "differs from M1-L1's in .*final.py"),
+    ("void", ("tests/acceptance/test_mcs_extra.py",), (), "differs from M1-L1's in .*test_mcs_extra.py"),
+    ("void", ("scripts/bench_mcs_streams.py",), (), "differs from M1-L1's in .*bench_mcs_streams.py"),
+    ("void", (), (f"{seal.GENERATOR_NAME}/draws.py",), "names src/neuroscifi/acceptance/mcs/worlds/draws.py, which "
+                                                       "may never change"),
+    ("void", (), (final.RULE_NAME,), "names src/neuroscifi/acceptance/mcs/rule.py, which may never change"),
+    ("void", (), ("src/neuroscifi/mcs/registry.py",), "names src/neuroscifi/mcs/registry.py, which may never change"),
+    ("void", (), (STATS,), "name src/neuroscifi/acceptance/mcs/stats.py but it does not differ"),
+    ("void", (final.RULE_NAME,), (), "a second look keeps the rule"),
+    ("void", (f"{seal.GENERATOR_NAME}/draws.py",), (), "generator"),     # the leak audit's file, or the open line's
+    # after an inconclusive first look
+    ("inconclusive", (STATS,), (), "differs from M1-L1's in .*stats.py"),
+    ("inconclusive", ("scripts/bench_mcs_streams.py",), (), "differs from M1-L1's in .*bench_mcs_streams.py"),
+    ("inconclusive", (STATS,), (STATS,), "after an inconclusive first look nothing is repaired"),
 ])
-def test_a_second_look_may_not_change_the_generator_or_the_rule(site, monkeypatch, rel, words):
-    finished(site, "void")
-    second_look_entries(site)
-    (site.work / rel).write_text((site.work / rel).read_text() + "\n# changed\n")
-    site.commit("changed between the looks")
-    site.push(NOW + 5000)
-    monkeypatch.setattr(final, "running_differs", lambda prefix, recorded: [])   # as if this code were that freeze
+def test_what_may_differ_at_a_second_look_is_decided_at_seal_open(site, monkeypatch, verdict, changes, repairs, words):
+    """PREREGISTRATION 11, Correction 42 (the coordinator's table): refused at `seal open`, the ledger unchanged."""
+    second_freeze(site, monkeypatch, verdict, changes, repairs, review=False)
     refused(site, words, open_second(site))
 
 
-def test_after_an_inconclusive_first_look_only_documents_may_change(site):
-    finished(site, "inconclusive")
-    second_look_entries(site, site.tmp / "M1-L1.json")
-    site.write("scripts/bench_mcs_streams.py", "# a harness change after an inconclusive look\n")
-    site.commit("harness change")
+def test_a_changed_generator_is_refused_even_with_a_leak_audit_redone_on_it(site, monkeypatch):
+    """The generator never changes after a first look (Correction 39): refused even when the leak audit's file was
+    made again on the changed generator, so that its hashes are the new freeze's. Two rules refuse it: the generator
+    compared with the first open line's, and the repair rule (a path under worlds/ is never named and never
+    differs unnamed). The mutation pass's survivor F22 (the first rule removed) is equivalent because of the second."""
+    finished(site, "void")
+    monkeypatch.setattr(final, "running_differs", lambda prefix, recorded: [])
+    path = site.work / seal.GENERATOR_NAME / "draws.py"
+    path.write_text(path.read_text() + "\n# changed after the first look\n")
+    changed = {p.relative_to(site.work).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+               for p in sorted((site.work / seal.GENERATOR_NAME).rglob("*.py"))}
+    data = thresholds_file()
+    n, derivation, audit = entry()
+    data["n"]["M1-L2"], data["derivation"]["M1-L2"], data["leak_audit"]["M1-L2"] = n, derivation, audit
+    files = audit_files(data)                                  # M1-L1's count as it was; M1-L2's on the new one
+    rel = thresholds.LEAK_AUDIT_FILE.format("M1-L2")
+    files[rel] = test_mcs_thresholds.audit_file("M1-L2", audit, {**n, **data["sizes"]}, changed)
+    data["evidence"][rel] = hashlib.sha256(files[rel]).hexdigest()
+    for rel, raw in files.items():
+        site.write(rel, raw.decode())
+    site.write(thresholds.NAME, json.dumps(data))
+    site.commit("a changed generator, audited again")
     site.push(NOW + 5000)
-    refused(site, "differs from M1-L1's in \\(scripts/bench_mcs_streams.py\\)", open_second(site))
+    refused(site, "the generator is not changed|differs from M1-L1's in .*worlds/draws.py", open_second(site))
+
+
+@pytest.mark.parametrize("verdict", ["void", "inconclusive"])
+def test_a_second_look_whose_freeze_differs_only_in_documents_opens_with_an_empty_repair(site, monkeypatch, verdict):
+    second_freeze(site, monkeypatch, verdict)
+    line = completed(site, "M1-L2", NOW + 7200)
+    assert line["repair"] == {} and "repair" not in site.lines()[0]
+
+
+def test_a_named_repair_with_its_review_and_replay_opens_and_is_recorded(site, monkeypatch):
+    """After a void: a file that judges a look (stats.py) repaired, named in the block, reviewed, and replayed on the
+    first rehearsal's set with the same result; the open line records paths, diff, review and replay."""
+    first = second_freeze(site, monkeypatch, "void", (STATS,), (STATS,))
+    out = replayed(site)
+    line = open_second(site, out)()
+    review = (site.work / final.REVIEW_FILE.format("M1-L2")).read_bytes()
+    replay = [json.loads(x) for x in site.scratch("M1-L2")[0].read_text().splitlines() if '"replay"' in x]
+    assert [r["event"] for r in replay] == ["valid", "result"]
+    assert all(r["replay"] == first["rehearsal"]["digest"] and r["look"] == "M1-L1" for r in replay)
+    assert line["repair"] == {"paths": [STATS], "diff_sha256": final.repair_diff(
+        site.work, first["freeze_commit"], line["freeze_commit"], [STATS]),
+        "review_sha256": hashlib.sha256(review).hexdigest(), "replay": replay[-1]["digest"]}
+    # the replay drew the FIRST freeze's rehearsal set: its set digest is the first rehearsal's
+    first_valid = json.loads(site.scratch("M1-L1")[0].read_text().splitlines()[0])
+    assert replay[0]["set_digest"] == first_valid["set_digest"] and replay[0]["freeze_commit"] == line["freeze_commit"]
+
+
+@pytest.mark.parametrize("review, words", [
+    (False, "mcs_repair_review_M1-L2.json is not in the freeze"),
+    ({"statement": "This repair changes little."}, "statement not as required"),
+    ({"diff_sha256": "0" * 64}, "diff_sha256 not as required"),
+    ({"paths": []}, "paths not as required"),
+    ({"first_freeze": "0" * 40}, "first_freeze not as required"),
+    ({"reviewer": " "}, "reviewer is blank"),
+    ({"extra": 1}, "does not have exactly the keys"),
+])
+def test_a_repair_without_its_review_as_registered_is_refused(site, monkeypatch, review, words):
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,), review=review)
+    refused(site, words, open_second(site))
+
+
+def test_a_repair_without_a_replay_that_reproduces_the_first_rehearsal_is_refused(site, monkeypatch):
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,))
+    rehearsed(site, "M1-L2")
+    refused(site, "no replay of M1-L1's rehearsal that ran to a result at this freeze", open_second(site))
+    fake = Fake(site)
+    fake.differences_["W"] = lambda index: 0.015 + 0.0004 * (index % 11) ** 2 + 1e-12    # the repair moved W's figures
+    out = replayed(site, fake)
+    refused(site, "the replay does not reproduce the first rehearsal in conditions.G-W", open_second(site, out))
+
+
+@pytest.mark.parametrize("field, value", [("n", {**SMALL, "B-mixed": 50}), ("pins", {"rule_sha256": "0" * 64})])
+def test_a_replay_written_by_hand_with_other_pins_or_n_is_refused(site, monkeypatch, field, value):
+    """The replay ran at this freeze (its pins) with the first look's n: a scratch ledger rewritten with consistent
+    digests but another n or pins does not count."""
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,))
+    out = replayed(site)
+    ledger, _ = site.scratch("M1-L2")
+    rows = [json.loads(x) for x in ledger.read_text().splitlines()]
+    at = max(i for i, r in enumerate(rows) if r.get("replay") and r["event"] == "result")
+    rows[at] = {**{k: v for k, v in rows[at].items() if k != "digest"}, field: value}
+    rows[at]["digest"] = seal.line_digest(rows[at])
+    ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    refused(site, "the replay did not run at this freeze with the first look's n", open_second(site, out))
+
+
+@pytest.mark.parametrize("field", ["pins.rule_sha256", "output_sha256", "nonsense"])
+def test_the_differences_block_names_only_fields_a_replay_is_compared_on(site, monkeypatch, field):
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,), (field,))
+    refused(site, f"names {field}, which is not a field a replay is compared on", open_second(site))
+
+
+def test_a_replay_field_named_in_the_differences_block_may_differ(site, monkeypatch):
+    fields = ("conditions.G-W.estimate", "conditions.G-W.lower", "conditions.G-W.upper", "spreads.W")
+    second_freeze(site, monkeypatch, "void", (STATS,), (STATS,), fields)
+    fake = Fake(site)
+    fake.differences_["W"] = lambda index: 0.015 + 0.0004 * (index % 11) ** 2 + 1e-12
+    line = open_second(site, replayed(site, fake))()
+    assert set(line["repair"]) == {"paths", "diff_sha256", "review_sha256", "replay"}
+
+
+def test_the_look_refuses_an_open_line_whose_repair_is_not_the_freezes(site, monkeypatch):
+    """An open line written by an altered tool with another `repair` (here: a repair recorded where nothing outside
+    docs/ differs), pushed and completed in time: the look computes the repair again and refuses."""
+    second_freeze(site, monkeypatch, "void")
+    real = final.admit
+
+    def altered(*args, **kw):
+        out = real(*args, **kw)
+        return {**out, "repair": {"paths": [STATS], "diff_sha256": "0" * 64, "review_sha256": "0" * 64}} \
+            if out["repair"] is not None and kw.get("rehearsal") else out
+    monkeypatch.setattr(final, "admit", altered)
+    line = completed(site, "M1-L2", NOW + 7200)
+    monkeypatch.setattr(final, "admit", real)
+    assert line["repair"]["paths"] == [STATS]
+    fake = Fake(site)
+    refused(site, "the open line's repair is not the freeze's", lambda: run(site, line, fake), fake)
+
+
+def test_a_replay_only_follows_a_void_first_look_and_comes_before_the_second_open_line(site, monkeypatch):
+    second_freeze(site, monkeypatch, "inconclusive")
+    ledger, _ = site.scratch("M1-L2")
+    with pytest.raises(seal.Refused, match="a replay follows a void first look"):
+        final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=site.tmp / "r.json",
+                       repo=site.work, clock=Clock(NOW + 6000), replay=True)
+
+
+def test_a_replay_with_nothing_repaired_is_refused(site, monkeypatch):
+    second_freeze(site, monkeypatch, "void")
+    ledger, _ = site.scratch("M1-L2")
+    with pytest.raises(seal.Refused, match="no repair, so no replay"):
+        final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=site.tmp / "r.json",
+                       repo=site.work, clock=Clock(NOW + 6000), replay=True)
 
 
 def test_the_look_runs_the_thresholds_checks_again_on_the_ledger_before_its_open_line(site):
@@ -1186,13 +1544,16 @@ def test_past_the_7_day_limit_before_the_result_line_the_look_is_abandoned_and_i
     ({"expected": {**EXPECTED, "ZZ": "budget"}}, "no margin in the thresholds file"),
     ({"run_arm": None}, "not callable"),
     ({"differences": None}, "not callable"),
+    ({"identity": None}, "not callable"),
+    ({"expected": {k: v for k, v in EXPECTED.items() if k != "ID"}}, "lack ID, the exact condition of Correction 42"),
+    ({"expected": {**EXPECTED, "ID": {"kind": "zero_tolerance", "against": "C1"}}}, "lack ID"),
 ])
 def test_a_harness_that_is_not_as_described_is_refused(site, change, words):
     line = completed(site)
     fake = Fake(site)
     harness = final.Harness(**{"run_arm": fake.run_arm, "controls": fake.controls, "admissibility": fake.admissibility,
-                               "conditions": fake.conditions, "differences": fake.differences, "expected": EXPECTED,
-                               **change})
+                               "conditions": fake.conditions, "differences": fake.differences,
+                               "identity": fake.identity, "expected": EXPECTED, **change})
     refused(site, words, lambda: final.look(line["digest"], harness, out=site.out, repo=site.work,
                                             clock=Clock(NOW + 7200)), fake)
 
@@ -1221,6 +1582,44 @@ def test_the_rehearsal_runs_the_whole_look_on_the_public_rehearsal_seed_into_a_s
     with pytest.raises(seal.Refused, match="M1-L2 follows M1-L1, which has no open line"):
         final.rehearse("M1-L2", fake.harness(), mechanism="M1", ledger=scratch, out=tmp_path / "other.json",
                        repo=site.work, clock=Clock(NOW))
+
+
+def _product_imports(root, package: str) -> set:
+    """{(file, absolute module, name)} of every import of a `neuroscifi` module outside neuroscifi.acceptance made by
+    the .py files under root (a package named `package`)."""
+    import ast
+    found = set()
+    for path in sorted(root.rglob("*.py")):
+        parts = package.split(".") + list(path.relative_to(root).parent.parts)
+        for node in ast.walk(ast.parse(path.read_text())):
+            names = []
+            if isinstance(node, ast.ImportFrom):
+                base = parts[:len(parts) - node.level + 1] if node.level else []
+                module = ".".join(base + ([node.module] if node.module else []))
+                names = [(module, a.name) for a in node.names]
+            elif isinstance(node, ast.Import):
+                names = [(a.name, None) for a in node.names]
+            for module, name in names:
+                if module.startswith("neuroscifi") and not module.startswith("neuroscifi.acceptance"):
+                    found.add((path.relative_to(root).as_posix(), module, name))
+    return found
+
+
+def test_the_measurement_package_reaches_the_product_only_through_the_pinned_registry_and_one_way():
+    """The coordinator's note: the one import from measurement code into the product package is
+    thresholds.py's `from ...mcs import registry` (the grid and the variants); registry.py is a pinned product file;
+    and no module of src/neuroscifi/mcs imports the measurement package (the boundary is one-way)."""
+    found = _product_imports(final.SOURCE / final.HARNESS_NAME, "neuroscifi.acceptance.mcs")
+    assert found == {("thresholds.py", "neuroscifi.mcs", "registry")}
+    assert "src/neuroscifi/mcs/registry.py" in final.PRODUCT_FILES
+    import ast
+    back = []
+    for path in sorted((final.SOURCE / "src/neuroscifi/mcs").rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, (ast.Import, ast.ImportFrom)) and "acceptance" in " ".join(
+                    [getattr(node, "module", None) or ""] + [a.name for a in node.names]):
+                back.append(path.name)
+    assert back == []
 
 
 # ---- the product files pinned: every module of src/neuroscifi/mcs/ the mechanism imports (Correction 39) -------------
