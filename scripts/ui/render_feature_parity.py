@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 doc = json.loads((ROOT / "docs/ui/feature-parity.json").read_text())
 rows = doc["destinations"]
+approvals = doc["owner_approved_changes"]
 APPS = ("console", "pocket", "setup", "gallery")
 AUTH_WORDS = {"owner-loopback": "Owner", "family": "Paired device", "none": "Anyone"}
 PRIV_WORDS = {"mic": "microphone", "camera": "camera", "sensing": "sensors", "network": "reaches the web",
@@ -152,8 +153,8 @@ md = [
     "",
     "## What this inventory proves and what it does not",
     "",
-    "**It proves** that nothing in the frozen record left it without the owner's approval. The test compares this "
-    "inventory with the baseline and fails, naming the row, when:",
+    "**It proves** that nothing in the frozen record left it without a scoped, pinned owner decision. The test "
+    "compares this inventory with the baseline and fails, naming the row, when:",
     "",
     "- a row is gone, or its kind, app, capability sentence, who may use it, privacy tags, disclosure or recovery words, "
     "limit value or where focus goes after a failure changed;",
@@ -161,21 +162,49 @@ md = [
     "- a row no longer uses one of its server addresses;",
     "- a live region is gone from its row;",
     "- an element that was a control is now listed as mere structure;",
-    "- a disclosure is listed as structure, or names no control to stay beside.",
+    "- a disclosure is listed as structure, or names no control to stay beside;",
+    "- when a disclosure shows (`shows`) differs from its value at `dc64085`.",
     "",
     "**Approvals are narrow.** The only way past is an entry in `owner_approved_changes` in the JSON, and one entry "
     "excuses one difference: `{row, field, item, reason, decision, approved_by_owner_on}`. `field` is one of "
-    "capability, words, value, focus, control, scripted, api, announce, auth, privacy or removed; `item` names the "
-    "single control, scripted name, address or live region (it is null for a whole sentence, value or tag set); "
-    "`decision` is the id of an owner decision recorded in `owner_decisions` in the same JSON; the date is a real date "
-    "from 2026-12-02 to today. Every other check on that row still runs. There is no approval today.",
+    "capability, words, value, focus, control, scripted, api, announce, auth, privacy, removed, structural or shows; "
+    "`item` names the single control, scripted name, address, live region or new structural id (it is null for a whole "
+    "sentence, value or tag set); `decision` is the id of an owner decision recorded in `owner_decisions` in the same "
+    "JSON; the date is a real date from 2026-12-02 to today. Every other check on that row still runs. "
+    + (f"There {'is one approval' if len(approvals) == 1 else f'are {len(approvals)} approvals'} today, listed "
+       "under \"Owner decisions an approval may cite\"." if approvals else "There is no approval today."),
+    "",
+    "**Decisions are scoped and pinned.** Each owner decision lists the approval fields it may excuse (`fields`) and "
+    "the rows it may excuse them on (`rows`: row ids, or prefixes ending in `*`). An approval whose field or row is "
+    "outside its decision's scope does not count. The test file pins every decision's id together with a digest of its "
+    "whole entry (`OWNER_DECISIONS_PINNED`), so adding or widening a decision fails until the test itself changes in the "
+    "same commit, where a reviewer sees it. That pin is the check on a fresh clone, where the owner's own files "
+    "(`.omc/`, not committed) are absent; where they are present, each id is also confirmed there. The identity "
+    "decision may excuse changes of words, capability sentences and control names only, on the rows that named the "
+    "product at `dc64085` or that the brand audit lists, plus the three structural ids of the header's brain icon; "
+    "never a removal, an address, who may use a row, privacy tags, a limit, where focus goes or when a disclosure shows.",
+    "",
+    "**Growth is visible.** An id newly listed in `structural_ids` needs an approval of field `structural` naming it, "
+    "so a new element cannot be declared structure to escape needing a row. The visible words of each application page "
+    "(its text, the `title`, `alt`, `aria-label` and `placeholder` attributes and the naming metas; scripts, styles and "
+    "SVG drawings left out) are pinned as a digest in `page_words`, with the sentences kept in "
+    "[`feature-parity.pages.json`](feature-parity.pages.json). When a page's words differ, the test fails and prints the "
+    "sentences added and removed, until the digest is updated in the same commit. This does not prove that a new "
+    "sentence got a row of its own: it makes every new or changed sentence on a page appear in the inventory's diff.",
+    "",
+    "**When a disclosure shows.** Each disclosure row says in `shows` when its sentence is visible: \"always\" "
+    "(whenever its page section is shown), or while a state holds, when something is shown, after an action, inside a "
+    "named fold, or in the confirmation that asks before an action (the \"When it shows\" column below). The values at "
+    "`dc64085` are recorded in `feature-parity.pages.json` and pinned by digest in the test, because the baseline does "
+    "not hold them. A change needs an approval of field `shows`; no decision covers it yet.",
     "",
     "**The product's name.** A disclosure's or recovery sentence's words, a capability sentence, and the name of a "
     "control may differ from the baseline by the product's name alone without an approval: the test puts every whole "
     "word \"NeuroSF\" back to \"NeuroSciFi\" (same case; nothing else changed) and compares again (the owner's identity "
     "directive of 2026-12-02). A change of any other character still fails, so does \"NeuroSF\" where the baseline had "
     "no name, and so does removing the name (\"Let NeuroSciFi choose\" becoming \"Choose for me\"), which needs an "
-    "approval citing `IDENTITY-2026-12-02`. The test prints on every run how many rows use this rule.",
+    "approval citing `IDENTITY-2026-12-02` on a row in its scope. The test prints on every run how many rows use this "
+    "rule.",
     "",
     "**It checks the record against the product.** Every file a row cites is under `src/neuroscifi/`. Each disclosure "
     "and recovery sentence is in its file today, word for word. Each limit's value is written on the code line the row "
@@ -189,12 +218,20 @@ md = [
     "baseline is committed alone, before any product change of the redesign. Every failure above is tried in the test "
     "file on a broken copy of the inventory, so the gate is tested too.",
     "",
-    "**It does not prove** that a control still works, or that a person can still see it. A row can keep its id while "
-    "its button does nothing, or while CSS hides it, and a live region can stay while nothing is written into it. For "
-    "that, each row has a `check` field naming the browser test that uses it. It is empty (`null`) on every row today. "
-    "Later packages fill it in, and the final validation (work package 7A) fails while any row has no `check`. Already "
-    "now, the test refuses a `check` that names a test which does not exist, so a typo cannot fake coverage, and it "
-    "counts the rows still without one.",
+    "**It does not prove:**",
+    "",
+    "- that a control still works, or that a person can still see it. A row can keep its id while its button does "
+    "nothing, or while CSS hides it, and a live region can stay while nothing is written into it. For that, each row "
+    "has a `check` field naming the browser test that uses it. It is empty (`null`) on every row today. Later packages "
+    "fill it in, and the final validation (work package 7A) fails while any row has no `check`. Already now, the test "
+    "refuses a `check` that names a test which does not exist, so a typo cannot fake coverage, and it counts the rows "
+    "still without one;",
+    "- that words built only by scripts did not grow. The page digests read the HTML files; a sentence a script writes "
+    "is not in them, and the scripted names of the rows are checked for presence in the code, not for completeness;",
+    "- that a new sentence on a page got a row: the digest only makes it show in the diff;",
+    "- that a reviewer actually reads the diff. Every pin (the baseline, the owner decisions, the page words, when "
+    "disclosures show) turns a quiet change into a visible one in the same commit; whether a new decision is an answer "
+    "the owner really gave is for the reviewer to confirm.",
     "",
     "## Count",
     "",
@@ -218,12 +255,13 @@ md += [
     "Sentences that tell a person what leaves the device, what is recorded, what is switched on or what cannot be "
     "undone. Each must stay visible next to the control in the \"Must stay beside\" column: the redesign may move it "
     "with its control, never fold it away from it or hide it. Where a confirmation asks before acting, the words are "
-    "the dialog's. \"…\" is filled in by the page; the JSON holds the exact text.",
+    "the dialog's. \"When it shows\" says when the sentence is visible today: \"always\" means whenever its page "
+    "section is shown. \"…\" is filled in by the page; the JSON holds the exact text.",
     "",
-    "| Disclosure | Where it is today | The words today | Must stay beside | Who | Goes to |",
-    "|---|---|---|---|---|---|",
-    *[f"| **{cell(d['label'])}**<br>`{d['id']}` | {where(d)} | “{cell(readable(d['words']))}” | {beside(d['beside'])} | "
-      f"{AUTH_WORDS[d['auth']]} | {goes(d)} |" for d in disc],
+    "| Disclosure | Where it is today | The words today | When it shows | Must stay beside | Who | Goes to |",
+    "|---|---|---|---|---|---|---|",
+    *[f"| **{cell(d['label'])}**<br>`{d['id']}` | {where(d)} | “{cell(readable(d['words']))}” | {cell(d['shows'])} | "
+      f"{beside(d['beside'])} | {AUTH_WORDS[d['auth']]} | {goes(d)} |" for d in disc],
     "",
     "## Limits",
     "",
@@ -260,9 +298,27 @@ md += [
     "",
     "## Owner decisions an approval may cite",
     "",
-    "Recorded in `owner_decisions` in the JSON (the owner's own files are not committed).",
+    "Recorded in `owner_decisions` in the JSON (the owner's own files are not committed) and pinned, entry for entry, "
+    "in the test. Each may excuse only the fields it lists, on the rows it lists.",
     "",
-    *[f"- `{x['id']}` ({x['date']}): {cell(x['summary'])}." for x in doc["owner_decisions"]],
+    *[f"- `{x['id']}` ({x['date']}): {cell(x['summary'])}. May excuse: {', '.join(x['fields'])}. On: "
+      + ", ".join(f"`{r}`" for r in x["rows"]) + "." for x in doc["owner_decisions"]],
+    "",
+    "Approvals recorded (`owner_approved_changes`):" if approvals else "No approval is recorded.",
+    "",
+    *[f"- `{a['row']}` · {a['field']}" + (f" · `{a['item']}`" if a["item"] is not None else "")
+      + f": {cell(a['reason'])} (`{a['decision']}`, {a['approved_by_owner_on']})" for a in approvals],
+    *([""] if approvals else []),
+    "## The words on each page",
+    "",
+    "The visible words of each application page, pinned as a digest in `page_words` (the sentences are in "
+    "[`feature-parity.pages.json`](feature-parity.pages.json)). Any change of a page's words fails the test until this "
+    "digest changes in the same commit, so every new sentence shows in the inventory's diff.",
+    "",
+    "| Page | Words | Digest (first 16 characters) |",
+    "|---|---|---|",
+    *[f"| `{path.removeprefix('src/neuroscifi/')}` | {x['words']} | `{x['words_sha256'][:16]}` |"
+      for path, x in doc["page_words"].items()],
     "",
     "## Server addresses that no page uses",
     "",
@@ -292,7 +348,7 @@ md += [
     "not the control: its hidden hint (the link's description) and its drawing's gradients. The icon's link itself is "
     "a control, with a row of its own (`console.header.home`, `pocket.header.home`). "
     "They are not destinations, so they are listed apart in `structural_ids` in the JSON. A disclosure is never among "
-    "them.",
+    "them, and an id that was not structure at `dc64085` is listed only with an owner approval (the icon's three).",
     "",
     *[f"- **{TITLES[app]}:** " + ", ".join(f"`{i}`" for i in doc["structural_ids"][app]) for app in APPS],
     "",

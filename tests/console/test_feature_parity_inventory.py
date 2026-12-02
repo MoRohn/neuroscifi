@@ -10,13 +10,19 @@ parity gate compares the inventory with docs/ui/feature-parity.baseline.json, fr
 a row, a control (with or without an id), an address, a live region, the words of a disclosure or recovery sentence,
 where focus goes after a failure, or the value of a limit leaves the record. One entry in `owner_approved_changes`
 excuses exactly one such difference (a row, a field and, for controls, scripted controls, addresses and live regions,
-the one item), and only when it cites a decision recorded in `owner_decisions`. Words, capability sentences and
-control names that changed by the product's name only ("NeuroSF" where the baseline says "NeuroSciFi") pass without
-an entry: allowed by the owner's identity directive of 2026-12-02. The gate is itself tested: each `test_gate_*`
-breaks a copy of the inventory in one way and checks that the gate reports it. Pure Python; no browser and no server.
+the one item), and only when it cites a decision recorded in `owner_decisions` whose scope (`fields`, `rows`) holds
+that field and that row, and that this file pins (OWNER_DECISIONS_PINNED), so a new or widened decision is an edit of
+this test in review. Words, capability sentences and control names that changed by the product's name only
+("NeuroSF" where the baseline says "NeuroSciFi") pass without an entry: allowed by the owner's identity directive of
+2026-12-02. Growth shows too: an id newly listed as structure needs an approval, the visible words of each page are
+pinned (`page_words`, with the sentences in docs/ui/feature-parity.pages.json), and a disclosure's `shows` (when it
+is visible) may not change from its value at dc64085 without an approval. The gate is itself tested: each
+`test_gate_*` breaks a copy of the inventory in one way and checks that the gate reports it. Pure Python; no browser
+and no server.
 
 What this cannot prove (FEATURE_PARITY.md says so): that a control still works or is still visible. Each row's
 `check` names the browser test that will exercise it; the final validation (work package 7A) fails while one is null."""
+import collections
 import ast
 import copy
 import datetime
@@ -38,8 +44,10 @@ from neuroscifi.voice import http as voice_http
 ROOT = Path(__file__).resolve().parents[2]
 INVENTORY_FILE = ROOT / "docs" / "ui" / "feature-parity.json"
 BASELINE_FILE = ROOT / "docs" / "ui" / "feature-parity.baseline.json"
+PAGES_FILE = ROOT / "docs" / "ui" / "feature-parity.pages.json"
 INVENTORY = json.loads(INVENTORY_FILE.read_text())
 BASELINE = json.loads(BASELINE_FILE.read_text())
+PAGES = json.loads(PAGES_FILE.read_text())
 MARKDOWN = (ROOT / "docs" / "ui" / "FEATURE_PARITY.md").read_text()
 ROWS = INVENTORY["destinations"]
 APPS = ("console", "pocket", "setup", "gallery")
@@ -49,7 +57,7 @@ KINDS = {"destination", "disclosure", "limit", "recovery"}
 WORDED = {"disclosure", "recovery"}   # kinds whose `words` are checked against the code and frozen
 FIELDS = {"id", "app", "kind", "current", "label", "capability", "note", "controls", "scripted", "api", "auth", "privacy",
           "cli_only", "target", "check"}
-EXTRA = {"destination": set(), "disclosure": {"words", "beside"}, "limit": {"value", "unit"},
+EXTRA = {"destination": set(), "disclosure": {"words", "beside", "shows"}, "limit": {"value", "unit"},
          "recovery": {"words", "focus_after"}}
 SRC = "src/neuroscifi/"
 # The source folders of each app: its own web folder and the voice, Presence and made-things folders its pages load.
@@ -64,8 +72,31 @@ IDENTITY = "IDENTITY-2026-12-02"
 FIRST_DAY = datetime.date(2026, 12, 2)     # no owner decision about the redesign predates the project
 APPROVAL_KEYS = {"row", "field", "item", "reason", "decision", "approved_by_owner_on"}
 APPROVABLE = {"capability", "words", "value", "control", "scripted", "api", "auth", "privacy", "removed", "focus",
-              "announce"}
+              "announce", "structural", "shows"}
 ITEMIZED = {"control", "scripted", "api", "announce"}   # these name the one item they excuse; the rest name none
+# A `structural` approval names the new structural id in `item` and this in `row`; a decision covers it when its
+# `rows` holds "structural_ids:<id>" (or a prefix of it ending in "*").
+STRUCTURAL_ROW = "structural_ids"
+DECISION_KEYS = {"id", "date", "summary", "fields", "rows"}
+# Every owner decision an approval may cite, with the digest of its whole entry (decision_digest below). Adding or
+# widening a decision in feature-parity.json fails until this line changes too, in the same commit, where a reviewer
+# sees it. Only add an answer the owner really gave (.omc/handoffs/presence/OWNER_DECISIONS.md, not committed).
+OWNER_DECISIONS_PINNED = {
+    "IDENTITY-2026-12-02": "a9fe091cbb2009b4ee08887e9920d312edad50a27d0de7970bd86195fb8894db",
+}
+NEW_DECISION = ("a new or changed owner decision: it must be an answer the owner really gave; update the pinned list "
+                "in this test in the same commit")
+# When each disclosure shows, as it did at dc64085 (`shows_at_dc64085` in feature-parity.pages.json), pinned here.
+SHOWS_AT_BRANCH_POINT_DIGEST = "1922a9535ae5cf81dd919ffaaebffab5e7506a7a904a8005cdb25a8ff8ef3de8"
+# `shows`: "always" (visible whenever its page section is), or one of these openings followed by what is true.
+SHOWS = re.compile(r"^(?:always|(?:while|when|after|inside the fold|in the dialog that asks before"
+                   r"|in the browser's confirmation box that asks before) \S.*)$")
+FOLD = re.compile(r"^inside the fold '(.+?)'(?=$|[ ,;:.)])")   # the summary may hold an apostrophe ("Can't …")
+# The person-facing words of a page (page_sentences): these attributes, and the content of these naming metas.
+PERSON_ATTRS = {"title", "alt", "aria-label", "placeholder"}
+NAMING_METAS = {"application-name", "apple-mobile-web-app-title", "description", "og:title", "og:description"}
+INLINE = {"a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "em", "i", "kbd", "mark", "q", "s", "samp",
+          "small", "span", "strong", "sub", "sup", "time", "u", "var", "wbr"}
 PRODUCT_NAME = re.compile(r"\bNeuroSF\b")
 NAME_ONLY = "changed by the product's name only: allowed by the owner's identity directive of 2026-12-02"
 ID = re.compile(r'(?<![\w:-])id="([^"]+)"')
@@ -261,6 +292,63 @@ def write_baseline():   # pragma: no cover - run by hand, once, while src/ is th
     BASELINE_FILE.write_text(json.dumps(baseline_from(INVENTORY), indent=1, ensure_ascii=False) + "\n")
 
 
+# ---- the words on each page -----------------------------------------------------------------------------------------
+def page_sentences(path):
+    """The words a person meets on a page, as a sorted list of sentences: its text and the person-facing attributes
+    (title, alt, aria-label, placeholder, the content of naming metas), entities decoded, white space collapsed.
+    Scripts, styles, comments and SVG drawings (the brand pipeline's generated blocks) are left out; an inline tag
+    joins the text around it, any other tag separates it. Words a script writes later are not here."""
+    text = re.sub(r"<!--.*?-->|<![^>]*>|<(script|style|svg)\b[^>]*>.*?</\1\s*>", " ", (ROOT / path).read_text(),
+                  flags=re.S | re.I)
+    units = []
+
+    def tag(m):
+        attrs = {k.lower(): html.unescape(v + w)   # one of the two is the value, the other empty
+                 for k, v, w in re.findall(r"""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""", m.group(0))}
+        units.extend(v for k, v in attrs.items() if k in PERSON_ATTRS)
+        if m.group(1).lower() == "meta" and (attrs.get("name") or attrs.get("property")) in NAMING_METAS:
+            units.append(attrs.get("content", ""))
+        return "" if m.group(1).lower() in INLINE else "\0"
+    units += html.unescape(re.sub(r"</?([a-zA-Z][\w-]*)\b[^>]*>", tag, text)).split("\0")
+    sentences = []
+    for unit in units:
+        sentences += [s for s in re.split(r"(?<=[.!?…])\s+", " ".join(unit.split())) if s]
+    return sorted(sentences)
+
+
+def page_record(sentences):
+    return {"words_sha256": digest("\n".join(sentences)), "words": sum(len(s.split()) for s in sentences)}
+
+
+def page_words_problems(inventory, pages, path):
+    """The page's words are the ones pinned in `page_words` (and kept as sentences beside it); if not, one plain
+    message with the sentences added and removed."""
+    pinned, kept = inventory["page_words"].get(path), pages["pages"].get(path)
+    if pinned is None or kept is None:
+        return [f"{path} has no pinned words in feature-parity.json (page_words) and feature-parity.pages.json"]
+    if page_record(kept) != pinned:
+        return [f"{path}: the sentences kept in feature-parity.pages.json are not the ones page_words pins"]
+    now = page_sentences(path)
+    if page_record(now) == pinned:
+        return []
+    old, new = collections.Counter(kept), collections.Counter(now)
+    added, removed = sorted((new - old).elements()), sorted((old - new).elements())
+    return [f"the words on {path} changed: update the inventory rows that describe them and this digest in the same "
+            f"commit (write_pages() in this test rewrites page_words and the sentences; now "
+            f"{page_record(now)})\n" + "".join(f"  + {s}\n" for s in added) + "".join(f"  - {s}\n" for s in removed)]
+
+
+def write_pages():   # pragma: no cover - run by hand, in the commit that changes a page's words
+    """Rewrites `page_words` in feature-parity.json and the sentences in feature-parity.pages.json from the pages as
+    they are; never `shows_at_dc64085`, which is the record of dc64085."""
+    inventory, pages = json.loads(INVENTORY_FILE.read_text()), json.loads(PAGES_FILE.read_text())
+    sentences = {path: page_sentences(path) for path in inventory["pages"].values()}
+    inventory["page_words"] = {path: page_record(s) for path, s in sentences.items()}
+    pages["pages"] = sentences
+    INVENTORY_FILE.write_text(json.dumps(inventory, indent=2, ensure_ascii=False) + "\n")
+    PAGES_FILE.write_text(json.dumps(pages, indent=1, ensure_ascii=False) + "\n")
+
+
 # ---- the parity gate ------------------------------------------------------------------------------------------------
 def real_day(value):
     """A real date (YYYY-MM-DD), not before the project's first day and not in the future."""
@@ -276,11 +364,39 @@ def items_of(b, field):
             "announce": b.get("announces", [])}[field]
 
 
+def decision_digest(x):
+    """The digest of an owner decision's whole entry: id, date, summary, fields and rows."""
+    return digest(json.dumps({k: x.get(k) for k in sorted(DECISION_KEYS)}, sort_keys=True, ensure_ascii=False,
+                             separators=(",", ":")))
+
+
+def pinned_decisions(inventory):
+    """The decisions of the inventory that this file pins, unchanged: the only ones an approval may cite."""
+    return {x["id"]: x for x in inventory.get("owner_decisions", []) if isinstance(x, dict)
+            and set(x) == DECISION_KEYS and OWNER_DECISIONS_PINNED.get(x["id"]) == decision_digest(x)}
+
+
+def decision_pin_problems(inventory):
+    """The committed decisions are exactly the pinned ones, entry for entry. Needs nothing but this checkout."""
+    listed = {x.get("id"): decision_digest(x) for x in inventory.get("owner_decisions", []) if isinstance(x, dict)}
+    problems = [f"{i}: {NEW_DECISION}." for i in sorted(listed, key=str) if OWNER_DECISIONS_PINNED.get(i) != listed[i]]
+    problems += [f"{i}: pinned in this test but not in owner_decisions." for i in sorted(set(OWNER_DECISIONS_PINNED)
+                                                                                          - set(listed))]
+    return problems
+
+
+def covers(decision, key):
+    """A decision's `rows` holds this row id (or "structural_ids:<id>"), or a prefix of it that ends in "*"."""
+    return any(key == r or (r.endswith("*") and key.startswith(r[:-1])) for r in decision["rows"])
+
+
 def approval_problems(inventory, baseline):
     """An owner approval names one baseline row, one field, the one item it excuses (or none, for a change of a whole
-    sentence or value), a reason, a recorded owner decision and the day the owner approved; anything less is refused."""
+    sentence or value), a reason, a recorded and pinned owner decision whose scope holds that field and that row, and
+    the day the owner approved; anything less is refused."""
     known = {b["id"]: b for b in baseline["rows"]}
     decisions = {x.get("id") for x in inventory.get("owner_decisions", []) if isinstance(x, dict)}
+    pinned = pinned_decisions(inventory)
     problems = []
     for n, entry in enumerate(inventory.get("owner_approved_changes", [])):
         if not isinstance(entry, dict) or set(entry) != APPROVAL_KEYS:
@@ -288,12 +404,24 @@ def approval_problems(inventory, baseline):
                             "approved_by_owner_on.")
             continue
         what = f"owner_approved_changes entry {n} ({entry['row']}, {entry['field']}, {entry['item']})"
-        b = known.get(entry["row"])
-        if b is None:
-            problems.append(f"{what}: no baseline row has this id.")
         field, item = entry["field"], entry["item"]
+        b = known.get(entry["row"])
+        if field == "structural":
+            if entry["row"] != STRUCTURAL_ROW:
+                problems.append(f"{what}: a structural approval has row {STRUCTURAL_ROW!r}.")
+            if not isinstance(item, str) or not item:
+                problems.append(f"{what}: a structural approval names the one new structural id in 'item'.")
+            elif not any(item in ids and item not in baseline["structural_ids"].get(app, [])
+                         for app, ids in inventory["structural_ids"].items()):
+                problems.append(f"{what}: {item} is not a new structural id, so there is nothing to approve.")
+        elif b is None:
+            problems.append(f"{what}: no baseline row has this id.")
+        elif field == "shows" and b["kind"] != "disclosure":
+            problems.append(f"{what}: only a disclosure has 'shows'.")
         if field not in APPROVABLE:
             problems.append(f"{what}: field must be one of {sorted(APPROVABLE)}.")
+        elif field == "structural":
+            pass
         elif field in ITEMIZED:
             if not isinstance(item, str) or not item:
                 problems.append(f"{what}: a {field} approval names the one {field} it excuses in 'item'.")
@@ -303,9 +431,21 @@ def approval_problems(inventory, baseline):
             problems.append(f"{what}: 'item' is null for a change of the whole {field}.")
         if not isinstance(entry["reason"], str) or not entry["reason"].strip():
             problems.append(f"{what}: the reason is empty, so the approval does not count.")
+        decision = pinned.get(entry["decision"])
         if entry["decision"] not in decisions:
             problems.append(f"{what}: decision {entry['decision']!r} is not in owner_decisions, so the approval does "
                             "not count.")
+        elif decision is None:
+            problems.append(f"{what}: decision {entry['decision']!r} is not pinned in this test as it stands ("
+                            f"{NEW_DECISION}), so the approval does not count.")
+        else:
+            key = f"{STRUCTURAL_ROW}:{item}" if field == "structural" else entry["row"]
+            if field not in decision["fields"]:
+                problems.append(f"{what}: decision {decision['id']} may excuse only {', '.join(decision['fields'])}, "
+                                f"not {field}, so the approval does not count.")
+            if not covers(decision, key):
+                problems.append(f"{what}: decision {decision['id']} does not cover {key}, so the approval does not "
+                                "count.")
         if not real_day(entry["approved_by_owner_on"]):
             problems.append(f"{what}: approved_by_owner_on is not a real date (YYYY-MM-DD) from {FIRST_DAY} to today, "
                             "so the approval does not count.")
@@ -326,9 +466,11 @@ def by_name(text):
     return PRODUCT_NAME.sub("NeuroSciFi", text)
 
 
-def compare(inventory, baseline):
+def compare(inventory, baseline, shows_at=None):
     """Everything the baseline holds that the inventory lost without the owner's approval, one plain sentence each,
-    and the ids of rows that differ from the baseline by the product's name only."""
+    and the ids of rows that differ from the baseline by the product's name only. `shows_at` is when each disclosure
+    showed at the branch point (the baseline does not hold it): feature-parity.pages.json's record by default."""
+    shows_at = PAGES["shows_at_dc64085"] if shows_at is None else shows_at
     rows = {r["id"]: r for r in inventory["destinations"]}
     approved = excused(inventory, baseline)
     problems, name_only = [], set()
@@ -373,6 +515,9 @@ def compare(inventory, baseline):
         if "focus_after" in b and now.get("focus_after") != b["focus_after"] and unexcused("focus"):
             problems.append(f"{rid}: where focus goes after the failure changed from {b['focus_after']} to "
                             f"{now.get('focus_after')}.")
+        if b["kind"] == "disclosure" and r.get("shows") != shows_at.get(rid) and unexcused("shows"):
+            problems.append(f"{rid}: when the disclosure shows changed from {shows_at.get(rid)!r} to "
+                            f"{r.get('shows')!r}.")
         controls = set(now["controls"])
         for control in b["controls"]:
             if control in controls:
@@ -397,6 +542,12 @@ def compare(inventory, baseline):
         for control in b["controls"]:
             if control in inventory["structural_ids"].get(b["app"], []) and (b["id"], "control", control) not in approved:
                 problems.append(f"{b['id']}: its control {control} is now listed as structure, so nothing checks it.")
+    for app, ids in inventory["structural_ids"].items():
+        for sid in ids:
+            if sid not in baseline["structural_ids"].get(app, []) and (STRUCTURAL_ROW, "structural", sid) not in approved:
+                problems.append(f"{STRUCTURAL_ROW}: {sid} ({app}) was not structure at {BRANCH_POINT}; a new "
+                                "structural id needs an owner approval (field structural) naming it, so it cannot hide "
+                                "a control or a sentence.")
     for r in inventory["destinations"]:
         if r["kind"] != "disclosure":
             continue
@@ -636,8 +787,9 @@ def test_every_baseline_row_still_resolves():
 
 
 def test_owner_decisions_are_recorded():
-    """`owner_decisions` (committed) holds each decision an approval may cite: an id, a real date, a summary. Where
-    this checkout has the owner's own files (.omc/ is not committed), each id is confirmed there too."""
+    """`owner_decisions` (committed) holds each decision an approval may cite: an id, a real date, a summary, the
+    approval fields it may excuse and the rows it may excuse them on (ids, or prefixes ending in "*"). Where this
+    checkout has the owner's own files (.omc/ is not committed), each id is confirmed there too."""
     decisions = INVENTORY["owner_decisions"]
     problems = []
     ids = [x.get("id") if isinstance(x, dict) else None for x in decisions]
@@ -645,13 +797,18 @@ def test_owner_decisions_are_recorded():
         problems.append(f"{IDENTITY}, the owner's identity directive, is not recorded")
     problems += [f"{i}: recorded twice" for i in sorted({i for i in ids if ids.count(i) > 1}, key=str)]
     for x in decisions:
-        if not isinstance(x, dict) or set(x) != {"id", "date", "summary"}:
-            problems.append(f"{x}: needs exactly id, date and summary")
+        if not isinstance(x, dict) or set(x) != DECISION_KEYS:
+            problems.append(f"{x}: needs exactly id, date, summary, fields and rows")
             continue
         if not real_day(x["date"]):
             problems.append(f"{x['id']}: date {x['date']!r} is not a real date from {FIRST_DAY} to today")
         if not isinstance(x["summary"], str) or not x["summary"].strip():
             problems.append(f"{x['id']}: no summary")
+        if not isinstance(x["fields"], list) or not x["fields"] or not set(x["fields"]) <= APPROVABLE:
+            problems.append(f"{x['id']}: fields must be a list of approval fields from {sorted(APPROVABLE)}")
+        if not isinstance(x["rows"], list) or not x["rows"] or not all(
+                isinstance(r, str) and r.strip() and "*" not in r[:-1] and r != "*" for r in x["rows"]):
+            problems.append(f"{x['id']}: rows must list row ids, or prefixes ending in '*' (never '*' alone)")
     owner = ROOT / ".omc" / "handoffs" / "presence"
     if owner.is_dir():
         for x in decisions:
@@ -671,8 +828,63 @@ def test_owner_decisions_are_recorded():
     assert not problems, "\n".join(problems)
 
 
+def test_owner_decisions_are_pinned():
+    """The committed list is the authority on a fresh clone (no .omc/), so its growth is loud: each decision's id and
+    the digest of its whole entry are pinned in OWNER_DECISIONS_PINNED above, and differ only by an edit of this file."""
+    problems = decision_pin_problems(INVENTORY)
+    assert not problems, "\n".join(problems)
+
+
 def test_owner_approvals_are_complete():
     problems = approval_problems(INVENTORY, BASELINE)
+    assert not problems, "\n".join(problems)
+
+
+def test_the_identity_decision_is_scoped_to_the_name():
+    """IDENTITY-2026-12-02 may excuse only changes of words and names, on the rows that named the product at dc64085
+    or that the brand audit lists, and the emblem's three structural ids; never a removal, an address, who may use a
+    row, its privacy, a limit, where focus goes or when a disclosure shows."""
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == IDENTITY)
+    assert set(x["fields"]) == {"words", "capability", "scripted", "control", "structural"}, x["fields"]
+    assert not [r for r in x["rows"] if r.endswith("*")], "the identity decision lists its rows one by one"
+    structural = sorted(r for r in x["rows"] if r.startswith(f"{STRUCTURAL_ROW}:"))
+    assert structural == [f"{STRUCTURAL_ROW}:{i}" for i in ("emblemHint", "nsf-em-fill", "nsf-em-stroke")], structural
+    known = {b["id"] for b in BASELINE["rows"]}
+    assert set(x["rows"]) - set(structural) <= known, "the identity decision names a row the baseline does not hold"
+
+
+def test_disclosures_say_when_they_show():
+    """`shows` is "always" or says when the sentence is visible: "while …", "when …", "after …", "inside the fold
+    '…'" (the fold's summary is in the row's file), "in the dialog that asks before …" or "in the browser's
+    confirmation box that asks before …"."""
+    wrong = []
+    for r in ROWS:
+        if r["kind"] != "disclosure":
+            continue
+        shows = r["shows"]
+        if not isinstance(shows, str) or not SHOWS.match(shows):
+            wrong.append(f"{r['id']}: shows {shows!r} is not 'always' or one of the forms of SHOWS")
+        elif FOLD.match(shows) and FOLD.match(shows)[1] not in said(r["current"]["file"]):
+            wrong.append(f"{r['id']}: {r['current']['file']} has no fold '{FOLD.match(shows)[1]}'")
+    assert not wrong, "\n".join(wrong)
+
+
+def test_when_disclosures_showed_at_the_branch_point_is_pinned():
+    """The baseline does not hold `shows`, so feature-parity.pages.json records each baseline disclosure's value at
+    dc64085, and this file pins that record's digest."""
+    shows_at = PAGES["shows_at_dc64085"]
+    disclosures = {b["id"] for b in BASELINE["rows"] if b["kind"] == "disclosure"}
+    assert set(shows_at) == disclosures, sorted(set(shows_at) ^ disclosures)
+    assert digest(json.dumps(shows_at, sort_keys=True, ensure_ascii=False)) == SHOWS_AT_BRANCH_POINT_DIGEST, \
+        "shows_at_dc64085 in feature-parity.pages.json is not the record this test pins"
+
+
+@pytest.mark.parametrize("app", APPS)
+def test_the_words_of_each_page_are_pinned(app):
+    """Every sentence a page writes is pinned: a new one (a disclosure or a limit without an id included) fails until
+    the inventory's digest changes in the same commit, so it shows in the inventory's diff."""
+    assert set(INVENTORY["page_words"]) == set(INVENTORY["pages"].values()) == set(PAGES["pages"])
+    problems = page_words_problems(INVENTORY, PAGES, INVENTORY["pages"][app])
     assert not problems, "\n".join(problems)
 
 
@@ -741,6 +953,18 @@ def gate_passes(inventory, rid, baseline=BASELINE):
 def approval(row, field, item=None, decision=IDENTITY, day="2026-12-02"):
     return {"row": row, "field": field, "item": item, "reason": "test", "decision": decision,
             "approved_by_owner_on": day}
+
+
+# A decision made up for the gate's own tests, wide in its fields, narrow in its rows. `decided` adds it to a copy of
+# the inventory and pins it for the one test, as a real decision is pinned in OWNER_DECISIONS_PINNED.
+TESTING = {"id": "TEST-2026-12-02", "date": "2026-12-02", "summary": "made up for the gate's own tests",
+           "fields": sorted(APPROVABLE), "rows": ["console.research.*", "console.disclose.ask"]}
+
+
+@pytest.fixture
+def decided(monkeypatch):
+    monkeypatch.setitem(OWNER_DECISIONS_PINNED, TESTING["id"], decision_digest(TESTING))
+    return lambda inventory: inventory["owner_decisions"].append(copy.deepcopy(TESTING))
 
 
 def test_gate_catches_a_removed_row():
@@ -904,17 +1128,18 @@ def test_an_incomplete_approval_is_refused(entry, words):
     gate_says(inventory, rid, "the row is gone")
 
 
-def test_an_approval_of_one_control_excuses_that_control_only():
+def test_an_approval_of_one_control_excuses_that_control_only(decided):
     rid, approved, other, moved = "console.research.ask", "askBtn", "askObjective", "askMode"
 
     def change(i):
+        decided(i)
         r = row_of(i, rid)
         r["controls"].remove(approved)
         r["controls"].remove(other)
         r["controls"].remove(moved)
         i["structural_ids"]["console"].append(moved)
         r["capability"] = "Something else."
-        i["owner_approved_changes"].append(approval(rid, "control", approved))
+        i["owner_approved_changes"].append(approval(rid, "control", approved, decision=TESTING["id"]))
     inventory = tampered(change)
     assert not approval_problems(inventory, BASELINE)
     problems = [p for p in parity_problems(inventory, BASELINE) if p.startswith(f"{rid}:")]
@@ -924,22 +1149,26 @@ def test_an_approval_of_one_control_excuses_that_control_only():
     assert any("capability sentence changed" in p for p in problems), problems
 
 
-def test_an_approval_of_one_control_does_not_excuse_the_words():
+def test_an_approval_of_one_control_does_not_excuse_the_words(decided):
     rid = "console.disclose.ask"
 
     def change(i):
+        decided(i)
         row_of(i, rid)["words"] = "Anything goes."
-        i["owner_approved_changes"].append(approval(rid, "control", "askHelp"))
-    gate_says(tampered(change), rid, "words a person is told changed")
+        i["owner_approved_changes"].append(approval(rid, "control", "askHelp", decision=TESTING["id"]))
+    inventory = tampered(change)
+    assert not approval_problems(inventory, BASELINE)
+    gate_says(inventory, rid, "words a person is told changed")
 
 
-def test_an_approval_of_a_removal_lets_that_row_go_and_no_other():
+def test_an_approval_of_a_removal_lets_that_row_go_and_no_other(decided):
     rid = "console.research.ask"
 
     def drop(i):
+        decided(i)
         i["destinations"].remove(row_of(i, rid))
         row_of(i, "console.research.monitors")["api"].remove("POST /api/web/monitors/{id}/stop")
-        i["owner_approved_changes"].append(approval(rid, "removed"))
+        i["owner_approved_changes"].append(approval(rid, "removed", decision=TESTING["id"]))
     inventory = tampered(drop)
     assert not approval_problems(inventory, BASELINE)
     problems = parity_problems(inventory, BASELINE)
@@ -1003,12 +1232,12 @@ def test_removing_the_name_from_words_needs_the_identity_approval():
     gate_passes(inventory, rid)
 
 
-SCRIPTED_ROW = "console.research.ask"
+SCRIPTED_ROW = "console.voice"   # a row that names the product at dc64085, so in the identity decision's scope
 
 
 def with_scripted_name(name):
-    """The baseline and inventory as if the research form built an option named `name` (the brand audit's
-    "Let NeuroSciFi choose" is an <option> of an id'd list, so it has no scripted entry of its own)."""
+    """The baseline and inventory as if the voice page built a button named `name` (the brand audit's
+    "Let NeuroSciFi choose" is an <option> of an id'd list, so no row has a scripted entry naming the product)."""
     baseline = copy.deepcopy(BASELINE)
     b = next(b for b in baseline["rows"] if b["id"] == SCRIPTED_ROW)
     b["scripted"] = sorted(b["scripted"] + [["button", name]])
@@ -1042,6 +1271,211 @@ def test_removing_the_name_from_a_scripted_control_needs_the_identity_approval()
     inventory["owner_approved_changes"].append(approval(SCRIPTED_ROW, "scripted", "Let NeuroSciFi choose"))
     assert not approval_problems(inventory, baseline)
     gate_passes(inventory, SCRIPTED_ROW, baseline)
+
+
+# ---- gate round 3: decisions are scoped and pinned, growth shows, and so does when a disclosure shows ------------
+def refused(inventory, *words):
+    problems = approval_problems(inventory, BASELINE)
+    for w in words:
+        assert any(w in p for p in problems), f"expected '{w}' in {problems}"
+
+
+@pytest.mark.parametrize("rid", ["console.voice", "console.research.ask"])
+def test_the_identity_decision_cannot_remove_a_row(rid):
+    """The verifier's attack 4: an approval of a valid shape citing IDENTITY-2026-12-02 to remove a row, in or out of
+    the decision's list."""
+    def drop(i):
+        i["destinations"].remove(row_of(i, rid))
+        i["owner_approved_changes"].append(approval(rid, "removed"))
+    inventory = tampered(drop)
+    refused(inventory, f"decision {IDENTITY} may excuse only", "not removed, so the approval does not count")
+    gate_says(inventory, rid, "the row is gone")
+
+
+def test_the_identity_decision_cannot_change_an_address():
+    rid, address = "console.voice", "POST /api/voice/session"
+
+    def change(i):
+        row_of(i, rid)["api"].remove(address)
+        i["owner_approved_changes"].append(approval(rid, "api", address))
+    inventory = tampered(change)
+    refused(inventory, "not api, so the approval does not count")
+    gate_says(inventory, rid, f"no longer uses the address {address}")
+
+
+def test_the_identity_decision_cannot_change_a_limit():
+    rid = "pocket.limit.questions-per-hour"
+
+    def change(i):
+        row_of(i, rid)["value"] = 1000
+        i["owner_approved_changes"].append(approval(rid, "value"))
+    inventory = tampered(change)
+    refused(inventory, "not value, so the approval does not count", f"does not cover {rid}")
+    gate_says(inventory, rid, "the limit changed from 10")
+
+
+def test_the_identity_decision_cannot_touch_a_row_outside_its_list():
+    rid = "pocket.disclose.push"
+
+    def change(i):
+        row_of(i, rid)["words"] = "Off by default."
+        i["owner_approved_changes"].append(approval(rid, "words"))
+    inventory = tampered(change)
+    refused(inventory, f"decision {IDENTITY} does not cover {rid}, so the approval does not count")
+    gate_says(inventory, rid, "words a person is told changed")
+
+
+def test_a_decision_with_a_prefix_covers_those_rows_only(decided):
+    def change(i):
+        decided(i)
+        row_of(i, "console.research.monitors")["api"].remove("POST /api/web/monitors/{id}/stop")
+        i["owner_approved_changes"].append(approval("console.research.monitors", "api",
+                                                    "POST /api/web/monitors/{id}/stop", decision=TESTING["id"]))
+        row_of(i, "console.disclose.web-off")["words"] = "Web access is off."
+        i["owner_approved_changes"].append(approval("console.disclose.web-off", "words", decision=TESTING["id"]))
+    inventory = tampered(change)
+    gate_passes(inventory, "console.research.monitors")
+    refused(inventory, f"decision {TESTING['id']} does not cover console.disclose.web-off")
+    gate_says(inventory, "console.disclose.web-off", "words a person is told changed")
+
+
+def test_a_self_written_decision_is_refused_without_the_owner_files():
+    """The verifier's attack 5: a decision written into feature-parity.json plus a row removal citing it. Nothing here
+    reads .omc/ (absent on a fresh clone and in CI): the pin in this file refuses it."""
+    rid = "console.research.ask"
+
+    def invent(i):
+        i["owner_decisions"].append({"id": "O99", "date": "2026-12-02", "summary": "remove the research form",
+                                     "fields": ["removed"], "rows": [rid]})
+        i["destinations"].remove(row_of(i, rid))
+        i["owner_approved_changes"].append(approval(rid, "removed", decision="O99"))
+    inventory = tampered(invent)
+    assert f"O99: {NEW_DECISION}." in decision_pin_problems(inventory)
+    refused(inventory, "decision 'O99' is not pinned in this test as it stands")
+    gate_says(inventory, rid, "the row is gone")
+
+
+def test_a_widened_decision_is_refused():
+    rid = "console.voice"
+
+    def widen(i):
+        decision = next(x for x in i["owner_decisions"] if x["id"] == IDENTITY)
+        decision["fields"].append("removed")
+        i["destinations"].remove(row_of(i, rid))
+        i["owner_approved_changes"].append(approval(rid, "removed"))
+    inventory = tampered(widen)
+    assert f"{IDENTITY}: {NEW_DECISION}." in decision_pin_problems(inventory)
+    refused(inventory, f"decision {IDENTITY!r} is not pinned in this test as it stands")
+    gate_says(inventory, rid, "the row is gone")
+
+
+def test_a_new_structural_id_needs_an_approval():
+    """A growth case of the verifier: an element with an id declared structure, so that no row has to account for it."""
+    inventory = tampered(lambda i: i["structural_ids"]["console"].append("zzzPanel"))
+    gate_says(inventory, STRUCTURAL_ROW, "zzzPanel (console) was not structure at dc64085")
+    inventory["owner_approved_changes"].append(approval(STRUCTURAL_ROW, "structural", "zzzPanel"))
+    refused(inventory, f"decision {IDENTITY} does not cover {STRUCTURAL_ROW}:zzzPanel")
+    gate_says(inventory, STRUCTURAL_ROW, "zzzPanel (console) was not structure at dc64085")
+
+
+def test_the_emblem_ids_are_structural_by_approval_only():
+    approved = sorted(e["item"] for e in INVENTORY["owner_approved_changes"] if e["field"] == "structural")
+    assert approved == ["emblemHint", "nsf-em-fill", "nsf-em-stroke"], approved
+    inventory = tampered(lambda i: i.__setitem__("owner_approved_changes", [
+        e for e in i["owner_approved_changes"] if e["item"] != "emblemHint"]))
+    gate_says(inventory, STRUCTURAL_ROW, "emblemHint (console) was not structure")
+    gate_says(inventory, STRUCTURAL_ROW, "emblemHint (pocket) was not structure")
+
+
+def test_a_structural_approval_of_an_old_id_is_refused():
+    inventory = tampered(lambda i: i["owner_approved_changes"].append(approval(STRUCTURAL_ROW, "structural", "h-ask")))
+    refused(inventory, "h-ask is not a new structural id")
+
+
+FOCUS_OR_TEXT = "while the field has focus or holds text"
+
+
+def test_when_a_disclosure_shows_cannot_change_without_the_owner():
+    """No decision covers `shows` yet (O27 is unanswered): the privacy sentence beside the research question may not
+    become conditional, even with an approval citing the identity decision."""
+    rid = "console.disclose.ask"
+    assert row_of(INVENTORY, rid)["shows"] == "always"
+    inventory = tampered(lambda i: row_of(i, rid).__setitem__("shows", FOCUS_OR_TEXT))
+    gate_says(inventory, rid, f"when the disclosure shows changed from 'always' to '{FOCUS_OR_TEXT}'")
+    inventory["owner_approved_changes"].append(approval(rid, "shows"))
+    refused(inventory, "not shows, so the approval does not count", f"does not cover {rid}")
+    gate_says(inventory, rid, "when the disclosure shows changed")
+
+
+def test_a_shows_approval_in_scope_lets_it_change(decided):
+    rid = "console.disclose.ask"
+
+    def change(i):
+        decided(i)
+        row_of(i, rid)["shows"] = FOCUS_OR_TEXT
+        i["owner_approved_changes"].append(approval(rid, "shows", decision=TESTING["id"]))
+    inventory = tampered(change)
+    assert not approval_problems(inventory, BASELINE)
+    gate_passes(inventory, rid)
+
+
+@pytest.mark.parametrize("shows", ["sometimes", "while", "inside the fold", ""])
+def test_a_shows_outside_the_vocabulary_is_refused(monkeypatch, shows):
+    inventory = tampered(lambda i: row_of(i, "console.disclose.ask").__setitem__("shows", shows))
+    monkeypatch.setattr(sys.modules[__name__], "ROWS", inventory["destinations"])
+    with pytest.raises(AssertionError, match="console.disclose.ask: shows"):
+        test_disclosures_say_when_they_show()
+
+
+def test_a_fold_that_is_not_on_the_page_is_refused(monkeypatch):
+    inventory = tampered(lambda i: row_of(i, "pocket.disclose.vault").__setitem__("shows", "inside the fold 'Zzz'"))
+    monkeypatch.setattr(sys.modules[__name__], "ROWS", inventory["destinations"])
+    with pytest.raises(AssertionError, match="has no fold 'Zzz'"):
+        test_disclosures_say_when_they_show()
+
+
+def test_a_new_sentence_on_a_page_fails_with_the_sentence(monkeypatch, tmp_path):
+    """A growth case of the verifier: a new sentence without an id (a disclosure or a limit) on the console's page."""
+    path = INVENTORY["pages"]["console"]
+    page = (ROOT / path).read_text().replace('<p id="askHelp" class="sub">',
+                                             '<p class="sub">Questions are kept for 99 days.</p><p id="askHelp" class="sub">')
+    assert "kept for 99 days" in page
+    (tmp_path / path).parent.mkdir(parents=True)
+    (tmp_path / path).write_text(page)
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    problems = page_words_problems(INVENTORY, PAGES, path)
+    assert len(problems) == 1 and problems[0].startswith(
+        f"the words on {path} changed: update the inventory rows that describe them and this digest in the same "
+        "commit"), problems
+    assert "\n  + Questions are kept for 99 days.\n" in problems[0], problems
+    assert "\n  - " not in problems[0], problems
+
+
+def test_a_removed_sentence_on_a_page_is_shown(monkeypatch, tmp_path):
+    path = INVENTORY["pages"]["setup"]
+    sentence = "It is not an app and holds no secrets."
+    page = (ROOT / path).read_text()
+    assert sentence in page
+    (tmp_path / path).parent.mkdir(parents=True)
+    (tmp_path / path).write_text(page.replace(sentence, ""))
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    problems = page_words_problems(INVENTORY, PAGES, path)
+    assert problems and f"\n  - {sentence}\n" in problems[0], problems
+
+
+def test_the_kept_sentences_must_match_the_pinned_digest():
+    path = INVENTORY["pages"]["gallery"]
+    pages = copy.deepcopy(PAGES)
+    pages["pages"][path].append("A sentence slipped into the record only.")
+    assert page_words_problems(INVENTORY, pages, path) == [
+        f"{path}: the sentences kept in feature-parity.pages.json are not the ones page_words pins"]
+
+
+def test_page_sentences_leave_out_scripts_styles_and_drawings():
+    words = page_sentences(INVENTORY["pages"]["console"])
+    assert "NeuroSF · Owner console" in words                       # the title
+    assert "Back to Overview" in words and "NeuroSciFi" in words    # the emblem link's title and aria-label
+    assert not [s for s in words if "linearGradient" in s or "nsf-emblem:begin" in s or "import " in s]
 
 
 def test_the_seal_catches_an_edited_baseline():

@@ -1,10 +1,45 @@
 {
-  "about": "Feature-parity inventory of NeuroSciFi's web interfaces as they were before Project PRESENCE (work package 1A, 2026-12-02; hardened after the critics' review, finding F1 and its re-check). One row per thing a person can do, is told, meets, or is told to do after a failure: its element ids ('controls'), the controls scripts build ('scripted', accessible role and name, '{…}' filled at run time, with the source file that builds each in 'in'), the server addresses it uses, who may use it, which privacy-sensitive things it touches, and its live regions ('announces'). Every file a row cites is product code under src/neuroscifi/. 'target' is where it goes in the redesign (work package 2A). 'check' names the browser test that exercises the row (null until a later package writes one). Frozen from commit dc64085 in feature-parity.baseline.json; a difference from it passes only with one entry in 'owner_approved_changes' per difference (row, field, item), citing a decision in 'owner_decisions', or, for words, capability sentences and control names, when it is the product's name only ('NeuroSF' for 'NeuroSciFi', the owner's identity directive of 2026-12-02). Checked by tests/console/test_feature_parity_inventory.py; read it as docs/ui/FEATURE_PARITY.md.",
+  "about": "Feature-parity inventory of NeuroSciFi's web interfaces as they were before Project PRESENCE (work package 1A, 2026-12-02; hardened after the critics' review, finding F1 and its re-check). One row per thing a person can do, is told, meets, or is told to do after a failure: its element ids ('controls'), the controls scripts build ('scripted', accessible role and name, '{…}' filled at run time, with the source file that builds each in 'in'), the server addresses it uses, who may use it, which privacy-sensitive things it touches, and its live regions ('announces'). Every file a row cites is product code under src/neuroscifi/. 'target' is where it goes in the redesign (work package 2A). 'check' names the browser test that exercises the row (null until a later package writes one). Frozen from commit dc64085 in feature-parity.baseline.json; a difference from it passes only with one entry in 'owner_approved_changes' per difference (row, field, item), citing a decision in 'owner_decisions' whose 'fields' and 'rows' hold that difference and which the test pins, or, for words, capability sentences and control names, when it is the product's name only ('NeuroSF' for 'NeuroSciFi', the owner's identity directive of 2026-12-02). Checked by tests/console/test_feature_parity_inventory.py; read it as docs/ui/FEATURE_PARITY.md. A new id in 'structural_ids' needs an approval (field 'structural'); 'page_words' pins the visible words of each page (their sentences are in feature-parity.pages.json), so every new or changed sentence shows in this file's diff; a disclosure's 'shows' says when it is visible and may not change from its value at dc64085 without an approval.",
   "owner_decisions": [
     {
       "id": "IDENTITY-2026-12-02",
       "date": "2026-12-02",
-      "summary": "The owner's identity directive: the brain icon first; 'NeuroSF' only where a name is needed; 'NeuroSciFi' as the official name"
+      "summary": "The owner's identity directive: the brain icon first; 'NeuroSF' only where a name is needed; 'NeuroSciFi' as the official name",
+      "fields": [
+        "words",
+        "capability",
+        "scripted",
+        "control",
+        "structural"
+      ],
+      "rows": [
+        "cli.setup-and-running",
+        "console.artifacts",
+        "console.artifacts.make",
+        "console.autonomy",
+        "console.disclose.forget-artifact",
+        "console.disclose.made-not-evidence",
+        "console.disclose.voice",
+        "console.disclose.voice-check",
+        "console.disclose.voice-check-report",
+        "console.disclose.voice-consent",
+        "console.memory.decisions",
+        "console.overview.imagined",
+        "console.overview.now",
+        "console.presence",
+        "console.questions",
+        "console.research.curiosity",
+        "console.teach.decision",
+        "console.voice",
+        "console.voice.confirm",
+        "pocket.disclose.voice-check",
+        "pocket.disclose.voice-check-report",
+        "pocket.disclose.voice-consent",
+        "pocket.voice.confirm",
+        "structural_ids:emblemHint",
+        "structural_ids:nsf-em-stroke",
+        "structural_ids:nsf-em-fill"
+      ]
     }
   ],
   "pages": {
@@ -12,6 +47,24 @@
     "pocket": "src/neuroscifi/pocket/web/index.html",
     "setup": "src/neuroscifi/pocket/web/setup.html",
     "gallery": "src/neuroscifi/presence/web/gallery.html"
+  },
+  "page_words": {
+    "src/neuroscifi/console/web/index.html": {
+      "words_sha256": "d193baa299d2c8b36b440e22cfededff69557c3974dc435d8f6aa728c3dabecc",
+      "words": 1946
+    },
+    "src/neuroscifi/pocket/web/index.html": {
+      "words_sha256": "7e0a7f47b22eb2ce361594615305a41749c0c466d062bb18d9a34fdf4a0125ac",
+      "words": 673
+    },
+    "src/neuroscifi/pocket/web/setup.html": {
+      "words_sha256": "d3b1a4968c9954656a31f296ee962fdebc0854c78371e8481f11e6c1b1bb820a",
+      "words": 377
+    },
+    "src/neuroscifi/presence/web/gallery.html": {
+      "words_sha256": "9c78e59ea7fd1bab34d6b94a244333f8789bdadfea29b26d23b16ebd29b80282",
+      "words": 122
+    }
   },
   "vocabulary": {
     "auth": {
@@ -52,9 +105,43 @@
       "shortcut": "an app shortcut"
     },
     "announces": "a live region of the row (aria-live, role status or alert): 'region' its element id, or a name for one a script builds without an id; 'in' the file that makes it; 'match' the fragment of that file's element or line that makes it; 'says' what a screen reader is told through it",
-    "scripted": "'in' is the source file the control's name is built in. Where the name is not written whole there, 'parts' lists the pieces of that file it is made from; for a name that is all filled in by the page ('{…}') or a key the browser itself answers, 'parts' is the code that builds or handles it"
+    "scripted": "'in' is the source file the control's name is built in. Where the name is not written whole there, 'parts' lists the pieces of that file it is made from; for a name that is all filled in by the page ('{…}') or a key the browser itself answers, 'parts' is the code that builds or handles it",
+    "shows": {
+      "always": "visible whenever its page section is shown",
+      "while …": "visible only in the state named",
+      "when …": "shown with the thing named, when there is one",
+      "after …": "written by a script after the action named",
+      "inside the fold '…'": "inside a closed <details> whose summary is quoted",
+      "in the dialog that asks before …": "in the page's own confirmation dialog",
+      "in the browser's confirmation box that asks before …": "in the browser's own OK or Cancel box"
+    }
   },
-  "owner_approved_changes": [],
+  "owner_approved_changes": [
+    {
+      "row": "structural_ids",
+      "field": "structural",
+      "item": "emblemHint",
+      "reason": "The header's brain icon (package 2D-build, owner answer O1: A2) describes its link with this visually hidden hint; the link itself is the control of console.header.home and pocket.header.home.",
+      "decision": "IDENTITY-2026-12-02",
+      "approved_by_owner_on": "2026-12-02"
+    },
+    {
+      "row": "structural_ids",
+      "field": "structural",
+      "item": "nsf-em-stroke",
+      "reason": "A gradient inside the brain icon's generated drawing (scripts/brand/build_brand.py): paint, not a control or a sentence.",
+      "decision": "IDENTITY-2026-12-02",
+      "approved_by_owner_on": "2026-12-02"
+    },
+    {
+      "row": "structural_ids",
+      "field": "structural",
+      "item": "nsf-em-fill",
+      "reason": "A gradient inside the brain icon's generated drawing (scripts/brand/build_brand.py): paint, not a control or a sentence.",
+      "decision": "IDENTITY-2026-12-02",
+      "approved_by_owner_on": "2026-12-02"
+    }
+  ],
   "structural_ids": {
     "console": [
       "emblemHint",
@@ -8124,7 +8211,8 @@
       "words": "Up to 2000 characters. Do not include private names, e-mail addresses or other personal details: the question is sent to search providers.",
       "beside": {
         "id": "askObjective"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.ask-anyway",
@@ -8162,7 +8250,8 @@
       "words": "Your question contains ${kindList(kinds)}. If you continue, the question is sent as written to search providers and to the sites they return, which may log it. This is recorded as your authorisation for this question only.",
       "beside": {
         "id": "askDisclose"
-      }
+      },
+      "shows": "in the dialog that asks before a question that holds personal details is sent"
     },
     {
       "id": "console.disclose.web-off",
@@ -8194,7 +8283,8 @@
       "words": "This individual does not contact the network. Turning web access on lets research tasks ask search providers and read public pages through the safe fetcher: robots.txt is honoured, private addresses are refused, and size, time and request budgets apply. You can turn it off again under Web settings.",
       "beside": {
         "id": "webEnable"
-      }
+      },
+      "shows": "while web access is off"
     },
     {
       "id": "console.disclose.providers",
@@ -8224,7 +8314,8 @@
       "words": "As recorded by the last research runs; opening this page contacts nothing.",
       "beside": {
         "id": "providerTable"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.llm",
@@ -8254,7 +8345,8 @@
       "words": "The local language model that writes a summary from the collected evidence; each sentence is checked against its cited sources. Opening this page asks the configured model endpoint for its state (nsf llm status).",
       "beside": {
         "id": "llmStatus"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.model-written",
@@ -8284,7 +8376,8 @@
       "words": "Written by ${who ?? 'the local model'} from the collected evidence. Each sentence was checked against its cited sources; single-source statements are marked.",
       "beside": {
         "id": "report"
-      }
+      },
+      "shows": "when a report the language model wrote is shown"
     },
     {
       "id": "console.disclose.autonomy",
@@ -8316,7 +8409,8 @@
       "words": "Research the individual starts on its own. It is off until you switch it on, it spends only its own daily budget, and it runs only when its records give a reason worth the expected information gain. Nothing it finds is accepted without your review.",
       "beside": {
         "id": "autoSwitch"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.autonomy-switch",
@@ -8350,7 +8444,8 @@
       "words": "Switching on asks you to confirm, then records you as the owner who enabled it and when. Switching off is recorded too and stops new investigations at once; running ones finish or can be cancelled under Research.",
       "beside": {
         "id": "autoSwitch"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.autonomy-confirm",
@@ -8388,7 +8483,8 @@
       "words": "When its worker is idle it may start investigations that its records give a reason for: up to ${lim.searches} searches, ${lim.pages} pages, ${minutes(lim.seconds)} minutes of active time and $${two(lim.spend_usd)} a day, ${lim.concurrent} at a time, each with an expected gain of at least ${auto.status?.min_gain} bits. Nothing it finds is accepted without your review, and you are notified only of meaningful findings. Your decision is recorded with the time.",
       "beside": {
         "id": "autoSwitch"
-      }
+      },
+      "shows": "in the dialog that asks before autonomy is switched on"
     },
     {
       "id": "console.disclose.min-gain",
@@ -8420,7 +8516,8 @@
       "words": "A subject whose expected gain is below this is refused and shown with its reason: nothing browses just to generate activity. A forecast of 0.995 gains about 0.012 bits.",
       "beside": {
         "id": "lim-min_gain"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.nodes",
@@ -8450,7 +8547,8 @@
       "words": "Paired Pocket devices that may take, hand off and accept research sessions. Nodes never run research: this Spark does. A device asks to be enrolled from its Research panel and shows its key fingerprint. Compare it with the one listed here before you enrol it. A node signs every change it requests, and revoking it deletes its key.",
       "beside": {
         "id": "autoNodes"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.revoke-node",
@@ -8489,7 +8587,8 @@
       "beside": {
         "role": "button",
         "name": "Revoke {label}"
-      }
+      },
+      "shows": "in the dialog that asks before a research node is revoked"
     },
     {
       "id": "console.disclose.evidence",
@@ -8521,7 +8620,8 @@
       "words": "The evidence journal of one epoch. Forgetting deletes the row and leaves only a payload-free tombstone; promoting keeps a row beyond its default lifetime.",
       "beside": {
         "id": "evidenceTable"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.forget-evidence",
@@ -8560,7 +8660,8 @@
       "beside": {
         "role": "button",
         "name": "Forget evidence {id}"
-      }
+      },
+      "shows": "in the dialog that asks before an evidence row is forgotten"
     },
     {
       "id": "console.disclose.promote-evidence",
@@ -8599,7 +8700,8 @@
       "beside": {
         "role": "button",
         "name": "Promote evidence {id}"
-      }
+      },
+      "shows": "in the dialog that asks before an evidence row is promoted"
     },
     {
       "id": "console.disclose.forget-epoch",
@@ -8637,7 +8739,8 @@
       "words": "All camera, word and reference evidence of this epoch is deleted and tombstoned. Beliefs return to their priors; the epoch's questions, decisions, belief revisions and detected changes are deleted, and checkpoints that contain the rows become stale. The epoch name stays.",
       "beside": {
         "id": "forgetEpoch"
-      }
+      },
+      "shows": "in the dialog that asks before an epoch's evidence is forgotten"
     },
     {
       "id": "console.disclose.forget-partner",
@@ -8675,7 +8778,8 @@
       "words": "Every word evidence row from ${root}, in every epoch, is deleted and tombstoned. Beliefs about this partner's convention are dropped.",
       "beside": {
         "id": "forgetPartner"
-      }
+      },
+      "shows": "in the dialog that asks before a partner's word evidence is forgotten"
     },
     {
       "id": "console.disclose.forget-camera",
@@ -8713,7 +8817,8 @@
       "words": "Every camera reading from ${root}, in every epoch, is deleted: events in the journal are tombstoned and readings kept from expired events are removed. Beliefs about this camera and the changes confirmed for it are dropped.",
       "beside": {
         "id": "forgetCamera"
-      }
+      },
+      "shows": "in the dialog that asks before a camera's readings are forgotten"
     },
     {
       "id": "console.disclose.forget-dataset",
@@ -8752,7 +8857,8 @@
       "beside": {
         "role": "button",
         "name": "Forget dataset {id}"
-      }
+      },
+      "shows": "in the dialog that asks before a dataset is forgotten"
     },
     {
       "id": "console.disclose.prune",
@@ -8790,7 +8896,8 @@
       "words": "The archive files of every valid checkpoint beyond the newest ${keep} are deleted from disk. This cannot be undone.",
       "beside": {
         "id": "ckPrune"
-      }
+      },
+      "shows": "in the dialog that asks before old checkpoint archives are pruned"
     },
     {
       "id": "console.disclose.rebuild",
@@ -8828,7 +8935,8 @@
       "words": "A fresh checkpoint is written, the stale archive files are deleted from disk, then valid checkpoints beyond the newest ${keep} are pruned.",
       "beside": {
         "id": "ckRebuild"
-      }
+      },
+      "shows": "in the dialog that asks before the checkpoints are rebuilt"
     },
     {
       "id": "console.disclose.forget-reading",
@@ -8867,7 +8975,8 @@
       "beside": {
         "role": "button",
         "name": "Forget consolidated reading {id}"
-      }
+      },
+      "shows": "in the dialog that asks before a consolidated reading is forgotten"
     },
     {
       "id": "console.disclose.stop-monitor",
@@ -8904,7 +9013,8 @@
       "beside": {
         "role": "button",
         "name": "Stop monitor: {topic}"
-      }
+      },
+      "shows": "in the dialog that asks before a monitor is stopped"
     },
     {
       "id": "console.disclose.forget-knowledge",
@@ -8943,7 +9053,8 @@
       "beside": {
         "role": "button",
         "name": "Forget: {statement}"
-      }
+      },
+      "shows": "in the dialog that asks before a statement is forgotten"
     },
     {
       "id": "console.disclose.questions",
@@ -8975,7 +9086,8 @@
       "words": "Questions the executive asked instead of acting. Your answer is recorded as a teacher intervention.",
       "beside": {
         "id": "pendingList"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.checkpoints",
@@ -9005,7 +9117,8 @@
       "words": "Verified archives of the whole individual, written next to the instance file in a .checkpoints folder. Forgetting evidence or datasets marks older checkpoints stale.",
       "beside": {
         "id": "ckCreate"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.retention",
@@ -9037,7 +9150,8 @@
       "words": "Pruning deletes the oldest valid archive files beyond the newest N. Rebuilding writes one fresh checkpoint, deletes the stale archives, then prunes.",
       "beside": {
         "id": "ckPrune"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.upload-off",
@@ -9069,7 +9183,8 @@
       "words": "To keep a new file, use nsf artifact add FILE. Upload from this page is off until you turn it on with nsf config --console-artifact-upload on.",
       "beside": {
         "id": "uploadBox"
-      }
+      },
+      "shows": "while upload from this page is off"
     },
     {
       "id": "console.disclose.upload-trust",
@@ -9103,7 +9218,8 @@
       "words": "Hand over only files you trust: a file made to attack the reader is not always refused.",
       "beside": {
         "id": "uploadPick"
-      }
+      },
+      "shows": "while upload from this page is on"
     },
     {
       "id": "console.disclose.made-not-evidence",
@@ -9133,7 +9249,8 @@
       "words": "Files you handed over, and what NeuroSciFi made from them. Everything it made is marked “made by NeuroSciFi, not evidence”: it is never used as a source of facts.",
       "beside": {
         "id": "artifactList"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.forget-artifact",
@@ -9172,7 +9289,8 @@
       "beside": {
         "role": "button",
         "name": "Forget"
-      }
+      },
+      "shows": "in the dialog that asks before a file is forgotten"
     },
     {
       "id": "console.disclose.flagged-artifact",
@@ -9203,7 +9321,8 @@
       "beside": {
         "role": "button",
         "name": "{label}"
-      }
+      },
+      "shows": "when a listed file's text looked like instructions to an AI"
     },
     {
       "id": "console.disclose.locked",
@@ -9235,7 +9354,8 @@
       "words": "Open the URL printed by nsf console (or the one in its --url-file) again. The session token after the # is valid for as long as this console runs; this page keeps it in memory only, so reloading or opening a new tab needs that URL again.",
       "beside": {
         "id": "locked"
-      }
+      },
+      "shows": "while the console is opened without its session key (a rejected key replaces it with another sentence)"
     },
     {
       "id": "console.disclose.loopback",
@@ -9265,7 +9385,8 @@
       "words": "The console listens on 127.0.0.1 only. Restarting nsf console issues a new token and the old URL stops working.",
       "beside": {
         "id": "locked"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.voice",
@@ -9297,7 +9418,8 @@
       "words": "Talk to NeuroSF. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here.",
       "beside": {
         "id": "voiceMount"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.phones",
@@ -9327,7 +9449,8 @@
       "words": "Point the phone's camera at the codes below. Nothing to install from a store and nothing to type. Each phone added here gets its own private history; to put your tablet in the same family as your phone, see the last section.",
       "beside": {
         "id": "phoneCodes"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "console.disclose.phone-fingerprint",
@@ -9357,7 +9480,8 @@
       "words": "To check you are talking to your own Spark, compare this fingerprint with the certificate details on the phone:",
       "beside": {
         "id": "caPrint"
-      }
+      },
+      "shows": "inside the fold 'Can't scan the codes?'"
     },
     {
       "id": "console.disclose.linked-share",
@@ -9388,7 +9512,8 @@
       "beside": {
         "role": "disclosure",
         "name": "Adding a tablet or a second phone to the same family?"
-      }
+      },
+      "shows": "inside the fold 'Adding a tablet or a second phone to the same family?'"
     },
     {
       "id": "console.disclose.voice-consent",
@@ -9422,7 +9547,8 @@
       "beside": {
         "role": "button",
         "name": "Allow microphone"
-      }
+      },
+      "shows": "in the dialog that asks before the microphone is first turned on on this device"
     },
     {
       "id": "console.disclose.voice-check",
@@ -9455,7 +9581,8 @@
       "beside": {
         "role": "button",
         "name": "Start voice check"
-      }
+      },
+      "shows": "inside the fold 'Voice check (microphone, speaker, interruptions)'"
     },
     {
       "id": "console.disclose.voice-check-report",
@@ -9486,7 +9613,8 @@
       "beside": {
         "role": "link",
         "name": "Download the report"
-      }
+      },
+      "shows": "after a voice check finishes, inside the fold 'Voice check (microphone, speaker, interruptions)'"
     },
     {
       "id": "pocket.disclose.voice-consent",
@@ -9520,7 +9648,8 @@
       "beside": {
         "role": "button",
         "name": "Allow microphone"
-      }
+      },
+      "shows": "in the dialog that asks before the microphone is first turned on on this device"
     },
     {
       "id": "pocket.disclose.voice-check",
@@ -9553,7 +9682,8 @@
       "beside": {
         "role": "button",
         "name": "Start voice check"
-      }
+      },
+      "shows": "inside the fold 'Voice check (microphone, speaker, interruptions)'"
     },
     {
       "id": "pocket.disclose.voice-check-report",
@@ -9584,7 +9714,8 @@
       "beside": {
         "role": "link",
         "name": "Download the report"
-      }
+      },
+      "shows": "after a voice check finishes, inside the fold 'Voice check (microphone, speaker, interruptions)'"
     },
     {
       "id": "pocket.disclose.research",
@@ -9618,7 +9749,8 @@
       "words": "Your Spark researches the public web and reports with sources. Pocket only sends the question.",
       "beside": {
         "id": "objective"
-      }
+      },
+      "shows": "while your Spark has research on (otherwise the same line says what to do instead)"
     },
     {
       "id": "pocket.disclose.notify",
@@ -9650,7 +9782,8 @@
       "words": "Off by default. Works only while Pocket is open and visible, for example beside another window, and uses no push service. A hidden or closed Pocket checks nothing here; when you come back, Pocket lists what finished.",
       "beside": {
         "id": "notifyswitch"
-      }
+      },
+      "shows": "while your Spark has research on and this browser can show notifications"
     },
     {
       "id": "pocket.disclose.push",
@@ -9684,7 +9817,8 @@
       "words": "Off by default, for this device only. Uses your browser vendor's push service; no question text is sent. Your Spark sends an empty message through Google, Mozilla, Apple or Microsoft (whichever made this browser), this device shows “Your Spark finished a research task”, and Pocket loads the details from your Spark when you open it. The push service learns this device's push address and when your Spark sends.",
       "beside": {
         "id": "pushswitch"
-      }
+      },
+      "shows": "while your Spark has research on and offers push notices that this browser supports"
     },
     {
       "id": "pocket.disclose.push-optout",
@@ -9716,7 +9850,8 @@
       "words": "This browser still receives push notifications from your Spark, from an earlier pairing. You can turn them off here without pairing again or unlocking anything.",
       "beside": {
         "id": "pushoptoutbtn"
-      }
+      },
+      "shows": "while this browser is not paired but still holds a push subscription from an earlier pairing"
     },
     {
       "id": "pocket.disclose.recent",
@@ -9746,7 +9881,8 @@
       "words": "Shown by reference because the owner switched this on; they open only on the owner's console.",
       "beside": {
         "id": "recentlist"
-      }
+      },
+      "shows": "while the owner shares recent questions with this family"
     },
     {
       "id": "pocket.disclose.voice",
@@ -9780,7 +9916,8 @@
       "words": "Talk to your Spark. One device listens at a time; the microphone stops when this page goes to the background.",
       "beside": {
         "id": "voicemount"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "pocket.disclose.sense",
@@ -9815,7 +9952,8 @@
       "words": "Raw sound and images stay on this phone. Only an approved category can leave.",
       "beside": {
         "id": "sound"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "pocket.disclose.listen",
@@ -9847,7 +9985,8 @@
       "words": "While this screen is open, keep the latest sound level for review. Stop at any time.",
       "beside": {
         "id": "listen"
-      }
+      },
+      "shows": "inside the fold 'Five-minute listening session'"
     },
     {
       "id": "pocket.disclose.speak",
@@ -9879,7 +10018,8 @@
       "words": "In a private setting, say “focus,” “walk,” “rest,” or “other.” Review the suggested label. Requires on-device US English recognition.",
       "beside": {
         "id": "speak"
-      }
+      },
+      "shows": "inside the fold 'Speak an activity'"
     },
     {
       "id": "pocket.disclose.evening",
@@ -9909,7 +10049,8 @@
       "words": "Kept in this tab only and never sent.",
       "beside": {
         "id": "lastactive"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "pocket.disclose.vault",
@@ -9941,7 +10082,8 @@
       "words": "Open a passphrase vault before starting. It locks when you leave. Without a vault, hiding the page clears field memory.",
       "beside": {
         "id": "unlock"
-      }
+      },
+      "shows": "inside the fold 'Keep episodes on this device'"
     },
     {
       "id": "pocket.disclose.screen-signals",
@@ -9971,7 +10113,8 @@
       "words": "Choose a screenshot to measure visual detail locally, or a Pocket Metrics receipt for app and system activity. Review the categories below.",
       "beside": {
         "id": "screenfile"
-      }
+      },
+      "shows": "inside the fold 'Screen and device signals'"
     },
     {
       "id": "pocket.disclose.node-key",
@@ -10002,7 +10145,8 @@
       "beside": {
         "role": "button",
         "name": "Ask to enrol this device"
-      }
+      },
+      "shows": "while your Spark has research on and this paired device is not a research node"
     },
     {
       "id": "pocket.disclose.model-written",
@@ -10032,7 +10176,8 @@
       "words": "Written by ${x.generated_by.slice(6)} from the collected evidence. Each sentence was checked against its cited sources; single-source statements are marked.",
       "beside": {
         "id": "researchbody"
-      }
+      },
+      "shows": "when a report the language model wrote is shown"
     },
     {
       "id": "pocket.disclose.read-aloud",
@@ -10063,7 +10208,8 @@
       "beside": {
         "role": "button",
         "name": "Read aloud"
-      }
+      },
+      "shows": "after choosing Read aloud, in the status line"
     },
     {
       "id": "pocket.disclose.dictate",
@@ -10095,7 +10241,8 @@
       "words": "Microphone active · dictating on this device",
       "beside": {
         "id": "dictate"
-      }
+      },
+      "shows": "after choosing Dictate, in the status line"
     },
     {
       "id": "pocket.disclose.unpair",
@@ -10133,7 +10280,8 @@
       "words": "Erase this pairing, its observations, and its learned counts?",
       "beside": {
         "id": "unpair"
-      }
+      },
+      "shows": "in the browser's confirmation box that asks before this pairing is erased"
     },
     {
       "id": "pocket.disclose.unpair-all",
@@ -10171,7 +10319,8 @@
       "words": "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark.",
       "beside": {
         "id": "unpairall"
-      }
+      },
+      "shows": "in the browser's confirmation box that asks before this pairing and every device linked with it are erased"
     },
     {
       "id": "pocket.disclose.link-device",
@@ -10207,7 +10356,8 @@
       "words": "Allow your other device to read and forget shared field episodes? Keep this code private.",
       "beside": {
         "id": "linkdevice"
-      }
+      },
+      "shows": "in the browser's confirmation box that asks before another device is linked"
     },
     {
       "id": "pocket.disclose.outbox-remove",
@@ -10246,7 +10396,8 @@
       "beside": {
         "role": "button",
         "name": "Remove waiting question: {question}"
-      }
+      },
+      "shows": "in the browser's confirmation box that asks before a waiting question is removed"
     },
     {
       "id": "pocket.disclose.forget-episode",
@@ -10285,7 +10436,8 @@
       "beside": {
         "role": "button",
         "name": "Forget here: {episode}"
-      }
+      },
+      "shows": "in the browser's confirmation box that asks before an episode is forgotten on this device"
     },
     {
       "id": "pocket.disclose.share-episode",
@@ -10324,7 +10476,8 @@
       "beside": {
         "role": "button",
         "name": "Share episode: {episode}"
-      }
+      },
+      "shows": "in the browser's confirmation box that asks before an episode is shared with the Spark"
     },
     {
       "id": "pocket.disclose.wipe",
@@ -10362,7 +10515,8 @@
       "words": "Erase this browser's encrypted vault and session memory? Spark copies have separate controls.",
       "beside": {
         "id": "wipe"
-      }
+      },
+      "shows": "in the browser's confirmation box that asks before this browser's vault is erased"
     },
     {
       "id": "setup.disclose.private",
@@ -10392,7 +10546,8 @@
       "words": "About two minutes, once per phone. Your phone learns to trust your Spark, so everything between them stays private.",
       "beside": {
         "id": "steps"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "setup.disclose.certificate",
@@ -10422,7 +10577,8 @@
       "words": "It is a small file that tells this phone your Spark is genuine. It is not an app and holds no secrets.",
       "beside": {
         "id": "download"
-      }
+      },
+      "shows": "always"
     },
     {
       "id": "setup.disclose.impostor",
@@ -10453,7 +10609,8 @@
       "beside": {
         "role": "disclosure",
         "name": "Check it is really your Spark"
-      }
+      },
+      "shows": "inside the fold 'Check it is really your Spark'"
     },
     {
       "id": "console.limit.question-chars",
