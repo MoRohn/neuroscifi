@@ -1,0 +1,1162 @@
+{
+ "about": "Project PRESENCE idle census, the baseline before any change (plan AD-10, brief 1B). Counts are of the visible viewport only, outside the entity; see tests/e2e/census.py for each definition. Layout: census -> viewport -> app -> browser -> theme -> counts.",
+ "generated": "2026-12-02",
+ "landing": {
+  "console": "#overview (today's landing), after the fixture research finished",
+  "pocket": "paired, top of the page, message bar dismissed",
+  "pocket-unpaired": "first visit, before pairing, top of the page"
+ },
+ "counts": {
+  "a_navigation": "links and buttons inside nav or header",
+  "b_controls": "other visible controls",
+  "c_containers": "article, section, or bordered (>= 1 px) element with a background",
+  "d_headings": "h1-h6 and role=heading",
+  "sum_abcd": "a + b + c + d (the 50 % target)",
+  "e_words": "visible words outside the entity",
+  "f_coloured": "elements with a non-gray colour (RGB spread above 16)"
+ },
+ "simulated": "All content is fixture data: offline .example web pages, a deterministic stand-in for the language model, synthetic files in Made and kept, scripted speech engines, a scratch Pocket bridge and Spark. No real owner data. Pocket's outbox state emulates network loss.",
+ "viewports": [
+  "320x568",
+  "390x844",
+  "430x932",
+  "820x1180",
+  "1180x820",
+  "1440x900",
+  "1920x1080",
+  "2560x1440"
+ ],
+ "touch": "has_touch and is_mobile at widths up to 1180 px",
+ "browsers": {
+  "chromium": {
+   "status": "captured",
+   "version": "153.0.8010.36"
+  },
+  "webkit": {
+   "status": "not captured",
+   "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+  }
+ },
+ "census": {
+  "320x568": {
+   "console": {
+    "chromium": {
+     "light": {
+      "a_navigation": 3,
+      "b_controls": 1,
+      "c_containers": 5,
+      "d_headings": 2,
+      "e_words": 49,
+      "f_coloured": 8,
+      "sum_abcd": 11,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 3,
+      "b_controls": 1,
+      "c_containers": 5,
+      "d_headings": 2,
+      "e_words": 49,
+      "f_coloured": 8,
+      "sum_abcd": 11,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket-unpaired": {
+    "chromium": {
+     "light": {
+      "a_navigation": 3,
+      "b_controls": 1,
+      "c_containers": 3,
+      "d_headings": 1,
+      "e_words": 53,
+      "f_coloured": 8,
+      "sum_abcd": 8,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 3,
+      "b_controls": 1,
+      "c_containers": 3,
+      "d_headings": 1,
+      "e_words": 53,
+      "f_coloured": 8,
+      "sum_abcd": 8,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket": {
+    "chromium": {
+     "light": {
+      "a_navigation": 3,
+      "b_controls": 0,
+      "c_containers": 3,
+      "d_headings": 2,
+      "e_words": 30,
+      "f_coloured": 8,
+      "sum_abcd": 8,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 3,
+      "b_controls": 0,
+      "c_containers": 3,
+      "d_headings": 2,
+      "e_words": 30,
+      "f_coloured": 8,
+      "sum_abcd": 8,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   }
+  },
+  "390x844": {
+   "console": {
+    "chromium": {
+     "light": {
+      "a_navigation": 4,
+      "b_controls": 1,
+      "c_containers": 5,
+      "d_headings": 2,
+      "e_words": 97,
+      "f_coloured": 8,
+      "sum_abcd": 12,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 4,
+      "b_controls": 1,
+      "c_containers": 5,
+      "d_headings": 2,
+      "e_words": 97,
+      "f_coloured": 8,
+      "sum_abcd": 12,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket-unpaired": {
+    "chromium": {
+     "light": {
+      "a_navigation": 4,
+      "b_controls": 3,
+      "c_containers": 4,
+      "d_headings": 2,
+      "e_words": 64,
+      "f_coloured": 8,
+      "sum_abcd": 13,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 4,
+      "b_controls": 3,
+      "c_containers": 4,
+      "d_headings": 2,
+      "e_words": 64,
+      "f_coloured": 8,
+      "sum_abcd": 13,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket": {
+    "chromium": {
+     "light": {
+      "a_navigation": 4,
+      "b_controls": 1,
+      "c_containers": 3,
+      "d_headings": 2,
+      "e_words": 53,
+      "f_coloured": 8,
+      "sum_abcd": 10,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 4,
+      "b_controls": 1,
+      "c_containers": 3,
+      "d_headings": 2,
+      "e_words": 53,
+      "f_coloured": 8,
+      "sum_abcd": 10,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   }
+  },
+  "430x932": {
+   "console": {
+    "chromium": {
+     "light": {
+      "a_navigation": 4,
+      "b_controls": 2,
+      "c_containers": 5,
+      "d_headings": 2,
+      "e_words": 129,
+      "f_coloured": 8,
+      "sum_abcd": 13,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 4,
+      "b_controls": 2,
+      "c_containers": 5,
+      "d_headings": 2,
+      "e_words": 129,
+      "f_coloured": 8,
+      "sum_abcd": 13,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket-unpaired": {
+    "chromium": {
+     "light": {
+      "a_navigation": 4,
+      "b_controls": 5,
+      "c_containers": 4,
+      "d_headings": 2,
+      "e_words": 72,
+      "f_coloured": 8,
+      "sum_abcd": 15,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 4,
+      "b_controls": 5,
+      "c_containers": 4,
+      "d_headings": 2,
+      "e_words": 72,
+      "f_coloured": 8,
+      "sum_abcd": 15,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket": {
+    "chromium": {
+     "light": {
+      "a_navigation": 4,
+      "b_controls": 3,
+      "c_containers": 3,
+      "d_headings": 2,
+      "e_words": 55,
+      "f_coloured": 8,
+      "sum_abcd": 12,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 4,
+      "b_controls": 3,
+      "c_containers": 3,
+      "d_headings": 2,
+      "e_words": 55,
+      "f_coloured": 8,
+      "sum_abcd": 12,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   }
+  },
+  "820x1180": {
+   "console": {
+    "chromium": {
+     "light": {
+      "a_navigation": 8,
+      "b_controls": 5,
+      "c_containers": 8,
+      "d_headings": 4,
+      "e_words": 196,
+      "f_coloured": 8,
+      "sum_abcd": 25,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 8,
+      "b_controls": 5,
+      "c_containers": 8,
+      "d_headings": 4,
+      "e_words": 196,
+      "f_coloured": 8,
+      "sum_abcd": 25,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket-unpaired": {
+    "chromium": {
+     "light": {
+      "a_navigation": 5,
+      "b_controls": 18,
+      "c_containers": 7,
+      "d_headings": 5,
+      "e_words": 133,
+      "f_coloured": 8,
+      "sum_abcd": 35,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 5,
+      "b_controls": 18,
+      "c_containers": 7,
+      "d_headings": 5,
+      "e_words": 133,
+      "f_coloured": 8,
+      "sum_abcd": 35,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket": {
+    "chromium": {
+     "light": {
+      "a_navigation": 7,
+      "b_controls": 16,
+      "c_containers": 7,
+      "d_headings": 6,
+      "e_words": 153,
+      "f_coloured": 8,
+      "sum_abcd": 36,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 7,
+      "b_controls": 16,
+      "c_containers": 7,
+      "d_headings": 6,
+      "e_words": 153,
+      "f_coloured": 8,
+      "sum_abcd": 36,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   }
+  },
+  "1180x820": {
+   "console": {
+    "chromium": {
+     "light": {
+      "a_navigation": 13,
+      "b_controls": 3,
+      "c_containers": 5,
+      "d_headings": 3,
+      "e_words": 162,
+      "f_coloured": 8,
+      "sum_abcd": 24,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 13,
+      "b_controls": 3,
+      "c_containers": 5,
+      "d_headings": 3,
+      "e_words": 162,
+      "f_coloured": 8,
+      "sum_abcd": 24,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket-unpaired": {
+    "chromium": {
+     "light": {
+      "a_navigation": 5,
+      "b_controls": 7,
+      "c_containers": 6,
+      "d_headings": 4,
+      "e_words": 94,
+      "f_coloured": 8,
+      "sum_abcd": 22,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 5,
+      "b_controls": 7,
+      "c_containers": 6,
+      "d_headings": 4,
+      "e_words": 94,
+      "f_coloured": 8,
+      "sum_abcd": 22,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket": {
+    "chromium": {
+     "light": {
+      "a_navigation": 7,
+      "b_controls": 11,
+      "c_containers": 5,
+      "d_headings": 4,
+      "e_words": 88,
+      "f_coloured": 8,
+      "sum_abcd": 27,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 7,
+      "b_controls": 11,
+      "c_containers": 5,
+      "d_headings": 4,
+      "e_words": 88,
+      "f_coloured": 8,
+      "sum_abcd": 27,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   }
+  },
+  "1440x900": {
+   "console": {
+    "chromium": {
+     "light": {
+      "a_navigation": 13,
+      "b_controls": 3,
+      "c_containers": 10,
+      "d_headings": 5,
+      "e_words": 212,
+      "f_coloured": 8,
+      "sum_abcd": 31,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 13,
+      "b_controls": 3,
+      "c_containers": 10,
+      "d_headings": 5,
+      "e_words": 212,
+      "f_coloured": 8,
+      "sum_abcd": 31,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket-unpaired": {
+    "chromium": {
+     "light": {
+      "a_navigation": 5,
+      "b_controls": 14,
+      "c_containers": 6,
+      "d_headings": 4,
+      "e_words": 106,
+      "f_coloured": 8,
+      "sum_abcd": 29,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 5,
+      "b_controls": 14,
+      "c_containers": 6,
+      "d_headings": 4,
+      "e_words": 106,
+      "f_coloured": 8,
+      "sum_abcd": 29,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket": {
+    "chromium": {
+     "light": {
+      "a_navigation": 7,
+      "b_controls": 11,
+      "c_containers": 6,
+      "d_headings": 5,
+      "e_words": 98,
+      "f_coloured": 8,
+      "sum_abcd": 29,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 7,
+      "b_controls": 11,
+      "c_containers": 6,
+      "d_headings": 5,
+      "e_words": 98,
+      "f_coloured": 8,
+      "sum_abcd": 29,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   }
+  },
+  "1920x1080": {
+   "console": {
+    "chromium": {
+     "light": {
+      "a_navigation": 13,
+      "b_controls": 5,
+      "c_containers": 13,
+      "d_headings": 7,
+      "e_words": 291,
+      "f_coloured": 8,
+      "sum_abcd": 38,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 13,
+      "b_controls": 5,
+      "c_containers": 13,
+      "d_headings": 7,
+      "e_words": 291,
+      "f_coloured": 8,
+      "sum_abcd": 38,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket-unpaired": {
+    "chromium": {
+     "light": {
+      "a_navigation": 5,
+      "b_controls": 16,
+      "c_containers": 7,
+      "d_headings": 5,
+      "e_words": 128,
+      "f_coloured": 8,
+      "sum_abcd": 33,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 5,
+      "b_controls": 16,
+      "c_containers": 7,
+      "d_headings": 5,
+      "e_words": 128,
+      "f_coloured": 8,
+      "sum_abcd": 33,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket": {
+    "chromium": {
+     "light": {
+      "a_navigation": 7,
+      "b_controls": 16,
+      "c_containers": 6,
+      "d_headings": 5,
+      "e_words": 113,
+      "f_coloured": 8,
+      "sum_abcd": 34,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 7,
+      "b_controls": 16,
+      "c_containers": 6,
+      "d_headings": 5,
+      "e_words": 113,
+      "f_coloured": 8,
+      "sum_abcd": 34,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   }
+  },
+  "2560x1440": {
+   "console": {
+    "chromium": {
+     "light": {
+      "a_navigation": 13,
+      "b_controls": 5,
+      "c_containers": 15,
+      "d_headings": 10,
+      "e_words": 384,
+      "f_coloured": 8,
+      "sum_abcd": 43,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 13,
+      "b_controls": 5,
+      "c_containers": 15,
+      "d_headings": 10,
+      "e_words": 384,
+      "f_coloured": 8,
+      "sum_abcd": 43,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket-unpaired": {
+    "chromium": {
+     "light": {
+      "a_navigation": 5,
+      "b_controls": 22,
+      "c_containers": 9,
+      "d_headings": 7,
+      "e_words": 188,
+      "f_coloured": 8,
+      "sum_abcd": 43,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 5,
+      "b_controls": 22,
+      "c_containers": 9,
+      "d_headings": 7,
+      "e_words": 188,
+      "f_coloured": 8,
+      "sum_abcd": 43,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   },
+   "pocket": {
+    "chromium": {
+     "light": {
+      "a_navigation": 7,
+      "b_controls": 19,
+      "c_containers": 8,
+      "d_headings": 9,
+      "e_words": 231,
+      "f_coloured": 8,
+      "sum_abcd": 43,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     },
+     "dark": {
+      "a_navigation": 7,
+      "b_controls": 19,
+      "c_containers": 8,
+      "d_headings": 9,
+      "e_words": 231,
+      "f_coloured": 8,
+      "sum_abcd": 43,
+      "colour_examples": [
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)",
+       "use (svg paint)"
+      ]
+     }
+    },
+    "webkit": {
+     "status": "not captured",
+     "reason": "BrowserType.launch: Host system is missing dependencies to run browsers. Please install them with the following command: sudo playwright install-deps Alternatively, use apt: sudo apt-get install libicu74\\ libxml2\\ libflite1 <3 Playwright Team"
+    }
+   }
+  }
+ }
+}
