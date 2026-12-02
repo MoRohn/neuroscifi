@@ -8102,3 +8102,853 @@ building it.
 ## Rollback
 
 Each item can be built later by its own decision record; nothing here removes a capability that exists.
+
+# ADR-094 One Presence entity per page, moved between three hosts and never re-created. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+sections 2 and 4. Project PRESENCE decision AD-1.
+
+## Context
+
+The directive asks for one persistent entity per client that keeps its identity, state and animation across modes,
+workspaces, themes, resizes, rotations and hosts (§6.1), and forbids re-mounting it and competing animation loops
+(§12, §18). Today each page makes one `Presence` (`presence/web/console-boot.mjs:10`, `pocket-boot.mjs:10`) with one
+frame loop (`renderer.mjs:124-174`), and `mount(host)` already moves it without restarting (`presence.mjs:163-171`).
+The console chooses the host with a MutationObserver on `data-view` (`console-boot.mjs:14-20`); the jump is
+instantaneous, and nothing stops a second `new Presence` from being made.
+
+## Decision
+
+- Three hosts: `hero` (`#stageHero`, Presence mode), `adjacent` (`#stageAdjacent`, Workspace mode), `compact` (the
+  existing `#presence` in the header, Control mode and the console's locked page).
+- The hosts are the same on every device class: Workspace is never the header. On an upright phone the adjacent host
+  is a band above the work, on an upright tablet a strip, elsewhere a column beside it. This follows the owner's
+  standing rule that the entity is the hero of every view where one asks, researches or reads an answer; only
+  management pages (Control) show it compact. Full-screen reading of one item keeps the adjacent host at its
+  Workspace size and gives the item everything else (owner decision O19, default (b)); no reading view puts the
+  entity in the header.
+- A new module `presence/web/stage.mjs` (`mountStage`, `stage`, `Stage.transition(to, mutate)`) moves the entity
+  with a measured transform animation through the Web Animations API (step by step: `docs/ui/PRESENCE_ARCHITECTURE.md`
+  §4.3):
+  - it measures the figure (`svg.pc-svg`), never the root button with its label;
+  - it re-parents the root with the existing `mount()`, keeping keyboard focus when the focus was inside;
+  - it animates the figure's translate and scale back to rest from `transform-origin: 0 0` (set by a CSS class),
+    with the destination host raised above the sticky header for the duration. That class sets only `z-index`, on a
+    host that is already positioned, and never changes `position` (a sticky band or column stays sticky);
+  - no ancestor of a stage host is animated or becomes a stacking context while a move runs: the fade and slide of
+    content entering a mode apply to the section's children other than the stage host, never to the section, so the
+    entity never fades and the raised host can pass over the header;
+  - a move that starts while the page is scrolled measures after the layout change, from the boxes as they are on
+    screen then;
+  - it lasts `--dur-move` (inside the directive's 160–300 ms).
+  A new move starts from where the figure is on screen and cancels the running one. Reduced motion, a hidden page and
+  the first placement move instantly.
+- The size class is computed from the layout size (`ResizeObserver` `contentRect`), never from the box on screen,
+  which includes the running transform. It is re-evaluated when a move ends (`presence.resized()`).
+- A module-level guard in `presence.mjs` makes a second `new Presence` in a page throw, always (there is no build
+  step, so no development-only check).
+- Sizes per device class come from tokens defined in `docs/ui/RESPONSIVE_SPEC.md` §2, the only source of numbers,
+  replacing `--stage-size` (`ui.css:105-109`).
+- `__nsfPresence` gains `instances()`, `host()` and `moves()`, read-only. "One loop" is proved by a test wrapper that
+  counts `requestAnimationFrame` chains, not by `stats().maxConcurrentLoops`, which `renderer.mjs:132` can never let
+  exceed 1.
+
+## Alternatives rejected
+
+- A second, large "hero" instance beside the small header figure: two engines and two loops, which §6.1 and §12
+  forbid, and two states that could disagree.
+- Animating with `requestAnimationFrame`: a second loop beside the entity's own.
+- Animating `left`/`top`/`width`: layout work on every frame (§12 "layout thrashing").
+- Writing the transform through `style` attributes: forbidden by the console's `style-src 'self'` (`console/server.py:65-66`).
+- CSS View Transitions (`document.startViewTransition`): the old figure is shown as a still snapshot for the move,
+  so the entity stops living exactly while it moves, and the transition's overlay takes pointer input until it ends.
+  An interrupted transition restarts from a snapshot instead of from where the figure is.
+- Shrinking the entity into the header on phones in Workspace (an earlier draft): it breaks the owner's rule above.
+- Scaling from the default centre origin, measured on the root: the figure would start off by half the difference
+  of the two widths (about 165 px for a move from 48 to 378 px), and the root is not square.
+
+## Consequences
+
+`data-place` takes the values `hero`, `adjacent`, `compact` instead of `dock` and `header` (`presence.mjs:170`), and
+`expand()` moves the figure into its panel only in `compact` (`presence.mjs:194`). The console's per-view docks are
+removed with their layouts. Package 4A owns, for Phase 4, the pinned tests and re-specifies each, never deleting:
+- `tests/e2e/test_presence.py:361-385` and `:584-618`, keeping their `data-size="expanded"` assertions;
+- the placement assertion of `tests/e2e/test_ui_matrix.py:84-87` and its `STAGED` tuple;
+- the dock assertion of `tests/e2e/test_console_artifacts_e2e.py:146`.
+Each old and new check is listed in `PRESENCE_ARCHITECTURE.md` §3.5. A 420 px hero raises raster cost; 4A and 7C
+measure it against the existing budgets (`tests/e2e/test_presence_perf.py:128-138`).
+
+## Rollback
+
+Remove `stage.mjs` and restore the MutationObserver placement; the entity, its engine and its compositions are
+untouched by this decision.
+
+# ADR-095 Modes come from addresses, read from one destination table; every existing address keeps working. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+sections 2, 3 and 5. Project PRESENCE decision AD-2.
+
+## Context
+
+The directive asks for three modes (§4), four navigation groups (§8), and that "route compatibility, direct links and
+existing functional access" are preserved. The console has one hash router (`VIEWS`, `console.js:4-5`; `route()`,
+`console.js:3331-3350`) that sets `html[data-view]` and turns any unknown name into `overview` (`:3333-3334`). Pocket
+has no router: its links scroll one long page (`pocket/web/index.html:8`), and outside links point at its anchors (the
+notification's `/#research`, `pocket/web/sw.js:24`; the manifest shortcuts `/#workspace`, `/#mark`, `/#sensor`;
+`#pair=` invitations, `mobile.js:6-16`).
+
+## Decision
+
+- A plain-data module `presence/web/destinations.mjs` lists every destination of both apps: id, app, group, mode,
+  address, legacy addresses, sections, heading, label, hint, keywords, owner flag, count element, whether the composer
+  shows, menu order. The menu, both routers and the parity checks read it; nothing else lists destinations.
+- The router sets `html[data-mode]` and `html[data-group]` from the destination, beside `html[data-view]`, whose values
+  stay those of today for every existing view.
+- An address is read in this order: empty → `#presence`; `#token=` and `#pair=` consumed as today; a destination's
+  address; **an element id inside a destination's sections opens that destination at that element** (the anchor rule,
+  which keeps every in-page link and shortcut working); an id outside every destination (the skip link's `#main`)
+  changes nothing; anything else → `#presence`.
+- New addresses: `#presence` (the default, both apps), `#growth`, `#privacy`, `#appearance` (console),
+  `#appearance` (Pocket), and the item addresses `#knowledge/<id>` and `#graphs/<id>` (one item in Workspace mode;
+  the lists stay Control). `#overview` stays and becomes the System page "Status"; the plan's separate `#health` is
+  folded into it, in every document and package.
+- The order against the consumed addresses is fixed by how the scripts load:
+  - Pocket's `mobile.js` is a deferred classic script that runs before every module and reads `#pair=` first. Its
+    `replaceState` writes `#spark`, so the shell's first reading opens Your Spark.
+  - The console's `takeToken()` runs before `mountShell`, and is the shell's `intercept` on later `hashchange`s.
+- The skip link moves focus without changing the address. A page loaded with an address of rule "outside every
+  destination" opens `#presence`.
+- A destination the server has not allowed (Pocket research off, including the notification's `/#research`) opens
+  `#presence` with the existing words saying why. While the answer is not known yet, the destination opens with its
+  own existing text.
+
+## Alternatives rejected
+
+- A mode kept outside the address (in memory or storage): it breaks direct links, the back button, Pocket's
+  notification link and every e2e helper that navigates by address.
+- Renaming existing addresses: needless breakage; `legacy` exists for any later rename.
+- A separate `#health` page beside `#overview`: two pages for one kind of reading, the redundancy §8 forbids.
+
+## Consequences
+
+The console's skip link stops sending the owner to the Overview page (today rule "unknown → overview" catches
+`#main`). The 13 existing console views and every Pocket anchor keep working; the tests that pin the sidebar and the
+nav labels are re-specified in the same commits (`PRESENCE_ARCHITECTURE.md` 3.5). Each parity row's `target` names its
+destination; a check joins the two so neither moves alone.
+
+## Rollback
+
+Drop `data-mode`/`data-group` and the new addresses; the console's `route()` and Pocket's anchors work as before.
+
+# ADR-096 One menu that is also the command palette, and one attention chip for what needs the owner. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+section 6. Project PRESENCE decision AD-3; resolves contradiction 4 of the plan (§8).
+
+## Context
+
+Directive §8 asks for a compact navigation menu, a searchable command palette, contextual shortcuts, device-specific
+drawers and sheets, and recent history, and in the same section: "Avoid redundant navigation mechanisms that perform
+the same function." It also requires that critical warnings, active privacy-sensitive operations, pending approvals
+and required interventions stay immediately discoverable. Today the console has a 13-link sidebar from 1000 px
+(`console/web/console.css:337-346`) with the open-question and active-research counts (`index.html:19-20`); Pocket a
+row of section links.
+
+## Decision
+
+- One `<dialog id="menu">`: a search field, recent items, the four groups. It is the menu when browsed and the palette
+  when typed into. It is an anchored panel on a desktop, a side sheet on a tablet, a bottom sheet on a phone. Opened by
+  the header's menu button, Ctrl/Cmd+K and `/`; Esc closes; arrows move; `g` `p` goes to Presence; `?` lists the
+  shortcuts. Opened by touch or pen it focuses its heading, so no on-screen keyboard rises; opened from the keyboard
+  or with a mouse, its search field. Choosing an entry from a sheet closes the sheet before navigating.
+- One attention chip in the header, lit only by real states the page already knows, with no new polling: the console
+  server stopped; a microphone or camera on; Pocket sensing on (with "Stop sensing" one step away); questions
+  waiting; writes paused; Pocket's pairing refused or the Spark unreachable; an observation waiting for review; a
+  research node's enrolment waiting for the owner (owner decision O7, default).
+- Questions come from the Presence channel's state (condition `awaiting_permission`), which already updates on every
+  page, so the chip lights while the owner stays on the idle Presence page. Before, they came only from a read made
+  on a change of page.
+- Every capture path sends one shell event, `nsf:capture`, at start and at stop. The five paths are the voice panel,
+  Pocket dictation, "Mark an activity" by voice, the guided voice check, and sensing. So a live microphone or sensor
+  on a page the router has hidden always shows.
+- While the menu (a modal dialog) is open, the chip's entries are the menu's first group, "Needs you", with the same
+  actions, on every device class.
+
+## Alternatives rejected
+
+- A palette plus a separate navigation drawer: two mechanisms doing the same job.
+- A persistent bottom navigation bar on phones: §5.3 allows one only where essential; the menu reaches everything in
+  two actions.
+- Lighting the chip for finished tasks or autonomous work: the entity already shows them, and a chip that is always
+  lit stops meaning anything.
+
+## Consequences
+
+The counts move from the sidebar into the menu entries. Enrolment requests are read with the header's existing reads
+when a page loads or changes (`GET /api/web/nodes`), never on a timer. So one that arrives while the owner stays on
+one page lights the chip at the next change of page; this is disclosed. A live light would need the Presence channel
+to carry the count: a change to `presence/aggregator.py` that no package owns. The capture event is added by 3B
+(the voice files) and 3C (Pocket's), and 7B tests each of the five paths.
+
+## Rollback
+
+Restore the sidebar; the destination table and routes are unaffected.
+
+# ADR-097 The four groups, and where every existing destination goes. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+sections 3.2, 3.3 and 13; the data is the `target` of every row of `docs/ui/feature-parity.json`. Project PRESENCE
+decision AD-4.
+
+## Context
+
+§8 names four groups and their contents and asks for every Console and Pocket destination to be mapped. The
+inventory of package 1A lists 124 rows: 71 console, 25 Pocket, 4 setup page, 5 gallery, 19 command line only.
+
+## Decision
+
+- **Presence**: the new home, voice, the composer; "what it is doing now / what we were just doing" inside the
+  entity's details on the home page (directive §8 puts current cognitive activity in Presence); on Pocket also the
+  pair nudge and "what your Spark is doing".
+- **Workspace**: research (report, history, monitors), questions, made and kept, and one knowledge item or one graph
+  opened from its list (`#knowledge/<id>`, `#graphs/<id>`); Pocket research and the field session (field, sense,
+  mark, review: owner decision O8, default (a)).
+- **Mind**: knowledge and graphs (the lists), teach and beliefs, evidence, memory (with the memory inventory), a new
+  "Growth" page (development counters, what it imagined, curiosity); Pocket's device memory and evening review.
+- **System**: Status (`#overview`: birth record, regulation, resources, instance metadata, provider health, language
+  model), autonomy, checkpoints, devices (`#phones`), a new "Privacy and web" page (the web settings), a new
+  "Appearance" page (theme, motion, intensity, model doodles); Pocket's "Your Spark" (pairing, linked devices, research
+  node, notices) and Appearance.
+- The shell rows (entity, menu, notices, confirmation, locked page, Pocket's link state) carry mode `all` and route
+  `*`. Command-line rows carry the group they would join and no route; the phone setup page and the gallery keep their
+  own addresses (route `null`).
+
+## Alternatives rejected
+
+- Keeping Overview's eight cards together: it is the dashboard grid §2 rejects, and its cards belong to two groups.
+- Putting Pocket's evening review in the Field session (the plan's first proposal): it reviews and forgets what was
+  learned, which §8 places in Mind. The owner's answer to O8 can move it.
+- "What it is doing now" on the Mind page Growth (an earlier draft): §8 line 825 places current cognitive activity
+  in Presence, and it is the written counterpart of the entity's state.
+- Knowledge and graphs as Control pages only (an earlier draft): §4.2 names knowledge retrieval and relationship
+  graphs as work that gets its own space; opening one item is Workspace, the lists stay Control.
+- Adding surfaces for command-line-only capabilities without the owner: the quiet switch and removing a paired phone
+  are owner decisions O15 and O16, defaulting to "keep the command, name it on the page".
+  `nsf mcs` gets no surface: ADR-093 rules out a control path from the console or Pocket.
+
+## Consequences
+
+The Overview split moves the inventory, development, imagined and self-description cards to Mind pages, and the
+"what it is doing now" card into the entity's details on `#presence`; package 5E builds them. Every move keeps
+element ids. The owner's decisions that touch this grouping are gathered in `.omc/handoffs/presence/OWNER_DECISIONS.md`
+(O8, O14, O17).
+
+## Rollback
+
+Change the `group` of a destination in one place (`destinations.mjs`) and the matching rows.
+
+# ADR-098 One composer: the existing forms moved, with an adapter per app; request words only from real states. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+section 7. Project PRESENCE decision AD-5; resolves contradiction 6 of the plan ("paused", "conversations").
+
+## Context
+
+§7 asks to replace fragmented entry points with one composer that routes through the existing authorised systems,
+keeps every limit, approval, cancel, retry and error, and says whether a request is drafted, submitted, queued,
+running, awaiting approval, completed, failed, paused or offline. Today: the console's research form
+(`console/web/index.html:145-155`, submitted by `submitResearch`, `console.js:3035-3075`, with the privacy refusal,
+clarification and disclosure flow), the make form and drop zone (`:283-296`), the voice panel (`:412`), Pocket's
+research form (`pocket/web/index.html:11-13`) and outbox (`outbox.mjs`). Research tasks have no paused status
+(`webcortex/types.py:28-29`), and there is no conversation store.
+
+## Decision
+
+- The composer is the existing research forms moved to a shell-level bar, every id kept (`askObjective` and `askBtn`
+  are used 20 and 21 times in e2e); new: attach (console, only while upload is on), Talk (goes to `#voice`), More.
+- It keeps every recovery and every disclosure of the forms it replaces:
+  - web access off is its own outcome, `web-off`: "Not sent: web access is off", with a link "Turn it on" that
+    calls the existing `showWebOff` (`console.js:1757-1761`) once `#privacy` has loaded;
+  - the privacy sentence (`askHelp`, Pocket's `researchhelp`) is shown as visible text under the field while the
+    field has focus or holds text (owner decision O27, default). It is never visually hidden; at rest it is out of the layout
+    and still the field's description;
+  - attach is shown only while upload is on, read once at load from the artifacts list's `upload` field. While upload
+    is off, "More" says how to keep a file with `nsf artifact add FILE`;
+  - the history table (`askHistory`) stays on `#research`.
+- `presence/web/ask-state.mjs` has only stateless mappings, `fromTask`, `fromSubmit`, `fromOutbox` and `fromDraft`:
+  each turns what the app already holds into the words, and nothing else keeps a record of a request. The submit's
+  outcomes are `task`, `history`, `clarify`, `refused`, `web-off`, `error` and `offline`. "Paused" comes only from:
+  writes paused at submit (HTTP 507), a worker that stopped responding, the Spark holding an outbox entry, or the
+  microphone paused in the background. "Cancelled" keeps its own word.
+- Each app supplies an adapter whose actions are the existing calls: `submitResearch`, the task cancel and resume
+  routes, Pocket's submit, cancel and continue; no new endpoint.
+- **Updates: the console's research poll, widened.** It runs on the research view, as today, **or** while the
+  composer has a task it started that is not finished. Off the research view it fetches only that task
+  (`GET /api/web/tasks/{id}`) every 2 s. It stops when the task is finished, while the page is hidden, and while the
+  server is offline, and it **resumes** when the page becomes visible again (`visibilitychange`) and when the console
+  comes back online (`setOffline(false)`), if the composer still has an unfinished task. Pocket's poll already runs on
+  every section, stops while hidden and resumes on its own `visibilitychange` (`research-ui.mjs:918`); it is unchanged.
+- The web-off link "Turn it on" calls the existing `showWebOff` (`console.js:1757-1761`) after the page that holds the
+  switch has loaded, so the switch is shown before it is focused; it does not rely on the address alone.
+- The privacy sentence shows while the field has focus **or** holds text (typed, dictated, shared into Pocket, or a
+  draft kept in memory), so nothing can be sent without it on screen (owner decision O27, default (a)).
+- "Conversations" are research history with follow-ups (`previous`, `console.js:3044`).
+
+## Alternatives rejected
+
+- A new "chat" endpoint and store: a new execution path and a competing source of truth (§1, §11).
+- Folding "cancelled" into "failed", or showing "paused" for a task that is merely queued: both untrue (§6.4).
+- An automatic resend after a privacy refusal: only the owner's explicit "send anyway" with confirmation resends.
+- Reading the composer's state from the Presence channel (its long-poll already runs on every page). It holds at
+  most eight activities (`presence/aggregator.py:576`). A finished task stays in it for only 8 s
+  (`FINISHED_WINDOW`, `:49`). It has no cancelled state (`:427-449`), and it leaves out tasks that wait for approval
+  (`:401-402`). "Finished" would have to be guessed from a task's absence.
+- A transition function (`next(current, event)`) kept beside the mappings: a second record of the request's state
+  that could disagree with the server's.
+- Hiding the privacy sentence visually and relying on `aria-describedby` alone: sighted owners would lose the warning
+  that the question is sent to search providers.
+- Showing the privacy sentence only while the field has focus: dictation, Pocket's share target and a kept draft fill
+  the field without focus, and the question could then be sent with the sentence out of sight.
+- An attach button that is always shown: while upload is off (the default) it would be a control on the idle page
+  that cannot do what it shows.
+
+## Consequences
+
+`submitResearch` returns its outcome as an object (5D), with `web-off` as one of them. `schedulePoll` and `poll`
+(`console.js:2159-2170`) gain the second condition, the hidden-page stop, and the resume on `visibilitychange` and in
+`setOffline(false)` (`console.js:261`), which the console has no listener for today (5D; tests
+`test_poll_stops_when_hidden` and `test_poll_resumes_when_shown`). The composer is absent where it would compete (voice, Control
+pages). Pocket has no attach: it shows no artifacts (ADR-079).
+
+## Rollback
+
+Move the forms back into their sections; the adapters and state module are additive.
+
+# ADR-099 Brand assets from one source; the header emblem is a third, scoped exception to the grayscale rule. R
+
+Status: proposed on branch `presence`; not approved by the owner. Built by package 2B; recorded here. Project PRESENCE
+decision AD-6; resolves contradictions 2 and 3 of the plan. Which emblem is used was settled by the owner's identity
+instruction of 2026-12-02 (`.omc/handoffs/presence/IDENTITY_DIRECTIVE.md`; see ADR-108).
+
+## Context
+
+§3 makes the banner reference authoritative and asks for a scalable, generated brand system without taglines; the
+header correction keeps the cyan-to-violet emblem in every app header. The owner's standing rule is a grayscale
+interface with hue only for warning, danger and the entity's flairs; the palette test already allows the wordmark's
+tints (`tests/console/test_palette_rule.py:20`). The gradient is described three ways: "cyan, electric blue and
+violet" (text), cyan → indigo → fuchsia (the reference), cyan → blue → violet (the concept sheet). The existing
+brain icon, `docs/assets/brand/neuroscifi-icon.svg` (byte-identical to Pocket's app icon), is drawn from the same 48
+paths as the banner's hash-locked emblem (each of its path strings appears verbatim in the banner) and uses the
+reference's cyan → indigo → fuchsia. It sits on a dark rounded tile and carries an animated pulse in a `<style>`
+element. The owner's identity instruction asks to "preserve the icon's original visual character, recognizable
+geometry, and established identity" and to avoid "redesigning, replacing, or unnecessarily stylizing the existing
+logo". The brand lane then measured the unchanged icon at 28, 32 and 36 px (`.omc/handoffs/presence/REPORT_2B_BRAND.md`):
+its lines are thinner than one pixel there, and only 2-4 % of its drawn pixels reach 3:1 on the light page, 6-8 % on
+the dark. The owner was asked again with a comparison sheet and answered **A2** on 2026-12-02
+(`.omc/handoffs/presence/OWNER_DECISIONS.md`, O1; `REPORT_2B_BRAND_A2.md`).
+
+## Decision
+
+- One source: the hash-locked emblem group of `docs/assets/brand/neuroscifi-banner.svg` and `build_wordmark.py`'s
+  glyphs; a generator writes every derived file (static emblem, monochrome variants, horizontal logos, the banner
+  without tagline, subtitle and description, rasters) and the inline header emblem between markers.
+- The app emblem is static (no animation in the apps), with no `<style>` element and no `style` attribute.
+- The palette rule gains `^--em-` for the emblem's own tokens: a third scoped exception after the flairs and the
+  wordmark. An `--em-*` token may be defined only in `presence/web/theme.css` between the `nsf-emblem:begin` and
+  `nsf-emblem:end` markers; the test checks where each definition is, because a name rule alone cannot.
+- The rule scans every `*.css`, `*.mjs`, `*.js` and `*.html` of the console, presence, voice and Pocket web folders,
+  plus `artifacts/web`. Today it scans eight named files, three of them scripts or markup
+  (`tests/console/test_palette_rule.py:15-17`); a glob over stylesheets alone would drop those.
+- The header emblem is the owner's choice **A2**: the existing brain icon, the same drawing. Every path and node of
+  its brain group (2 hemispheres, 16 folds, 7 links, 30 nodes) keeps its exact path data, transform and centre; no
+  fold or node is added, removed or moved. What differs is optical sizing for small sizes, which is line weight, not
+  geometry: at 32 px the outline is 1.5 px, the folds 1 px at full opacity, the links 0.5 px at 0.6 opacity, the
+  nodes 0.6 px in radius. It is static (the pulse is left out) and on a transparent ground (the header correction's
+  "crisp transparent SVG"; the dark tile stays in the app icon).
+- Colours per theme from `--em-*`: on the light theme darker tones of the same three hues, `#0B7A8B`, `#4E5EF5` and
+  `#BE0AD9` (4.59, 4.51 and 4.52 to 1 on `#F6F4F3`), nodes in the ink colour, and no pale inner tint; the dark theme
+  keeps the icon's own colours and tint (`docs/ui/RESPONSIVE_SPEC.md` §6.5, §7.1). Measured: 36-52 % of drawn pixels
+  reach 3:1 on light, 44-51 % on dark.
+- The files are `docs/assets/brand/options/emblem-option-a2-{light,dark}.svg`; package 2D-build promotes them to the
+  header emblem through `scripts/brand/build_brand.py`. `tests/test_brand_assets.py` proves the same path data,
+  transforms and node centres as the icon.
+
+## Alternatives rejected
+
+- A grayscale emblem: contradicts the header correction's "distinctive cyan-to-violet colour progression".
+- Hand-made copies of the emblem per size: §3.1 asks for the existing pipeline.
+- An animated emblem in the header: it would compete with the entity (§3.2).
+- A "compact cut" with fewer folds (option B, the earlier recommendation of OD-1), or the concept sheet's simpler
+  brain (option C): both redesign the logo, which the identity instruction rules out.
+- The icon unchanged (option A): measured at 2-4 % legible pixels on light, it does not stay recognisable at header
+  size; the owner chose A2.
+
+## Consequences
+
+`tests/test_brand_wordmark.py:68-78` is inverted (no tagline) and the one-wordmark-per-page check becomes one emblem
+per page header; the emblem hash lock stays as the proof of fidelity, and 2B's test also proves that the header
+emblem's path data, transforms and node centres equal the icon's. `pocket/web/icon.svg` and the PWA images are unchanged.
+
+## Rollback
+
+Remove the `--em-` exception and the generated files; the banner and the hash-locked source are untouched.
+
+# ADR-100 Application headers show only the emblem: the owner's header correction supersedes the wordmark sections. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+section 6.1. Resolves contradiction 1 of the plan.
+
+## Context
+
+§4.1 and §5.3 ask for "compact NeuroSciFi branding" and §5.1 for "emblem and wordmark in the upper-left region". The
+owner's later correction (`.omc/handoffs/presence/DIRECTIVE.md:1844-1869`) says every app header on every device shows
+only the emblem, upper left, as an accessible "NeuroSciFi" with no visible text and a return-to-Presence action, and
+that it supersedes all earlier header requirements. Today the console header shows the wordmark, "Owner console" and
+the instance metadata (`console/web/index.html:5-13`), and Pocket's shows the wordmark and the link state
+(`pocket/web/index.html:4`).
+
+## Decision
+
+The header holds, left to right: the emblem as a link to `#presence` in both apps (accessible name exactly
+"NeuroSciFi"; "Back to Presence" is its accessible description and its `title`, never part of the name), the compact
+entity host, the attention chip when lit, and the menu button. Nothing is shown beside the emblem: no wordmark and
+no "NeuroSF" (ADR-108). The accessible name stays the official "NeuroSciFi": the header correction asks for "an
+accessible NeuroSciFi label without visible text", and the identity instruction keeps it ("Do not remove semantic
+information simply because the visible interface no longer displays a wordmark"). The wordmark appears only in
+banners, repository documents and other brand assets, without subtext. The instance metadata
+moves to Status (`#overview`); "writes paused" also lights the chip. Pocket's link state stays in the header as the
+chip's text source and is shown only when something is wrong.
+
+## Alternatives rejected
+
+- Following §5.1's emblem plus wordmark: overruled by the owner's correction.
+- A button instead of a link for the emblem: it navigates, so it is a link, and the address changes like every other
+  route.
+
+## Consequences
+
+The header change is made in two steps.
+- **Package 2D-build, before Phase 3, on today's layout.** It replaces the header's wordmark block and the header's
+  descriptive brand text ("Owner console" in the console's brandline) with the emblem link. The owner's header
+  correction removes "branding text … and descriptive text from all application headers"; "Owner console" stays in
+  the tab title, the footer and the locked page. The emblem links to `#overview` (console) and the top of the page
+  (Pocket). Everything else in the headers stays exactly as today: the instance details `<dl>`, Pocket's link state,
+  the header heights.
+- **3B and 3C** move the instance details to Status and Pocket's link state behind the chip, and point the emblem at
+  `#presence`.
+The wordmark tests change with ADR-099.
+
+## Rollback
+
+Restore the wordmark block in the headers from the generator.
+
+# ADR-101 No framework; one shared shell, with layout kept in each app. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+sections 6 and 12. Project PRESENCE decisions AD-7 and AD-8 (one decision: how the new front end is built).
+
+## Context
+
+The console and Pocket are vanilla ES modules with no bundler and a strict CSP (ADR-001; `console.js:1`; one DOM
+helper, `console.js:33`). §1 forbids unnecessary frameworks and §16 forbids conflicting visual systems or duplicate
+implementations across parallel packages. The two apps must share the header, menu, modes and composer, but their
+pages differ.
+
+## Decision
+
+- No framework, no build step, no runtime dependency.
+- Shared modules under `presence/web/`, served to both apps through `presence/__init__.py:19-23`:
+  `destinations.mjs` (data), `shell.mjs` (header controls, menu and palette, attention chip, the router: one
+  `hashchange` listener per page), `shell.css` (header, dialogs, hosts, mode layouts, device classes, the size and
+  duration tokens), `stage.mjs`, `ask.mjs`, `ask-state.mjs`, `ask.css`.
+- Each app keeps its own layout and loaders: the console's `route()` becomes the shell's `onRoute` callback; Pocket
+  gets a small one. `console.js` (3,377 lines) changes one package at a time, and new behaviour goes into new modules
+  given a context object (as `loadArtifacts` does, `console.js:3224-3229`).
+
+## Alternatives rejected
+
+- A component framework or a bundler: a build step and a dependency for a problem the existing pattern solves, and a
+  risk to the CSP.
+- Two shells, one per app: two menus, two routers, two chips to keep in step.
+
+## Consequences
+
+Every shared module Pocket loads goes into its offline list with a new cache name (`pocket/web/sw.js:1-5`;
+`tests/js/offline_check.mjs:26`, `:31`). The palette rule scans every stylesheet of the web folders, Pocket's
+included.
+
+## Rollback
+
+Each shared module can be inlined back into its app; none holds state the server depends on.
+
+# ADR-102 Nothing new is synced across devices; drafts and recent items stay in the page's memory. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+section 10. Project PRESENCE decision AD-9; resolves contradiction 7 of the plan.
+
+## Context
+
+§11 asks to preserve or extend continuity of preferences, theme, drafts and workspace selection "where appropriate
+and supported", and to do it only through authorised persistence and transport, with no duplicate store and no
+owner-only information on Pocket. No such transport exists for preferences or drafts. The console keeps the last
+question in memory only, never stored (`console.js:3030-3034`); Pocket keeps its credentials in tab memory (POC-07,
+`pocket/web/sw.js:15`) and nothing of the voice panel in storage (`voice-ui.mjs:42`).
+
+## Decision
+
+- Theme and entity preferences stay per browser in `localStorage`, as today (`theme.mjs:6`, `contracts.mjs:46`).
+- Drafts, recent items and the open workspace stay in the page's memory. The composer's element persists across
+  modes, so a draft survives every move inside the page.
+- What is already shared stays shared and unchanged: a family's research tasks, research and voice handoff, the outbox
+  per device.
+- Two panes side by side (6A) are part of the open workspace: which items are open, and in which pane, is kept in the
+  page's memory only.
+- A dismissed cue under the entity is kept in the page's memory, keyed by its source (`task:<id>`, `question:<id>`),
+  so it does not return while the page is open. After a reload a cue whose source is still real appears once more.
+- Work history stays where the server already keeps it: research tasks with reports and follow-ups, made and kept
+  items, the memory log, the autonomy decisions. The menu's "Recent" is the last five places opened in this tab.
+
+## Alternatives rejected
+
+- Drafts in `sessionStorage` (the plan's §6.2): it would store question text the console deliberately never stores.
+- A preference or draft sync through the Spark: a new authorised contract and a new store, outside this project; left
+  as a feasibility note.
+- Storing dismissed cues: it would keep a record of what the owner looked at, which the console deliberately does not.
+
+## Consequences
+
+A reload empties the composer, as it does today. Cross-device continuity of drafts and preferences is disclosed as
+not supported.
+
+## Rollback
+
+Nothing to roll back: no store is added.
+
+# ADR-103 The 50 % simplification is an idle census counted two ways, and no control leaves the idle view without a row. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+section 11. Project PRESENCE decision AD-10.
+
+## Context
+
+§18 asks for at least 50 % fewer persistent idle-view navigation and visual elements, less explanatory wording, less
+visual competition and a complete capability mapping, and forbids reaching them by removing features or controls.
+
+## Decision
+
+The census of `tests/e2e/census.py` (package 1B, extended by 1D) counts, outside the entity and `aria-hidden`
+content, at the eight viewports and in both themes: navigation items, other controls, containers, headings, visible
+words, hued elements. It counts two ways, reported per device class:
+- (i) the first screen, without scrolling (today's baseline, `docs/presence-project/baseline/census.json`);
+- (ii) the whole idle document, everything reachable on the landing view by scrolling (1D measures its baseline on
+  `dc64085`).
+
+The gate:
+- desktop and tablet: the first four together at least 50 % lower under both counts;
+- phones: at least 50 % lower under count (ii). Count (i) is reported, and stated as not met where it is less than
+  50 % lower: today's phone first screens hold only 8 to 13 such elements, and the designed Presence home about 8.
+  Judging phones under count (ii) is owner decision O2 (default: yes);
+- every class: words at least 50 % lower under both counts; hue only on the entity, the emblem and live warnings.
+
+Reductions that do not count, each caught by the census (design §11):
+- text moved into visually hidden elements: a count of visually hidden words not under `aria-hidden`, with an
+  allow-list tied to parity rows. Words in elements with the `hidden` attribute inside the landing view's sections
+  count too, unless an inventory row declares when they show (for example the composer's privacy sentence: "while
+  the field has focus or holds text");
+- a `<section>` swapped for a `<div>`, or a border removed while the box stays: containers are counted by role and
+  by visible boundary (border, own background, shadow), not by tag;
+- a control moved behind a disclosure: such a control must belong to a parity row whose target names the disclosure.
+
+Every id visible in today's idle view belongs to a parity row whose target names a group and a route (or `*`), and
+7A proves each such row reachable from the menu in at most two actions. The inventory is checked against a frozen
+baseline (`docs/ui/feature-parity.baseline.json`): a difference from it passes only through one
+`owner_approved_changes` entry `{row, field, item, reason, decision, approved_by_owner_on}` whose `decision` is an id
+in the committed `owner_decisions` list, one entry per difference; the product's name changing from "NeuroSciFi" to
+"NeuroSF" alone needs no entry (ADR-108; design §11).
+
+## Alternatives rejected
+
+- A visual judgement or a single screenshot comparison: not repeatable, and blind to removed controls.
+- Counting only the console at desktop size: the directive asks for all three devices.
+- Counting the first screen only: a phone's first screen holds so few elements today that halving it would mean
+  removing the composer's own controls, which §18 forbids; and a first-screen count rewards pushing things below the
+  fold.
+- Counting by tag (`article`, `section`): a tag swap would pass it without any simplification.
+
+## Consequences
+
+A package that changes an id, a control, a disclosure or a limit updates the parity data in the same commit, or the
+inventory test fails. Package 1D is added to the plan for the second count and the detection.
+
+## Rollback
+
+The census is a measurement; it changes no product file.
+
+# ADR-104 Entity states without a real runtime signal are disclosed, not drawn. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+section 9. Resolves contradiction 5 of the plan.
+
+## Context
+
+§6.3 lists seventeen states for the entity, including "reflection and metacognitive evaluation" and "self-evaluation
+and improvement"; §6.4 forbids implying that the system is reasoning, learning or improving when that is not
+verified. Today's 20 activities (`contracts.mjs:7-9`) each have a real source (`presence/aggregator.py`). Two of the
+seventeen reach the entity from no source: a reflection does run and is stored (`webcortex/reflection.py:190-206`),
+but the aggregator does not read it (`aggregator.py:450-465`); self-evaluation is the Metaplastic Cognitive System,
+which ships its first mechanism off, shows nothing in the console, and rules out a new Presence word (ADR-093;
+`docs/mcs/ARCHITECTURE.md:1461-1469`).
+
+## Decision
+
+- Each §6.3 state is drawn only from a signal that reaches the entity today; the map is in the design, section 9.
+- Reflection and self-evaluation are not drawn and are disclosed as not shown. Uncertainty is drawn only while sources
+  disagree (`comparing`), and otherwise said in words.
+- Blends draw only from activities really running at the same time (`intent.others`, `interpreter.mjs:114`).
+- Pocket's own sensors are not the Spark's attention: live sensing is shown by the attention chip, not by the entity.
+- Showing reflection with an existing word, from a fresh stored reflection, is possible and honest but changes
+  `presence/aggregator.py`: owner decision O11, default not shown.
+- The anticipative cue (§10) comes only from a real pending question or a finished task, one at a time, with a
+  "Dismiss" button. A dismissed cue stays dismissed while the page is open (ADR-102); dismissing never answers the
+  question, and the attention chip stays lit while it waits.
+
+## Alternatives rejected
+
+- Drawing reflection or improvement from a timer or from MCS settings: theatre, which §6.4 forbids.
+- A new activity word: MCS forbids one (ADR-093), and the existing vocabulary covers every real signal.
+
+## Consequences
+
+The acceptance report lists two §6.3 states as unsupported, with the reason. Today's 23 compositions and 4 overlays
+stay (`canonical.mjs:210-221`).
+
+## Rollback
+
+Each state can be added later from a real signal by its own decision record.
+
+# ADR-105 The final experience audit runs on a scratch instance, never on the running containers. R
+
+Status: proposed on branch `presence`; not approved by the owner. Plan phase 8A. Resolves contradiction 9 of the plan.
+
+## Context
+
+§16 phase 8 says "interact with the running system". The owner's standing rule for this shared machine is never to
+stop, restart, rebuild or write into the running `neuroscifi-*` containers or the real configuration folders.
+
+## Decision
+
+The independent audit starts its own instance: isolated XDG folders and search-key folder in the scratchpad, a
+temporary database, a loopback console and a Pocket bridge on free ports, fixture search providers. Every report says
+that the audit ran on a scratch instance and which results came from fixtures.
+
+## Alternatives rejected
+
+- Auditing the owner's running instance: it would touch the owner's real individual and containers.
+- A screenshots-only audit: §16 and §20 forbid declaring done on screenshots.
+
+## Consequences
+
+Behaviour that depends on the owner's real data, hardware or devices (real phones, battery) is listed as not
+verified, with what would verify it (the owner's hand checklist, validation matrix §5).
+
+## Rollback
+
+Not applicable: the decision only constrains how evidence is gathered.
+
+# ADR-106 The workspace presenter: a registry by kind that keeps six provenance classes visibly apart. R
+
+Status: proposed on branch `presence`; not approved by the owner. Design: `docs/ui/PRESENCE_ARCHITECTURE.md`
+section 8. Built by package 5B.
+
+## Context
+
+§9 asks for a capability-aware presenter that picks a renderer from an item's type and metadata, is extensible, offers
+focused reading, full screen, comparison, expandable evidence and export, and keeps verified evidence, owner-provided
+information, system-made artifacts, inferences, imagined content and unsupported claims apart. Today the artifacts
+view dispatches on `x.view` (`console/web/artifacts.mjs:208-223`) and the research report is built by `reportBody`
+(`console.js:2002`); the provenance vocabulary is ADR-049 (`provenance.py`).
+
+## Decision
+
+`console/web/workspace.mjs` registers a renderer and a layout per kind (`report`, `document`, `held`, `table`, `svg`,
+`raster`, `sound`, `explorable`, and `unknown` as the fallback), reusing today's renderers. `present()` draws the
+item's provenance line before its content, from server fields only; an unreadable class shows "Not established",
+never "verified"; classes differ by words first and shape second, never by colour alone.
+- Two more kinds reuse today's renderers: `knowledge` (one knowledge item, `renderKnowledge`) and `graph` (one graph,
+  `showGraph`/`renderGraph`). Their lists stay Control pages; opening one item (`#knowledge/<id>`, `#graphs/<id>`)
+  is Workspace, as §4.2 asks for knowledge retrieval and relationship graphs.
+- Comparison is two panes side by side ("Open beside", "Swap", "Close pane"; 6A).
+- Export is command-line only today, and the presenter says so: every artifact's details show its export command
+  (`nsf artifact export ID FILE`, the server's `export` field, `console/artifacts.py:465`), and a report's details
+  show `nsf web show ID`. No export button is drawn.
+
+## Alternatives rejected
+
+- One generic card for every output: §9 forbids it.
+- A new rendering library: none is needed for the kinds that exist, and the CSP forbids most.
+- Knowledge items left in their Control page (an earlier draft): §4.2 names knowledge retrieval among the work that
+  gets its own space.
+- A download button for export: no browser export route exists, and adding one is a new data path outside this
+  project.
+
+## Consequences
+
+Video and Pocket artifacts are not claimed (no renderer, ADR-079). A new kind is one registration.
+
+## Rollback
+
+The registry is a thin layer over today's renderers; removing it restores the direct dispatch.
+
+# ADR-107 Browser engines: Chromium on the host, WebKit from Playwright's official container; one switch that fails loudly. R
+
+Status: proposed on branch `presence`; not approved by the owner as a record. Design: `docs/ui/RESPONSIVE_SPEC.md` §8
+(the browsers note) and `docs/ui/PRESENCE_VALIDATION_MATRIX.md`. Taken after the independent review of 2026-12-02
+(finding F2); the WebKit runtime is the owner's answer to O10 of 2026-12-02.
+
+## Context
+
+The directive asks to "validate supported Chromium, WebKit and other existing browser targets"
+(`.omc/handoffs/presence/DIRECTIVE.md:1489`). On this host WebKit does not start: Playwright's WebKit build
+(webkit-2370) is made for Ubuntu 24.04 and needs libraries this Arch aarch64 machine does not have (ICU 74,
+`libxml2.so.2`, `libflite*.so.1`, `libjxl.so.0.8`, `libbacktrace.so.0`; `.omc/handoffs/presence/REPORT_1B.md:20-22`).
+The baseline's census records "not captured" in every WebKit slot. Three places choose a browser today, and none
+fails when WebKit is missing:
+- the shared browser fixture launches Chromium only (`tests/e2e/conftest.py:70-86`);
+- `tests/e2e/test_voice_e2e.py` launches Chromium itself in four places (`:127`, `:392`, `:479`, `:527`, through
+  `launch_chromium` with its own media flags);
+- `scripts/ui/presence_capture.py` has its own `--browsers chromium,webkit` and records "not captured" for an engine
+  that does not start, instead of failing (`:385`).
+
+The owner answered O10 on 2026-12-02: WebKit runs in Playwright's official container image, one pull approved, with
+the host untouched and the owner's running containers not affected.
+
+## Decision
+
+- **WebKit runtime (package W1, running in its own lane before Phase 4).** A WebKit browser server runs inside
+  Playwright's official container image, and the tests on the host connect to it. W1 owns
+  `scripts/ui/webkit_runtime.sh` (start, stop, check) and `docs/presence-project/WEBKIT_RUNTIME.md` (how it runs,
+  what it touches, what it costs). Nothing is installed on the host; the owner's `neuroscifi-*` containers are not
+  touched.
+- **One switch.** `NSF_E2E_BROWSERS`, a comma-separated list, default `chromium`, read by the browser fixture in
+  `tests/e2e/conftest.py` (package 3A). `chromium` launches on the host as today; `webkit` connects to W1's server.
+  A listed engine that does not start or cannot be reached fails the run with its error and the name of the owner
+  decision. It never skips.
+- **The other two places obey the same switch.** 3D changes `tests/e2e/test_voice_e2e.py`'s four direct launches to
+  take their browser from the switch (Chromium keeps its fake-media flags; for WebKit the same tests run with WebKit's
+  own media permissions, or fail loudly where WebKit cannot fake a microphone). 1D changes `presence_capture.py` so a
+  listed engine that does not start fails the capture with its reason; "not captured" stays only as a record of the
+  baseline.
+- **Until W1 reports** that WebKit starts and connects, every document and report says "WebKit: not run on this host"
+  (never passed, skipped or "not used"). From then on, every test the documents mark "Chromium and WebKit" runs in
+  both.
+- **The owner's hand checklist** on the owner's own iPhone and iPad (validation matrix §5) stays in the review
+  package as a complement: real Safari on a real device shows the on-screen keyboard, the installed web app and
+  VoiceOver, which a container cannot.
+
+## Alternatives rejected
+
+- `pytest.skip` when WebKit does not start: a skipped engine reads as covered in a summary, and the directive asks
+  for WebKit by name.
+- Installing or building the missing libraries on the owner's machine: it changes the host's system packages.
+- Declaring Chromium's results valid for Safari: the soft keyboard, `svh`, safe areas and the back gesture differ.
+- The hand checklist as the only WebKit evidence (the earlier recommendation): the owner chose the automated runtime.
+
+## Consequences
+
+The acceptance report states, for every viewport, which engine ran. WebKit runs need W1's container to be up; its
+memory counts toward the cap on heavy runs (plan §0 rule 2). The baseline's WebKit slots stay "not captured" (the
+baseline was taken before W1); 7C compares WebKit results with Chromium's, not with a WebKit baseline.
+
+## Rollback
+
+Stop W1's container and set `NSF_E2E_BROWSERS=chromium`; nothing else changes.
+
+# ADR-108 Brand identity hierarchy: the brain icon first, "NeuroSF" only where a name is needed, "NeuroSciFi" as the official name. R
+
+Status: proposed on branch `presence`; not approved by the owner as a record. The hierarchy itself is the owner's
+instruction of 2026-12-02 (`.omc/handoffs/presence/IDENTITY_DIRECTIVE.md`). The standard is written in
+`docs/ui/BRAND_IDENTITY.md`, with a machine-readable audit of every visible brand instance in `docs/ui/brand-audit.json`;
+both are owned and written by the identity lane (plan package 2D). Built by package 2D.
+
+## Context
+
+The interfaces name the product in full in many visible places: the generated wordmark in both headers
+(`console/web/index.html:6`, `pocket/web/index.html:4`), the console's footer ("NeuroSciFi · Owner console · loopback
+only", `console/web/index.html:471`), page sentences ("Talk to NeuroSciFi", `:409`; "what NeuroSciFi made",
+`:278`), the voice panel ("NeuroSciFi speaking", `voice/web/voice-ui.mjs:150`; the transcript's speaker name,
+`:186`), the voice check's steps (`voice-check.mjs:281-283`), titles and the web app manifest ("NeuroSciFi Pocket",
+`pocket/web/manifest.webmanifest:2`). The owner asks for an icon-first identity: "NeuroSciFi should be recognized by
+its brain icon first, named NeuroSF only when necessary, and formally identified as NeuroSciFi when appropriate".
+
+## Decision
+
+Three levels, in the owner's words:
+1. **The brain icon** is the primary identity. Icon only in persistent headers, navigation, compact controls and the
+   application's chrome. No wordmark beside it. The icon is the existing logo, the same drawing, with heavier lines
+   for small sizes (the owner's choice A2, ADR-099).
+2. **"NeuroSF"** is the abbreviated UI wordmark, shown only where a visible name is genuinely needed: onboarding and
+   welcome, application selectors, compact titles where the icon alone would be ambiguous, user-facing messages that
+   must name the product. Never added beside every icon, never repeated as decoration.
+3. **"NeuroSciFi"** is the official name: the repository, official documentation, licences and attribution, package
+   and integration names, technical identifiers, search and metadata where the full name is needed, and accessible
+   names that carry the brand (the header emblem's is exactly "NeuroSciFi", ADR-100).
+
+No technical identifier is renamed: packages, services, environment variables, API identifiers, URLs, persistence and
+storage keys, the `nsf` command, CSS classes (`nsf-*`), and file names stay. The `--wm-*` rules in `theme.css`, which
+only the header wordmark uses, are removed by 2D-build if nothing else uses them once the wordmark leaves the headers.
+
+Every visible brand instance gets one of five treatments in the audit: icon only; icon with "NeuroSF" where justified;
+"NeuroSF" alone; the full "NeuroSciFi" where official identification is necessary; or no branding where the element
+is redundant. Package 2D applies them on today's layout before Phase 3. The emblem comes from the existing
+generated-block pipeline, its colours and sizes from one marked emblem block in `presence/web/theme.css`; the few
+sentences stay literal, so the gate keeps reading the exact words (`BRAND_IDENTITY.md` §11). 2D adds
+`tests/test_brand_identity.py`, which scans the web folders for a visible full name outside the audit's allow-list. Every later package
+follows `BRAND_IDENTITY.md`; the Presence design documents add no visible product name beyond what it allows.
+
+**How the inventory gate treats the name** (the inventory lane builds this in `tests/console/test_feature_parity_inventory.py`
+before 2D-build; the baseline is committed alone by the coordinator before any product change):
+- Words, a capability and control names may differ from the frozen baseline by "NeuroSF" standing where
+  "NeuroSciFi" stood, and by nothing else. That passes with **no** approval entry: the gate compares the new text
+  with "NeuroSF" put back to "NeuroSciFi". So the seven disclosure rows that change by the name only (among them
+  both microphone-consent rows) stay fully protected.
+- A name **removed** from a sentence (for example "Let NeuroSciFi choose" becoming "Choose for me") is a real change
+  of words. It needs one approval entry `{row, field, item, reason, decision, approved_by_owner_on}`, where `decision`
+  is `IDENTITY-2026-12-02`, an id in the committed `owner_decisions` list at the top of `feature-parity.json`. One
+  entry excuses exactly one difference. 2D-build records no whole-row approval.
+
+**The voice says "Neuro S F"** (the owner's answer to O23, 2026-12-02). Three changes outside visible text follow,
+and they are the only ones. The spoken sentences that name the product, the voice check's sentence and the research
+note added to spoken replies, use "NeuroSF". A pronunciation entry for "neurosf" in `voice/engines.py:254` (beside
+today's "neuroscifi") makes the engine say the letters, not guess a word. "NeuroSF" and "neuro s f" are accepted as a
+spoken address beside today's forms (`voice/commands.py:67`), so the owner can call it by the name it says. And
+`SELF_NAMES` (`webcortex/intent.py:134`) gains "NeuroSF", so a question such as "what does NeuroSF know about X" is
+never sent to search providers with the product's own name as a subject. Without these three, the spoken name, the
+spoken address and the search filter would disagree with the written name.
+
+Answered and open, in `.omc/handoffs/presence/OWNER_DECISIONS.md`: the `nsf` command's own words keep "NeuroSciFi"
+(O22, answered 2026-12-02); the voice says "Neuro S F" (O23, answered); the installed Pocket app keeps its names (O24,
+default, the audit's recommendation); browser tab titles "NeuroSF · …" (O25, default); the "NEUROSF" lettering as
+drawn (O26, default).
+
+## Alternatives rejected
+
+- A global search and replace of "NeuroSciFi": it would rename technical identifiers and official text, which the
+  instruction forbids ("use source-aware code inspection rather than unrestricted global string replacement").
+- "NeuroSF" beside the emblem in the header: the instruction forbids attaching a wordmark where the icon already
+  identifies the product, and the header correction asks for no visible text.
+- Removing the emblem's accessible name with the visible wordmark: the instruction keeps semantic information.
+- Recording every renamed disclosure as a whole-row approval: it would free those rows, both consent sentences among
+  them, from the gate for the rest of the project.
+- A new branding framework or component library: the instruction asks to reuse existing infrastructure; one small
+  identity source is enough.
+
+## Consequences
+
+Visible wording changes in the console, Pocket and the voice panel; the inventory's disclosure rows follow by the
+name-only rule. The voice panel and the voice check keep their structure; only names change, as the audit decides.
+Later Presence packages (3B, 3C, 5D, 5F) build on headers and words that already follow the hierarchy.
+
+## Rollback
+
+Revert 2D's commits: the identity source and the changed strings; no technical identifier was renamed, so nothing
+else depends on them.

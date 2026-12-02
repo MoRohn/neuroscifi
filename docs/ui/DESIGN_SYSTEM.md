@@ -4,6 +4,14 @@ One design language for the owner console (desktop and laptop, loopback) and Poc
 HTTPS), across every size, input, theme and browser engine. The audit that led here, with before and after
 screenshots, is [UI_AUDIT.md](UI_AUDIT.md).
 
+> **Redesign in progress (Project PRESENCE, branch `presence`).** This document describes what is built today. The
+> redesign is specified in [RESPONSIVE_SPEC.md](RESPONSIVE_SPEC.md) and is **not yet built**. Paragraphs that the
+> redesign replaces are marked "*Replaced by the redesign*" with a pointer to the section that replaces them.
+> Everything not marked stays true after the redesign: the colour tokens (they already equal the owner's palette),
+> the type faces and scale, spacing, radii, the 44 px targets, the "never colour alone" rule, the more-contrast and
+> forced-colours rules, and the platform conventions. The notes below name no new number: every size, duration and
+> breakpoint of the redesign is in RESPONSIVE_SPEC.md, the only source of numbers.
+
 ## The first principle: the presence is the hero
 
 When someone interacts with NeuroSciFi (asking, researching, listening, speaking, reviewing an answer), the
@@ -21,9 +29,17 @@ figure that shows the agent's presence and cognitive state through small changes
     before pairing); on phones that is the upper middle of the screen, within one-handed reach of the input below it.
   - Secondary views (overview, teaching, evidence, knowledge lists, graphs, checkpoints, settings) keep the compact
     header button.
+  - *Replaced by the redesign* (RESPONSIVE_SPEC.md §2.4, §2.6, §3): the entity has three hosts chosen by mode, not
+    by view: *hero* in Presence mode (the new default page), *adjacent* in Workspace (a column beside the content; a
+    strip above it on an upright tablet; a band above it on an upright phone, never the header) and *compact* (the
+    header) in Control. This principle stays true: every view where you ask, research or read an answer keeps the
+    entity large. One element moves between the hosts with a short animation (`--dur-move`).
 - **Size.** `--stage-size`: `clamp(148px, 42vw, 212px)` on phones, 216 px from 600 px, 232 px from 1200 px, 272 px
   from 1800 px, 304 px on the console from 2200 px; 132 px on a phone held sideways. The renderer's `expanded` level (> 140 px) draws every slot, so no
   new size class was needed.
+  - *Replaced by the redesign* (RESPONSIVE_SPEC.md §2): `--entity-hero`, `--entity-adjacent` and `--entity-compact`,
+    inside the owner's ranges at all eight test screens; `--stage-size` stays only as an alias until the old
+    selectors go. Still true: no new size class is needed.
 - **Calm surroundings.** No border or card around the stage. The surrounding UI is grayscale, so the entity's
   light, geometry and motion, and its few multicoloured flairs, are the only living, colourful things on the
   surface. The stage adds no motion of its own, and
@@ -37,7 +53,9 @@ figure that shows the agent's presence and cognitive state through small changes
   own `pc-word` (hidden from assistive technology; the live region and description are unchanged).
 - **Panel.** Activating the figure opens its panel (status sentence, facts, theme and motion settings). On a stage
   the figure stays where it is and the panel carries the words; on phones the panel is a bottom sheet above the home
-  indicator.
+  indicator. (*Replaced by the redesign*, owner decision O14, default: the theme and motion settings move to
+  System › Appearance; the panel keeps the status, the facts and a link there, and on the console's Presence page it
+  also holds "what it is doing now".)
 - **Modes.** Reduced motion keeps the static but expressive geometry and turns the life layer off; hidden tabs and
   off-screen stages pause the loop; forced colours drop the halo and keep the strokes in system colours.
 
@@ -53,6 +71,10 @@ figure that shows the agent's presence and cognitive state through small changes
 | `presence/web/theme-boot.js`, `theme.mjs` | Resolve the theme before first paint, and keep `<meta name="color-scheme">` and `<meta name="theme-color">` in step with it. |
 
 No file outside `ui.css` defines a colour (the presence palette and the wordmark aside).
+
+*Added by the redesign, not yet built* (RESPONSIVE_SPEC.md §1, §6): `presence/web/shell.css` (header, menu, sheets,
+mode layouts, device classes; tokens only) is loaded by both apps; the header's brain emblem takes its colours from
+`--em-*` tokens in a generated block of `theme.css`.
 
 ## Colour
 
@@ -77,6 +99,16 @@ the running page and checks every pair below.
 | `--focus` | `#1D191B` | `#EEE9EA` | the 3 px focus ring, set off from the control (2 px on buttons, 1 px on fields; inset on navigation), >= 3:1 on every surface |
 | `--ok`, `--info`, `--neutral` | graphite tones on `*-soft` grounds with `*-line` borders | light tones on deep grounds | done (ink with a stronger border), informational and neutral (muted) states; the word always carries the meaning (all >= 6.6:1) |
 | `--warn`, `--danger` | `#8A3A14`, `#A3361A` on warm grounds | `#F2A88A`, `#F59C84` on deep grounds | the only hues: warnings, errors and destructive actions |
+
+The owner's palette (directive §13) names five roles per theme: background, primary surface, primary ink, secondary
+ink and subtle borders. `--bg`, `--surface`, `--ink`, `--ink-muted` and `--line` equal it exactly in both themes
+(`ui.css:15-22`, `:50-57`). Every text pair above, and the new pairs of the redesign, are recomputed in
+RESPONSIVE_SPEC.md §7.1: none fails. `--line` and the `*-line` tokens are below 3:1 against the page and are
+decorative only: they are never the one thing that shows where a control is.
+
+*As redesigned, not yet built:* a third place for hue is the brand emblem in the header (`--em-*`, AD-6), next to
+warning and danger and the entity's flairs (RESPONSIVE_SPEC.md §6.2). Its light-theme colours must be darker than the
+reference's to reach 3:1 (§7.1 C).
 
 Rules:
 
@@ -120,6 +152,13 @@ use tabular figures. Report section labels and table heads are small caps (`font
 - Motion: `--dur-1` 120 ms, `--dur-2` 200 ms, `--dur-3` 320 ms, `--ease-out`. Only state changes animate (hover,
   press, a switch, a meter's fill). `prefers-reduced-motion: reduce` sets every duration to zero; the presence
   keeps its own reduced-motion rules.
+  - *Replaced by the redesign* (RESPONSIVE_SPEC.md §6.6): changes of place or context stay inside the directive's
+    160–300 ms, with new tokens `--dur-fast`, `--dur-base`, `--dur-move` (the entity's move between hosts),
+    `--dur-sheet` and `--dur-sheet-out`; `--dur-3` changes (it is unused today); `--dur-1` stays for press and hover
+    feedback only. New easings `--ease-in` and `--ease-move`.
+- *Added by the redesign, not yet built* (RESPONSIVE_SPEC.md §6.4): layout tokens for the header, the emblem, the
+  composer, Workspace and Control widths, the menu, sheets and drawers. Elevation stays the three shadows; no
+  `backdrop-filter`, translucent or glowing chrome.
 
 ## Components
 
@@ -134,9 +173,11 @@ use tabular figures. Report section labels and table heads are small caps (`font
 | Badge | `.badge.ok / .warn / .info / .neutral` | word + tone + border |
 | Status message | `.msg.ok / .error / .busy` | empty messages leave the layout but stay in the accessibility tree |
 | Table | `table`, `.tablewrap`, `table.stack` | uppercase small heads; below 880 px of container width, stacked labelled rows |
-| Navigation | console `#nav`, Pocket `nav` | console: sticky tab row with an underline marker under 1000 px, sidebar with a left bar above; Pocket: sticky chips; both scroll sideways with a fade on the trailing edge |
+| Navigation | console `#nav`, Pocket `nav` | console: sticky tab row with an underline marker under 1000 px, sidebar with a left bar above; Pocket: sticky chips; both scroll sideways with a fade on the trailing edge. *Replaced by the redesign* (AD-3; RESPONSIVE_SPEC.md §4, §5): no sidebar, no tab row, no chip row; a header with the brain emblem (back to Presence), an attention chip shown only while something needs the owner, and one menu that is also the command palette: an anchored panel on desktops, a side sheet on tablets, a bottom sheet on phones |
+| Header | console `.top`, Pocket `header` | today: the wordmark, "Owner console" or the pairing state, the instance status. *Replaced by the redesign* (header correction; RESPONSIVE_SPEC.md §4): the emblem only (the existing brain icon, the same drawing with heavier lines for small sizes and darker light-theme tones: the owner's answer A2 of 2026-12-02, ADR-099), in a 44 px target, as a link back to Presence whose accessible name is "NeuroSciFi", with nothing beside it; the instance status moves to System › Status (the page at `#overview`). In two steps: package 2D-build, before Phase 3, replaces only the wordmark block and the console's "Owner console" text with the emblem link (to `#overview`, or the top of Pocket's page; its colours and sizes in one marked block of `presence/web/theme.css`); 3B and 3C then build the rest and point the link at `#presence`. A product name shown anywhere on screen is "NeuroSF", only where `docs/ui/BRAND_IDENTITY.md` allows one |
 | Dialog, toast | `dialog`, `.toast` | `--shadow-3` and a scrim; the toast sits above the home indicator |
 | Presence stage | `.presence-stage[data-presence-dock]` | see the first principle |
+| Composer, sheets | (redesign) | *Added by the redesign, not yet built*: RESPONSIVE_SPEC.md §3.5 (composer), §5 (sheets, drawers, focus return, Esc, swipe) |
 
 ## Platform conventions
 
@@ -165,3 +206,10 @@ use tabular figures. Report section labels and table heads are small caps (`font
   guaranteed (one SVG, one loop, theme switch without re-planning).
 - The axe sweeps of every view (console 390, 1024, 1280 px; Pocket; light and dark) and the accessibility-tree
   test.
+- *As redesigned, not yet built:* the matrix moves to the directive's eight screens (RESPONSIVE_SPEC.md §2.4), both
+  themes and three modes. It runs in Chromium, automated. WebKit (Safari's engine) does not start on this machine; the
+  owner chose (O10, 2026-12-02) to run it from Playwright's official container image, which the tests on this machine
+  connect to (package W1, ADR-107). Until W1 reports, WebKit is "not run on this host". The owner's hand checklist on
+  an iPhone and an iPad stays as a complement. The full list of rules and the
+  package that tests each is RESPONSIVE_SPEC.md §8; which test proves each of the directive's scenarios is
+  PRESENCE_VALIDATION_MATRIX.md.
