@@ -1,0 +1,170 @@
+# WebKit for browser tests, in a container
+
+Playwright's WebKit cannot start directly on this workstation. It runs instead inside one container made from
+Playwright's official image. The tests stay on the host and drive WebKit through a local connection.
+
+## For the owner
+
+**What was downloaded (once, on 2026-12-02).**
+
+| | |
+|---|---|
+| Image | `mcr.microsoft.com/playwright/python:v1.64.1-noble` (Playwright's official image, Ubuntu 24.04, linux/arm64) |
+| Digest | `sha256:330d401ae23c905896a0c26c66c36fc971b621519e7b11b435a8328d7bf6e031` |
+| Download | about 1.0 GB compressed (4 layers) |
+| Size on disk | 3.48 GB, in Docker's own storage (`/var/lib/docker`) |
+
+No other download was made. The image holds the browsers but not the program that serves them. That program is
+copied into the container each time it starts, from the Playwright already installed in this repository's `.venv`
+(version 1.64.1, the same version as the image).
+
+**How to remove it.** When you no longer want it: `docker image rm mcr.microsoft.com/playwright/python:v1.64.1-noble`.
+That is your decision to make. The scripts never remove the image.
+
+**What runs, and when.** Nothing runs until someone types `scripts/ui/webkit_runtime.sh start`. That starts one
+container named `nsf-test-webkit`. It runs a WebKit browser server and nothing else. `scripts/ui/webkit_runtime.sh
+stop` removes it, and so does a restart of the machine. `status` says whether it is running. `start` never
+downloads anything: if the image is missing, it refuses and names the `pull` command.
+
+**What it can reach.** It shares the host's network, so the browser can open the test pages that the tests serve on
+`127.0.0.1`. Like any program on this machine, it could also reach the other services that listen on `127.0.0.1`
+and the internet. It goes only where a test sends it. It listens on one port, `127.0.0.1:29317`, which can be
+reached from this machine only and not from the network. It cannot see your files or the repository, because
+nothing is mounted. It has no access to Docker. It is not privileged. It runs as an unprivileged user with every
+capability dropped.
+
+**Limits.** 6 GB of memory with no swap beyond that, 4 CPUs, and 1024 processes. `start` also refuses to run when
+less than 12 GB of memory is free.
+
+**Your other containers.** The scripts act only on a container that is named `nsf-test-webkit` and also carries the
+label `nsf.test=webkit`. If another container has that name but not that label, `stop` refuses to touch it.
+
+## For developers
+
+### Commands
+
+```
+scripts/ui/webkit_runtime.sh pull      # the one explicit download; prints what it will fetch first
+scripts/ui/webkit_runtime.sh start     # applies the limits, waits until the server answers, prints the endpoint
+scripts/ui/webkit_runtime.sh endpoint  # ws://127.0.0.1:29317/ (NSF_WEBKIT_PORT changes the port)
+scripts/ui/webkit_runtime.sh status
+scripts/ui/webkit_runtime.sh stop
+.omc/bin/capped timeout 300 .venv/bin/python scripts/ui/webkit_probe.py --out <folder>
+```
+
+The default port, 29317, is below the kernel's range of ephemeral ports (32768 to 60999). A test server bound to
+port 0 therefore never takes it.
+
+### How it is built, and why
+
+- **The server.** The image `mcr.microsoft.com/playwright/python` contains the browsers (`/ms-playwright`, with
+  `webkit-2370`, the build that Playwright 1.64.1 expects). It does not contain the `playwright` Python package or
+  Node. The docs page "Docker | Playwright Python" starts its server with
+  `npx -y playwright@1.64.1 run-server`. That command needs a second image (`mcr.microsoft.com/playwright`) and an
+  npm download at every start, and neither was approved. `start` therefore copies the host's own driver into the
+  container's filesystem (`docker cp`, which is a copy, not a mount). The driver is `site-packages/playwright/driver`:
+  a linux-arm64 Node binary plus `playwright-core`, 132 MB. The container then runs
+  `node cli.js run-server --host 127.0.0.1 --port 29317`. `start` refuses if the host package's version is not
+  the image's version. The docs page "BrowserType | Playwright Python" requires that client and server match on
+  major.minor.
+- **`--network host`, not the documented `--add-host=hostmachine:host-gateway`.** The application's test servers
+  bind `127.0.0.1`, so the bridge gateway cannot reach them. The tests would also have to visit `hostmachine`
+  instead of `127.0.0.1`, and `http://hostmachine` is not a secure context. Service workers, the microphone and the
+  camera would then be refused, where on `127.0.0.1` they are allowed.
+- **The alternative, which was not chosen.** The container could stay on the default bridge, with
+  `-p 127.0.0.1:29317:29317`, and the tests could connect with `connect(endpoint, expose_network="<loopback>")`.
+  Playwright then tunnels the browser's requests for loopback addresses back through the client. The browser would
+  then reach the host's loopback only through the test process. The cost is a proxy on every request. It has not
+  been tried on the application's pages, service workers or WebSockets.
+
+### Proof (2026-12-02, `webkit_probe.py`)
+
+- WebKit version `27.2`. User agent:
+  `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15`.
+- The viewports 390x844 and 1440x900 were set and reported exactly. `prefers-color-scheme` followed `color_scheme`
+  in light and in dark.
+- A service worker registered from `http://127.0.0.1:<ephemeral>` was **accepted**: `isSecureContext` was true and
+  `navigator.serviceWorker.ready` resolved.
+- Screenshots: `docs/presence-project/baseline/webkit-probe-390x844-dark.png` and `webkit-probe-1440x900-light.png`.
+
+### Speed and memory (measured on this workstation)
+
+| Measurement | Value |
+|---|---|
+| `start` until the server answers | 1.4 s, including the 132 MB driver copy |
+| `connect()`, which launches WebKit | 0.56 s |
+| Loading a small static page | 11 to 19 ms |
+| Loading the owner console's landing page | 89 to 96 ms |
+| Container memory, idle after a run | 94 to 103 MiB (`docker stats --no-stream nsf-test-webkit`) |
+| Container memory, one console page open | 405 MiB, 107 processes |
+
+### The first check against the application
+
+The owner console was started exactly as `tests/e2e/test_console.py`'s `Console` fixture starts it. Its landing
+page was then opened in this WebKit at 390x844 and at 1440x900.
+
+- The page loaded. The title was "NeuroSciFi · Owner console". The entity `.nsf-presence` rendered: 52x46 at
+  390 wide, 105x46 at 1440 wide.
+- **Finding:** WebKit logged 20 to 21 console errors per load: "Refused to apply a stylesheet because its hash, its
+  nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy." The console's
+  policy is `style-src 'self'`. The errors point at lines of `console/web/index.html` that hold labels, forms and
+  form controls, and those lines contain no inline styles. Chromium reports nothing on the same page, because the
+  Chromium tests assert `page.problems == []`. The likely cause, not yet confirmed, is WebKit's own built-in styling
+  of form controls, which WebKit checks against the page's policy. Whatever the cause, the `new_page` fixture records
+  console errors as problems. The console tests would therefore fail under WebKit until this is understood, and then
+  either fixed or filtered with a stated reason. No product code was changed.
+
+### How the e2e tests will use it (planned; another package owns `tests/e2e/conftest.py`)
+
+- `NSF_E2E_BROWSERS=chromium,webkit` selects the browsers. The default stays `chromium`.
+- `NSF_WEBKIT_WS` holds the WebKit endpoint, for example `ws://127.0.0.1:29317/` from
+  `scripts/ui/webkit_runtime.sh endpoint`. If WebKit is selected and the endpoint does not answer, the tests should
+  be skipped with a plain reason. They should never fall back to a local launch.
+- The `browser` fixture is parametrised per browser. WebKit uses `pw.webkit.connect(os.environ["NSF_WEBKIT_WS"])`
+  instead of `launch_chromium`. The Chromium-only flags (`FAKE_MEDIA`) are not passed to WebKit. Media tests need
+  their own WebKit path or a skip with a reason.
+- `new_context` options carry over unchanged: viewport, `color_scheme`, `is_mobile`, `has_touch`, `user_agent` and
+  `ignore_https_errors`. Two exceptions:
+  - **Permissions.** A WebKit context accepted `permissions=["microphone", "camera"]`, `notifications` and
+    `geolocation`, and also `is_mobile=True, has_touch=True` (tried 2026-12-02). Accepting a grant is not the same as
+    having a device: no microphone or camera exists in the container, and `FAKE_MEDIA` has no WebKit equivalent.
+  - **Trust.** Pocket's HTTPS uses a private CA. As with Chromium, `ignore_https_errors` covers page loads. Whether
+    WebKit then registers a service worker from that certificate has not been tested. `test_phone_setup_e2e.py`
+    documents that Chromium refuses.
+- Every run on the host stays inside `.omc/bin/capped`. Only one WebKit container runs at a time, so tests that use
+  WebKit must not run in parallel workers beyond what one server can hold.
+
+### What this is not: differences from a real iPhone or iPad
+
+This is Playwright's own WebKit build (the WPE port) running on Linux. It is not Safari, and it is not iOS. A
+report must say "tested in Playwright WebKit", never "tested on Safari" or "tested on iPhone". Known differences:
+
+- It is not Apple's Safari. It has a different network stack, font rendering, fonts and graphics back end. The user
+  agent claims macOS Safari, but the engine is not Apple's build. Feature flags and the version can differ from any
+  shipping Safari.
+- There is no on-screen iOS keyboard. The viewport does not resize when the keyboard opens, focus does not scroll as
+  it does on iOS, and `visualViewport` does not behave as it does on a phone.
+- There are no real safe areas. `env(safe-area-inset-*)` is 0. There is no notch, no Dynamic Island and no home
+  indicator. `viewport-fit=cover` has no effect.
+- `is_mobile` and `has_touch` emulate a viewport and touch events. They do not reproduce iOS scrolling (rubber-band
+  scrolling, momentum), the 300 ms tap behaviour, text auto-sizing or the iOS zoom rules on input focus.
+- There is no Apple push. Web Push through Apple's service and notification permission prompts as on iOS are not
+  available. Push tests prove the page's logic only.
+- Media codecs differ: GStreamer on Linux, not Apple's AVFoundation. Audio and video formats, autoplay rules and
+  `getUserMedia` devices differ. There is no real microphone or camera in the container.
+- There is no home-screen install. Standalone display mode, the installed web app's separate storage and iOS's
+  limits on a web app's storage and background time are not reproduced.
+- Storage and privacy differ. Safari's tracking prevention and storage-eviction rules, such as the 7-day limit on
+  script-writable storage, are not reproduced as Safari applies them. Nothing like iOS Low Power Mode exists.
+- Speech differs. `SpeechRecognition` and `speechSynthesis` voices are not Apple's.
+- Hardware differs. Performance, memory pressure and the GPU are an arm64 workstation's, not a phone's.
+
+### Sources consulted
+
+- "Docker | Playwright Python" (playwright.dev/python/docs/docker): image naming `mcr.microsoft.com/playwright/python:v1.64.1-noble`,
+  version pinning, the remote-server section (`npx -y playwright@1.64.1 run-server --port 3000 --host 0.0.0.0` in
+  `mcr.microsoft.com/playwright:v1.64.1-noble`, `--add-host=hostmachine:host-gateway`), and `--init`. It mentions no
+  architecture. The arm64 manifest was confirmed with `docker manifest inspect`.
+- "Docker | Playwright" (playwright.dev/docs/docker): the same remote-connection section.
+- "BrowserType | Playwright Python" (playwright.dev/python/docs/api/class-browsertype): `connect(endpoint, expose_network,
+  headers, slow_mo, timeout)` and the rule that client and server must match on major.minor.
