@@ -375,7 +375,8 @@ class Fake:
         self.applied_ = (lambda iid: 0) if verdict == "not_exercised" else (lambda iid: 1)
         self.differs_ = set()
         self.calls, self.fail, self.bad, self.flaky, self.foreign = [], {}, set(), set(), {}
-        self.controls_ = {"V4-C1": PASS, "V4-C3": PASS, "V4-headroom": c("control", 0.02, 0.012, 0.03, 0.010)}
+        self.controls_ = {**{n: PASS for n in final.REGISTERED_CONTROLS},
+                          "V4-headroom": c("control", 0.02, 0.012, 0.03, 0.010)}
         self.p1 = dict(P1_MET)
         self.context = None
         self.digests = {}
@@ -427,7 +428,8 @@ class Fake:
     def harness(self, **kw):
         return final.Harness(run_arm=self.run_arm, controls=self.controls, admissibility=self.admissibility,
                              conditions=self.conditions, differences=self.differences, identity=self.identity,
-                             expected=EXPECTED, **kw)
+                             expected=EXPECTED, **{"control_names": final.REGISTERED_CONTROLS
+                                                   + final.REHEARSAL_CONTROLS, **kw})
 
     def candidate_calls(self):
         return [call for call in self.calls if call[0] in final.CANDIDATE]
@@ -495,8 +497,7 @@ def test_a_look_runs_in_the_registered_order_and_writes_the_valid_then_the_resul
     # the valid line (PREREGISTRATION 11 item 5): no replaced field; reruns; the comparators with A1 an ablation
     assert set(valid) == {"event", "look", "opens", "controls", "comparators", "admissibility", "expected", "n",
                           "instances", "reruns", "set_digest", "evidence_digests", "arm_digests", "at", "digest"}
-    assert valid["reruns"] == [] and set(valid["controls"]) == set(final.OWN_CONTROLS) | {"V4-C1", "V4-C3",
-                                                                                         "V4-headroom"}
+    assert valid["reruns"] == [] and set(valid["controls"]) == set(final.OWN_CONTROLS) | set(final.REGISTERED_CONTROLS)
     assert valid["comparators"] == {"C1": rule.HARM_GATES, "C3": rule.GATES, "P2": rule.GATES, "W": rule.GATES,
                                     "P1": rule.GATES, "A1": rule.ABLATION}
     assert valid["admissibility"] == {"P1": {k: rule.encode(rule.check(k, v)) for k, v in P1_MET.items()}}
@@ -1120,6 +1121,10 @@ NOT_AT_OPEN = {
     "known": "this computer, when the rehearsal runs: a platform part that cannot be read (Correction 47)",
     "one_numpy": "this computer's two numpys, the tool's and the arms', when the look or the rehearsal runs (pass 10)",
     "_tool_numpy": "this process's numpy, when the look or the rehearsal runs (pass 10)",
+    "_registered": "the harness's declared control names and expected conditions, given to the look and not to seal "
+                   "open (pass 10d)",
+    "system_refusal": "this machine when the look runs, against the rehearsal's record (Q34; seal open checked it "
+                      "when the open line was written)",
 }
 
 
@@ -1567,7 +1572,7 @@ def test_a_valid_line_written_into_the_committed_baseline_is_refused(site, monke
     at = max(i for i, r in enumerate(rows) if r["event"] == "result")
     true_valid = max(i for i, r in enumerate(rows[:at]) if r["event"] == "valid")
     forged = {**{k: v for k, v in rows[true_valid].items() if k != "digest"},
-              "controls": {**rows[true_valid]["controls"], "V9": rows[true_valid]["controls"]["V4-C1"]}}
+              "controls": {**rows[true_valid]["controls"], "V99": rows[true_valid]["controls"]["V4-C1"]}}
     forged["digest"] = seal.line_digest(forged)
     rows.insert(at, forged)
     site.write(rel, "".join(json.dumps(r) + "\n" for r in rows))
@@ -1696,7 +1701,7 @@ def test_a_first_rehearsal_committed_altered_with_its_digest_field_kept_is_refus
     if which == "result":
         rows[at]["conditions"]["SP"]["estimate"] = 0.5                     # the digest field left as pinned
     else:
-        rows[at]["controls"]["V1"] = rows[at]["controls"].get("V1", {})
+        rows[at]["controls"]["V99"] = rows[at]["controls"].get("V99", {})
     site.write(rel, "".join(json.dumps(r) + "\n" for r in rows))
     site.commit("a first rehearsal rewritten")
     site.push(NOW + 5500)
@@ -2003,7 +2008,8 @@ def test_a_harness_that_is_not_as_described_is_refused(site, change, words):
     fake = Fake(site)
     harness = final.Harness(**{"run_arm": fake.run_arm, "controls": fake.controls, "admissibility": fake.admissibility,
                                "conditions": fake.conditions, "differences": fake.differences,
-                               "identity": fake.identity, "expected": EXPECTED, **change})
+                               "identity": fake.identity, "expected": EXPECTED,
+                               "control_names": final.REGISTERED_CONTROLS + final.REHEARSAL_CONTROLS, **change})
     refused(site, words, lambda: final.look(line["digest"], harness, out=site.out, repo=site.work,
                                             clock=Clock(NOW + 7200)), fake)
 
@@ -2180,17 +2186,36 @@ def test_part_a_is_the_freezes_never_the_working_tree_or_the_callers_environment
     ({"src/fractions.py": "x = 1\n", "src/neuroscifi/mcs/plasticity.py": "import fractions  # noqa\n"},
      "shadows a module of another package \\(fractions"),                         # a file of the freeze shadows
     ({"src/neuroscifi/ns/mod.py": "x = 1\n", "src/neuroscifi/mcs/plasticity.py": "import neuroscifi.ns.mod  # noqa\n"},
-     "neuroscifi.ns was loaded with no .py file"),                                  # a namespace package
-    ({"src/neuroscifi/mcs/__init__.py": None}, "neuroscifi.mcs was loaded with no .py file"),
+     "plasticity.py:1: imports neuroscifi.ns.mod through the namespace package neuroscifi.ns"),   # static (10e)
+    ({"src/neuroscifi/mcs/__init__.py": None}, "imports neuroscifi.mcs.* through the namespace package neuroscifi.mcs "),
     ({"src/neuroscifi/mcs/plasticity.py": "raise RuntimeError('broken')\n"}, "importing neuroscifi.mcs.session at "
                                                                               "the freeze .* failed"),
     ({"src/neuroscifi/mcs/plasticity.py": "from . import acceptance_stub  # noqa\n",
       "src/neuroscifi/mcs/acceptance_stub.py": "from ..acceptance import x  # noqa\n",
       "src/neuroscifi/acceptance/__init__.py": "", "src/neuroscifi/acceptance/x.py": ""},
-     "src/neuroscifi/acceptance/__init__.py is not a product module"),
+     "acceptance_stub.py:1: imports neuroscifi.acceptance, of the measurement package: the product never imports"),
 ])
 def test_part_a_refuses_what_is_not_a_regular_module_file_of_the_freeze(product_repo, changes, words):
     commit = product_repo(changes)
+    with pytest.raises(seal.Refused, match=words):
+        pinned.loaded(product_repo.repo, commit)
+
+
+@pytest.mark.parametrize("changes, words", [
+    ({"src/neuroscifi/ns/mod.py": "x = 1\n", "src/neuroscifi/mcs/plasticity.py": "import neuroscifi.ns.mod  # noqa\n"},
+     "neuroscifi.ns was loaded with no .py file"),
+    ({"src/neuroscifi/mcs/__init__.py": None}, "neuroscifi.mcs was loaded with no .py file"),
+    ({"src/neuroscifi/mcs/plasticity.py": "from . import acceptance_stub  # noqa\n",
+      "src/neuroscifi/mcs/acceptance_stub.py": "from ..acceptance import x  # noqa\n",
+      "src/neuroscifi/acceptance/__init__.py": "", "src/neuroscifi/acceptance/x.py": ""},
+     "src/neuroscifi/acceptance/__init__.py is not a product module"),
+])
+def test_the_run_time_half_refuses_a_namespace_package_and_the_measurement_package_on_its_own(product_repo,
+                                                                                               monkeypatch, changes,
+                                                                                               words):
+    """Since pass 10e the static walk refuses both first (above); the import's own checks still hold without it."""
+    commit = product_repo(changes)
+    monkeypatch.setattr(pinned, "closure", lambda src: [])
     with pytest.raises(seal.Refused, match=words):
         pinned.loaded(product_repo.repo, commit)
 
@@ -2224,16 +2249,187 @@ def test_a_symlinked_or_sourceless_module_is_refused(product_repo, tmp_path):
         pinned.loaded(product_repo.repo, commit)
 
 
-def test_a_stale_bytecode_file_and_a_lazy_import_change_nothing_in_part_a(product_repo):
-    """A committed __pycache__ file holding other code is never read (a fresh bytecode cache, -B); a module imported
-    only inside a function is not loaded by the import, so it is part (b)'s to bring in, by the M1 arm's report."""
+def test_a_stale_bytecode_file_changes_nothing_and_a_lazy_import_is_pinned_by_the_static_closure(product_repo):
+    """A committed __pycache__ file holding other code is never read (a fresh bytecode cache, -B). A module imported
+    only inside a function is not loaded by the import, but the static closure (the critic's ruling Q31, REPLACE:
+    before it, such a module was left to part (b)) pins it."""
     import importlib.util
     tag = importlib.util.cache_from_source("plasticity.py").split("/")[-1]
     commit = product_repo({f"src/neuroscifi/mcs/__pycache__/{tag}": b"not bytecode at all",
                            "src/neuroscifi/mcs/plasticity.py": STAND_INS["src/neuroscifi/mcs/plasticity.py"]
                            + "def lazily():\n    from ..instance import evidence  # noqa\n"})
     files = pinned.loaded(product_repo.repo, commit)
-    assert "src/neuroscifi/instance/evidence.py" not in files and set(files) == set(LOADED)
+    evidence = "src/neuroscifi/instance/evidence.py"
+    assert set(files) == set(LOADED) | {evidence} and list(files) == sorted(files)
+    assert files[evidence] == hashlib.sha256(STAND_INS[evidence].encode()).hexdigest()
+
+
+# ---- Q31: the static import closure of part (a) ----------------------------------------------------------------------
+
+LAZY = "src/neuroscifi/instance/evidence.py"
+SESSION = "src/neuroscifi/mcs/session.py"
+
+
+@pytest.mark.parametrize("where", [
+    "def once():\n    import neuroscifi.instance.evidence  # noqa\n",                         # in a function body
+    "class Later:\n    def f(self):\n        from ..instance import evidence  # noqa\n",    # relative, in a method
+    "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from ..instance import evidence  # noqa\n",
+    "try:\n    import nothing_here  # noqa\nexcept ImportError:\n    from ..instance import evidence  # noqa\n",
+    "import importlib\ndef f():\n    return importlib.import_module('neuroscifi.instance.evidence')\n",
+    "import importlib\ndef f():\n    return importlib.import_module('..instance.evidence', package='neuroscifi.mcs')\n",
+    "def f():\n    exec('from neuroscifi.instance import evidence')\n",                       # a literal is parsed
+    "from .. import instance\ndef f():\n    return getattr(instance, 'x')\n" + "from ..instance import *  # noqa\n",
+])
+def test_the_static_closure_follows_every_import_statement_and_every_literal_import(product_repo, where):
+    """Q31: an import at any depth (a function, a method, `if TYPE_CHECKING:`, an except clause), relative or
+    absolute, and a literal import_module (absolute, or relative with a literal package) or exec, is followed; a star
+    import of a package follows every module in it."""
+    commit = product_repo({SESSION: STAND_INS[SESSION] + where})
+    files = pinned.loaded(product_repo.repo, commit)
+    assert set(files) == set(LOADED) | {LAZY}
+    assert pinned.closure(product_repo.repo / "src") == sorted(set(LOADED) | {LAZY}) or "*" in where
+
+
+def test_a_module_only_the_static_walk_finds_and_one_only_the_import_loads_are_both_pinned(product_repo, monkeypatch):
+    """Part (a) is the union (Q31): a lazy import's module, which the import does not load, is pinned by the walk;
+    a module the import loads and the walk does not name (here: the walk stood in for by one that names only the
+    lazy module) is pinned by the run-time half."""
+    commit = product_repo({SESSION: STAND_INS[SESSION] + "def f():\n    from ..instance import evidence  # noqa\n"})
+    monkeypatch.setattr(pinned, "closure", lambda src: [LAZY])
+    files = pinned.loaded(product_repo.repo, commit)
+    assert set(files) == set(LOADED) | {LAZY}                  # LOADED came from the import alone, LAZY from the walk
+
+
+@pytest.mark.parametrize("code, words", [
+    ("import importlib\ndef f(name):\n    return importlib.import_module(name)\n",
+     "session.py:3: calls import_module with a name that is not a literal"),
+    ("from importlib import import_module\ndef f(name):\n    return import_module('neuroscifi.' + name)\n",
+     "session.py:3: calls import_module with a name that is not a literal"),
+    ("def f(name):\n    return __import__(name)\n", "session.py:2: calls __import__ with a name that is not a literal"),
+    ("import importlib\nload = importlib.import_module\n", "session.py:2: takes import_module without calling it"),
+    ("from importlib import import_module as im\n", "session.py:1: imports import_module as im"),
+    ("import importlib.util\ndef f(p):\n    return importlib.util.spec_from_file_location('m', p)\n",
+     "session.py:3: reaches spec_from_file_location"),
+    ("from importlib import reload\n", "session.py:1: imports reload"),
+    ("import importlib\ndef f(m):\n    return getattr(importlib, 'reload')(m)\n", "session.py:3: reaches reload by getattr"),
+    ("import runpy\n", "session.py:1: imports runpy"),
+    ("from pkgutil import iter_modules\n", "session.py:1: imports from pkgutil"),
+    ("def f(code):\n    exec(code)\n", "session.py:2: calls exec on code that is not a literal"),
+    ("import sys\ndef f(n):\n    return sys.modules[n]\n", "session.py:3: reads sys.modules by a name that is not"),
+    ("import sys\ndef f(n):\n    return sys.modules.get(n)\n", "session.py:3: reads sys.modules .* \\(.get\\)"),
+    ("from .. import instance\ndef f(n):\n    return getattr(instance, n)\n",
+     "session.py:3: reaches into the package instance \\(neuroscifi.instance\\) by getattr"),
+    ("import importlib\ndef f(p):\n    return importlib.import_module('.x', package=p)\n",
+     "session.py:3: calls import_module with a relative name and a package that is not a literal"),
+    # pass 10e, the review's evasions (finding 3) and Q31's "outside acceptance/"
+    ("import importlib\ndef f(k):\n    return getattr(importlib, k)\n",
+     "session.py:3: calls getattr on importlib with a name that is not a literal"),
+    ("import builtins\ndef f():\n    return getattr(builtins, 'exec')\n", "session.py:3: reaches exec by getattr"),
+    ("import sys as s\ndef f(n):\n    return s.modules[n]\n", "session.py:3: reads sys.modules by a name that is not"),
+    ("from sys import modules\ndef f(n):\n    return modules.__getitem__(n)\n",
+     "session.py:3: reads sys.modules by a name that is not a literal \\(.__getitem__\\)"),
+    ("import sys\nloaded = sys.modules\n", "session.py:2: takes sys.modules as a value"),
+    ("import builtins\ndef f(code):\n    builtins.exec(code)\n", "session.py:3: calls exec on code that is not a literal"),
+    ("run = eval\n", "session.py:1: takes eval without calling it"),
+    ("import neuroscifi.instance\ndef f(n):\n    return getattr(neuroscifi.instance, n)\n",
+     "session.py:3: reaches into the package neuroscifi.instance \\(neuroscifi.instance\\) by getattr"),
+    ("import neuroscifi.instance as i\ndef f(n):\n    return i.__dict__[n]\n",
+     "session.py:3: reaches into the package i \\(neuroscifi.instance\\) by its __dict__"),
+    ("import sys\nsys.path.insert(0, '/var/tmp/x')\n", "session.py:2: changes sys.path"),
+    ("import sys\nsys.path = []\n", "session.py:2: changes sys.path"),
+    ("from sys import meta_path\nmeta_path.append(object())\n", "session.py:2: changes sys.meta_path"),
+    ("import importlib.resources\ndef f(n):\n    return importlib.resources.files(n)\n",
+     "session.py:3: calls importlib.resources.files with a package that is not a literal"),
+    ("from importlib.metadata import entry_points\n", "session.py:1: imports importlib.metadata.entry_points"),
+    ("import importlib.metadata as md\ndef f():\n    return [e.load() for e in md.distribution('x').entry_points]\n",
+     "session.py:3: reaches entry_points"),
+    ("import pydoc\ndef f(n):\n    return pydoc.locate(n)\n", "session.py:3: reaches pydoc.locate"),
+    ("from unittest import mock\ndef f(n):\n    return mock.patch(n)\n", "session.py:3: reaches unittest.mock.patch"),
+    ("import logging.config\ndef f(c):\n    logging.config.dictConfig(c)\n",
+     "session.py:3: reaches logging.config.dictConfig"),
+    ("def f():\n    return __builtins__\n", "session.py:2: reaches __builtins__"),
+    ("import builtins\ndef f():\n    return vars(builtins)\n", "session.py:3: reads the namespace of builtins by vars"),
+    ("def f(spec):\n    spec.loader.exec_module(spec)\n", "session.py:2: reaches exec_module"),
+    ("def f():\n    import neuroscifi.acceptance.mcs.final  # noqa\n",
+     "session.py:2: imports neuroscifi.acceptance.mcs.final, of the measurement package: the product never imports"),
+])
+def test_a_dynamic_import_in_the_closure_refuses_the_freeze_naming_the_file_and_line(product_repo, code, words):
+    """Q31: the freeze is refused when a file of the closure imports by a name that is not a literal; the sentence
+    names the file and the line. Here the line is in the session; a lazily imported module is walked as well."""
+    commit = product_repo({SESSION: STAND_INS[SESSION] + code})
+    line, rest = words.removeprefix("session.py:").split(":", 1)       # the line within `code`, after the stand-in's
+    words = f"session.py:{int(line) + len(STAND_INS[SESSION].splitlines())}:{rest}"
+    with pytest.raises(seal.Refused, match="imports by a name that is not a literal .* src/neuroscifi/mcs/" + words):
+        pinned.loaded(product_repo.repo, commit)
+
+
+def test_a_dynamic_import_in_a_module_reached_only_lazily_is_found_and_one_outside_the_closure_is_not(product_repo):
+    deep = "import importlib\ndef g(n):\n    return importlib.import_module(n)\n"
+    commit = product_repo({SESSION: STAND_INS[SESSION] + "def f():\n    from ..instance import evidence  # noqa\n",
+                           LAZY: deep})
+    with pytest.raises(seal.Refused, match="src/neuroscifi/instance/evidence.py:3: calls import_module"):
+        pinned.loaded(product_repo.repo, commit)
+    commit = product_repo({"src/neuroscifi/instance/unreached.py": deep})          # nothing imports it: not walked
+    assert set(pinned.loaded(product_repo.repo, commit)) == set(LOADED)
+
+
+@pytest.mark.parametrize("code", [
+    "def f(reload):\n    return reload\n",                                     # a variable named like a loader
+    "from .. import mcs\ndef f(n):\n    return getattr(mcs.plasticity, n)\n",     # an attribute of a plain module
+    "from . import plasticity\ndef f(n):\n    return getattr(plasticity, n)\n",
+    "import sys\nx = sys.modules['neuroscifi']\n",                            # a literal key
+    "class C:\n    def reload(self):\n        return 1\ndef f(c):\n    return c.reload(), c.exec_module\n",   # not a loader
+    "import sys\ndef f():\n    return 'neuroscifi' in sys.modules, list(sys.path), sys.path[0]\n",   # reads only
+    "import re\nx = re.compile('a')\n",                                       # compile of another module
+    "import importlib.resources\ndef f():\n    return importlib.resources.files('neuroscifi')\n",   # a literal
+])
+def test_what_the_rule_does_not_refuse(product_repo, code):
+    """The rule is exactly as stated in pinned's comment: a name that is only a variable, getattr on a plain module
+    (whose attributes its own walked imports account for), a literal sys.modules key, a method named like a loader's
+    on an object that is not one (pass 10e), reading sys.path or testing sys.modules by `in`, and a literal package
+    for importlib.resources are not refused."""
+    commit = product_repo({SESSION: STAND_INS[SESSION] + code})
+    assert set(pinned.loaded(product_repo.repo, commit)) == set(LOADED)
+
+
+def closure_of(tmp_path, files, entry="neuroscifi.e"):
+    """pinned.closure over a tree of `files` ({path under src/: text}), as paths under src/neuroscifi/."""
+    src = tmp_path / "src"
+    for rel, text in {"neuroscifi/__init__.py": "", **files}.items():
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_bytes(text.encode() if isinstance(text, str) else text)
+    return [p.removeprefix("src/neuroscifi/") for p in pinned.closure(src, entry)]
+
+
+def test_the_closure_follows_a_star_imports_subpackages_and_a_package_before_a_module_file(tmp_path):
+    """Pass 10e (the review's surviving mutant and finding 4): `from P import *` follows every module and every
+    sub-package directly in P (not deeper); where both p.py and p/__init__.py exist the package is followed, as
+    Python imports it."""
+    got = closure_of(tmp_path, {"neuroscifi/e.py": "from neuroscifi.t import *  # noqa\nimport neuroscifi.p\n",
+                                "neuroscifi/t/__init__.py": "", "neuroscifi/t/a.py": "",
+                                "neuroscifi/t/c/__init__.py": "", "neuroscifi/t/c/d.py": "",
+                                "neuroscifi/p.py": "import neuroscifi.wrong\n", "neuroscifi/wrong.py": "",
+                                "neuroscifi/p/__init__.py": "import neuroscifi.right\n", "neuroscifi/right.py": ""})
+    assert got == ["__init__.py", "e.py", "p/__init__.py", "right.py", "t/__init__.py", "t/a.py", "t/c/__init__.py"]
+
+
+def test_the_closure_refuses_a_file_that_does_not_parse_a_namespace_package_and_the_measurement_package(tmp_path):
+    """A file of the closure that cannot be read as Python refuses the freeze naming it (one outside the closure does
+    not); a from-import through a namespace package and an import of neuroscifi.acceptance refuse with file and line,
+    and the walk never parses a file under acceptance/."""
+    with pytest.raises(seal.Refused, match="src/neuroscifi/a.py at the freeze cannot be read as Python"):
+        closure_of(tmp_path / "1", {"neuroscifi/e.py": "def f():\n    import neuroscifi.a  # noqa\n",
+                                    "neuroscifi/a.py": "def (:\n"})
+    assert closure_of(tmp_path / "2", {"neuroscifi/e.py": "", "neuroscifi/z.py": "def (:\n"}) == ["__init__.py", "e.py"]
+    with pytest.raises(seal.Refused, match="src/neuroscifi/e.py:1: imports neuroscifi.ns through the namespace "
+                                           "package neuroscifi.ns"):
+        closure_of(tmp_path / "3", {"neuroscifi/e.py": "from neuroscifi.ns import mod  # noqa\n",
+                                    "neuroscifi/ns/mod.py": ""})
+    with pytest.raises(seal.Refused, match="src/neuroscifi/e.py:2: imports neuroscifi.acceptance, of the measurement "
+                                           "package") as refusal:
+        closure_of(tmp_path / "4", {"neuroscifi/e.py": "x = 1\nfrom neuroscifi import acceptance  # noqa\n",
+                                    "neuroscifi/acceptance/__init__.py": "def (:\n"})
+    assert "cannot be read" not in str(refusal.value)
 
 
 def test_part_b_is_what_the_m1_arm_reported_importing_and_empty_when_none_ran(product_repo):
@@ -2878,3 +3074,711 @@ def test_at_the_registered_sizes_the_look_and_verify_agree_on_the_set(site, monk
     assert valid["n"] == draws.look_sizes(40, 40) and len(valid["instances"]) == 310 and valid["n"]["B-correct"] == 120
     assert final.redraw_problems(valid, site.lines()[0], repo=site.work) == []
     assert np.__version__ == site.lines()[0]["numpy"]
+
+
+# ---- pass 10d: the registered controls, the command line, the CPU time, the machine, stray copies, the OS isolation ---
+
+def test_the_registered_controls_are_evaluation_plan_9_4s_table():
+    """E-23: final takes the required names from one place, REGISTERED_CONTROLS, which is Plan 9.4's table: every V
+    code of the table is there (V4 as its three controls of Correction 40), but V6 (the condition PG: PLACEBO) and
+    V10 (the leak audit, this tool's own control)."""
+    import re
+    text = (final.SOURCE / "docs/mcs/EVALUATION_PLAN.md").read_text()
+    section = text[text.index("### 9.4"):text.index("## 10.")]
+    table = set(re.findall(r"^\| (V\d+) \|", section, re.M))
+    assert table == {f"V{k}" for k in range(1, 12)}
+    assert {n.split("-")[0] for n in final.REGISTERED_CONTROLS} == table - {"V6", "V10"}
+    assert [n for n in final.REGISTERED_CONTROLS if n.startswith("V4")] == ["V4-C1", "V4-C3", "V4-headroom"]
+    assert final.PLACEBO == "PG" and "V10" in final.OWN_CONTROLS
+    assert final.REHEARSAL_CONTROLS == ("V8-XC1", "V8-XC2", "V8-XC3", "V8-XC4")
+
+
+@pytest.mark.parametrize("names, expected, words, at", [
+    (tuple(n for n in final.REGISTERED_CONTROLS if n != "V1") + final.REHEARSAL_CONTROLS, EXPECTED,
+     "does not compute the registered control V1 ", "both"),
+    (tuple(n for n in final.REGISTERED_CONTROLS if n not in ("V2", "V11")) + final.REHEARSAL_CONTROLS, EXPECTED,
+     "the registered controls V2, V11 ", "both"),
+    (final.REGISTERED_CONTROLS, EXPECTED, "the registered controls V8-XC1, V8-XC2, V8-XC3, V8-XC4 ", "rehearse"),
+    ((), EXPECTED, "registered controls V1, V2, V3, V4-C1", "both"),
+    (final.REGISTERED_CONTROLS + final.REHEARSAL_CONTROLS, {k: v for k, v in EXPECTED.items() if k != "PG"},
+     "lack PG, the placebo-grid condition that is control V6", "both"),
+])
+def test_a_harness_without_a_registered_control_is_refused_before_anything_runs(site, names, expected, words, at):
+    """E-23: a final.Harness built directly with a registered control missing (or without PG, V6's condition) is
+    refused by the look and the rehearsal themselves, before anything is written or drawn; a look needs no cheater
+    control (they run at the rehearsal only)."""
+    fake = Fake(site)
+    harness = final.Harness(**{**fake.harness().__dict__, "control_names": names, "expected": expected})
+    ledger, output = site.tmp / "r.jsonl", site.tmp / "r.json"
+    with pytest.raises(seal.Refused, match=words):
+        final.rehearse("M1-L1", harness, mechanism="M1", ledger=ledger, out=output, repo=site.work,
+                       clock=Clock(NOW - 3600))
+    assert not ledger.exists() and not output.exists() and fake.calls == []
+    line = completed(site)
+    if at == "both":
+        refused(site, words, lambda: final.look(line["digest"], harness, out=site.out, repo=site.work,
+                                                clock=Clock(seal.round_time(line["round"]) + 600)), fake)
+    else:                                   # a look runs no cheater arm
+        assert final.look(line["digest"], harness, out=site.out, repo=site.work, clock=Clock(
+            seal.round_time(line["round"]) + 600))["result"]["verdict"] == "supported"
+
+
+def test_a_declared_control_the_harness_does_not_return_voids_the_look(site):
+    line = completed(site)
+    fake = Fake(site)
+    del fake.controls_["V2"]
+    done = run(site, line, fake)
+    assert done["set"]["event"] == "void" and done["set"]["failed"] == ["registered"]
+    assert "the harness did not return the registered control V2" in done["set"]["problems"]
+    assert fake.candidate_calls() == []
+
+
+def entered(monkeypatch, modules=None):
+    """The command line as it runs from `python -I -m`: isolated, and holding the product modules `modules` (by
+    default only TOOL_PRODUCT). The pytest process holds others, so the check reads this set."""
+    held = set(final.TOOL_PRODUCT) if modules is None else set(modules)
+    monkeypatch.setattr(final, "_isolated", lambda: True)
+    monkeypatch.setattr(final, "_product_modules", lambda: set(held))
+    return held
+
+
+def test_the_command_line_rehearses_and_looks_and_records_that_it_checked_from_the_start(site, monkeypatch, tmp_path):
+    """Pass 10d: `rehearse` and `look` through main(), each with its ledger, beacon and freeze; the output records the
+    entry's checks (`entry`: via the command, tool_imports absolute, the stray roots, the namespaces) and the run
+    goes as final.rehearse and final.look go. A run from a Python session is recorded as such."""
+    entered(monkeypatch)
+    clean = tmp_path / "clean"
+    clean.mkdir()
+    head = git(site.work, "rev-parse", "HEAD")
+    ledger, output = site.scratch("M1-L1")
+    build = lambda repo, commit: Fake(site).harness()                          # noqa: E731
+    assert final.main(["rehearse", "--look", "M1-L1", "--mechanism", "M1", "--ledger", str(ledger), "--beacon",
+                       "rehearsal", "--freeze", head, "--out", str(output), "--repo", str(site.work)],
+                      build=build, roots=[clean], clock=Clock(NOW - 3600)) == 0
+    entry = json.loads(output.read_text())["entry"]
+    assert entry == {"via": "command", "isolated": bool(__import__("sys").flags.isolated), "tool_imports": "absolute",
+                     "stray_roots": 1, "namespaces": pinned.namespaces()}     # a count (pass 10e: paths are personal)
+    other = tmp_path / "session.json"
+    final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=tmp_path / "s.jsonl", out=other,
+                   repo=site.work, clock=Clock(NOW - 3600))
+    assert json.loads(other.read_text())["entry"] == {"via": "session", "isolated": bool(__import__("sys").flags.isolated),
+                                                      "tool_imports": "relative"}
+    line = seal.open_look(look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output,
+                          repo=site.work, clock=Clock(NOW))
+    site.commit("open", seal.LEDGER_NAME)
+    site.push(NOW + 60)
+    clock = Clock(seal.round_time(line["round"]) + 5)
+    seal.complete_look(line["digest"], repo=site.work, sleep=clock.sleep, clock=clock)
+    assert final.main(["look", "--line", line["digest"], "--ledger", str(site.ledger), "--beacon", str(line["round"]),
+                       "--freeze", line["freeze_commit"], "--out", str(site.out), "--repo", str(site.work)],
+                      build=build, roots=[clean], clock=Clock(seal.round_time(line["round"]) + 600)) == 0
+    assert site.lines()[-1]["event"] == "result" and site.lines()[-1]["verdict"] == "supported"
+    assert json.loads(site.out.read_text())["entry"]["via"] == "command"
+
+
+
+@pytest.mark.parametrize("change, words", [
+    ({"--beacon": "1234"}, "a rehearsal draws from the public rehearsal seed: --beacon rehearsal"),
+    ({"--freeze": "0" * 40}, "is not HEAD"),
+    ({"--ledger": "LOOK"}, "a rehearsal writes a scratch ledger outside the checkout"),
+])
+def test_the_command_line_refuses_a_rehearsal_whose_ledger_beacon_or_freeze_is_not_its_own(site, monkeypatch, tmp_path,
+                                                                                          capsys, change, words):
+    entered(monkeypatch)
+    ledger, output = site.scratch("M1-L1")
+    args = {"--look": "M1-L1", "--mechanism": "M1", "--ledger": str(ledger), "--beacon": "rehearsal",
+            "--freeze": git(site.work, "rev-parse", "HEAD"), "--out": str(output), "--repo": str(site.work)}
+    args.update({k: (str(site.ledger) if v == "LOOK" else v) for k, v in change.items()})
+    fake = Fake(site)
+    assert final.main(["rehearse", *[x for kv in args.items() for x in kv]], build=lambda r, c: fake.harness(),
+                      roots=[], clock=Clock(NOW - 3600)) == 2
+    assert words in capsys.readouterr().err and fake.calls == []
+    assert not ledger.exists() and not output.exists() and not site.ledger.exists()
+
+
+@pytest.mark.parametrize("change, words", [
+    ({"--ledger": "SCRATCH"}, "a look writes the look ledger"),
+    ({"--beacon": "rehearsal"}, "--beacon rehearsal is not the round"),
+    ({"--beacon": "ROUND+1"}, "is not the round"),
+    ({"--freeze": "0" * 40}, "is not the open line's freeze"),
+])
+def test_the_command_line_refuses_a_look_whose_ledger_beacon_or_freeze_is_not_the_open_lines(site, monkeypatch, capsys,
+                                                                                             change, words):
+    line = completed(site)
+    entered(monkeypatch)
+    args = {"--line": line["digest"], "--ledger": str(site.ledger), "--beacon": str(line["round"]),
+            "--freeze": line["freeze_commit"], "--out": str(site.out), "--repo": str(site.work)}
+    swap = {"SCRATCH": str(site.tmp / "scratch.jsonl"), "ROUND+1": str(line["round"] + 1)}
+    args.update({k: swap.get(v, v) for k, v in change.items()})
+    fake = Fake(site)
+    before = site.ledger.read_bytes()
+    assert final.main(["look", *[x for kv in args.items() for x in kv]], build=lambda r, c: fake.harness(), roots=[],
+                      clock=Clock(seal.round_time(line["round"]) + 600)) == 2
+    assert words in capsys.readouterr().err
+    assert site.ledger.read_bytes() == before and fake.calls == [] and not site.out.exists()
+
+
+def test_the_absolute_check_refuses_a_process_that_held_a_product_module_and_counts_one_loaded_during_the_run(
+        site, monkeypatch, capsys):
+    """Pass 10d: the command line counts product modules from the interpreter's start: one held before it starts
+    refuses the run (a Python session's relative check would not count it); one loaded during the run voids it."""
+    held = entered(monkeypatch, set(final.TOOL_PRODUCT) | {"neuroscifi.instance.beliefs"})
+    ledger, output = site.scratch("M1-L1")
+    argv = ["rehearse", "--look", "M1-L1", "--mechanism", "M1", "--ledger", str(ledger), "--beacon", "rehearsal",
+            "--freeze", git(site.work, "rev-parse", "HEAD"), "--out", str(output), "--repo", str(site.work)]
+    assert final.main(argv, build=lambda r, c: Fake(site).harness(), roots=[], clock=Clock(NOW - 3600)) == 2
+    assert "holds product modules before it starts (neuroscifi.instance.beliefs)" in capsys.readouterr().err
+    assert not ledger.exists()
+    held.discard("neuroscifi.instance.beliefs")
+    fake = Fake(site)
+    real = fake.run_arm
+
+    def loads(arm, world):
+        held.add("neuroscifi.instance.executive")          # as if the harness's parent side imported the product
+        return real(arm, world)
+    fake.run_arm = loads
+    assert final.main(argv, build=lambda r, c: fake.harness(), roots=[], clock=Clock(NOW - 3600)) == 0
+    done = seal.read_ledger(ledger)
+    assert [r["event"] for r in done] == ["start", "void", "result"] and done[1]["failed"] == ["tool_imports"]
+
+
+def test_the_command_line_runs_only_in_isolated_mode_and_from_its_own_process(tmp_path):
+    """Pass 10d, in fresh interpreters: without -I the command refuses; with -I its checks pass and it goes on to
+    the run's own arguments (here a --freeze that is not HEAD's commit, refused); a process that imported a product
+    module before calling it is refused; the module form with no arguments only prints usage."""
+    import sys
+    clean = tmp_path / "clean"
+    clean.mkdir()
+    argv = ["rehearse", "--look", "M1-L1", "--mechanism", "M1", "--ledger", str(tmp_path / "s.jsonl"), "--beacon",
+            "rehearsal", "--freeze", "HEAD", "--out", str(tmp_path / "o.json"), "--repo", str(final.SOURCE)]
+    code = ("import json, sys\n{pre}from neuroscifi.acceptance.mcs import final\n"
+            "sys.exit(final.main(json.loads(sys.argv[1]), roots=json.loads(sys.argv[2])))\n")
+
+    def child(flags, pre=""):
+        return subprocess.run([sys.executable, *flags, "-c", code.format(pre=pre), json.dumps(argv),
+                               json.dumps([str(clean)])], capture_output=True, text=True, timeout=600, cwd=tmp_path)
+    plain = child(["-B"])
+    assert plain.returncode == 2 and "run the look tool as `python -I -m" in plain.stderr
+    user = child(["-s", "-E", "-B"])                 # pass 10e: no user site and no PYTHON* variables, but not -I
+    assert user.returncode == 2 and "run the look tool as `python -I -m" in user.stderr
+    early = child(["-I", "-B"], "import neuroscifi.instance.beliefs\n")
+    assert early.returncode == 2 and "holds product modules before it starts" in early.stderr
+    isolated = child(["-I", "-B"])
+    assert isolated.returncode == 2 and "refused: --freeze HEAD is not HEAD" in isolated.stderr
+    assert "run the look tool as" not in isolated.stderr and "holds product modules" not in isolated.stderr
+    usage = subprocess.run([sys.executable, "-I", "-m", "neuroscifi.acceptance.mcs.final"], capture_output=True,
+                           text=True, timeout=600, cwd=tmp_path)
+    assert usage.returncode == 2 and "the following arguments are required: command" in usage.stderr
+    assert not (tmp_path / "s.jsonl").exists() and not (tmp_path / "o.json").exists()
+
+
+def test_q32_the_tool_measures_each_runs_cpu_time_and_a_run_over_the_cap_is_a_failed_attempt(site, monkeypatch):
+    """Q32: the per-arm cap of Plan 3.2 is CPU time: the tool reads the CPU time of the child processes each run_arm
+    call reaped (here one arm's child really burns CPU), records it per arm in the output with what was measured,
+    and a run over the thresholds file's caps.cpu_seconds (1 s here) is a failed attempt: rerun once, a second voids;
+    a candidate's is the candidate's fault."""
+    import sys
+    fake = Fake(site)
+    real = fake.run_arm
+    burned = []
+
+    def burning(arm, world):
+        if arm == "C3" and not burned:
+            burned.append(subprocess.run([sys.executable, "-c", "x = 0\nfor i in range(4 * 10**6):\n    x += i\n"],
+                                         check=True))
+        return real(arm, world)
+    fake.run_arm = burning
+    ledger, output = site.scratch("M1-L1")
+    final.rehearse("M1-L1", fake.harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
+                   clock=Clock(NOW - 3600))
+    cpu = json.loads(output.read_text())["cpu"]
+    assert cpu["measure"].startswith("CPU seconds (user plus system) of the child processes") and "never wall time" \
+        in cpu["measure"] and cpu["cap_seconds"] == 1
+    assert 0.05 < cpu["arms"]["C3"]["max_seconds"] < 1 and cpu["arms"]["C1"]["max_seconds"] < 0.05
+    assert cpu["arms"]["C1"]["runs"] == 2 * len(final.instances_of(SMALL)) and cpu["arms"]["M1"]["runs"] == len(
+        final.instances_of(SMALL))
+    spend = {}
+    monkeypatch.setattr(final, "_children_cpu", lambda: spend.setdefault("t", [0.0])[0])
+
+    def over(arms, times):
+        fake = Fake(site)
+        real = fake.run_arm
+        count = {}
+
+        def slow(arm, world):
+            if arm in arms and count.setdefault(arm, 0) < times:
+                count[arm] += 1
+                spend["t"][0] += 1.5
+            return real(arm, world)
+        fake.run_arm = slow
+        return fake
+    once = over(("P2",), 1)
+    done = final.rehearse("M1-L1", once.harness(), mechanism="M1", ledger=site.tmp / "a.jsonl",
+                          out=site.tmp / "a.json", repo=site.work, clock=Clock(NOW - 3600))
+    assert done["set"]["event"] == "valid" and "over the cap of 1" in done["set"]["reruns"][0]["error"]
+    twice = over(("P2",), 2)
+    done = final.rehearse("M1-L1", twice.harness(), mechanism="M1", ledger=site.tmp / "b.jsonl",
+                          out=site.tmp / "b.json", repo=site.work, clock=Clock(NOW - 3600))
+    assert done["set"]["event"] == "void" and done["set"]["failed"] == ["rerun"]
+    line = completed(site)
+    result = run(site, line, over(("A1",), 1))["result"]
+    assert result["verdict"] == "unsupported" and "over the cap of 1" in json.loads(site.out.read_text())["verdict"][
+        "fault"]
+
+
+def test_q33_a_numpy_that_changes_under_a_candidate_arm_is_the_candidates_fault_never_a_void(site):
+    """The critic's ruling Q33 (ACCEPT): an M1 arm whose child reports another numpy than the tool's makes the look
+    "unsupported" with its cause in the output; the valid line stands and no void is written."""
+    line = completed(site)
+    fake = Fake(site)
+    real = fake.run_arm
+    expected = pinned.isolation_expected()
+    other = {**expected, "numpy": {**expected["numpy"], "version": "0.0.1"}}
+    fake.run_arm = lambda arm, world: {**real(arm, world), "isolation": other} if arm == "M1" else real(arm, world)
+    done = run(site, line, fake)
+    assert done["set"]["event"] == "valid" and done["result"]["verdict"] == "unsupported"
+    assert [r["event"] for r in site.lines()].count("void") == 0
+    assert json.loads(site.out.read_text())["environment"][0].endswith("its numpy is not the tool's")
+
+
+def changed_system(monkeypatch, **change):
+    state = {**pinned.system(), **change}
+    if "distributions" in change:
+        state["distributions_sha256"] = hashlib.sha256("\n".join(change["distributions"]).encode()).hexdigest()
+    monkeypatch.setattr(pinned, "_SYSTEM", {"state": state})
+
+
+def test_q34_the_rehearsal_records_the_machine_and_open_complete_and_the_look_refuse_another(site, monkeypatch):
+    """The critic's ruling Q34: the rehearsal's output records the machine beyond numpy (SYSTEM_COMPARED and
+    SYSTEM_RECORDED), the open line binds it through the rehearsal record; seal open, seal complete and the look
+    refuse a machine whose compared state differs, naming what changed; a kernel release alone is recorded only."""
+    ledger, output = rehearsed(site)
+    machine = json.loads(output.read_text())["system"]
+    assert set(machine) == set(pinned.SYSTEM_COMPARED) | set(pinned.SYSTEM_RECORDED) and machine == pinned.system()
+    with monkeypatch.context() as m:
+        changed_system(m, distributions=[d for d in machine["distributions"] if not d.startswith("numpy==")]
+                       + ["numpy==9.9.9"])
+        with pytest.raises(seal.Refused, match="this machine changed since the rehearsal \\(the installed Python "
+                                               "distributions: .*now numpy==9.9.9.*Repeat the rehearsal"):
+            seal.open_look(look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output,
+                           repo=site.work, clock=Clock(NOW))
+    assert not site.ledger.exists()
+    with monkeypatch.context() as m:
+        changed_system(m, kernel="9.9.9-other")              # recorded only
+        line = completed(site)
+    assert line["rehearsal"]["system"] == machine
+    for change, words in (({"libc": "glibc 2.99"}, "libc: glibc 2.43 -> glibc 2.99|libc: .* -> glibc 2.99"),
+                          ({"python": "3.12.99"}, "python: .* -> 3.12.99"),
+                          ({"os_isolation": "none: gone"}, "os_isolation: .* -> none: gone")):
+        with monkeypatch.context() as m:
+            changed_system(m, **change)
+            refused(site, f"this machine changed since the rehearsal \\({words}\\).*Restore the machine",
+                    lambda: run(site, line, Fake(site)), None)
+    with monkeypatch.context() as m:
+        changed_system(m, kernel="9.9.9-other", os_release="another")
+        assert run(site, line, Fake(site))["result"]["verdict"] == "supported"
+
+
+def test_q34_a_rehearsal_output_without_the_machine_record_does_not_count(site, monkeypatch):
+    ledger, output = rehearsed(site)
+    data = json.loads(output.read_text())
+    del data["system"]
+    raw = seal.canonical(data)
+    output.write_bytes(raw)
+    rows = seal.read_ledger(ledger)
+    rows[-1]["output_sha256"] = hashlib.sha256(raw).hexdigest()
+    rows[-1]["digest"] = seal.line_digest({k: v for k, v in rows[-1].items() if k != "digest"})
+    ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(seal.Refused, match="does not record the machine it ran on beyond numpy"):
+        seal.open_look(look="M1-L1", mechanism="M1", note="x", rehearsal_ledger=ledger, rehearsal_output=output,
+                       repo=site.work, clock=Clock(NOW))
+
+
+def plant(root, rel, names):
+    folder = root / rel
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        (folder / name).write_text("")
+    return str(folder)
+
+
+def test_q15_a_stray_copy_of_the_worlds_package_is_found_by_name_and_refuses_the_run(site, monkeypatch, tmp_path,
+                                                                                     capsys):
+    """The critic's ruling Q15: a directory named `worlds` holding a file named like one of its modules (.py, or a
+    .pyc in its __pycache__) is a stray copy wherever it lies under the roots; the repository (keep) is not walked,
+    a link is not followed, and a `worlds` directory of other modules is not one. The command line refuses, naming
+    the path, before anything is written."""
+    roots = tmp_path / "roots"
+    a = plant(roots, "pytest-of-x/test_0/work/src/neuroscifi/acceptance/mcs/worlds", ["__init__.py", "draws.py"])
+    b = plant(roots, "elsewhere/worlds/__pycache__", ["streams.cpython-312.pyc"])
+    plant(roots, "games/worlds", ["level.py", "README"])
+    kept = plant(roots, "repo/src/neuroscifi/acceptance/mcs/worlds", ["draws.py"])
+    target = plant(tmp_path, "outside/worlds", ["leak_audit.py"])
+    (roots / "link").symlink_to(Path(target).parent)
+    assert pinned.stray_worlds([roots], keep=[roots / "repo"]) == sorted([a, str(Path(b).parent)])
+    assert pinned.stray_worlds([roots / "repo"], keep=[roots / "repo"]) == []
+    assert pinned.stray_worlds([roots / "games", roots / "missing"]) == []
+    assert kept not in pinned.stray_worlds([roots], keep=[kept])
+    assert pinned.WORLDS_MODULES == ("draws", "streams", "leak_audit")
+    entered(monkeypatch)
+    ledger, output = site.scratch("M1-L1")
+    argv = ["rehearse", "--look", "M1-L1", "--mechanism", "M1", "--ledger", str(ledger), "--beacon", "rehearsal",
+            "--freeze", git(site.work, "rev-parse", "HEAD"), "--out", str(output), "--repo", str(site.work)]
+    assert final.main(argv, build=lambda r, c: Fake(site).harness(), roots=[roots], clock=Clock(NOW - 3600)) == 2
+    err = capsys.readouterr().err
+    found = pinned.stray_worlds([roots])
+    assert found == sorted([a, str(Path(b).parent), kept])
+    assert f"a copy of the worlds package other than the frozen one lies at {found[0]} (and 2 more)" in err
+    assert not ledger.exists() and not output.exists()
+    assert set(pinned.stray_roots()) >= {os.path.realpath("/tmp"), os.path.realpath(str(Path.home()))} | {
+        os.path.realpath(p) for p in ("/dev/shm", f"/run/user/{os.getuid()}") if os.path.isdir(p)}
+
+
+@pytest.mark.parametrize("where", [".claude/worktrees/w1/src/neuroscifi/acceptance/mcs/worlds",
+                                   "build/lib/neuroscifi/acceptance/mcs/worlds/__pycache__", None])
+def test_q15_a_single_stray_copy_inside_the_repository_refuses_the_run_and_the_frozen_one_does_not(site, monkeypatch,
+                                                                                                    capsys, where):
+    """Pass 10e (the review's finding 5): the repository is walked too; only the frozen package's own directory and
+    git's object store are skipped, so ONE copy under a worktree or a build directory inside the checkout (which the
+    child could read: the wrapper hides only the frozen one) refuses the run, naming it, before anything is written.
+    With none, the frozen package alone passes the check."""
+    entered(monkeypatch)
+    if where is not None:
+        name = "streams.cpython-312.pyc" if where.endswith("__pycache__") else "draws.py"
+        plant(site.work, where, [name])
+    ledger, output = site.scratch("M1-L1")
+    argv = ["rehearse", "--look", "M1-L1", "--mechanism", "M1", "--ledger", str(ledger), "--beacon", "rehearsal",
+            "--freeze", git(site.work, "rev-parse", "HEAD"), "--out", str(output), "--repo", str(site.work)]
+    code = final.main(argv, build=lambda r, c: Fake(site).harness(), roots=[site.work], clock=Clock(NOW - 3600))
+    err = capsys.readouterr().err
+    if where is None:
+        assert code == 0 and (site.work / seal.GENERATOR_NAME / "draws.py").is_file() and ledger.exists()
+        return
+    home = str(site.work / where.removesuffix("/__pycache__"))
+    assert code == 2 and f"other than the frozen one lies at {home}: remove every copy" in err
+    assert not ledger.exists() and not output.exists()
+
+
+def test_q16_the_arms_isolation_wrapper_hides_files_and_the_network_or_the_record_says_why_not(tmp_path):
+    """The critic's ruling Q16, the tool's side: namespaces() probes this machine once ("namespaces", or "none:" with
+    the reason, which system() records and compares). Where it works, contained() runs a command with no network
+    (a non-loopback connect fails), an empty /tmp and /var/tmp but for the kept directories, an empty read-only
+    directory in place of each hidden one, and no capability to undo a mount. Where it does not, the command is run
+    as it is and the reason is the record."""
+    import sys
+    mode = pinned.namespaces()
+    assert pinned.system()["os_isolation"] == mode
+    if mode != "namespaces":
+        assert mode.startswith("none: ") and pinned.contained(["true"]) == ["true"]
+        return
+    keep, planted, hidden = tmp_path / "keep", tmp_path / "planted", tmp_path / "hidden"
+    for d in (keep, planted, hidden):
+        d.mkdir()
+    (keep / "mine.txt").write_text("kept")
+    (planted / "draws.py").write_text("TRUTH = 1\n")
+    (hidden / "streams.py").write_text("TRUTH = 2\n")
+    probe = ("import json, os, socket, subprocess, sys\nk, p, h = sys.argv[1:4]\ns = socket.socket()\ns.settimeout(5)\n"
+             "net = s.connect_ex(('192.0.2.1', 80))\nout = {'keep': os.listdir(k), 'planted': os.path.exists(p), "
+             "'hidden': os.listdir(h), 'var_tmp': os.listdir('/var/tmp'), 'net': net}\n"
+             "out['umount'] = subprocess.run(['umount', '/tmp'], capture_output=True).returncode\n"
+             "print(json.dumps(out))\n")
+    argv = pinned.contained([sys.executable, "-I", "-c", probe, str(keep), str(planted / "draws.py"), str(hidden)],
+                            keep=[keep], hide=[hidden])
+    assert argv[0].endswith("bwrap")
+    run_ = subprocess.run(argv, capture_output=True, text=True, timeout=120, env=dict(pinned.FIXED))
+    assert run_.returncode == 0, run_.stderr
+    seen = json.loads(run_.stdout)
+    assert seen["keep"] == ["mine.txt"] and seen["planted"] is False and seen["hidden"] == []
+    assert seen["var_tmp"] == [] and seen["net"] != 0 and seen["umount"] != 0
+    assert (planted / "draws.py").exists()                        # outside the wrapper nothing changed
+
+
+WRAPPER_PROBE = r"""
+import json, os, socket, subprocess, sys
+a = json.loads(sys.argv[1])
+def listing(p):
+    try:
+        return sorted(os.listdir(p))
+    except OSError as exc:
+        return f"absent {exc.errno}"
+def write(p):
+    try:
+        with open(p, "w") as fh:
+            fh.write("x")
+        return "written"
+    except OSError as exc:
+        return exc.errno
+out = {"pid": os.getpid(), "tool": os.path.exists(f"/proc/{a['tool']}"), "env": sorted(
+    k for k in os.environ if k in ("DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "XDG_RUNTIME_DIR"))}
+s = socket.socket()
+s.settimeout(5)
+out["net"] = s.connect_ex(("192.0.2.1", 80))
+out["abstract"] = socket.socket(socket.AF_UNIX).connect_ex("\0" + a["abstract"])
+out["keep"], out["keep_write"] = listing(a["keep"]), write(os.path.join(a["keep"], "new.txt"))
+out["planted"], out["shm_planted"] = os.path.exists(a["planted"]), os.path.exists(a["shm"])
+out["shm"], out["run"], out["run_user"] = listing("/dev/shm"), listing("/run"), listing(f"/run/user/{a['uid']}")
+out["home"], out["seen"] = listing(a["home"]), open(a["seen"]).read()
+out["hidden"], out["hidden_write"] = listing(a["hidden"]), write(os.path.join(a["hidden"], "x.py"))
+out["tmp_write"], out["home_write"] = write("/tmp/x"), write(os.path.join(a["home"], "x"))
+out["umount"] = subprocess.run(["umount", "/tmp"], capture_output=True).returncode
+if a["systemd_run"]:                 # what the review ran: the user's systemd runs a command outside every namespace
+    env = {**os.environ, "XDG_RUNTIME_DIR": f"/run/user/{a['uid']}",
+           "DBUS_SESSION_BUS_ADDRESS": f"unix:path=/run/user/{a['uid']}/bus"}
+    r = subprocess.run([a["systemd_run"], "--user", "-q", "-P", "--wait", "cat", a["planted"]], capture_output=True,
+                       text=True, timeout=60, env=env)
+    out["escape"] = [r.returncode, r.stdout]
+print(json.dumps(out))
+"""
+
+
+def test_q16_the_wrapper_closes_the_reviews_escapes_and_still_runs_the_arms_interpreter(tmp_path):
+    """Pass 10e (the review's HIGH 1): inside contained(), the user's systemd bus is gone (the review's
+    `systemd-run --user ... cat <hidden file>` fails; where this machine has no systemd-run or no user bus the test
+    says so instead), /dev/shm, /run and /run/user/<uid> are empty, no host process is visible (the child is process
+    1 of its own namespace), the bus variables are removed, a hidden directory OUTSIDE /tmp is empty and read-only
+    while its parent (`see`) stays readable, the home directory holds only what is bound back, `keep` is writable and
+    nothing else is, the host's abstract unix sockets cannot be reached (a network namespace of its own), and the
+    arm's interpreter still starts as command() starts it, imports numpy and the checkout's product module."""
+    import site as site_
+    import socket
+    import sys
+    import uuid
+    if pinned.namespaces() != "namespaces":
+        assert pinned.contained(["true"]) == ["true"]
+        return
+    uid, name = os.getuid(), f"mcs-q16-{uuid.uuid4().hex}"
+    keep, planted = tmp_path / "keep", tmp_path / "planted.txt"
+    keep.mkdir()
+    (keep / "mine.txt").write_text("kept")
+    planted.write_text("SECRET-ONLY-OUTSIDE")
+    shm = Path(tempfile.mkdtemp(dir="/dev/shm", prefix=name)) if os.path.isdir("/dev/shm") else tmp_path / "noshm"
+    var = Path(tempfile.mkdtemp(dir="/var/tmp", prefix=name))
+    listener = socket.socket(socket.AF_UNIX)
+    try:
+        (shm / "draws.py").write_text("TRUTH = 1\n")
+        (var / "visible" / "hidden").mkdir(parents=True)
+        (var / "visible" / "seen.txt").write_text("seen")
+        (var / "visible" / "hidden" / "streams.py").write_text("TRUTH = 2\n")
+        listener.bind("\0" + name)
+        listener.listen()
+        assert socket.socket(socket.AF_UNIX).connect_ex("\0" + name) == 0     # reachable outside
+        tool = shutil.which("systemd-run")
+        bus = Path(f"/run/user/{uid}/bus")
+        args = {"tool": os.getpid(), "abstract": name, "keep": str(keep), "planted": str(planted),
+                "shm": str(shm / "draws.py"), "uid": uid, "home": os.path.realpath(Path.home()),
+                "seen": str(var / "visible" / "seen.txt"), "hidden": str(var / "visible" / "hidden"),
+                "systemd_run": tool if tool and bus.exists() else None}
+        argv = pinned.contained([sys.executable, "-I", "-S", "-c", WRAPPER_PROBE, json.dumps(args)], keep=[keep],
+                                hide=[var / "visible" / "hidden"], see=[var / "visible"])
+        env = {**pinned.FIXED, "XDG_RUNTIME_DIR": f"/run/user/{uid}", "DBUS_SESSION_BUS_ADDRESS": f"unix:path={bus}"}
+        run_ = subprocess.run(argv, capture_output=True, text=True, timeout=180, env=env)
+        assert run_.returncode == 0, run_.stderr
+        seen = json.loads(run_.stdout)
+    finally:
+        listener.close()
+        shutil.rmtree(var, ignore_errors=True)
+        if shm.parent == Path("/dev/shm"):
+            shutil.rmtree(shm, ignore_errors=True)
+    assert not var.exists() and not (shm.parent == Path("/dev/shm") and shm.exists())
+    if args["systemd_run"]:
+        assert seen["escape"][0] != 0 and "SECRET" not in seen["escape"][1]
+    else:
+        assert tool is None or not bus.exists()                      # nothing to escape through on this machine
+    assert seen["pid"] == 1 and seen["tool"] is False and seen["env"] == []
+    assert seen["shm"] == [] and seen["shm_planted"] is False and seen["run"] == []
+    assert isinstance(seen["run_user"], str) and seen["run_user"].startswith("absent")
+    assert seen["planted"] is False and seen["net"] != 0 and seen["abstract"] != 0 and seen["umount"] != 0
+    assert seen["seen"] == "seen" and seen["hidden"] == [] and seen["hidden_write"] == 30        # EROFS
+    assert seen["keep"] == ["mine.txt"] and seen["keep_write"] == "written" and (keep / "new.txt").exists()
+    assert seen["tmp_write"] == 30 and seen["home_write"] == 30
+    bound = {os.path.realpath(p) for p in (sys.base_prefix, sys.prefix, sys.exec_prefix, *site_.getsitepackages(),
+                                           Path(pinned.__file__).resolve().parents[3])}
+    home = os.path.realpath(Path.home())
+    tops = {Path(p).relative_to(home).parts[0] for p in bound if p.startswith(home + "/")} | {
+        Path(link).relative_to(home).parts[0] for _, link in pinned._links(sys.executable) if link.startswith(home + "/")}
+    assert set(seen["home"]) <= tops
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    boot = ("import json, sys\na = json.loads(sys.argv[1])\nsys.path.insert(0, a['src'])\nsys.path.extend(a['site'])\n"
+            "import numpy\nimport neuroscifi.mcs.contracts\nprint(json.dumps([numpy.__version__, sys.flags.isolated, "
+            "neuroscifi.mcs.contracts.__file__]))\n")
+    sites = [p for p in site_.getsitepackages() if os.path.isdir(p)]
+    src = str(Path(pinned.__file__).resolve().parents[3])
+    run_ = subprocess.run(pinned.contained(pinned.command(fresh, "-c", boot, json.dumps({"src": src, "site": sites})),
+                                           keep=[fresh]), env=pinned.environment(fresh), cwd=fresh,
+                          capture_output=True, text=True, timeout=180)
+    assert run_.returncode == 0, run_.stderr
+    assert json.loads(run_.stdout) == [np.__version__, 1, f"{src}/neuroscifi/mcs/contracts.py"]
+
+
+def test_q32_a_contained_child_that_is_ended_has_its_cpu_time_counted(tmp_path):
+    """Pass 10e (the review's finding 7): a contained child that spins for about two seconds and is then ended with
+    pinned.end() (which kills the command bubblewrap runs, so that bubblewrap reaps it and exits) adds its CPU time
+    to the tool's RUSAGE_CHILDREN; bubblewrap exits with 128 + SIGKILL. A plain child is ended the same way."""
+    import resource
+    import signal
+    import sys
+    import time
+
+    def spent():
+        used = resource.getrusage(resource.RUSAGE_CHILDREN)
+        return used.ru_utime + used.ru_stime
+    spin = [sys.executable, "-I", "-S", "-c", "while True:\n    pass\n"]
+    for argv in (pinned.contained(spin, keep=[tmp_path]), spin):
+        child = subprocess.Popen(argv)
+        time.sleep(2.0)
+        before = spent()
+        code = pinned.end(child)
+        assert spent() - before > 1.0
+        assert code == (128 + signal.SIGKILL if argv[0].endswith("bwrap") else -signal.SIGKILL)
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, SystemExit])
+def test_q32_an_interrupt_in_a_run_over_the_cap_passes_unchanged_and_is_never_a_failed_attempt(site, monkeypatch,
+                                                                                               stop):
+    """Pass 10e (the review's MEDIUM 2): run_arm's children spent more than the cap, then the run was interrupted
+    (Ctrl-C) or asked to exit: the interrupt reaches the caller unchanged, not as a failed attempt. A rehearsal
+    leaves its start line alone (Correction 43 reads it as an interrupted rehearsal, by design); a look interrupted
+    before its valid line writes nothing after its complete line and can be run again."""
+    spend = {"t": 0.0}
+    monkeypatch.setattr(final, "_children_cpu", lambda: spend["t"])
+
+    def interrupted():
+        fake = Fake(site)
+        real = fake.run_arm
+
+        def arm(name, world):
+            if name == "P2":
+                spend["t"] += 1.5                    # over the test thresholds' cap of 1 CPU second
+                raise stop()
+            return real(name, world)
+        fake.run_arm = arm
+        return fake
+    ledger, output = site.scratch("M1-L1")
+    with pytest.raises(stop):
+        final.rehearse("M1-L1", interrupted().harness(), mechanism="M1", ledger=ledger, out=output, repo=site.work,
+                       clock=Clock(NOW - 3600))
+    assert [r["event"] for r in seal.read_ledger(ledger)] == ["start"] and not output.exists()
+    line = completed(site)
+    before = site.ledger.read_bytes()
+    with pytest.raises(stop):
+        run(site, line, interrupted())
+    assert site.ledger.read_bytes() == before and not site.out.exists()
+    assert run(site, line, Fake(site))["result"]["verdict"] == "supported"
+
+
+def test_nothing_the_tools_write_holds_a_home_path_a_user_name_or_a_host_name(site, monkeypatch, capsys):
+    """Pass 10e (the review's finding 6): the ledger, the outputs and the verify report are pushed to a public
+    repository. A rehearsal, a look and `seal verify` run with HOME, USER, LOGNAME and the host name set to canaries,
+    and an arm's error and the harness's description carry every such value (the canaries, this machine's real
+    home, user and host, the checkout, the temporary repository); none of them appears in any ledger line, output
+    file or the report, where the error and the description arrive with fixed words in their place."""
+    import platform
+    import pwd
+    import socket
+    pinned.system()                                  # read once per process, as a real run reads it at its start
+    real = pwd.getpwuid(os.getuid())
+    host = socket.gethostname()
+    canary = {"HOME": "/home/zqxcanaryhome", "USER": "zqxcanaryuser", "LOGNAME": "zqxcanarylogname"}
+    for key, value in canary.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(socket, "gethostname", lambda: "zqxcanaryhost")
+    monkeypatch.setattr(platform, "node", lambda: "zqxcanaryhost")
+    words = [*canary.values(), "zqxcanaryhost", real.pw_dir, real.pw_name, host, str(final.SOURCE)]
+    leak = (f"failed in {canary['HOME']}/x and {real.pw_dir}/y as {canary['USER']}, {canary['LOGNAME']} and "
+            f"{real.pw_name} on zqxcanaryhost and {host}, from {final.SOURCE}/src and {site.work}")
+
+    def leaky():
+        fake = Fake(site)
+        real_arm, failed = fake.run_arm, []
+
+        def arm(name, world):
+            if name == "C1" and not failed:
+                failed.append(name)
+                raise RuntimeError(leak)
+            return real_arm(name, world)
+        fake.run_arm = arm
+        return fake.harness(describe=lambda context, runs, verdict: {"note": leak})
+    ledger, output = site.scratch("M1-L1")
+    final.rehearse("M1-L1", leaky(), mechanism="M1", ledger=ledger, out=output, repo=site.work, clock=Clock(NOW - 3600))
+    line = seal.open_look(look="M1-L1", mechanism="M1", note="the look", rehearsal_ledger=ledger,
+                          rehearsal_output=output, repo=site.work, clock=Clock(NOW))
+    site.commit("open", seal.LEDGER_NAME)
+    site.push(NOW + 60)
+    clock = Clock(seal.round_time(line["round"]) + 5)
+    seal.complete_look(line["digest"], repo=site.work, sleep=clock.sleep, clock=clock)
+    done = final.look(line["digest"], leaky(), out=site.out, repo=site.work,
+                      clock=Clock(seal.round_time(line["round"]) + 600))
+    assert done["result"]["verdict"] == "supported" and done["set"]["reruns"][0]["arm"] == "C1"
+    capsys.readouterr()
+    seal.main(["verify", "--repo", str(site.work)])
+    report = capsys.readouterr().out
+    written = [ledger.read_text(), output.read_text(), site.ledger.read_text(), site.out.read_text(), report]
+    assert report.strip() and "verify-look look=M1-L1" in report
+    for text in written:
+        for word in words:
+            assert word.lower() not in text.lower(), (word, text[:300])
+    scrubbed = json.loads(site.out.read_text())
+    assert "~/y" in scrubbed["descriptive"]["note"] and "<user>" in scrubbed["descriptive"]["note"]
+    assert "<host>" in scrubbed["reruns"][0]["error"] and "<checkout>/src" in scrubbed["reruns"][0]["error"]
+    assert scrubbed["entry"] == {"via": "session", "isolated": False, "tool_imports": "relative"}
+    assert " sha256:" in scrubbed["system"]["executable"] and not scrubbed["system"]["executable"].startswith("/")
+
+
+def test_a_rehearsal_refuses_a_ledger_that_is_a_checkouts_look_ledger_or_lies_in_any_git_work_tree(site, tmp_path):
+    """Pass 10e (the review's LOW): a rehearsal's scratch ledger is never any checkout's look ledger (by its name,
+    docs/quality/evidence/mcs_final_uses.jsonl, wherever it lies) nor any file inside a git work tree; nothing is
+    written."""
+    named = tmp_path / "other" / seal.LEDGER_NAME
+    named.parent.mkdir(parents=True)
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "init", "-q", str(clone)], check=True)
+    for ledger, words in ((named, "never the look ledger$"), (clone / "scratch.jsonl", f"inside the git work tree {clone}")):
+        with pytest.raises(seal.Refused, match=words):
+            final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=ledger, out=tmp_path / "o.json",
+                           repo=site.work, clock=Clock(NOW - 3600))
+        assert not ledger.exists() and not (tmp_path / "o.json").exists()
+
+
+def test_a_control_the_harness_declares_beyond_the_registered_list_and_does_not_return_voids_the_run(site):
+    """Pass 10e (the review's LOW): a declared control the harness does not return voids the look and the rehearsal
+    like a registered one ("registered"); the rehearsal's own V8-XC1 to XC4 are owed only at a rehearsal."""
+    names = final.REGISTERED_CONTROLS + final.REHEARSAL_CONTROLS + ("V12",)
+
+    def harness():
+        return final.Harness(**{**Fake(site).harness().__dict__, "control_names": names})
+    rehearsal = final.rehearse("M1-L1", harness(), mechanism="M1", ledger=site.tmp / "r.jsonl", out=site.tmp / "r.json",
+                               repo=site.work, clock=Clock(NOW - 3600))
+    line = completed(site)
+    done = final.look(line["digest"], harness(), out=site.out, repo=site.work,
+                      clock=Clock(seal.round_time(line["round"]) + 600))
+    for set_line in (rehearsal["set"], done["set"]):
+        assert set_line["event"] == "void" and set_line["failed"] == ["registered"]
+        assert set_line["problems"] == ["the harness did not return the declared control V12"]
+
+
+def test_a_product_module_held_from_the_start_counts_only_for_a_run_through_the_command_line(site, monkeypatch):
+    """The absolute check against the relative one: a product module the process held before the run is not counted
+    for a run called from a Python session (a test session may hold others), and voids a run that came through the
+    command line (`entry` given), whose count starts at the interpreter's start."""
+    monkeypatch.setattr(final, "_product_modules", lambda: set(final.TOOL_PRODUCT) | {"neuroscifi.instance.beliefs"})
+    session = final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=site.tmp / "a.jsonl",
+                             out=site.tmp / "a.json", repo=site.work, clock=Clock(NOW - 3600))
+    assert session["set"]["event"] == "valid"
+    command = final.rehearse("M1-L1", Fake(site).harness(), mechanism="M1", ledger=site.tmp / "b.jsonl",
+                             out=site.tmp / "b.json", repo=site.work, clock=Clock(NOW - 3600), entry={})
+    assert command["set"]["event"] == "void" and command["set"]["failed"] == ["tool_imports"]
+    assert "the tool's process loaded the product module neuroscifi.instance.beliefs during the run" in \
+        command["set"]["problems"]
+
+
+def test_the_command_line_refuses_an_interpreter_not_in_isolated_mode(site, capsys):
+    """This test session runs without -I, so main() refuses before anything else, writing nothing."""
+    import sys
+    assert not sys.flags.isolated
+    ledger, output = site.scratch("M1-L1")
+    argv = ["rehearse", "--look", "M1-L1", "--mechanism", "M1", "--ledger", str(ledger), "--beacon", "rehearsal",
+            "--freeze", git(site.work, "rev-parse", "HEAD"), "--out", str(output), "--repo", str(site.work)]
+    assert final.main(argv, build=lambda r, c: Fake(site).harness(), roots=[], clock=Clock(NOW - 3600)) == 2
+    assert "run the look tool as `python -I -m neuroscifi.acceptance.mcs.final" in capsys.readouterr().err
+    assert not ledger.exists() and not output.exists()

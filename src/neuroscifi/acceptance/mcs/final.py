@@ -133,8 +133,10 @@ from collections.abc import Callable, Mapping
 import copy
 from dataclasses import dataclass
 import hashlib
+import json
 import math
 from pathlib import Path
+import resource
 import sys
 import time
 from types import MappingProxyType
@@ -169,11 +171,30 @@ IDENTITY_ARMS = ("M1", "C1")           # Correction 42: the identity digests ID 
 # valid line it voids the look; at the end of the run (after the candidate) it is the candidate's fault, as every
 # failure after the valid line is. Modules already loaded when the run began are not counted: the process that
 # calls the tool (a test session, a harness script) may hold others, which this control does not judge.
+# "registered" (pass 10d, E-23): a control of REGISTERED_CONTROLS (and at a rehearsal REHEARSAL_CONTROLS) that the
+# harness declared but did not return voids the look; one it does not declare refuses the look before anything runs.
+# Since pass 10e any control the harness declares (control_names) beyond those is owed the same way (the rehearsal's
+# V8-XC1 to XC4 only at a rehearsal).
+# "cpu" (Q32): a run of a non-candidate or control arm whose child processes spent more CPU time than the thresholds
+# file's caps.cpu_seconds is a failed attempt (rerun once, then "rerun" voids), as a run the harness ended is.
 OWN_CONTROLS = ("prefix", "repeat", "rerun", "digests", "imports", "results", "isolation", "tool_imports", "margins",
-                "V10")
+                "registered", "V10")
+# The controls of EVALUATION_PLAN 9.4 (its table, the one registered list; PREREGISTRATION, Correction 40 for V4's three
+# names and the cheater arms) that the harness computes before the valid line: every one is required (E-23). Not here:
+# V6, which in a look is the condition PG after the valid line and at a rehearsal is PG at 0 (seal.rehearsal_record),
+# so the harness's expected conditions must hold PG (PLACEBO); and V10, the leak audit, which is this tool's own.
+REGISTERED_CONTROLS = ("V1", "V2", "V3", "V4-C1", "V4-C3", "V4-headroom", "V5", "V7", "V8", "V9", "V11")
+REHEARSAL_CONTROLS = seal.CHEATER_CONTROLS          # V8-XC1 to V8-XC4: at a rehearsal only (Correction 40)
+PLACEBO = "PG"                                      # V6 (PREREGISTRATION, Correction 10)
 # The registry is named through the module thresholds.py imports (the measurement package's one product import), not
 # by a string: no module outside the registry names its path in a string (tests/mcs/test_boundaries.py, 6.4).
 TOOL_PRODUCT = ("neuroscifi", "neuroscifi.mcs", "neuroscifi.mcs.contracts", thresholds.registry.__name__)
+
+
+def _children_cpu() -> float:
+    """CPU seconds, user plus system, of this process's terminated and reaped child processes (Q32)."""
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return used.ru_utime + used.ru_stime
 
 
 def _product_modules() -> set:
@@ -221,6 +242,7 @@ class Harness:
     identity: Callable
     expected: Mapping
     describe: Callable | None = None
+    control_names: tuple = ()          # the controls `controls` computes (pass 10d, E-23): REGISTERED_CONTROLS at least
 
 
 # ---- small helpers ---------------------------------------------------------------------------------------------------
@@ -261,6 +283,24 @@ def _harness(harness) -> dict:
     except (TypeError, ValueError):
         raise Refused("the harness's expected conditions are not JSON: they are written in the valid line") from None
     return spec
+
+
+def _registered(harness: Harness, spec: dict, rehearsal: bool) -> None:
+    """Refused unless the harness declares every registered control (REGISTERED_CONTROLS, and at a rehearsal
+    REHEARSAL_CONTROLS) and expects PG, V6's condition (pass 10d, E-23: a harness built directly is checked here, not
+    only by the harness's own assembly). That it returns what it declares is checked when it runs ("registered")."""
+    names = harness.control_names
+    if not isinstance(names, (tuple, list)) or not all(isinstance(n, str) for n in names):
+        raise Refused("the harness's control_names is not a list of names")
+    wanted = REGISTERED_CONTROLS + (REHEARSAL_CONTROLS if rehearsal else ())
+    missing = [n for n in wanted if n not in names]
+    if missing:
+        raise Refused(f"the harness does not compute the registered control{'s' if len(missing) > 1 else ''} "
+                      f"{', '.join(missing)} (EVALUATION_PLAN 9.4): a look or a rehearsal runs every registered "
+                      "control, or the rule names, before the look, what replaces it")
+    if spec.get(PLACEBO) != ("zero_tolerance", None):
+        raise Refused(f"the harness's expected conditions lack {PLACEBO}, the placebo-grid condition that is control V6 "
+                      "(zero tolerance, no comparator)")
 
 
 def _output(out, repo: Path) -> Path:
@@ -788,13 +828,15 @@ def admit(repo, commit: str, look: str, mechanism: str, rows: list, *, rehearsal
 
 # ---- the look and the rehearsal ------------------------------------------------------------------------------------
 
-def look(open_digest: str, harness: Harness, *, out, repo=REPO, clock=time.time) -> dict:
+def look(open_digest: str, harness: Harness, *, out, repo=REPO, clock=time.time, entry=None) -> dict:
     """THE look at a completed open line (module docstring). Returns {"set": the valid or void line, "result": the
     result line (or None), "abandon": the abandon line written at the second 7-day check (or None), "output": the
-    output file's path}."""
+    output file's path}. `entry`: what the command line (main) checked before it called this, recorded in the output;
+    with it the "tool_imports" control counts from the interpreter's start (absolute), without it from the call."""
     repo = Path(repo).resolve()
     ledger = repo / seal.LEDGER_NAME
     spec = _harness(harness)
+    _registered(harness, spec, False)
     out = _output(out, repo)
     rows = seal.read_ledger(ledger)
     opens = [r for r in rows if r.get("event") == "open" and r.get("digest") == open_digest]
@@ -847,7 +889,7 @@ def look(open_digest: str, harness: Harness, *, out, repo=REPO, clock=time.time)
             raise Refused("the ledger changed during the look (its open line, or a line for it from elsewhere)")
     return _conduct(context, harness, spec, Domain.sealed(open_digest, repo=repo), "sealed", t["sizes"], pins,
                     replicates, repo, freeze, ledger, out, clock, still, deadline, t["audit_z"], pinned_list=listed,
-                    python=row.get("python"))
+                    python=row.get("python"), entry=entry)
 
 
 def _replay_of(look_name: str, mechanism: str, rows: list, prereg: bytes) -> tuple[dict, str]:
@@ -869,7 +911,7 @@ def _replay_of(look_name: str, mechanism: str, rows: list, prereg: bytes) -> tup
 
 
 def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, repo=REPO, clock=time.time,
-             replay: bool = False) -> dict:
+             replay: bool = False, entry=None) -> dict:
     """The rehearsal of EVALUATION_PLAN 10 step 9 and ARCHITECTURE 16.5: the whole look, candidate included, on the
     freeze's public rehearsal seed (HEAD, which must be a clean tree), into a scratch ledger outside the checkout,
     with n and every threshold from the thresholds file at HEAD. Its lines carry "rehearsal": true and "opens": null;
@@ -889,10 +931,14 @@ def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, r
     freeze clears (Corrections 33 and 43); a replay's do not count. The rehearsal then stops."""
     repo = Path(repo).resolve()
     spec = _harness(harness)
+    _registered(harness, spec, True)
     out = _output(out, repo)
     ledger = Path(ledger).resolve()
-    if ledger.is_relative_to(repo) or ledger.is_relative_to(SOURCE):
-        raise Refused("a rehearsal writes a scratch ledger outside the checkout, never the look ledger")
+    tree = next((p for p in ledger.parents if (p / ".git").exists()), None)     # any git work tree (pass 10e)
+    if ledger.is_relative_to(repo) or ledger.is_relative_to(SOURCE) or ledger.as_posix().endswith(
+            "/" + seal.LEDGER_NAME) or tree is not None:
+        raise Refused("a rehearsal writes a scratch ledger outside the checkout, never the look ledger"
+                      + (f" (it is inside the git work tree {tree})" if tree is not None else ""))
     mechanism = seal._words(mechanism, "the mechanism")
     commit = seal._commit(repo, "HEAD")
     seal._clean_and_frozen(repo, commit)
@@ -951,7 +997,7 @@ def rehearse(look_name: str, harness: Harness, *, mechanism: str, ledger, out, r
         if [r.get("digest") for r in now[len(now) - len(mine):]] != [m["digest"] for m in mine]:
             raise Refused("the scratch ledger changed during the rehearsal")
     return _conduct(context, harness, spec, domain, "public", sizes, pins, None, repo, commit, ledger, out, clock,
-                    still, None, audit_z, replay_of)
+                    still, None, audit_z, replay_of, entry=entry)
 
 
 # ---- steps 2 to 7 ----------------------------------------------------------------------------------------------------
@@ -1070,13 +1116,42 @@ def instances_of(sizes: Mapping) -> list[str]:
 
 def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str, sizes: dict, pins: dict,
              replicates, repo: Path, commit: str, ledger: Path, out: Path, clock, still, deadline, audit_z,
-             replay=None, *, pinned_list=None, python=None) -> dict:
+             replay=None, *, pinned_list=None, python=None, entry=None) -> dict:
     """Steps 2 to 7 (module docstring). `pins` hold part (a) of the product files; `pinned_list` is the open line's
     pinned list at a look (None at a rehearsal, whose list is part (a) joined with its M1 arm's imports); `python`
-    the open line's Python version (None: the running one), which every arm's isolation report must give."""
+    the open line's Python version (None: the running one), which every arm's isolation report must give; `entry`
+    what main() checked (None for a call from a Python session)."""
     mine: list[dict] = []
     isolated = pinned.isolation_expected(python)
-    present = _product_modules()             # "tool_imports": what this process holds when the run begins
+    # "tool_imports": from the interpreter's start when the run came through main() (absolute: main refused a process
+    # that held any product module but TOOL_PRODUCT), else from this call (relative: a test session may hold others)
+    present = set() if entry is not None else _product_modules()
+    came = {"via": "command" if entry is not None else "session", "isolated": bool(sys.flags.isolated),
+            "tool_imports": "absolute" if entry is not None else "relative", **dict(entry or {})}
+    cap = (ctx["thresholds"].get("caps") or {}).get("cpu_seconds")
+    cpu: dict = {}                           # Q32: {arm: [CPU seconds of its child processes, per run]}
+
+    def timed(arm, world):
+        """run_arm, with the CPU time of the child processes it ran and reaped (getrusage RUSAGE_CHILDREN, user plus
+        system: never wall time; Q32); a run over caps.cpu_seconds raises, as a run the harness ended would. Only a
+        run that returned or raised an ordinary Exception is measured (pass 10e, the review's MEDIUM 2): a
+        KeyboardInterrupt, a SystemExit or any other BaseException passes unchanged, never turned into a failed
+        attempt, and stops the run where it is."""
+        start = _children_cpu()
+
+        def measured(cause=None):
+            spent = _children_cpu() - start
+            cpu.setdefault(arm, []).append(spent)
+            if isinstance(cap, (int, float)) and spent > cap:
+                raise RuntimeError(f"{arm}'s child processes spent {spent:.1f} CPU seconds, over the cap of {cap} "
+                                   "(EVALUATION_PLAN 3.2: CPU time, never wall time)") from cause
+        try:
+            result = harness.run_arm(arm, world)
+        except Exception as exc:
+            measured(exc)
+            raise
+        measured()
+        return result
 
     def loaded_here() -> list[str]:
         return sorted(_product_modules() - present - set(TOOL_PRODUCT))
@@ -1141,12 +1216,13 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
             got, failures = [], 0
             while len(got) < 2 and failures < 2 and not malformed:
                 try:
-                    result = harness.run_arm(arm, theirs_worlds[iid])
+                    result = timed(arm, theirs_worlds[iid])
                     if not isinstance(result, Mapping):
                         raise TypeError(f"returned a {type(result).__name__}, not a mapping")
                 except Exception as exc:     # an arm's failure is rerun once, then voids the look
                     failures += 1
-                    reruns.append({"arm": arm, "instance": iid, "error": f"{type(exc).__name__}: {exc}"})
+                    reruns.append({"arm": arm, "instance": iid,      # a free text: no personal data (seal.scrub)
+                                   "error": seal.scrub(f"{type(exc).__name__}: {exc}")})
                     continue
                 try:
                     got.append((dict(result), _sha(seal.canonical(dict(result)))))
@@ -1179,7 +1255,7 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
            "rerun": _count_control(len(failed)), "digests": _count_control(len(mismatched)),
            "imports": _count_control(len(foreign)), "results": _count_control(len(malformed)),
            "isolation": _count_control(len(unisolated)), "tool_imports": _count_control(len(loaded_here())),
-           "margins": _count_control(0),
+           "margins": _count_control(0), "registered": _count_control(0),
            "V10": _count_control(len(audit["leaks"]) + (0 if audit["scope_tested"] else 1))}
     controls, admissibility = dict(own), {}
     if not any(own[k]["estimate"] for k in ("prefix", "repeat", "rerun", "digests", "imports", "results",
@@ -1190,6 +1266,14 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
             if clash:
                 raise ValueError(f"the harness named its controls like this tool's own: {', '.join(clash)}")
             controls.update(theirs)
+            owed = [n for n in dict.fromkeys(REGISTERED_CONTROLS + (REHEARSAL_CONTROLS if ctx["rehearsal"] else ())
+                                             + tuple(n for n in harness.control_names if n not in REHEARSAL_CONTROLS))
+                    if n not in theirs]          # pass 10d, E-23: declared but not returned (10e: any declared one)
+            if owed:
+                controls["registered"] = _count_control(len(owed))
+                problems += [f"the harness did not return the "
+                             f"{'registered' if n in REGISTERED_CONTROLS + REHEARSAL_CONTROLS else 'declared'} "
+                             f"control {n}" for n in owed]
             wrong = _wrong_margins(theirs, {n: "control" for n in theirs}, private)    # Correction 40, item 1
             if wrong:
                 controls["margins"] = _count_control(len(wrong))
@@ -1230,7 +1314,7 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
         for arm in CANDIDATE:
             runs[arm] = {}
             for iid, world in worlds.items():
-                result = harness.run_arm(arm, theirs_worlds[iid])
+                result = timed(arm, theirs_worlds[iid])
                 if not isinstance(result, Mapping) or result.get("evidence_digest") != delivered[iid]:
                     raise ValueError(f"{arm} on {iid} returned no mapping or was delivered other readings")
                 wrong = imports_differ(result)
@@ -1283,7 +1367,8 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
                           on_valid=on_valid)
     if not verdict.candidate_read:           # void: the line says which controls failed, then a void result
         written["set"] = write({"event": "void", **header, "failed": list(verdict.decided_by),
-                                "reasons": verdict.reasons, "problems": safe(problems), "controls": encoded(controls),
+                                "reasons": seal.scrub(safe(verdict.reasons)), "problems": seal.scrub(safe(problems)),
+                                "controls": encoded(controls),
                                 **drawn_set})
 
     # 7. the verdict, the spreads, the output file, the 7-day limit again, the result (or abandon) line
@@ -1297,22 +1382,31 @@ def _conduct(ctx: dict, harness: Harness, spec: dict, domain: Domain, kind: str,
     descriptive = None
     if harness.describe is not None:
         try:                                 # descriptive only: its failure or a non-JSON answer is recorded
-            descriptive = safe(harness.describe(context, runs, verdict.as_dict()))
+            descriptive = seal.scrub(safe(harness.describe(context, runs, verdict.as_dict())))
         except Exception as exc:
-            descriptive = {"failed": f"{type(exc).__name__}: {exc}"}
+            descriptive = {"failed": seal.scrub(f"{type(exc).__name__}: {exc}")}
     try:                                     # Correction 45: what this run loaded and what its M1 arm reported
         product = pinned.record(pins["product_sha256"], pinned.reported(repo, commit, runs.get("M1", {}), SOURCE))
     except Refused as exc:
-        product = {"loaded": sorted(pins["product_sha256"]), "m1": None, "sha256": None, "refused": str(exc)}
+        product = {"loaded": sorted(pins["product_sha256"]), "m1": None, "sha256": None,
+                   "refused": seal.scrub(str(exc))}
     pins = {**pins, "product_sha256": pinned_list if pinned_list is not None else (
         product["sha256"] if product["sha256"] is not None else pins["product_sha256"])}
+    # the output is committed and pushed: every free text in it goes through seal.scrub (pass 10e); `system` and
+    # `entry` are built without personal data, and `set` is the line as written
     output = seal.canonical({"look": ctx["look"], "opens": ctx["opens"], "rehearsal": ctx["rehearsal"],
-                             "set": written["set"], "verdict": safe(verdict.as_dict()), "word": word,
+                             "set": written["set"], "verdict": seal.scrub(safe(verdict.as_dict())), "word": word,
                              "expected": harness.expected, "conditions": conditions, "controls": encoded(controls),
                              "admissibility": {k: encoded(v) for k, v in admissibility.items()}, "reruns": reruns,
-                             "audit": safe(audit), "problems": safe(problems), "spreads": spreads,
+                             "audit": safe(audit), "problems": seal.scrub(safe(problems)), "spreads": spreads,
                              "figures": figures, "product_files": product, "runtime": pinned.runtime(),
-                             "descriptive": descriptive, "environment": seen.get("environment", [])})
+                             "descriptive": descriptive, "environment": seal.scrub(seen.get("environment", [])),
+                             "entry": came, "system": pinned.system(),
+                             "cpu": {"measure": "CPU seconds (user plus system) of the child processes each run_arm "
+                                                "call ran and reaped (getrusage RUSAGE_CHILDREN in the tool's process); "
+                                                "never wall time (Q32)", "cap_seconds": cap,
+                                     "arms": {a: {"runs": len(v), "total_seconds": math.fsum(v),
+                                                  "max_seconds": max(v)} for a, v in sorted(cpu.items())}}})
     with out.open("xb") as fh:
         fh.write(output)
     if deadline is not None and clock() > deadline:      # Corrections 14 and 28: no result line; the output is kept
@@ -1373,7 +1467,115 @@ def redraw_problems(line: Mapping, opened: Mapping, *, repo=REPO) -> list[str]:
     return []
 
 
+# ---- the command line (pass 10d) ------------------------------------------------------------------------------------
+#
+#   python -I -m neuroscifi.acceptance.mcs.final rehearse --look NAME --mechanism NAME --ledger SCRATCH.jsonl
+#          --beacon rehearsal --freeze COMMIT --out OUTPUT.json [--repo PATH] [--replay]
+#   python -I -m neuroscifi.acceptance.mcs.final look --line DIGEST --ledger REPO/docs/quality/evidence/mcs_final_uses.jsonl
+#          --beacon ROUND --freeze COMMIT --out OUTPUT.json [--repo PATH]
+#
+# Nothing runs by accident: the ledger, the beacon and the freeze are always given, and each must be the one the run
+# would use anyway (a rehearsal: a scratch ledger outside the checkout, the public rehearsal seed, HEAD; a look: the
+# look ledger, the open line's round, the open line's freeze), or the run is refused before anything is written. A
+# rehearsal's lines carry "rehearsal": true and "opens": null, so none of them is a line a look reads (_closing).
+# Before either: the interpreter is in isolated mode (-I: no PYTHONPATH, no user site, no current directory on the
+# path), the process holds no product module but TOOL_PRODUCT (the absolute "tool_imports" check: from the
+# interpreter's start, which only this entry point can see), and no stray copy of the worlds package can be found
+# (pinned.stray_worlds, the critic's ruling Q15). What it checked is written in the output under `entry`.
+REHEARSAL_BEACON = "rehearsal"
+
+
+def _isolated() -> bool:
+    return bool(sys.flags.isolated)
+
+
+def entry_checks(repo: Path, roots=None) -> dict:
+    """The entry point's refusals (above), in order; returns what it checked, for the output's `entry`."""
+    if not _isolated():
+        raise Refused("run the look tool as `python -I -m neuroscifi.acceptance.mcs.final ...`: in isolated mode "
+                      "nothing of the shell's PYTHONPATH, user site or current directory reaches it")
+    extra = sorted(_product_modules() - set(TOOL_PRODUCT))
+    if extra:
+        raise Refused(f"the tool's process holds product modules before it starts ({', '.join(extra[:3])}): only "
+                      f"{', '.join(TOOL_PRODUCT)} may be loaded; run it as its own command, not from a script")
+    # the repository and the running checkout are walked too (pass 10e, the review's finding 5): only the frozen
+    # package's own directory and git's object store are skipped, so a copy under a worktree or a build directory
+    # inside the checkout is found (the child could read it: contained() hides only the frozen one)
+    roots = [*pinned.stray_roots(), str(repo), str(SOURCE)] if roots is None else [str(r) for r in roots]
+    keep = [p for top in {repo, SOURCE} for p in (top / seal.GENERATOR_NAME, top / ".git")]
+    strays = pinned.stray_worlds(roots, keep=keep)
+    if strays:
+        raise Refused(f"a copy of the worlds package other than the frozen one lies at {strays[0]}"
+                      + (f" (and {len(strays) - 1} more)" if len(strays) > 1 else "")
+                      + ": remove every copy before a rehearsal or a look (the critic's ruling Q15), then run again")
+    return {"stray_roots": len(set(roots)), "namespaces": pinned.namespaces()}   # a count: the paths are personal
+
+
+def _harness_at(repo: Path, commit: str):
+    """The registered harness (controls.harness), with the planted-gain factor of the thresholds file at the freeze."""
+    from . import controls                    # imported here: the harness lane's module, not this tool's
+    raw = seal._frozen(repo, commit, thresholds.NAME)
+    try:
+        blend = seal.strict_json(raw)["chosen"]["blend"]
+    except (TypeError, ValueError, KeyError):
+        raise Refused(f"{thresholds.NAME} at the freeze gives no chosen.blend for the harness") from None
+    return controls.harness(blend=blend)
+
+
+def main(argv=None, *, build=None, roots=None, clock=time.time) -> int:
+    """The command line (above). `build(repo, commit)`, `roots` and `clock` are for tests: by default the registered
+    harness, pinned.stray_roots() with the repository and the running checkout (entry_checks), and the time."""
+    import argparse
+    parser = argparse.ArgumentParser(prog="python -I -m neuroscifi.acceptance.mcs.final")
+    sub = parser.add_subparsers(dest="command", required=True)
+    r = sub.add_parser("rehearse", help="the rehearsal, into a scratch ledger outside the checkout")
+    r.add_argument("--look", required=True)
+    r.add_argument("--mechanism", required=True)
+    r.add_argument("--replay", action="store_true")
+    k = sub.add_parser("look", help="THE look, at a completed open line")
+    k.add_argument("--line", required=True)
+    for p in (r, k):
+        p.add_argument("--ledger", required=True)
+        p.add_argument("--beacon", required=True)
+        p.add_argument("--freeze", required=True)
+        p.add_argument("--out", required=True)
+        p.add_argument("--repo", default=str(REPO))
+    args = parser.parse_args(argv)
+    repo = Path(args.repo).resolve()
+    try:
+        entry = entry_checks(repo, roots)
+        make = build or _harness_at
+        if args.command == "rehearse":
+            if args.beacon != REHEARSAL_BEACON:
+                raise Refused(f"a rehearsal draws from the public rehearsal seed: --beacon {REHEARSAL_BEACON} (a beacon "
+                              "round is a look's)")
+            head = seal._commit(repo, "HEAD")
+            if args.freeze != head:
+                raise Refused(f"--freeze {args.freeze} is not HEAD ({head}): a rehearsal runs at the freeze checked out")
+            done = rehearse(args.look, make(repo, head), mechanism=args.mechanism, ledger=args.ledger, out=args.out,
+                            repo=repo, clock=clock, replay=args.replay, entry=entry)
+        else:
+            if Path(args.ledger).resolve() != repo / seal.LEDGER_NAME:
+                raise Refused(f"a look writes the look ledger {repo / seal.LEDGER_NAME}, not {args.ledger}")
+            rows = seal.read_ledger(repo / seal.LEDGER_NAME)
+            row = seal._find_open([r for r in rows if r.get("event") != "complete"], args.line)
+            if not args.beacon.isdigit() or int(args.beacon) != row.get("round"):
+                raise Refused(f"--beacon {args.beacon} is not the round {row.get('round')} the open line commits to")
+            if args.freeze != row.get("freeze_commit"):
+                raise Refused(f"--freeze {args.freeze} is not the open line's freeze ({row.get('freeze_commit')})")
+            done = look(args.line, make(repo, row["freeze_commit"]), out=args.out, repo=repo, clock=clock, entry=entry)
+    except Refused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps({k: (v.get("digest") if isinstance(v, Mapping) else v) for k, v in done.items()}, sort_keys=True))
+    return 0
+
+
 __all__ = ["ABANDON_AFTER", "CANDIDATE", "COMPARATORS", "CONTROL_ARMS", "Context", "Harness", "MODE",
            "NON_CANDIDATE", "NOT_REPLICATED", "OWN_CONTROLS", "P1_ADMISSIBLE_IF", "PREFIX_HORIZONS",
-           "Refused", "instances_of", "look", "pins_at", "redraw_problems", "rehearse", "running_differs",
+           "REGISTERED_CONTROLS", "REHEARSAL_CONTROLS", "Refused", "entry_checks", "instances_of", "main", "look", "pins_at", "redraw_problems", "rehearse", "running_differs",
            "set_digest_of"]
+
+if __name__ == "__main__":
+    from neuroscifi.acceptance.mcs import final as _final     # one copy of this module, the package's
+    raise SystemExit(_final.main())

@@ -262,7 +262,8 @@ def test_open_writes_one_line_committing_to_the_round_an_hour_ahead(site):
                                  "verdict": "supported", "set_digest": valid["set_digest"],
                                  "arm_digests": valid["arm_digests"], "voids": [],
                                  "product_files": result["pins"]["product_sha256"],             # Correction 45
-                                 "runtime": pinned.runtime()}                                   # Correction 46
+                                 "runtime": pinned.runtime(),                                   # Correction 46
+                                 "system": pinned.system()}                                     # Q34
     assert line["confirmation_sha256"] == hashlib.sha256((site.work / confirmation.NAME).read_bytes()).hexdigest()
     assert line["numpy"] == np.__version__ and line["margin_seconds"] == 3600
     assert line["python"] == platform.python_version() and line["platform"] == pinned.machine()
@@ -1218,7 +1219,7 @@ def test_open_refuses_a_valid_line_written_into_the_scratch_ledger(site):
     valid line with the run's set and arm digests and the cheater controls, but other controls, does not count)."""
     ledger, _ = rehearsed(site)
     rows = scratch_rows(ledger)
-    rows.insert(2, redigest(rows[1], controls={**rows[1]["controls"], "V9": rows[1]["controls"]["V4-C1"]}))
+    rows.insert(2, redigest(rows[1], controls={**rows[1]["controls"], "V99": rows[1]["controls"]["V4-C1"]}))
     ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
     refused(site, "the rehearsal's valid line is not the one its output records under `set`",
             lambda: open_(site, rehearse=False))
@@ -1247,7 +1248,7 @@ def test_verify_finds_a_valid_line_written_into_a_committed_rehearsal(site):
     committed = site.work / seal.EVIDENCE_ROOT / "mcs_M1-L1_rehearsal.jsonl"
     rows = scratch_rows(committed)
     at = max(i for i, r in enumerate(rows) if r["event"] == "result")
-    rows.insert(at, redigest(rows[at - 1], controls={**rows[at - 1]["controls"], "V9": rows[at - 1]["controls"]["V4-C1"]}))
+    rows.insert(at, redigest(rows[at - 1], controls={**rows[at - 1]["controls"], "V99": rows[at - 1]["controls"]["V4-C1"]}))
     committed.write_text("".join(json.dumps(r) + "\n" for r in rows))
     site.commit("a valid line written into the rehearsal ledger")
     assert report(site, line)["problems"] == [

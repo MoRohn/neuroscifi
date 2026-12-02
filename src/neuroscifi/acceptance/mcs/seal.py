@@ -413,6 +413,61 @@ def _words(value, what: str) -> str:
     return value.strip()
 
 
+# Personal data (pass 10e, the review's finding 6): the ledger and the outputs are committed and pushed to a public
+# repository, so nothing the tools write there may hold a path under the user's home, the checkout's own path, the
+# user name or the host name. The fields are built without them (pinned.system, final's `entry`); the free texts a
+# run carries (an arm's error, a fault, a problem, a harness's description, a verify report's problem) go through
+# scrub(), which writes "~" for the home directory, "<checkout>" for this checkout, "<user>" for the user name and
+# "<host>" for the host name. A user or host name of fewer than three characters is replaced only inside a path
+# under the home directory (it is everywhere in plain words). Read afresh on every call: HOME, USER, LOGNAME,
+# USERNAME, the password database's entry for this uid, and the host name as the system and Python's socket give it.
+def _private() -> list:
+    import getpass
+    import platform
+    import pwd
+    import socket
+    paths, names = {str(REPO): "<checkout>"}, set()
+    try:
+        entry = pwd.getpwuid(os.getuid())
+        homes, names = {entry.pw_dir}, {entry.pw_name}
+    except (KeyError, OSError):
+        homes = set()
+    homes |= {os.environ.get("HOME") or "", str(Path.home())}
+    for home in homes:
+        if home and home.rstrip("/"):
+            paths.setdefault(home.rstrip("/"), "~")
+            paths.setdefault(os.path.realpath(home).rstrip("/"), "~")
+    paths.setdefault(os.path.realpath(REPO), "<checkout>")
+    try:
+        names.add(getpass.getuser())
+    except (KeyError, OSError):
+        pass
+    names |= {os.environ.get(k) or "" for k in ("USER", "LOGNAME", "USERNAME")}
+    hosts = {socket.gethostname(), platform.node(), os.uname().nodename}
+    hosts |= {h.split(".")[0] for h in hosts}
+    rules = [(re.compile(re.escape(p) + r"(?![A-Za-z0-9_.-])"), word)
+             for p, word in sorted(paths.items(), key=lambda kv: -len(kv[0])) if p]
+    rules += [(re.compile(r"(?<![A-Za-z0-9])" + re.escape(w) + r"(?![A-Za-z0-9])", re.IGNORECASE), word)
+              for found, word in ((names, "<user>"), (hosts, "<host>")) for w in sorted(found, key=len, reverse=True)
+              if w and len(w) >= 3]
+    return rules
+
+
+def scrub(value, _rules=None):
+    """`value` (a string, or a JSON value holding strings, keys included) with the personal data of the comment above
+    replaced by fixed words; any other value is returned as it is."""
+    rules = _private() if _rules is None else _rules
+    if isinstance(value, str):
+        for pattern, word in rules:
+            value = pattern.sub(word, value)
+        return value
+    if isinstance(value, dict):
+        return {scrub(k, rules): scrub(v, rules) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [scrub(v, rules) for v in value]
+    return value
+
+
 def _closed(rows: list[dict]) -> tuple[set, set]:
     """(digests of completed open lines, digests of abandoned open lines)."""
     return ({row.get("opens") for row in rows if row.get("event") == "complete"},
@@ -700,6 +755,10 @@ def rehearsal_record(repo, commit: str, look: str, checked: dict, pins: dict, le
     if not isinstance(ran, dict) or sorted(ran) != sorted(pinned.RUNTIME) or not all(isinstance(v, str)
                                                                                     for v in ran.values()):
         raise Refused("the rehearsal's output does not record where it ran (Correction 46)")
+    machine = strict_json(output.read_bytes()).get("system")
+    if not isinstance(machine, dict) or not all(isinstance(machine.get(k), str) for k in pinned.SYSTEM_COMPARED):
+        raise Refused("the rehearsal's output does not record the machine it ran on beyond numpy (the interpreter, the "
+                      "C library, the installed distributions, the isolation; the critic's ruling Q34): rehearse again")
     if result.get("n") != checked["sizes"]:
         raise Refused("the rehearsal's n is not the thresholds file's n for this look")
     if valid.get("set_digest") != at_f:
@@ -707,7 +766,7 @@ def rehearsal_record(repo, commit: str, look: str, checked: dict, pins: dict, le
     if _set_of(output.read_bytes()) != valid:                # the valid line is the one the run wrote (pass 6)
         raise Refused("the rehearsal's valid line is not the one its output records under `set`")
     return {"digest": result["digest"], "output_sha256": result["output_sha256"], "verdict": result.get("verdict"),
-            "product_files": product["sha256"], "runtime": ran,
+            "product_files": product["sha256"], "runtime": ran, "system": machine,
             "set_digest": valid.get("set_digest"), "arm_digests": valid.get("arm_digests"), "voids": voids}
 
 
@@ -741,6 +800,7 @@ def open_look(*, look: str, mechanism: str, note: str, rehearsal_ledger=None, re
         raise Refused(f"this computer is not where the rehearsal ran ({', '.join(differ)} differ): the look runs on "
                       "the rehearsal's platform, Python minor version and numpy, so the open line is written there "
                       "too (Correction 46). Open it on the machine where the rehearsal ran, unchanged since.")
+    pinned.system_refusal(record["system"], "Repeat the rehearsal on this machine as it is now, then open the look.")
     t = math.floor(_seconds(clock(), "the clock"))
     r = earliest_round(t, MARGIN)
     entry = {"event": "open", "look": look, "mechanism": mechanism, **frozen, "thresholds_sha256": checked["sha256"],
@@ -821,6 +881,10 @@ def _environment(repo: Path, row: dict) -> None:
     if differ:
         raise Refused(f"this computer is not where the rehearsal ran ({', '.join(differ)} differ): a look runs on the "
                       f"rehearsal's platform, Python minor version and numpy (Correction 46). {pinned.CURE}")
+    pinned.system_refusal((row.get("rehearsal") or {}).get("system"),
+                          "Restore the machine the rehearsal recorded and run this again before the 7-day limit; "
+                          "otherwise the open line is abandoned, counts as \"unsupported\", and a new look needs a new "
+                          "rehearsal on the machine as it is then.")
     commit = row.get("freeze_commit")
     if not isinstance(commit, str) or not _HEX40_64.fullmatch(commit) or not _has(repo, commit):
         raise Refused("the open line's freeze commit is not in this checkout")
@@ -1558,7 +1622,7 @@ def main(argv=None) -> int:
             for item in report:
                 print(f"{_shown(item['look'], _NAME)}: {item['status']}")
                 for problem in item["problems"]:
-                    print(f"  - {problem}")
+                    print(f"  - {scrub(problem)}")          # the report is committed: no personal data (scrub)
             for text in report_lines(args.repo, report, data):
                 print(text)
             return 1 if any(item["problems"] for item in report) else 0
@@ -1572,8 +1636,8 @@ __all__ = ["Abandon", "CHAIN_HASH", "DOMAIN", "GENERATOR_NAME", "GENESIS", "HOST
            "MARGIN", "PERIOD", "PREREGISTRATION_NAME", "PUSH_LEAD", "RELAYS", "Refused", "STREAM_DOMAIN",
            "abandon_look", "agreed_round", "canonical", "complete_look", "derive_seed", "earliest_round",
            "fetch_round", "freeze_check", "generator", "github_repository", "line_digest", "look_names", "open_look",
-           "push_witness", "read_ledger", "rehearsal_record", "round_at", "round_time", "round_url", "seed_encoding", "seed_of", "stream",
-           "verify"]
+           "push_witness", "read_ledger", "rehearsal_record", "round_at", "round_time", "round_url", "scrub", "seed_encoding",
+           "seed_of", "stream", "verify"]
 
 if __name__ == "__main__":
     raise SystemExit(main())
