@@ -33,7 +33,7 @@ def test_transcript_model_order_status_authority_correction_search(instance):
         assert seg["seq"] == 1 and seg["status"] == "final" and seg["authority"] == "approximate"
         rows = tx.listing(db, session_id=sid)
         assert [r["utterance"] for r in rows] == ["u1", "r1"]
-        assert rows[1]["authority"] == "authoritative" and rows[1]["label"] == "NeuroSciFi"
+        assert rows[1]["authority"] == "authoritative" and rows[1]["label"] == "NeuroSF"
         fixed = tx.correct(db, seg["id"], "what is fifty percent of it", 104.0)
         assert fixed["text"] == "what is 50% of_it" and fixed["display_text"] == "what is fifty percent of it"
         with pytest.raises(Conflict):

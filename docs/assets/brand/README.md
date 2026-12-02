@@ -21,7 +21,7 @@ subtitle or any other subtext.
 |---|---|
 | `neuroscifi-icon.svg` | the existing brain icon (unchanged; hash-locked): the brain on its dark rounded tile, with its gentle pulse. Pocket's app icon and favicon are byte-identical copies |
 | `neuroscifi-emblem.svg` | the icon's drawing alone, still (no animation, no `<style>`), transparent, in the icon's own colours: for dark backgrounds |
-| `neuroscifi-emblem-light.svg`, `neuroscifi-emblem-dark.svg` | the same drawing coloured for the light and the dark theme (see "Colours") |
+| `neuroscifi-emblem-light.svg`, `neuroscifi-emblem-dark.svg` | the header emblem: the same drawing with its lines drawn heavier for small sizes (option A2, the owner's choice of 2026-12-02), coloured for the light and the dark theme (see "Colours"); the apps inline this drawing in their headers |
 | `neuroscifi-emblem-mono-light.svg`, `neuroscifi-emblem-mono-dark.svg` | one-colour versions: dark ink `#1D191B` for light backgrounds, light ink `#EEE9EA` for dark backgrounds (print, forced colours, embossing) |
 | `neuroscifi-banner.svg` | the repository README's banner (1280 × 400): the icon's drawing and the NeuroSciFi wordmark, centred together on the card. No tagline, subtitle or description |
 | `neuroscifi-logo-light.svg`, `neuroscifi-logo-dark.svg` | the horizontal logo: emblem and NeuroSciFi wordmark side by side, transparent, for documents on light or dark pages |
@@ -96,10 +96,12 @@ their colour; the outline and nodes are drawn at full strength.
 `options/emblem-options.png` (and `.svg`) shows four drawings at 24, 28, 32, 36 and 48 px, at actual size and
 enlarged 3 times, on both themes, and each at 32 px beside a 300 px gray circle standing in for the entity:
 
-- **A: the existing brain icon, unchanged.** This is what the headers will use (the identity directive: "Preserve
-  the icon's original visual character ... Avoid redesigning, replacing, or unnecessarily stylizing the existing
-  logo").
-- **A2: the same drawing, its lines drawn heavier for small sizes.** Every path and every node of the icon is kept
+- **A: the existing brain icon, unchanged.** Recommended at first (the identity directive: "Preserve the icon's
+  original visual character ... Avoid redesigning, replacing, or unnecessarily stylizing the existing logo"); the
+  large files (the 1024 px emblem PNGs, the launch screens, the banner and the logos) still draw A.
+- **A2: the same drawing, its lines drawn heavier for small sizes.** The owner chose A2 for the headers
+  (2026-12-02): it is the drawing of `neuroscifi-emblem-{light,dark}.svg`, of the NeuroSF lockup and of the emblem
+  inline in the console's and Pocket's headers. Every path and every node of the icon is kept
   exactly (the same path data and node centres as A); only line widths, opacities, the node radius and the inner
   tint change, as an optical size for sizes below 48 px. Drawn 32 px tall: the outline 1.5 px, the folds 1 px at full
   opacity, the links 0.5 px at opacity 0.6, the nodes 0.6 px in radius (exact values below the table). On the light
@@ -183,7 +185,7 @@ Rendered by Chromium in the still pose (as `build_app_icons.py` renders Pocket's
 | `raster/pwa-192.png`, `raster/pwa-512.png` | installable web app icons (manifest `purpose: any`) |
 | `raster/pwa-maskable-512.png` | Android adaptive icon shapes (manifest `purpose: maskable`, full square) |
 | `raster/launch-light-1080x1920.png`, `launch-dark-1080x1920.png` | launch (splash) screens: the emblem, 320 px, on the theme's background |
-| `raster/emblem-light-1024.png`, `emblem-dark-1024.png` | the emblem in high resolution, transparent |
+| `raster/emblem-light-1024.png`, `emblem-dark-1024.png` | the emblem in high resolution, transparent (drawing A: at this size the icon's own lines are clear) |
 | `raster/neuroscifi-logo-light-2048w.png`, `neuroscifi-logo-dark-2048w.png` | the horizontal logo, 2048 px wide, transparent |
 | `raster/social-preview-1280x640.png` | the repository's social preview image (GitHub's 1280 × 640) |
 | `options/raster/option-*.png` | the four header emblem drawings at 24, 28, 32, 36 and 48 px, for the evidence sheet and its tests |
@@ -204,10 +206,12 @@ not its pixels.
 
 ## Not done in this part
 
-- The emblem is not yet in the application headers: the console and Pocket headers still show the NeuroSciFi
-  wordmark, written by `build_wordmark.py` (a later package replaces it with the emblem).
 - Pocket's app icons and the favicon in the apps are unchanged (`build_app_icons.py`; they are the icon itself).
-- NeuroSF is not used anywhere in the applications yet.
+- The header emblem link goes to Overview (console) and to the top of the page (Pocket); the Presence view (3B) will
+  point it at the entity.
+
+The application headers show the emblem alone (package 2D-build, 2026-12-02); NeuroSF appears in the apps only where
+a sentence must name the product (`docs/ui/BRAND_IDENTITY.md` §4).
 
 ## The NeuroSciFi wordmark
 
@@ -272,8 +276,8 @@ stroke and never meets the background):
 - Clear space: half the cap height on every side of the outline box (the box includes the S and F flourishes and the
   R's tail); nothing should come closer.
 - Display cut (banner, standalone files): 64 px tall or more (cap height 43 px).
-- Small cut (app headers): 24 px tall or more; the headers use 32 px, and 28 px at 480 px wide and below. Under
-  24 px the nested c closes up: use the brain icon, or the name in text.
+- Small cut: 24 px tall or more. Under 24 px the nested c closes up: use the brain icon, or the name in text. The
+  application headers show the emblem, not the wordmark.
 - Do not set the wordmark in a font, recolour it outside the gray-matter family, move the nested letters out of their
   hosts, or change the brain icon.
 
@@ -286,12 +290,14 @@ python scripts/brand/build_wordmark.py --report  # glyph gaps and the outline bo
 .venv/bin/python -m pytest -q tests/test_brand_wordmark.py
 ```
 
-The generator owns the wordmark block between the `nsf-wordmark:begin` and `nsf-wordmark:end` markers in
-`src/neuroscifi/console/web/index.html` and `src/neuroscifi/pocket/web/index.html`, and in
-`src/neuroscifi/presence/web/theme.css`; `build_brand.py` places its banner block in the banner. Edit the geometry,
-palette or layout constants in the script, never the outputs. A change to Pocket's `index.html` or `theme.css` also
-needs a new shell cache name in `src/neuroscifi/pocket/web/sw.js` (and in `tests/js/offline_check.mjs`) so installed
-Pockets fetch it.
+The wordmark lives in brand files only; `build_wordmark.py` writes no application page. `build_brand.py` owns the
+header emblem: the block between the `nsf-emblem:begin` and `nsf-emblem:end` markers in
+`src/neuroscifi/console/web/index.html` and `src/neuroscifi/pocket/web/index.html` (the A2 drawing, inline, with its
+own gradient ids and no colour of its own), and the `/* nsf-emblem:begin */` block of
+`src/neuroscifi/presence/web/theme.css` (the `--em-*` colours for both themes, the sizes per device class and the
+link's box); it also places its banner block in the banner. Edit the geometry, palette or layout constants in the
+scripts, never the outputs. A change to Pocket's `index.html` or `theme.css` also needs a new shell cache name in
+`src/neuroscifi/pocket/web/sw.js` (and in `tests/js/offline_check.mjs`) so installed Pockets fetch it.
 
 ### App icons (Pocket on a home screen)
 

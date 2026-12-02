@@ -1,5 +1,5 @@
 {
- "about": "Brand-identity audit of the running product's web interfaces and the Python that writes what they show, at commit dc64085 (branch presence; no product code changed since). One entry per brand instance a person can see, hear or have read to them; treatments follow .omc/handoffs/presence/IDENTITY_DIRECTIVE.md and the header correction (.omc/handoffs/presence/DIRECTIVE.md:1844-1869). Read with docs/ui/BRAND_IDENTITY.md.",
+ "about": "Brand-identity audit of the running product's web interfaces and the Python that writes what they show, at commit dc64085 (branch presence; no product code changed since). One entry per brand instance a person can see, hear or have read to them; treatments follow .omc/handoffs/presence/IDENTITY_DIRECTIVE.md and the header correction (.omc/handoffs/presence/DIRECTIVE.md:1844-1869). Read with docs/ui/BRAND_IDENTITY.md. Brought into line by package 2D-build (2026-12-02) with the owner's answers of that day (O1 the header icon A2; O22 the terminal unchanged; O23 the voice says \"Neuro S F\"; O24 the installed app's names unchanged; O25 tab titles \"NeuroSF · …\") and with what was built: `change` is the product's words now where `done` is \"built\", and `done` is \"unchanged\" where the entry kept its words. tests/test_brand_identity.py reads this file as its allow-list (by file and words).",
  "commit": "dc64085",
  "treatments": {
   "icon-only": "the brain icon alone; a visible name here is removed or never added",
@@ -19,12 +19,15 @@
    "where_seen": "the browser tab, the window title, bookmarks and history; announced by a screen reader when the page loads",
    "visible": "metadata",
    "context": "Yes: the owner opened the console from `nsf console` or `nsf start`; the brain favicon sits beside the title in the tab.",
-   "treatment": "icon-only",
-   "reason": "\"The brain icon alone should be sufficient wherever the user already understands which product they are using\": the favicon carries the brand in the tab, so the title names only the page.",
-   "change": "<title>Owner console</title>",
+   "treatment": "neurosf-text",
+   "reason": "The owner's answer O25 (2026-12-02, the default he kept): a short name first, \"NeuroSF · …\", the same separator and order as the other titles. A title is also read where the icon is absent (history, window lists, a screen reader switching pages), so the short name helps there.",
+   "change": "<title>NeuroSF · Owner console</title>",
    "inventory_row": null,
-   "tests_pinning": [],
-   "risk": "WCAG 2.4.2 Page Titled still met (\"Owner console\" names the page). History and bookmarks made before the change keep the old title. start_cli.py:324 should change with it (entry start-opener-title)."
+   "tests_pinning": [
+    "tests/test_brand_identity.py"
+   ],
+   "risk": "WCAG 2.4.2 Page Titled still met (\"Owner console\" names the page). History and bookmarks made before the change keep the old title. start_cli.py:324 should change with it (entry start-opener-title).",
+   "done": "built"
   },
   {
    "id": "console-favicon",
@@ -42,7 +45,8 @@
    "tests_pinning": [
     "tests/test_brand_wordmark.py:91"
    ],
-   "risk": "icon.svg is hash-locked (tests/test_brand_wordmark.py:21-25); do not edit it."
+   "risk": "icon.svg is hash-locked (tests/test_brand_wordmark.py:21-25); do not edit it.",
+   "done": "unchanged"
   },
   {
    "id": "console-header-wordmark",
@@ -55,16 +59,16 @@
    "context": "Yes: it is the console's own header; today no icon is in the header (the Presence figure is the only other mark).",
    "treatment": "icon-only",
    "reason": "The owner's header correction (DIRECTIVE.md:1847-1861): headers show \"exclusively\" the brain emblem, upper left, as a return action with \"an accessible NeuroSciFi label without visible text\"; the identity directive: \"Prefer icon-only branding in persistent headers\".",
-   "change": "Replace the wordmark block and its <span class=\"brand\"> with <a id=\"emblem\" class=\"nsf-emblem\" href=\"#overview\" aria-label=\"NeuroSciFi\" aria-describedby=\"emblemHint\" title=\"Back to Overview\"><!-- nsf-emblem:begin (generated) --><svg class=\"nsf-em\" aria-hidden=\"true\" focusable=\"false\">(the static brain drawing of docs/assets/brand/neuroscifi-emblem.svg, colours from --em-* tokens)</svg><!-- nsf-emblem:end --></a><span id=\"emblemHint\" class=\"vh\">Back to Overview</span>; drawn 36 px at 1200 px wide and above, 32 px from 600 px, 28 px below 600 px (RESPONSIVE_SPEC §4); the link box 44 x 44 (fits today's 48 px content height). 3B later changes href to #presence and the hint to \"Back to Presence\".",
+   "change": "Replaced by one emblem link <a id=\"emblem\" class=\"nsf-emblem\" href=\"#overview\" aria-label=\"NeuroSciFi\" aria-describedby=\"emblemHint\" title=\"Back to Overview\"> holding only the generated nsf-emblem block (the A2 drawing, inline, aria-hidden, colours from the --em-* tokens of the nsf-emblem block in presence/web/theme.css), with <span id=\"emblemHint\" hidden>Back to Overview</span> beside it; drawn 28 / 32 / 36 px by device class (RESPONSIVE_SPEC §1.1, §4); link box 44 x 44 in both apps, one rule in the nsf-emblem block of presence/web/theme.css: margin-block and margin-inline-start calc((var(--emblem-size) - var(--emblem-target)) / 2), so in its row the box takes only the drawn size (no header grows) and the drawing's start edge is the content edge (flush, as the wordmark was); the box reaches 8 / 6 / 4 px (phone / tablet / desktop) into the header's padding. The hint is `hidden`, read once as the link's description. 3B later points the link at the Presence page (its section is `home`; `presence` is already the header's presence host) with the hint \"Back to Presence\".",
    "inventory_row": null,
    "tests_pinning": [
-    "tests/test_brand_wordmark.py:117",
-    "tests/test_brand_wordmark.py:123",
-    "tests/console/test_feature_parity_inventory.py:263",
-    "tests/console/test_feature_parity_inventory.py:282",
-    "tests/console/test_palette_rule.py:21"
+    "tests/test_brand_identity.py",
+    "tests/test_brand_wordmark.py",
+    "tests/console/test_feature_parity_inventory.py",
+    "tests/console/test_palette_rule.py"
    ],
-   "risk": "Hash-locked generated block: the generator (scripts/brand/) must own the new nsf-emblem block, or tests/test_brand_wordmark.py:46 fails on stale outputs. The seven nsfwm-* ids are listed in docs/ui/feature-parity.json structural_ids.console and must leave there, and the new ids (emblem, emblemHint) must be placed in a row or in structural_ids, or the inventory tests fail. The palette rule (tests/console/test_palette_rule.py:21) needs the --em- exception of ADR-099. .brandline CSS (console.css:21-27) uses --wm-h and --wm-descent; those rules go with the wordmark. A new link adds one tab stop after the skip link."
+   "risk": "Hash-locked generated block: the generator (scripts/brand/) must own the new nsf-emblem block, or tests/test_brand_wordmark.py:46 fails on stale outputs. The seven nsfwm-* ids are listed in docs/ui/feature-parity.json structural_ids.console and must leave there, and the new ids (emblem, emblemHint) must be placed in a row or in structural_ids, or the inventory tests fail. The palette rule (tests/console/test_palette_rule.py:21) needs the --em- exception of ADR-099. .brandline CSS (console.css:21-27) uses --wm-h and --wm-descent; those rules go with the wordmark. A new link adds one tab stop after the skip link.",
+   "done": "built"
   },
   {
    "id": "console-header-product",
@@ -77,10 +81,11 @@
    "context": "Yes: the same words are the tab title and the footer, and each view has its own heading.",
    "treatment": "none",
    "reason": "The header correction removes \"branding text, taglines, subtitles and descriptive text from all application headers\"; this is the product line of the header lockup, so it leaves with the wordmark (ADR-100).",
-   "change": "Remove the <span class=\"product\"> element (and its .brandline/.product CSS); \"Owner console\" stays in the tab title and the footer.",
+   "change": "Removed with its .brandline, .brand and .product rules (console.css); \"Owner console\" stays in the tab title, the footer and the locked page's heading. Consequence, an intentional exception to \"nothing moved\": at tablet width (measured at 820 px) the header was two rows only because the wordmark and \"Owner console\" did not fit beside the entity and the status; it is one row now, 99.14 -> 67.80 px, in every view whose entity is in the header.",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "Layout: .brandline is the flex item with margin-right:auto that pushes the instance status right; the emblem link must take that role. Not an inventory control."
+   "risk": "Layout: .brandline is the flex item with margin-right:auto that pushes the instance status right; the emblem link must take that role. Not an inventory control.",
+   "done": "built"
   },
   {
    "id": "console-voice-lede",
@@ -99,7 +104,8 @@
     "tests/console/test_feature_parity_inventory.py:321",
     "tests/console/test_feature_parity_inventory.py:384"
    ],
-   "risk": "Disclosure gate: docs/ui/feature-parity.json words and an owner_approved_changes entry (id, reason, approved_by_owner_on) are needed, or tests/console/test_feature_parity_inventory.py:384 fails."
+   "risk": "Disclosure gate: docs/ui/feature-parity.json words and an owner_approved_changes entry (id, reason, approved_by_owner_on) are needed, or tests/console/test_feature_parity_inventory.py:384 fails.",
+   "done": "built"
   },
   {
    "id": "console-phones-start",
@@ -115,7 +121,8 @@
    "change": "Run <code>nsf start</code> (it runs Pocket for you), then try again.",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None in tests (tests/test_phone_setup.py:303 pins the terminal sentence of start_cli.py:516, which stays)."
+   "risk": "None in tests (tests/test_phone_setup.py:303 pins the terminal sentence of start_cli.py:516, which stays).",
+   "done": "built"
   },
   {
    "id": "console-phones-cert-path",
@@ -131,7 +138,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "Changing it would send the owner to a menu entry that does not exist."
+   "risk": "Changing it would send the owner to a menu entry that does not exist.",
+   "done": "unchanged"
   },
   {
    "id": "console-made-lede",
@@ -150,7 +158,8 @@
     "tests/console/test_feature_parity_inventory.py:321",
     "tests/console/test_feature_parity_inventory.py:384"
    ],
-   "risk": "None: unchanged, so the disclosure gate is untouched. Intentional exception (BRAND_IDENTITY.md, exception 1)."
+   "risk": "None: unchanged, so the disclosure gate is untouched. Intentional exception (BRAND_IDENTITY.md, exception 1).",
+   "done": "unchanged"
   },
   {
    "id": "console-footer",
@@ -166,7 +175,8 @@
    "change": "Owner console · loopback only",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None in tests; the footer also holds the #announce toast element, which must stay."
+   "risk": "None in tests; the footer also holds the #announce toast element, which must stay.",
+   "done": "built"
   },
   {
    "id": "console-research-auto",
@@ -184,7 +194,8 @@
    "tests_pinning": [
     "tests/e2e/test_console_uat.py:491"
    ],
-   "risk": "The comment at console.js:1423 quotes the label; update it with the label. The option's value (\"\", sent as auto) does not change."
+   "risk": "The comment at console.js:1423 quotes the label; update it with the label. The option's value (\"\", sent as auto) does not change.",
+   "done": "built"
   },
   {
    "id": "console-worker-service",
@@ -200,7 +211,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "console-worker-hint",
@@ -216,7 +228,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "console-made-counts",
@@ -232,7 +245,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None. Intentional exception 1."
+   "risk": "None. Intentional exception 1.",
+   "done": "unchanged"
   },
   {
    "id": "console-made-badge",
@@ -248,7 +262,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None. Intentional exception 1; it repeats once per made item, as a provenance label, not decoration."
+   "risk": "None. Intentional exception 1; it repeats once per made item, as a provenance label, not decoration.",
+   "done": "unchanged"
   },
   {
    "id": "console-forget-confirm",
@@ -267,7 +282,8 @@
     "tests/console/test_feature_parity_inventory.py:321",
     "tests/console/test_feature_parity_inventory.py:384"
    ],
-   "risk": "None: unchanged. Intentional exception 1."
+   "risk": "None: unchanged. Intentional exception 1.",
+   "done": "unchanged"
   },
   {
    "id": "pocket-title",
@@ -278,12 +294,15 @@
    "where_seen": "the phone browser's tab and tab switcher, history and bookmarks; announced by a screen reader on load; not the home-screen name (that is apple-mobile-web-app-title and the manifest's short_name)",
    "visible": "metadata",
    "context": "Yes: the person opened Pocket; the brain favicon is in the tab.",
-   "treatment": "icon-only",
-   "reason": "The favicon carries the brand in the tab (\"The brain icon alone should be sufficient\").",
-   "change": "<title>Pocket</title>",
+   "treatment": "neurosf-text",
+   "reason": "The owner's answer O25 (2026-12-02, the default he kept): a short name first, \"NeuroSF · …\", the same separator and order as the other titles. A title is also read where the icon is absent (history, window lists, a screen reader switching pages), so the short name helps there.",
+   "change": "<title>NeuroSF · Pocket</title>",
    "inventory_row": null,
-   "tests_pinning": [],
-   "risk": "Pocket's index.html is in the service worker's shell: bump CACHE in sw.js:1 (and tests/js/offline_check.mjs:26) so installed Pockets fetch the new page."
+   "tests_pinning": [
+    "tests/test_brand_identity.py"
+   ],
+   "risk": "Pocket's index.html is in the service worker's shell: bump CACHE in sw.js:1 (and tests/js/offline_check.mjs:26) so installed Pockets fetch the new page.",
+   "done": "built"
   },
   {
    "id": "pocket-favicons",
@@ -301,7 +320,8 @@
    "tests_pinning": [
     "tests/test_brand_wordmark.py:91"
    ],
-   "risk": "Hash-locked icon; PNGs rendered by scripts/brand/build_app_icons.py."
+   "risk": "Hash-locked icon; PNGs rendered by scripts/brand/build_app_icons.py.",
+   "done": "unchanged"
   },
   {
    "id": "pocket-touch-icon",
@@ -319,7 +339,8 @@
    "tests_pinning": [
     "tests/test_brand_wordmark.py:91"
    ],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "pocket-apple-title",
@@ -335,7 +356,8 @@
    "change": "no change (the duplicate tag is harmless and outside this refinement's scope)",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "Home-screen labels never update on phones that already installed Pocket."
+   "risk": "Home-screen labels never update on phones that already installed Pocket.",
+   "done": "unchanged"
   },
   {
    "id": "pocket-header-wordmark",
@@ -348,16 +370,16 @@
    "context": "Yes: the person opened Pocket; no icon is in the header today.",
    "treatment": "icon-only",
    "reason": "Header correction (DIRECTIVE.md:1847-1861) and \"Prefer icon-only branding in persistent headers\".",
-   "change": "Replace with <a id=\"emblem\" class=\"nsf-emblem\" href=\"#main\" aria-label=\"NeuroSciFi\" aria-describedby=\"emblemHint\" title=\"Back to the top\"> + the same generated nsf-emblem block + <span id=\"emblemHint\" class=\"vh\">Back to the top</span>; drawn 28 px below 600 px, 32 px from 600 px, 36 px from 1200 px; link box 40 x 40 in today's 60 px header (10 px padding top and bottom leaves 40 px; 44 would grow the header), 44 x 44 when 3B sets --header-h. 3B later changes href to #presence and the hint to \"Back to Presence\".",
+   "change": "Replaced by one emblem link <a id=\"emblem\" class=\"nsf-emblem\" href=\"#main\" aria-label=\"NeuroSciFi\" aria-describedby=\"emblemHint\" title=\"Back to the top\"> holding only the generated nsf-emblem block (the A2 drawing, inline, aria-hidden, colours from the --em-* tokens of the nsf-emblem block in presence/web/theme.css), with <span id=\"emblemHint\" hidden>Back to the top</span> beside it; drawn 28 / 32 / 36 px by device class (RESPONSIVE_SPEC §1.1, §4); link box 44 x 44 in both apps, one rule in the nsf-emblem block of presence/web/theme.css: margin-block and margin-inline-start calc((var(--emblem-size) - var(--emblem-target)) / 2), so in its row the box takes only the drawn size (no header grows) and the drawing's start edge is the content edge (flush, as the wordmark was); the box reaches 8 / 6 / 4 px (phone / tablet / desktop) into the header's padding. The hint is `hidden`, read once as the link's description. 3B later points the link at the Presence page (its section is `home`; `presence` is already the header's presence host) with the hint \"Back to Presence\". (Before this rule Pocket's box took margin-block -2.5px of its own; the 40 x 40 box first written here grew the header to 61 px and missed the 44 px coarse-pointer target of tests/e2e/test_ui_matrix.py.)",
    "inventory_row": null,
    "tests_pinning": [
-    "tests/test_brand_wordmark.py:117",
-    "tests/test_brand_wordmark.py:123",
-    "tests/console/test_feature_parity_inventory.py:263",
-    "tests/console/test_feature_parity_inventory.py:282",
-    "tests/console/test_palette_rule.py:21"
+    "tests/test_brand_identity.py",
+    "tests/test_brand_wordmark.py",
+    "tests/console/test_feature_parity_inventory.py",
+    "tests/console/test_palette_rule.py"
    ],
-   "risk": "As console-header-wordmark; in addition Pocket's index.html is in the service worker shell (bump CACHE, sw.js:1 and tests/js/offline_check.mjs:26), and #linkstate (pinned by about 30 e2e assertions) must stay in the header unchanged."
+   "risk": "As console-header-wordmark; in addition Pocket's index.html is in the service worker shell (bump CACHE, sw.js:1 and tests/js/offline_check.mjs:26), and #linkstate (pinned by about 30 e2e assertions) must stay in the header unchanged.",
+   "done": "built"
   },
   {
    "id": "pocket-footer",
@@ -373,7 +395,8 @@
    "change": "Mobile sensory bridge",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "Shell cache bump as for pocket-title. tests/e2e/test_pocket_uat.py:410 checks that a footer exists outside main: keep the element."
+   "risk": "Shell cache bump as for pocket-title. tests/e2e/test_pocket_uat.py:410 checks that a footer exists outside main: keep the element.",
+   "done": "built"
   },
   {
    "id": "manifest-name",
@@ -389,7 +412,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None. A change would not reach phones that already installed Pocket (iOS never; Android only through Chrome's own update of the installed app)."
+   "risk": "None. A change would not reach phones that already installed Pocket (iOS never; Android only through Chrome's own update of the installed app).",
+   "done": "unchanged"
   },
   {
    "id": "manifest-short-name",
@@ -405,7 +429,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "manifest-description",
@@ -421,7 +446,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "manifest-icons",
@@ -440,7 +466,8 @@
     "tests/test_brand_wordmark.py:91",
     "tests/test_mobile_http.py:196"
    ],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "manifest-shortcut-icons",
@@ -458,7 +485,8 @@
    "tests_pinning": [
     "tests/test_mobile_http.py:195"
    ],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "push-title",
@@ -477,7 +505,8 @@
     "tests/js/offline_check.mjs:46",
     "tests/e2e/test_pocket_push_e2e.py:157"
    ],
-   "risk": "sw.js is the service worker: bump CACHE (sw.js:1 \"neuroscifi-pocket-shell-28\" -> -29; tests/js/offline_check.mjs:26 names it). The browser picks up the new worker on its next update check."
+   "risk": "sw.js is the service worker: bump CACHE (sw.js:1 \"neuroscifi-pocket-shell-28\" -> -29; tests/js/offline_check.mjs:26 names it). The browser picks up the new worker on its next update check.",
+   "done": "built"
   },
   {
    "id": "push-icon",
@@ -495,7 +524,8 @@
    "tests_pinning": [
     "tests/js/offline_check.mjs:46"
    ],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "local-notification",
@@ -511,7 +541,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "icon-asset-title",
@@ -530,7 +561,8 @@
     "tests/test_brand_wordmark.py:21",
     "tests/test_brand_wordmark.py:84"
    ],
-   "risk": "Hash-locked file (byte-identical to docs/assets/brand/neuroscifi-icon.svg)."
+   "risk": "Hash-locked file (byte-identical to docs/assets/brand/neuroscifi-icon.svg).",
+   "done": "unchanged"
   },
   {
    "id": "setup-title",
@@ -541,12 +573,15 @@
    "where_seen": "the phone browser's tab and tab switcher while setting Pocket up",
    "visible": "metadata",
    "context": "The page shows the brain icon above its heading, and the favicon is in the tab.",
-   "treatment": "icon-only",
-   "reason": "The icon already identifies the product on this onboarding page; the heading names the task.",
-   "change": "<title>Set up Pocket</title>",
+   "treatment": "neurosf-text",
+   "reason": "The owner's answer O25 (2026-12-02, the default he kept): a short name first, \"NeuroSF · …\", the same separator and order as the other titles. A title is also read where the icon is absent (history, window lists, a screen reader switching pages), so the short name helps there.",
+   "change": "<title>NeuroSF · Set up Pocket</title>",
    "inventory_row": null,
-   "tests_pinning": [],
-   "risk": "None (setup.html is served by setup_page.py, not cached by the service worker)."
+   "tests_pinning": [
+    "tests/test_brand_identity.py"
+   ],
+   "risk": "None (setup.html is served by setup_page.py, not cached by the service worker).",
+   "done": "built"
   },
   {
    "id": "setup-favicon",
@@ -562,7 +597,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "setup-intro-icon",
@@ -578,7 +614,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "Intentional exception 2: this is the app-icon tile (dark rounded square, with its pulse unless reduced motion is set), not the static header emblem."
+   "risk": "Intentional exception 2: this is the app-icon tile (dark rounded square, with its pulse unless reduced motion is set), not the static header emblem.",
+   "done": "unchanged"
   },
   {
    "id": "setup-download",
@@ -594,7 +631,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "setup-android-name",
@@ -610,7 +648,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "setup-ios-trust",
@@ -626,7 +665,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "setup-android-file",
@@ -642,7 +682,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "setup-verify-ios",
@@ -658,7 +699,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "setup-verify-android",
@@ -674,7 +716,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "gallery-title",
@@ -685,12 +728,15 @@
    "where_seen": "the browser tab of the development gallery",
    "visible": "metadata",
    "context": "Yes: the person opened this app themselves, and the favicon is in the tab.",
-   "treatment": "icon-only",
-   "reason": "The favicon carries the brand in the tab.",
-   "change": "<title>Presence gallery</title>",
+   "treatment": "neurosf-text",
+   "reason": "The owner's answer O25 (2026-12-02, the default he kept): a short name first, \"NeuroSF · …\", the same separator and order as the other titles. A title is also read where the icon is absent (history, window lists, a screen reader switching pages), so the short name helps there.",
+   "change": "<title>NeuroSF · Presence gallery</title>",
    "inventory_row": null,
-   "tests_pinning": [],
-   "risk": "None."
+   "tests_pinning": [
+    "tests/test_brand_identity.py"
+   ],
+   "risk": "None.",
+   "done": "built"
   },
   {
    "id": "gallery-favicon",
@@ -706,7 +752,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None. The gallery has no header brand today and gets none (no new brand surface)."
+   "risk": "None. The gallery has no header brand today and gets none (no new brand surface).",
+   "done": "unchanged"
   },
   {
    "id": "voice-mode-text",
@@ -722,7 +769,8 @@
    "change": "You speak or type; answers come as text and speech.",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "Pocket shell cache: voice-ui.mjs is precached (bump CACHE)."
+   "risk": "Pocket shell cache: voice-ui.mjs is precached (bump CACHE).",
+   "done": "built"
   },
   {
    "id": "voice-consent",
@@ -741,7 +789,8 @@
     "tests/console/test_feature_parity_inventory.py:321",
     "tests/console/test_feature_parity_inventory.py:384"
    ],
-   "risk": "Two inventory rows carry these words (console.disclose.voice-consent and pocket.disclose.voice-consent): both need the new words and an owner approval each. Pocket shell cache bump."
+   "risk": "Two inventory rows carry these words (console.disclose.voice-consent and pocket.disclose.voice-consent): both need the new words and an owner approval each. Pocket shell cache bump.",
+   "done": "built"
   },
   {
    "id": "voice-speaking",
@@ -759,7 +808,8 @@
    "tests_pinning": [
     "tests/e2e/test_t4_ux.py:165"
    ],
-   "risk": "Shell cache bump."
+   "risk": "Shell cache bump.",
+   "done": "built"
   },
   {
    "id": "voice-speaker-label",
@@ -775,7 +825,8 @@
    "change": "const who = seg.speaker === \"user\" ? \"You\" : \"NeuroSF\"",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "It repeats once per answer by design (a speaker label, not decoration). The data value \"neuroscifi\" (voice-ui.mjs:187, hub.py:1110, transcripts.py:198, the CSS class nsfv-neuroscifi) does not change."
+   "risk": "It repeats once per answer by design (a speaker label, not decoration). The data value \"neuroscifi\" (voice-ui.mjs:187, hub.py:1110, transcripts.py:198, the CSS class nsfv-neuroscifi) does not change.",
+   "done": "built"
   },
   {
    "id": "voicecheck-speaker",
@@ -791,7 +842,8 @@
    "change": "NeuroSF says one sentence through your speaker or headphones.",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "Shell cache bump."
+   "risk": "Shell cache bump.",
+   "done": "built"
   },
   {
    "id": "voicecheck-barge",
@@ -807,7 +859,8 @@
    "change": "NeuroSF talks for about 20 seconds. After a few words, say \"stop\" clearly.",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "Shell cache bump."
+   "risk": "Shell cache bump.",
+   "done": "built"
   },
   {
    "id": "voicecheck-echo",
@@ -823,7 +876,8 @@
    "change": "NeuroSF talks again. Stay silent and let it finish: its own voice must not interrupt it.",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "Shell cache bump."
+   "risk": "Shell cache bump.",
+   "done": "built"
   },
   {
    "id": "voicecheck-report",
@@ -842,7 +896,8 @@
     "tests/console/test_feature_parity_inventory.py:321",
     "tests/console/test_feature_parity_inventory.py:384"
    ],
-   "risk": "Rows console.disclose.voice-check-report and pocket.disclose.voice-check-report; owner approval for each. Shell cache bump."
+   "risk": "Rows console.disclose.voice-check-report and pocket.disclose.voice-check-report; owner approval for each. Shell cache bump.",
+   "done": "built"
   },
   {
    "id": "voicecheck-intro",
@@ -861,7 +916,8 @@
     "tests/console/test_feature_parity_inventory.py:321",
     "tests/console/test_feature_parity_inventory.py:384"
    ],
-   "risk": "Rows console.disclose.voice-check and pocket.disclose.voice-check; owner approval for each. Shell cache bump."
+   "risk": "Rows console.disclose.voice-check and pocket.disclose.voice-check; owner approval for each. Shell cache bump.",
+   "done": "built"
   },
   {
    "id": "transcript-label",
@@ -879,7 +935,8 @@
    "tests_pinning": [
     "tests/voice/test_hub_transcripts.py:36"
    ],
-   "risk": "Computed when read, so old transcripts show the new label too. tests/e2e/test_t4_ux.py:273 uses the old label only as fixture data."
+   "risk": "Computed when read, so old transcripts show the new label too. tests/e2e/test_t4_ux.py:273 uses the old label only as fixture data.",
+   "done": "built"
   },
   {
    "id": "transcript-correct-refused",
@@ -895,7 +952,8 @@
    "change": "only speech-recognition text can be corrected; NeuroSF and typed text are kept as is",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "built"
   },
   {
    "id": "voice-label-template",
@@ -911,7 +969,8 @@
    "change": "Template reply (no model involved)",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "The label is stored with each segment (detail.label): answers recorded before the change keep the old words."
+   "risk": "The label is stored with each segment (detail.label): answers recorded before the change keep the old words.",
+   "done": "built"
   },
   {
    "id": "voice-label-status",
@@ -927,7 +986,8 @@
    "change": "Status from its own records (no model involved)",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "As voice-label-template."
+   "risk": "As voice-label-template.",
+   "done": "built"
   },
   {
    "id": "voice-busy",
@@ -943,7 +1003,8 @@
    "change": "Still answering earlier requests; try again in a moment.",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "hub.py:974 prefixes it with \"busy: \"; the panel tests err.code, not the words (voice-ui.mjs:245)."
+   "risk": "hub.py:974 prefixes it with \"busy: \"; the panel tests err.code, not the words (voice-ui.mjs:245).",
+   "done": "built"
   },
   {
    "id": "voice-check-phrase",
@@ -954,14 +1015,16 @@
    "where_seen": "spoken aloud through the speaker in the Voice check (browser, hub.py:1012) and in `nsf voice selftest`",
    "visible": "spoken",
    "context": "Yes.",
-   "treatment": "neuroscifi-full",
-   "reason": "Spoken words: NeuroSF is a written wordmark; the voice says the official name, the one the speech engine has a checked pronunciation for (engines.py:254) and the one a person says to address it (commands.py:67).",
-   "change": "no change",
+   "treatment": "neurosf-text",
+   "reason": "The owner's answer O23 (2026-12-02): the voice says \"Neuro S F\". Spoken sentences that name the product write NeuroSF; the pronunciation entry (voice-pronunciation) makes the engine say the letters.",
+   "change": "This is NeuroSF. If you can hear this sentence clearly, answer yes.",
    "inventory_row": null,
    "tests_pinning": [
+    "tests/test_brand_identity.py",
     "tests/voice/test_http_engines.py:361"
    ],
-   "risk": "None."
+   "risk": "The playback step is confirmed by the person (heard or not), not scored by speech recognition, so the new words change no score.",
+   "done": "built"
   },
   {
    "id": "note-lead-reasoning",
@@ -984,7 +1047,8 @@
     "tests/inference/test_inference_reasoning.py:1158",
     "tests/inference/test_inference_reasoning.py:1160"
    ],
-   "risk": "Reports are stored: notes written before the change keep \"NeuroSciFi note:\". Spoken: add the pronunciation (entry voice-pronunciation) or the speech engine may say \"Neuro S F\". tests/test_pocket_research.py:473, tests/e2e/test_pocket_research_e2e.py:413 and tests/voice/test_commands_bridge.py:265 use the old lead only as fixture data."
+   "risk": "Reports are stored: notes written before the change keep \"NeuroSciFi note:\". Spoken: add the pronunciation (entry voice-pronunciation) or the speech engine may say \"Neuro S F\". tests/test_pocket_research.py:473, tests/e2e/test_pocket_research_e2e.py:413 and tests/voice/test_commands_bridge.py:265 use the old lead only as fixture data.",
+   "done": "built"
   },
   {
    "id": "note-lead-sense",
@@ -1003,7 +1067,8 @@
     "tests/webcortex/test_sense.py:100",
     "tests/webcortex/test_sense.py:322"
    ],
-   "risk": "As note-lead-reasoning."
+   "risk": "As note-lead-reasoning.",
+   "done": "built"
   },
   {
    "id": "research-rejected-why",
@@ -1021,7 +1086,8 @@
    "tests_pinning": [
     "tests/inference/test_inference_reasoning.py:1020"
    ],
-   "risk": "Stored in reports: older reports keep the old words."
+   "risk": "Stored in reports: older reports keep the old words.",
+   "done": "built"
   },
   {
    "id": "made-document-label",
@@ -1037,7 +1103,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None. Intentional exception 1."
+   "risk": "None. Intentional exception 1.",
+   "done": "unchanged"
   },
   {
    "id": "made-explorable-label-py",
@@ -1053,7 +1120,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "made-explorable-label-js",
@@ -1069,7 +1137,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "explorable.mjs is one pinned, audited file (made pages embed it): an edit would change every page's pin."
+   "risk": "explorable.mjs is one pinned, audited file (made pages embed it): an edit would change every page's pin.",
+   "done": "unchanged"
   },
   {
    "id": "made-explorable-generator",
@@ -1085,7 +1154,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "made-data-json",
@@ -1101,7 +1171,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "made-raster-software",
@@ -1117,7 +1188,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "made-stl-header",
@@ -1133,7 +1205,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "made-obj-comment",
@@ -1149,7 +1222,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "made-sound-software",
@@ -1165,7 +1239,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "ca-organisation",
@@ -1181,14 +1256,15 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "Changing it breaks the trust of every paired phone."
+   "risk": "Changing it breaks the trust of every paired phone.",
+   "done": "unchanged"
   },
   {
    "id": "ca-common-name",
    "surface": "setup",
    "file": "src/neuroscifi/pocket/tls.py",
    "line": 162,
-   "what": "NameAttribute(COMMON_NAME, \"NeuroSciFi Pocket CA (label)\")",
+   "what": "NameAttribute(COMMON_NAME, f\"NeuroSciFi Pocket CA ({label})\")",
    "where_seen": "the phone's certificate details and profile screen",
    "visible": "shown",
    "context": "As above.",
@@ -1197,7 +1273,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "As ca-organisation."
+   "risk": "As ca-organisation.",
+   "done": "unchanged"
   },
   {
    "id": "pocket-server-header",
@@ -1213,7 +1290,8 @@
    "change": "no change",
    "inventory_row": null,
    "tests_pinning": [],
-   "risk": "None."
+   "risk": "None.",
+   "done": "unchanged"
   },
   {
    "id": "start-opener-title",
@@ -1224,46 +1302,54 @@
    "where_seen": "the browser tab for a moment while `nsf start` opens the console, and the browser history",
    "visible": "metadata",
    "context": "Yes: the owner just ran `nsf start`.",
-   "treatment": "none",
-   "reason": "Follows the console's own tab title (console-title).",
-   "change": "<title>Owner console</title>",
+   "treatment": "neurosf-text",
+   "reason": "The owner's answer O25 (2026-12-02, the default he kept): a short name first, \"NeuroSF · …\", the same separator and order as the other titles. A title is also read where the icon is absent (history, window lists, a screen reader switching pages), so the short name helps there.",
+   "change": "<title>NeuroSF · Owner console</title> (written as NeuroSF &middot; Owner console)",
    "inventory_row": null,
-   "tests_pinning": [],
-   "risk": "None."
+   "tests_pinning": [
+    "tests/test_brand_identity.py"
+   ],
+   "risk": "None: the page forwards at once; its title shows for a moment in the browser's tab.",
+   "done": "built"
   },
   {
    "id": "voice-pronunciation",
    "surface": "voice",
    "file": "src/neuroscifi/voice/engines.py",
-   "line": 254,
+   "line": 255,
    "what": "PHONEMES = {\"neuroscifi\": \"nˈʊɹOsˌIfˌI\", ...}",
    "where_seen": "spoken aloud: how the voice pronounces the name",
    "visible": "spoken",
    "context": "n/a",
-   "treatment": "neuroscifi-full",
-   "reason": "The spoken name stays the official one; the written NeuroSF (now in the research note) must be spoken the same way, or the engine spells it out.",
-   "change": "Add \"neurosf\": \"nˈʊɹOsˌIfˌI\" (the same phonemes) so the written NeuroSF is spoken as NeuroSciFi; check it by the Kokoro -> Whisper round trip the comment at engines.py:250-252 describes.",
+   "treatment": "neurosf-text",
+   "reason": "The owner's answer O23 (2026-12-02): the voice says \"Neuro S F\", the letters, wherever the written NeuroSF is spoken (the research note, the voice check's sentence); \"neuroscifi\" keeps its phonemes.",
+   "change": "Add \"neurosf\": \"nˈʊɹO ˌɛs ˈɛf\" (the \"neuro\" of \"neuroscifi\", then misaki's names of the letters S and F), so the written NeuroSF is spoken \"Neuro S F\".",
    "inventory_row": null,
    "tests_pinning": [
+    "tests/test_brand_identity.py",
     "tests/voice/test_http_engines.py:360"
    ],
-   "risk": "A pronunciation entry, not a brand element; a voice server whose G2P fails still says it (inline phonemes)."
+   "risk": "A pronunciation entry, not a brand element; a voice server whose G2P fails still says it (inline phonemes). Not checked by the Kokoro -> Whisper round trip the comment at engines.py:250-252 describes: that needs the running speech servers, which package 2D-build may not use.",
+   "done": "built"
   },
   {
    "id": "voice-address",
    "surface": "voice",
    "file": "src/neuroscifi/voice/commands.py",
-   "line": 67,
+   "line": 68,
    "what": "_WAKE: the optional address \"NeuroSciFi, ...\" at the start of a spoken request (heard as \"New Roe Sci-Fi\", \"neuro sci fi\")",
    "where_seen": "what the person says to the voice (recognised, not shown)",
    "visible": "spoken",
    "context": "n/a",
    "treatment": "neuroscifi-full",
-   "reason": "The spoken address stays the official name; the page now writes NeuroSF, so a person may say it as written.",
-   "change": "Also accept the written form as heard: add (?:neuro\\W*s\\W*f) as an alternative to neuro...sci...fi in _WAKE, so \"NeuroSF, what ...\" is not taken into the request.",
+   "reason": "The spoken address keeps the official name and, by the owner's answer O23, also takes the short name as it is said, \"NeuroSF\", \"neuro S F\", \"neuro SF\".",
+   "change": "_WAKE takes (?:\\W*sci\\W*fi|sf|[^\\w']+s[^\\w']*f) after neuro (or how it is heard, \"new roe\"), so \"NeuroSF, what ...\", \"neuro s f ...\" and \"neuro sf ...\" are not taken into the request, while \"Neuro's F score ...\" and \"neuros f-statistics ...\" stay ordinary speech; the old forms still work.",
    "inventory_row": null,
-   "tests_pinning": [],
-   "risk": "Recognition only; nothing a person sees changes."
+   "tests_pinning": [
+    "tests/test_brand_identity.py"
+   ],
+   "risk": "Recognition only; nothing a person sees changes.",
+   "done": "built"
   },
   {
    "id": "self-names",
@@ -1276,14 +1362,16 @@
    "context": "n/a",
    "treatment": "unchanged-technical",
    "reason": "Protects behaviour: once the app writes NeuroSF, people will type it, and strip_local must keep the product's own name out of web search queries as it does today.",
-   "change": "Add \"NeuroSF\": SELF_NAMES = (\"NeuroSciFi\", \"Neuro SciFi\", \"Neuro-SciFi\", \"NeuroSF\")",
+   "change": "Add the short name as typed or dictated: SELF_NAMES = (\"NeuroSciFi\", \"Neuro SciFi\", \"Neuro-SciFi\", \"NeuroSF\", \"Neuro SF\", \"Neuro-SF\", \"Neuro S F\")",
    "inventory_row": null,
    "tests_pinning": [
+    "tests/test_brand_identity.py",
     "tests/webcortex/test_intent.py:152",
     "tests/webcortex/test_intent.py:309",
     "tests/webcortex/test_intent.py:450"
    ],
-   "risk": "Without it, a question such as \"what does NeuroSF know about X\" would send \"NeuroSF\" to the search providers."
+   "risk": "Without it, a question such as \"what does NeuroSF know about X\" would send \"NeuroSF\" to the search providers.",
+   "done": "built"
   }
  ],
  "out_of_scope_default": [
@@ -1402,5 +1490,40 @@
   },
   "total": 869,
   "unclassified": 0
+ },
+ "reworded_to_need_no_name": {
+  "about": "Every entry of treatment `none` whose words changed beyond losing a leading name (the footers and the two voice badges only lost \"NeuroSciFi \"; the header's \"Owner console\" was removed). Not the owner's answer: the owner is shown this list and may choose the name-only form instead (BRAND_IDENTITY.md §6, \"Sentences reworded to need no name\").",
+  "items": [
+   {
+    "id": "console-research-auto",
+    "old": "Let NeuroSciFi choose",
+    "new": "Choose for me",
+    "name_only": "Let NeuroSF choose"
+   },
+   {
+    "id": "console-phones-start",
+    "old": "Start NeuroSciFi with `nsf start` (it runs Pocket for you), then try again.",
+    "new": "Run `nsf start` (it runs Pocket for you), then try again.",
+    "name_only": "Start NeuroSF with `nsf start` (it runs Pocket for you), then try again."
+   },
+   {
+    "id": "voice-mode-text",
+    "old": "You speak or type; NeuroSciFi answers in text and speech.",
+    "new": "You speak or type; answers come as text and speech.",
+    "name_only": "You speak or type; NeuroSF answers in text and speech."
+   },
+   {
+    "id": "voice-busy",
+    "old": "NeuroSciFi is still answering earlier requests; try again in a moment.",
+    "new": "Still answering earlier requests; try again in a moment.",
+    "name_only": "NeuroSF is still answering earlier requests; try again in a moment."
+   },
+   {
+    "id": "research-rejected-why",
+    "old": "every model sentence failed NeuroSciFi's citation and claim checks",
+    "new": "every model sentence failed the citation and claim checks",
+    "name_only": "every model sentence failed NeuroSF's citation and claim checks"
+   }
+  ]
  }
 }

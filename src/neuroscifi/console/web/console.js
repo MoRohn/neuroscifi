@@ -1420,7 +1420,7 @@ function renderMemoryBrowse(kind, items) {
 // URL becomes a link only when it parses as http(s).
 
 // Canonical research wording, shared with Pocket (pocket/web, lane L4) — keep both in step:
-//   field label "Kind of research"; auto "Let NeuroSciFi choose" (Pocket: "Let your Spark choose");
+//   field label "Kind of research"; auto "Choose for me" (Pocket: "Let your Spark choose");
 //   quick_lookup "Quick lookup"; deep_research "Deep research"; fact_verification "Check a claim";
 //   comparative "Compare options"; scientific "Scientific literature"; technical "Technical (packages, releases,
 //   advisories)"; console-only: continuous "Continuous investigation"; change_detection "What changed";
@@ -1430,7 +1430,7 @@ function renderMemoryBrowse(kind, items) {
 //   Answer status: Corroborated / Single source / Contested / Insufficient evidence. Source badge: Live / From cache.
 //   Other badges are sentence case ("Provisional", "Paused").
 const MODE_LABELS = {
-  auto: 'Let NeuroSciFi choose', quick_lookup: 'Quick lookup', deep_research: 'Deep research',
+  auto: 'Choose for me', quick_lookup: 'Quick lookup', deep_research: 'Deep research',
   fact_verification: 'Check a claim', comparative: 'Compare options', scientific: 'Scientific literature',
   technical: 'Technical (packages, releases, advisories)', continuous: 'Continuous investigation',
   change_detection: 'What changed', gap_resolution: 'Fill a knowledge gap',

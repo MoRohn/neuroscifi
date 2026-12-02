@@ -278,9 +278,9 @@ const STEP_TEXT = {
         "(a red dot or microphone icon in the tab, the address bar or the phone's status bar)."],
   read: ["Read five sentences", "Read each sentence aloud at your normal distance and volume when it appears."],
   silence: ["Silence", "Stay quiet for five seconds. This measures the background noise."],
-  playback: ["Speaker", "NeuroSciFi says one sentence through your speaker or headphones."],
-  barge: ["Interrupt", "NeuroSciFi talks for about 20 seconds. After a few words, say \"stop\" clearly."],
-  echo: ["Echo", "NeuroSciFi talks again. Stay silent and let it finish: its own voice must not interrupt it."],
+  playback: ["Speaker", "NeuroSF says one sentence through your speaker or headphones."],
+  barge: ["Interrupt", "NeuroSF talks for about 20 seconds. After a few words, say \"stop\" clearly."],
+  echo: ["Echo", "NeuroSF talks again. Stay silent and let it finish: its own voice must not interrupt it."],
   micoff: ["Microphone off", "The check turns the microphone off and confirms that capture stopped."],
 };
 const ASK = {
@@ -439,7 +439,7 @@ export function mountVoiceCheck(root, transport, client, { surface }) {
       report.replaceChildren(
         h("p", { class: "nsfv-vcheck-verdict", text: `${v.passed} of ${v.ran} steps passed` +
                  (v.all_passed ? ". Voice works on this device." : ". See the failed steps above.") }),
-        h("p", { text: `Report saved on the NeuroSciFi computer as ${r.file}. No audio was kept.` }),
+        h("p", { text: `Report saved on the NeuroSF computer as ${r.file}. No audio was kept.` }),
         h("a", { href: URL.createObjectURL(blob), download: r.file, class: "nsfv-link", text: "Download the report" }));
       report.hidden = false;
       root.dataset.checkDone = "true";
@@ -467,7 +467,7 @@ export function mountVoiceCheck(root, transport, client, { surface }) {
   root.replaceChildren(h("details", { class: "nsfv-vcheck" }, h("summary", { text: "Voice check (microphone, speaker, interruptions)" }),
     h("p", { text: "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read " +
                    "five sentences; they go to this computer's speech recognition to be scored and are deleted " +
-                   "right after. Only the numbers are kept, in a report on the NeuroSciFi computer." }),
+                   "right after. Only the numbers are kept, in a report on the NeuroSF computer." }),
     start, status, list, report));
   root.__nsfCheck = check;
   return check;

@@ -218,6 +218,28 @@ def test_plan_and_refine_never_search_the_individuals_own_system(question):
     assert any(n.startswith("local context:") for n in p.notes)
 
 
+@pytest.mark.parametrize("question", ["What does neuro s f know about transformers?",
+                                      "What does Neuro SF know about transformers?",
+                                      "What does neuro-sf know about transformers?",
+                                      "What does NeuroSF know about transformers?"])
+def test_the_short_name_spaced_or_hyphenated_is_never_searched(question):
+    """O23: the short name, as typed or dictated ("neuro s f"), stays out of the search subject as the full name does."""
+    assert intent.strip_local(question) == ("What does know about transformers?", 1)
+    a = intent.assess(question, now=NOW)
+    sent = [q.text for q in intent.plan(question, a, now=NOW).queries]
+    assert sent and all("transformers" in t.lower() for t in sent), sent
+    for text in sent:
+        assert not re.search(r"neuro|(?<!\w)s\W*f(?!\w)", text, re.I), text
+    assert "neuro" not in intent.query_text(question).lower()
+
+
+def test_sf_on_its_own_is_not_the_short_name():
+    """'SF' alone is a place (or anything else), never the individual's name: it is left in the search."""
+    assert intent.strip_local("restaurants in SF") == ("restaurants in SF", 0)
+    assert intent.strip_local("Neuroscience news from SF") == ("Neuroscience news from SF", 0)
+    assert "SF" in intent.query_text("Best restaurants in SF this year").split()
+
+
 def test_strip_local_keeps_the_outside_topic():
     assert intent.strip_local("Is NeuroSciFi affected by CVE-2026-1234?") == ("Is affected by CVE-2026-1234?", 1)
     assert intent.strip_local("compare dendrites to our system's learning rule now") == \

@@ -956,7 +956,10 @@ def renamed(text):
 
 
 def test_name_only_words_pass_and_are_counted():
-    assert "NeuroSciFi" in row_of(INVENTORY, VOICE_CONSENT)["words"]
+    """The identity refinement (package 2D) renamed this disclosure in the inventory itself: "NeuroSF" where the
+    baseline says "NeuroSciFi", and nothing else."""
+    assert "NeuroSF" in row_of(INVENTORY, VOICE_CONSENT)["words"]
+    assert "NeuroSciFi" not in row_of(INVENTORY, VOICE_CONSENT)["words"]
     inventory = tampered(lambda i: row_of(i, VOICE_CONSENT).__setitem__("words", renamed(row_of(i, VOICE_CONSENT)["words"])))
     gate_passes(inventory, VOICE_CONSENT)
     assert VOICE_CONSENT in compare(inventory, BASELINE)[1]
@@ -983,15 +986,16 @@ def test_the_name_brought_in_where_there_was_none_fails():
 
 def test_other_spellings_of_the_name_are_not_the_name():
     for other in ("neurosf", "NeuroSFs", "Neuro SF"):
-        words = row_of(INVENTORY, VOICE_CONSENT)["words"].replace("NeuroSciFi", other)
+        words = row_of(INVENTORY, VOICE_CONSENT)["words"].replace("NeuroSF", other)
+        assert words != row_of(INVENTORY, VOICE_CONSENT)["words"]
         gate_says(tampered(lambda i, w=words: row_of(i, VOICE_CONSENT).__setitem__("words", w)), VOICE_CONSENT,
                   "words a person is told changed")
 
 
 def test_removing_the_name_from_words_needs_the_identity_approval():
     rid = "console.disclose.voice"
-    assert row_of(INVENTORY, rid)["words"].startswith("Talk to NeuroSciFi.")
-    words = row_of(INVENTORY, rid)["words"].replace("Talk to NeuroSciFi.", "Talk to me.")
+    assert row_of(INVENTORY, rid)["words"].startswith("Talk to NeuroSF.")
+    words = row_of(INVENTORY, rid)["words"].replace("Talk to NeuroSF.", "Talk to me.")
     inventory = tampered(lambda i: row_of(i, rid).__setitem__("words", words))
     gate_says(inventory, rid, "words a person is told changed")
     inventory["owner_approved_changes"].append(approval(rid, "words"))

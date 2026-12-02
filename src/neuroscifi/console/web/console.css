@@ -11,20 +11,15 @@ h3 { margin: var(--sp-4) 0 var(--sp-2); }
 h4 { margin: var(--sp-3) 0 var(--sp-1); }
 p { margin: var(--sp-2) 0 var(--sp-3); }
 
-/* ---- header: brand slot (the wordmark), presence when it is not on a stage, instance status ---- */
+/* ---- header: the brain emblem (presence/web/theme.css .nsf-emblem), presence when it is not on a stage, instance
+   status ---- */
 .top {
   --edge: max(var(--gutter), calc((100% - var(--shell-max)) / 2 + var(--gutter)));
   position: relative; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5);
   min-height: 64px; padding: calc(var(--safe-t) + 8px) max(var(--edge), var(--safe-r)) 8px max(var(--edge), var(--safe-l));
   background: var(--surface); border-bottom: 1px solid var(--line);
 }
-.brandline { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; margin-right: auto; }
-/* the logo slot: the wordmark is an inline SVG (theme.css .nsf-wm, height --wm-h) whose box ends at its descenders; the
-   product name is raised by the descent so it shares the wordmark's cap baseline */
-.brandline { align-items: flex-end; }
-.brand { display: inline-flex; flex: none; color: var(--ink); font-weight: 750; letter-spacing: -.025em; }
-.product { color: var(--ink-muted); font-size: var(--fs-sm); font-weight: 600; letter-spacing: .01em; line-height: 1.2; white-space: nowrap; }
-.brandline .product { position: relative; top: calc(var(--wm-h) * var(--wm-descent) * -1); }
+.top > .nsf-emblem { margin-inline-end: auto; }
 .presence-host:empty { display: none; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); margin: 0; font-size: var(--fs-sm); }
 .meta div { display: flex; gap: 6px; align-items: center; min-width: 0; }

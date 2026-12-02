@@ -288,8 +288,11 @@ md += [
     "",
     "## Element ids that are only structure",
     "",
-    "These ids hold headings, plain help text, the page's main area or the inside of the wordmark drawing. They are not "
-    "destinations, so they are listed apart in `structural_ids` in the JSON. A disclosure is never among them.",
+    "These ids hold headings, plain help text, the page's main area, or the parts of the header's brain icon that are "
+    "not the control: its hidden hint (the link's description) and its drawing's gradients. The icon's link itself is "
+    "a control, with a row of its own (`console.header.home`, `pocket.header.home`). "
+    "They are not destinations, so they are listed apart in `structural_ids` in the JSON. A disclosure is never among "
+    "them.",
     "",
     *[f"- **{TITLES[app]}:** " + ", ".join(f"`{i}`" for i in doc["structural_ids"][app]) for app in APPS],
     "",

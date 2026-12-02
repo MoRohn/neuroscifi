@@ -62,10 +62,12 @@ class Intent:
     fuzzy: bool = False                # matched by spelling similarity, not by the grammar (see FUZZY_MIN)
 
 
-# The address ("NeuroSciFi, ..." and how speech recognition hears it: "New Roe Sci-Fi", "neuro sci fi") is not part
-# of the request; an instruction after the subject ("... and summarize their importance") is not the research subject.
-_WAKE = re.compile(r"^\W*(?:(?:hey|ok|okay|hi|hello)\W+)?(?:neuro|new\W*r(?:o|oe|ow))\W*sci\W*fi\b[\s,.!:;-]*",
-                   re.IGNORECASE)
+# The address ("NeuroSciFi, ..." or "NeuroSF, ..." and how speech recognition hears them: "New Roe Sci-Fi", "neuro
+# sci fi", "neuro S F", "neuro SF") is not part of the request; an instruction after the subject ("... and summarize
+# their importance") is not the research subject. The short name is "sf" joined to "neuro", or "s" and "f" after a
+# separator that is not an apostrophe, so "Neuro's F score ..." and "neuros f-statistics ..." stay ordinary speech.
+_WAKE = re.compile(r"^\W*(?:(?:hey|ok|okay|hi|hello)\W+)?(?:neuro|new\W*r(?:o|oe|ow))(?:\W*sci\W*fi|sf|[^\w']+s[^\w']*f)"
+                   r"\b[\s,.!:;-]*", re.IGNORECASE)
 _INSTRUCTION = re.compile(r"[\s,;]+(?:and|then|,)\s+(?:then\s+)?(?:please\s+)?((?:summari[sz]e|explain|describe|"
                           r"tell me|list|outline|compare|give me|rank)\b.*?)[\s.!?]*$", re.IGNORECASE)
 

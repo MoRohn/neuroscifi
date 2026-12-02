@@ -57,13 +57,9 @@
   "owner_approved_changes": [],
   "structural_ids": {
     "console": [
-      "nsfwm-rim",
-      "nsfwm-body",
-      "nsfwm-nest_rim",
-      "nsfwm-nest_body",
-      "nsfwm-caps",
-      "nsfwm-nest",
-      "nsfwm-dots",
+      "emblemHint",
+      "nsf-em-stroke",
+      "nsf-em-fill",
       "main",
       "h-locked",
       "h-overview",
@@ -137,13 +133,9 @@
       "confirmTitle"
     ],
     "pocket": [
-      "nsfwm-rim",
-      "nsfwm-body",
-      "nsfwm-nest_rim",
-      "nsfwm-nest_body",
-      "nsfwm-caps",
-      "nsfwm-nest",
-      "nsfwm-dots",
+      "emblemHint",
+      "nsf-em-stroke",
+      "nsf-em-fill",
       "main",
       "researchtitle",
       "nowtitle",
@@ -193,6 +185,34 @@
         "group": "System",
         "mode": "control",
         "route": "#overview"
+      },
+      "kind": "destination",
+      "scripted": [],
+      "check": null
+    },
+    {
+      "id": "console.header.home",
+      "app": "console",
+      "current": {
+        "view": null,
+        "section": "emblem",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 6
+      },
+      "label": "Brain icon (header)",
+      "capability": "Go back to the Overview from any page by choosing the brain icon in the header.",
+      "note": "A link named NeuroSciFi, top left on every view; its description and tooltip say \"Back to Overview\". In the redesign it returns to Presence (the address #presence, whose section is home: the id presence is already the header's presence host).",
+      "controls": [
+        "emblem"
+      ],
+      "api": [],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Presence",
+        "mode": "all",
+        "route": "*"
       },
       "kind": "destination",
       "scripted": [],
@@ -4003,6 +4023,34 @@
           "says": "the link to your Spark: paired, checking, unreachable, offline or not paired"
         }
       ]
+    },
+    {
+      "id": "pocket.header.home",
+      "app": "pocket",
+      "current": {
+        "view": null,
+        "section": "emblem",
+        "file": "src/neuroscifi/pocket/web/index.html",
+        "line": 4
+      },
+      "label": "Brain icon (header)",
+      "capability": "Go back to the top of the page by choosing the brain icon in the header.",
+      "note": "A link named NeuroSciFi, top left; its description and tooltip say \"Back to the top\", and it moves the focus to the page's main area. In the redesign it returns to Presence (the address #presence, whose section is home: the id presence is already the header's presence host).",
+      "controls": [
+        "emblem"
+      ],
+      "api": [],
+      "auth": "none",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Presence",
+        "mode": "all",
+        "route": "*"
+      },
+      "kind": "destination",
+      "scripted": [],
+      "check": null
     },
     {
       "id": "pocket.presence",
@@ -9246,7 +9294,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Talk to NeuroSciFi. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here.",
+      "words": "Talk to NeuroSF. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here.",
       "beside": {
         "id": "voiceMount"
       }
@@ -9370,7 +9418,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Before the first capture on this device: when the microphone is on, NeuroSciFi sends your speech to its own speech recognition on this computer (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
+      "words": "Before the first capture on this device: when the microphone is on, NeuroSF sends your speech to its own speech recognition on this computer (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
       "beside": {
         "role": "button",
         "name": "Allow microphone"
@@ -9403,7 +9451,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to this computer's speech recognition to be scored and are deleted right after. Only the numbers are kept, in a report on the NeuroSciFi computer.",
+      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to this computer's speech recognition to be scored and are deleted right after. Only the numbers are kept, in a report on the NeuroSF computer.",
       "beside": {
         "role": "button",
         "name": "Start voice check"
@@ -9434,7 +9482,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Report saved on the NeuroSciFi computer as ${r.file}. No audio was kept.",
+      "words": "Report saved on the NeuroSF computer as ${r.file}. No audio was kept.",
       "beside": {
         "role": "link",
         "name": "Download the report"
@@ -9468,7 +9516,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Before the first capture on this device: when the microphone is on, NeuroSciFi sends your speech to its own speech recognition on this computer (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
+      "words": "Before the first capture on this device: when the microphone is on, NeuroSF sends your speech to its own speech recognition on this computer (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
       "beside": {
         "role": "button",
         "name": "Allow microphone"
@@ -9501,7 +9549,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to this computer's speech recognition to be scored and are deleted right after. Only the numbers are kept, in a report on the NeuroSciFi computer.",
+      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to this computer's speech recognition to be scored and are deleted right after. Only the numbers are kept, in a report on the NeuroSF computer.",
       "beside": {
         "role": "button",
         "name": "Start voice check"
@@ -9532,7 +9580,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Report saved on the NeuroSciFi computer as ${r.file}. No audio was kept.",
+      "words": "Report saved on the NeuroSF computer as ${r.file}. No audio was kept.",
       "beside": {
         "role": "link",
         "name": "Download the report"

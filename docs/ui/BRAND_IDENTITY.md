@@ -7,6 +7,19 @@ builds the next screen. Its evidence is the audit [`brand-audit.json`](brand-aud
 instance a person can see, hear or have read to them in today's product (commit `dc64085`; no product code has changed
 on this branch since). The audit and this page change no file of the product.
 
+**Built (package 2D-build, 2026-12-02).** The owner answered the open points the same day, and his answers override
+this page's first recommendations: **O1** the header icon is option A2 (the same drawing with heavier lines; light
+theme `#0B7A8B` / `#4E5EF5` / `#BE0AD9` with nodes in the ink and no inner tint; dark theme the icon's own colours);
+**O22** the terminal keeps "NeuroSciFi"; **O23** the voice says "Neuro S F" (one pronunciation entry), hears
+"NeuroSF", "neuro s f" and "neuro sf" as an address, and keeps "NeuroSF" out of searches; **O24** the installed app's
+names stay ("NeuroSciFi Pocket", "Pocket"); **O25** tab titles read "NeuroSF · …". Every audit entry now carries
+`done`: "built" (35) or "unchanged" (40); `change` holds the words the product has now. `tests/test_brand_identity.py`
+enforces the standard, reading the audit as its allow-list. After the review and the browser verification
+(`docs/presence-project/IDENTITY_VERIFICATION.md`) the same day: the emblem's box no longer grows any header and its
+drawing is flush with the content edge (section 3), its hint is `hidden`, the emblem link is an inventory row of its own
+(`console.header.home`, `pocket.header.home`), and the one header that changed height is recorded as an intentional
+exception (section 6).
+
 This is a refinement, not a redesign: the layout, the navigation, the Presence entity, the colours, the typefaces and
 every feature stay as they are (section 13).
 
@@ -15,8 +28,8 @@ every feature stay as they are (section 13).
 | Level | What a person meets | Where | Rule |
 |---|---|---|---|
 | **The brain icon** | the existing brain logo, with no words | every app header (top left, a link back home), favicons, home-screen and notification icons | The default. Wherever a person already knows which product they are in, the icon alone is enough. |
-| **NeuroSF** | the short name, as ordinary text in the sentence | a sentence that cannot make sense without naming the product: "Talk to NeuroSF.", "NeuroSF speaking", the speaker name in the voice transcript | Only when a sentence needs a name and rewording without one would be less clear. Never decoration, never beside the icon in the apps. |
-| **NeuroSciFi** | the full, official name | the label a screen reader reads for the icon; things that leave the app (made files, their attribution, file metadata); the installed app's formal name and description; certificates; the spoken voice; the repository, documentation, licences and the command line | Wherever the name is official, formal, technical or spoken. |
+| **NeuroSF** | the short name, as ordinary text in the sentence | a sentence that cannot make sense without naming the product: "Talk to NeuroSF.", "NeuroSF speaking", the speaker name in the voice transcript; the browser tab titles ("NeuroSF · Owner console", O25); what the voice says of itself, spoken "Neuro S F" (O23) | Only when a sentence needs a name and rewording without one would be less clear. Never decoration, never beside the icon in the apps. |
+| **NeuroSciFi** | the full, official name | the label a screen reader reads for the icon; things that leave the app (made files, their attribution, file metadata); the installed app's formal name and description; certificates; the repository, documentation, licences and the command line | Wherever the name is official, formal or technical. |
 
 ## 2. Choosing for a new surface: five questions
 
@@ -25,8 +38,9 @@ Ask them in order; the first "yes" decides.
 1. **Is it a technical identifier** (package, command, environment variable, folder, service, storage or cache key,
    URL, file name, CSS class, schema, header, event, certificate field)? Then it keeps its name. Do not rename it to
    match the visible brand.
-2. **Is it spoken, or does it leave the app** (a file the system makes, its metadata, an install prompt, the
-   repository, documentation, a licence)? Then it says **NeuroSciFi**.
+2. **Does it leave the app** (a file the system makes, its metadata, an install prompt, the repository,
+   documentation, a licence, the terminal)? Then it says **NeuroSciFi**. (Spoken words follow the written sentence:
+   where it names the product it writes NeuroSF, and the voice says "Neuro S F", O23.)
 3. **Is it app chrome** (a header, a navigation area, a compact control, a tab, a favicon, a notification's icon)?
    Then it shows **the brain icon only**, and only where the icon is already shown today or the header correction puts
    it. No text beside it.
@@ -44,8 +58,9 @@ only, never in meaning, and only with the owner's recorded approval (section 7).
 `src/neuroscifi/pocket/web/icon.svg`, both hash-locked by `tests/test_brand_wordmark.py:21-25`). Its geometry, its
 proportions and its cyan to indigo to fuchsia gradient do not change. The identity directive settles the choice
 between the existing icon and a simplified cut ("Avoid redesigning, replacing, or unnecessarily stylizing the existing
-logo"): the existing icon is used, as `docs/ui/RESPONSIVE_SPEC.md` §4 already says. A simpler cut is put to the owner
-only if the brand lane's size sheet shows the icon is not legible at 28 px.
+logo"): the existing icon is used, as `docs/ui/RESPONSIVE_SPEC.md` §4 already says. The brand lane's size sheet
+showed the icon's sub-pixel lines fading at 28 to 36 px, and the owner chose **A2** for the header (O1): every path
+and node of the icon, with heavier lines (`docs/assets/brand/README.md`, "The header emblem").
 
 **Two forms, one drawing.**
 
@@ -53,33 +68,45 @@ only if the brand lane's size sheet shows the icon is not legible at 28 px.
   phone's home screen (`apple-touch-icon.png`, the manifest's PNGs, rendered by `scripts/brand/build_app_icons.py`),
   notifications, and the top of the phone setup page. Unchanged.
 - *The header emblem* (new in the apps, replacing the wordmark): the same brain drawing, **static** (no pulse, no
-  breathing, no animation of any kind), on a **transparent** ground, no tile. The brand lane generates it as
-  `docs/assets/brand/neuroscifi-emblem.svg` (and its light and dark variants) from the hash-locked icon group; the
-  header carries it inline.
+  breathing, no animation of any kind), on a **transparent** ground, no tile, in A2's line weights.
+  `scripts/brand/build_brand.py` generates it from the hash-locked icon group as
+  `docs/assets/brand/neuroscifi-emblem-{light,dark}.svg` and as the inline block the headers carry.
 
 **Sizes.** From `docs/ui/RESPONSIVE_SPEC.md` §1.1 and §4 (the only source of numbers):
 
 | Device class (media query) | Drawn emblem (`--emblem-size`) | Link box | Today's header holds |
 |---|---|---|---|
-| phone, `(max-width: 599.98px)` | 28 px | 44 x 44 in the console; 40 x 40 in Pocket until 3B | console: 64 px header, 8 px padding, 48 px content; Pocket: 60 px header, 10 px padding, 40 px content |
-| tablet, 600 to 1199.98 px | 32 px | as above | as above |
-| desktop, 1200 px and wider | 36 px | as above | as above |
+| phone, `(max-width: 599.98px)` | 28 px | 44 x 44, reaching 8 px into the header's padding before, above and below | console: 64 px header, 8 px padding, 48 px content; Pocket: 60 px header, 10 px padding and a 1 px border, 39 px content |
+| tablet, 600 to 1199.98 px | 32 px | 44 x 44, reaching 6 px | as above |
+| desktop, 1200 px and wider | 36 px | 44 x 44, reaching 4 px | as above |
 
-Today's headers fit every drawn size without growing. Only the 44 px link box does not fit Pocket's 40 px content
-height, so package 2D gives Pocket a 40 x 40 box (above WCAG 2.2's 24 px minimum target) and 3B, which sets the new
-header heights (56 / 60 / 64), makes it 44 x 44. The emblem is never larger than the entity: it is 28 / 32 / 36 px
-against today's compact header entity of 40 px (`presence/web/theme.css:27`) and a stage entity of 72 px or more.
+Today's headers fit every drawn size without growing; the 44 px link box does not, so it must not take its own size
+in the row. Built: one rule for both apps, in the generated block of `presence/web/theme.css`: the box is 44 x 44
+(`--emblem-target`, the coarse-pointer target `tests/e2e/test_ui_matrix.py` enforces) with `margin-block` and
+`margin-inline-start` of `calc((var(--emblem-size) - var(--emblem-target)) / 2)` (-8 / -6 / -4 px). In its row the box
+takes only the drawn size, which is never taller than what the row held before (the wordmark was 28 / 32 px), so no
+header grows; the rest of the box reaches into the header's padding. (First built with a box of its own size in the
+console, it grew the phone header by 16 px in the views whose entity is on a stage; Pocket's separate
+`margin-block: -2.5px` is gone with this rule.) The box never leaves the viewport (left edge 8 px at 320 px wide) and
+overlaps no other control. 3B sets the new header heights (56 / 60 / 64). The emblem is never larger than the entity:
+it is 28 / 32 / 36 px against today's compact header entity of 40 px (`presence/web/theme.css:27`) and a stage entity
+of 72 px or more.
 
 **Clear space and alignment.** Nothing else sits inside the link box. Neighbours keep at least the header's own gap
-(console `--sp-5`, 20 px; Pocket `--sp-3`, 12 px). The box's left edge is the page gutter (`max(var(--edge),
-var(--safe-l))`, the same left edge as the page content below); the emblem is centred vertically in the header row and
-horizontally in its box. It sits at the same place in every state of the page (paired or not, locked, offline).
+(console `--sp-5`, 20 px; Pocket `--sp-3`, 12 px). **The drawn icon is flush with the content edge**: its start edge
+is the page gutter (`max(var(--edge), var(--safe-l))`, the left edge of the page content below and, on the desktop
+console, of the sidebar's first item), as the wordmark's was; the hit box extends past it into the header's padding
+(start, top and bottom), never past the viewport. Measured in Chromium at 320, 390, 430, 820, 1180 and 1440 px wide in
+every console view, the locked page and Pocket: the drawing's left edge equals the content edge to 0 px. The emblem is
+centred vertically in the header row. Margins are logical properties (`margin-inline-start`, and the console's
+`margin-inline-end: auto`), so a right-to-left page mirrors it. It sits at the same place in every state of the page
+(paired or not, locked, offline).
 
 **Colour per theme.** The emblem takes its colours from `--em-*` custom properties (`RESPONSIVE_SPEC.md` §6.5),
 defined in a generated block of `presence/web/theme.css` for the light and the dark theme, so it is right at first
-paint. The dark theme keeps the icon's own colours. The light theme uses darker stops of the same three hues, only as
-far as contrast needs: the outline reaches at least 3:1 against the page and surface colours (WCAG 1.4.11; the emblem
-is the visible part of a control). This hue is the brand's own exception to the grayscale rule (ADR-099); it may not
+paint. The dark theme keeps the icon's own colours. The light theme uses darker stops of the same three hues (A2:
+`#0B7A8B`, `#4E5EF5`, `#BE0AD9`, about 4.5:1 against the page and surface colours, above the 3:1 of WCAG 1.4.11 for
+the visible part of a control), nodes in the ink `#1D191B`, and no inner tint. This hue is the brand's own exception to the grayscale rule (ADR-099); it may not
 leak into any other element. Forced-colours mode draws it in the system's text colour.
 
 **Never.** Animated in the apps. Beside a wordmark, "NeuroSF", a caption or a tagline in any app header. Larger than,
@@ -90,8 +117,12 @@ Added to a page that does not have a brand mark today (the Presence gallery, the
 is exactly **"NeuroSciFi"** (`aria-label`; the header correction: "Retain an accessible NeuroSciFi label without visible
 text"). The drawing inside is `aria-hidden="true" focusable="false"` and has no `<title>`, so the name is read once.
 Where it goes is its accessible description and its `title` (so a mouse user sees it on hover): today "Back to Overview"
-(console, `href="#overview"`) and "Back to the top" (Pocket, `href="#main"`); "Back to Presence" with `href="#presence"`
-once 3B builds that page. It is the first stop after the skip link; Enter follows it; it shows the shared focus ring
+(console, `href="#overview"`) and "Back to the top" (Pocket, `href="#main"`), from `<span id="emblemHint" hidden>`,
+which `aria-describedby` reads although it is hidden, so the words are read once (a visually hidden span was read a
+second time as text). Once 3B builds the Presence page, "Back to Presence": the target is that page, whose section id
+is `home` (`PRESENCE_ARCHITECTURE.md` §3.2). `presence` is already an element id in both pages (the header's presence
+host), so the emblem must not rely on `#presence` resolving as an element id; the address `#presence` reaches the
+page only through 3B's router, which finds the destination before it would find the element. It is the first stop after the skip link; Enter follows it; it shows the shared focus ring
 (`presence/web/ui.css:140`: 3 px `--focus` outline, 2 px offset). Having no visible text, it has no label-in-name
 relation to keep (WCAG 2.5.3); speech-input users say "click NeuroSciFi" or "click link".
 
@@ -102,15 +133,17 @@ relation to keep (WCAG 2.5.3); speech-input users say "click NeuroSciFi" or "cli
 - **Typography:** plain text in the interface's own typeface, size and weight of the sentence it is in. The NeuroSF
   lockup and wordmark files the brand lane makes (`docs/assets/brand/neurosf-*.svg`) are for brand material outside the
   apps (section 5); no app uses them.
-- **Where:** only the instances whose treatment is `neurosf-text` in the audit (13 entries: the voice panel and its
-  check, the voice page's opening sentence, the research note's lead, the transcript's speaker label). A new one needs
-  a reason under question 4 of section 2 and an audit entry.
-- **Not:** a heading, a title, a button label, a header, a footer, a watermark, a repeated badge. The speaker label in
-  the voice transcript repeats once per answer because it names a party of the conversation, not as decoration.
-- **Spoken and read aloud.** The voice says **NeuroSciFi**: the speech pass gets one pronunciation entry so the written
-  "NeuroSF" is spoken as the full name (audit `voice-pronunciation`). Screen readers read "NeuroSF" as the browser's
-  speech engine guesses (often "neuro S F"); that is acceptable, because the name is never the only thing that says
-  what a control does.
+- **Where:** only the instances whose treatment is `neurosf-text` in the audit (20 entries: the voice panel and its
+  check, the voice page's opening sentence, the research note's lead, the transcript's speaker label, the voice
+  check's spoken sentence and its pronunciation, and the five tab titles). A new one needs a reason under question 4
+  of section 2 and an audit entry.
+- **Not:** a heading, a button label, a header, a footer, a watermark, a repeated badge. The speaker label in the voice
+  transcript repeats once per answer because it names a party of the conversation, not as decoration. The tab titles
+  are the one place it leads a title (O25): a title is read where the icon is absent (history, window lists).
+- **Spoken and read aloud.** The voice says **"Neuro S F"** (O23): the speech pass has one pronunciation entry,
+  `"neurosf": "nˈʊɹO ˌɛs ˈɛf"` (audit `voice-pronunciation`); the voice check's first sentence is "This is NeuroSF.".
+  Screen readers read "NeuroSF" as the browser's speech engine guesses (often "neuro S F"); that is acceptable,
+  because the name is never the only thing that says what a control does.
 
 ## 5. NeuroSciFi, the official name
 
@@ -118,7 +151,8 @@ relation to keep (WCAG 2.5.3); speech-input users say "click NeuroSciFi" or "cli
 communication; the full logo and the banner (emblem and wordmark, no tagline or subtitle: the header correction);
 the accessible name of the emblem and of the icon file; the label inside and on everything the system makes ("Made by
 NeuroSciFi from a specification...", the files' metadata); the installed app's formal name and its description in the
-manifest; the certificate a phone installs; the spoken voice and the address a person may speak; the command line.
+manifest; the certificate a phone installs; the address a person may speak (which also accepts "NeuroSF"); the
+command line (O22).
 
 **Identifiers that never change for the brand** (found in the code; "Do not indiscriminately rename underlying
 packages, services, environment variables, API identifiers, URLs, or persistence keys"):
@@ -140,21 +174,21 @@ packages, services, environment variables, API identifiers, URLs, or persistence
 
 ## 6. Where each is used today, and after
 
-Counts of audit entries per surface and treatment (`brand-audit.json`, 75 entries).
+Counts of audit entries per surface and treatment (`brand-audit.json`, 75 entries, after the owner's answers).
 
 | Surface | Entries | Icon only | NeuroSF | NeuroSciFi kept | Name removed | Technical, unchanged |
 |---|---|---|---|---|---|---|
-| Owner console | 16 | 3 | 1 | 4 | 5 | 3 |
-| Pocket (page, manifest, notifications, icon file) | 16 | 11 | 0 | 3 | 1 | 1 |
-| Phone setup page and certificate | 11 | 3 | 0 | 0 | 0 | 8 |
-| Presence gallery | 2 | 2 | 0 | 0 | 0 | 0 |
-| Voice panel (console and Pocket) and voice server | 17 | 0 | 10 | 3 | 4 | 0 |
+| Owner console | 16 | 2 | 3 | 4 | 4 | 3 |
+| Pocket (page, manifest, notifications, icon file) | 16 | 10 | 1 | 3 | 1 | 1 |
+| Phone setup page and certificate | 11 | 2 | 1 | 0 | 0 | 8 |
+| Presence gallery | 2 | 1 | 1 | 0 | 0 | 0 |
+| Voice panel (console and Pocket) and voice server | 17 | 0 | 12 | 1 | 4 | 0 |
 | Research reports (console and Pocket) | 4 | 0 | 2 | 0 | 1 | 1 |
 | Made files and the interactive-model viewer | 9 | 0 | 0 | 9 | 0 | 0 |
-| **All** | **75** | **19** | **13** | **19** | **11** | **13** |
+| **All** | **75** | **15** | **20** | **17** | **10** | **13** |
 
 No instance is `icon-with-neurosf`: the icon with NeuroSF beside it exists only as a brand file for material outside
-the apps. 34 entries change something; 41 stay as they are.
+the apps. 35 entries were built (`done: "built"`); 40 stay as they are (`done: "unchanged"`).
 
 **What a person would notice, before → after**
 
@@ -162,8 +196,9 @@ the apps. 34 entries change something; 41 stay as they are.
    top left; it takes you back to Overview (audit `console-header-wordmark`, `console-header-product`).
 2. Pocket header: the wordmark → the brain emblem alone; it takes you back to the top (`pocket-header-wordmark`).
 3. Browser tabs: "NeuroSciFi · Owner console", "NeuroSciFi · Pocket", "Set up Pocket · NeuroSciFi", "NeuroSciFi ·
-   Presence gallery" → "Owner console", "Pocket", "Set up Pocket", "Presence gallery", each beside the brain favicon
-   (`console-title`, `pocket-title`, `setup-title`, `gallery-title`, `start-opener-title`).
+   Presence gallery" → "NeuroSF · Owner console", "NeuroSF · Pocket", "NeuroSF · Set up Pocket", "NeuroSF · Presence
+   gallery" (O25), each beside the brain favicon; the `nsf start` forwarding page likewise (`console-title`,
+   `pocket-title`, `setup-title`, `gallery-title`, `start-opener-title`).
 4. Footers: "NeuroSciFi · Owner console · loopback only" → "Owner console · loopback only"; "NeuroSciFi · Mobile
    sensory bridge" → "Mobile sensory bridge" (`console-footer`, `pocket-footer`).
 5. Push notification on the phone: title "NeuroSciFi Pocket" → "Pocket", with the same brain icon (`push-title`).
@@ -172,7 +207,7 @@ the apps. 34 entries change something; 41 stay as they are.
    the badge "NeuroSciFi template reply (no model involved)" → "Template reply (no model involved)", and the status
    answer's badge likewise (`voice-speaker-label`, `transcript-label`, `voice-speaking`, `voice-label-template`,
    `voice-label-status`).
-8. Research reports: "NeuroSciFi note: ..." → "NeuroSF note: ..." (still spoken "NeuroSciFi note"); "every model
+8. Research reports: "NeuroSciFi note: ..." → "NeuroSF note: ..." (spoken "Neuro S F note"); "every model
    sentence failed NeuroSciFi's citation and claim checks" → "... failed the citation and claim checks"
    (`note-lead-reasoning`, `note-lead-sense`, `research-rejected-why`).
 9. Research form: the option "Let NeuroSciFi choose" → "Choose for me" (`console-research-auto`).
@@ -181,9 +216,36 @@ the apps. 34 entries change something; 41 stay as they are.
     answering earlier requests" → "Still answering earlier requests"; Add a phone: "Start NeuroSciFi with `nsf start`"
     → "Run `nsf start`" (`voice-mode-text`, `voicecheck-*`, `voice-busy`, `console-phones-start`).
 
+11. The voice check's spoken sentence: "This is NeuroSciFi. ..." → "This is NeuroSF. ...", spoken "Neuro S F"
+    (`voice-check-phrase`, `voice-pronunciation`).
+12. **Header height, one intentional exception to "nothing moved".** On a tablet (measured at 820 px wide) the
+    console's header was two rows only because the wordmark and "Owner console" did not fit beside the entity and the
+    status; with them removed (the owner's header correction) it is one row: **99.14 → 67.80 px**, and the navigation
+    and the page start 31 px higher, in every view whose entity is in the header (Overview, Teach & beliefs, Evidence,
+    Questions, Autonomy, Knowledge, Graphs, Checkpoints, Memory log, Add a phone). It is a consequence of the removal
+    the owner ordered, not a redesign, and is kept. Every other header height is unchanged within 0.5 px: the console
+    at 320, 390, 430, 820, 1180 and 1440 px in all thirteen views and the locked page, and Pocket unpaired and paired
+    (60 px), measured in Chromium against the committed tree.
+
+**Sentences reworded to need no name.** Every audit entry of treatment `none` whose words changed beyond losing a
+leading name. They follow section 2, question 4 ("first try the sentence without a name"); they are not the owner's
+answer, and each can take the name-only form instead (also in `brand-audit.json`, `reworded_to_need_no_name`):
+
+| Entry | Old | New | Name-only alternative |
+|---|---|---|---|
+| `console-research-auto` (a control label) | Let NeuroSciFi choose | Choose for me | Let NeuroSF choose |
+| `console-phones-start` | Start NeuroSciFi with `nsf start` (it runs Pocket for you), then try again. | Run `nsf start` (it runs Pocket for you), then try again. | Start NeuroSF with `nsf start` (it runs Pocket for you), then try again. |
+| `voice-mode-text` | You speak or type; NeuroSciFi answers in text and speech. | You speak or type; answers come as text and speech. | You speak or type; NeuroSF answers in text and speech. |
+| `voice-busy` | NeuroSciFi is still answering earlier requests; try again in a moment. | Still answering earlier requests; try again in a moment. | NeuroSF is still answering earlier requests; try again in a moment. |
+| `research-rejected-why` | every model sentence failed NeuroSciFi's citation and claim checks | every model sentence failed the citation and claim checks | every model sentence failed NeuroSF's citation and claim checks |
+
+Only a leading name was removed from the two footers and the two voice badges ("NeuroSciFi template reply" →
+"Template reply", "NeuroSciFi status from its own records" → "Status from its own records"); the header's "Owner
+console" was removed.
+
 Not changed: the home-screen icon and its label "Pocket", the installed app's name "NeuroSciFi Pocket", the favicons,
-"Made by NeuroSciFi, not evidence" and every made file's label, the phone setup page's certificate steps, the spoken
-self-test sentence "This is NeuroSciFi."
+"Made by NeuroSciFi, not evidence" and every made file's label, the phone setup page's certificate steps, the command
+line's words.
 
 **Each state the directive names, and where it lives today**
 
@@ -202,9 +264,9 @@ self-test sentence "This is NeuroSciFi."
 
 ## 7. Sentences the owner must be told
 
-Four disclosure sentences (seven rows of `docs/ui/feature-parity.json`) change by the name only. Each row needs its new
-`words` and an `owner_approved_changes` entry (id, reason, `approved_by_owner_on`), or
-`tests/console/test_feature_parity_inventory.py:384` fails.
+Four disclosure sentences (seven rows of `docs/ui/feature-parity.json`) change by the name only. Built: each row has
+its new `words`; the disclosure gate accepts a change of "NeuroSciFi" to "NeuroSF" and nothing else under the owner's
+identity directive and lists the rows it counted, so no `owner_approved_changes` entry was needed or added.
 
 | Rows | Old words | New words |
 |---|---|---|
@@ -230,8 +292,8 @@ made from them. Everything it made is marked “made by NeuroSciFi, not evidence
 3. **Certificate words stay "NeuroSciFi"** on the setup page and in Add a phone (`setup-android-name`,
    `setup-ios-trust`, `setup-verify-*`, `console-phones-cert-path`): they must match what the phone shows, which comes
    from the certificate every paired phone already trusts.
-4. **The voice speaks "NeuroSciFi"**, also where the text says "NeuroSF" (`voice-check-phrase`,
-   `voice-pronunciation`): NeuroSF is a written short form.
+4. **The terminal keeps "NeuroSciFi"** (O22): every string `nsf` prints, its help included, is unchanged; the
+   forwarding page `nsf start` opens is a browser page and follows the tab titles.
 5. **The installed app keeps its formal name "NeuroSciFi Pocket"** in the manifest (`manifest-name`): it is what an
    install prompt opened from a bare network address shows, and a change does not reach phones that already have it.
 6. **Three technical companions change though they are not visible brand** (`voice-pronunciation`, `voice-address`,
@@ -242,14 +304,17 @@ made from them. Everything it made is marked “made by NeuroSciFi, not evidence
 
 ## 9. The three judgement items
 
-**(i) The terminal's words.** 65 strings the command line prints name the product in words (58 in 10 command-line
+**(i) The terminal's words.** Owner's answer O22: unchanged, as recommended. 65 strings the command line prints name the product in words (58 in 10 command-line
 modules, most in `mcs/cli.py` and `setup_cli.py`, and 7 in `start_cli.py`, such as "NeuroSciFi is running." at
 `start_cli.py:436`); 21 more are errors, user agents and integration names elsewhere. Recommendation: **unchanged**.
 The command line is `nsf` itself, the closest place to the official and technical identity, and tests pin its
 sentences (`tests/test_stack_setup.py:412`,
 `tests/test_phone_setup.py:303`). I agree with the default.
 
-**(ii) What the voice says.** The speech server is given text; `voice/engines.py:269-292` rewrites names from a
+**(ii) What the voice says.** Owner's answer O23: the voice says **"Neuro S F"**; the self-test sentence says
+"This is NeuroSF."; the address accepts "NeuroSF", "neuro s f" and "neuro sf" (not "Neuro's F ..."); `SELF_NAMES` gains
+"NeuroSF", "Neuro SF", "Neuro-SF" and "Neuro S F". What
+follows is the audit's first recommendation, kept for the record. The speech server is given text; `voice/engines.py:269-292` rewrites names from a
 pronunciation table before synthesis, and the table holds `"neuroscifi"` (spoken "NOOR-oh-sigh-fye", checked by a
 speech round trip after the RC1 server dropped the unknown word). Spoken strings that name the product today: the
 voice check's first sentence "This is NeuroSciFi. If you can hear this sentence clearly, answer yes."
@@ -260,7 +325,8 @@ as an address ("NeuroSciFi, ..."), which `commands.py:67` strips. "NeuroSF" has 
 would spell it or guess. Recommendation: **the voice always says NeuroSciFi.** Keep the self-test sentence; add one
 table entry so a written "NeuroSF" is spoken with the same phonemes; accept "NeuroSF" as a spoken address too.
 
-**(iii) The installed app's name.** What the owner sees today and after each option:
+**(iii) The installed app's name.** Owner's answer O24: A for the installed app (names unchanged), with the tab
+titles "NeuroSF · …" (O25) rather than A's bare titles. What the owner sees today and after each option:
 
 | Option | Home screen (iPhone, Android) | Install prompt, Android app settings, launch splash | Browser tab | Already-installed phones |
 |---|---|---|---|---|
@@ -284,8 +350,9 @@ is bumped.
   the footer and the heading of the locked page.
 - **"Return-to-Presence action" on today's layout.** There is no Presence page until 3B. Package 2D links the emblem
   to each app's start (console `#overview`, Pocket `#main`) with descriptions "Back to Overview" and "Back to the top";
-  3B changes the target and description to `#presence` and "Back to Presence". The accessible name "NeuroSciFi" never
-  changes.
+  3B changes the target to the Presence page (its section id is `home`, not the element `#presence`, which is the
+  header's presence host; section 3) and the description to "Back to Presence". The accessible name "NeuroSciFi"
+  never changes.
 - **ADR-099's owner decision O1** (default: a compact cut of the reference emblem) predates the identity instruction,
   which says to use the existing icon unchanged. This standard follows the later instruction, as `RESPONSIVE_SPEC.md`
   §4 does; ADR-099's text is its owners' to update.
@@ -297,8 +364,8 @@ is bumped.
 - **"Static, never animated" vs the existing pulsing icon.** The header emblem is static; the existing app icon keeps
   its pulse where it is already used (exception 2), because changing animations outside the brand scope is not
   allowed.
-- **The 44 px link box vs Pocket's 40 px header content.** 40 x 40 in 2D, 44 x 44 when 3B sets the header heights;
-  growing the header in 2D would be a layout change.
+- **The 44 px link box vs the header rows (Pocket's is 39 px).** 44 x 44, taking only the drawn size in the row and
+  reaching into the padding (section 3); 3B sets the header heights; growing a header in 2D would be a layout change.
 
 ## 11. The smallest central implementation
 
@@ -317,16 +384,21 @@ implementation reuses exactly that.
 2. **Size: three custom properties.** `--emblem-size` (28 / 32 / 36) and `--emblem-target` per device class, defined
    once in the shared design system beside the other size tokens (`RESPONSIVE_SPEC.md` §6, token table), used by one
    `.nsf-emblem` rule. No per-app copies.
-3. **One CSS rule set for the link**, in the shared `presence/web/ui.css` (both apps load it): box, centring, focus
-   ring. The console's `.brandline`, `.brand` and `.product` rules and Pocket's `.brand` rule go; nothing else in the
-   headers moves.
+3. **One CSS rule set for the link**, built inside the generated `/* nsf-emblem */` block of
+   `presence/web/theme.css` (both apps load it), beside the `--em-*` colours and the sizes: box and centring; the focus
+   ring is the shared `:focus-visible` rule of `ui.css`. The box's margins (section 3) are in the same rule, one for
+   both apps. The console's `.brandline`, `.brand` and `.product` rules and Pocket's `.brand` rule went; the console
+   keeps the old `margin-right: auto` role as `margin-inline-end: auto` (`.top > .nsf-emblem`); nothing else in the
+   headers moves (the tablet console header's single row is the exception recorded in section 6).
 4. **Strings: edited in place.** About a dozen literal sentences change (section 6). The Pocket shell cache name in
    `sw.js:1` goes up by one (and in `tests/js/offline_check.mjs:26`) so installed Pockets fetch the new files.
-5. **Three companion one-liners**: a `"neurosf"` pronunciation entry (`voice/engines.py:254`), the spoken address
-   (`voice/commands.py:67`), `SELF_NAMES` (`webcortex/intent.py:134`).
-6. **The inventory**: new `words` and owner approvals for the seven disclosure rows; the seven `nsfwm-*` ids leave
-   `structural_ids` of console and Pocket; `emblem` and `emblemHint` go into a row (a new destination "the emblem, back
-   home", which adding is allowed) or into `structural_ids`.
+5. **Three companion one-liners**: a `"neurosf"` pronunciation entry (`voice/engines.py:255`), the spoken address
+   (`voice/commands.py:68`), `SELF_NAMES` (`webcortex/intent.py:134`).
+6. **The inventory**: new `words` for the seven disclosure rows (name only, no approvals); the seven `nsfwm-*` ids left
+   `structural_ids` of console and Pocket, and `emblemHint`, `nsf-em-stroke` and `nsf-em-fill` went into it. The
+   emblem link is a control: one row per app, `console.header.home` ("Go back to the Overview from any page by
+   choosing the brain icon in the header") and `pocket.header.home` ("Go back to the top of the page ..."), target
+   Presence in every mode.
 
 **Not centralised, on purpose.** The visible name is *not* put in a shared constant or a "brand config" module. The
 sentences are few and stay literal, so the disclosure gate keeps comparing the exact words a person reads with the
@@ -337,33 +409,39 @@ is a refactor outside this scope; the scan test checks both. The made-file label
 
 ## 12. The checks that keep it true
 
-To be written by the implementing lane (one new test file, for example `tests/console/test_brand_identity.py`, plus
-one browser check), reading `brand-audit.json` as their allow-list:
+Built as `tests/test_brand_identity.py` (pure Python, items 1 to 3 and 5 to 7 below; the terminal's help strings and
+the tab titles as well), reading `brand-audit.json` as its allow-list. Item 4 was checked by captures in package
+2D-build, not by a committed browser test:
 
 1. **No visible full name outside the allow-list.** Scan every file under `src/neuroscifi/*/web/` (HTML text and the
    `title`, `aria-label`, `alt` and `content` attributes; JS and JSON string literals) and the string literals of the
    web-writing modules listed in the audit's completeness block, for `NeuroSciFi` in any spelling; each hit must match
    an entry whose treatment is `neuroscifi-full` or `unchanged-technical`, by file and by its words (not by line
-   number, which drifts).
+   number, which drifts): the piece equals the entry's words, a quoted string or a quoted element's text, or holds one
+   of them whole with every name inside it; a bare name in another sentence or element fails. Literal pieces joined
+   by `+` and constant template or f-string slots are read joined. The scanned modules include every module of
+   `src/neuroscifi` that names the HTML media type or writes a document head, except those listed with a reason.
 2. **NeuroSF only where the audit says, spelled right.** Every case-insensitive `neurosf` in the same scope is exactly
-   `NeuroSF` and belongs to a `neurosf-text` entry; a new one fails until it has an entry. This is the guard against
+   `NeuroSF` and belongs to an entry that puts it there (`neurosf-text`); a new one fails until it has an entry. This is the guard against
    NeuroSF becoming decoration.
 3. **The header emblem.** In each app page: exactly one `a#emblem` inside the header, `aria-label="NeuroSciFi"`, an
    `href` to the app's home, containing only the generated SVG (`aria-hidden="true"`, `focusable="false"`, no
    `<title>`, no `<style>`, no `animation`); no text node inside the link and no `.nsf-wm` anywhere in the page;
-   nothing but the emblem link, the entity host and the status chip in the header.
+   beside it only `<span id="emblemHint" hidden>`; no other `nsf-em` drawing outside the generated blocks; nothing but
+   the emblem link, the entity host and the status chip in the header.
 4. **In a browser** (Playwright, both themes, at 390x844, 820x1180 and 1440x900): one link named "NeuroSciFi" in the
    banner landmark; its SVG box is 28 / 32 / 36 px; it receives focus right after the skip link and shows the focus
-   ring; Enter goes home; axe passes; the header height is unchanged from the before-images.
+   ring; Enter goes home; axe passes; the header height is unchanged from the before-images, except the tablet
+   console header's single row (section 6, item 12).
 5. **Label in name.** Every control whose visible text contains NeuroSF has that text inside its accessible name
    (none is a control today; the check stops one being added wrongly).
 6. **Asset hashes and generated blocks.** The icon hash lock stays (`tests/test_brand_wordmark.py:21-25`); the
    generator's `--check` covers the new `nsf-emblem` blocks; the palette rule allows `--em-*` only inside that block
    (ADR-099, `tests/console/test_palette_rule.py:21`).
-7. **Speech and search.** `speakable("NeuroSF note: x")` carries the same phonemes as `NeuroSciFi`;
+7. **Speech and search.** `speakable("NeuroSF note: x")` carries the phonemes of "Neuro S F";
    `intent.query_text("NeuroSF's learning rule")` does not contain "NeuroSF"; a request "NeuroSF, what is X" is parsed
    as "what is X".
-8. **The existing disclosure gate** with the owner's approvals for the seven rows.
+8. **The existing disclosure gate**, which counts the seven rows as changed by the name only.
 
 Tests that pin today's brand text or assets and change with the implementation are listed per entry in the audit's
 `tests_pinning`; in short: `tests/test_brand_wordmark.py:117,123` (the header wordmark; the file is being edited by the
@@ -422,8 +500,8 @@ documentation (67 files), 128 more comments and docstrings, 3 test names, 12 log
 
 - Which manifest field each Android launcher, install sheet and task switcher shows varies by browser and version; the
   table in section 9 follows Chrome on Android and Safari on iOS as documented, not as tested on a phone.
-- How the speech engine would say "NeuroSF" without a table entry was not run (no speech server was started); the
-  recommendation does not depend on it.
-- The light-theme emblem colours and the legibility of the unchanged icon at 28 px are the brand lane's to measure
-  (`RESPONSIVE_SPEC.md` §6.5, the size sheet).
+- How the speech engine says "NeuroSF" with its table entry was not heard: the Kokoro to Whisper round trip needs
+  the speech servers, which package 2D-build did not start. The phonemes are the "neuro" of the checked "neuroscifi"
+  entry and misaki's names of the letters S and F.
+- The light-theme emblem colours and the legibility at 28 px were measured by the brand lane and settled by O1.
 - Line numbers in `tests/test_brand_wordmark.py` are as of this audit; the brand lane is editing that file.

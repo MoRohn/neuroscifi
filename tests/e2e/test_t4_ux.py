@@ -162,7 +162,7 @@ def test_console_voice_panel_consent_dialog_indicator_and_targets_t4_07_t4_08(de
         const c = window.__nsfVoice.client;
         c.speaking = true; c.dispatchEvent(new Event('state'));
     }""")
-    expect(page.locator(".nsfv-indicator")).to_have_text("Microphone off · NeuroSciFi speaking")
+    expect(page.locator(".nsfv-indicator")).to_have_text("Microphone off · NeuroSF speaking")
 
 
 def test_autonomy_dedupes_candidates_and_explains_chips_t4_08(owner, new_page):

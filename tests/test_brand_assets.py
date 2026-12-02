@@ -23,6 +23,9 @@ ICON_SHA256 = "9cec14c79eabc1d4a7ff570e827267700f37de23f784183bbd3d3ded9717ca2a"
 REMOVED = ("nsf-tagline", "nsf-subtitle", "A developmental AI built around one artificial connectome", "<desc")
 EMBLEM_FILES = ["neuroscifi-emblem.svg"] + [f"neuroscifi-emblem-{v}.svg" for v in
                                             ("light", "dark", "mono-light", "mono-dark")]
+# the header emblem (the owner's answer A2, promoted from options/): the theme files and the NeuroSF lockup draw it
+A2_FILES = ["neuroscifi-emblem-light.svg", "neuroscifi-emblem-dark.svg", "neurosf-logo-light.svg",
+            "neurosf-logo-dark.svg"]
 OPTION_FILES = [f"options/emblem-option-{k}-{v}.svg" for k in bb.ORDER for v in ("light", "dark", "light-as-given")]
 
 
@@ -101,10 +104,8 @@ def test_the_icon_and_the_banner_hold_the_same_locked_drawing():
 def test_the_static_emblem_is_the_icons_geometry():
     expected = icon_parts()
     assert [len(expected[k]) for k in ("hemispheres", "folds", "links", "nodes")] == [2, 16, 7, 30]
-    for name in EMBLEM_FILES + [f for f in OPTION_FILES if "-a-" in f] + ["neuroscifi-logo-light.svg",
-                                                                          "neuroscifi-logo-dark.svg",
-                                                                          "neurosf-logo-light.svg",
-                                                                          "neurosf-logo-dark.svg"]:
+    for name in [f for f in EMBLEM_FILES if f not in A2_FILES] + [f for f in OPTION_FILES if "-a-" in f] + [
+            "neuroscifi-logo-light.svg", "neuroscifi-logo-dark.svg"]:
         assert parts((BRAND / name).read_text()) == expected, name
     # the icon's line widths and opacities, as presentation attributes
     root = ET.fromstring((BRAND / "neuroscifi-emblem.svg").read_text())
@@ -142,27 +143,36 @@ def test_option_a2_is_the_icons_geometry_with_heavier_lines():
 
     def centres(nodes):
         return sorted(tuple(kv for kv in n if kv[0] != "r") for n in nodes)
-    for theme in ("light", "dark", "light-as-given"):
-        text = (BRAND / f"options/emblem-option-a2-{theme}.svg").read_text()
+    for name in [f"options/emblem-option-a2-{theme}.svg" for theme in ("light", "dark", "light-as-given")] + A2_FILES:
+        text = (BRAND / name).read_text()
         got = parts(text)
         for part in ("hemispheres", "folds", "links"):
-            assert got[part] == ref[part], part           # every path, the same d and transform
-        assert centres(got["nodes"]) == centres(ref["nodes"])
-        assert {dict(n)["r"] for n in got["nodes"]} == {wm.fmt(changes["node-r"])}
+            assert got[part] == ref[part], (name, part)   # every path, the same d and transform
+        assert centres(got["nodes"]) == centres(ref["nodes"]), name
+        assert {dict(n)["r"] for n in got["nodes"]} == {wm.fmt(changes["node-r"])}, name
         root = ET.fromstring(text)
-        side = float(root.get("viewBox").split()[2])
-        g = {e.get("id").rsplit("-", 1)[1]: e for e in root.iter(SVG + "g") if e.get("id")}
+        side = bb.view_box(bb.optical(bb.reference())[0])[2]      # the emblem's own view box (a lockup has its own)
+        if not name.startswith("neurosf-"):
+            assert float(root.get("viewBox").split()[2]) == side, name
+        g = {e.get("id").rsplit("-", 1)[1]: e for e in root.iter(SVG + "g")
+             if re.search(r"-(hemispheres|folds|links|nodes)$", e.get("id") or "")}
         assert g["hemispheres"].get("stroke-width") == wm.fmt(changes["outline"])
         assert (g["folds"].get("stroke-width"), g["folds"].get("opacity")) == (
             wm.fmt(changes["folds"]), wm.fmt(changes["fold-opacity"]))
         assert (g["links"].get("stroke-width"), g["links"].get("opacity")) == (
             wm.fmt(changes["links"]), wm.fmt(changes["link-opacity"]))
         assert abs(changes["outline"] * 32 / side - bb.A2["outline_px"]) < 0.01
-    # the light theme: the inner tint is off and the colours reach the darker target kept for A2
+    # the light theme: the inner tint is off and the colours reach the darker target kept for A2; the promoted light
+    # files are the option's drawing and colours exactly
     light = (BRAND / "options/emblem-option-a2-light.svg").read_text()
     assert "-fill" not in light and 'fill="none"' in light
     stops, nodes = _paint(light)
     assert all(wm.contrast(c, bb.LIGHT_BG) >= bb.A2["light_target"] for c in stops + nodes)
+    for theme in ("light", "dark"):
+        option = (BRAND / f"options/emblem-option-a2-{theme}.svg").read_text()
+        header = (BRAND / f"neuroscifi-emblem-{theme}.svg").read_text()
+        assert parts(header) == parts(option) and _paint(header) == _paint(option), theme
+        assert _paint((BRAND / f"neurosf-logo-{theme}.svg").read_text()) == _paint(option), theme
 
 
 def test_option_c_is_the_concept_sheets_emblem():
@@ -273,7 +283,7 @@ def test_the_neurosf_lockup_keeps_the_name_subordinate_to_the_icon():
         name = groups[f"nsfsflogo-{theme}-name"].get("transform")
         k_icon = float(re.match(r"scale\(([\d.]+)\)", icon).group(1))
         k_name = float(re.search(r"scale\(([\d.]+)\)", name).group(1))
-        x0, y0, x1, y1 = bb.bounds(bb.reference())
+        x0, y0, x1, y1 = bb.bounds(bb.optical(bb.reference())[0])    # the lockup draws the header emblem, A2
         icon_h = (y1 - y0) * k_icon
         wx0, wy0, wx1, wy1 = wm.bounds(wm.DISPLAY, nested=False)
         name_h = (wy1 - wy0) * k_name

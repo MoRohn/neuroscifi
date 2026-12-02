@@ -4,7 +4,7 @@ import { VoiceClient, consoleTransport, pocketTransport, MODES } from "./voice-c
 import { mountVoiceCheck } from "./voice-check.mjs";
 
 const MODE_TEXT = {
-  voice_text: ["Voice and text", "You speak or type; NeuroSciFi answers in text and speech."],
+  voice_text: ["Voice and text", "You speak or type; answers come as text and speech."],
   voice_in_text_out: ["Voice in, text out", "You speak or type; answers are text only (no audio output)."],
   text_only: ["Text only", "No microphone and no speech; works without any voice service."],
 };
@@ -70,7 +70,7 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
   ui.consent = h("div", { class: "nsfv-consent", role: "dialog", "aria-modal": "true", "aria-label": "Microphone consent",
                          tabindex: "-1", hidden: true,
                          onkeydown: (e) => { if (e.key === "Escape") { e.preventDefault(); closeConsent(); } } },
-    h("p", { text: "Before the first capture on this device: when the microphone is on, NeuroSciFi sends your speech " +
+    h("p", { text: "Before the first capture on this device: when the microphone is on, NeuroSF sends your speech " +
                    "to its own speech recognition on this computer (never to an outside service) and keeps the " +
                    "transcript. Raw audio is not stored unless the owner turns retention on. You can turn the " +
                    "microphone off at any time; capture then stops." }),
@@ -147,7 +147,7 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
     ui.mute.disabled = s.mode !== "voice_text";
     ui.indicator.dataset.on = String(s.micOn);
     const mic = s.micOn ? (s.userSpeaking ? "● Microphone on — hearing you" : "● Microphone on — capturing") : "Microphone off";
-    ui.indicator.textContent = s.speaking ? `${mic} · NeuroSciFi speaking` : mic;
+    ui.indicator.textContent = s.speaking ? `${mic} · NeuroSF speaking` : mic;
     for (const r of ui.modes.querySelectorAll("input")) r.checked = r.value === s.mode;
     ui.confirm.hidden = !s.pending;
     if (s.pending) ui.confirmText.textContent = s.pending.summary;
@@ -183,7 +183,7 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
   }
 
   function segmentItem(seg) {
-    const who = seg.speaker === "user" ? "You" : "NeuroSciFi";
+    const who = seg.speaker === "user" ? "You" : "NeuroSF";
     const badge = seg.speaker === "neuroscifi" ? modelBadge((seg.detail && seg.detail.label) || seg.label) : seg.label;
     const li = h("li", { class: `nsfv-seg nsfv-${seg.speaker} nsfv-${seg.status}`, "data-seg": String(seg.id) },
       h("div", { class: "nsfv-meta" }, h("strong", { text: who }), h("time", { text: time(seg.created_at) }),

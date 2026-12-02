@@ -23,7 +23,7 @@ vm.runInContext(readFileSync(new URL("../../src/neuroscifi/pocket/web/sw.js",imp
 async function lifecycle(name){let work;callbacks[name]({waitUntil:p=>work=p});await work;}
 async function read(path,method="GET"){let answer;callbacks.fetch({request:{url:"https://example.test"+path,method},respondWith:p=>answer=p});return answer;}
 await lifecycle("install");await lifecycle("activate");
-const installed=[...stores.get("neuroscifi-pocket-shell-28").keys()];
+const installed=[...stores.get("neuroscifi-pocket-shell-29").keys()];
 // The outbox module makes eleven app assets (ENGINEERING_PLAN.md §6 item 12). Plan p.20 names six shell assets; the manifest and its icon make eight (ADR-015) and the Research module nine
 // (ADR-028: saved findings must reopen offline), its node-key module ten (ADR-042 draft: the research module imports
 // it), plus the 16 Presence Cortex/theme files (docs/presence/) and the 7 Voice Cortex files (docs/voice/; vad.mjs and
@@ -43,7 +43,7 @@ for(const data of [null,{text:()=>"What is the latest version of the Zephyr comp
   let work;callbacks.push({data,waitUntil:p=>work=p});await work;
 }
 assert.equal(shown.length,2);
-for(const n of shown)assert.deepEqual(JSON.parse(JSON.stringify(n)),{title:"NeuroSciFi Pocket",body:"Your Spark finished a research task.",tag:"pocket-push",icon:"/icon-192.png"});
+for(const n of shown)assert.deepEqual(JSON.parse(JSON.stringify(n)),{title:"Pocket",body:"Your Spark finished a research task.",tag:"pocket-push",icon:"/icon-192.png"});
 assert.equal(JSON.stringify(told),JSON.stringify([{type:"pocket-push"},{type:"pocket-push"}]));  // objects from the vm realm
 console.log("Passed generic empty-push notification and page refresh message.");
 console.log("Passed deterministic offline asset replay, 39-asset shell (eleven app assets with manifest (share target), icon, four home-screen icons, research, node-key and outbox modules, plus 17 presence/theme/design-system and 7 voice files), cache upgrade, private API exclusion and URL query exclusion.");

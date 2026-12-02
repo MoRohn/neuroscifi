@@ -488,7 +488,7 @@ def test_report_links_to_knowledge_and_questions_have_shortcuts(research, new_pa
     expect(page.locator("#askMode option[value='fact_verification']")).to_have_text("Check a claim")   # U-21
     expect(page.locator("label[for='askMode']")).to_have_text("Kind of research")
     labels = page.locator("#askMode option").all_inner_texts()   # the map shared with Pocket
-    assert labels[0] == "Let NeuroSciFi choose" and "Technical (packages, releases, advisories)" in labels, labels
+    assert labels[0] == "Choose for me" and "Technical (packages, releases, advisories)" in labels, labels
     assert {"Compare options", "Continuous investigation", "What changed", "Fill a knowledge gap"} <= set(labels), labels
     assert not {"Fact verification", "Comparison of two things"} & set(labels), labels
     page.locator("#askObjective").fill(QUESTION)

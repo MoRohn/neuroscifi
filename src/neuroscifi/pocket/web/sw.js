@@ -1,4 +1,4 @@
-const CACHE="neuroscifi-pocket-shell-28";
+const CACHE="neuroscifi-pocket-shell-29";
 const shell=["/","/style.css","/mobile.js","/field-ui.mjs","/field-model.mjs","/research-ui.mjs","/node-key.mjs","/outbox.mjs","/sw.js","/manifest.webmanifest","/icon.svg","/apple-touch-icon.png","/icon-192.png","/icon-512.png","/icon-maskable-512.png",
  "/presence/ui.css","/presence/theme-boot.js","/presence/theme.css","/presence/theme.mjs","/presence/contracts.mjs","/presence/geometry.mjs","/presence/canonical.mjs","/presence/composer.mjs","/presence/validator.mjs","/presence/interpreter.mjs","/presence/planner.mjs","/presence/motion.mjs","/presence/renderer.mjs","/presence/a11y.mjs","/presence/channel.mjs","/presence/presence.mjs","/presence/pocket-boot.mjs",
  "/voice/voice.css","/voice/voice-ui.mjs","/voice/voice-client.mjs","/voice/capture-worklet.mjs","/voice/pocket-voice.mjs",
@@ -18,7 +18,7 @@ self.addEventListener("fetch",e=>{
 const PUSHED="Your Spark finished a research task";
 self.addEventListener("push",e=>e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{
  for(const c of list)c.postMessage({type:"pocket-push"});
- return self.registration.showNotification("NeuroSciFi Pocket",{body:PUSHED+".",tag:"pocket-push",icon:"/icon-192.png"});
+ return self.registration.showNotification("Pocket",{body:PUSHED+".",tag:"pocket-push",icon:"/icon-192.png"});
 })));
 self.addEventListener("notificationclick",e=>{e.notification.close();
  e.waitUntil(self.clients.matchAll({type:"window"}).then(list=>list.length?list[0].focus():self.clients.openWindow("/#research")));});

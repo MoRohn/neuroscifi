@@ -13,11 +13,11 @@ main { padding-bottom: var(--sp-8); }
 main:focus { outline: none; }
 footer { padding-top: var(--sp-2); padding-bottom: calc(var(--safe-b) + var(--sp-6)); font-size: var(--fs-xs); color: var(--ink-muted); text-align: center; }
 
-/* ---- header: the brand slot (wordmark) and the pairing state ---- */
+/* ---- header: the brain emblem (presence/web/theme.css .nsf-emblem: its 44 x 44 box takes only the drawn size in
+   the row and reaches into the padding) and the pairing state ---- */
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3);
   min-height: 60px; padding-top: calc(var(--safe-t) + 10px); padding-bottom: 10px; background: var(--surface);
   border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
-.brand { display: inline-flex; flex: none; color: var(--ink); font-weight: 750; letter-spacing: -.025em; font-size: 1.05rem; }
 header .presence-host { margin-left: auto; }
 header .presence-host:empty { display: none; }
 #linkstate { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px 4px 10px; border: 1px solid var(--line);

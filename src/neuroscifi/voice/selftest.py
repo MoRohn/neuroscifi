@@ -39,7 +39,7 @@ SENTENCES = (
     "The quick brown fox jumps over the lazy dog near the river bank.",
 )
 PHRASES = (   # what NeuroSciFi says in the playback (0) and barge-in / echo (1) steps
-    "This is NeuroSciFi. If you can hear this sentence clearly, answer yes.",
+    "This is NeuroSF. If you can hear this sentence clearly, answer yes.",
     "I will keep talking for a little while so that you can test interruptions. Researchers have studied sleep and "
     "memory for more than a century, and most agree that deep sleep helps the brain keep what it learned during the "
     "day. Some studies even suggest that a short nap can help. When you are asked to, say stop, and I should stop "

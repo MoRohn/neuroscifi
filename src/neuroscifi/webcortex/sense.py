@@ -253,7 +253,7 @@ def choose(question: str, name: str, assigned: dict, sources: list[dict], *, tec
 
 
 _PLAIN_NAME = re.compile(r"[^\W_][\w .+#'’-]{0,39}")
-NOTE_LEAD = "NeuroSciFi note: "
+NOTE_LEAD = "NeuroSF note: "
 
 
 def _join(labels: list[str]) -> str:

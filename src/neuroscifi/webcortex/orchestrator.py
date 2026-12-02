@@ -2823,7 +2823,7 @@ def _monitor(run, report):
 
 def _sense_note(report, asked):
     """T1-07 (R4): when the sources hold several senses of the question's subject and the question named none, the
-    reader is told which one was answered ("NeuroSciFi note: this answer is about Rust, the programming language.
+    reader is told which one was answered ("NeuroSF note: this answer is about Rust, the programming language.
     Rust also names a video game; ..."), beside any verdict note. Built from the question's name and fixed sense
     labels only (sense.separate); not for an autonomous task no owner saw (as verdict_note)."""
     from . import sense

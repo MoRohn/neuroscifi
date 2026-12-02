@@ -1,5 +1,6 @@
 """The NeuroSciFi wordmark has one source (scripts/brand/build_wordmark.py): every committed copy is what the generator
-writes, each copy is valid XML with an accessible name, and the brain icon stays byte-identical everywhere."""
+writes, each copy is valid XML with an accessible name, the wordmark appears in brand files only (never in an
+application page), and the brain icon stays byte-identical everywhere."""
 import hashlib
 import json
 import importlib.util
@@ -108,19 +109,16 @@ def test_the_home_screen_icons_are_the_brain_logo():
     assert all(f'"/{name}"' in shell for name in ("apple-touch-icon.png", "icon-192.png", "icon-512.png",
                                                   "icon-maskable-512.png"))
 
-def test_the_header_wordmarks_are_inline_named_images_that_follow_the_theme():
-    css = wm.THEME_CSS.read_text()
-    for page in wm.HTML_PAGES:
-        blocks = MARKED.findall(page.read_text())
-        assert len(blocks) == 1, page
-        svg = ET.fromstring(blocks[0])
-        assert svg.get("role") == "img" and svg.get("aria-label") == "NeuroSciFi" and svg.get("class") == "nsf-wm"
-        # CSP style-src 'self': no inline style; the colours come from theme.css custom properties.
-        assert all(el.get("style") is None and el.tag not in (SVG + "style", SVG + "script") for el in svg.iter())
-        classes = {c for el in svg.iter() for c in (el.get("class") or "").split()}
-        for cls in classes - {"nsf-wm"}:
-            assert f".nsf-wm .{cls}{{" in css, cls
-    assert '[data-theme="dark"] .nsf-wm{' in css
+def test_the_wordmark_is_in_brand_files_only_never_in_an_application_page():
+    """The header correction (ADR-100): application headers show only the brain emblem (tests/test_brand_identity.py
+    checks it); the wordmark, its markers, its classes and its --wm-* tokens are in no page and no stylesheet of the
+    apps, and the generator writes only the brand files."""
+    web = sorted(p for p in (ROOT / "src" / "neuroscifi").glob("*/web/*") if p.suffix in (".html", ".css", ".js", ".mjs"))
+    assert web
+    for page in web:
+        text = page.read_text()
+        assert "nsf-wordmark" not in text and "nsf-wm" not in text and "--wm-" not in text, page
+    assert all(BRAND in p.parents for p in wm.outputs())
 
 
 def test_the_palette_meets_text_contrast_on_its_backgrounds():

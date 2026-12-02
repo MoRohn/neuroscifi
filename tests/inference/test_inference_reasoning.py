@@ -1017,7 +1017,7 @@ def test_a_model_that_writes_no_sentence_abstained_and_the_reason_says_so(gatewa
     # a sentence the guard rejected is not an abstention
     fake.replies += [answer(("The build times dropped by 45 percent.", [3], ["C2"])), fine()]
     out = reasoning.apply(None, report(), None, question=Q, now=T0, gateway=gateway)
-    assert "abstained" not in out and out["reason"] == "every model sentence failed NeuroSciFi's citation and claim checks"
+    assert "abstained" not in out and out["reason"] == "every model sentence failed the citation and claim checks"
 
 
 # ---- apply ---------------------------------------------------------------------------------------------------
@@ -1108,14 +1108,14 @@ def test_a_verdict_that_did_not_evaluate_the_statement_adds_a_labelled_system_no
                      fine()]
     out = reasoning.apply(None, r, None, question="Is Zephyr 4.2.0 recommended?", now=T0, gateway=gateway)
     assert out["status"] == "model" and len(out["rejected"]) == 1
-    assert out["note"] == {"text": "NeuroSciFi note: whether Zephyr 4.2.0 is recommended is a judgement the evidence "
+    assert out["note"] == {"text": "NeuroSF note: whether Zephyr 4.2.0 is recommended is a judgement the evidence "
                                    "does not establish.", "by": "rules"}
-    assert all("NeuroSciFi note" not in s["text"] for s in out["answer"])      # never mixed into the model's sentences
+    assert all("NeuroSF note" not in s["text"] for s in out["answer"])      # never mixed into the model's sentences
     r = report()
     r["verdict"] = dict(RECOMMENDED_VERDICT, statement="Zephyr 4.2.0 is secure", state="insufficient", aspect="secure")
     fake.replies += [answer(("Zephyr is secure.", [9], ["C1"]))]
     out = reasoning.apply(None, r, None, question="Is Zephyr 4.2.0 secure?", now=T0, gateway=gateway)
-    assert out["status"] == "rejected" and out["note"]["text"] == ("NeuroSciFi note: the evidence read does not "
+    assert out["status"] == "rejected" and out["note"]["text"] == ("NeuroSF note: the evidence read does not "
                                                                    "establish whether Zephyr 4.2.0 is secure.")
 
 
@@ -1152,12 +1152,12 @@ def test_the_system_note_of_an_autonomous_task_needs_the_owner():
     report_ = {"verdict": dict(RECOMMENDED_VERDICT, statement="numpy 2.5.5 is recommended")}
     assert reasoning.verdict_note(report_, "autonomous") is None
     assert reasoning.verdict_note(report_, "confirmed")["text"] == (
-        "NeuroSciFi note: «numpy 2.5.5 is recommended?» is a judgement the evidence does not establish.")
+        "NeuroSF note: «numpy 2.5.5 is recommended?» is a judgement the evidence does not establish.")
     report_["verdict"]["state"] = "insufficient"
     assert reasoning.verdict_note(report_, "confirmed")["text"] == (
-        "NeuroSciFi note: the evidence read does not establish an answer to «numpy 2.5.5 is recommended?».")
+        "NeuroSF note: the evidence read does not establish an answer to «numpy 2.5.5 is recommended?».")
     assert reasoning.verdict_note(report_)["text"] == (
-        "NeuroSciFi note: the evidence read does not establish whether numpy 2.5.5 is recommended.")
+        "NeuroSF note: the evidence read does not establish whether numpy 2.5.5 is recommended.")
 
 
 def test_only_what_the_owner_typed_or_said_gets_the_plain_note():
