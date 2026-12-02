@@ -65,7 +65,7 @@ def test_standalone_and_banner_svgs_are_valid_xml_with_an_accessible_name():
         assert "<text" not in text and "@import" not in text and "@font-face" not in text, name
 
 
-def test_the_banner_wordmark_uses_no_filter_and_keeps_the_tagline_subtitle_title_and_desc():
+def test_the_banner_wordmark_uses_no_filter_and_the_banner_has_no_tagline_subtitle_or_desc():
     text = (BRAND / "neuroscifi-banner.svg").read_text()
     block = MARKED.search(text).group(1)
     group = ET.fromstring(block.strip())
@@ -73,8 +73,11 @@ def test_the_banner_wordmark_uses_no_filter_and_keeps_the_tagline_subtitle_title
     assert all(el.get("filter") is None and el.tag != SVG + "filter" for el in group.iter())
     root = ET.fromstring(text)
     ids = {el.get("id") for el in root.iter()}
-    assert {"t", "d", "nsf-tagline", "nsf-subtitle", "nsf-wordmark"} <= ids
-    assert "A developmental AI built around one artificial connectome" in text
+    assert {"t", "nsf-wordmark"} <= ids
+    # the owner's directive (PRESENCE §3): the tagline, the subtitle and the description are removed
+    assert not {"d", "nsf-tagline", "nsf-subtitle"} & ids
+    assert root.find(SVG + "desc") is None and "<desc" not in text
+    assert "A developmental AI built around one artificial connectome" not in text
     assert len(text.encode()) < 100_000
 
 

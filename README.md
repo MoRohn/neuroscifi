@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/brand/neuroscifi-banner.svg" alt="NeuroSciFi — a developmental AI built around one artificial connectome" width="100%">
+<img src="docs/assets/brand/neuroscifi-banner.svg" alt="NeuroSciFi" width="100%">
 
 <br>
 
