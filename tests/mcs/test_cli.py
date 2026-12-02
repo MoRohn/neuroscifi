@@ -86,7 +86,10 @@ def test_three_readings(worlds, capsys):
     assert "  Word partners: 1 outcome, first" in out and "1 so far" in out and FIGURE not in out
     code, out, _ = run(capsys, "predictions", "--db", worlds["three"], "--family", "reading.next")
     assert "  3 settled. Not enough outcomes yet to give a figure: 3 so far" in out
-    assert "  Latest (`nsf mcs inspect ID` shows one):" in out and out.count("    reading.next:") == 3
+    # round-4 M-6: the hint names a real id (`nsf mcs inspect ID` failed when typed)
+    first = out.split("    reading.next:", 1)[1].split(":", 2)
+    assert (f"  Latest (`nsf mcs inspect reading.next:{first[0]}:{first[1]}` shows the first; any id below can be given "
+            "to it the same way):") in out and out.count("    reading.next:") == 3
     assert "Change alarms" not in out and FIGURE not in out
 
 
@@ -185,7 +188,8 @@ def test_inspect_shows_any_record_and_refuses_an_unknown_id_politely(worlds, cap
     stored = families["change.alarm"]["latest"][0]["id"]
     code, out, _ = run(capsys, "inspect", stored, "--db", worlds["rich"])
     assert code == 0 and out.startswith("A change alarm raised 2027-01-15 ")
-    assert f'  id: "{stored}"' in out and '  refs: [{"id": ' in out
+    # round-4 LOW: no raw field dump (digests, null, float reprs) in the text; --json carries every field
+    assert stored not in out and "null" not in out and out.endswith(mcs_cli.INSPECT_JSON + "\n")
     code, out, _ = run(capsys, "inspect", stored, "--db", worlds["rich"], "--json")
     assert json.loads(out)["id"] == stored and json.loads(out)["record"] == "stored_prediction"
     reading = families["reading.next"]["latest"][0]["id"]
@@ -371,7 +375,7 @@ def test_with_the_limit_on_kept_readings_reached_the_view_says_so(tmp_path, caps
     assert ("The limit on kept readings is reached (1 of 1), so readings that expire from now on are not kept. When "
             "one of them goes, the change alarms of its epoch go with it, answered or not, and so does every "
             "earlier-setup question on record; these two figures cannot grow until there is room (`nsf config "
-            "--max-consolidated-rows N`, 0 = no limit).") in text
+            "--max-consolidated-rows 0` removes the limit; a larger number than the one now set makes room).") in text
     _, raw, _ = run(capsys, "status", "--db", worlds_default(tmp_path), "--json")
     assert json.loads(raw)["readings_kept"] == {"consolidation": True,
                                                 "room": store.InstanceConfig.max_consolidated_rows,
@@ -400,8 +404,10 @@ def test_an_unreadable_settings_row_is_one_plain_line_for_every_command(tmp_path
         for extra in ((), ("--json",)):
             code, out, err = run(capsys, *command, "--db", path, *extra)
             assert (code, out) == (2, "") and err.count("\n") == 1 and "Traceback" not in err, command
-            assert err.startswith("nsf: This individual's file holds damaged data that cannot be read (invalid JSON: ")
-            assert err.endswith("); nothing was shown and nothing was changed.\n")
+            # was: "...holds damaged data that cannot be read (invalid JSON: Expecting property name ...)": the JSON
+            # parser's own text (round-3 review, LOW / M11); now the kind of record, never the parser's words
+            assert err == ("nsf: This individual's file holds a damaged record (the settings) that cannot be read; "
+                           "nothing was shown and nothing was changed.\n")
 
 
 def test_a_file_that_is_not_an_individual_is_said_plainly(tmp_path, capsys):

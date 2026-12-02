@@ -59,7 +59,9 @@ def test_the_owner_section_leads_with_plain_sentences_and_never_a_made_up_figure
     with store.connect(path) as db:
         out = status.section(db, path, now, "owner")
     assert out["summary"][0].startswith("NeuroSciFi ")
-    assert out["not_in_this_version"] == ["holds", "deficiencies", "proposals", "profiles"]
+    # Wave 4 (section 15): holds, deficiencies, proposals by state and profiles in force, as counts; none here
+    assert out["plasticity"] == out["plasticity"] | {"mode": "off", "promoted": False, "holds": [], "deficiencies": 0,
+                                                     "proposals": {}, "waiting_for_you": 0, "in_force": 0}
     assert status.MEASURES_ONLY in out["summary"]
     for family, entry in out["families"].items():
         if entry["n"] < contracts.MIN_OUTCOMES:
@@ -68,7 +70,7 @@ def test_the_owner_section_leads_with_plain_sentences_and_never_a_made_up_figure
         else:
             assert state == "rich" and entry["score"]["n"] == entry["n"] and len(entry["score"]["interval"]) == 2
     assert set(out) == {"summary", "settings", "families", "waiting", "settled_by_the_system_itself", "missing",
-                        "cleanup", "readings_kept", "min_outcomes", "not_in_this_version"}         # no overall number anywhere
+                        "cleanup", "readings_kept", "min_outcomes", "plasticity"}         # no overall number anywhere
 
 
 def test_the_agent_section_is_counts_only_and_the_family_section_is_nothing(worlds):
