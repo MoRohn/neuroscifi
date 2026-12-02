@@ -1,4 +1,5 @@
 """Owner console in a real Chromium under its real CSP (axe injection alone uses bypass_csp, as for Pocket)."""
+import json
 import re
 import threading
 import time
@@ -429,6 +430,21 @@ def test_forget_a_consolidated_reading_and_a_camera(console, new_page):
     expect(page.locator("#deletionLog")).to_contain_text("Web setting changed by owner:console; the value is not "
                                                          "recorded.")
     assert "porch-secret" not in page.locator("#memory").inner_text()
+    # a switch a restore turned off because a saved setting was damaged reads as a sentence (review 7 L3)
+    db = store.open_existing(console.path)
+    try:
+        with store.write(db):
+            db.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
+                       ("web_setting", "enabled", time.time(), json.dumps(
+                           {"by": checkpoints.RESTORED_OFF_BY, "stated": True, "damaged": ["private_terms"],
+                            "carried_by_restore": True})))
+    finally:
+        db.close()
+    go(page, "overview")
+    go(page, "memory")
+    expect(page.locator("#deletionLog")).to_contain_text("A restore turned this off because the saved private_terms "
+                                                         "was damaged")
+    assert checkpoints.RESTORED_OFF_BY not in page.locator("#memory").inner_text()
 
 
 def test_the_overview_says_when_consolidated_readings_reach_their_limit(console, new_page):

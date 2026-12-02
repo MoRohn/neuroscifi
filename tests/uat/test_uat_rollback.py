@@ -996,6 +996,28 @@ def test_caution_detail(individual):
     assert_rolls_back(reference, on_, again)
 
 
+# ---- MCS Wave 2: the three-state source relation (ARCHITECTURE section 10, ADR-088) -------------------------------------
+
+def test_independence_relation(individual):
+    """Off ("groups"): two outlets make their version knowledge and the summary has no shadow list; "shadow": the same
+    knowledge, and the summary notes that the strict source check would have held it; off again: no list, on the next
+    task. ("tri_state" cannot be set: tests/webcortex/test_independence.py.)"""
+    db, _ = individual
+    n = iter(range(1, 100))
+
+    def probe():
+        k = next(n)
+        name, value = f"Quillon{k}", f"8.{k}.0"
+        out = _s_look(db, T0 + k * DAY, name, [
+            ("techledger.example", f"At the moment, {name} {value} is the latest {name} release."),
+            ("buildnotes.example", f"As things stand, {name} {value} is the latest {name} release.")])
+        return _s_rows(db, value), len(out["shadow_would_hold"]) if "shadow_would_hold" in out else None
+    on, off = web_switch(db, "independence_relation", on="shadow", off="groups")
+    reference, on_, again = cycle(on, off, probe)
+    assert reference == (1, None) and on_ == (1, 1)
+    assert_rolls_back(reference, on_, again)
+
+
 # Every switch this file rolls back, and the test that does it (tests/uat/test_uat_setting_lists.py checks that every
 # Wave 1/2 switch of the config classes is here; Wave 2 lane X)
 
@@ -1046,6 +1068,40 @@ def test_console_artifacts_and_upload(individual):
         srv.shutdown()
         srv.server_close()
 
+def test_mcs_observe(individual):
+    """MCS Wave 1 (docs/mcs/ARCHITECTURE.md 15): "mcs_observe" is the owner's switch the prediction ledger reads before
+    it writes a change alarm or an epoch match (mcs/ledger.py, lane 1-B, which extends this probe with the rows it
+    writes while on). On, the settings the individual acts on say on; off again, they say off on the next call, in the
+    same process; no row of the MCS tables or of the evidence journal is written or removed either way."""
+    db, _ = individual
+
+    def probe():
+        return (store.config(db).mcs_observe, db.execute("SELECT count(*) FROM mcs_predictions").fetchone()[0],
+                db.execute("SELECT count(*) FROM mcs_refs").fetchone()[0],
+                db.execute("SELECT count(*) FROM evidence").fetchone()[0])
+    on, off = instance_switch(db, "mcs_observe", True, False)
+    reference, on_, again = cycle(on, off, probe)
+    assert reference == (False, 0, 0, 0) and on_ == (True, 0, 0, 0)
+    assert_rolls_back(reference, on_, again)
+
+
+def test_mcs_plasticity(individual):
+    """MCS Wave 4 (docs/mcs/ARCHITECTURE.md 15; lane 4-C0 adds the setting, its readers are later lanes'):
+    "mcs_plasticity" "propose" makes the settings the individual acts on say "propose"; "off" again, they say off on
+    the next call, in the same process; no row of the Wave 4 tables or of the evidence journal is written or removed
+    either way ("apply" is refused: tests/mcs/test_schema_23.py)."""
+    db, _ = individual
+
+    def probe():
+        return (store.config(db).mcs_plasticity,
+                *(db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in (
+                    "mcs_deficiencies", "mcs_proposals", "mcs_profiles", "mcs_holds", "mcs_counts", "evidence")))
+    on, off = instance_switch(db, "mcs_plasticity", "propose", "off")
+    reference, on_, again = cycle(on, off, probe)
+    assert reference == ("off", 0, 0, 0, 0, 0, 0) and on_ == ("propose", 0, 0, 0, 0, 0, 0)
+    assert_rolls_back(reference, on_, again)
+
+
 SWITCHES = {
     "internal_state_history": test_internal_state_history, "predictive_regulation": test_predictive_regulation,
     "executive_rule": test_executive_rule, "decision_information": test_decision_information,
@@ -1074,4 +1130,7 @@ SWITCHES = {
     "source_derivation": test_source_derivation,
     "allowance_division": test_allowance_division,
     "caution_detail": test_caution_detail,
+    "mcs_observe": test_mcs_observe,
+    "mcs_plasticity": test_mcs_plasticity,
+    "independence_relation": test_independence_relation,
 }

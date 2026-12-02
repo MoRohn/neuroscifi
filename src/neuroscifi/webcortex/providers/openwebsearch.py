@@ -491,6 +491,18 @@ def _port_open(host: str, port: int, timeout: float = 0.5) -> bool:
         return False
 
 
+def state_dir(db_path) -> Path:
+    """The daemon's state folder beside an individual (`<stem>.websearch`: its pid file and log)."""
+    path = Path(db_path).resolve()
+    return path.parent / f"{path.stem}.websearch"
+
+
+def log_path(db_path) -> Path:
+    """The daemon's log beside an individual, which can contain queries (Daemon.log_path): a forget of research, a
+    source or a name empties it (governance.clear_sidecars)."""
+    return state_dir(db_path) / "openwebsearch.log"
+
+
 def _private_open(path: Path, flags: int):
     """Open a daemon state file owner-only (0600), whatever the umask or the file's earlier mode (S-10)."""
     fd = os.open(path, flags | os.O_CREAT, 0o600)

@@ -70,6 +70,10 @@ def _status(db, a, now):
                         "background_priority": gw.cfg.background_priority or None,
                         "used_for": "nsf web ask / console research answers, from verified evidence only",
                         "when_unavailable": "the extractive summary, labelled 'template'"}
+    from . import config
+    problems = config.problems(db)
+    if problems:
+        out["setting_problems"] = problems
     return out
 
 

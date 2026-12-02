@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from dataclasses import fields
 import json
-import math
 from urllib.parse import urlsplit
 
 from ..instance import store
@@ -55,7 +54,7 @@ def loads(text, default=None):
 
 def finite(value, default=None):
     """A finite float or `default` (JSON returns never carry NaN/Infinity)."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if not store.sound_number(value):         # never float() of an unbounded integer (review 6 M-2)
         return default
     return float(value)
 
@@ -75,14 +74,16 @@ def setting_problems(db) -> list[str]:
     """The settings (config.CHECKED_ON_LOAD: every one since Wave 4 lane D) whose saved value set_config would refuse,
     as sentences: each reads as its cautious value (config.CAUTIOUS, else its default; config.FAILS_CLOSED) until it is
     set again (`nsf web config --set NAME=VALUE`)."""
+    from . import autonomy, semantic      # lazy: they import this module
     row = db.execute("SELECT value FROM meta WHERE key=?", (wconfig.META_KEY,)).fetchone()
     try:
         raw = json.loads(row[0]) if row and row[0] else {}
-    except ValueError:
+    except (ValueError, RecursionError):
         raw = None
     if not isinstance(raw, dict):
         return [f"the saved Web Cortex settings cannot be read as {'a JSON object' if raw is not None else 'JSON'}; "
-                "every setting reads as its cautious value (web access off) until one is set with `nsf web config`"]
+                "every setting reads as its cautious value (web access off) until one is set with `nsf web config`"] \
+            + autonomy.problems(db) + semantic.problems(db)
     out = []
     for name in wconfig.CHECKED_ON_LOAD:
         if not (name in raw and wconfig.damaged(name, raw[name])):
@@ -95,7 +96,7 @@ def setting_problems(db) -> list[str]:
             line += f"; meanwhile {rule} reads as {safe!r} (" + \
                 ("web access is off" if rule == "enabled" else "the rule is off") + " until then)"
         out.append(line)
-    return out
+    return out + autonomy.problems(db) + semantic.problems(db)
 
 
 def _is_int(v):
@@ -103,7 +104,7 @@ def _is_int(v):
 
 
 def _is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    return store.sound_number(v)
 
 
 def _str_list(name, value, *, max_items=200, max_len=256):
@@ -148,6 +149,16 @@ def _validate(name, value):
         if value not in ("transitive", "one_way"):
             raise ValidationError("origin_grouping must be 'transitive' (a page naming its origin joins it and what it "
                                   "names, as before ADR-063) or 'one_way' (it attaches to one origin)")
+        return value
+    if name == "independence_relation":   # MCS Wave 2 (ARCHITECTURE section 10, ADR-088)
+        from . import independence
+        if not isinstance(value, str) or value not in independence.MODES:
+            raise ValidationError("independence_relation must be 'groups' (sources are counted as today) or 'shadow' "
+                                  "(as today, and each task's summary notes which facts a stricter source check "
+                                  "would have held)")
+        if value == independence.TRI_STATE and independence.REVIEWED is not True:
+            raise ValidationError("independence_relation cannot be 'tri_state' yet: the stricter source check has not "
+                                  "had its independent review and your decision; 'groups' and 'shadow' are available")
         return value
     if name == "allowance_division":      # ADR-064
         from .autonomy import DIVISIONS
@@ -236,8 +247,7 @@ def _validate(name, value):
             raise ValidationError(f"{name} must be an integer between 1 and 1000")
         return value
     if name == "web_question_stale_days":
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) \
-                or not 0 <= value <= 3650:
+        if not store.sound_number(value, 0, 3650):
             raise ValidationError("web_question_stale_days must be a number of days between 0 and 3650 (0: an open "
                                   "question never becomes stale)")
         return float(value)
@@ -582,8 +592,13 @@ CLAIM_COLUMNS = ("id", "task_id", "source_id", "text", "key", "kind", "polarity"
 def claim_from_row(row: dict, settings=None) -> Claim:
     """A stored claim. With `settings` (the WebConfig in force), a mark a rule left while it was on is dropped when
     the rule is now off (Wave 4 fix, measurement review L3: off means off): source_derivation's flags["derivation"],
-    and inside it own_text_provenance's "echo"."""
+    and inside it own_text_provenance's "echo"; and the source relation's flags["independence"] while
+    independence_relation is in force as "groups" (ARCHITECTURE section 10)."""
     flags = row["flags"] if isinstance(row["flags"], dict) else loads(row["flags"], {})
+    if settings is not None and isinstance(flags, dict) and "independence" in flags:
+        from . import independence
+        if independence.mode(settings) == independence.GROUPS:
+            flags = independence.without_mark(flags)
     mark = flags.get("derivation") if isinstance(flags, dict) and settings is not None else None
     if mark is not None:
         if not getattr(settings, "source_derivation", False):

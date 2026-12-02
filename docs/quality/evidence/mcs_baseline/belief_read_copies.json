@@ -1,0 +1,273 @@
+{
+ "command": "python scripts/bench_consolidation.py WORKDIR copies 10000 100000 1000000 (three runs, one after another)",
+ "unit": "milliseconds, one wall-clock call per cell per run (the tool's own method); no percentiles",
+ "runs": [
+  {
+   "10000": {
+    "each_sample_once": {
+     "readings": 10000,
+     "compute_ms": 13.5,
+     "decide_ms": 1591.9,
+     "learning_since_one_root_ms": 0.3,
+     "explain_ms": 35.8,
+     "forget_one_reading_ms": 16.5,
+     "sweep_of_20_memory_only_events_ms": 15.5
+    },
+    "one_sample_in_ten_twice": {
+     "readings": 10000,
+     "compute_ms": 24.4,
+     "decide_ms": 1608.6,
+     "learning_since_one_root_ms": 0.3,
+     "explain_ms": 52.4,
+     "forget_one_reading_ms": 23.9,
+     "sweep_of_20_memory_only_events_ms": 23.9
+    },
+    "each_sample_twice": {
+     "readings": 10000,
+     "compute_ms": 26.9,
+     "decide_ms": 1608.7,
+     "learning_since_one_root_ms": 0.2,
+     "explain_ms": 61.1,
+     "forget_one_reading_ms": 28.4,
+     "sweep_of_20_memory_only_events_ms": 27.8
+    }
+   },
+   "100000": {
+    "each_sample_once": {
+     "readings": 100000,
+     "compute_ms": 23.4,
+     "decide_ms": 1637.7,
+     "learning_since_one_root_ms": 0.9,
+     "explain_ms": 55.8,
+     "forget_one_reading_ms": 25.1,
+     "sweep_of_20_memory_only_events_ms": 25.4
+    },
+    "one_sample_in_ten_twice": {
+     "readings": 100001,
+     "compute_ms": 88.4,
+     "decide_ms": 1697.6,
+     "learning_since_one_root_ms": 0.8,
+     "explain_ms": 186.7,
+     "forget_one_reading_ms": 88.7,
+     "sweep_of_20_memory_only_events_ms": 89.9
+    },
+    "each_sample_twice": {
+     "readings": 100000,
+     "compute_ms": 97.7,
+     "decide_ms": 1679.3,
+     "learning_since_one_root_ms": 0.6,
+     "explain_ms": 202.0,
+     "forget_one_reading_ms": 97.1,
+     "sweep_of_20_memory_only_events_ms": 97.9
+    }
+   },
+   "1000000": {
+    "each_sample_once": {
+     "readings": 1000000,
+     "compute_ms": 117.5,
+     "decide_ms": 1757.8,
+     "learning_since_one_root_ms": 6.1,
+     "explain_ms": 243.3,
+     "forget_one_reading_ms": 118.3,
+     "sweep_of_20_memory_only_events_ms": 119.5
+    },
+    "one_sample_in_ten_twice": {
+     "readings": 1000000,
+     "compute_ms": 745.1,
+     "decide_ms": 2376.5,
+     "learning_since_one_root_ms": 5.4,
+     "explain_ms": 1494.2,
+     "forget_one_reading_ms": 747.4,
+     "sweep_of_20_memory_only_events_ms": 742.1
+    },
+    "each_sample_twice": {
+     "readings": 1000000,
+     "compute_ms": 786.6,
+     "decide_ms": 2408.8,
+     "learning_since_one_root_ms": 4.2,
+     "explain_ms": 1576.6,
+     "forget_one_reading_ms": 780.8,
+     "sweep_of_20_memory_only_events_ms": 785.7
+    }
+   }
+  },
+  {
+   "10000": {
+    "each_sample_once": {
+     "readings": 10000,
+     "compute_ms": 13.4,
+     "decide_ms": 1576.5,
+     "learning_since_one_root_ms": 0.3,
+     "explain_ms": 35.5,
+     "forget_one_reading_ms": 15.9,
+     "sweep_of_20_memory_only_events_ms": 15.5
+    },
+    "one_sample_in_ten_twice": {
+     "readings": 10000,
+     "compute_ms": 24.0,
+     "decide_ms": 1584.3,
+     "learning_since_one_root_ms": 0.3,
+     "explain_ms": 51.6,
+     "forget_one_reading_ms": 24.1,
+     "sweep_of_20_memory_only_events_ms": 23.3
+    },
+    "each_sample_twice": {
+     "readings": 10000,
+     "compute_ms": 26.5,
+     "decide_ms": 1592.7,
+     "learning_since_one_root_ms": 0.2,
+     "explain_ms": 60.3,
+     "forget_one_reading_ms": 27.9,
+     "sweep_of_20_memory_only_events_ms": 27.0
+    }
+   },
+   "100000": {
+    "each_sample_once": {
+     "readings": 100000,
+     "compute_ms": 23.3,
+     "decide_ms": 1618.7,
+     "learning_since_one_root_ms": 0.9,
+     "explain_ms": 55.2,
+     "forget_one_reading_ms": 24.2,
+     "sweep_of_20_memory_only_events_ms": 24.9
+    },
+    "one_sample_in_ten_twice": {
+     "readings": 100001,
+     "compute_ms": 88.3,
+     "decide_ms": 1673.3,
+     "learning_since_one_root_ms": 0.8,
+     "explain_ms": 184.6,
+     "forget_one_reading_ms": 88.9,
+     "sweep_of_20_memory_only_events_ms": 88.8
+    },
+    "each_sample_twice": {
+     "readings": 100000,
+     "compute_ms": 96.5,
+     "decide_ms": 1656.1,
+     "learning_since_one_root_ms": 0.6,
+     "explain_ms": 201.5,
+     "forget_one_reading_ms": 96.2,
+     "sweep_of_20_memory_only_events_ms": 96.3
+    }
+   },
+   "1000000": {
+    "each_sample_once": {
+     "readings": 1000000,
+     "compute_ms": 117.8,
+     "decide_ms": 1753.2,
+     "learning_since_one_root_ms": 5.7,
+     "explain_ms": 240.9,
+     "forget_one_reading_ms": 117.8,
+     "sweep_of_20_memory_only_events_ms": 118.2
+    },
+    "one_sample_in_ten_twice": {
+     "readings": 1000000,
+     "compute_ms": 749.4,
+     "decide_ms": 2381.8,
+     "learning_since_one_root_ms": 5.4,
+     "explain_ms": 1507.8,
+     "forget_one_reading_ms": 748.5,
+     "sweep_of_20_memory_only_events_ms": 746.6
+    },
+    "each_sample_twice": {
+     "readings": 1000000,
+     "compute_ms": 787.5,
+     "decide_ms": 2416.7,
+     "learning_since_one_root_ms": 4.1,
+     "explain_ms": 1590.2,
+     "forget_one_reading_ms": 784.9,
+     "sweep_of_20_memory_only_events_ms": 794.1
+    }
+   }
+  },
+  {
+   "10000": {
+    "each_sample_once": {
+     "readings": 10000,
+     "compute_ms": 13.6,
+     "decide_ms": 1566.6,
+     "learning_since_one_root_ms": 0.3,
+     "explain_ms": 35.4,
+     "forget_one_reading_ms": 16.1,
+     "sweep_of_20_memory_only_events_ms": 15.5
+    },
+    "one_sample_in_ten_twice": {
+     "readings": 10000,
+     "compute_ms": 24.3,
+     "decide_ms": 1584.4,
+     "learning_since_one_root_ms": 0.3,
+     "explain_ms": 51.5,
+     "forget_one_reading_ms": 23.9,
+     "sweep_of_20_memory_only_events_ms": 23.4
+    },
+    "each_sample_twice": {
+     "readings": 10000,
+     "compute_ms": 26.4,
+     "decide_ms": 1584.4,
+     "learning_since_one_root_ms": 0.2,
+     "explain_ms": 60.6,
+     "forget_one_reading_ms": 27.8,
+     "sweep_of_20_memory_only_events_ms": 27.2
+    }
+   },
+   "100000": {
+    "each_sample_once": {
+     "readings": 100000,
+     "compute_ms": 23.5,
+     "decide_ms": 1605.9,
+     "learning_since_one_root_ms": 0.9,
+     "explain_ms": 54.9,
+     "forget_one_reading_ms": 24.3,
+     "sweep_of_20_memory_only_events_ms": 24.9
+    },
+    "one_sample_in_ten_twice": {
+     "readings": 100001,
+     "compute_ms": 87.2,
+     "decide_ms": 1672.4,
+     "learning_since_one_root_ms": 0.8,
+     "explain_ms": 182.2,
+     "forget_one_reading_ms": 87.8,
+     "sweep_of_20_memory_only_events_ms": 87.8
+    },
+    "each_sample_twice": {
+     "readings": 100000,
+     "compute_ms": 97.2,
+     "decide_ms": 1653.3,
+     "learning_since_one_root_ms": 0.6,
+     "explain_ms": 200.7,
+     "forget_one_reading_ms": 95.6,
+     "sweep_of_20_memory_only_events_ms": 95.6
+    }
+   },
+   "1000000": {
+    "each_sample_once": {
+     "readings": 1000000,
+     "compute_ms": 116.9,
+     "decide_ms": 1756.2,
+     "learning_since_one_root_ms": 5.9,
+     "explain_ms": 240.8,
+     "forget_one_reading_ms": 119.3,
+     "sweep_of_20_memory_only_events_ms": 148.0
+    },
+    "one_sample_in_ten_twice": {
+     "readings": 1000000,
+     "compute_ms": 741.3,
+     "decide_ms": 2382.2,
+     "learning_since_one_root_ms": 5.3,
+     "explain_ms": 1489.1,
+     "forget_one_reading_ms": 745.5,
+     "sweep_of_20_memory_only_events_ms": 736.1
+    },
+    "each_sample_twice": {
+     "readings": 1000000,
+     "compute_ms": 779.8,
+     "decide_ms": 2434.5,
+     "learning_since_one_root_ms": 4.1,
+     "explain_ms": 1590.2,
+     "forget_one_reading_ms": 781.7,
+     "sweep_of_20_memory_only_events_ms": 800.4
+    }
+   }
+  }
+ ]
+}

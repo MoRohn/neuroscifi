@@ -29,6 +29,10 @@ Sections and the five questions they answer (record["answers"] lists the field p
   provenance software and schema version, model ids, counts of records by provenance kind (imagined included)
   recent     what we were just doing: the latest research a person asked for, by reference (task id, objective,
              device, status); Pocket sees the owner's only when the owner switched pocket_recent on
+  development  what the Metaplastic Cognitive System has measured (mcs.status.section, docs/mcs/ARCHITECTURE.md 15):
+             owner scope its plain sentences, setting and per-family figures (only when the caller asks: build's
+             `development`); agent scope counts only; never in a family's record. Guarded: a failure in MCS is this
+             one field with its error, never the record
 
 Scope "family" (a Pocket pairing family) carries only what Pocket may already see (ADR-028): its own tasks, the global
 conditions Presence shows a phone (writes, memory level, quiet; whether background research may start, with a generic
@@ -674,18 +678,28 @@ def recent(db, now, *, family=None, include_owner=False, own_only=False, limit=R
 SCOPES = ("owner", "agent", "family")
 
 
-def build(db, path, now, *, scope="owner", family=None) -> dict:
+def build(db, path, now, *, scope="owner", family=None, development=None) -> dict:
     """The self-description record (see the module docstring). `path`: the instance file (free-space check, the
     resources folder, the Pocket pairing file); `family`: the Pocket family digest for scope 'family'; scope 'agent':
     the MCP client's view. One read transaction (a deferred BEGIN: a read-only connection works too) unless the
-    caller already holds one, so every field describes the same snapshot (review1 A4); nothing is written."""
+    caller already holds one, so every field describes the same snapshot (review1 A4); nothing is written.
+    `development` (the MCS section, mcs.status.section; True, False, or None for the scope's default): a section is
+    computed only where it is shown, so no caller that does not show it pays for it.
+      owner   default off. The owner section scores every learning reading (about 1 s at 200,000 readings); only
+              `nsf self` shows it and passes development=True (not with --short). The console (development=False),
+              voice, the plain sentences and the benchmark harnesses build the owner record without it, so their record
+              is the one this software built before MCS.
+      agent   default on: MCP self_status shows the section, counts only, read with no record built (ledger.counts,
+              about 30 ms at 200,000 readings). development=False leaves it out.
+      family  never (Pocket shows nothing of MCS), whatever is passed."""
     if scope not in SCOPES or (scope == "family") != (family is not None):
         raise ValueError("scope 'family' needs a family digest; scope 'owner' and 'agent' none")
     own = not db.in_transaction
     if own:
         db.execute("BEGIN")
     try:
-        return _build(db, path, now, scope, family)
+        wanted = scope == "agent" if development is None else bool(development)
+        return _build(db, path, now, scope, family, wanted and scope != "family")
     finally:
         if own and db.in_transaction:
             db.execute("ROLLBACK")          # read only: there is nothing to keep
@@ -731,7 +745,7 @@ def _repair_sentences(db) -> list:
     return out
 
 
-def _build(db, path, now, scope, family) -> dict:
+def _build(db, path, now, scope, family, development=False) -> dict:
     from . import __version__, resources as res
     from .instance import store
     owner = scope != "family"              # owner and agent
@@ -814,6 +828,8 @@ def _build(db, path, now, scope, family) -> dict:
         record["provenance"] = {"software": g("neuroscifi.__version__, birth record, inference config",
                                               lambda: _software(db, now, __version__)),
                                 "counts": g("evidence, web_* and imagined tables", lambda: _provenance_counts(db, now))}
+        if development:
+            record["development"] = g("mcs.status.section", lambda: _development(db, path, now, scope))
         record["answers"] = ANSWERS
     else:
         record["can"] = {"capabilities": {"search": g("web settings", lambda: _search(db, now))} if web else {},
@@ -835,6 +851,13 @@ def _build(db, path, now, scope, family) -> dict:
         if sentences:                       # the owner's to read; the agent is told it is paused for repair
             record = _for_agent(record, sentences)
     return record
+
+
+def _development(db, path, now, scope) -> dict:
+    """MCS (docs/mcs/ARCHITECTURE.md 15): what has been measured, from mcs.status.section in this record's read
+    transaction; owner and agent scope only (the agent's is counts only)."""
+    from .mcs import status
+    return _f(status.section(db, path, now, scope), "mcs.status.section (`nsf mcs status`)", now, now)
 
 
 def _software(db, now, version) -> dict:

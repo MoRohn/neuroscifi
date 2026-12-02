@@ -384,8 +384,8 @@ def _command(what, handler):
             return 2
         try:
             now = time.time()
-            from ..instance.governance import sweep
-            sweep(db, now)                         # as every `nsf` command on an individual does (MEM-09)
+            from ..instance.governance import SHORT_WAIT, sweep
+            sweep(db, now, wait=SHORT_WAIT)        # as every `nsf` command on an individual does (MEM-09)
             value = handler(db, args, now)
         except NotFound as error:              # the id asked for is not held: about the input, not misuse
             print(f"nsf: {_clean(error)}", file=sys.stderr)

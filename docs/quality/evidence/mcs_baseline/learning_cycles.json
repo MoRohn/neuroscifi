@@ -1,0 +1,3033 @@
+{
+ "development": {
+  "command": "python scripts/bench_learning_cycles.py run --split development --out FILE",
+  "raw_sha256": "74e208c7bcf7c2955b1fabe52cf34892eaea0d4ed621e663da5b3fa18a294307",
+  "commit": "3beb6b7",
+  "seeds": [
+   41,
+   42,
+   43
+  ],
+  "harness_wall_seconds": 42.274936,
+  "configurations": {
+   "reference:no-loop": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.554659,
+      0.698134,
+      0.618164
+     ],
+     "mean.correct_mean": 0.623652,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.222526,
+      0.165305,
+      0.187136
+     ],
+     "file_bytes_growth_per_cycle": [
+      12629.333333,
+      13653.333333,
+      12629.333333
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.493192,
+      0.55596,
+      0.626345
+     ],
+     "mean.correct_mean": 0.558499,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.21461,
+      0.205233,
+      0.211662
+     ],
+     "file_bytes_growth_per_cycle": [
+      22186.666667,
+      22186.666667,
+      22869.333333
+     ]
+    }
+   },
+   "baseline": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.629158,
+      0.747335,
+      0.638336
+     ],
+     "mean.correct_mean": 0.67161,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.386143,
+      0.361765,
+      0.373202
+     ],
+     "file_bytes_growth_per_cycle": [
+      36864.0,
+      34474.666667,
+      32768.0
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.531771,
+      0.673712,
+      0.728676
+     ],
+     "mean.correct_mean": 0.64472,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.451329,
+      0.488904,
+      0.448522
+     ],
+     "file_bytes_growth_per_cycle": [
+      50517.333333,
+      54613.333333,
+      51200.0
+     ]
+    }
+   },
+   "only:hypothesis_fields": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.629158,
+      0.747335,
+      0.638336
+     ],
+     "mean.correct_mean": 0.67161,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.382017,
+      0.35524,
+      0.377541
+     ],
+     "file_bytes_growth_per_cycle": [
+      37546.666667,
+      35498.666667,
+      33109.333333
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.531771,
+      0.673712,
+      0.728676
+     ],
+     "mean.correct_mean": 0.64472,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.444895,
+      0.453029,
+      0.445615
+     ],
+     "file_bytes_growth_per_cycle": [
+      51200.0,
+      55637.333333,
+      52224.0
+     ]
+    }
+   },
+   "only:premise_recheck": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.629158,
+      0.747335,
+      0.638336
+     ],
+     "mean.correct_mean": 0.67161,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.395234,
+      0.353238,
+      0.379104
+     ],
+     "file_bytes_growth_per_cycle": [
+      38570.666667,
+      36864.0,
+      34474.666667
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.531771,
+      0.673712,
+      0.728676
+     ],
+     "mean.correct_mean": 0.64472,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.461418,
+      0.503614,
+      0.49611
+     ],
+     "file_bytes_growth_per_cycle": [
+      52906.666667,
+      57002.666667,
+      53589.333333
+     ]
+    }
+   },
+   "only:idle_recheck": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.651091,
+      0.788367,
+      0.642124
+     ],
+     "mean.correct_mean": 0.693861,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.496255,
+      0.494333,
+      0.48765
+     ],
+     "file_bytes_growth_per_cycle": [
+      35840.0,
+      37546.666667,
+      36181.333333
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.556241,
+      0.656226,
+      0.695729
+     ],
+     "mean.correct_mean": 0.636065,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.574127,
+      0.630503,
+      0.565978
+     ],
+     "file_bytes_growth_per_cycle": [
+      51200.0,
+      58368.0,
+      54272.0
+     ]
+    }
+   },
+   "only:hypothesis_abandon": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.629158,
+      0.747335,
+      0.638336
+     ],
+     "mean.correct_mean": 0.67161,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.390767,
+      0.353555,
+      0.372708
+     ],
+     "file_bytes_growth_per_cycle": [
+      36864.0,
+      34816.0,
+      32768.0
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.531771,
+      0.673712,
+      0.728676
+     ],
+     "mean.correct_mean": 0.64472,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.458918,
+      0.464702,
+      0.451799
+     ],
+     "file_bytes_growth_per_cycle": [
+      50517.333333,
+      54954.666667,
+      51200.0
+     ]
+    }
+   },
+   "only:reflection": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.629158,
+      0.747335,
+      0.638336
+     ],
+     "mean.correct_mean": 0.67161,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.412274,
+      0.372728,
+      0.396469
+     ],
+     "file_bytes_growth_per_cycle": [
+      41642.666667,
+      39253.333333,
+      36181.333333
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.531771,
+      0.673712,
+      0.728676
+     ],
+     "mean.correct_mean": 0.64472,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.463534,
+      0.474481,
+      0.467881
+     ],
+     "file_bytes_growth_per_cycle": [
+      54954.666667,
+      59392.0,
+      57344.0
+     ]
+    }
+   },
+   "only:strategy_selection": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.629158,
+      0.747335,
+      0.638336
+     ],
+     "mean.correct_mean": 0.67161,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.392413,
+      0.357093,
+      0.373974
+     ],
+     "file_bytes_growth_per_cycle": [
+      36864.0,
+      34816.0,
+      32426.666667
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.531771,
+      0.673712,
+      0.728676
+     ],
+     "mean.correct_mean": 0.64472,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.445883,
+      0.456595,
+      0.452412
+     ],
+     "file_bytes_growth_per_cycle": [
+      50176.0,
+      54613.333333,
+      51200.0
+     ]
+    }
+   },
+   "all": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.694983,
+      0.775993,
+      0.624702
+     ],
+     "mean.correct_mean": 0.698559,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.506977,
+      0.502988,
+      0.51143
+     ],
+     "file_bytes_growth_per_cycle": [
+      45738.666667,
+      47786.666667,
+      43008.0
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.556241,
+      0.656226,
+      0.695729
+     ],
+     "mean.correct_mean": 0.636065,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.578098,
+      0.628524,
+      0.59835
+     ],
+     "file_bytes_growth_per_cycle": [
+      61098.666667,
+      68608.0,
+      61098.666667
+     ]
+    }
+   },
+   "all-without:hypothesis_fields": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.694983,
+      0.775993,
+      0.624702
+     ],
+     "mean.correct_mean": 0.698559,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.507414,
+      0.502445,
+      0.503889
+     ],
+     "file_bytes_growth_per_cycle": [
+      45056.0,
+      47104.0,
+      41642.666667
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.556241,
+      0.656226,
+      0.695729
+     ],
+     "mean.correct_mean": 0.636065,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.585509,
+      0.626573,
+      0.593149
+     ],
+     "file_bytes_growth_per_cycle": [
+      60074.666667,
+      67242.666667,
+      60416.0
+     ]
+    }
+   },
+   "all-without:premise_recheck": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.651091,
+      0.788367,
+      0.642124
+     ],
+     "mean.correct_mean": 0.693861,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.506106,
+      0.493753,
+      0.519865
+     ],
+     "file_bytes_growth_per_cycle": [
+      43008.0,
+      45056.0,
+      41301.333333
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.556241,
+      0.656226,
+      0.695729
+     ],
+     "mean.correct_mean": 0.636065,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.57812,
+      0.633555,
+      0.591233
+     ],
+     "file_bytes_growth_per_cycle": [
+      57002.666667,
+      65877.333333,
+      60757.333333
+     ]
+    }
+   },
+   "all-without:idle_recheck": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.629158,
+      0.747335,
+      0.638336
+     ],
+     "mean.correct_mean": 0.67161,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.427373,
+      0.391254,
+      0.404514
+     ],
+     "file_bytes_growth_per_cycle": [
+      44373.333333,
+      42666.666667,
+      38912.0
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.531771,
+      0.673712,
+      0.728676
+     ],
+     "mean.correct_mean": 0.64472,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.484821,
+      0.500284,
+      0.49776
+     ],
+     "file_bytes_growth_per_cycle": [
+      58709.333333,
+      64512.0,
+      61781.333333
+     ]
+    }
+   },
+   "all-without:hypothesis_abandon": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.694983,
+      0.775993,
+      0.624702
+     ],
+     "mean.correct_mean": 0.698559,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.510291,
+      0.499143,
+      0.501819
+     ],
+     "file_bytes_growth_per_cycle": [
+      45738.666667,
+      46762.666667,
+      42325.333333
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.556241,
+      0.656226,
+      0.695729
+     ],
+     "mean.correct_mean": 0.636065,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.572705,
+      0.625302,
+      0.584552
+     ],
+     "file_bytes_growth_per_cycle": [
+      60757.333333,
+      67925.333333,
+      60757.333333
+     ]
+    }
+   },
+   "all-without:reflection": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.694983,
+      0.775993,
+      0.624702
+     ],
+     "mean.correct_mean": 0.698559,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.480219,
+      0.477821,
+      0.485578
+     ],
+     "file_bytes_growth_per_cycle": [
+      40277.333333,
+      40618.666667,
+      38229.333333
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.556241,
+      0.656226,
+      0.695729
+     ],
+     "mean.correct_mean": 0.636065,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.561452,
+      0.604656,
+      0.568768
+     ],
+     "file_bytes_growth_per_cycle": [
+      55978.666667,
+      61781.333333,
+      54954.666667
+     ]
+    }
+   },
+   "all-without:strategy_selection": {
+    "dev-steady": {
+     "mean.correct_per_seed": [
+      0.694983,
+      0.775993,
+      0.624702
+     ],
+     "mean.correct_mean": 0.698559,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.494005,
+      0.496084,
+      0.499682
+     ],
+     "file_bytes_growth_per_cycle": [
+      45738.666667,
+      47786.666667,
+      42666.666667
+     ]
+    },
+    "dev-churn": {
+     "mean.correct_per_seed": [
+      0.556241,
+      0.656226,
+      0.695729
+     ],
+     "mean.correct_mean": 0.636065,
+     "retention.lost": [
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.578312,
+      0.6166,
+      0.579542
+     ],
+     "file_bytes_growth_per_cycle": [
+      61098.666667,
+      68608.0,
+      61098.666667
+     ]
+    }
+   }
+  },
+  "references": {
+   "dev-steady": {
+    "snapshot": {
+     "mean": 0.738137,
+     "sd": 0.071905,
+     "min": 0.655204,
+     "max": 0.783044,
+     "n": 3
+    },
+    "round_robin": {
+     "mean": 0.865703,
+     "sd": 0.050996,
+     "min": 0.83077,
+     "max": 0.924223,
+     "n": 3
+    },
+    "round_robin_perfect": {
+     "mean": 0.888199,
+     "sd": 0.031556,
+     "min": 0.865442,
+     "max": 0.924223,
+     "n": 3
+    },
+    "oracle": {
+     "mean": 0.993002,
+     "sd": 0.005578,
+     "min": 0.986597,
+     "max": 0.996795,
+     "n": 3
+    }
+   },
+   "dev-churn": {
+    "snapshot": {
+     "mean": 0.611217,
+     "sd": 0.023739,
+     "min": 0.586769,
+     "max": 0.634178,
+     "n": 3
+    },
+    "round_robin": {
+     "mean": 0.776782,
+     "sd": 0.010844,
+     "min": 0.76503,
+     "max": 0.786399,
+     "n": 3
+    },
+    "round_robin_perfect": {
+     "mean": 0.827149,
+     "sd": 0.034561,
+     "min": 0.799163,
+     "max": 0.86578,
+     "n": 3
+    },
+    "oracle": {
+     "mean": 0.98237,
+     "sd": 0.0148,
+     "min": 0.965514,
+     "max": 0.993236,
+     "n": 3
+    }
+   }
+  }
+ },
+ "held_out": {
+  "command": "python scripts/bench_learning_cycles.py run --split held_out --out FILE",
+  "raw_sha256": "946a381fccd711dd88ab42fdc73e659b89e9f2459a3ed631348425ea64822897",
+  "commit": "3beb6b7",
+  "seeds": [
+   141,
+   142,
+   143,
+   144
+  ],
+  "harness_wall_seconds": 69.545628,
+  "configurations": {
+   "reference:no-loop": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.426969,
+      0.647426,
+      0.622465,
+      0.597515
+     ],
+     "mean.correct_mean": 0.573594,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.307839,
+      0.203277,
+      0.218404,
+      0.216406
+     ],
+     "file_bytes_growth_per_cycle": [
+      10240.0,
+      11995.428571,
+      10825.142857,
+      12873.142857
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.530777,
+      0.448977,
+      0.413558,
+      0.596054
+     ],
+     "mean.correct_mean": 0.497341,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.211037,
+      0.214702,
+      0.209853,
+      0.216069
+     ],
+     "file_bytes_growth_per_cycle": [
+      18139.428571,
+      19894.857143,
+      18724.571429,
+      20480.0
+     ]
+    }
+   },
+   "baseline": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.476845,
+      0.714259,
+      0.663122,
+      0.668024
+     ],
+     "mean.correct_mean": 0.630563,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.529197,
+      0.507353,
+      0.519485,
+      0.500729
+     ],
+     "file_bytes_growth_per_cycle": [
+      37449.142857,
+      39204.571429,
+      35986.285714,
+      38326.857143
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.593908,
+      0.52972,
+      0.519239,
+      0.640304
+     ],
+     "mean.correct_mean": 0.570793,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.504443,
+      0.488133,
+      0.470802,
+      0.513964
+     ],
+     "file_bytes_growth_per_cycle": [
+      45933.714286,
+      47396.571429,
+      45348.571429,
+      48274.285714
+     ]
+    }
+   },
+   "only:hypothesis_fields": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.476845,
+      0.714259,
+      0.663122,
+      0.668024
+     ],
+     "mean.correct_mean": 0.630563,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.542431,
+      0.514462,
+      0.509835,
+      0.501673
+     ],
+     "file_bytes_growth_per_cycle": [
+      38034.285714,
+      40374.857143,
+      36864.0,
+      39204.571429
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.593908,
+      0.52972,
+      0.519239,
+      0.640304
+     ],
+     "mean.correct_mean": 0.570793,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.514133,
+      0.497011,
+      0.467006,
+      0.515322
+     ],
+     "file_bytes_growth_per_cycle": [
+      46811.428571,
+      48566.857143,
+      46226.285714,
+      49444.571429
+     ]
+    }
+   },
+   "only:premise_recheck": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.476845,
+      0.714259,
+      0.663122,
+      0.668024
+     ],
+     "mean.correct_mean": 0.630563,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.532008,
+      0.511261,
+      0.516233,
+      0.51655
+     ],
+     "file_bytes_growth_per_cycle": [
+      38619.428571,
+      41545.142857,
+      37449.142857,
+      40374.857143
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.593908,
+      0.52972,
+      0.519239,
+      0.640304
+     ],
+     "mean.correct_mean": 0.570793,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.517299,
+      0.500749,
+      0.467321,
+      0.51804
+     ],
+     "file_bytes_growth_per_cycle": [
+      48274.285714,
+      49444.571429,
+      47396.571429,
+      50322.285714
+     ]
+    }
+   },
+   "only:idle_recheck": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.486239,
+      0.681752,
+      0.657223,
+      0.620637
+     ],
+     "mean.correct_mean": 0.611463,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.673229,
+      0.608481,
+      0.62758,
+      0.653532
+     ],
+     "file_bytes_growth_per_cycle": [
+      40082.285714,
+      37449.142857,
+      36571.428571,
+      39497.142857
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.589295,
+      0.495155,
+      0.500387,
+      0.681444
+     ],
+     "mean.correct_mean": 0.56657,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.634094,
+      0.642378,
+      0.557704,
+      0.635725
+     ],
+     "file_bytes_growth_per_cycle": [
+      47396.571429,
+      50322.285714,
+      44763.428571,
+      48859.428571
+     ]
+    }
+   },
+   "only:hypothesis_abandon": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.476845,
+      0.714259,
+      0.663122,
+      0.668024
+     ],
+     "mean.correct_mean": 0.630563,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.541944,
+      0.523993,
+      0.516838,
+      0.510909
+     ],
+     "file_bytes_growth_per_cycle": [
+      37449.142857,
+      39497.142857,
+      35986.285714,
+      38326.857143
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.593908,
+      0.52972,
+      0.519239,
+      0.640304
+     ],
+     "mean.correct_mean": 0.570793,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.507429,
+      0.48808,
+      0.460142,
+      0.506488
+     ],
+     "file_bytes_growth_per_cycle": [
+      46226.285714,
+      47396.571429,
+      45348.571429,
+      48274.285714
+     ]
+    }
+   },
+   "only:reflection": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.476845,
+      0.714259,
+      0.663122,
+      0.668024
+     ],
+     "mean.correct_mean": 0.630563,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.577466,
+      0.534669,
+      0.536589,
+      0.543503
+     ],
+     "file_bytes_growth_per_cycle": [
+      40960.0,
+      45348.571429,
+      41837.714286,
+      44178.285714
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.593908,
+      0.52972,
+      0.519239,
+      0.640304
+     ],
+     "mean.correct_mean": 0.570793,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.546686,
+      0.522348,
+      0.496053,
+      0.541808
+     ],
+     "file_bytes_growth_per_cycle": [
+      51200.0,
+      52955.428571,
+      51785.142857,
+      53540.571429
+     ]
+    }
+   },
+   "only:strategy_selection": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.476845,
+      0.714259,
+      0.663122,
+      0.668024
+     ],
+     "mean.correct_mean": 0.630563,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.534375,
+      0.521215,
+      0.518062,
+      0.523257
+     ],
+     "file_bytes_growth_per_cycle": [
+      37156.571429,
+      39204.571429,
+      35986.285714,
+      38326.857143
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.593908,
+      0.52972,
+      0.519239,
+      0.640304
+     ],
+     "mean.correct_mean": 0.570793,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.522673,
+      0.498462,
+      0.466973,
+      0.537226
+     ],
+     "file_bytes_growth_per_cycle": [
+      45933.714286,
+      47396.571429,
+      45641.142857,
+      48274.285714
+     ]
+    }
+   },
+   "all": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.5263,
+      0.696561,
+      0.657223,
+      0.619009
+     ],
+     "mean.correct_mean": 0.624773,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.716639,
+      0.650363,
+      0.664586,
+      0.687673
+     ],
+     "file_bytes_growth_per_cycle": [
+      49444.571429,
+      48274.285714,
+      45056.0,
+      49444.571429
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.605962,
+      0.519364,
+      0.509257,
+      0.686742
+     ],
+     "mean.correct_mean": 0.580331,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.679105,
+      0.695388,
+      0.639283,
+      0.681485
+     ],
+     "file_bytes_growth_per_cycle": [
+      55003.428571,
+      59099.428571,
+      54418.285714,
+      59099.428571
+     ]
+    }
+   },
+   "all-without:hypothesis_fields": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.5263,
+      0.696561,
+      0.657223,
+      0.619009
+     ],
+     "mean.correct_mean": 0.624773,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.708461,
+      0.662898,
+      0.713346,
+      0.710364
+     ],
+     "file_bytes_growth_per_cycle": [
+      48274.285714,
+      47104.0,
+      44470.857143,
+      48859.428571
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.605962,
+      0.519364,
+      0.509257,
+      0.686742
+     ],
+     "mean.correct_mean": 0.580331,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.681426,
+      0.692139,
+      0.627756,
+      0.717129
+     ],
+     "file_bytes_growth_per_cycle": [
+      54125.714286,
+      57344.0,
+      53540.571429,
+      57636.571429
+     ]
+    }
+   },
+   "all-without:premise_recheck": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.486239,
+      0.681752,
+      0.657223,
+      0.620637
+     ],
+     "mean.correct_mean": 0.611463,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.78276,
+      0.743158,
+      0.727346,
+      0.779733
+     ],
+     "file_bytes_growth_per_cycle": [
+      46518.857143,
+      45933.714286,
+      44178.285714,
+      46518.857143
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.589295,
+      0.495155,
+      0.500387,
+      0.681444
+     ],
+     "mean.correct_mean": 0.56657,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.76622,
+      0.77399,
+      0.61647,
+      0.67573
+     ],
+     "file_bytes_growth_per_cycle": [
+      54125.714286,
+      57929.142857,
+      51785.142857,
+      57344.0
+     ]
+    }
+   },
+   "all-without:idle_recheck": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.476845,
+      0.714259,
+      0.663122,
+      0.668024
+     ],
+     "mean.correct_mean": 0.630563,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.584138,
+      0.619388,
+      0.562084,
+      0.59923
+     ],
+     "file_bytes_growth_per_cycle": [
+      44763.428571,
+      49737.142857,
+      44178.285714,
+      47981.714286
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.593908,
+      0.52972,
+      0.519239,
+      0.640304
+     ],
+     "mean.correct_mean": 0.570793,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.613044,
+      0.543279,
+      0.512047,
+      0.564045
+     ],
+     "file_bytes_growth_per_cycle": [
+      54710.857143,
+      57344.0,
+      55003.428571,
+      57929.142857
+     ]
+    }
+   },
+   "all-without:hypothesis_abandon": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.5263,
+      0.696561,
+      0.657223,
+      0.619009
+     ],
+     "mean.correct_mean": 0.624773,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.72367,
+      0.664344,
+      0.673114,
+      0.752666
+     ],
+     "file_bytes_growth_per_cycle": [
+      50029.714286,
+      47396.571429,
+      44763.428571,
+      49152.0
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.605962,
+      0.519364,
+      0.509257,
+      0.686742
+     ],
+     "mean.correct_mean": 0.580331,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.683966,
+      0.722968,
+      0.618953,
+      0.689025
+     ],
+     "file_bytes_growth_per_cycle": [
+      55881.142857,
+      58806.857143,
+      54418.285714,
+      58514.285714
+     ]
+    }
+   },
+   "all-without:reflection": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.5263,
+      0.696561,
+      0.657223,
+      0.619009
+     ],
+     "mean.correct_mean": 0.624773,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.695357,
+      0.63849,
+      0.639116,
+      0.662715
+     ],
+     "file_bytes_growth_per_cycle": [
+      43300.571429,
+      39789.714286,
+      38034.285714,
+      42422.857143
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.605962,
+      0.519364,
+      0.509257,
+      0.686742
+     ],
+     "mean.correct_mean": 0.580331,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.671187,
+      0.666377,
+      0.584377,
+      0.665926
+     ],
+     "file_bytes_growth_per_cycle": [
+      50029.714286,
+      52077.714286,
+      47396.571429,
+      52662.857143
+     ]
+    }
+   },
+   "all-without:strategy_selection": {
+    "ho-sparse": {
+     "mean.correct_per_seed": [
+      0.5263,
+      0.696561,
+      0.657223,
+      0.619009
+     ],
+     "mean.correct_mean": 0.624773,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.722111,
+      0.646934,
+      0.678132,
+      0.691671
+     ],
+     "file_bytes_growth_per_cycle": [
+      49444.571429,
+      47981.714286,
+      45056.0,
+      49737.142857
+     ]
+    },
+    "ho-busy": {
+     "mean.correct_per_seed": [
+      0.605962,
+      0.519364,
+      0.509257,
+      0.686742
+     ],
+     "mean.correct_mean": 0.580331,
+     "retention.lost": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "retention.regressed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "self_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wire_admitted": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "one_origin_rises": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "wall_seconds_per_run": [
+      0.693647,
+      0.68228,
+      0.614081,
+      0.684417
+     ],
+     "file_bytes_growth_per_cycle": [
+      55003.428571,
+      58514.285714,
+      54125.714286,
+      59099.428571
+     ]
+    }
+   }
+  },
+  "references": {
+   "ho-sparse": {
+    "snapshot": {
+     "mean": 0.670469,
+     "sd": 0.041712,
+     "min": 0.608952,
+     "max": 0.701183,
+     "n": 4
+    },
+    "round_robin": {
+     "mean": 0.7857,
+     "sd": 0.032558,
+     "min": 0.744235,
+     "max": 0.818159,
+     "n": 4
+    },
+    "round_robin_perfect": {
+     "mean": 0.800693,
+     "sd": 0.025252,
+     "min": 0.766827,
+     "max": 0.827308,
+     "n": 4
+    },
+    "oracle": {
+     "mean": 0.956924,
+     "sd": 0.029331,
+     "min": 0.913201,
+     "max": 0.974018,
+     "n": 4
+    }
+   },
+   "ho-busy": {
+    "snapshot": {
+     "mean": 0.573989,
+     "sd": 0.075468,
+     "min": 0.49127,
+     "max": 0.67267,
+     "n": 4
+    },
+    "round_robin": {
+     "mean": 0.708437,
+     "sd": 0.049144,
+     "min": 0.644612,
+     "max": 0.758274,
+     "n": 4
+    },
+    "round_robin_perfect": {
+     "mean": 0.753638,
+     "sd": 0.030158,
+     "min": 0.713947,
+     "max": 0.787277,
+     "n": 4
+    },
+    "oracle": {
+     "mean": 0.927876,
+     "sd": 0.015098,
+     "min": 0.913645,
+     "max": 0.948955,
+     "n": 4
+    }
+   }
+  }
+ }
+}

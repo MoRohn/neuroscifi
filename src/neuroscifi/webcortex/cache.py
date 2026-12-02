@@ -14,7 +14,8 @@ Contract
   until the stored bodies total at most `max_bytes`. `maybe_prune(now, ..., every=3600)` runs `prune` only when the
   last prune recorded in `meta` is at least `every` seconds old (or in the future), so callers may invoke it on every
   run; it returns the prune report or None. `forget_url` / `forget_domain` delete matching rows and every document
-  body no remaining `urls` row references; `forget_domain` also drops the domain's robots and backoff rows.
+  body no remaining `urls` row references; `forget_domain` also drops the domain's robots and backoff rows;
+  `forget_all` deletes every URL row and body.
 - Rendered pages (`put_rendered`): the DOM a BrowserRenderer produced is stored under its content hash with a URL
   row `<url>#nsf-rendered` (never a fetchable URL, so a later fetch of the page is never served the rendered body);
   a resume re-reads it by hash instead of rendering again. Retention and forget_url/forget_domain treat it like any
@@ -74,8 +75,9 @@ def is_corrupt(error) -> bool:
 
 
 class PublicCache:
-    def __init__(self, path):
+    def __init__(self, path, *, timeout=30.0):
         self.path = Path(path)
+        self.timeout = timeout      # seconds a busy file is waited for (a forget's clean-up in a voice reply: less)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.events: list[dict] = []
         self._lock = threading.Lock()
@@ -93,7 +95,7 @@ class PublicCache:
             fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
             os.close(fd)
             os.chmod(self.path, 0o600)
-            self._db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False, timeout=30)
+            self._db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False, timeout=self.timeout)
             try:
                 self._db.execute("PRAGMA journal_mode=WAL")
                 self._db.execute("PRAGMA synchronous=NORMAL")
@@ -268,6 +270,28 @@ class PublicCache:
         n = self._call(forget)
         self._checkpoint()
         return n
+
+    def forget_all(self) -> int:
+        """Delete every URL row and page body (robots and backoff rows stay: they name hosts, not pages). Returns the
+        URL rows deleted."""
+        def forget(db):
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                n = db.execute("DELETE FROM urls").rowcount
+                self._orphans(db)
+            return n
+        n = self._call(forget)
+        self._checkpoint()
+        return n
+
+    def keys(self) -> tuple[list[str], list[str]]:
+        """(every URL held, every host of those URLs and of the robots.txt and backoff rows): what a forget's clean-up
+        compares with the digests it recorded (governance.clear_sidecars)."""
+        def read(db):
+            urls = [u for row in db.execute("SELECT url, final_url FROM urls") for u in row if u]
+            hosts = [h for (h,) in db.execute("SELECT host FROM robots UNION SELECT host FROM backoff")]
+            return sorted(set(urls)), sorted(set(hosts) | {_host_of(u) for u in urls} - {""})
+        return self._call(read)
 
     def forget_domain(self, domain: str) -> int:
         domain = domain.lower().strip().rstrip(".")

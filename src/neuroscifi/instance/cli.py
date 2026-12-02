@@ -146,8 +146,8 @@ def with_db(handler):
             # `nsf sweep` itself is excluded so that it can report what it expired, and `nsf config` so that a
             # setting of the sweep (consolidation) takes effect before the next one, not after it.
             if getattr(args, "command", None) not in ("sweep", "config", "quiet"):
-                from .governance import sweep
-                sweep(db, now)
+                from .governance import SHORT_WAIT, sweep
+                sweep(db, now, wait=SHORT_WAIT)    # a busy file beside it waits for `nsf sweep`, not this command
             return handler(db, args, now)
         finally:
             db.close()
@@ -277,7 +277,8 @@ def _regulation(db, args, now):
 def _self(db, args, now):
     """`nsf self`: the self-description record (self_description.build), or with --short its plain sentences."""
     from .. import self_description
-    record = self_description.build(db, store.resolve_db(args), now)
+    # the MCS section is built only where it is shown: the record, not its plain sentences (self_description.build)
+    record = self_description.build(db, store.resolve_db(args), now, development=not args.short)
     return {"short": self_description.short(record)} if args.short else record
 
 

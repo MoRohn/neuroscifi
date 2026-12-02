@@ -1,0 +1,27 @@
+smoke	exit=0	wall=0.0s	python -c import neuroscifi;print(neuroscifi.__file__)
+cognition_dev	exit=1	wall=20.9s	python scripts/bench_cognition.py run --split development --out $OUT/cognition_development.json
+cognition_ho	exit=1	wall=19.3s	python scripts/bench_cognition.py run --split held_out --out $OUT/cognition_held_out.json
+omni_artifacts_dev	exit=0	wall=11.0s	python scripts/bench_omni.py run --split development --subject artifacts --out $OUT/omni_artifacts_development.json
+cycles_dev	exit=0	wall=42.5s	python scripts/bench_learning_cycles.py run --split development --out $OUT/cycles_development.json
+omni_today_dev	exit=0	wall=5.4s	python scripts/bench_omni.py run --split development --subject today --out $OUT/omni_today_development.json
+omni_forms_dev	exit=0	wall=0.5s	python scripts/bench_omni_forms.py run --family forms --split development --subject neuroscifi.acceptance.omni.subject:choose_form --out $OUT/omni_forms_development.json
+omni_cross_dev	exit=0	wall=0.4s	python scripts/bench_omni_forms.py run --family cross --split development --subject neuroscifi.acceptance.omni.subject:relate --out $OUT/omni_cross_development.json
+omni_learn_dev	exit=0	wall=19.9s	python scripts/bench_omni_forms.py run --family learn --split development --subject neuroscifi.acceptance.omni.subject:make_learner --out $OUT/omni_learn_development.json
+omni_learn_planner_dev	exit=0	wall=13.1s	python scripts/bench_omni_forms.py run --family learn --split development --subject neuroscifi.acceptance.omni.subject:make_planner_only --out $OUT/omni_learn_planner_only_development.json
+cycles_ho	exit=0	wall=69.7s	python scripts/bench_learning_cycles.py run --split held_out --out $OUT/cycles_held_out.json
+cognition_dev	exit=0	wall=38.2s	python scripts/bench_cognition.py run --split development --out $OUT/cognition_development.json
+acceptance	exit=0	wall=153.7s	python -m neuroscifi.cli acceptance --all --out $OUT/acceptance.json
+guard_compare	exit=0	wall=2.0s	python scripts/guard_differential.py compare
+sources_dev	exit=0	wall=31.4s	python scripts/bench_sources.py run --split development --out $OUT/sources_development.json
+offline_defaults	exit=0	wall=20.9s	python scripts/bench_wave1.py offline --regime defaults --out $OUT/offline_defaults.json --deterministic-out $OUT/offline_defaults_deterministic.json
+cognition_ho	exit=0	wall=39.1s	python scripts/bench_cognition.py run --split held_out --out $OUT/cognition_held_out.json
+offline_all_off	exit=0	wall=20.9s	python scripts/bench_wave1.py offline --regime all_off --out $OUT/offline_all_off.json --deterministic-out $OUT/offline_all_off_deterministic.json
+sources_ho	exit=0	wall=76.4s	python scripts/bench_sources.py run --split held_out --out $OUT/sources_held_out.json
+sources_ho_echo_rerun1	exit=0	wall=13.5s	python scripts/bench_sources.py run --split held_out --config echo_recognition --config shipped --out $OUT/sources_ho_echo_rerun1.json
+sources_ho_echo_rerun2	exit=0	wall=13.4s	python scripts/bench_sources.py run --split held_out --config echo_recognition --config shipped --out $OUT/sources_ho_echo_rerun2.json
+two_account	exit=0	wall=30.7s	python scripts/two_account_check.py --json $OUT/two_account.json
+belief_read_copies	exit=0	wall=143.2s	python scripts/bench_consolidation.py $TMPDIR/consolidation-work copies 10000 100000 1000000
+belief_read_default	exit=0	wall=9.4s	python scripts/bench_consolidation.py $TMPDIR/consolidation-work
+nsf_bench	exit=0	wall=1.5s	python -m neuroscifi.cli bench --events 500
+belief_read_copies_run2	exit=0	wall=140.4s	python scripts/bench_consolidation.py $TMPDIR/consolidation-work copies 10000 100000 1000000
+belief_read_copies_run3	exit=0	wall=143.6s	python scripts/bench_consolidation.py $TMPDIR/consolidation-work copies 10000 100000 1000000

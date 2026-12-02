@@ -1158,7 +1158,7 @@ def decide(statement: str, pool, relation: dict, *, category: str, now: float, c
 
     -> {state, basis, confidence (posterior mean, unrounded), supporting_groups, contradicting_groups, min_groups,
         timeframe, order, counted, supporting, contradicting, outvoted (contradicting ids inside supporting groups),
-        copies, authority}"""
+        copies, authority, supporting_ids (the claim ids of each supporting group counted)}"""
     policy = _claims.CATEGORY_POLICY[category]
     slot = parse_statement(statement)
     order = sorted((x for x in pool if x.id in relation),
@@ -1178,6 +1178,7 @@ def decide(statement: str, pool, relation: dict, *, category: str, now: float, c
     by_id = {x.id: x for x in counted}
     alpha, beta, sup, con = _claims.PRIOR_ALPHA, _claims.PRIOR_BETA, 0, 0
     outvoted = set()
+    backing_groups = []         # the supporting groups counted (claim ids), for the source relation (ARCHITECTURE 10)
     age_cls = None if (slot is not None and _past_event(slot, now)) or category == "historical" else cls
     undated = policy["undated_factor"] if policy["undated_factor"] is not None else _claims.UNDATED_FACTOR
     for g in groups:
@@ -1190,6 +1191,7 @@ def decide(statement: str, pool, relation: dict, *, category: str, now: float, c
         if a and a >= len(members) - a:
             sup += 1
             outvoted |= {x.id for x in members if relation[x.id] == "contradict"}
+            backing_groups.append(list(g))
         else:
             con += 1
     mean = alpha / (alpha + beta)
@@ -1216,7 +1218,7 @@ def decide(statement: str, pool, relation: dict, *, category: str, now: float, c
     return {"state": state, "basis": basis, "confidence": mean, "supporting_groups": sup, "contradicting_groups": con,
             "min_groups": policy["min_groups"], "timeframe": timeframe, "order": order, "counted": counted,
             "supporting": supporting, "contradicting": contradicting, "outvoted": outvoted,
-            "copies": len(counted) - len(groups), "authority": authority}
+            "copies": len(counted) - len(groups), "authority": authority, "supporting_ids": backing_groups}
 
 
 def _verdict(statement: str, clusters: list[ClaimCluster], sources: _Sources, *, now: float, cls: str,

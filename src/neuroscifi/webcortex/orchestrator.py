@@ -654,9 +654,11 @@ def listing(db, *, family=None, status=None, limit=50) -> list[dict]:
 
 def evidence(db, task_id, *, family=None) -> dict:
     """Show your evidence: sources, claims (untrusted text), links and the episode log of a task."""
+    from . import independence
     task = state.task(db, task_id, family=family)
     return {"task": {k: task[k] for k in ("id", "objective", "mode", "status")}, "sources": state.sources(db, task_id),
-            "claims": [c | {"untrusted": True} for c in state.claims(db, task_id)], "links": state.links(db, task_id),
+            "claims": [c | {"flags": independence.without_mark(c["flags"]), "untrusted": True}   # never the source
+                       for c in state.claims(db, task_id)], "links": state.links(db, task_id),        # relation's mark
             "events": state.events(db, task_id)}
 
 
@@ -701,6 +703,7 @@ class _Run:
         self.failures = list(self.checkpoint.get("failures", []))
         self.limitations = list(self.checkpoint.get("limitations", []))
         self.documents, self.clusters = [], []
+        self.fetched = set()              # every URL this run fetched (a forgotten run drops them: _lost_lease)
         self.exhausted = self.checkpoint.get("exhausted")   # a limit hit before a resume still makes it partial
         self.stage_failed = []
         self.holder = services.holder
@@ -1224,8 +1227,12 @@ class _Run:
         still_wanted, so no lookup starts and no request is sent after a cancel, after web access was turned off or
         to a host denied meanwhile, and a request already on the wire is cut within net.STOP_POLL seconds. A host
         denied meanwhile is that page's FetchError('blocked_policy')."""
-        return self.through_gate(lambda: self.services.fetcher.fetch(url, purpose=purpose, budget=self.budget,
-                                                                     usage=self.usage))
+        self.fetched.add(url)
+        result = self.through_gate(lambda: self.services.fetcher.fetch(url, purpose=purpose, budget=self.budget,
+                                                                       usage=self.usage))
+        if isinstance(getattr(result, "final_url", None), str):
+            self.fetched.add(result.final_url)
+        return result
 
     def through_gate(self, call):
         """`call()` with every fetch it makes on this thread inside the run's gate, as fetch() does: a page, and
@@ -2080,10 +2087,13 @@ class _Run:
             found += extracted
         # copies of one story are one source (ADR-035), also when a sentence credits it (ADR-061); with
         # source_derivation and own_text_provenance both on, an echo of the individual's own answer counts for nothing
-        from . import emitted
+        from . import emitted, independence
         origins = claims.stamp_origins(found, self.documents, attribution=self.cfg.attribution_independence,
                                        grouping=self.cfg.origin_grouping, derivation=self.cfg.source_derivation,
-                                       echo=emitted.derivation_hook(self.db, found, self.cfg))
+                                       echo=emitted.derivation_hook(self.db, found, self.cfg),
+                                       # "groups" (the default): today's call, unchanged (ARCHITECTURE section 10)
+                                       **({} if independence.mode(self.cfg) == independence.GROUPS
+                                          else {"relation": True}))
         now = self.clock()
         scored = [claims.score(c, now=now, freshness_class=freshness, ttl_overrides=self.ttl_overrides(),
                                origins=origins) for c in claims.cluster(found)]
@@ -2656,6 +2666,9 @@ def _execute(db, task_id, services, *, resume):
             report["consolidation"] = {k: consolidation[k] for k in ("provisional", "strengthened", "unchanged",
                                                                       "superseded", "contested", "held", "pending",
                                                                       "questions_deferred", "review_question")}
+            # independence_relation "shadow" (ARCHITECTURE section 10): what the stricter source check would have held
+            report["consolidation"] |= {k: consolidation[k] for k in ("shadow_would_hold", "shadow_would_admit")
+                                        if k in consolidation}
             _predict(db, consolidation["provisional"], now)
         except state.LostLease:
             return _lost_lease(db, task_id, run)
@@ -2827,8 +2840,9 @@ def _sense_note(report, asked):
 def _lost_lease(db, task_id, run):
     """Another worker took the task over (this worker's lease expired): stop without writing an outcome or
     consolidating; the new holder finishes the task. One decision event records it. A task forgotten while it ran
-    (governance.forget_research / forget_knowledge of a refresh) leaves nothing behind: no event is written and
-    {"id", "status": "forgotten"} is returned."""
+    (governance.forget_research / forget_knowledge of a refresh) leaves nothing behind: no event is written, the
+    pages it read that no remaining task read leave the public cache and its model calls lose the task's id
+    (governance.forgotten_run_cleanup), and {"id", "status": "forgotten"} is returned."""
     now = run.clock()
     with store.write(db):
         gone = db.execute("SELECT 1 FROM web_tasks WHERE id=?", (task_id,)).fetchone() is None
@@ -2836,6 +2850,11 @@ def _lost_lease(db, task_id, run):
             state.log_event(db, task_id, "decision", {"stopped": "lease lost to another worker",
                                                       "holder": run.holder.split(":")[0]}, now)
     if gone:
+        # what this run wrote beside the individual after the forget's own clean-up: the pages it read (no remaining
+        # task read them) and its model calls' task id (governance.forgotten_run_cleanup)
+        from ..instance import governance
+        read = set(run.fetched) | {u for d in run.documents for u in (d.url, d.final_url, d.canonical_url)}
+        governance.forgotten_run_cleanup(db, read, now)
         return {"id": task_id, "status": "forgotten", "lease_lost": True}
     return get(db, task_id) | {"lease_lost": True}
 

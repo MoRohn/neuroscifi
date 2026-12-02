@@ -45,6 +45,7 @@ the one rule above (ADR-050); and the owner's quiet (background.py) holds both.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
 import logging
 import math
 import re
@@ -85,9 +86,133 @@ class BudgetRefused(ValidationError):
 
 # ---- policy and the owner's switch -------------------------------------------------------------------------------
 
-def _meta(db) -> dict:
+# Review 6 (M-2, L-1): a damaged saved value (a hand edit, a damaged disk: not a number, a negative or non-finite one,
+# an integer too large for a float, a budget that is not a map) is never used as it stands, nor does it make a reader
+# raise: it reads as its cautious value, and problems() names it. What research on its own may spend reads as nothing,
+# its bar of expected gain as the highest (1 bit: nothing is worth it), its pauses as a year; the owner's own budget
+# and the prices read as their defaults. A row that is not a JSON object is every value damaged, and no enable
+# recorded (research on its own is off). checkpoints.RowRule reads a damaged live row through read_policy too.
+_YEAR = 365 * 86400.0
+CAUTIOUS = {"autonomous_daily": dict.fromkeys(DEFAULTS["autonomous_daily"], 0), "min_gain": 1.0,
+            "idle_interval": _YEAR, "cooldown": _YEAR}
+_REPORTED: set = set()
+
+
+def _stored(db):
+    """The saved row: {} when there is none, None when it is not a JSON object."""
     row = db.execute("SELECT value FROM meta WHERE key=?", (META_KEY,)).fetchone()
-    return state.loads(row[0], {}) if row else {}
+    if row is None:
+        return {}
+    raw = state.loads(row[0], None)
+    return raw if isinstance(raw, dict) else None
+
+
+def _meta(db) -> dict:
+    """The saved row to write to ({} for none, and for one that cannot be read: a write then replaces it)."""
+    return _stored(db) or {}
+
+
+def _sound(key, value) -> bool:
+    if key == "record":
+        return isinstance(value, dict)
+    default = DEFAULTS[key]
+    try:
+        if isinstance(default, dict):
+            if not isinstance(value, dict) or set(value) - set(default):
+                return False
+            for k, v in value.items():
+                _number(f"{key}.{k}", v, integer=k in ("searches", "pages", "concurrent"),
+                        upper=16 if k == "concurrent" else None)
+        else:
+            _number(key, value, upper=1.0 if key == "min_gain" else None)
+    except ValidationError:
+        return False
+    return True
+
+
+_FLOORS = ("min_gain", "idle_interval", "cooldown")       # a higher value is the more cautious one
+
+
+def _whole_number(key, name, value) -> bool:
+    """Whether one value of a saved map of limits or prices is sound (set_policy's own check)."""
+    try:
+        _number(f"{key}.{name}", value, integer=name in ("searches", "pages", "concurrent"),
+                upper=16 if name == "concurrent" else None)
+    except ValidationError:
+        return False
+    return True
+
+
+def _as_float(value):
+    """A stored number as a float a reader can compute with: one beyond a float's range is infinite (never an
+    OverflowError: review 6 M-2)."""
+    try:
+        return float(value)
+    except OverflowError:
+        return float("inf") if value > 0 else float("-inf")
+
+
+def _tighter(cautious, value, floor):
+    """A damaged value read as its cautious one, or as the damaged number itself when that is still more cautious
+    (review 7 L1: a pause or bar of gain at infinity, a negative allowance, read exactly as the build before them read
+    them, never looser): for a floor the higher, for an allowance the lower. A value that is no number (or NaN)
+    reads as the cautious one."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        return cautious
+    number = _as_float(value)
+    return max(cautious, number) if floor else min(cautious, number)
+
+
+def read_policy(raw) -> tuple[dict, list]:
+    """(the policy a saved row reads as, the names of its damaged values): defaults overlaid with the owner's sound
+    changes; each damaged value read as its cautious one (CAUTIOUS, else its default), or as itself where that is
+    more cautious still (_tighter); a damaged price makes the allowance of research on its own nothing (an unknown
+    price must not let it spend: review 7 L1); an unknown key of a map is not used. `raw` None: unreadable."""
+    if raw is None:
+        out = {k: json.loads(json.dumps(CAUTIOUS.get(k, v))) for k, v in DEFAULTS.items()}
+        return out | {"record": {}}, list(DEFAULTS) + ["record"]
+    out, damaged = {}, []
+    for key, default in DEFAULTS.items():
+        cautious = CAUTIOUS.get(key, default)
+        if key not in raw:
+            out[key] = json.loads(json.dumps(default))
+        elif isinstance(default, dict):
+            given = raw[key]
+            if not isinstance(given, dict):
+                damaged.append(key)
+                out[key] = json.loads(json.dumps(cautious))
+                continue
+            value = dict(default)
+            for name in default:
+                if name not in given:
+                    continue
+                if _whole_number(key, name, given[name]):
+                    value[name] = given[name]
+                else:
+                    damaged.append(f"{key}.{name}")
+                    value[name] = _tighter(cautious[name], given[name], key == "prices_usd")
+            out[key] = value
+        elif _sound(key, raw[key]):
+            out[key] = raw[key]
+        else:
+            damaged.append(key)
+            out[key] = _tighter(cautious, raw[key], key in _FLOORS)
+    if any(name == "prices_usd" or name.startswith("prices_usd.") for name in damaged):
+        out["autonomous_daily"] = json.loads(json.dumps(CAUTIOUS["autonomous_daily"]))
+    if "record" in raw and not isinstance(raw["record"], dict):
+        damaged.append("record")
+    out["record"] = dict(raw["record"]) if isinstance(raw.get("record"), dict) else {}
+    return out, damaged
+
+
+def _repair(name) -> str:
+    """The command that sets a damaged saved value again (review 7 M4): its default, which the owner may change."""
+    if name == "record":
+        return "nsf web autonomy disable"
+    key, _, part = name.partition(".")
+    default = DEFAULTS[key]
+    value = {part: default[part]} if part else (default if isinstance(default, dict) else default)
+    return f"nsf web autonomy set --policy-json '{json.dumps({key: value})}'"
 
 
 def _write_meta(db, value):
@@ -96,17 +221,44 @@ def _write_meta(db, value):
 
 
 def policy(db) -> dict:
-    """Limits, prices, thresholds (defaults overlaid with the owner's changes) and the enable record."""
-    raw = _meta(db)
-    out = {k: (dict(v) | dict(raw.get(k) or {})) if isinstance(v, dict) else raw.get(k, v)
-           for k, v in DEFAULTS.items()}
-    out["record"] = dict(raw.get("record") or {})
+    """Limits, prices, thresholds (defaults overlaid with the owner's changes) and the enable record; a damaged value
+    reads as its cautious one (read_policy), logged once by name."""
+    out, damaged = read_policy(_stored(db))
+    for name in damaged:
+        if name not in _REPORTED:
+            _REPORTED.add(name)
+            log.warning("the saved research-on-its-own setting %s is not a valid value; its cautious value is used",
+                        name)
     return out
 
 
+def problems(db) -> list[str]:
+    """The damaged saved values of research on its own, as sentences for the owner (`nsf web status`, the console),
+    each with the command that repairs it (review 7 M4: set_policy and record_switch replace what cannot be read)."""
+    raw = _stored(db)
+    if raw is None:
+        return ["the saved budgets and thresholds of research on its own cannot be read as a JSON object; each reads "
+                "as its cautious value (no research on its own) until one is set, which starts them again: "
+                f"`{_repair('min_gain')}`"]
+    out, damaged = read_policy(raw)
+    lines = []
+    for name in damaged:
+        if name == "record":
+            lines.append("the saved record of who turned research on its own on or off is not a valid value; it "
+                         "reads as no record (research on its own off) until the switch is set again: "
+                         "`nsf web autonomy disable` (which writes a new record; turn it on after with nsf web "
+                         "autonomy enable)")
+            continue
+        key, _, part = name.partition(".")
+        shown = out[key][part] if part else out[key]
+        lines.append(f"the saved {name} of research on its own is not a valid value; it reads as {shown!r}"
+                     + (", and research on its own may spend nothing" if key == "prices_usd" else "")
+                     + f" until it is set again: `{_repair(name)}`")
+    return lines
+
+
 def _number(name, value, *, integer=False, upper=None):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 or \
-            (integer and int(value) != value) or (upper is not None and value > upper):
+    if not store.sound_number(value, 0, upper) or (integer and int(value) != value):
         raise ValidationError(f"{name} must be a non-negative {'integer' if integer else 'number'}"
                               + (f" of at most {upper}" if upper is not None else ""))
     return int(value) if integer else float(value)
@@ -129,7 +281,11 @@ def set_policy(db, changes: dict, now) -> dict:
     with store.write(db):
         raw = _meta(db)
         for key, value in clean.items():
-            raw[key] = (dict(raw.get(key) or {}) | value) if isinstance(value, dict) else value
+            if isinstance(value, dict):     # a saved map that is no map, or holds unknown keys, is replaced (M4)
+                held = raw.get(key) if isinstance(raw.get(key), dict) else {}
+                raw[key] = {k: v for k, v in held.items() if k in DEFAULTS[key]} | value
+            else:
+                raw[key] = value
         _write_meta(db, raw)
         state.log_event(db, None, "decision", {"autonomy": "policy changed", "changes": clean}, now)
         store.bump_state_version(db)
@@ -141,7 +297,7 @@ def record_switch(db, on: bool, now, *, by="owner") -> dict:
     transaction. The switch itself is state.set_config's."""
     with store.write(db):
         raw = _meta(db)
-        record = dict(raw.get("record") or {})
+        record = dict(raw["record"]) if isinstance(raw.get("record"), dict) else {}     # a damaged one is replaced
         if on:
             record.update(enabled_by=str(by)[:64], enabled_at=now, disabled_at=None)
         else:
@@ -242,7 +398,7 @@ def _exhausted(left: dict, prices: dict, limits: dict) -> str | None:
     """Which limit has nothing left, worded as what was used of it ('searches: 5 used of 5')."""
     for key in ("searches", "pages"):
         if left[key] < 1:
-            return f"{key}: {int(float(limits[key]) - left[key])} used of {int(limits[key])}"
+            return f"{key}: {_count(float(limits[key]) - left[key])} used of {_count(limits[key])}"
     if left["seconds"] < 1:
         return f"active time: {float(limits['seconds']) - left['seconds']:g} s used of {float(limits['seconds']):g} s"
     cheapest = min([p for p in (float(prices.get("search", 0)), float(prices.get("page", 0))) if p > 0],
@@ -292,8 +448,16 @@ def running(db, now, *, exclude=None) -> int:
     return admitted + claimed
 
 
+def _count(value):
+    """A limit as a whole number for a sentence (a damaged one beyond a float's range is said as such)."""
+    try:
+        return int(value)
+    except (OverflowError, ValueError):
+        return "an unreadable limit"
+
+
 def full(db, now, *, exclude=None) -> bool:
-    return running(db, now, exclude=exclude) >= int(policy(db)["autonomous_daily"].get("concurrent", 0))
+    return running(db, now, exclude=exclude) >= _as_float(policy(db)["autonomous_daily"].get("concurrent", 0))
 
 
 def admit(db, task: dict, now) -> dict:
@@ -310,7 +474,7 @@ def admit(db, task: dict, now) -> dict:
     pol = policy(db)
     limits, prices = _limits(pol, scope), pol["prices_usd"]
     if scope == "autonomous" and full(db, now, exclude=task["id"]):
-        return {"wait": f"{int(limits.get('concurrent', 0))} autonomous investigations are already running"}
+        return {"wait": f"{_count(limits.get('concurrent', 0))} autonomous investigations are already running"}
     if scope == "autonomous":         # RD-46: audio priority and critical memory pressure defer a new start
         from ..resources import policy as rpolicy
         gate = rpolicy.background_gate(rpolicy.db_file(db))
@@ -926,8 +1090,9 @@ def _decide(db, now, detail, task_id=None, *, worker=None):
         state.log_event(db, task_id, "decision", {"autonomy": detail} if isinstance(detail, str) else detail, now)
         raw = _meta(db)
         raw["last_idle_at"] = now
-        if worker is not None:
-            idle_at = dict(raw.get("idle_at") or {}) | {worker: now}
+        if worker is not None:          # a saved map that is no map (a hand edit) is replaced
+            held = raw.get("idle_at") if isinstance(raw.get("idle_at"), dict) else {}
+            idle_at = {k: v for k, v in held.items() if store.sound_number(v)} | {worker: now}
             raw["idle_at"] = dict(sorted(idle_at.items(), key=lambda kv: -float(kv[1] or 0))[:MAX_IDLE_WORKERS])
         _write_meta(db, raw)
 
@@ -958,7 +1123,8 @@ def idle(db, now, *, worker=None) -> dict:
         return {"action": "off"}
     pol = policy(db)
     worker = str(worker or _worker())
-    last = state.finite((_meta(db).get("idle_at") or {}).get(worker))
+    idle_at = _meta(db).get("idle_at")
+    last = state.finite(idle_at.get(worker)) if isinstance(idle_at, dict) else None     # (review 7 M4)
     if last is not None and now - last < float(pol["idle_interval"]):
         return {"action": "waiting", "next_at": last + float(pol["idle_interval"])}
     reason = refusal(db, "autonomous", now) or _tasks_spent(db, now)

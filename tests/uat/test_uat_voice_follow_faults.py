@@ -290,6 +290,9 @@ def test_a_pick_up_failing_part_way_gives_back_its_count_and_slot(instance, monk
     sid = first.start(OWNER, "console:dev1234", "Console", "text_only")["session"]
     task_id = ask(first, sid)
     first.close()
+    # the first hub's follower may be past its last wait when the hub closes and read the task once more: the staged
+    # failure below is for the new hub's pick-up, so it is staged only once that follower has ended
+    wait_for(lambda: not first._following)
     vstate.reset()
     second = new_hub(instance)
     try:

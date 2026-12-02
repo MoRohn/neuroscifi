@@ -10,7 +10,7 @@ import zlib as _zlib
 import pytest
 
 from neuroscifi.instance import beliefs, checkpoints, executive, evidence, governance, imagined, schema, store
-from conftest import T0
+from _seed import T0
 
 PARTNER = "Alice-zq9"
 UNICODE_PARTNER = "Zoë-qq7"

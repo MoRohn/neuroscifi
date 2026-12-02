@@ -34,7 +34,11 @@ processing(...)    Habitual or deliberate: a decision in an epoch that continues
 """
 from __future__ import annotations
 
+from bisect import bisect_left
+import itertools
 from math import comb, exp, log, log2
+
+import numpy as np
 
 from . import beliefs
 
@@ -48,10 +52,10 @@ def _h(p) -> float:
     return 0.0 if p <= 0.0 or p >= 1.0 else -(p * log2(p) + (1 - p) * log2(1 - p))
 
 
-def _noise_entropy(channel, k) -> float:
-    """H(Y | hidden bits) of k readings, in bits."""
+def _noise_entropy(channel, k, error=beliefs.READING_ERROR) -> float:
+    """H(Y | hidden bits) of k readings, in bits; `error`: a camera or word scope's reading error in force."""
     if channel != "reference":
-        return k * _h(beliefs.READING_ERROR)
+        return k * _h(error)
     f, e = beliefs.REFERENCE_FLIP, beliefs.REFERENCE_ERROR
     total = 0.0
     for j in range(k + 1):              # sequences with j readings agreeing with the mechanism
@@ -60,57 +64,84 @@ def _noise_entropy(channel, k) -> float:
     return total
 
 
-def _with(factors, key, m, n0, n1):
-    """factors plus n0 zeros and n1 ones for `key` in mechanism segment m (a new factor when key is absent)."""
-    out, found = [], False
-    for k, counts in factors:
-        if k == key:
-            counts = dict(counts)
-            a, b = counts.get(m, (0, 0))
-            counts[m] = (a + n0, b + n1)
-            found = True
-        out.append((k, counts))
-    if not found:
-        out.append((key, {m: (n0, n1)}))
-    return out
-
-
 def _own(inference, key) -> float:
     """P(the factor's own bit = 1) under an inference (0.5 for a factor it does not hold)."""
     given = inference["conditional"].get(key)
     return 0.5 if given is None else beliefs._factor_p(inference, given[0])
 
 
-def _eig_parts(factors, segments, key, k=READINGS) -> tuple[float, float]:
-    """(joint, own): the exact mutual information (bits) between k readings of `key` and all the hidden bits (see the
-    module doc), and between them and the factor's own bit alone (a camera's alignment, a partner's convention):
-    H(own) - E_Y H(own | Y), from the same exact posteriors."""
-    inference = beliefs._infer(factors, segments)
+def _gain_parts(factors, segments, keys, k=READINGS, terms=None, errors=None) -> list[tuple[float, float]]:
+    """[(joint, own)] for each key: the exact mutual information (bits) between k readings of the key and all the
+    hidden bits (see the module doc), and between them and the factor's own bit alone (a camera's alignment, a
+    partner's convention): H(own) - E_Y H(own | Y), from the same exact posteriors. A key not among the factors is a
+    new factor after them.
+
+    Each posterior after j hypothetical ones is beliefs._infer's on the factors with the key's counts plus the
+    readings, bit for bit, without re-running it over every factor for every key (which cost the square of the number
+    of subjects, MCS baseline item 1). _infer sums each assignment's log weight factor by factor, in order, and a
+    factor's term depends on its own counts only. So every factor's terms are computed once, with the running sums
+    up to each factor; a hypothetical starts from the running sum before its key, adds the key's new term, then adds
+    the terms of the factors after it one by one, in _infer's order (floating-point addition is not associative,
+    so the old total minus the old term plus the new one would not be the same number). Those additions are the
+    only work that grows with keys x factors; they run as numpy additions, the same IEEE operations.
+    `terms`, `errors`: {(channel, root): (ln(1 - e), ln e)} and {(channel, root): e} of the scopes whose noise profile
+    is in force (ARCHITECTURE 7.8), None when none is."""
+    terms, errors = terms or {}, errors or {}
+    assignments = list(itertools.product((0, 1), repeat=segments))
+    factor_terms, conditional, running = [], {}, [[0.0] * len(assignments)]
+    for key, counts in factors:
+        t, given = beliefs._factor_terms(key, counts, assignments, segments, terms.get(key[:2]) if terms else None)
+        factor_terms.append(t)
+        running.append([w + x for w, x in zip(running[-1], t)])
+        if given is not None:
+            conditional[key] = given
+    inference = beliefs._inference(running[-1], segments, assignments, conditional)
+    position = {key: i for i, (key, _) in enumerate(factors)}
     base, m = inference["log_marginal"], segments - 1
-    h_y, h_own = 0.0, 0.0
-    for j in range(k + 1):              # j readings of 1; each such sequence has the same probability
-        after = beliefs._infer(_with(factors, key, m, k - j, j), segments)
-        p = exp(after["log_marginal"] - base)
-        if p > 0:
-            h_y -= comb(k, j) * p * log2(p)
-            h_own += comb(k, j) * p * _h(_own(after, key))
-    joint = max(0.0, h_y - _noise_entropy(key[0], k))
-    return joint, (0.0 if key[0] == "reference" else max(0.0, _h(_own(inference, key)) - h_own))
+    rows = []                           # (position of the key, key index, j, log weights so far, the key's given)
+    for index, key in enumerate(keys):
+        at = position.get(key, len(factors))
+        counts = factors[at][1] if at < len(factors) else {}
+        pair = terms.get(key[:2]) if terms else None
+        for j in range(k + 1):          # j readings of 1; each such sequence has the same probability
+            hypothetical = dict(counts)
+            a, b = hypothetical.get(m, (0, 0))
+            hypothetical[m] = (a + k - j, b + j)
+            t, given = beliefs._factor_terms(key, hypothetical, assignments, segments, pair)
+            rows.append((at, index, j, [w + x for w, x in zip(running[at], t)], given))
+    rows.sort(key=lambda row: row[0])
+    weights = np.array([row[3] for row in rows], dtype=np.float64).reshape(len(rows), len(assignments))
+    starts = [row[0] for row in rows]
+    for f, t in enumerate(factor_terms):    # factor f's term, added to every hypothetical whose key comes before it
+        before = bisect_left(starts, f)
+        if before:
+            weights[:before] += np.array(t, dtype=np.float64)
+    after = {}
+    for (_, index, j, _, given), log_w in zip(rows, weights.tolist()):
+        after[index, j] = beliefs._inference(log_w, segments, assignments, {} if given is None else {keys[index]: given})
+    out = []
+    for index, key in enumerate(keys):
+        h_y, h_own = 0.0, 0.0
+        for j in range(k + 1):
+            p = exp(after[index, j]["log_marginal"] - base)
+            if p > 0:
+                h_y -= comb(k, j) * p * log2(p)
+                h_own += comb(k, j) * p * _h(_own(after[index, j], key))
+        joint = max(0.0, h_y - (_noise_entropy(key[0], k, errors[key[:2]]) if errors and key[:2] in errors
+                                else _noise_entropy(key[0], k)))
+        out.append((joint, 0.0 if key[0] == "reference" else max(0.0, _h(_own(inference, key)) - h_own)))
+    return out
 
 
-def _eig(factors, segments, key, k=READINGS) -> float:
-    """Exact mutual information (bits) between the hidden bits and k readings of `key` (see the module doc)."""
-    return _eig_parts(factors, segments, key, k)[0]
-
-
-def _p_informative(counts) -> float:
+def _p_informative(counts, pair=None) -> float:
     """Posterior that a reporter with these readings reports as the belief model assumes rather than at random.
 
     Per mechanism segment (review1 CM4): an informative reporter's readings in segment m equal w_m XOR its own bit,
     and the mechanism bits of the segments are independent and uniform under the model's prior, so its readings of
     each segment agree among themselves (either way) with error READING_ERROR, independently of the other segments.
-    Pooling the segments called a reporter whose readings flip exactly when the mechanism changed a coin."""
-    hit, miss = log(1 - beliefs.READING_ERROR), log(beliefs.READING_ERROR)
+    Pooling the segments called a reporter whose readings flip exactly when the mechanism changed a coin. `pair`: the
+    scope's (ln(1 - e), ln e) when its noise profile is in force (ARCHITECTURE 7.8)."""
+    hit, miss = pair or (log(1 - beliefs.READING_ERROR), log(beliefs.READING_ERROR))
     model = coin = 0.0
     for n0, n1 in counts.values():
         model += log(0.5) + beliefs._lse(n1 * hit + n0 * miss, n1 * miss + n0 * hit)    # in logs: no underflow
@@ -119,21 +150,27 @@ def _p_informative(counts) -> float:
 
 
 def assessed_gains(assessed, k=READINGS) -> list[dict]:
-    """gains() from an assessment already made (beliefs._assess's tuple)."""
-    result, _, factors, _ = assessed
+    """gains() from an assessment already made (beliefs._assess's tuple). A scope whose noise profile is in force is
+    scored with its terms (the inference's "terms") and its value in force (the result's "model")."""
+    result, inference, factors, _ = assessed
+    terms = (inference or {}).get("terms") or {}
+    errors = {(beliefs._CHANNEL[p["scope"].split(":", 1)[0]], p["scope"].split(":", 1)[1]): p["value"]
+              for p in (result.get("model") or {}).get("profiles") or ()}
     segments = len(result["segments"].get("mechanism") or [None])
     current = {}
     for key, counts in factors:
         channel, root, fseg = key
         if channel != "reference" and ((channel, root) not in current or fseg > current[(channel, root)][0][2]):
             current[(channel, root)] = (key, counts)
+    subjects = sorted(current.items())
+    parts = _gain_parts(factors, segments, [("reference", NEW_REFERENCE, 0)] + [key for _, (key, _) in subjects], k,
+                        terms, errors)
     out = [{"subject": "reference", "scope": "mechanism", "decision": "test_reference",
-            "eig_bits": _eig(factors, segments, ("reference", NEW_REFERENCE, 0), k), "p_informative": 1.0}]
-    for (channel, root), (key, counts) in sorted(current.items()):
+            "eig_bits": parts[0][0], "p_informative": 1.0}]
+    for ((channel, root), (key, counts)), (joint, own) in zip(subjects, parts[1:]):
         scope = beliefs.scope_of(channel, root)
-        joint, own = _eig_parts(factors, segments, key, k)
         row = {"subject": scope, "scope": scope, "decision": "ask" if channel == "word" else "act",
-               "eig_bits": joint, "p_informative": _p_informative(counts),
+               "eig_bits": joint, "p_informative": _p_informative(counts, terms.get((channel, root))),
                "readings": sum(a + b for a, b in counts.values())}
         if channel == "word":
             row["own_bits"] = round(own, 6)

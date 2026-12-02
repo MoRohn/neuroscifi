@@ -89,8 +89,9 @@ ACTIVITIES = {
         "kind": "maintenance", "what": "public-cache retention by age and size (deletes only)",
         "sites": ("neuroscifi.webcortex.scheduler:_retention",)},
     "instance.sweep": {
-        "kind": "maintenance", "what": "evidence expiry and its consolidated readings (every command and the "
-                                       "nightly timer); stopping it would let expired evidence keep counting",
+        "kind": "maintenance", "what": "evidence expiry and its consolidated readings, and what a forget's clean-up "
+                                       "of the files beside the individual left (every command and the nightly "
+                                       "timer); stopping it would let expired evidence keep counting",
         "sites": ("neuroscifi.instance.governance:sweep",)},
     "instance.checkpoint": {
         "kind": "maintenance", "what": "the nightly cold checkpoint and the rewrite of archives a forget made stale",
@@ -189,9 +190,9 @@ FORWARDERS = {
 }
 
 # A package that only measures (its functions appear in RUNNERS): no module of the product outside it may import it,
-# so no service can start its work; scripts/bench_cognition.py is its one caller. tests/webcortex/test_background.py
-# checks it.
-MEASUREMENT_ONLY = ("neuroscifi.acceptance.cognition",)
+# so no service can start its work; scripts/bench_cognition.py is its one caller. The MCS measurement tools
+# (statistics, the verdict rule, the seal) are measurement only too. tests/webcortex/test_background.py checks it.
+MEASUREMENT_ONLY = ("neuroscifi.acceptance.cognition", "neuroscifi.acceptance.mcs")
 
 # systemd units that start something on their own (deploy/systemd), with the activities they run.
 UNITS = {

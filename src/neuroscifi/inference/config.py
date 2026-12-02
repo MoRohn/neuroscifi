@@ -13,7 +13,6 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, fields
 import ipaddress
 import json
-import math
 import os
 from pathlib import Path
 import socket
@@ -78,9 +77,12 @@ class InferenceConfig:
 
     @classmethod
     def from_json(cls, text: str | None) -> "InferenceConfig":
-        raw = json.loads(text) if text else {}
+        """The settings a saved row reads as. Review 6 (M-2): a damaged value (one _validate refuses, an integer too
+        large for a float among them) reads as its default, the cautious reading (not configured, off), and a row
+        that cannot be read as a JSON object as every default; never an error. damaged() names them."""
+        raw = _decoded(text)
         known = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in raw.items() if k in known})
+        return cls(**{k: v for k, v in (raw or {}).items() if k in known and _sound(k, v)})
 
     def to_json(self) -> dict:
         return asdict(self)
@@ -98,6 +100,32 @@ _INTS = {"max_retries": (0, 5), "max_context_tokens": (512, 1_000_000), "max_out
          "background_priority": (0, 100)}
 
 
+def _decoded(text):
+    """The saved row as a dict ({} for none), None when it cannot be read as a JSON object."""
+    try:
+        raw = json.loads(text) if text else {}
+    except (TypeError, ValueError, RecursionError):
+        return None
+    return raw if isinstance(raw, dict) else None
+
+
+def _sound(name, value) -> bool:
+    try:
+        _validate(name, value)
+    except (ValidationError, TypeError, ValueError, ArithmeticError):
+        return False
+    return True
+
+
+def damaged(text) -> list[str]:
+    """The damaged values of a saved answer or memory model settings row, by name (["the whole row"] when it cannot be read)."""
+    raw = _decoded(text)
+    if raw is None:
+        return ["the whole row"]
+    known = {f.name for f in fields(InferenceConfig)}
+    return sorted(k for k, v in raw.items() if k in known and not _sound(k, v))
+
+
 def _validate(name, value):
     if name in _BOOLS:
         if not isinstance(value, bool):
@@ -105,8 +133,7 @@ def _validate(name, value):
         return value
     if name in _RANGES:
         lo, hi = _RANGES[name]
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) \
-                or not lo <= value <= hi:
+        if not store.sound_number(value, lo, hi):
             raise ValidationError(f"{name} must be a number between {lo:g} and {hi:g}")
         return float(value)
     if name in _INTS:
@@ -148,6 +175,16 @@ def get_config(db, provider: str = "chat") -> InferenceConfig:
     row = db.execute("SELECT value FROM meta WHERE key=?", (meta_key(provider),)).fetchone()
     return InferenceConfig.from_json(row[0] if row else None)
 
+
+def problems(db) -> list[str]:
+    """The damaged saved model settings, as sentences for the owner (`nsf llm status`, the console)."""
+    out = []
+    for provider in PROVIDERS:
+        row = db.execute("SELECT value FROM meta WHERE key=?", (meta_key(provider),)).fetchone()
+        for name in damaged(row[0]) if row else ():
+            out.append(f"the saved {provider} model setting {name} is not a valid value; it reads as its default "
+                       f"(not configured, off) until it is set with `nsf llm config`")
+    return out
 
 def set_config(db, changes: dict, now=None, provider: str = "chat") -> InferenceConfig:
     """Validate and apply `changes` (field -> value); unknown keys are refused. One state_version bump."""

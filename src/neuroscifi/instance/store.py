@@ -18,12 +18,13 @@ import os
 import re
 from pathlib import Path
 import shutil
+import sys
 import sqlite3
 import time
 import uuid
 
 from .. import __version__
-from .errors import InstanceError, NotFound, ValidationError, WritesPaused
+from .errors import Conflict, InstanceError, NotFound, ValidationError, WritesPaused, failure_kind
 from .schema import SCHEMA_VERSION, migrate
 
 log = logging.getLogger(__name__)
@@ -149,6 +150,14 @@ class InstanceConfig:
     # so it is off until the owner turns it on.
     console_artifacts: bool = True
     console_artifact_upload: bool = False
+    # The Metaplastic Cognitive System's observation (docs/mcs/ARCHITECTURE.md 15, Wave 1): on, the prediction ledger
+    # records the change alarms and epoch matches the executive asks about (mcs_predictions); off (the default), no
+    # MCS row is written and nothing computes differently. Only the owner turns it on; `nsf setup` never does.
+    mcs_observe: bool = False
+    # M1's mode (docs/mcs/ARCHITECTURE.md 15, Wave 4): "off" (the default: nothing is diagnosed, proposed or changed),
+    # "shadow" or "propose". "apply" (the system approving its own supported proposals) is refused by set_config
+    # until Wave 5 closes (12.3). A damaged value reads as "off". Only the owner sets it; `nsf setup` never does.
+    mcs_plasticity: str = "off"
 
     @classmethod
     def from_json(cls, text):
@@ -204,6 +213,12 @@ class InstanceConfig:
                 del values[name]
         if "artifact_adapters" in values:
             values["artifact_adapters"] = list(values["artifact_adapters"])
+        # MCS observation: a damaged value reads as off (no MCS row is written), as a damaged imagination switch does.
+        if "mcs_observe" in values and not isinstance(values["mcs_observe"], bool):
+            values["mcs_observe"] = False
+        # M1's mode: a damaged value (or a saved "apply", which set_config refuses) reads as off.
+        if "mcs_plasticity" in values and not _SETTABLE["mcs_plasticity"](values["mcs_plasticity"]):
+            values["mcs_plasticity"] = "off"
         # Wave 4 lane D: every other stored value is checked too. A damaged ask budget reads as 0 (no question asks the
         # owner; the executive defers, as when the budget is spent). The ask budget's window is read by
         # executive._ask_window, which falls back to its default and says so with every decision.
@@ -370,17 +385,54 @@ def config(db):
     return InstanceConfig.from_json(_meta(db, "config"))
 
 
+def plasticity_mode(db) -> str:
+    """config(db).mcs_plasticity, the same in every case, without building the whole settings (the belief path reads
+    it at every assessment, ARCHITECTURE 7.8): the same row and the same parse, so a missing row raises NotFound and a
+    row that is not JSON, or not a JSON object, raises as config does; an absent value is the default "off", and a
+    damaged one (not one of MCS_PLASTICITY) reads as "off" and is reported once per process, as config reports it.
+    Other settings are not looked at, so their damage is reported by config, not here."""
+    raw = json.loads(_meta(db, "config"))
+    if not isinstance(raw, dict):
+        raise ValueError("the settings are not a JSON object")
+    value = raw.get("mcs_plasticity", InstanceConfig.mcs_plasticity)
+    if _SETTABLE["mcs_plasticity"](value):
+        return value
+    if "mcs_plasticity" not in _REPORTED:
+        _REPORTED.add("mcs_plasticity")
+        logging.getLogger(__name__).warning("the saved instance setting %s is not a valid value and is not used as "
+                                            "saved (nsf config says what applies)", "mcs_plasticity")
+    return "off"
+
+
+def sound_number(value, low=None, high=None) -> bool:
+    """Whether a value read from a stored setting or record is a number (never a bool) that is finite, within what a
+    float can hold, and within [low, high] where given. Judged without converting it: JSON holds integers of any size,
+    and float() or math.isfinite() of a 400-digit one raises OverflowError (review 6 M-2), so every check of a stored
+    number goes through here. Never raises."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        if isinstance(value, float) and not math.isfinite(value):
+            return False
+        if not -_FLOAT_MAX <= value <= _FLOAT_MAX:
+            return False
+        return (low is None or value >= low) and (high is None or value <= high)
+    except ArithmeticError:
+        return False
+
+
+_FLOAT_MAX = sys.float_info.max
+
+
 # Settings the owner may change after birth (`nsf config`), each with its check. The others are fixed at `nsf init`.
 _SETTABLE = {
     "ask_budget_per_epoch": lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 1000,
-    "ask_budget_window_seconds": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool)
-                                            and math.isfinite(v) and 0 <= v <= 36500 * 86400),
+    "ask_budget_window_seconds": lambda v: sound_number(v, 0, 36500 * 86400),
     "consolidation": lambda v: isinstance(v, bool),
     "max_consolidated_rows": _row_limit,
     "graph_rule_migration": lambda v: isinstance(v, bool),
     "max_imagined_rows": lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= MAX_IMAGINED_ROWS,
-    "imagined_lifetime_seconds": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool)
-                                            and math.isfinite(v) and 60 <= v <= MAX_IMAGINED_LIFETIME),
+    "imagined_lifetime_seconds": lambda v: sound_number(v, 60, MAX_IMAGINED_LIFETIME),
     "quiet": lambda v: isinstance(v, bool),
     "internal_state_history": lambda v: isinstance(v, bool),
     "predictive_regulation": lambda v: isinstance(v, bool) or v == "shadow",
@@ -390,8 +442,7 @@ _SETTABLE = {
     "imagine_forecast": lambda v: isinstance(v, bool),
     "imagine_retrospect": lambda v: isinstance(v, bool),
     "imagine_scenarios": lambda v: isinstance(v, bool),
-    "imagine_max_seconds": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-                                      and 0.1 <= v <= 600),
+    "imagine_max_seconds": lambda v: sound_number(v, 0.1, 600),
     "imagine_max_bytes": lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 << 20 <= v <= 64 << 30,
     "broadcast": lambda v: v in ("off", "log", "on"),
     "artifact_max_bytes": lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 << 10 <= v <= 1 << 30,
@@ -399,21 +450,20 @@ _SETTABLE = {
     "artifact_adapters": lambda v: (isinstance(v, (list, tuple)) and len(v) <= 64
                                     and all(isinstance(n, str) and _ADAPTER_NAME.fullmatch(n) for n in v)
                                     and len(set(v)) == len(v)),
-    "broadcast_threshold": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-                                      and 0 <= v <= 1),
+    "broadcast_threshold": lambda v: sound_number(v, 0, 1),
     "form_learning": lambda v: isinstance(v, str) and v in FORM_LEARNING,
     "console_artifacts": lambda v: isinstance(v, bool),
     "console_artifact_upload": lambda v: isinstance(v, bool),
+    "mcs_observe": lambda v: isinstance(v, bool),
+    "mcs_plasticity": lambda v: isinstance(v, str) and v in MCS_PLASTICITY,
 }
 # The settings fixed at `nsf init` and their checks (Wave 4 lane D: checked on load as well; since the Wave 4 fix a
 # damaged one pauses writes, as on main, where it made the write check fail, until `nsf config --repair-fixed`).
 _FIXED = {
-    "evidence_ttl_seconds": lambda v: (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-                                       and v >= 0),       # `nsf init --ttl-days` may round to 0 (expires at once)
+    "evidence_ttl_seconds": lambda v: sound_number(v, 0),   # `nsf init --ttl-days` may round to 0 (expires at once)
     "max_evidence_rows": lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= MAX_ROW_LIMIT,
     "min_free_bytes": lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0,
-    "max_thermal_celsius": lambda v: v is None or (isinstance(v, (int, float)) and not isinstance(v, bool)
-                                                   and math.isfinite(v)),
+    "max_thermal_celsius": lambda v: v is None or sound_number(v),
 }
 _REPORTED: set = set()
 # The executive's rule versions (executive._policy; information.information_policy): added; a released one is never
@@ -426,6 +476,9 @@ ARTIFACT_SETTINGS = ("artifact_max_bytes", "artifact_store_max_bytes", "artifact
                      "form_learning",        # lane L (ADR-078): a damaged value reads as "off"
                      "console_artifacts", "console_artifact_upload")   # lane U (ADR-079): damaged reads as default
 FORM_LEARNING = ("off", "record", "apply")
+# The values of mcs_plasticity set_config accepts (mcs.contracts.SETTABLE_PLASTICITY_MODES, written out: this module
+# does not import neuroscifi.mcs; tests/mcs/test_schema_23.py keeps them equal).
+MCS_PLASTICITY = ("off", "shadow", "propose")
 
 
 SETTING_KIND = "setting"      # deletion_log.target_kind of a changed setting (target_id: the setting's name)
@@ -439,7 +492,13 @@ def valid_setting(name, value):
 def setting_problems(db):
     """Owner-settable settings whose saved value set_config would refuse (a hand-edited or damaged settings row), as
     sentences; [] for a sound row. Such a value is never used as it stands: consolidation reads as off, the ask
-    budget's window as its default (executive._ask_window)."""
+    budget's window as its default (executive._ask_window). Then the damaged parts of the record a forget's clean-up
+    keeps in the same table (governance.cleanup_problems), which are left out as well."""
+    from .governance import cleanup_problems      # lazy: governance imports store
+    return _config_problems(db) + cleanup_problems(db)
+
+
+def _config_problems(db):
     try:
         raw = json.loads(_meta(db, "config"))
     except ValueError:
@@ -484,6 +543,10 @@ def setting_problems(db):
                                   "with `nsf config --console-artifacts on|off`",
              "console_artifact_upload": "; upload from the console stays off (the default) until it is set with "
                                         "`nsf config --console-artifact-upload on|off`",
+             "mcs_observe": "; MCS observation stays off (no MCS row is written) until it is set again with "
+                            "`nsf mcs observe on|off`",
+             "mcs_plasticity": "; it reads as off (nothing is proposed or changed) until a valid value is saved; "
+                               "this version has no command that sets it",
              "ask_budget_per_epoch": "; it reads as 0 (no question asks you; the executive defers) until it is set "
                                      "with `nsf config --ask-budget N`",
              **{name: "; " + _fixed_remedy(name) for name in _FIXED}}
@@ -643,6 +706,10 @@ def set_config(db, changes, now=None, *, by=None, stated=()):
         check = _SETTABLE.get(name)
         if check is None:
             raise ValidationError(f"{name!r} cannot be changed (changeable: {', '.join(sorted(_SETTABLE))})")
+        if name == "mcs_plasticity" and value == "apply":
+            raise ValidationError("mcs_plasticity cannot be set to 'apply' yet: NeuroSciFi does not approve its own "
+                                  "changes until that step has been tested; the values now are off, shadow and "
+                                  "propose")
         if not check(value):
             raise ValidationError(f"{name}: value {value!r} is out of range")
     removed = 0
@@ -761,8 +828,16 @@ def open_existing(path, *, graph_migration=True):
         raise NotFound(f"No instance at {path}; create one with `nsf init --db {path}`")
     db = connect(path)
     try:
+        _checkpoint_before_mcs(db, path)
         migrate(db)
         birth(db)  # fail early on a non-instance database
+        from . import checkpoints       # an archive this software began and never registered never outlives an open
+        unfinished = checkpoints.remove_unfinished(db, path)
+        if unfinished.get("removed"):
+            log.warning("an archive a checkpoint left unfinished was removed from the checkpoint folder: %s",
+                        ", ".join(unfinished["removed"]))
+        if unfinished.get("left"):
+            _say(f"{', '.join(unfinished['left'])}: {checkpoints.UNFINISHED_ELSEWHERE}.")
         # A dataset forgotten by an earlier version left the weights learned from it (ADR-048): finish that forget
         # once, as a restore of any archive does in its copy. Not an owner's choice: the owner already forgot it.
         from . import governance
@@ -774,6 +849,142 @@ def open_existing(path, *, graph_migration=True):
         db.close()
         raise
     return db
+
+
+# ARCHITECTURE 14: the way past the safety copy taken before the first MCS migration when it cannot be saved. Only the
+# exact value "1" counts; every upgrade that uses it says so on stderr.
+MIGRATE_WITHOUT_CHECKPOINT = "NSF_MIGRATE_WITHOUT_CHECKPOINT"
+UPGRADE_LOCK = ".upgrade.lock"      # in the checkpoint folder: one upgrade at a time across processes
+# What a file holds that `nsf init` wrote and nothing else (_holds_nothing): no safety copy is needed for it.
+_BIRTH_META = {"birth", "config", "graph_rule_migration"}
+_BIRTH_TABLES = {"meta", "counters", "scoring_rules", "sqlite_sequence"}
+SAFETY_COPY_LASTS = ("It is short-lived: the nightly checkpoint job deletes it after the first expiry or forget, and "
+                     "in any case once seven newer checkpoints exist. The lasting way back to the earlier software is "
+                     "your own copy of the file from before the upgrade (docs/operations/MIGRATIONS.md, section 2).")
+
+
+def _say(line):
+    """A line for the owner on stderr: what an upgrade does, which they see whatever logging is set up."""
+    sys.stderr.write(line + "\n")
+    sys.stderr.flush()
+
+
+def _size(n):
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{max(1, round(n / 1e6))} MB"
+
+
+def _holds_nothing(db):
+    """Whether the file holds only what `nsf init` writes (its identity, its settings, the scoring rules it is born
+    with, the state counter) and nothing added since: not an epoch, a reading, a question, web memory, a conversation,
+    an artifact, an imagined record, a changed setting (a deletion-log row) or any other row."""
+    tables = [t for (t,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'") if t not in _BIRTH_TABLES]
+    if any(db.execute(f'SELECT 1 FROM "{t}" LIMIT 1').fetchone() for t in tables):
+        return False
+    return ({k for (k,) in db.execute("SELECT key FROM meta")} <= _BIRTH_META
+            and {n for (n,) in db.execute("SELECT name FROM counters")} <= {"state_version"}
+            and db.execute("SELECT 1 FROM scoring_rules WHERE created_by!='birth' LIMIT 1").fetchone() is None)
+
+
+def _refusal(reason, fix, detail="", *, at):
+    """The one sentence an upgrade stopped for its safety copy says, with both ways forward; the technical part last
+    (`at`: the schema version of the file the copy was to be taken of: the next migration is the one not applied)."""
+    return WritesPaused(
+        f"The upgrade of this individual to this version of NeuroSciFi stopped before applying what this version adds, "
+        f"because the safety copy it saves first could not be saved: {reason}; {fix}, or run the command again with "
+        f"{MIGRATE_WITHOUT_CHECKPOINT}=1 to upgrade without a safety copy. Detail: the checkpoint at schema "
+        f"{at} before migration {at + 1}{': ' + detail if detail else ''}.")
+
+
+_PERMISSION = "let the user that runs NeuroSciFi write there"
+
+
+def _folder_problem(folder):
+    """Why the checkpoint folder cannot take the safety copy (reason, fix), or None."""
+    if folder.exists() and not folder.is_dir():
+        return f"{folder} is a file where its folder should be", "move that file away"
+    if folder.is_dir():
+        if not os.access(folder, os.W_OK | os.X_OK) and folder.stat().st_uid == os.getuid():
+            try:            # a folder of its own: made writable, as checkpoints.create always did (chmod 0700)
+                os.chmod(folder, 0o700)
+            except OSError:
+                pass
+        if not os.access(folder, os.W_OK | os.X_OK):
+            return f"the folder {folder} cannot be written", _PERMISSION
+        return None
+    if not os.access(folder.parent, os.W_OK | os.X_OK):
+        return f"the folder {folder.parent} cannot be written, so {folder.name} cannot be made in it", _PERMISSION
+    return None
+
+
+def _checkpoint_before_mcs(db, path):
+    """Before an MCS migration (schema.MCS_FIRST_VERSION 22 to MCS_LAST_VERSION 26) runs on an existing individual,
+    take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take a file at 22 to 25 as it is, take a
+    checkpoint of it (checkpoints.create, into
+    checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes
+    (UPGRADE_LOCK; the version is read again once it is held, so however many processes open the file at once exactly
+    one copy is taken and the others find the file migrated). The owner is told on stderr before it starts (it can take
+    a while for a large individual) and when it is saved (with how long it lasts: SAFETY_COPY_LASTS). When it cannot be
+    saved, no MCS migration is applied and WritesPaused says why in one sentence with both ways forward: fix
+    what is wrong (make room, a folder that can be written), or repeat the command with
+    NSF_MIGRATE_WITHOUT_CHECKPOINT=1.
+    One copy for a file going from 21 or older to 26, taken at 21. No copy is taken for a file already at 26 or
+    later, for one that holds only what `nsf init` wrote
+    (_holds_nothing), or with that variable set to 1 (said on stderr). Returns the checkpoint's row, or None."""
+    import fcntl
+    from .schema import MCS_FIRST_VERSION, MCS_LAST_VERSION
+    if db.execute("PRAGMA user_version").fetchone()[0] >= MCS_LAST_VERSION:
+        return None
+    path = Path(path)
+    if os.environ.get(MIGRATE_WITHOUT_CHECKPOINT) == "1":
+        _say(f"{MIGRATE_WITHOUT_CHECKPOINT}=1: this individual is upgraded without a safety copy, so the only way back "
+             "to the earlier software is your own copy of the file from before the upgrade; remove the setting once "
+             "the upgrade is done.")
+        return None
+    if db.execute("PRAGMA query_only").fetchone()[0] or not os.access(path, os.W_OK):
+        raise WritesPaused(f"This individual cannot be upgraded to this version of NeuroSciFi because its file {path} "
+                           "cannot be written; let the user that runs NeuroSciFi write it, then run the command again.")
+    at = migrate(db, until=MCS_FIRST_VERSION - 1)          # 21, or 22 to 25 for a file already there
+    if at >= MCS_LAST_VERSION or _holds_nothing(db):
+        return None                         # (migrate is safe across processes; open_existing applies the rest)
+    from . import checkpoints       # lazy: checkpoints imports this module
+    folder = checkpoints.default_dir(path)
+    problem = _folder_problem(folder)
+    if problem is None:
+        try:
+            folder.mkdir(mode=0o700, exist_ok=True)
+        except OSError as error:
+            problem = f"the folder {folder} could not be made", _PERMISSION, failure_kind(error)
+    if problem is not None:
+        raise _refusal(*problem, at=at)
+    with open(folder / UPGRADE_LOCK, "a") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        if db.execute("PRAGMA user_version").fetchone()[0] >= MCS_LAST_VERSION:
+            return None                     # another process upgraded the file while this one waited
+        left = checkpoints.remove_unfinished(db, path).get("left")     # what a killed upgrade left, never kept
+        if left:
+            _say(f"{', '.join(left)}: {checkpoints.UNFINISHED_ELSEWHERE}.")
+        latest = db.execute("SELECT id, path FROM checkpoints WHERE status='valid' AND state_version=? "
+                            "ORDER BY id DESC LIMIT 1", (state_version(db) - 1,)).fetchone()
+        if latest and Path(latest[1]).is_file():         # nothing changed since it was taken (an upgrade killed after
+            migrate(db)                                  # registering its copy): it is the safety copy
+            _say(f"Safety copy saved: {latest[1]}. {SAFETY_COPY_LASTS}")
+            return checkpoints._row(db, latest[0])
+        size = path.stat().st_size + (Path(f"{path}-wal").stat().st_size if Path(f"{path}-wal").exists() else 0)
+        needed, free = size + config(db).min_free_bytes, shutil.disk_usage(folder).free
+        if free < needed:
+            raise _refusal(f"it needs about {_size(needed)} free in {folder} and {_size(free)} is free",
+                           "make room there", at=at)
+        _say(f"Upgrading this individual to this version of NeuroSciFi: first a safety copy of it, about "
+             f"{_size(size)}, is saved in {folder}, which can take a while for a large individual. If this is interrupted nothing "
+             "is lost, and the next command starts the upgrade again.")
+        try:
+            row = checkpoints.create(db, path, folder, time.time())
+        except (WritesPaused, OSError, ValueError, sqlite3.Error, Conflict) as error:
+            raise _refusal("saving it failed", "make sure the disk has room and works", failure_kind(error),
+                           at=at) from None
+        migrate(db)
+        _say(f"Safety copy saved: {row['path']}. {SAFETY_COPY_LASTS}")
+        return row
 
 
 def _hottest_zone():
@@ -898,7 +1109,8 @@ def inventory(db):
             "checkpoints": count("SELECT count(*) FROM checkpoints WHERE status IN ('valid','stale')"),
         },
         "development": {name: value for name, value in db.execute(
-            "SELECT name,value FROM counters WHERE name!='state_version' ORDER BY name")},
+            "SELECT name,value FROM counters WHERE name!='state_version' AND name NOT LIKE 'epoch\\_answer:%' "
+            "ESCAPE '\\' ORDER BY name")},     # an answer's own record (beliefs.ANSWER_MARK) is not a count
     }
     from ..webcortex import state as web_state  # lazy: the Web Cortex tables exist from migration 6
     web = web_state.counts(db)

@@ -236,6 +236,97 @@ def _changed_by(db, name, kind=None) -> str | None:
         return "unknown"
 
 
+RESTORED_OFF_BY = "restore:damaged-live-setting"   # checkpoints.RESTORED_OFF_BY
+
+
+def _restored_off(db, name) -> list | None:
+    """The saved web settings whose damage made a restore turn `name` off in this copy (checkpoints._carry_rows: the
+    last row of who changed it is the restore's), else None."""
+    from .webcortex import state
+    if db is None:
+        return None
+    last = store_last(db, name, state.SETTING_KIND)
+    if not last or last.get("by") != RESTORED_OFF_BY:
+        return None
+    return [str(n) for n in last.get("damaged") or []] or ["a web setting"]
+
+
+def store_last(db, name, kind):
+    from .instance import store
+    return store.last_setting_change(db, name, kind)
+
+
+def _why_off(db, name) -> str:
+    """Why a web switch setup leaves off is off, in plain words: the owner's choice, or a restore that found the
+    original's saved settings damaged (the owner did not choose it, and the damage is what to repair)."""
+    damaged = _restored_off(db, name)
+    if damaged is None:
+        return "as you set it"
+    return (f"because this file was restored while {', '.join(damaged)} was damaged in the saved web settings of the "
+            "instance it was restored from, so the restore turned it off (check them: nsf web status)")
+
+
+def _unreadable_row(db, key) -> bool:
+    """Whether the individual holds the settings row `key` and it cannot be read as a JSON object (damaged). Setup
+    then leaves it as it is and says so (review 7 M3): any write would start the row again, and what the owner set
+    (the private terms among them) may still be recovered from the damaged one."""
+    if db is None:
+        return False
+    row = db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+    if row is None:
+        return False
+    try:
+        return not isinstance(json.loads(row[0]), dict)
+    except (TypeError, ValueError, RecursionError):
+        return True
+
+
+def _unreadable(report, name, what, check, repair):
+    """The step `name` needs attention: the saved `what` cannot be read, so setup changes nothing there."""
+    _step(report, name, "needs attention", f"the saved {what} cannot be read (they are damaged), so setup leaves them "
+          f"as they are and changes nothing there; what you set may still be in the damaged row (check: {check})",
+          fix=repair)
+
+
+WEB_UNREADABLE_FIX = ("check them with nsf web status; then set web access and your private terms and denied domains "
+                      "again with nsf web config (that starts the saved web settings again), or restore a checkpoint "
+                      "archive taken before the damage (nsf checkpoint list)")
+
+
+def _web_off(db):
+    """(how it is said, why, how to change it) when setup leaves web access off, else None: the saved web settings
+    cannot be read; a damaged saved value keeps it off whatever the switch says; the owner (or a restore that found
+    the original's settings damaged) turned it off (review 7 L2: every step says the one true reason)."""
+    if _unreadable_row(db, "webcortex"):
+        return "unreadable", "because the saved web settings cannot be read (they are damaged)", WEB_UNREADABLE_FIX
+    kept = _turned_off(db)
+    closing, stored_on = _closing(db)
+    repair = f"nsf web config --set {closing[0]}=... (nsf web status says what is wrong)" if closing else ""
+    if closing and (stored_on or "enabled" not in kept):
+        return "closing", f"because the saved {', '.join(closing)} is damaged", f"repair it: {repair}"
+    if "enabled" in kept and closing:       # both are true, and turning it on alone would not help (review 8 L2)
+        return ("kept", f"{_why_off(db, 'enabled')}, and the saved {', '.join(closing)} is damaged",
+                f"repair it first: {repair}; then turn it on: nsf web config --enable")
+    if "enabled" in kept:
+        return "kept", _why_off(db, "enabled"), "turn it on: nsf web config --enable"
+    return None
+
+
+def _closing(db) -> tuple[list, bool]:
+    """(the saved web settings whose damage keeps web access off whatever its switch says, by name: webcortex.config.
+    FAILS_CLOSED, a damaged deny list, private terms, interval, budget ceiling or document size; whether the saved
+    switch itself is on)."""
+    from .webcortex import config as wconfig
+    row = db.execute("SELECT value FROM meta WHERE key=?", (wconfig.META_KEY,)).fetchone()
+    try:
+        raw = json.loads(row[0]) if row else {}
+    except (TypeError, ValueError, RecursionError):
+        return [], False
+    if not isinstance(raw, dict):
+        return [], False
+    return wconfig.closed_by(raw | {"enabled": True}), raw.get("enabled") is True
+
+
 def _turned_off(db) -> set:
     """The web switches (enabled, pocket_research) that are off because someone other than setup turned them off. A
     switch never changed is off by default, and setup turns it on."""
@@ -247,23 +338,40 @@ def _turned_off(db) -> set:
 
 def _web(report, a, db, ctx):
     from .webcortex import state
+    off = _web_off(db) if db is not None else None
+    if off is not None:
+        ctx["web_on"], ctx["web_off"] = False, off
+        kind, why, how = off
+        if kind == "unreadable":        # never written over: the owner's terms may be recovered (review 7 M3)
+            _step(report, "web", "needs attention", "web access stays off: the saved web settings cannot be read "
+                  "(they are damaged), so setup does not write them; the private terms and denied domains you set may "
+                  "still be in that damaged row", fix=WEB_UNREADABLE_FIX, enabled=False)
+        elif kind == "closing":         # turning it on would change nothing (review 6 M-1)
+            closing = _closing(db)[0]
+            _step(report, "web", "skipped", f"web access stays off while the saved {', '.join(closing)} is damaged (nsf "
+                  f"web status says how); repair it with nsf web config --set {closing[0]}=..., then run nsf setup "
+                  "again", enabled=False)
+        else:
+            _step(report, "web", "already done", f"web access is kept off {why}; {how}", enabled=False)
+        return
     cfg = state.get_config(db) if db is not None else None
     kept = _turned_off(db) if db is not None else set()
-    if "enabled" in kept:
-        ctx["web_on"] = False
-        _step(report, "web", "already done", "web access is kept off as you set it; turn it on: nsf web config "
-              "--enable", enabled=False)
-        return
     ctx["web_on"] = True
     want = {"enabled": True, **({} if "pocket_research" in kept else {"pocket_research": True})}
     said = "web access and Pocket research are on" if "pocket_research" not in kept else \
-        ("web access is on; Pocket research is kept off as you set it (turn it on: nsf web config "
+        (f"web access is on; Pocket research is kept off {_why_off(db, 'pocket_research')} (turn it on: nsf web config "
          "--pocket-research)")
+    row = db.execute("SELECT value FROM meta WHERE key='webcortex'").fetchone() if db is not None else None
+    raw = json.loads(row[0]) if row else {}         # readable here: an unreadable row was answered above
+    damaged = [f"{name} ({raw[name]!r})" for name in want if name in raw and not isinstance(raw[name], bool)]
+    if damaged:                                     # review 8: setup replaces a damaged switch, and says so
+        said += f" (the saved {' and '.join(damaged)} was damaged; setup replaced it)"
     if cfg is not None and all(getattr(cfg, name) for name in want):
         _step(report, "web", "already done", said)
     elif a.dry_run:
         _step(report, "web", "would do", "turn on " + ("web access and Pocket research" if len(want) == 2 else
-                                                     "web access (Pocket research is kept off as you set it)"))
+                                                     f"web access (Pocket research is kept off "
+                                                     f"{_why_off(db, 'pocket_research')})"))
     else:
         state.set_config(db, want, time.time(), by="owner:setup")
         _step(report, "web", "done", said)
@@ -274,6 +382,10 @@ def _model(report, a, db):
     from .inference.gateway import Gateway, InferenceError
     if a.no_model:
         _step(report, "model", "skipped", getattr(a, "skip_why", {}).get("model", "--no-model"))
+        return
+    if _unreadable_row(db, iconfig.META_KEY):
+        _unreadable(report, "model", "answer model settings", "nsf llm status",
+                    "set them again with nsf llm config --url URL (that starts them again), then nsf setup")
         return
     current = iconfig.get_config(db) if db is not None else None
     if current is not None and current.configured:
@@ -423,7 +535,9 @@ def _brave(report, a, db, pasted=None):
               key=found)
     if a.brave_daily_cap is not None:
         current = state.get_config(db).daily_provider_queries.get("brave") if db is not None else None
-        if current == a.brave_daily_cap:
+        if _unreadable_row(db, "webcortex"):
+            _unreadable(report, "brave_cap", "web settings", "nsf web status", WEB_UNREADABLE_FIX)
+        elif current == a.brave_daily_cap:
             _step(report, "brave_cap", "already done", f"daily cap {current}")
         elif a.dry_run:
             _step(report, "brave_cap", "would do", f"set the daily cap to {a.brave_daily_cap}")
@@ -507,9 +621,10 @@ def _memory_probe(provider, url, key_file):
 def _memory_written(db) -> dict | None:
     row = db.execute("SELECT value FROM meta WHERE key=?", (MEMORY_SETUP_KEY,)).fetchone()
     try:
-        return json.loads(row[0]) if row else None
-    except ValueError:
+        value = json.loads(row[0]) if row else None
+    except (TypeError, ValueError, RecursionError):
         return None
+    return value if isinstance(value, dict) else None       # a damaged note is no note (review 8 B)
 
 
 def _memory_now(db) -> dict:
@@ -537,8 +652,18 @@ def _memory(report, a, db):
         _step(report, "memory", "skipped", getattr(a, "skip_why", {}).get("memory", "--no-memory"))
         return
     where = memory_defaults(a)
+    # setup's own note of what it wrote (review 8 B): not the owner's, so a damaged one is started again, never left to
+    # stop the step for good (no other command writes it); read as no note, the owner's memory settings stay as they are
+    restarted = _unreadable_row(db, MEMORY_SETUP_KEY)
+    if restarted and not a.dry_run:
+        from .instance import store
+        with store.write(db):
+            db.execute("DELETE FROM meta WHERE key=?", (MEMORY_SETUP_KEY,))
     _memory_step(report, a, db, where)
     last = report["steps"][-1] if report["steps"] else None
+    if restarted and last is not None and last["step"] == "memory":
+        last["detail"] += (f" (setup's own note of what it set up for memory could not be read, so setup "
+                           f"{'would start' if a.dry_run else 'started'} it again; your memory settings are as they were)")
     if where["ignored"] and last is not None and last["step"] == "memory":
         # said once, with the step: a settings line this command could not read the way run.sh does
         last["settings_ignored"] = where["ignored"][:8]
@@ -550,6 +675,11 @@ def _memory_step(report, a, db, where):
     from .inference import config as iconfig
     from .webcortex import semantic
     urls, key_file = where["urls"], where["key_file"]
+    rows = (semantic.META_KEY, iconfig.meta_key("embed"), iconfig.meta_key("rerank"))
+    if any(_unreadable_row(db, key) for key in rows):       # never written over (review 7 M3)
+        _unreadable(report, "memory", "memory settings", "nsf web memory",
+                    "set them again with nsf web memory config (that starts them again), then nsf setup")
+        return
     if where["error"]:
         _step(report, "memory", "skipped", f"memory is ranked by its words: {where['error']}")
         return
@@ -761,8 +891,7 @@ def _stack_step(report, a, name, ctx):
     _service_step(report, name, _bring_up(name, a, ctx), ctx)
 
 
-SEARCH_OFF = ("web access is off, as you set it, so the search engine is not started (turn it on: nsf web config "
-              "--enable, then nsf setup)")
+SEARCH_OFF = "web access is off, {why}, so the search engine is not started ({how}, then nsf setup)"
 
 
 def _search_left(db, web_on) -> str | None:
@@ -793,7 +922,9 @@ def _search_step(report, a, db, ctx):
     from .webcortex.providers.searxng import CONTAINER_NAME
     left = _search_left(db, ctx.get("web_on", True))
     if left == "web_off":
-        _step(report, "search", "skipped", SEARCH_OFF)
+        _, why, how = ctx.get("web_off") or _web_off(db) or ("kept", "as you set it", "turn it on: nsf web config "
+                                                                                  "--enable")
+        _step(report, "search", "skipped", SEARCH_OFF.format(why=why, how=how))
         return
     if left == "emptied":
         if stack.status("search", ctx["host"])["state"] == "ready":
@@ -838,7 +969,9 @@ def _configured_step(report, a, db, name, ctx, configure):
     configure(report, a, db)
     conf = report["steps"].pop()
     status, detail, fix, warnings = conf["status"], conf["detail"], None, list(conf.get("warnings") or ())
-    if service["status"] == "needs attention":         # the included part is not there, whatever was configured
+    if conf["status"] == "needs attention":             # the individual's own settings cannot be read (review 7 M3)
+        fix = conf.get("fix")
+    elif service["status"] == "needs attention":         # the included part is not there, whatever was configured
         status, detail, fix = "needs attention", service["detail"], service.get("fix")
         if conf["status"] in ("done", "already done", "would do"):
             warnings.append(f"the individual's setting: {conf['detail']}")
@@ -853,7 +986,7 @@ def _configured_step(report, a, db, name, ctx, configure):
             "nsf setup"
     else:
         status, detail = service["status"], f"{service['detail']}; {conf['detail']}"
-    extra = {k: v for k, v in conf.items() if k not in ("step", "status", "detail", "warnings")}
+    extra = {k: v for k, v in conf.items() if k not in ("step", "status", "detail", "warnings", "fix")}
     _service_step(report, name, {**service, "status": status, "detail": detail, "fix": fix}, ctx,
                   **extra, **({"warnings": warnings} if warnings else {}))
 
@@ -869,22 +1002,36 @@ def _autonomy_what(db) -> str:
 
 
 def _autonomy(report, a, db, ctx):
-    from .webcortex import autonomy
+    from .webcortex import autonomy, state
     off = "Turn it off: nsf web autonomy disable"
     if "autonomy" not in ctx["wanted"]:
         now = db is not None and autonomy.enabled(db)
         _step(report, "autonomy", "skipped", f"{ctx['why']['autonomy']}: research on its own is left "
               f"{'on' if now else 'off'}" + ("" if now else " (turn it on: nsf web autonomy enable)"), enabled=now)
         return
-    if db is not None and autonomy.policy(db)["record"].get("disabled_at"):
+    web_off = ctx.get("web_off") or ("kept", "as you set it", "turn it on: nsf web config --enable")
+    owner_off = db is not None and not _unreadable_row(db, "webcortex") and not state.get_config(db).autonomous \
+        and _changed_by(db, "autonomous") not in (None, "owner:setup")
+    if _unreadable_row(db, autonomy.META_KEY):      # never written over (review 7 M3)
+        _unreadable(report, "autonomy", "budgets and thresholds of research on its own", "nsf web status",
+                    f"set them again with {autonomy._repair('min_gain')} (that starts them again), then nsf setup")
+    elif db is not None and autonomy.policy(db)["record"].get("disabled_at"):
         _step(report, "autonomy", "already done", "research on its own is kept off as you set it (turn it on: nsf "
               "web autonomy enable)", enabled=False)
+    elif not ctx.get("web_on", True) and db is not None and autonomy.enabled(db):     # review 7 L2: true words
+        _step(report, "autonomy", "already done", f"research on its own is switched on, but it does nothing while web "
+              f"access is off ({web_off[1]}; {web_off[2]}). {off}", enabled=False)
     elif db is not None and autonomy.enabled(db):
         _step(report, "autonomy", "already done", f"research on its own is on: {_autonomy_what(db)}. {off}",
               enabled=True)
-    elif not ctx.get("web_on", True):        # never turned on while web access is off
-        _step(report, "autonomy", "skipped", "research on its own is kept off: web access is off (turn both on: nsf "
-              "web config --enable, then nsf web autonomy enable)", enabled=False)
+    elif not ctx.get("web_on", True):        # never turned on while web access is off: the blocker is said first
+        _step(report, "autonomy", "skipped", f"research on its own is kept off: web access is off ({web_off[1]}; "
+              f"{web_off[2]}, then nsf web autonomy enable)" + (f"; research on its own is also off "
+                                                                 f"{_why_off(db, 'autonomous')}" if owner_off else ""),
+              enabled=False)
+    elif owner_off:     # the switch's own log, as _turned_off: a repaired row has no record of the owner's off (review 8 A)
+        _step(report, "autonomy", "already done", f"research on its own is kept off {_why_off(db, 'autonomous')} "
+              "(turn it on: nsf web autonomy enable)", enabled=False)
     elif a.dry_run:
         _step(report, "autonomy", "would do", f"turn on research on its own: {_autonomy_what(db)}")
     else:

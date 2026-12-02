@@ -98,15 +98,12 @@ def node_info() -> dict:
 
 
 def _daemon(db, db_path):
-    from pathlib import Path
     from urllib.parse import urlsplit
     from . import state
-    from .providers.openwebsearch import Daemon
+    from .providers.openwebsearch import Daemon, state_dir
     cfg = state.get_config(db)
     parts = urlsplit(cfg.openwebsearch_url)
-    path = Path(db_path).resolve()
-    return Daemon(host=parts.hostname or "127.0.0.1", port=parts.port or 80,
-                  state_dir=path.parent / f"{path.stem}.websearch")
+    return Daemon(host=parts.hostname or "127.0.0.1", port=parts.port or 80, state_dir=state_dir(db_path))
 
 
 def _searxng_container(cfg):
@@ -335,7 +332,13 @@ def _status(db, a, now):
     questions = knowledge.web_question_load(db, now, cfg) | {"stale_questions": [
         {"id": q["id"], "scope": q["scope"], "age_days": q["age_days"]}
         for q in knowledge.stale_web_questions(db, now, cfg)]}
+    problems = state.setting_problems(db)      # damaged saved values, each read as its cautious one (review 6 M-2)
+    from ..instance import checkpoints, store as istore
+    off_because = {name: said for name in ("enabled", "pocket_research", "autonomous") if not getattr(cfg, name)
+                   and (said := checkpoints.restored_off_said(istore.last_setting_change(db, name, state.SETTING_KIND), name))}
     return {"enabled": cfg.enabled, "worker": worker_status(path), "questions": questions,
+            **({"problems": problems} if problems else {}),
+            **({"off_because": off_because} if off_because else {}),       # review 7 L3: who turned it off
             "switches": {"enabled": cfg.enabled, "autonomous": cfg.autonomous, "pocket_research": cfg.pocket_research,
                          "browser_rendering": cfg.browser_rendering, "news_rendering": cfg.news_rendering,
                          "search_browser_user_agent": cfg.search_browser_user_agent},

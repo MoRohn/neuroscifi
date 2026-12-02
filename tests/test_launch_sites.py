@@ -181,7 +181,9 @@ SITES = {
     ("neuroscifi.voice.hub:VoiceHub._rewrite_checkpoints", "thread"):
         (1, "request", "rewriting the archives the owner's forget made stale (activity instance.checkpoint)"),
     ("neuroscifi.voice.hub:VoiceHub.events", "loop"):
-        (1, "request", "one long poll of a session's events, bounded by its wait"),
+        (2, "request", "one long poll of a session's events: the wait for a newer event, and the wait again when a "
+                       "forget dropped every newer one (review 6 H-1); both end at the poll's deadline (at most "
+                       "EVENT_WAIT_MAX seconds), when the hub closes or the session ends"),
     ("neuroscifi.voice.hub:VoiceHub.speech", "loop"):
         (1, "request", "one long poll for synthesized audio, bounded by its wait"),
     ("neuroscifi.webcortex.browser:BrowserRenderer.render", "thread"):
@@ -269,6 +271,43 @@ SITES = {
         (2, "owner", "the cognitive benchmark's environment record (measurement only; MEASUREMENT_ONLY)"),
     ("neuroscifi.acceptance.omni.final:environment", "process"):
         (2, "owner", "`bench_omni.py final`: git commit and status once per look at the withheld split"),
+    ("neuroscifi.acceptance.mcs.seal:_git", "process"):
+        (1, "owner", "`python -m neuroscifi.acceptance.mcs.seal open | complete | verify`: git, read only (status, "
+                     "history, ls-remote of the remote's branch head)"),
+    ("neuroscifi.acceptance.mcs.seal:_activity", "process"):
+        (1, "owner", "`... seal complete | verify`: gh api, read only, GitHub's push record of the open line (the "
+                     "witness)"),
+    ("neuroscifi.acceptance.mcs.seal:fetch_round", "loop"):
+        (1, "owner", "`... seal complete | verify`: asks a pinned drand relay for the committed round until it is "
+                     "published, bounded"),
+    ("neuroscifi.acceptance.mcs.pinned:loaded", "process"):
+        (1, "owner", "`... seal open | verify` and the look: one isolated interpreter (`python -I -B -S`, a fixed "
+                     "environment) that imports the mechanism from the freeze's tree to derive the pinned product "
+                     "files (Correction 45), measurement only"),
+    ("neuroscifi.acceptance.mcs.pinned:_probe", "process"):
+        (1, "owner", "`... seal open | complete` and the rehearsal, the look, a replay: one isolated interpreter, "
+                     "started as an arm starts, that reports the platform, numpy and Python an arm sees "
+                     "(Corrections 46, 47), measurement only"),
+    ("neuroscifi.acceptance.mcs.arms:run", "process"):
+        (1, "owner", "the look, a rehearsal or `scripts/bench_mcs_streams.py develop`: one isolated interpreter per "
+                     "arm and instance (pinned.command, its audit hook refusing spawns and connections) that drives "
+                     "a temporary individual and ends with the instance, measurement only"),
+    ("neuroscifi.acceptance.mcs.arms:_drive.ask", "loop"):
+        (2, "owner", "the look, a rehearsal or `scripts/bench_mcs_streams.py develop`: the parent writes one command to an "
+                     "arm's child and reads its one reply, each wait bounded by select until the run's deadline "
+                     "(arms.TIMEOUT), measurement only"),
+    ("neuroscifi.acceptance.mcs.pinned:namespaces.works", "process"):
+        (1, "owner", "`... seal open | complete`, the rehearsal and the look (through pinned.system()): at most two "
+                     "short probes, once per process, `unshare -rmn true` and `bwrap ... -- /bin/true`, that tell "
+                     "whether the arms' operating-system isolation is available here (the critic's ruling Q16), "
+                     "measurement only"),
+    ("neuroscifi.acceptance.mcs.controls:freeze", "process"):
+        (1, "owner", "the look's control V11: one read-only `git status` of the measured tree, measurement only"),
+    ("neuroscifi.mcs.promotion:required", "process"):
+        (1, "owner", "`nsf mcs promote`: one isolated interpreter (`-I -B -S`, a fixed small environment) that imports "
+                     "neuroscifi.mcs.session from the installed package to list the files the mechanism loads, so the "
+                     "look's pinned files can be checked for completeness (ARCHITECTURE 12.4); it ends with the "
+                     "command and writes nothing"),
 }
 
 

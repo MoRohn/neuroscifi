@@ -291,8 +291,9 @@ def partial_dir(parent):
         shutil.rmtree(directory, ignore_errors=True)
 
 
-def convert(command, source, destination, methods=FAST, max_unpack_bytes=None):
-    """Never replace an existing file. Publish only complete outputs."""
+def convert(command, source, destination, methods=FAST, max_unpack_bytes=None, prepare=None):
+    """Never replace an existing file. Publish only complete outputs. `prepare` (checkpoint only): called with the
+    snapshot's connection before it is packed, to leave out what the live file holds only for itself."""
     if destination.exists():
         raise FileExistsError(destination)
     with partial_dir(destination.parent) as temp:
@@ -301,6 +302,8 @@ def convert(command, source, destination, methods=FAST, max_unpack_bytes=None):
             uri = source.resolve().as_uri()+"?mode=ro"
             with closing(sqlite3.connect(uri, uri=True)) as live, closing(sqlite3.connect(snapshot)) as copy:
                 live.backup(copy)
+                if prepare is not None:
+                    prepare(copy)
             source = snapshot
         fd = os.open(temp/"output", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)  # private whatever the umask
         with source.open("rb") as inp, os.fdopen(fd, "wb") as out:

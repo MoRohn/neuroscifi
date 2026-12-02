@@ -30,7 +30,9 @@ OFF_INSTANCE = {"internal_state_history": False, "predictive_regulation": False,
                 "artifact_adapters": [],            # OMNIMIND lane A (ADR-071): no external file reader approved
                 "form_learning": "off",             # OMNIMIND lane L (ADR-078): nothing recorded, nothing applied
                 "console_artifacts": False,         # OMNIMIND lane U (ADR-079): the console's view of artifacts
-                "console_artifact_upload": False}   # OMNIMIND lane U (ADR-079): no upload from the console
+                "console_artifact_upload": False,   # OMNIMIND lane U (ADR-079): no upload from the console
+                "mcs_observe": False,               # MCS Wave 1 (ARCHITECTURE 15): no MCS row is written
+                "mcs_plasticity": "off"}            # MCS Wave 4 (ARCHITECTURE 15): nothing diagnosed or proposed
 OFF_WEB = {"curiosity_learning_progress": False, "salience_record": False, "hypothesis_fields": False,
            "hypothesis_abandon": False, "premise_recheck": False, "idle_recheck": False, "reflection": False,
            "reflection_model_summary": False, "strategy_selection": "off", "answer_monitoring": False,
@@ -42,7 +44,8 @@ OFF_WEB = {"curiosity_learning_progress": False, "salience_record": False, "hypo
            "source_derivation": False,
            "own_text_provenance": False,
            "allowance_division": "race",         # Wave 4 lane A (ADR-064)
-           "caution_detail": False}             # Wave 4 fix (ADR-065): display only
+           "caution_detail": False,             # Wave 4 fix (ADR-065): display only
+           "independence_relation": "groups"}   # MCS Wave 2 (ARCHITECTURE 10): sources counted as today
 WAVE0_DIGEST = "68731d7235cbae9fca289124ea59bed99c1aa5b578ecaf8784d2e3df54cdf9d5"
 WAVE0_DIGEST_MACHINE = "aarch64"         # platform.machine() of the host the digest was recorded on
 

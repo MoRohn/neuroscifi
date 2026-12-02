@@ -47,7 +47,6 @@ from contextlib import ExitStack
 from dataclasses import asdict, dataclass, fields
 import hashlib
 import json
-import math
 import re
 import threading
 import time
@@ -91,12 +90,41 @@ class SemanticConfig:
 
     @classmethod
     def from_json(cls, text: str | None) -> "SemanticConfig":
-        raw = json.loads(text) if text else {}
+        """The settings a saved row reads as. Review 6 (M-2): a damaged value (one _validate refuses, an integer too
+        large for a float among them) reads as its default, the cautious reading (not configured, off), and a row
+        that cannot be read as a JSON object as every default; never an error. damaged() names them."""
+        raw = _decoded(text)
         known = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in raw.items() if k in known})
+        return cls(**{k: v for k, v in (raw or {}).items() if k in known and _sound(k, v)})
 
     def to_json(self) -> dict:
         return asdict(self)
+
+
+def _decoded(text):
+    """The saved row as a dict ({} for none), None when it cannot be read as a JSON object."""
+    try:
+        raw = json.loads(text) if text else {}
+    except (TypeError, ValueError, RecursionError):
+        return None
+    return raw if isinstance(raw, dict) else None
+
+
+def _sound(name, value) -> bool:
+    try:
+        _validate(name, value)
+    except (ValidationError, TypeError, ValueError, ArithmeticError):
+        return False
+    return True
+
+
+def damaged(text) -> list[str]:
+    """The damaged values of a saved memory settings row, by name (["the whole row"] when it cannot be read)."""
+    raw = _decoded(text)
+    if raw is None:
+        return ["the whole row"]
+    known = {f.name for f in fields(SemanticConfig)}
+    return sorted(k for k, v in raw.items() if k in known and not _sound(k, v))
 
 
 def _validate(name, value):
@@ -105,8 +133,7 @@ def _validate(name, value):
             raise ValidationError(f"{name} must be true or false")
         return value
     if name in ("pair_similarity", "pair_floor"):
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) \
-                or not 0.0 <= value <= 1.0:
+        if not store.sound_number(value, 0.0, 1.0):
             raise ValidationError(f"{name} must be a number between 0 and 1")
         return float(value)
     if name == "candidates":
@@ -115,8 +142,7 @@ def _validate(name, value):
         return value
     if name in ("floor", "timeout"):
         lo, hi = (0.0, 1.0) if name == "floor" else (0.1, 60.0)
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) \
-                or not lo <= value <= hi:
+        if not store.sound_number(value, lo, hi):
             raise ValidationError(f"{name} must be a number between {lo:g} and {hi:g}")
         return float(value)
     if name == "rerank_template":
@@ -130,6 +156,12 @@ def get_config(db) -> SemanticConfig:
     row = db.execute("SELECT value FROM meta WHERE key=?", (META_KEY,)).fetchone()
     return SemanticConfig.from_json(row[0] if row else None)
 
+
+def problems(db) -> list[str]:
+    """The damaged saved memory settings, as sentences for the owner (`nsf web status`, the console)."""
+    row = db.execute("SELECT value FROM meta WHERE key=?", (META_KEY,)).fetchone()
+    return [f"the saved memory setting {name} is not a valid value; it reads as its default (memory by meaning off) "
+            "until it is set with `nsf web memory config`" for name in (damaged(row[0]) if row else ())]
 
 def set_config(db, changes: dict, now=None) -> SemanticConfig:
     """Validate and apply `changes` (field -> value); unknown keys are refused. One state_version bump."""

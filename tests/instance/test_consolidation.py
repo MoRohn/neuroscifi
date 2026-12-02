@@ -781,7 +781,9 @@ def _version_13_file(tmp_path):
     believed = held(db, "desk")
     db.close()
     raw = sqlite3.connect(path, isolation_level=None)
-    raw.executescript("BEGIN; DROP TABLE forgotten_scopes; DROP TRIGGER graph_erased_stays_invalidated; "
+    # (and without mcs_profiles: migration 24 adds a column to it, which a file at 13 never had to take)
+    raw.executescript("BEGIN; DROP TABLE mcs_profiles; DROP TABLE forgotten_scopes; "
+                      "DROP TRIGGER graph_erased_stays_invalidated; "
                       "DROP TRIGGER graph_revisions_never_deleted; "
                       "DROP TABLE evidence_consolidated; DROP INDEX tombstones_epoch_seq; "
                       "PRAGMA user_version=13; COMMIT;")
@@ -792,7 +794,10 @@ def _version_13_file(tmp_path):
     return path, dump, believed
 
 
-def test_a_version_13_file_gains_the_table_and_keeps_every_row(tmp_path):
+def test_a_version_13_file_gains_the_table_and_keeps_every_row(tmp_path, monkeypatch):
+    # every row is compared before and after the migrations themselves, so the file is opened without the checkpoint
+    # taken before the first MCS migration (its registry row and state version: tests/mcs/test_schema.py)
+    monkeypatch.setenv(store.MIGRATE_WITHOUT_CHECKPOINT, "1")
     path, dump, believed = _version_13_file(tmp_path)
     db = store.open_existing(path)
     try:

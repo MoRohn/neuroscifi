@@ -56,6 +56,11 @@ NODE_SIGNED = ("This device is a research node, so your Spark accepts research c
                "signed with its key, and a spoken or typed command carries no signature. Use the Research panel to "
                "ask, cancel or continue; here I can read, show and explain research.")
 SESSION_OWNED = "Another of your devices is driving this research right now. Ask it to hand it over."
+# How a clarifying reply quotes the conversation's previous question (webcortex.intent.followup): it records which
+# task it quotes (Reply.record "quotes"), and a forget reads the question back from this wording (governance
+# _quoted_question)
+QUOTED_PREVIOUS = "your previous question (“"
+LEARNED_EXAMPLE = "For example, "       # the spoken example of "what have you learned since ..."
 HELP = ("You can ask a question or say: research followed by a topic, show evidence, explain more simply, "
         "remember conclusions, what have you learned since yesterday, what was I researching, status report, "
         "continue previous investigation, stop, "
@@ -89,6 +94,14 @@ class Reply:
     confirm: dict | None = None                     # {id, action, summary, expires_at}
     actions: list = field(default_factory=list)     # client/hub actions
     follow: str | None = None                       # research task to follow until it finishes
+    # Links the transcript segment records besides task_id, which a forget follows (instance.governance
+    # _forget_task_transcript, _forget_learned): "quotes" (the task whose question the reply quotes), "knowledge"
+    # (the knowledge ids it lists, in line order), "asks" (a salted digest of the question a research ask that started
+    # no task asked: asked_digest). Never shown to a client.
+    record: dict = field(default_factory=dict)
+    # What the reply shows, for the hub's event buffer only (never recorded): ("task", id), ("knowledge", id) and
+    # ("asks", the question asked), so a live session drops what a forget removed (hub.VoiceHub._prune).
+    about: list = field(default_factory=list)
 
     def public(self):
         return {"intent": self.intent, "speech": self.speech, "text": self.text, "source": self.source,
@@ -100,6 +113,21 @@ class Reply:
 
 def _say(intent, text, **kw):
     return Reply(intent, speech=[text] if text else [], text=text, **kw)
+
+
+def asked_digest(db, objective) -> str:
+    """The salted digest a reply records ("asks") for the question of a research ask that started no task: the same
+    function of the question as the task's objective would be (orchestrator.prepare joins its whitespace), so the
+    forget of a task with that question finds the ask without the transcript repeating the question."""
+    from ..instance import governance, store
+    return governance.web_digest(store.birth(db)["instance_id"], "question", " ".join(str(objective).split()))
+
+
+def _asked(db, reply, objective):
+    """`reply` to a research ask of `objective` that started no task, linked to the question it asked."""
+    reply.record["asks"] = asked_digest(db, objective)
+    reply.about.append(("asks", " ".join(str(objective).split())))
+    return reply
 
 
 _CITE = re.compile(r"\s*\[\d+(?:\s*,\s*\d+)*\]")
@@ -311,7 +339,12 @@ class Bridge:
             from ..webcortex import intent as wintent
             follow = wintent.followup(intent.arg, ctx.get("last_objective"))
             if follow and "clarify" in follow:
-                return _say("clarify", follow["clarify"])
+                reply = _say("clarify", follow["clarify"])
+                quoted = ctx.get("last_task_id")
+                if quoted and QUOTED_PREVIOUS in follow["clarify"]:     # it quotes that task's question
+                    reply.record["quotes"] = quoted
+                    reply.about.append(("task", quoted))
+                return reply
             return self._submit(db, principal, ctx, follow["question"] if follow else intent.arg,
                                 instruction=intent.instruction)
         if intent.fuzzy and intent.kind in CONFIRM_IF_FUZZY:
@@ -362,8 +395,16 @@ class Bridge:
 
     # -- intents ------------------------------------------------------------------------------------------------
     def _submit(self, db, principal, ctx, objective, authorization=None, instruction=None):
+        """A research ask. A reply that starts no task (a refusal, a limit, the confirmation private data needs)
+        records the question it was asked as a salted digest (_asked), so that forgetting research with that question
+        takes the ask too."""
         with self._research_lock:
-            return self._submit_locked(db, principal, ctx, objective, authorization, instruction)
+            reply = self._submit_locked(db, principal, ctx, objective, authorization, instruction)
+        if reply.task_id is None and isinstance(objective, str) and objective.strip():
+            return _asked(db, reply, objective)
+        if isinstance(objective, str) and objective.strip():
+            reply.about.append(("asks", " ".join(objective.split())))
+        return reply
 
     def _submit_locked(self, db, principal, ctx, objective, authorization=None, instruction=None):
         from ..webcortex import orchestrator
@@ -450,7 +491,9 @@ class Bridge:
                 speech.append(f"{len(rows) - 1} earlier question{'s are' if len(rows) > 2 else ' is'} on screen.")
         lines = ([f"This conversation: {last}"] if last else []) + \
             (["Your recent research, newest first:"] + [f"- {o[:300]} ({state(st)})" for _, o, st, _ in rows] if rows else [])
-        return Reply("history", speech=speech, text="\n".join(lines), task_id=rows[0][0] if rows else None)
+        return Reply("history", speech=speech, text="\n".join(lines), task_id=rows[0][0] if rows else None,
+                     about=[("task", r[0]) for r in rows] + ([("task", ctx["last_task_id"])]
+                                                            if last and ctx.get("last_task_id") else []))
 
     def _self_status(self, db, principal, ctx, _):
         """"What are you doing": a short reading of the self-description record (ADR-053), from the stores, never a
@@ -543,12 +586,16 @@ class Bridge:
                                          f"{tasks} research task{'s' if tasks != 1 else ''} finished.")
         head = (f"Since {when} I added {len(new)} item{'s' if len(new) != 1 else ''} of knowledge and updated "
                 f"{len(updated)}, from {tasks} finished research task{'s' if tasks != 1 else ''}.")
-        lines = [f"- [{r['status']}] {r['statement'][:300]}" for r in (new + updated)[:15]]
+        listed = (new + updated)[:15]
+        lines = [f"- [{r['status']}] {r['statement'][:300]}" for r in listed]
         speech = [head]
         if new:
-            speech.append(f"For example, {('provisionally: ' if new[0]['status'] == 'provisional' else '')}"
+            speech.append(f"{LEARNED_EXAMPLE}{('provisionally: ' if new[0]['status'] == 'provisional' else '')}"
                           f"{new[0]['statement'][:200]}")
-        return Reply("learned_since", speech=spoken(speech, 2, 80), text=head + "\n" + "\n".join(lines))
+        # each line names its knowledge item (record "knowledge", in line order; the example is the first): a forget
+        # of the item takes its line and the example (governance._forget_learned)
+        return Reply("learned_since", speech=spoken(speech, 2, 80), text=head + "\n" + "\n".join(lines),
+                     record={"knowledge": [r["id"] for r in listed]}, about=[("knowledge", r["id"]) for r in listed])
 
     def _simpler(self, db, principal, ctx, _):
         task = self._last_task(db, ctx, principal)

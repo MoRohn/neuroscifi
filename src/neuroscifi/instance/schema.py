@@ -56,11 +56,12 @@ def _names_imagined(expr):
     return f"lower(trim(coalesce({expr},''),char(32,9,10,11,12,13))) GLOB '{_IMAGINED_ID}'"
 
 
-def _no_imagined_triggers():
+def _no_imagined_triggers(tables=None):
     """The version-17 triggers that refuse an imagined id in a reference column of an evidence-side table, on insert
-    and on update of those columns, as {name: statement}."""
+    and on update of those columns, as {name: statement}. `tables`: another map shaped as _NO_IMAGINED (version 22's
+    MCS tables, _NO_IMAGINED_MCS); _NO_IMAGINED by default."""
     out = {}
-    for table, (whole, inside, lists) in _NO_IMAGINED.items():
+    for table, (whole, inside, lists) in (_NO_IMAGINED if tables is None else tables).items():
         tests = ([_names_imagined(f"NEW.{c}") for c in (*whole, *lists)]
                  + [f"lower(coalesce(NEW.{c},'')) GLOB '*{_IMAGINED_ID}*'" for c in inside])
         for c, keys in lists.items():
@@ -93,10 +94,11 @@ def _names_artifact(expr):
     return f"lower(trim(coalesce({expr},''),char(32,9,10,11,12,13))) GLOB '{_ARTIFACT_ID}'"
 
 
-def _no_artifact_triggers():
-    """The version-20 triggers that refuse an artifact id in a reference column of an evidence-side table."""
+def _no_artifact_triggers(tables=None):
+    """The version-20 triggers that refuse an artifact id in a reference column of an evidence-side table (`tables`:
+    as for _no_imagined_triggers)."""
     out = {}
-    for table, (whole, inside, lists) in _NO_IMAGINED.items():
+    for table, (whole, inside, lists) in (_NO_IMAGINED if tables is None else tables).items():
         tests = ([_names_artifact(f"NEW.{c}") for c in (*whole, *lists)]
                  + [f"lower(coalesce(NEW.{c},'')) GLOB '*{_ARTIFACT_ID}*'" for c in inside])
         for c, keys in lists.items():
@@ -163,6 +165,727 @@ _OUTCOME_UNSUPPORTED = """outcome IS NOT NULL AND (
     OR EXISTS (SELECT 1 FROM json_each(imagined.outcome, '$.evidence') e WHERE NOT EXISTS (
       SELECT 1 FROM imagined_refs r WHERE r.record_id = imagined.id AND r.ref_kind = json_extract(e.value, '$[0]')
         AND r.ref_id = CAST(json_extract(e.value, '$[1]') AS TEXT))))"""
+
+# Version 22 (MCS Wave 1, docs/mcs/ARCHITECTURE.md 3.1): the first MCS migration. Before it runs on an individual
+# that holds evidence, store.open_existing takes a checkpoint of the file at version 21 (ARCHITECTURE 14).
+MCS_FIRST_VERSION = 22
+# The fixed words of mcs/contracts.py the database holds the MCS tables to (written out: no product module but the
+# named hooks imports neuroscifi.mcs; tests/mcs/test_schema.py proves these are the contracts' words). A closed list the
+# architecture fixes is a CHECK; a list a later wave may extend (stored families, target and reference kinds) is a
+# trigger, which a later migration can replace (a CHECK cannot be changed without rebuilding the table).
+_MCS_PREDICTION_ID = "mpr_" + "[0-9a-f]" * 32                           # contracts.PREDICTION_ID_PREFIX, _HEX
+_MCS_FAMILIES = ("'reading.next','change.alarm','epoch.match','knowledge.review','graph.heldout','resource.breach',"
+                 "'retest.still_holds','hypothesis'")                     # contracts.FAMILIES
+_MCS_STORED = "'change.alarm','epoch.match'"                              # contracts.STORED_FAMILIES
+_MCS_SOURCES = "'owner','later_reading','heldout_data','host_measurement','own_pipeline'"   # OUTCOME_SOURCES
+_MCS_STATUSES = "'open','settled','void','expired'"                       # contracts.PREDICTION_STATUSES
+_MCS_TARGETS = "'question'"                                               # contracts.TARGET_KINDS
+_MCS_OWNERS = "'prediction'"                                              # contracts.REF_OWNER_KINDS
+_MCS_PREDICTORS = "'beliefs.detect_change','beliefs.match_epochs'"        # contracts.PREDICTORS
+_MCS_VERSIONS = "'v1'"                                                    # contracts.PREDICTOR_VERSIONS
+_MCS_RULES = "'owner_answer'"                                             # contracts.SETTLEMENT_RULES
+_MCS_KEYS = "'p','llr','value'"                                           # contracts.JSON_KEYS
+_MCS_WORDS = ""                                                           # contracts.JSON_WORDS (none)
+_MCS_JSON_MAX = 4096        # bytes of one JSON value of an MCS record
+
+
+def _mcs_word(column):
+    """SQL: `column` is a fixed word: 1 to 64 of a-z, 0-9, '_', '.' and '-'."""
+    return f"length({column}) BETWEEN 1 AND 64 AND {column} NOT GLOB '*[^a-z0-9_.-]*'"
+
+
+def _mcs_digest(column):
+    """SQL: `column` is a lineage.digest (16 lowercase hex)."""
+    return f"length({column}) = 16 AND {column} NOT GLOB '*[^0-9a-f]*'"
+
+
+def _mcs_count(column):
+    """SQL: `column` is the decimal text of a positive id SQLite can hold (a question's id, a reading's seq)."""
+    return f"{column} GLOB '[1-9]*' AND {column} NOT GLOB '*[^0-9]*' AND length({column}) <= 19"
+
+
+def _mcs_json(column):
+    """SQL: `column` is one JSON object of at most _MCS_JSON_MAX bytes (what it may hold: _mcs_free_text)."""
+    return (f"typeof({column}) = 'text' AND json_valid({column}) AND json_type({column}) = 'object' "
+            f"AND length(CAST({column} AS BLOB)) <= {_MCS_JSON_MAX}")
+
+
+def _mcs_free_text(expr):
+    """SQL: the JSON value `expr` holds something other than numbers, booleans and the contracts' words in objects and
+    lists three levels deep at most: a key that is not one of JSON_KEYS, a string that is not one of JSON_WORDS, a
+    null, or a deeper value. Read with json_tree, so an escape (\\u0041) is read as what it stands for."""
+    return (f"EXISTS (SELECT 1 FROM json_tree(CASE WHEN json_valid({expr}) THEN {expr} END) t WHERE t.type = 'null' "
+            f"OR (t.type = 'text' AND t.atom NOT IN ({_MCS_WORDS})) "
+            f"OR (typeof(t.key) = 'text' AND t.key NOT IN ({_MCS_KEYS})) "
+            "OR length(t.fullkey) - length(replace(replace(t.fullkey, '.', ''), '[', '')) > 3)")
+
+
+_MCS_FREE = "BEGIN SELECT RAISE(ABORT,'an MCS record holds numbers, booleans and fixed words only'); END"
+_TRIGGERS_22 = {
+    # what is issued is never rewritten (not by UPDATE, nor by an INSERT OR REPLACE of the id)
+    "mcs_predictions_never_replaced": """CREATE TRIGGER IF NOT EXISTS mcs_predictions_never_replaced BEFORE INSERT
+      ON mcs_predictions WHEN EXISTS (SELECT 1 FROM mcs_predictions WHERE id=NEW.id)
+      BEGIN SELECT RAISE(ABORT,'an MCS prediction is never rewritten'); END""",
+    "mcs_predictions_issued_never_rewritten": """CREATE TRIGGER IF NOT EXISTS mcs_predictions_issued_never_rewritten
+      BEFORE UPDATE OF id, family, target_kind, target_ref, scope_digest, epoch_digest, issued_at, issued_state_version,
+      due_at, distribution, mechanism, mechanism_version, settlement_rule ON mcs_predictions
+      BEGIN SELECT RAISE(ABORT,'an MCS prediction is never rewritten'); END""",
+    # the outcome is filled once: an open prediction is settled, voided or expired, and then never changes again
+    "mcs_predictions_outcome_once": """CREATE TRIGGER IF NOT EXISTS mcs_predictions_outcome_once BEFORE UPDATE OF
+      outcome, outcome_source, settled_at, status ON mcs_predictions WHEN OLD.status != 'open'
+      BEGIN SELECT RAISE(ABORT,'an MCS prediction is settled once'); END""",
+    "mcs_predictions_fixed_words": f"""CREATE TRIGGER IF NOT EXISTS mcs_predictions_fixed_words BEFORE INSERT ON
+      mcs_predictions WHEN NOT (NEW.family IN ({_MCS_STORED}) AND NEW.target_kind IN ({_MCS_TARGETS})
+        AND {_mcs_count('NEW.target_ref')} AND NEW.mechanism IN ({_MCS_PREDICTORS})
+        AND NEW.mechanism_version IN ({_MCS_VERSIONS}) AND NEW.settlement_rule IN ({_MCS_RULES}))
+      BEGIN SELECT RAISE(ABORT,'an MCS prediction names a stored family, an owner question and the fixed words');
+      END""",
+    "mcs_predictions_bounded_json_i": f"""CREATE TRIGGER IF NOT EXISTS mcs_predictions_bounded_json_i BEFORE INSERT
+      ON mcs_predictions WHEN {_mcs_free_text('NEW.distribution')} OR {_mcs_free_text('NEW.outcome')} {_MCS_FREE}""",
+    "mcs_predictions_bounded_json_u": f"""CREATE TRIGGER IF NOT EXISTS mcs_predictions_bounded_json_u BEFORE UPDATE
+      OF outcome ON mcs_predictions WHEN {_mcs_free_text('NEW.outcome')} {_MCS_FREE}""",
+    "mcs_refs_fixed_words": f"""CREATE TRIGGER IF NOT EXISTS mcs_refs_fixed_words BEFORE INSERT ON mcs_refs
+      WHEN NOT (NEW.owner_kind IN ({_MCS_OWNERS}) AND ((NEW.ref_kind = 'epoch' AND {_mcs_digest('NEW.ref_id')})
+        OR (NEW.ref_kind IN ('question','reading') AND {_mcs_count('NEW.ref_id')})))
+      BEGIN SELECT RAISE(ABORT,'an MCS reference names an epoch digest, a question or a reading'); END""",
+    # a row names only what is held when it is written: a forget finds the rows resting on what it removes, so a row
+    # resting on something already gone would never be found (lineage.readings_forgotten)
+    # (a reference of the wrong shape is mcs_*_fixed_words' to refuse)
+    "mcs_predictions_name_a_held_question": f"""CREATE TRIGGER IF NOT EXISTS mcs_predictions_name_a_held_question
+      BEFORE INSERT ON mcs_predictions WHEN NEW.target_kind = 'question' AND {_mcs_count('NEW.target_ref')}
+        AND NOT EXISTS (SELECT 1 FROM pending WHERE id=CAST(NEW.target_ref AS INTEGER))
+      BEGIN SELECT RAISE(ABORT,'an MCS record names what this individual holds'); END""",
+    "mcs_refs_name_what_is_held": f"""CREATE TRIGGER IF NOT EXISTS mcs_refs_name_what_is_held BEFORE INSERT ON
+      mcs_refs WHEN {_mcs_count('NEW.ref_id')} AND (
+        (NEW.ref_kind = 'question' AND NOT EXISTS (SELECT 1 FROM pending WHERE id=CAST(NEW.ref_id AS INTEGER)))
+        OR (NEW.ref_kind = 'reading' AND NOT EXISTS (SELECT 1 FROM evidence WHERE seq=CAST(NEW.ref_id AS INTEGER))
+          AND NOT EXISTS (SELECT 1 FROM evidence_consolidated WHERE seq=CAST(NEW.ref_id AS INTEGER))))
+      BEGIN SELECT RAISE(ABORT,'an MCS record names what this individual holds'); END""",
+    "mcs_refs_name_a_held_record": """CREATE TRIGGER IF NOT EXISTS mcs_refs_name_a_held_record BEFORE INSERT ON
+      mcs_refs WHEN NEW.owner_kind = 'prediction' AND NOT EXISTS (SELECT 1 FROM mcs_predictions WHERE id=NEW.owner_id)
+      BEGIN SELECT RAISE(ABORT,'an MCS reference belongs to a record this individual holds'); END""",
+    "mcs_refs_never_rewritten": """CREATE TRIGGER IF NOT EXISTS mcs_refs_never_rewritten BEFORE UPDATE ON mcs_refs
+      BEGIN SELECT RAISE(ABORT,'an MCS reference is never rewritten'); END""",
+    "mcs_refs_go_with_their_record": """CREATE TRIGGER IF NOT EXISTS mcs_refs_go_with_their_record AFTER DELETE ON
+      mcs_predictions BEGIN DELETE FROM mcs_refs WHERE owner_kind='prediction' AND owner_id=OLD.id; END""",
+}
+# The reference columns of the MCS tables, shaped as _NO_IMAGINED (kept apart from it: version 17's statements and
+# ensure_triggers read _NO_IMAGINED, and these tables exist from version 22 only).
+_NO_IMAGINED_MCS = {
+    "mcs_predictions": (("id", "target_ref", "mechanism", "mechanism_version", "settlement_rule"), (),
+                        {"distribution": (), "outcome": ()}),
+    "mcs_refs": (("owner_id", "ref_id"), (), {}),
+}
+
+# Version 23 (MCS Wave 4, docs/mcs/ARCHITECTURE.md 3.1, 3.3, 12.2; PREREGISTRATION, Correction 46): the five tables of
+# M1's product path, and the shape checks the Wave 1 tables lacked. Their words are contracts.py's, written out as for
+# version 22 (tests/mcs/test_schema_23.py keeps them equal); lists a later wave may extend (capabilities, adapted
+# parameters, reasons, the JSON words) are in triggers. Migration 22's statements are left exactly as they were: a file
+# at 22 and a new file run the same version 23, so both end with the same schema objects.
+MCS_W4_VERSION = 23
+
+
+def _words(words):
+    return ",".join(f"'{w}'" for w in words)
+
+
+_MCS4_CAPABILITIES = "'mcs.plasticity.reading_error'"                   # contracts.CAPABILITIES
+_MCS4_PARAMETERS = (("beliefs.reading_error", 5, 1),)                   # contracts.ADAPTED_PARAMETERS (grid, default)
+_MCS4_PROPOSAL_STATES = ("drafted", "experimenting", "supported", "unsupported", "inconclusive", "approved",
+                         "rejected", "expired", "applied", "retained", "rolled_back", "withdrawn",
+                         "ended")                                        # contracts.PROPOSAL_STATES
+_MCS4_OPEN_STATES = ("drafted", "experimenting", "supported", "approved", "applied")    # PROPOSAL_OPEN_STATES
+_MCS4_REACHED_SUPPORTED = ("supported", "approved", "applied")         # contracts.PROPOSAL_REACHED_SUPPORTED
+_MCS4_TRANSITIONS = (("drafted", "experimenting"), ("experimenting", "supported"), ("experimenting", "unsupported"),
+                     ("experimenting", "inconclusive"), ("supported", "approved"), ("supported", "rejected"),
+                     ("supported", "expired"), ("approved", "applied"), ("approved", "experimenting"),
+                     ("applied", "retained"), ("applied", "rolled_back")) + tuple(
+    (state, "withdrawn") for state in _MCS4_OPEN_STATES) + tuple(
+    (state, "ended") for state in _MCS4_OPEN_STATES)                     # contracts.PROPOSAL_TRANSITIONS
+_MCS4_OUTCOMES = "'supported','unsupported','inconclusive'"             # contracts.PROPOSAL_OUTCOMES
+_MCS4_RULE_VERSIONS = ("V1", "V2", "V3", "V4", "V5", "V6")              # contracts.PROPOSAL_RULE_VERSIONS
+_MCS4_PROFILE_STATES = "'applied','rolled_back','reset'"                # contracts.PROFILE_STATES
+_MCS4_DEFICIENCY_STATUSES = "'open','closed'"                           # contracts.DEFICIENCY_STATUSES
+_MCS4_CRITERIA = "'score_gap'"                                          # contracts.DEFICIENCY_CRITERIA
+_MCS4_CLOSE_REASONS = ("no_longer_holds", "segment_ended", "mechanism_reverted",
+                       "setting_off")                                   # contracts.DEFICIENCY_CLOSE_REASONS
+_MCS4_REASONS = ("no_longer_holds", "regret", "open_question")          # contracts.REASONS
+_MCS4_ACTORS = ("system", "owner", "sentinel")                          # contracts.ACTORS
+_MCS4_HOLD_TARGETS = "'all','capability','scope'"                       # contracts.HOLD_TARGETS
+_MCS4_HOLD_BY = "'sentinel','owner'"                                    # contracts.HOLD_BY
+_MCS4_HOLD_REASONS = "'reversals','change_rate','registry_integrity','owner_pause'"   # contracts.HOLD_REASONS
+_MCS4_COUNT_EVENTS = ("drafted", "supported", "unsupported", "approved", "rejected", "applied", "rolled_back",
+                      "retained", "withdrawn", "removed_by_forget", "removed_by_expiry")     # contracts.COUNT_EVENTS
+# The bounds of a number in an MCS JSON value, by its meaning (contracts.JSON_BOUNDS): a count is a whole number below
+# 2^53; a score (a forward score, a change alarm's llr) a finite real within +-1e9 nats; a time a real within
+# [0, 1e10] seconds since 1970; a probability within [0, 1]; a bit 0 or 1; an index inside the largest grid. And no
+# run of more than _MCS_DIGITS digits anywhere in the text, so that a number's digits cannot carry text.
+_MCS_COUNT_MAX = 2 ** 53 - 1
+_MCS_SCORE_MAX = 1e9
+_MCS_TIME_MAX = 1e10
+_MCS_DIGITS = 20
+# Each JSON column's keys, with what each may hold (contracts.*_KEYS and JSON_KINDS): a kind, or the words it may be.
+_W4_KINDS = {"a": "count", "b": "count", "segment_start": "count", "readings": "count", "last_a": "count",
+             "last_b": "count", "state_version": "count", "to_index": "index", "forward_score": "score",
+             "at": "time", "variant": _MCS4_RULE_VERSIONS, "state": _MCS4_PROPOSAL_STATES, "by": _MCS4_ACTORS,
+             "reason": _MCS4_REASONS + _MCS4_CLOSE_REASONS[1:], "outcome": ("supported", "unsupported",
+                                                                          "inconclusive")}
+_MCS4_MEASURE_KEYS = ("a", "b", "segment_start", "to_index", "variant")           # contracts.DEFICIENCY_MEASURE_KEYS
+_MCS4_BASIS_KEYS = ("a", "b", "segment_start", "forward_score", "last_a", "last_b")   # contracts.PROPOSAL_BASIS_KEYS
+_MCS4_ENDED_KEYS = ("segment_start", "readings")                               # contracts.ENDED_BASIS_KEYS
+_MCS4_HISTORY_KEYS = ("state", "at", "by", "reason", "state_version", "outcome")  # contracts.PROPOSAL_HISTORY_KEYS
+_MCS4_HISTORY_REQUIRED = ("state", "at", "by", "state_version")                # contracts.PROPOSAL_HISTORY_REQUIRED
+_MCS4_PROFILE_KEYS = ("a", "b", "segment_start")                               # contracts.PROFILE_BASIS_KEYS
+
+
+def _txt(column):
+    """SQL: `column` is text with no NUL byte: SQLite's length(), GLOB and JSON parser stop at the first NUL, so a
+    name stored after one would pass every other shape check."""
+    return f"typeof({column}) = 'text' AND instr(CAST({column} AS BLOB), x'00') = 0"
+
+
+def _word4(column):
+    return f"{_txt(column)} AND {_mcs_word(column)}"
+
+
+def _digest4(column):
+    return f"{_txt(column)} AND length(CAST({column} AS BLOB)) = 16 AND {column} NOT GLOB '*[^0-9a-f]*'"
+
+
+def _id4(column, prefix):
+    return (f"{_txt(column)} AND length(CAST({column} AS BLOB)) = {len(prefix) + 32} "
+            f"AND {column} GLOB '{prefix}{'[0-9a-f]' * 32}'")
+
+
+def _mcs4_id(prefix):
+    return prefix + "[0-9a-f]" * 32
+
+
+def _canonical(column, kind="object"):
+    """SQL: `column` is one JSON value of that kind, stored exactly as json() writes it (no space, no comment: no
+    JSON5, whatever SQLite version reads it), at most _MCS_JSON_MAX bytes, with no NUL and no long run of digits."""
+    return (f"CASE WHEN {_txt(column)} AND json_valid({column}) THEN json_type({column}) = '{kind}' "
+            f"AND {column} = json({column}) AND length(CAST({column} AS BLOB)) <= {_MCS_JSON_MAX} "
+            f"AND {column} NOT GLOB '*{'[0-9]' * (_MCS_DIGITS + 1)}*' ELSE 0 END")
+
+
+def _kind_ok(kind):
+    """SQL over a json_each row t: its value is what `kind` allows."""
+    numeric = "t.type IN ('integer','real')"
+    return {"count": f"(t.type = 'integer' AND t.atom BETWEEN 0 AND {_MCS_COUNT_MAX})",
+            "index": f"(t.type = 'integer' AND t.atom BETWEEN 0 AND {max(g for _, g, _ in _MCS4_PARAMETERS) - 1})",
+            "score": f"({numeric} AND t.atom BETWEEN {-_MCS_SCORE_MAX} AND {_MCS_SCORE_MAX})",
+            "time": f"({numeric} AND t.atom BETWEEN 0 AND {_MCS_TIME_MAX})",
+            "probability": f"({numeric} AND t.atom BETWEEN 0 AND 1)",
+            "bit": "(t.type = 'integer' AND t.atom IN (0, 1))"}.get(kind) or \
+        f"(t.type = 'text' AND t.atom IN ({_words(kind)}))"
+
+
+def _object_bad(expr, kinds, keys, required):
+    """SQL: the JSON text `expr` is not an object holding only `keys`, each as kinds[key] allows, with every key of
+    `required` (and, with none required, not empty)."""
+    value = f"(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'object' THEN {expr} END)"
+    wrong = " OR ".join(f"(t.key = '{k}' AND NOT {_kind_ok(kinds[k])})" for k in keys)
+    parts = [f"{value} IS NULL",
+             f"EXISTS (SELECT 1 FROM json_each({value}) t WHERE t.key NOT IN ({_words(keys)}) OR {wrong})"]
+    parts += [f"json_type({value}, '$.{k}') IS NULL" for k in required] or \
+        [f"NOT EXISTS (SELECT 1 FROM json_each({value}))"]
+    return "(" + " OR ".join(parts) + ")"
+
+
+def _history_bad(expr, kinds=None):
+    """SQL: the JSON text `expr` is not a list of history entries (_MCS4_HISTORY_KEYS; some required; `kinds`: what each
+    key may hold, _W4_KINDS unless a later version's)."""
+    value = f"(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'array' THEN {expr} END)"
+    entry = _object_bad("e.value", kinds or _W4_KINDS, _MCS4_HISTORY_KEYS, _MCS4_HISTORY_REQUIRED)
+    return f"({value} IS NULL OR EXISTS (SELECT 1 FROM json_each({value}) e WHERE e.type != 'object' OR {entry}))"
+
+
+def _w1_numbers_bad(expr):
+    """SQL: a number in the Wave 1 JSON text `expr` (whose structure version 22's triggers check) is out of its bounds:
+    a probability `p` outside [0, 1], any other number outside +-_MCS_SCORE_MAX (an infinity, 1e400, included)."""
+    return (f"EXISTS (SELECT 1 FROM json_tree(CASE WHEN json_valid({expr}) THEN {expr} END) t "
+            f"WHERE t.type IN ('integer','real') AND NOT (t.atom BETWEEN {-_MCS_SCORE_MAX} AND {_MCS_SCORE_MAX} "
+            f"AND (t.key IS NOT 'p' OR t.atom BETWEEN 0 AND 1)))")
+
+
+def _refuse(message):
+    return f"BEGIN SELECT RAISE(ABORT,'{message}'); END"
+
+
+def _in_force(scope, parameter):
+    """SQL: the value in force of a scope's parameter: its latest profile revision's value_index (a rollback or a
+    reset carries the index it returns to, 7.10, 7.11), or the parameter's default when it has none."""
+    default = "CASE " + " ".join(f"WHEN {parameter} = '{n}' THEN {d}" for n, _, d in _MCS4_PARAMETERS) + " END"
+    return (f"coalesce((SELECT value_index FROM mcs_profiles WHERE scope_digest={scope} AND parameter={parameter} "
+            f"ORDER BY revision DESC LIMIT 1), {default})")
+
+
+def _mcs4_in_grid(parameter, *columns):
+    """SQL: `parameter` is an adapted parameter and every column an index of its own grid."""
+    return "(" + " OR ".join(f"({parameter} = '{name}' AND " + " AND ".join(f"{c} BETWEEN 0 AND {size - 1}"
+                                                                            for c in columns) + ")"
+                             for name, size, _ in _MCS4_PARAMETERS) + ")"
+
+
+_MCS4_FREE = "BEGIN SELECT RAISE(ABORT,'an MCS record holds the keys of its column, each within its bounds'); END"
+_TRANSITION = " OR ".join(f"(OLD.state = '{a}' AND NEW.state = '{b}')" for a, b in _MCS4_TRANSITIONS)
+_OPEN = _words(_MCS4_OPEN_STATES)
+_BASIS_BAD = (f"CASE WHEN NEW.state = 'ended' THEN {_object_bad('NEW.basis', _W4_KINDS, _MCS4_ENDED_KEYS, _MCS4_ENDED_KEYS)} "
+              f"ELSE {_object_bad('NEW.basis', _W4_KINDS, _MCS4_BASIS_KEYS, _MCS4_BASIS_KEYS)} END")
+# What a proposal becomes when a reading leaves its epoch (Correction 46, B2): the row lineage.end_proposals writes.
+_ENDED_SHAPE = (f"NEW.content_key IS NULL AND NEW.history = '[]' AND NEW.updated_at IS OLD.updated_at "
+                f"AND NEW.basis = json_object('segment_start', json_extract(OLD.basis, '$.segment_start'), "
+                f"'readings', json_extract(OLD.basis, '$.a') + json_extract(OLD.basis, '$.b')) "
+                f"AND NEW.outcome IS (CASE WHEN OLD.state IN ({_words(_MCS4_REACHED_SUPPORTED)}) "
+                f"THEN 'supported' END)")
+_TRIGGERS_23 = {
+    # ---- deficiencies: what is opened is never rewritten; it is closed once
+    "mcs_deficiencies_fixed_words": f"""CREATE TRIGGER IF NOT EXISTS mcs_deficiencies_fixed_words BEFORE INSERT ON
+      mcs_deficiencies WHEN NOT (NEW.capability IN ({_MCS4_CAPABILITIES}) AND NEW.status = 'open')
+      {_refuse('an MCS deficiency names a capability and opens open')}""",
+    "mcs_deficiencies_never_replaced": f"""CREATE TRIGGER IF NOT EXISTS mcs_deficiencies_never_replaced BEFORE INSERT
+      ON mcs_deficiencies WHEN EXISTS (SELECT 1 FROM mcs_deficiencies WHERE id=NEW.id)
+      {_refuse('an MCS record is never rewritten')}""",
+    "mcs_deficiencies_one_open": f"""CREATE TRIGGER IF NOT EXISTS mcs_deficiencies_one_open BEFORE INSERT ON
+      mcs_deficiencies WHEN EXISTS (SELECT 1 FROM mcs_deficiencies WHERE capability=NEW.capability
+        AND scope_digest=NEW.scope_digest AND status='open')
+      {_refuse('a scope has one open MCS deficiency of a capability')}""",
+    "mcs_deficiencies_never_rewritten": f"""CREATE TRIGGER IF NOT EXISTS mcs_deficiencies_never_rewritten BEFORE
+      UPDATE OF id, capability, scope_digest, epoch_digest, criterion, opened_at, opened_state_version ON
+      mcs_deficiencies {_refuse('an MCS record is never rewritten')}""",
+    # the measure (the scope's own counts) may follow the scope while it is open; nothing changes once it is closed
+    "mcs_deficiencies_closed_once": f"""CREATE TRIGGER IF NOT EXISTS mcs_deficiencies_closed_once BEFORE UPDATE OF
+      status, closed_at, close_reason, measure ON mcs_deficiencies WHEN OLD.status != 'open'
+        OR (NEW.close_reason IS NOT NULL AND NEW.close_reason NOT IN ({_words(_MCS4_CLOSE_REASONS)}))
+        OR NEW.closed_at < NEW.opened_at
+      {_refuse('an MCS deficiency is closed once, for a fixed reason')}""",
+    "mcs_deficiencies_bounded_json_i": f"""CREATE TRIGGER IF NOT EXISTS mcs_deficiencies_bounded_json_i BEFORE INSERT
+      ON mcs_deficiencies WHEN {_object_bad('NEW.measure', _W4_KINDS, _MCS4_MEASURE_KEYS, _MCS4_MEASURE_KEYS)}
+      {_MCS4_FREE}""",
+    "mcs_deficiencies_bounded_json_u": f"""CREATE TRIGGER IF NOT EXISTS mcs_deficiencies_bounded_json_u BEFORE UPDATE
+      OF measure ON mcs_deficiencies WHEN
+        {_object_bad('NEW.measure', _W4_KINDS, _MCS4_MEASURE_KEYS, _MCS4_MEASURE_KEYS)} {_MCS4_FREE}""",
+    # ---- proposals: drafted from the value in force, moved only along 12.2, what it is about never rewritten, a
+    # terminal row never changed, the history only ever appended to (but the one conversion to `ended`)
+    "mcs_proposals_fixed_words": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_fixed_words BEFORE INSERT ON
+      mcs_proposals WHEN NOT (NEW.capability IN ({_MCS4_CAPABILITIES})
+        AND NEW.rule_version IN ({_words(_MCS4_RULE_VERSIONS)})
+        AND {_mcs4_in_grid('NEW.parameter', 'NEW.from_index', 'NEW.to_index')} AND NEW.state = 'drafted'
+        AND NEW.from_index = {_in_force('NEW.scope_digest', 'NEW.parameter')})
+      {_refuse('an MCS proposal is drafted from the value in force of an adapted parameter, inside its grid')}""",
+    "mcs_proposals_rest_on_their_deficiency": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_rest_on_their_deficiency
+      BEFORE INSERT ON mcs_proposals WHEN NOT EXISTS (SELECT 1 FROM mcs_deficiencies d WHERE d.id=NEW.deficiency_id
+        AND d.scope_digest=NEW.scope_digest AND d.epoch_digest=NEW.epoch_digest AND d.capability=NEW.capability
+        AND d.status='open')
+      {_refuse('an MCS proposal rests on an open deficiency of its scope this individual holds')}""",
+    # a REPLACE would delete the row it collides with without a trigger: refused before it is tried
+    "mcs_proposals_never_replaced": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_never_replaced BEFORE INSERT ON
+      mcs_proposals WHEN EXISTS (SELECT 1 FROM mcs_proposals WHERE id=NEW.id)
+        OR EXISTS (SELECT 1 FROM mcs_proposals WHERE content_key=NEW.content_key)
+        OR EXISTS (SELECT 1 FROM mcs_proposals WHERE scope_digest=NEW.scope_digest AND parameter=NEW.parameter
+          AND state IN ({_OPEN}))
+      {_refuse('an MCS proposal is never rewritten, and a scope has one open proposal of a parameter')}""",
+    "mcs_proposals_never_rewritten": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_never_rewritten BEFORE UPDATE OF
+      id, capability, parameter, scope_digest, epoch_digest, deficiency_id, from_index, to_index, rule_version,
+      created_at ON mcs_proposals {_refuse('an MCS record is never rewritten')}""",
+    "mcs_proposals_content_key_kept": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_content_key_kept BEFORE UPDATE OF
+      content_key ON mcs_proposals WHEN NEW.content_key IS NOT NULL AND NEW.content_key IS NOT OLD.content_key
+      {_refuse('an MCS record is never rewritten')}""",
+    "mcs_proposals_moved_by_the_rules": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_moved_by_the_rules BEFORE UPDATE
+      OF state ON mcs_proposals WHEN OLD.state != NEW.state AND NOT ({_TRANSITION})
+      {_refuse('an MCS proposal moves only as section 12.2 allows')}""",
+    "mcs_proposals_terminal_kept": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_terminal_kept BEFORE UPDATE ON
+      mcs_proposals WHEN OLD.state NOT IN ({_OPEN}) AND (NEW.state IS NOT OLD.state OR NEW.basis IS NOT OLD.basis
+        OR NEW.history IS NOT OLD.history OR NEW.outcome IS NOT OLD.outcome OR NEW.updated_at IS NOT OLD.updated_at)
+      {_refuse('a terminal MCS proposal is never changed')}""",
+    "mcs_proposals_withdrawn_as_it_was": """CREATE TRIGGER IF NOT EXISTS mcs_proposals_withdrawn_as_it_was BEFORE
+      UPDATE OF state, outcome ON mcs_proposals WHEN NEW.state = 'withdrawn' AND NEW.outcome IS NOT OLD.outcome
+      BEGIN SELECT RAISE(ABORT,'a withdrawn MCS proposal keeps the outcome it had'); END""",
+    "mcs_proposals_updated_forward": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_updated_forward BEFORE UPDATE OF
+      updated_at ON mcs_proposals WHEN NEW.updated_at < OLD.updated_at
+      {_refuse('an MCS proposal is never dated back')}""",
+    "mcs_proposals_history_appended": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_history_appended BEFORE UPDATE OF
+      history ON mcs_proposals WHEN NOT (NEW.state = 'ended' AND OLD.state != 'ended') AND NEW.history != OLD.history
+        AND NOT (OLD.history = '[]' OR substr(NEW.history, 1, length(OLD.history))
+          = substr(OLD.history, 1, length(OLD.history) - 1) || ',')
+      {_refuse('an MCS proposal history is only ever appended to')}""",
+    # a reading leaving the epoch ends the proposal (Correction 46, B1, B2): its forward state, content key and history
+    # cleared, its reading count at naming kept, one bit of whether it had reached supported
+    "mcs_proposals_ended_as_registered": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_ended_as_registered BEFORE
+      UPDATE OF state ON mcs_proposals WHEN NEW.state = 'ended' AND OLD.state != 'ended' AND NOT ({_ENDED_SHAPE})
+      {_refuse('an ended MCS proposal keeps only what Correction 46 lists')}""",
+    # an applied proposal leaves `applied` for withdrawn or rolled_back only once its profile is out of force (12.2);
+    # it becomes applied only once its revision is written (insert the revision, then move the proposal)
+    "mcs_proposals_rolled_back_first": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_rolled_back_first BEFORE
+      UPDATE OF state ON mcs_proposals WHEN OLD.state = 'applied' AND NEW.state IN ('withdrawn','rolled_back')
+        AND coalesce((SELECT state FROM mcs_profiles WHERE scope_digest=OLD.scope_digest AND parameter=OLD.parameter
+          ORDER BY revision DESC LIMIT 1), 'applied') = 'applied'
+      {_refuse('an applied MCS proposal is rolled back first: its profile revision comes before it moves')}""",
+    "mcs_proposals_applied_after_its_revision": f"""CREATE TRIGGER IF NOT EXISTS
+      mcs_proposals_applied_after_its_revision BEFORE UPDATE OF state ON mcs_proposals WHEN OLD.state = 'approved'
+        AND NEW.state = 'applied' AND NOT EXISTS (SELECT 1 FROM (SELECT state, proposal_id FROM mcs_profiles
+          WHERE scope_digest=OLD.scope_digest AND parameter=OLD.parameter ORDER BY revision DESC LIMIT 1)
+          WHERE state = 'applied' AND proposal_id = OLD.id)
+      {_refuse('an MCS proposal is applied once its profile revision is written')}""",
+    "mcs_proposals_bounded_json_i": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_bounded_json_i BEFORE INSERT ON
+      mcs_proposals WHEN {_BASIS_BAD} OR {_history_bad('NEW.history')} {_MCS4_FREE}""",
+    "mcs_proposals_bounded_json_u": f"""CREATE TRIGGER IF NOT EXISTS mcs_proposals_bounded_json_u BEFORE UPDATE OF
+      basis, history, state ON mcs_proposals WHEN {_BASIS_BAD} OR {_history_bad('NEW.history')} {_MCS4_FREE}""",
+    # ---- profiles: append-only; each revision the next of its scope; revision 1 an apply; an apply names the
+    # approved proposal and carries its to_index; a reset returns to the default. A forget takes the history from
+    # the lowest revision up (so plain SQL cannot erase a rollback and keep what came before it).
+    "mcs_profiles_fixed_words": f"""CREATE TRIGGER IF NOT EXISTS mcs_profiles_fixed_words BEFORE INSERT ON
+      mcs_profiles WHEN NOT ({_mcs4_in_grid('NEW.parameter', 'NEW.value_index')}
+        AND NEW.revision = 1 + coalesce((SELECT max(revision) FROM mcs_profiles WHERE scope_digest=NEW.scope_digest
+          AND parameter=NEW.parameter), 0)
+        AND (NEW.revision > 1 OR NEW.state = 'applied')
+        AND NOT EXISTS (SELECT 1 FROM mcs_profiles WHERE scope_digest=NEW.scope_digest AND parameter=NEW.parameter
+          AND epoch_digest != NEW.epoch_digest)
+        AND (NEW.proposal_id IS NULL OR EXISTS (SELECT 1 FROM mcs_proposals p WHERE p.id=NEW.proposal_id
+          AND p.scope_digest=NEW.scope_digest AND p.parameter=NEW.parameter))
+        AND (NEW.state != 'applied' OR EXISTS (SELECT 1 FROM mcs_proposals p WHERE p.id=NEW.proposal_id
+          AND p.state='approved' AND p.to_index=NEW.value_index
+          AND p.from_index = """ + _in_force("NEW.scope_digest", "NEW.parameter") + """))
+        AND (NEW.state != 'reset' OR NEW.value_index = """ + "CASE " + " ".join(
+        f"WHEN NEW.parameter = '{n}' THEN {d}" for n, _, d in _MCS4_PARAMETERS) + f""" END))
+      {_refuse('an MCS profile is the next revision of an adapted parameter of its scope, inside its grid')}""",
+    "mcs_profiles_append_only": f"""CREATE TRIGGER IF NOT EXISTS mcs_profiles_append_only BEFORE UPDATE ON
+      mcs_profiles {_refuse('an MCS profile is append-only')}""",
+    "mcs_profiles_deleted_from_the_first": f"""CREATE TRIGGER IF NOT EXISTS mcs_profiles_deleted_from_the_first
+      BEFORE DELETE ON mcs_profiles WHEN EXISTS (SELECT 1 FROM mcs_profiles WHERE scope_digest=OLD.scope_digest
+        AND parameter=OLD.parameter AND revision < OLD.revision)
+      {_refuse('an MCS profile history goes from its first revision up, never from its last')}""",
+    "mcs_profiles_bounded_json": f"""CREATE TRIGGER IF NOT EXISTS mcs_profiles_bounded_json BEFORE INSERT ON
+      mcs_profiles WHEN {_object_bad('NEW.basis', _W4_KINDS, _MCS4_PROFILE_KEYS, _MCS4_PROFILE_KEYS)} {_MCS4_FREE}""",
+    # ---- holds: set uncleared; only its clearing changes, once, by the owner; one on everything or on a
+    # capability is never deleted (a setting, ARCHITECTURE 3.4)
+    "mcs_holds_fixed_words": f"""CREATE TRIGGER IF NOT EXISTS mcs_holds_fixed_words BEFORE INSERT ON mcs_holds
+      WHEN NOT ((NEW.capability IS NULL OR NEW.capability IN ({_MCS4_CAPABILITIES}))
+        AND NEW.reason IN ({_MCS4_HOLD_REASONS}) AND NEW.cleared_at IS NULL)
+      {_refuse('an MCS hold names a capability and a reason, and is set uncleared')}""",
+    "mcs_holds_never_replaced": f"""CREATE TRIGGER IF NOT EXISTS mcs_holds_never_replaced BEFORE INSERT ON mcs_holds
+      WHEN EXISTS (SELECT 1 FROM mcs_holds WHERE id=NEW.id) {_refuse('an MCS record is never rewritten')}""",
+    "mcs_holds_never_rewritten": f"""CREATE TRIGGER IF NOT EXISTS mcs_holds_never_rewritten BEFORE UPDATE OF id,
+      target, capability, scope_digest, at, by, reason ON mcs_holds {_refuse('an MCS hold is never rewritten')}""",
+    "mcs_holds_cleared_once": f"""CREATE TRIGGER IF NOT EXISTS mcs_holds_cleared_once BEFORE UPDATE OF cleared_at,
+      cleared_by ON mcs_holds WHEN OLD.cleared_at IS NOT NULL
+      {_refuse('an MCS hold is cleared once, by the owner')}""",
+    "mcs_holds_kept": f"""CREATE TRIGGER IF NOT EXISTS mcs_holds_kept BEFORE DELETE ON mcs_holds
+      WHEN OLD.target != 'scope' {_refuse('an MCS hold on everything or on a capability is never deleted')}""",
+    # ---- counts: numbers per fixed word, only ever raised, never deleted. Writers insert a missing row at 0, then
+    # raise it with UPDATE (contracts.COUNT_EVENTS); an UPSERT or a REPLACE is refused, whatever it would do.
+    "mcs_counts_fixed_words": f"""CREATE TRIGGER IF NOT EXISTS mcs_counts_fixed_words BEFORE INSERT ON mcs_counts
+      WHEN NOT (NEW.capability IN ({_MCS4_CAPABILITIES})) {_refuse('an MCS count names a capability')}""",
+    "mcs_counts_never_replaced": f"""CREATE TRIGGER IF NOT EXISTS mcs_counts_never_replaced BEFORE INSERT ON
+      mcs_counts WHEN EXISTS (SELECT 1 FROM mcs_counts WHERE capability=NEW.capability AND event=NEW.event)
+      {_refuse('an MCS count is inserted once when it is missing and then raised with UPDATE')}""",
+    "mcs_counts_only_raised": f"""CREATE TRIGGER IF NOT EXISTS mcs_counts_only_raised BEFORE UPDATE ON mcs_counts
+      WHEN NEW.capability IS NOT OLD.capability OR NEW.event IS NOT OLD.event OR NEW.n < OLD.n
+      {_refuse('an MCS count is only ever raised')}""",
+    "mcs_counts_kept": f"""CREATE TRIGGER IF NOT EXISTS mcs_counts_kept BEFORE DELETE ON mcs_counts
+      {_refuse('an MCS count is kept')}""",
+    # ---- the Wave 1 tables (version 22), whose checks a NUL byte, a BLOB, a non-canonical JSON text or an unbounded
+    # number passed: every text column is text with no NUL, every JSON value canonical and bounded by its meaning
+    "mcs_predictions_shape_i": f"""CREATE TRIGGER IF NOT EXISTS mcs_predictions_shape_i BEFORE INSERT ON
+      mcs_predictions WHEN NOT ({' AND '.join(_txt('NEW.' + c) for c in (
+          'id', 'family', 'target_kind', 'target_ref', 'mechanism', 'mechanism_version', 'settlement_rule', 'status'))}
+        AND (NEW.scope_digest IS NULL OR ({_digest4('NEW.scope_digest')}))
+        AND (NEW.epoch_digest IS NULL OR ({_digest4('NEW.epoch_digest')}))
+        AND (NEW.outcome_source IS NULL OR ({_txt('NEW.outcome_source')}))
+        AND {_canonical('NEW.distribution')} AND (NEW.outcome IS NULL OR {_canonical('NEW.outcome')}))
+        OR {_w1_numbers_bad('NEW.distribution')} OR {_w1_numbers_bad('NEW.outcome')}
+      {_refuse('an MCS prediction holds text without a NUL and canonical JSON within its bounds')}""",
+    "mcs_predictions_shape_u": f"""CREATE TRIGGER IF NOT EXISTS mcs_predictions_shape_u BEFORE UPDATE OF outcome,
+      outcome_source, status ON mcs_predictions WHEN NOT ({_txt('NEW.status')}
+        AND (NEW.outcome_source IS NULL OR ({_txt('NEW.outcome_source')}))
+        AND (NEW.outcome IS NULL OR {_canonical('NEW.outcome')}))
+        OR {_w1_numbers_bad('NEW.outcome')}
+      {_refuse('an MCS prediction holds text without a NUL and canonical JSON within its bounds')}""",
+    "mcs_refs_shape": f"""CREATE TRIGGER IF NOT EXISTS mcs_refs_shape BEFORE INSERT ON mcs_refs WHEN NOT (
+        {' AND '.join(_txt('NEW.' + c) for c in ('owner_kind', 'owner_id', 'ref_kind', 'ref_id'))})
+      {_refuse('an MCS reference holds text without a NUL')}""",
+}
+# The reference columns of the Wave 4 tables, shaped as _NO_IMAGINED (apart from _NO_IMAGINED_MCS: version 22's
+# statements read that one).
+_NO_IMAGINED_MCS_23 = {
+    "mcs_deficiencies": (("id", "capability", "criterion", "close_reason"), (), {"measure": ()}),
+    "mcs_proposals": (("id", "content_key", "capability", "parameter", "deficiency_id", "rule_version"), (),
+                      {"basis": (), "history": ()}),
+    "mcs_profiles": (("parameter", "proposal_id"), (), {"basis": ()}),
+    "mcs_holds": (("id", "capability", "reason"), (), {}),
+    "mcs_counts": (("capability",), (), {}),
+}
+
+
+# Version 24 (MCS Wave 4, lane 4-C1; PREREGISTRATION Correction 48): who wrote a profile revision (`mcs_profiles.by`),
+# the owner's reasons for rejecting a proposal (a history entry's `reason`), and a deficiency closed because no grid
+# value remains whose projection is not excluded (`no_candidate`). Version 23's statements are left as they were: the
+# triggers holding those word lists are dropped and created again here with the new words (contracts.py's, written out;
+# tests/mcs/test_schema_24.py keeps them equal), so a new file and one at 21, 22 or 23 end with the same schema.
+MCS_BY_VERSION = 24
+_MCS5_PROFILE_BY = ("owner", "sentinel", "lifecycle")                       # contracts.PROFILE_BY
+_MCS5_REJECT_REASONS = ("not_now", "wrong_value", "do_not_change_this", "other")   # contracts.REJECT_REASONS
+_MCS5_CLOSE_REASONS = _MCS4_CLOSE_REASONS + ("no_candidate",)               # contracts.DEFICIENCY_CLOSE_REASONS
+_W5_KINDS = _W4_KINDS | {"reason": _W4_KINDS["reason"] + _MCS5_REJECT_REASONS}   # contracts.JSON_KINDS
+
+
+def _recreated(name, old, new):
+    """Version 23's trigger `name` with `old` replaced by `new`, created again (its statement is otherwise version
+    23's, word for word)."""
+    statement = _TRIGGERS_23[name]
+    assert statement.count(old) == 1, name
+    return f"DROP TRIGGER IF EXISTS {name};\n" + statement.replace(old, new)
+
+
+_TRIGGERS_24 = {
+    "mcs_deficiencies_closed_once": _recreated("mcs_deficiencies_closed_once", _words(_MCS4_CLOSE_REASONS),
+                                               _words(_MCS5_CLOSE_REASONS)),
+    "mcs_proposals_bounded_json_i": _recreated("mcs_proposals_bounded_json_i", _history_bad("NEW.history"),
+                                               _history_bad("NEW.history", _W5_KINDS)),
+    "mcs_proposals_bounded_json_u": _recreated("mcs_proposals_bounded_json_u", _history_bad("NEW.history"),
+                                               _history_bad("NEW.history", _W5_KINDS)),
+    # a new revision says who wrote it; the column's CHECK holds the word (no NUL, a fixed word)
+    "mcs_profiles_by_given": f"""CREATE TRIGGER IF NOT EXISTS mcs_profiles_by_given BEFORE INSERT ON mcs_profiles
+      WHEN NEW.by IS NULL {_refuse('an MCS profile revision says who wrote it: owner, sentinel or lifecycle')}""",
+}
+
+# Version 25 (MCS Wave 4, lane 4-C fixes; PREREGISTRATION Correction 48): a proposal's basis may say whether the last
+# pass of its forward test was clear (`paused`, a bit: ARCHITECTURE 7.6), where the lifecycle had stored the largest
+# count in last_a and last_b; the uncleared holds get an index of their own, so the lookup of homeostasis.holds reads
+# them alone, however many holds were cleared; an approved proposal may expire; a deficiency may close `rolled_back`;
+# a profile revision may be written by `integrity`. The triggers holding those lists are dropped and created again
+# with the new words (contracts.py's, written out; tests/mcs/test_schema_25.py keeps them equal). From this version
+# every Wave 4 JSON column (a deficiency's measure, a proposal's basis and each history entry, a profile's basis)
+# also refuses a key written twice (json_each reads both, and a reader keeps one of them) and the integer -0 (a second
+# spelling of 0): their bounded_json triggers are created again with that term. The words of mcs_profiles.by were a column CHECK (version 24), which SQLite
+# cannot change in place: the table is built again, its rows copied with their rowids, its CHECK now the shape of a
+# word and the words in mcs_profiles_by_given, so a later word is a trigger change. No row's content changes: a basis
+# without `paused` stays valid and reads as 0.
+MCS_PAUSED_VERSION = 25
+_MCS6_BASIS_OPTIONAL = ("paused",)                                          # contracts.PROPOSAL_BASIS_OPTIONAL_KEYS
+_W6_KINDS = _W5_KINDS | {"paused": "bit"}                                   # contracts.JSON_KINDS
+_MCS6_TRANSITIONS = _MCS4_TRANSITIONS + (("approved", "expired"),)          # contracts.PROPOSAL_TRANSITIONS
+_MCS6_CLOSE_REASONS = _MCS5_CLOSE_REASONS + ("rolled_back",)                # contracts.DEFICIENCY_CLOSE_REASONS
+_MCS6_PROFILE_BY = _MCS5_PROFILE_BY + ("integrity",)                        # contracts.PROFILE_BY
+
+
+def _twice(value):
+    """SQL: the JSON object `value` (an expression that is NULL or valid JSON) has a key written twice: json_each reads
+    both, and a reader keeps one of them."""
+    return f"(SELECT count(*) FROM json_each({value})) != (SELECT count(DISTINCT key) FROM json_each({value}))"
+
+
+def _minus_zero(expr):
+    """SQL: the JSON text `expr` holds the integer -0 as a value (a second spelling of 0; a real -0.0 is not it)."""
+    return f"{expr} GLOB '*:-0[,}}]*'"
+
+
+def _object_bad_25(expr, kinds, keys, required):
+    """_object_bad, and from version 25 no key written twice and no -0."""
+    return (f"({_object_bad(expr, kinds, keys, required)} OR "
+            f"{_twice(f'(CASE WHEN json_valid({expr}) THEN {expr} END)')} OR {_minus_zero(expr)})")
+
+
+def _history_bad_25(expr):
+    """_history_bad with version 24's words, and from version 25 no entry with a key written twice and no -0."""
+    value = f"(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'array' THEN {expr} END)"
+    return (f"({_history_bad(expr, _W5_KINDS)} OR EXISTS (SELECT 1 FROM json_each({value}) e WHERE e.type = 'object' "
+            f"AND {_twice('e.value')}) OR {_minus_zero(expr)})")
+
+
+_BASIS_BAD_25 = (f"(CASE WHEN NEW.state = 'ended' THEN {_object_bad('NEW.basis', _W4_KINDS, _MCS4_ENDED_KEYS, _MCS4_ENDED_KEYS)} "
+                 f"ELSE {_object_bad('NEW.basis', _W6_KINDS, _MCS4_BASIS_KEYS + _MCS6_BASIS_OPTIONAL, _MCS4_BASIS_KEYS)} "
+                 f"END OR {_twice('(CASE WHEN json_valid(NEW.basis) THEN NEW.basis END)')} OR {_minus_zero('NEW.basis')})")
+_MEASURE_BAD = _object_bad("NEW.measure", _W4_KINDS, _MCS4_MEASURE_KEYS, _MCS4_MEASURE_KEYS)
+_PROFILE_BASIS_BAD = _object_bad("NEW.basis", _W4_KINDS, _MCS4_PROFILE_KEYS, _MCS4_PROFILE_KEYS)
+
+
+def _recreated_24(name, old, new):
+    """Version 24's statement of trigger `name` (a DROP, then the CREATE) with `old` replaced by `new`."""
+    statement = _TRIGGERS_24[name]
+    assert statement.count(old) == 1, name
+    return statement.replace(old, new)
+
+
+assert all(_TRIGGERS_24[n].count(_history_bad("NEW.history", _W5_KINDS)) == 1
+           for n in ("mcs_proposals_bounded_json_i", "mcs_proposals_bounded_json_u"))
+_TRIGGERS_25 = {name: _recreated_24(name, _BASIS_BAD, _BASIS_BAD_25).replace(
+    _history_bad("NEW.history", _W5_KINDS), _history_bad_25("NEW.history"))
+                for name in ("mcs_proposals_bounded_json_i", "mcs_proposals_bounded_json_u")} | {
+    name: _recreated(name, _MEASURE_BAD, _object_bad_25("NEW.measure", _W4_KINDS, _MCS4_MEASURE_KEYS,
+                                                        _MCS4_MEASURE_KEYS))
+    for name in ("mcs_deficiencies_bounded_json_i", "mcs_deficiencies_bounded_json_u")} | {
+    "mcs_proposals_moved_by_the_rules": _recreated("mcs_proposals_moved_by_the_rules", _TRANSITION, " OR ".join(
+        f"(OLD.state = '{a}' AND NEW.state = '{b}')" for a, b in _MCS6_TRANSITIONS)),
+    "mcs_deficiencies_closed_once": _recreated_24("mcs_deficiencies_closed_once", _words(_MCS5_CLOSE_REASONS),
+                                                  _words(_MCS6_CLOSE_REASONS)),
+}
+# homeostasis.holds: WHERE cleared_at IS NULL AND (...) ORDER BY at, id reads this index in its order, no sort
+_INDEX_25 = "CREATE INDEX IF NOT EXISTS mcs_holds_uncleared ON mcs_holds(at, id) WHERE cleared_at IS NULL"
+# mcs_profiles built again: version 23's table and version 24's column `by`, whose CHECK is now a word's shape; its
+# indexes and triggers are version 23's and 24's statements, but mcs_profiles_by_given, which now holds the words.
+_PROFILE_COLUMNS = ("scope_digest", "epoch_digest", "parameter", "revision", "value_index", "state", "proposal_id",
+                    "applied_at", "applied_state_version", "basis", "by")
+_PROFILES_25 = """CREATE TABLE IF NOT EXISTS mcs_profiles(
+      scope_digest TEXT NOT NULL CHECK(""" + _digest4("scope_digest") + """),
+      epoch_digest TEXT NOT NULL CHECK(""" + _digest4("epoch_digest") + """),
+      parameter TEXT NOT NULL CHECK(""" + _word4("parameter") + """),
+      revision INTEGER NOT NULL CHECK(typeof(revision)='integer' AND revision >= 1),
+      value_index INTEGER NOT NULL CHECK(typeof(value_index) = 'integer' AND value_index >= 0),
+      state TEXT NOT NULL CHECK(""" + _txt("state") + """ AND state IN (""" + _MCS4_PROFILE_STATES + """)),
+      proposal_id TEXT CHECK(proposal_id IS NULL OR (""" + _id4("proposal_id", "mp_") + """)),
+      applied_at REAL NOT NULL CHECK(typeof(applied_at) IN ('real','integer')),
+      applied_state_version INTEGER NOT NULL CHECK(typeof(applied_state_version)='integer'
+        AND applied_state_version >= 0),
+      basis TEXT NOT NULL CHECK(""" + _canonical("basis") + """),
+      by TEXT CHECK(by IS NULL OR (""" + _word4("by") + """)),            -- its words: mcs_profiles_by_given
+      CHECK(parameter != 'beliefs.reading_error' OR value_index <= 4),     -- the grid of registry.PARAMETERS
+      CHECK(revision > 1 OR state = 'applied'),
+      PRIMARY KEY(scope_digest, parameter, revision))"""
+_PROFILE_INDEXES_25 = ("CREATE INDEX IF NOT EXISTS mcs_profiles_epoch ON mcs_profiles(epoch_digest)",
+                       "CREATE INDEX IF NOT EXISTS mcs_profiles_proposal ON mcs_profiles(proposal_id) "
+                       "WHERE proposal_id IS NOT NULL")
+_PROFILE_TRIGGERS_25 = [_TRIGGERS_23[n] for n in ("mcs_profiles_fixed_words", "mcs_profiles_append_only",
+                                                  "mcs_profiles_deleted_from_the_first")]
+assert _TRIGGERS_23["mcs_profiles_bounded_json"].count(_PROFILE_BASIS_BAD) == 1
+_PROFILE_TRIGGERS_25 += [_TRIGGERS_23["mcs_profiles_bounded_json"].replace(       # 23's, but no key twice and no -0
+    _PROFILE_BASIS_BAD, _object_bad_25("NEW.basis", _W4_KINDS, _MCS4_PROFILE_KEYS, _MCS4_PROFILE_KEYS))]
+_PROFILE_TRIGGERS_25 += [f"""CREATE TRIGGER IF NOT EXISTS mcs_profiles_by_given BEFORE INSERT ON mcs_profiles
+      WHEN NEW.by IS NULL OR NEW.by NOT IN ({_words(_MCS6_PROFILE_BY)})
+      {_refuse('an MCS profile revision says who wrote it: owner, sentinel, lifecycle or integrity')}"""]
+_PROFILE_TRIGGERS_25 += [*_no_imagined_triggers({"mcs_profiles": _NO_IMAGINED_MCS_23["mcs_profiles"]}).values(),
+                         *_no_artifact_triggers({"mcs_profiles": _NO_IMAGINED_MCS_23["mcs_profiles"]}).values()]
+_REBUILD_25 = (
+    "DROP TABLE IF EXISTS temp.mcs_profiles_25;\n"
+    "CREATE TEMP TABLE mcs_profiles_25 AS SELECT rowid AS kept_rowid, * FROM main.mcs_profiles;\n"
+    "DROP TABLE main.mcs_profiles;\n" + _PROFILES_25 + ";\n"
+    f"INSERT INTO main.mcs_profiles(rowid, {', '.join(_PROFILE_COLUMNS)}) SELECT kept_rowid, "
+    f"{', '.join(_PROFILE_COLUMNS)} FROM temp.mcs_profiles_25 ORDER BY kept_rowid;\n"
+    "DROP TABLE temp.mcs_profiles_25;\n" + ";\n".join((*_PROFILE_INDEXES_25, *_PROFILE_TRIGGERS_25)) + ";\n")
+
+# Version 26 (MCS Wave 4; PREREGISTRATION Correction 48, the critic's rulings Q1 and Q10): a proposal's basis may hold
+# the outcome its forward test reached at the pass where F first crossed a bound (`due`: supported or unsupported) and
+# F at that pass (`due_f`), while the outcome waits to be written (a hold, or the owner's attention full: the proposal
+# is still `experimenting` then). Both or neither; only while `experimenting`; `due_f` on the side of 0 its word says
+# (the bounds themselves are plasticity's: ln 5 + beta is far from 0); once set, never changed while it stays
+# experimenting, removed only by the move that leaves it, and the outcome that move writes is never the other word
+# (mcs_proposals_due_kept). A deficiency may close `applied`, and only while a proposal resting on it is approved or
+# applied with its `applied` revision the one in force (the apply's transaction: mcs_deficiencies_closed_applied).
+# Hardening: an INSERT OR REPLACE naming the rowid of a row it would delete is refused on every MCS table (a REPLACE
+# deletes without a trigger); the Wave 1 JSON values (a prediction's distribution and outcome) refuse a key written
+# twice and the integer -0, as the Wave 4 ones do from 25. The triggers are dropped and created again; no table is
+# rebuilt and no row changes (every check is BEFORE INSERT or BEFORE UPDATE of the new value only).
+MCS_DUE_VERSION = 26
+MCS_LAST_VERSION = 26       # the last MCS migration: store takes its safety copy before any of them (ARCHITECTURE 14)
+_MCS7_DUE = ("supported", "unsupported")                                    # contracts.DUE_OUTCOMES
+_MCS7_BASIS_OPTIONAL = _MCS6_BASIS_OPTIONAL + ("due", "due_f")              # contracts.PROPOSAL_BASIS_OPTIONAL_KEYS
+_W7_KINDS = _W6_KINDS | {"due": _MCS7_DUE, "due_f": "score"}                # contracts.JSON_KINDS
+_MCS7_CLOSE_REASONS = _MCS6_CLOSE_REASONS + ("applied",)                    # contracts.DEFICIENCY_CLOSE_REASONS
+
+
+def _key(expr, key, how="json_extract"):
+    """SQL: json_extract (or json_type) of `key` in the JSON text `expr`, NULL when it is not a JSON object."""
+    return f"{how}(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'object' THEN {expr} END, '$.{key}')"
+
+
+def _due_bad(expr, state):
+    """SQL: the basis `expr` of a proposal in `state` holds `due` without `due_f` or the other way round, or holds them
+    outside `experimenting`, or with due_f not on the side of 0 its word says."""
+    due, f = _key(expr, "due"), _key(expr, "due_f")
+    return (f"(({_key(expr, 'due', 'json_type')} IS NULL) != ({_key(expr, 'due_f', 'json_type')} IS NULL) "
+            f"OR ({_key(expr, 'due', 'json_type')} IS NOT NULL AND ({state} IS NOT 'experimenting' "
+            f"OR NOT (({due} = 'supported' AND {f} > 0) OR ({due} = 'unsupported' AND {f} < 0)))))")
+
+
+def _rowid_taken(table):
+    """SQL, in a BEFORE INSERT trigger: the insert names a rowid (an automatic one reads -1) that a row of `table`
+    holds, or one below 1, which no writer names: an INSERT OR REPLACE would delete that row without a trigger."""
+    return f"(NEW.rowid != -1 AND (NEW.rowid < 1 OR EXISTS (SELECT 1 FROM {table} WHERE rowid=NEW.rowid)))"
+
+
+def _w1_twice(expr):
+    """SQL: an object in the Wave 1 JSON text `expr` has a key written twice (json_tree reads both)."""
+    return (f"EXISTS (SELECT 1 FROM json_tree(CASE WHEN json_valid({expr}) THEN {expr} END) t "
+            f"WHERE typeof(t.key) = 'text' GROUP BY t.parent, t.key HAVING count(*) > 1)")
+
+
+def _w1_minus_zero(expr):
+    """SQL: the Wave 1 JSON text `expr` holds the integer -0 as a value or in a list (it holds no string)."""
+    return f"{expr} GLOB '*[:,[]-0[],}}]*'"
+
+
+def _again(name, statement, old, new):
+    """`statement` (trigger `name`, as an earlier version created it) dropped and created again with `old` replaced by
+    `new`."""
+    statement = statement.split(";\n", 1)[1] if statement.startswith("DROP TRIGGER") else statement
+    assert statement.count(old) == 1, name
+    return f"DROP TRIGGER IF EXISTS {name};\n" + statement.replace(old, new)
+
+
+_BASIS_OBJECT_25 = _object_bad("NEW.basis", _W6_KINDS, _MCS4_BASIS_KEYS + _MCS6_BASIS_OPTIONAL, _MCS4_BASIS_KEYS)
+_BASIS_BAD_26 = ("(" + _BASIS_BAD_25.replace(_BASIS_OBJECT_25, _object_bad(
+    "NEW.basis", _W7_KINDS, _MCS4_BASIS_KEYS + _MCS7_BASIS_OPTIONAL, _MCS4_BASIS_KEYS)) +
+    f" OR {_due_bad('NEW.basis', 'NEW.state')})")
+assert _BASIS_BAD_25.count(_BASIS_OBJECT_25) == 1
+_W1_OUTCOME = _w1_numbers_bad("NEW.outcome")
+_W1_DISTRIBUTION = _w1_numbers_bad("NEW.distribution")
+_OLD_DUE = _key("OLD.basis", "due")
+_TRIGGERS_26 = {
+    name: _again(name, _TRIGGERS_25[name], _BASIS_BAD_25, _BASIS_BAD_26)
+    for name in ("mcs_proposals_bounded_json_i", "mcs_proposals_bounded_json_u")} | {
+    "mcs_deficiencies_closed_once": _again("mcs_deficiencies_closed_once", _TRIGGERS_25["mcs_deficiencies_closed_once"],
+                                           _words(_MCS6_CLOSE_REASONS), _words(_MCS7_CLOSE_REASONS)),
+    # Q1: a decided test is never re-decided. While `due` is set (only in experimenting), it and due_f stay as they
+    # are; the move that leaves experimenting removes them (_due_bad), and writes no outcome but the decided one
+    "mcs_proposals_due_kept": f"""DROP TRIGGER IF EXISTS mcs_proposals_due_kept;
+    CREATE TRIGGER IF NOT EXISTS mcs_proposals_due_kept BEFORE UPDATE OF basis, state ON mcs_proposals
+      WHEN {_key('OLD.basis', 'due', 'json_type')} IS NOT NULL AND (
+        (NEW.state = OLD.state AND ({_key('NEW.basis', 'due')} IS NOT {_OLD_DUE}
+          OR {_key('NEW.basis', 'due_f')} IS NOT {_key('OLD.basis', 'due_f')}))
+        OR (NEW.state IN ('supported','unsupported') AND NEW.state IS NOT {_OLD_DUE})
+        OR (NEW.state = 'inconclusive' AND {_OLD_DUE} = 'unsupported'))
+      {_refuse('a decided MCS forward test is never decided again: its due outcome is kept until it is written')}""",
+    # Q10: closed `applied` only at the apply: a proposal resting on it is approved or applied, and the revision in
+    # force of its scope is the `applied` one naming it (written first, in the apply's transaction)
+    "mcs_deficiencies_closed_applied": f"""DROP TRIGGER IF EXISTS mcs_deficiencies_closed_applied;
+    CREATE TRIGGER IF NOT EXISTS mcs_deficiencies_closed_applied BEFORE UPDATE OF status, close_reason ON
+      mcs_deficiencies WHEN NEW.close_reason = 'applied' AND OLD.status = 'open' AND NOT EXISTS (
+        SELECT 1 FROM mcs_proposals p WHERE p.deficiency_id = OLD.id AND p.state IN ('approved','applied')
+          AND (SELECT state || ':' || coalesce(proposal_id, '') FROM mcs_profiles WHERE scope_digest=p.scope_digest
+            AND parameter=p.parameter ORDER BY revision DESC LIMIT 1) = 'applied:' || p.id)
+      {_refuse('an MCS deficiency closes applied only at the apply of a proposal resting on it')}""",
+    # no REPLACE over another row's rowid, on any MCS table
+    "mcs_predictions_never_replaced": _again("mcs_predictions_never_replaced",
+                                             _TRIGGERS_22["mcs_predictions_never_replaced"], "WHERE id=NEW.id)",
+                                             f"WHERE id=NEW.id) OR {_rowid_taken('mcs_predictions')}"),
+    "mcs_deficiencies_never_replaced": _again("mcs_deficiencies_never_replaced",
+                                              _TRIGGERS_23["mcs_deficiencies_never_replaced"], "WHERE id=NEW.id)",
+                                              f"WHERE id=NEW.id) OR {_rowid_taken('mcs_deficiencies')}"),
+    "mcs_proposals_never_replaced": _again("mcs_proposals_never_replaced",
+                                           _TRIGGERS_23["mcs_proposals_never_replaced"], "WHERE id=NEW.id)",
+                                           f"WHERE id=NEW.id) OR {_rowid_taken('mcs_proposals')}"),
+    "mcs_holds_never_replaced": _again("mcs_holds_never_replaced", _TRIGGERS_23["mcs_holds_never_replaced"],
+                                       "WHERE id=NEW.id)", f"WHERE id=NEW.id) OR {_rowid_taken('mcs_holds')}"),
+    "mcs_counts_never_replaced": _again("mcs_counts_never_replaced", _TRIGGERS_23["mcs_counts_never_replaced"],
+                                        "AND event=NEW.event)",
+                                        f"AND event=NEW.event) OR {_rowid_taken('mcs_counts')}"),
+    "mcs_profiles_never_replaced": f"""DROP TRIGGER IF EXISTS mcs_profiles_never_replaced;
+    CREATE TRIGGER IF NOT EXISTS mcs_profiles_never_replaced BEFORE INSERT ON mcs_profiles
+      WHEN {_rowid_taken('mcs_profiles')} {_refuse('an MCS record is never rewritten')}""",
+    "mcs_refs_never_replaced": f"""DROP TRIGGER IF EXISTS mcs_refs_never_replaced;
+    CREATE TRIGGER IF NOT EXISTS mcs_refs_never_replaced BEFORE INSERT ON mcs_refs
+      WHEN {_rowid_taken('mcs_refs')} {_refuse('an MCS reference is never rewritten')}""",
+    # the Wave 1 JSON values: no key twice, no -0 (as the Wave 4 ones from 25)
+    "mcs_predictions_shape_i": _again("mcs_predictions_shape_i", _TRIGGERS_23["mcs_predictions_shape_i"],
+                                      f"OR {_W1_DISTRIBUTION} OR {_W1_OUTCOME}",
+                                      f"OR {_W1_DISTRIBUTION} OR {_W1_OUTCOME} OR {_w1_twice('NEW.distribution')} "
+                                      f"OR {_w1_twice('NEW.outcome')} OR {_w1_minus_zero('NEW.distribution')} "
+                                      f"OR {_w1_minus_zero('NEW.outcome')}"),
+    "mcs_predictions_shape_u": _again("mcs_predictions_shape_u", _TRIGGERS_23["mcs_predictions_shape_u"],
+                                      f"OR {_W1_OUTCOME}", f"OR {_W1_OUTCOME} OR {_w1_twice('NEW.outcome')} "
+                                      f"OR {_w1_minus_zero('NEW.outcome')}"),
+}
 
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
@@ -935,6 +1658,187 @@ MIGRATIONS = [
     CREATE TRIGGER IF NOT EXISTS form_outcomes_go_with_their_artifact AFTER DELETE ON artifacts
       BEGIN DELETE FROM form_outcomes WHERE artifact_id=OLD.id; END;
     """,
+    # ---- version 22 (MCS Wave 1: the prediction ledger's store and its references; docs/mcs/ARCHITECTURE.md 3, 14) --
+    """
+    -- mcs/ledger.py writes the predictions that have no durable home elsewhere (ARCHITECTURE 4: change.alarm and
+    -- epoch.match, only with the owner's mcs_observe on); mcs/lineage.py deletes what a forget or a restore leaves
+    -- unsupported. No column holds a scope, epoch or partner name: a scope or an epoch is a lineage.digest (16 hex,
+    -- salted with the instance id); every text column holds a fixed word of mcs/contracts.py or a digest or an id;
+    -- the JSON columns hold numbers, booleans and fixed words only (mcs_predictions_bounded_json_*). The issued
+    -- columns are never rewritten and the outcome is filled once, by the database. IF NOT EXISTS throughout.
+    CREATE TABLE IF NOT EXISTS mcs_predictions(
+      id TEXT PRIMARY KEY CHECK(id GLOB '""" + _MCS_PREDICTION_ID + """'),
+      family TEXT NOT NULL CHECK(family IN (""" + _MCS_FAMILIES + """)),
+      target_kind TEXT NOT NULL CHECK(""" + _mcs_word("target_kind") + """),
+      target_ref TEXT NOT NULL CHECK(length(target_ref) BETWEEN 1 AND 64),
+      scope_digest TEXT CHECK(scope_digest IS NULL OR """ + _mcs_digest("scope_digest") + """),
+      epoch_digest TEXT CHECK(epoch_digest IS NULL OR """ + _mcs_digest("epoch_digest") + """),
+      issued_at REAL NOT NULL CHECK(typeof(issued_at) IN ('real','integer')),
+      issued_state_version INTEGER NOT NULL CHECK(typeof(issued_state_version)='integer'
+        AND issued_state_version >= 0),
+      due_at REAL CHECK(due_at IS NULL OR typeof(due_at) IN ('real','integer')),
+      distribution TEXT NOT NULL CHECK(""" + _mcs_json("distribution") + """),
+      mechanism TEXT NOT NULL CHECK(""" + _mcs_word("mechanism") + """),
+      mechanism_version TEXT NOT NULL CHECK(""" + _mcs_word("mechanism_version") + """),
+      settlement_rule TEXT NOT NULL CHECK(""" + _mcs_word("settlement_rule") + """),
+      outcome_source TEXT CHECK(outcome_source IS NULL OR outcome_source IN (""" + _MCS_SOURCES + """)),
+      outcome TEXT CHECK(outcome IS NULL OR (""" + _mcs_json("outcome") + """)),
+      settled_at REAL CHECK(settled_at IS NULL OR typeof(settled_at) IN ('real','integer')),
+      status TEXT NOT NULL CHECK(status IN (""" + _MCS_STATUSES + """)),
+      CHECK(scope_digest IS NULL OR epoch_digest IS NOT NULL),     -- a scope is one root of one epoch
+      CHECK((status = 'settled') = (outcome IS NOT NULL)),
+      CHECK((outcome IS NULL) = (outcome_source IS NULL)),
+      CHECK((status = 'open') = (settled_at IS NULL)));
+    CREATE INDEX IF NOT EXISTS mcs_predictions_target ON mcs_predictions(target_kind, target_ref);
+    CREATE INDEX IF NOT EXISTS mcs_predictions_scope ON mcs_predictions(scope_digest) WHERE scope_digest IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS mcs_predictions_epoch ON mcs_predictions(epoch_digest) WHERE epoch_digest IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS mcs_predictions_family ON mcs_predictions(family, settled_at);
+    CREATE INDEX IF NOT EXISTS mcs_predictions_due ON mcs_predictions(status, due_at);
+    -- What each MCS record refers to (contracts.REF_KINDS): an epoch by its digest, an owner's question by its id, a
+    -- reading by its seq. A forget finds the records resting on what it removed through this table and the digest
+    -- columns, never by reading JSON (lineage.purge_orphans). A reference is never rewritten and goes with its record.
+    CREATE TABLE IF NOT EXISTS mcs_refs(
+      owner_kind TEXT NOT NULL CHECK(""" + _mcs_word("owner_kind") + """),
+      owner_id TEXT NOT NULL CHECK(length(owner_id) BETWEEN 1 AND 64),
+      ref_kind TEXT NOT NULL CHECK(""" + _mcs_word("ref_kind") + """),
+      ref_id TEXT NOT NULL CHECK(length(ref_id) BETWEEN 1 AND 64),
+      PRIMARY KEY(owner_kind, owner_id, ref_kind, ref_id));
+    CREATE INDEX IF NOT EXISTS mcs_refs_target ON mcs_refs(ref_kind, ref_id);
+    """ + ";\n".join(_TRIGGERS_22.values()) + """;
+    -- No reference column of an MCS table may name an imagined record or an artifact (as schema._NO_IMAGINED).
+    """ + ";\n".join(_no_imagined_triggers(_NO_IMAGINED_MCS).values()) + ";\n"
+    + ";\n".join(_no_artifact_triggers(_NO_IMAGINED_MCS).values()) + ";\n",
+    # ---- version 23 (MCS Wave 4: M1's product path; docs/mcs/ARCHITECTURE.md 3, 12; PREREGISTRATION Correction 46) --
+    """
+    -- mcs/diagnose.py opens deficiencies, mcs/lifecycle.py moves proposals and appends profiles, mcs/sentinel.py and
+    -- the owner set holds, mcs/lifecycle.py counts; mcs/lineage.py deletes a scope's rows when a reading of it leaves,
+    -- ends the open proposals of an epoch a reading leaves (ARCHITECTURE 3.3) and raises removed_by_forget and
+    -- removed_by_expiry. No column holds a scope, epoch or partner name (digests only); every text column is text
+    -- without a NUL byte and holds a fixed word, an id or a digest; every JSON column is canonical JSON of fixed keys,
+    -- each number bounded by its meaning. Ids are random (3.2): a prefix and 32 hex characters. IF NOT EXISTS
+    -- throughout. It also gives the Wave 1 tables the same text and JSON checks (mcs_*_shape*).
+    CREATE TABLE IF NOT EXISTS mcs_deficiencies(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "md_") + """),
+      capability TEXT NOT NULL CHECK(""" + _word4("capability") + """),
+      scope_digest TEXT NOT NULL CHECK(""" + _digest4("scope_digest") + """),
+      epoch_digest TEXT NOT NULL CHECK(""" + _digest4("epoch_digest") + """),
+      criterion TEXT NOT NULL CHECK(""" + _txt("criterion") + """ AND criterion IN (""" + _MCS4_CRITERIA + """)),
+      measure TEXT NOT NULL CHECK(""" + _canonical("measure") + """),
+      opened_at REAL NOT NULL CHECK(typeof(opened_at) IN ('real','integer')),
+      opened_state_version INTEGER NOT NULL CHECK(typeof(opened_state_version)='integer'
+        AND opened_state_version >= 0),
+      status TEXT NOT NULL CHECK(""" + _txt("status") + """ AND status IN (""" + _MCS4_DEFICIENCY_STATUSES + """)),
+      closed_at REAL CHECK(closed_at IS NULL OR typeof(closed_at) IN ('real','integer')),
+      close_reason TEXT CHECK(close_reason IS NULL OR (""" + _word4("close_reason") + """)),
+      CHECK((status = 'open') = (closed_at IS NULL)),
+      CHECK((closed_at IS NULL) = (close_reason IS NULL)));
+    CREATE UNIQUE INDEX IF NOT EXISTS mcs_deficiencies_one_open ON mcs_deficiencies(capability, scope_digest)
+      WHERE status = 'open';
+    CREATE INDEX IF NOT EXISTS mcs_deficiencies_scope ON mcs_deficiencies(scope_digest);
+    CREATE INDEX IF NOT EXISTS mcs_deficiencies_epoch ON mcs_deficiencies(epoch_digest);
+    CREATE TABLE IF NOT EXISTS mcs_proposals(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "mp_") + """),
+      content_key TEXT CHECK(content_key IS NULL OR (""" + _txt("content_key") + """
+        AND length(CAST(content_key AS BLOB)) = 32 AND content_key NOT GLOB '*[^0-9a-f]*')),
+      capability TEXT NOT NULL CHECK(""" + _word4("capability") + """),
+      parameter TEXT NOT NULL CHECK(""" + _word4("parameter") + """),
+      scope_digest TEXT NOT NULL CHECK(""" + _digest4("scope_digest") + """),
+      epoch_digest TEXT NOT NULL CHECK(""" + _digest4("epoch_digest") + """),
+      deficiency_id TEXT NOT NULL CHECK(""" + _id4("deficiency_id", "md_") + """),
+      from_index INTEGER NOT NULL CHECK(typeof(from_index) = 'integer' AND from_index >= 0),
+      to_index INTEGER NOT NULL CHECK(typeof(to_index) = 'integer' AND to_index >= 0),
+      rule_version TEXT NOT NULL CHECK(""" + _txt("rule_version") + """ AND length(rule_version) BETWEEN 1 AND 64
+        AND rule_version NOT GLOB '*[^A-Za-z0-9_.-]*'),                  -- a variant's name (V1)
+      basis TEXT NOT NULL CHECK(""" + _canonical("basis") + """),
+      state TEXT NOT NULL CHECK(""" + _txt("state") + """ AND state IN (""" + _words(_MCS4_PROPOSAL_STATES) + """)),
+      outcome TEXT CHECK(outcome IS NULL OR (""" + _txt("outcome") + """ AND outcome IN (""" + _MCS4_OUTCOMES + """))),
+      history TEXT NOT NULL CHECK(""" + _canonical("history", "array") + """),
+      created_at REAL NOT NULL CHECK(typeof(created_at) IN ('real','integer')),
+      updated_at REAL NOT NULL CHECK(typeof(updated_at) IN ('real','integer') AND updated_at >= created_at),
+      CHECK(parameter != 'beliefs.reading_error' OR (from_index <= 4 AND to_index <= 4)),
+      CHECK(from_index != to_index),
+      -- the outcome follows the state: none before the forward test ends; the test's own word after it; supported
+      -- once supported; a withdrawn or ended row keeps whether it had reached supported
+      CHECK(CASE WHEN state IN ('drafted','experimenting') THEN outcome IS NULL
+                 WHEN state IN ('unsupported','inconclusive') THEN outcome IS state
+                 WHEN state IN ('withdrawn','ended') THEN outcome IS NULL OR outcome IS 'supported'
+                 ELSE outcome IS 'supported' END));
+    CREATE UNIQUE INDEX IF NOT EXISTS mcs_proposals_content_key ON mcs_proposals(content_key)
+      WHERE content_key IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS mcs_proposals_one_open ON mcs_proposals(scope_digest, parameter)
+      WHERE state IN (""" + _words(_MCS4_OPEN_STATES) + """);
+    CREATE INDEX IF NOT EXISTS mcs_proposals_scope ON mcs_proposals(scope_digest);
+    CREATE INDEX IF NOT EXISTS mcs_proposals_epoch ON mcs_proposals(epoch_digest);
+    -- the open proposals of an epoch a reading leaves are ended (lineage): found by this index alone, whatever the
+    -- number of terminal proposals
+    CREATE INDEX IF NOT EXISTS mcs_proposals_open_epoch ON mcs_proposals(epoch_digest)
+      WHERE state IN (""" + _words(_MCS4_OPEN_STATES) + """);
+    CREATE INDEX IF NOT EXISTS mcs_proposals_deficiency ON mcs_proposals(deficiency_id);
+    CREATE TABLE IF NOT EXISTS mcs_profiles(
+      scope_digest TEXT NOT NULL CHECK(""" + _digest4("scope_digest") + """),
+      epoch_digest TEXT NOT NULL CHECK(""" + _digest4("epoch_digest") + """),
+      parameter TEXT NOT NULL CHECK(""" + _word4("parameter") + """),
+      revision INTEGER NOT NULL CHECK(typeof(revision)='integer' AND revision >= 1),
+      value_index INTEGER NOT NULL CHECK(typeof(value_index) = 'integer' AND value_index >= 0),
+      state TEXT NOT NULL CHECK(""" + _txt("state") + """ AND state IN (""" + _MCS4_PROFILE_STATES + """)),
+      proposal_id TEXT CHECK(proposal_id IS NULL OR (""" + _id4("proposal_id", "mp_") + """)),
+      applied_at REAL NOT NULL CHECK(typeof(applied_at) IN ('real','integer')),
+      applied_state_version INTEGER NOT NULL CHECK(typeof(applied_state_version)='integer'
+        AND applied_state_version >= 0),
+      basis TEXT NOT NULL CHECK(""" + _canonical("basis") + """),
+      CHECK(parameter != 'beliefs.reading_error' OR value_index <= 4),     -- the grid of registry.PARAMETERS
+      CHECK(revision > 1 OR state = 'applied'),
+      PRIMARY KEY(scope_digest, parameter, revision));
+    CREATE INDEX IF NOT EXISTS mcs_profiles_epoch ON mcs_profiles(epoch_digest);
+    CREATE INDEX IF NOT EXISTS mcs_profiles_proposal ON mcs_profiles(proposal_id) WHERE proposal_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS mcs_holds(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "mh_") + """),
+      target TEXT NOT NULL CHECK(""" + _txt("target") + """ AND target IN (""" + _MCS4_HOLD_TARGETS + """)),
+      capability TEXT CHECK(capability IS NULL OR (""" + _word4("capability") + """)),
+      scope_digest TEXT CHECK(scope_digest IS NULL OR (""" + _digest4("scope_digest") + """)),
+      at REAL NOT NULL CHECK(typeof(at) IN ('real','integer')),
+      by TEXT NOT NULL CHECK(""" + _txt("by") + """ AND by IN (""" + _MCS4_HOLD_BY + """)),
+      reason TEXT NOT NULL CHECK(""" + _word4("reason") + """),
+      cleared_at REAL CHECK(cleared_at IS NULL OR (typeof(cleared_at) IN ('real','integer') AND cleared_at >= at)),
+      cleared_by TEXT CHECK(cleared_by IS NULL OR (""" + _txt("cleared_by") + """ AND cleared_by = 'owner')),
+      CHECK((cleared_at IS NULL) = (cleared_by IS NULL)),
+      CHECK(target != 'all' OR (capability IS NULL AND scope_digest IS NULL)),
+      CHECK(target != 'capability' OR (capability IS NOT NULL AND scope_digest IS NULL)),
+      CHECK(target != 'scope' OR (capability IS NOT NULL AND scope_digest IS NOT NULL)));
+    CREATE INDEX IF NOT EXISTS mcs_holds_scope ON mcs_holds(scope_digest) WHERE scope_digest IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS mcs_counts(
+      capability TEXT NOT NULL CHECK(""" + _word4("capability") + """),
+      event TEXT NOT NULL CHECK(""" + _txt("event") + """ AND event IN (""" + _words(_MCS4_COUNT_EVENTS) + """)),
+      n INTEGER NOT NULL CHECK(typeof(n)='integer' AND n >= 0),
+      PRIMARY KEY(capability, event));
+    """ + ";\n".join(_TRIGGERS_23.values()) + """;
+    -- No reference column of a Wave 4 table may name an imagined record or an artifact (as schema._NO_IMAGINED).
+    """ + ";\n".join(_no_imagined_triggers(_NO_IMAGINED_MCS_23).values()) + ";\n"
+    + ";\n".join(_no_artifact_triggers(_NO_IMAGINED_MCS_23).values()) + ";\n",
+    # ---- version 24 (MCS Wave 4, lane 4-C1: who wrote a profile revision, the owner's reject reasons, no_candidate) --
+    """
+    -- mcs_profiles.by: owner, sentinel or lifecycle, required of every new revision (mcs_profiles_by_given). The
+    -- revisions written before this version read as 'owner' (the writers did not record it: 'owner' errs against
+    -- M1); the append-only trigger is set aside for that one update, inside this migration's transaction.
+    ALTER TABLE mcs_profiles ADD COLUMN by TEXT CHECK(by IS NULL OR (""" + _txt("by") + """
+      AND by IN (""" + _words(_MCS5_PROFILE_BY) + """)));
+    DROP TRIGGER IF EXISTS mcs_profiles_append_only;
+    UPDATE mcs_profiles SET by = 'owner' WHERE by IS NULL;
+    """ + _TRIGGERS_23["mcs_profiles_append_only"] + ";\n" + ";\n".join(_TRIGGERS_24.values()) + ";\n",
+    # ---- version 25 (MCS Wave 4, lane 4-C fixes: a proposal's basis says whether the last pass was clear; held holds)
+    """
+    -- mcs_proposals.basis may hold `paused` (0 or 1) in every state but `ended`; an approved proposal may expire; a
+    -- deficiency may close `rolled_back`; mcs_profiles is built again so that `by` may be `integrity` (its rows
+    -- copied with their rowids, in this migration's transaction, before its triggers exist again). DROP and CREATE
+    -- IF NOT EXISTS throughout, so the statements can run again on a file that has them.
+    """ + ";\n".join(_TRIGGERS_25.values()) + ";\n" + _INDEX_25 + ";\n" + _REBUILD_25,
+    # ---- version 26 (MCS Wave 4, Correction 48 rulings Q1 and Q10: a decided outcome waits in the basis; applied) ---
+    """
+    -- mcs_proposals.basis may hold `due` and `due_f` while experimenting (mcs_proposals_due_kept keeps them); a
+    -- deficiency may close `applied` at its proposal's apply (mcs_deficiencies_closed_applied); no REPLACE over a
+    -- rowid on any MCS table; no key twice and no -0 in a prediction's JSON. Triggers only, DROP and CREATE IF NOT
+    -- EXISTS, so the statements can run again on a file that has them; no row is read or written.
+    """ + ";\n".join(_TRIGGERS_26.values()) + ";\n",
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1080,21 +1984,30 @@ def ensure_indexes(db):
     return missing + stale
 
 
-def migrate(db):
+def migrate(db, until=None):
     """Apply pending migrations, each in its own transaction. Refuse a newer schema.
 
     The version is read again after BEGIN IMMEDIATE takes the write lock, so a second process opening the file
     while another upgrades it waits and then applies only what is still missing (it used to re-run a migration and
     fail). A failing migration is rolled back; the connection is never left inside a transaction.
+
+    until: stop at that version (store.open_existing brings a file to MCS_FIRST_VERSION - 1 first, to take the
+    checkpoint of ARCHITECTURE 14 before the first MCS migration). Returns the version the file is at.
     """
     from .errors import Conflict
 
     def refuse_newer(version):
         if version > SCHEMA_VERSION:
-            raise Conflict(f"Instance schema {version} is newer than this software ({SCHEMA_VERSION})")
+            raise Conflict(f"Instance schema {version} is newer than this software ({SCHEMA_VERSION}): later "
+                           "software has opened this file and this software cannot read it; use the later software, "
+                           "or put back your own copy of the file from before that upgrade "
+                           "(docs/operations/MIGRATIONS.md, section 2, Rollback)")
 
+    target = SCHEMA_VERSION if until is None else min(until, SCHEMA_VERSION)
     current = db.execute("PRAGMA user_version").fetchone()[0]
     refuse_newer(current)
+    if current >= target and current < SCHEMA_VERSION:
+        return current
     if current == SCHEMA_VERSION:
         ensure_indexes(db)                   # nothing to do but for a file of the first version-14 build
         ensure_triggers(db)                  # nothing to do but for a file of a first version-15, -17 or -18 build
@@ -1107,6 +2020,9 @@ def migrate(db):
             try:
                 version = db.execute("PRAGMA user_version").fetchone()[0]
                 refuse_newer(version)
+                if version >= target and version < SCHEMA_VERSION:
+                    db.execute("COMMIT")
+                    return version
                 if version == SCHEMA_VERSION:
                     db.execute("COMMIT")
                     ensure_indexes(db)       # in case the process that upgraded meanwhile was a first build of 14

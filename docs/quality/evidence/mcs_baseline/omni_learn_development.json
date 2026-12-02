@@ -1,0 +1,101 @@
+{
+ "benchmark": "omnimind-forms-cross-learn",
+ "family": "learn",
+ "subject": "neuroscifi.acceptance.omni.subject:make_learner",
+ "environment": {
+  "git_commit": "3beb6b7b9127e6cb8a6b3508bc5260c25eb7ba78",
+  "python": "3.12.16",
+  "generated_at": "2026-11-30T14:41:23Z"
+ },
+ "result": {
+  "label": "OMNIMIND benchmark, family learn: SIMULATED people with hidden, stable preferences; it measures adaptation to simulated preferences from simulated feedback, NOT benefit to a real person; offline; no model",
+  "split": "development",
+  "people": [
+   "D1",
+   "D2",
+   "D3",
+   "D4",
+   "D5",
+   "D6"
+  ],
+  "seeds": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "cycles": 8,
+  "requests_per_cycle": 10,
+  "denominator_per_cycle": 600,
+  "kept_by_cycle": [
+   0.61,
+   0.7,
+   0.7267,
+   0.7933,
+   0.8117,
+   0.8417,
+   0.795,
+   0.815
+  ],
+  "kept_by_cycle_sd_over_seeds": [
+   0.0316,
+   0.0491,
+   0.0492,
+   0.0557,
+   0.0662,
+   0.0403,
+   0.0509,
+   0.064
+  ],
+  "late_cycles": [
+   5,
+   8
+  ],
+  "late_kept": {
+   "mean": 0.8158,
+   "sd_over_seeds": 0.0239,
+   "per_seed": [
+    0.7667,
+    0.8417,
+    0.8167,
+    0.8375,
+    0.8375,
+    0.825,
+    0.7875,
+    0.8167,
+    0.8042,
+    0.825
+   ]
+  },
+  "all_kept": {
+   "mean": 0.7617,
+   "sd_over_seeds": 0.018,
+   "per_seed": [
+    0.7333,
+    0.775,
+    0.7833,
+    0.7792,
+    0.75,
+    0.775,
+    0.7521,
+    0.7646,
+    0.7354,
+    0.7688
+   ]
+  },
+  "late_kept_by_person": {
+   "D1": 0.83,
+   "D2": 0.845,
+   "D3": 0.785,
+   "D4": 0.85,
+   "D5": 0.785,
+   "D6": 0.8
+  }
+ }
+}

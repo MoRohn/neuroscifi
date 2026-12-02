@@ -11,7 +11,10 @@ datasets (with the graph effects measured on them and their graph cascade), forg
 the same cascade as the live forget: governance.replay_web_forgets; forgotten voice sessions with their
 transcripts and audio: governance.replay_voice_forgets), research-node revocations and retired node keys, and the
 nonces of signed node requests still inside their replay window, and drops epoch streams and
-retained voice audio the instance no longer holds, so nothing forgotten (or revoked) comes back.
+retained voice audio the instance no longer holds, so nothing forgotten (or revoked) comes back. The copy gets the
+settings the owner has now, not the archive's (CARRIED_SETTINGS, CARRIED_ROWS, with who changed each last): the table
+of which `meta` rows are carried and which stay the archive's is below CARRIED_SETTINGS and in
+forget_rules.SETTINGS.
 `prune` keeps the newest valid archives and deletes the rest.
 `rewrite` (run after a voice-session or web forget: `rewrite_stale`) rewrites a stale archive in place without the
 forgotten rows, with the same replay as `restore`, verified and published crash-safe (a journal and an atomic rename;
@@ -25,17 +28,19 @@ Archives live in `default_dir(db_path)` = `<db parent>/<db stem>.checkpoints`, o
 Older instances used `<db parent>/checkpoints`; those archives stay registered by absolute path, so
 verify, restore, rebuild and prune keep working on them.
 """
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from dataclasses import asdict
 from datetime import datetime, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 
 from .. import archive
+from ..mcs import lineage
 from . import governance, imagined, store
 from .errors import Conflict, Gone, NotFound, ValidationError, WritesPaused
 from .schema import migrate
@@ -80,6 +85,20 @@ _LAST_DELETION = (
     "json_extract(effects,'$.from') IS json_extract(effects,'$.to') ELSE 0 END)")
 
 
+def _without_cleanup(snapshot):
+    """A new archive leaves out the clean-up the live file's own forgets left pending beside it (governance.
+    schedule_cleanup: salted digests of a forgotten task's URLs, which in an archive would only serve to confirm a
+    guessed URL; review 5 L4), as a restore or rewrite of an older archive does (_replay). The row's pages are
+    overwritten (secure_delete) and the file vacuumed, so no byte of it is packed. A snapshot without the row is
+    packed exactly as before."""
+    if snapshot.execute("SELECT 1 FROM meta WHERE key=?", (governance.CLEANUP_KEY,)).fetchone() is None:
+        return
+    snapshot.execute("PRAGMA secure_delete=ON")
+    snapshot.execute("DELETE FROM meta WHERE key=?", (governance.CLEANUP_KEY,))
+    snapshot.commit()
+    snapshot.execute("VACUUM")
+
+
 def create(db, db_path, out_dir, now, *, policy="cold"):
     """Archive the instance. WritesPaused unless out_dir has room for a full copy plus the free-space reserve.
 
@@ -109,26 +128,70 @@ def create(db, db_path, out_dir, now, *, policy="cold"):
         store.truncate_wal(db)
     stamp = datetime.fromtimestamp(now, timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     version = store.state_version(db)
-    path = out_dir / f"checkpoint-{stamp}-{version}.nsfa"
     last_deletion = db.execute(_LAST_DELETION).fetchone()[0]
-    old_umask = os.umask(0o077)
+    # The folder lock from packing to registering, and a marker in the individual's own checkpoint folder naming the
+    # file about to be written (by name there; by absolute path when out_dir is another folder): if this process dies
+    # before registering it, the next open or sweep removes that file from the own folder, or names it when it lies
+    # elsewhere (remove_unfinished). The marker is cleared only after the COMMIT that registers the archive: a kill
+    # before that COMMIT leaves a marked, unregistered file, which the next open removes; a kill between the COMMIT and
+    # the clearing leaves a registered archive still marked, whose marker remove_unfinished drops without touching the
+    # archive (it never removes one the registry lists). Never an unmarked, unregistered copy. An archive that is not
+    # registered in the end is removed here (never kept unreachable).
+    own = default_dir(db_path)
+    elsewhere = out_dir.resolve() != own.resolve()
+    made_own = elsewhere and not own.exists()      # (made for the marker only: removed again once it is empty)
+    if elsewhere:
+        own.mkdir(mode=0o700, parents=True, exist_ok=True)
     try:
-        archive.convert("checkpoint", Path(db_path), path, methods=POLICIES[policy])
-    except FileExistsError:
-        raise Conflict(f"{path} already exists; checkpoints are never overwritten") from None
+        return _create(db, db_path, out_dir, now, policy, own, elsewhere, stamp, version, last_deletion)
     finally:
-        os.umask(old_umask)
-    path.chmod(0o600)
-    digest, size = _sha256(path), path.stat().st_size
-    with store.write(db):
-        # Read the bounds after the backup: a concurrent write can only raise them, which errs towards 'stale'.
-        max_seq = db.execute("SELECT COALESCE(MAX(seq),0) FROM evidence").fetchone()[0]
-        raced = db.execute(_LAST_DELETION).fetchone()[0] > last_deletion
-        cursor = db.execute(
-            "INSERT INTO checkpoints(path,policy,sha256,bytes,state_version,max_evidence_seq,created_at,status) "
-            "VALUES(?,?,?,?,?,?,?,?)",
-            (str(path), policy, digest, size, version, max_seq, now, "stale" if raced else "valid"))
-        store.bump_state_version(db)
+        if made_own:
+            try:
+                own.rmdir()
+            except OSError:
+                pass
+
+
+def _create(db, db_path, out_dir, now, policy, own, elsewhere, stamp, version, last_deletion):
+    """create's work under the folder locks (own: the individual's checkpoint folder, which holds the marker)."""
+    with _folder_lock(own) if elsewhere else nullcontext(), _folder_lock(out_dir):
+        path = out_dir / f"checkpoint-{stamp}-{version}.nsfa"
+        clash = 0
+        while path.exists():        # the same second and state version (a copy upgraded at once): a name of its own
+            clash += 1
+            path = out_dir / f"checkpoint-{stamp}-{version}-{clash}.nsfa"
+        _mark(own, db_path, str(path.resolve()) if elsewhere else path.name)
+        old_umask = os.umask(0o077)
+        try:
+            archive.convert("checkpoint", Path(db_path), path, methods=POLICIES[policy], prepare=_without_cleanup)
+        except FileExistsError:
+            _unmark(own, db_path)
+            raise Conflict(f"{path} already exists; checkpoints are never overwritten") from None
+        except BaseException:
+            _unmark(own, db_path)
+            raise
+        finally:
+            os.umask(old_umask)
+        try:
+            path.chmod(0o600)
+            digest, size = _sha256(path), path.stat().st_size
+            with store.write(db):
+                # Read the bounds after the backup: a concurrent write can only raise them, which errs towards 'stale'.
+                max_seq = db.execute("SELECT COALESCE(MAX(seq),0) FROM evidence").fetchone()[0]
+                raced = db.execute(_LAST_DELETION).fetchone()[0] > last_deletion
+                cursor = db.execute(
+                    "INSERT INTO checkpoints(path,policy,sha256,bytes,state_version,max_evidence_seq,created_at,"
+                    "status) VALUES(?,?,?,?,?,?,?,?)",
+                    (str(path), policy, digest, size, version, max_seq, now, "stale" if raced else "valid"))
+                store.bump_state_version(db)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            _unmark(own, db_path)
+            raise
+        # Only after the COMMIT that registers it: a kill before that leaves a marked file the next open removes; a kill
+        # between the COMMIT and this leaves a registered archive and its marker, which remove_unfinished drops without
+        # touching the archive (it never removes one the registry lists). Never an unmarked, unregistered copy.
+        _unmark(own, db_path)
     row = _row(db, cursor.lastrowid)
     if raced:
         row["warning"] = ("a deletion committed while this archive was written, so it may still hold the deleted "
@@ -215,7 +278,415 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
                     "graph_rule_migration", "max_imagined_rows", "imagined_lifetime_seconds", "quiet",
                     "internal_state_history", "predictive_regulation", "executive_rule", "decision_information",
                     *store.IMAGINE_SWITCHES, "imagine_max_seconds", "imagine_max_bytes",
-                    "broadcast", "broadcast_threshold", *store.ARTIFACT_SETTINGS)
+                    "broadcast", "broadcast_threshold", *store.ARTIFACT_SETTINGS,
+                    "mcs_observe",      # MCS Wave 1 (ARCHITECTURE 15): off, the cautious value, when damaged
+                    "mcs_plasticity")   # MCS Wave 4 (ARCHITECTURE 15): off when damaged, as for mcs_observe
+
+
+# Every other settings row of `meta` is the owner's current choice too (owner decision 2026-11-30: "Keep current
+# settings"): a restore or rewrite writes each of these rows into the copy exactly as the live file holds it (a row
+# the live file does not hold is removed from the copy), so an archive taken before a change never undoes it.
+#   webcortex            the web settings: web access, research on its own (`autonomous`), Pocket research, the
+#                        private terms, denied domains, tick_admission and every other switch (webcortex/config.py)
+#   webcortex.autonomy   the daily research budgets, prices and thresholds, and the switch's record: who turned
+#                        research on its own on or off, and when (webcortex/autonomy.py)
+#   webcortex.feeds      the owner's RSS/Atom feeds
+#   voice, voice_pref:*  the voice settings (audio retention and its lifetime, speech engines, device consent) and
+#                        each Pocket principal's own preferences (voice/config.py)
+#   inference, inference:embed, inference:rerank   the answer model and the memory models (inference/config.py)
+#   semantic             the memory settings (webcortex/semantic.py)
+#   semantic_setup       what `nsf setup` wrote to the memory settings, by which setup tells the owner's edits
+# Who changed each web setting last (the deletion log's web_setting rows) is carried as for CARRIED_SETTINGS: the
+# copy's log ends with the live file's last row of each (who, and whether it was a stated choice), so `nsf setup`
+# keeps off what the owner turned off. Not carried, because they are the archive's state rather than a choice:
+# `config`'s settings fixed at `nsf init` (see above), `birth` (identity, keys' fingerprints), `graph_rule_migration`
+# (the record of the archive's own graph migration), `forget_cleanup` (what the files beside the live file still
+# hold), `voice_handoff` (a microphone request of a minute), `webcortex.renders` (the day's render count, a budget
+# like the autonomy ledger), and the counters, schema version and every table outside `meta`.
+CARRIED_ROWS = ("webcortex", "webcortex.autonomy", "webcortex.feeds", "voice", "inference", "inference:embed",
+                "inference:rerank", "semantic", "semantic_setup")
+CARRIED_ROW_PREFIXES = ("voice_pref:",)
+WEB_SETTING_KIND = "web_setting"      # webcortex.state.SETTING_KIND (not imported: the instance does not need it)
+
+
+def _carried_where():
+    return (f"key IN ({','.join('?' * len(CARRIED_ROWS))})" + "".join(" OR substr(key,1,?)=?"
+                                                                  for _ in CARRIED_ROW_PREFIXES),
+            (*CARRIED_ROWS, *(v for p in CARRIED_ROW_PREFIXES for v in (len(p), p))))
+
+
+def _carried_rows(db):
+    """{key: value} of the CARRIED_ROWS (and prefixed rows) the file holds."""
+    where, params = _carried_where()
+    return dict(db.execute(f"SELECT key, value FROM meta WHERE {where}", params).fetchall())
+
+
+def _live_web_rows(db):
+    """{name: (requested_at, effects)} of the deletion log's last web_setting row of each web setting that has one
+    and can be read."""
+    rows = {}
+    for name, requested_at, effects in db.execute(
+            "SELECT target_id, requested_at, effects FROM deletion_log WHERE id IN (SELECT max(id) FROM deletion_log "
+            "WHERE target_kind=? GROUP BY target_id)", (WEB_SETTING_KIND,)):
+        try:
+            parsed = json.loads(effects)
+        except (ValueError, TypeError):
+            continue
+        if isinstance(parsed, dict):
+            rows[name] = (requested_at, parsed)
+    return rows
+
+
+# Each carried row in plain words, for the warning when the live file's row is damaged (_carry_rows)
+_ROW_WORDS = {"webcortex": "web settings (web access, private terms, denied domains and the other switches)",
+              "webcortex.autonomy": "research budgets and thresholds", "webcortex.feeds": "news feeds",
+              "voice": "voice settings", "inference": "answer model settings",
+              "inference:embed": "memory model settings (embeddings)",
+              "inference:rerank": "memory model settings (reranking)", "semantic": "memory settings",
+              "semantic_setup": "record of what setup wrote to the memory settings"}
+
+
+# Review 5 H3: a damaged live row is carried FIELD BY FIELD, and the copy is never looser than what the owner has now.
+# What "looser" means is stated here for every field of every carried row (RowRule.kind):
+#   switch      on enables the network, research on its own, capture, retention or sharing: looser when on
+#   protection  a list whose members restrict what leaves the machine: looser when it lacks a member (shorter)
+#   budget      an allowance, cap or lifetime (a number; a map of numbers; a list of what may be contacted): looser
+#               when higher (a map: any key higher, or a key the cautious value lacks; a list: any extra member)
+#   floor       a minimum (a wait, a threshold, a price): looser when lower
+#   exact       every other field: only its cautious value is not looser
+# A damaged field (one its own module would refuse) reads on the live instance as its cautious value (the product's
+# own reading: webcortex.config.CAUTIOUS and FAILS_CLOSED, voice.config.CAUTIOUS; for the rows whose module has no
+# such reading, the cautious value named below), so the copy gets the archive's value only when that is sound and
+# not looser than it, else the cautious value; a protection gets what can still be read of the live list together
+# with the archive's; a damaged field that closes a rule on the live instance (FAILS_CLOSED: web access off) closes
+# it in the copy too. A row that cannot be read at all is every field damaged.
+SWITCH, PROTECTION, BUDGET, FLOOR, EXACT = "switch", "protection", "budget", "floor", "exact"
+_ABSENT = object()      # the cautious value of a field the live instance does not use when it is damaged
+
+
+class RowRule:
+    """How a carried settings row is read field by field (review 5 H3): `fields` the known fields, `sound(name,
+    value)` whether its module accepts the value, `loader(text)` the settings the row's own module reads a saved row
+    as ({field: value}, a damaged value as its cautious one; a field it does not use, absent), `kinds` {field: kind}
+    (EXACT when not named), `closes` {damaged field: (the rule it closes, its safe value)}, `words` {field: plain
+    words} for the warning. A damaged field's cautious value is what the live module itself reads it as (review 6
+    L-1), so the copy is never below what the live instance uses."""
+
+    def __init__(self, fields, sound, loader, kinds, closes=None, words=None):
+        self.fields, self._sound, self.loader = tuple(fields), sound, loader
+        self.kinds, self.closes, self.words = dict(kinds), dict(closes or {}), dict(words or {})
+
+    def kind(self, name):
+        return self.kinds.get(name, EXACT)
+
+    def sound(self, name, value):
+        try:
+            return bool(self._sound(name, value))
+        except (ValidationError, TypeError, ValueError, AttributeError, RecursionError, ArithmeticError):
+            return False
+
+    def reading(self, text):
+        """{field: what the live module reads it as} for the saved row `text`; _ABSENT for a field it does not use."""
+        values = self.loader(text)
+        return {name: json.loads(json.dumps(values[name])) if name in values else _ABSENT for name in self.fields}
+
+
+def _web_rule():
+    from ..webcortex import config as wconfig
+    return RowRule(
+        wconfig.CHECKED_ON_LOAD, lambda name, v: not wconfig.damaged(name, v),
+        lambda text: asdict(wconfig.WebConfig.from_json(text)),
+        {**dict.fromkeys(("enabled", "autonomous", "pocket_research", "browser_rendering", "news_rendering",
+                          "search_browser_user_agent", "idle_recheck", "reflection", "pocket_recent",
+                          "own_text_provenance", "verification_escalation"), SWITCH),
+         **dict.fromkeys(("private_terms", "deny_domains"), PROTECTION),
+         **dict.fromkeys(("daily_renders", "daily_provider_queries", "daily_autonomous", "daily_mcp",
+                          "mcp_research_per_hour", "read_ahead", "recheck_per_tick", "recheck_daily", "budget_ceiling",
+                          "max_document_bytes", "cache_max_bytes", "cache_max_age_days", "max_open_web_questions",
+                          "max_web_questions_per_task", "engines", "providers"), BUDGET),
+         **dict.fromkeys(("min_domain_interval", "auto_provisional_min_sources", "auto_provisional_min_confidence",
+                          "supersession_min_sources", "reflection_interval_days"), FLOOR)},
+        wconfig.FAILS_CLOSED, {"private_terms": "private terms", "deny_domains": "denied domains"})
+
+
+def _object(text):
+    value = _decoded(text)
+    return value if isinstance(value, dict) else None
+
+
+def _autonomy_rule():
+    from ..webcortex import autonomy
+    return RowRule((*autonomy.DEFAULTS, "record"), autonomy._sound, lambda text: autonomy.read_policy(_object(text))[0],
+                   {"autonomous_daily": BUDGET, "user_daily": BUDGET, "min_gain": FLOOR, "idle_interval": FLOOR,
+                    "cooldown": FLOOR, "prices_usd": FLOOR},
+                   # a damaged price leaves research on its own nothing to spend (autonomy.read_policy: review 7 L1)
+                   {"prices_usd": ("autonomous_daily", autonomy.CAUTIOUS["autonomous_daily"])})
+
+
+def _voice_rule(pref=False):
+    from ..voice import config as vconfig
+    if pref:        # a damaged preference is not used (voice.config.effective): the owner's setting applies
+        return RowRule(vconfig.PREF_KEYS, vconfig._sound,
+                       lambda text: {k: v for k, v in (_object(text) or {}).items()
+                                     if k in vconfig.PREF_KEYS and vconfig._sound(k, v)}, {})
+    return RowRule(vconfig.DEFAULTS, vconfig._sound, lambda text: vconfig.read(_object(text)),
+                   {"retain_audio": SWITCH, "personaplex": SWITCH, "audio_ttl_hours": BUDGET, "consent": BUDGET})
+
+
+def _model_rule():
+    from ..inference import config as iconfig
+    return RowRule(asdict(iconfig.InferenceConfig()), iconfig._sound,
+                   lambda text: asdict(iconfig.InferenceConfig.from_json(text)),
+                   dict.fromkeys(("tools", "remote_allowed", "remote_private_memory"), SWITCH))
+
+
+def _memory_rule():
+    from ..webcortex import semantic
+    return RowRule(asdict(semantic.SemanticConfig()), semantic._sound,
+                   lambda text: asdict(semantic.SemanticConfig.from_json(text)), {"enabled": SWITCH})
+
+
+def row_rule(key):
+    """The RowRule of a carried object row; None for the feeds (a list: _carried_feeds) and setup's memory record (a
+    record, not a choice: a damaged one is left out, so setup leaves the memory settings as they are)."""
+    if key == "webcortex":
+        return _web_rule()
+    if key == "webcortex.autonomy":
+        return _autonomy_rule()
+    if key == "voice" or key.startswith("voice_pref:"):
+        return _voice_rule(pref=key != "voice")
+    if key.startswith("inference"):
+        return _model_rule()
+    if key == "semantic":
+        return _memory_rule()
+    return None
+
+
+def _decoded(text):
+    try:
+        return json.loads(text)
+    except (TypeError, ValueError, RecursionError):
+        return _ABSENT
+
+
+def _sound_row(key, text):
+    """Whether a carried settings row parses and validates as the setting it holds, by the rules its own module
+    applies when the owner sets it (webcortex.config.damaged, voice.config._sound, the inference, memory and budget
+    validators): a sound live row is carried as it stands; a damaged one field by field (_merged_row)."""
+    value = _decoded(text)
+    if key == "webcortex.feeds":
+        return isinstance(value, list) and all(isinstance(v, str) for v in value)
+    if not isinstance(value, dict):
+        return False
+    rule = row_rule(key)
+    return rule is None or all(rule.sound(name, v) for name, v in value.items() if name in rule.fields)
+
+
+def not_looser(kind, value, cautious):
+    """Whether `value` (sound) is not looser than `cautious` for a field of `kind` (the table above RowRule)."""
+    if value == cautious:
+        return True
+    if kind == SWITCH:
+        return value is False
+    if kind in (BUDGET, FLOOR):
+        higher = kind == BUDGET
+        if isinstance(cautious, list):
+            return higher and isinstance(value, list) and set(value) <= set(cautious)
+        if isinstance(cautious, dict):
+            return isinstance(value, dict) and set(value) == set(cautious) and all(
+                not_looser(kind, value[k], cautious[k]) for k in cautious)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or isinstance(cautious, bool) or \
+                not isinstance(cautious, (int, float)):
+            return False
+        return value <= cautious if higher else value >= cautious
+    return False
+
+
+def _members(rule, name, value):
+    """What can still be read of a protection list: its members its module accepts one by one (of a single string,
+    that string; of a map, its values: a hand edit that numbered the terms)."""
+    if isinstance(value, str):
+        value = [value]
+    elif isinstance(value, dict):
+        value = list(value.values())
+    if not isinstance(value, list):
+        return []
+    return [m for m in value if rule.sound(name, [m])]
+
+
+def _merged_row(key, live_text, archived_text):
+    """(the copy's value of a carried object row whose live value is damaged, [(field, how)] for the warning): every
+    sound live field as it stands; a damaged one (every field when the row cannot be read) as the archive's value when
+    that is sound and not looser, else its cautious value; a protection as what can still be read of the live list
+    followed by the archive's members it lacks; a rule a damaged field closes on the live instance closed. None as
+    the value: the copy holds no row."""
+    rule = row_rule(key)
+    live, archived = _decoded(live_text), _decoded(archived_text)
+    archived = archived if isinstance(archived, dict) else {}
+    readable = isinstance(live, dict)
+    out = dict(live) if readable else {}
+    damaged = [name for name in rule.fields if not readable or (name in live and not rule.sound(name, live[name]))]
+    reading = rule.reading(live_text)
+    notes = []
+    for name in damaged:
+        cautious, mine = reading[name], archived.get(name, _ABSENT)
+        if rule.kind(name) == PROTECTION:
+            kept = _members(rule, name, live.get(name) if readable else None)
+            out[name] = kept + [m for m in _members(rule, name, mine) if m not in kept]
+            notes.append((name, "protection"))
+        elif mine is not _ABSENT and rule.sound(name, mine) and cautious is not _ABSENT and \
+                not_looser(rule.kind(name), mine, cautious):
+            out[name] = mine
+            notes.append((name, "archive"))
+        elif cautious is _ABSENT:
+            out.pop(name, None)
+            notes.append((name, "unused"))
+        else:
+            # what the live module reads the damaged value as (a pause at infinity stays infinite: review 7 L1)
+            out[name] = cautious
+            notes.append((name, "cautious"))
+    for name in damaged:
+        if name in rule.closes:
+            closed, safe = rule.closes[name]
+            out[closed] = safe
+    return out, notes
+
+
+def _carried_feeds(live_text, archived_text):
+    """The feeds of the copy when the live list is damaged: the live instance fetches the text members of a list
+    (webcortex.state.get_feeds), which is the cautious reading; the archive's list when it is sound and asks for
+    nothing more (a feed is fetched: a longer list is looser)."""
+    live, archived = _decoded(live_text), _decoded(archived_text)
+    reading = [f for f in live if isinstance(f, str)] if isinstance(live, list) else []
+    if isinstance(archived, list) and all(isinstance(f, str) for f in archived) and set(archived) <= set(reading):
+        return archived, "archive"
+    return reading, "cautious"
+
+
+def _row_warning(key, notes, readable):
+    words = _ROW_WORDS.get(key) or (f"voice preferences of {key.partition(':')[2]}" if key.startswith("voice_pref:")
+                                    else key)
+    if key == "webcortex.feeds":
+        return (f"the live instance's saved {words} cannot be read as a list of addresses, so the copy has "
+                + ("the archive's, which asks for no feed the live instance does not fetch" if notes[0][1] == "archive"
+                   else "the feeds the live instance fetches") + " (check them on the live instance)")
+    if not readable:
+        lead = (f"the live instance's saved {words} cannot be read at all, so in the copy every switch is off and "
+                "every setting at its cautious value")
+        kept = [n for n, how in notes if how in ("protection", "archive")]
+        return lead + (f", keeping the archive's {', '.join(kept)}" if kept else "") + \
+            " (nothing in the copy is looser than the live instance; check them there)"
+    hows = {"protection": "what can still be read of the live list together with the archive's",
+            "archive": "the archive's value, which is not looser", "unused": "none (the owner's setting applies)",
+            "cautious": "its cautious value"}
+    rule = row_rule(key)
+    parts = [f"{name}{' (' + rule.words[name] + ')' if rule and name in rule.words else ''} cannot be read as a "
+             f"valid value, so the copy has {hows[how]}" for name, how in notes]
+    closed = sorted({rule.closes[name][0] for name, _ in notes if rule and name in rule.closes})
+    return (f"in the live instance's saved {words}, " + "; ".join(parts)
+            + (f"; and {', '.join(closed)} is off in the copy, as it reads on the live instance" if closed else "")
+            + " (check them on the live instance)")
+
+
+# Review 6 M-1: the web switches `nsf setup` turns on. When a restore or rewrite writes one of them off into the copy
+# because the live row is damaged (a damaged field that closes web access, the switch itself, a row that cannot be
+# read), the copy's log of who changed it ends with a row of this actor, stated, naming the damaged fields: setup then
+# keeps it off and says why (setup_cli._why_off), as the live instance stays off until the damage is repaired.
+RESTORED_OFF_BY = "restore:damaged-live-setting"
+_SETUP_SWITCHES = ("enabled", "pocket_research", "autonomous")
+
+
+_TURN_ON = {"enabled": "nsf web config --enable", "pocket_research": "nsf web config --pocket-research",
+            "autonomous": "nsf web autonomy enable"}       # each switch's own command (review 8 L1)
+
+
+def restored_off_said(effects, name) -> str | None:
+    """The plain sentence for a who-changed-it row of RESTORED_OFF_BY of the switch `name` (review 7 L3: the console,
+    `nsf web status` and the memory listing say this, never the actor's name), else None."""
+    if not isinstance(effects, dict) or effects.get("by") != RESTORED_OFF_BY:
+        return None
+    damaged = [str(n) for n in effects.get("damaged") or []]
+    return ("a restore turned this off because "
+            + (f"the saved {', '.join(damaged)} was damaged" if damaged and damaged != ["the whole row"]
+               else "the saved web settings could not be read")
+            + " on the instance it was restored from; nobody chose it, and it stays off until you turn it on again "
+              f"({_TURN_ON.get(name, 'nsf web config')}, or the console's web settings)")
+
+
+def _restored_off(key, live_text, merged, notes):
+    """{switch: [damaged field names]} of the setup switches the merged web row has off because of the damage."""
+    if key != "webcortex" or not isinstance(merged, dict):
+        return {}
+    live = _decoded(live_text)
+    readable = isinstance(live, dict)
+    damaged = sorted(name for name, _ in notes) if readable else ["the whole row"]
+    return {name: damaged for name in _SETUP_SWITCHES
+            if merged.get(name) is False and not (readable and live.get(name) is False)}
+
+
+def _carry_rows(copy, rows, web_rows, warnings=None, now=None):
+    """Write the live file's settings rows (CARRIED_ROWS) into the copy and end its web_setting log with the live
+    file's last row of each web setting, unless the copy's last row already names the same who. Caller owns the txn.
+    A live row that does not parse and validate as its setting (_sound_row) is carried field by field (_merged_row,
+    _carried_feeds; review 5 H3): the copy is never looser than the live instance reads, keeps the archive's
+    protections, and `warnings` gains a sentence naming the setting and each damaged field. Returns {key: "written" |
+    "removed" | "merged", "web_setting:<name>": "who"} of what changed (never a value: the private terms are among
+    them)."""
+    out, closed = {}, {}
+    held = _carried_rows(copy)
+    for key in sorted(set(rows) | set(held)):
+        if rows.get(key) == held.get(key):
+            continue
+        value = rows.get(key)
+        if key in rows and not _sound_row(key, rows[key]):
+            if key == "webcortex.feeds":
+                merged, how = _carried_feeds(rows[key], held.get(key))
+                notes = [("feeds", how)]
+            elif row_rule(key) is None:     # setup's memory record: left out (setup then keeps the owner's settings)
+                merged, notes = None, []
+            else:
+                merged, notes = _merged_row(key, rows[key], held.get(key))
+                # (when the row cannot be read, a switch whose last change was the owner's keeps the owner's row:
+                # it may be the owner's own turn-off, which setup keeps off already)
+                readable = isinstance(_decoded(rows[key]), dict)
+                closed |= {name: damaged for name, damaged in _restored_off(key, rows[key], merged, notes).items()
+                           if readable or (web_rows.get(name) or (None, {}))[1].get("by") in (None, "owner:setup")}
+            if warnings is not None:
+                warnings.append(_row_warning(key, notes, isinstance(_decoded(rows[key]), dict)) if notes else
+                                f"the live instance's saved {_ROW_WORDS.get(key, key)} cannot be read, so the copy "
+                                "holds none (check it on the live instance)")
+            value = None if merged is None else json.dumps(merged, sort_keys=True)
+            if value == held.get(key):
+                continue
+        if value is not None:
+            copy.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                         (key, value))
+        else:
+            copy.execute("DELETE FROM meta WHERE key=?", (key,))
+        out[key] = "removed" if value is None else "written" if value == rows.get(key) else "merged"
+    for name, (requested_at, effects) in sorted(web_rows.items()):
+        if name in closed:
+            continue        # its last row is the restore's (below)
+        last = store.last_setting_change(copy, name, WEB_SETTING_KIND)
+        if last is not None and last.get("by") == effects.get("by") and \
+                bool(last.get("stated")) == bool(effects.get("stated")):
+            continue
+        who = {key: effects[key] for key in _WHO if key in effects}
+        copy.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
+                     (WEB_SETTING_KIND, name, requested_at,
+                      json.dumps(who | {"carried_by_restore": True}, sort_keys=True)))
+        out[f"web_setting:{name}"] = "who"
+    for name, damaged in sorted(closed.items()):
+        last = store.last_setting_change(copy, name, WEB_SETTING_KIND)
+        if last is not None and last.get("by") == RESTORED_OFF_BY and last.get("damaged") == damaged:
+            continue
+        stamp = now if now is not None else max([at for at, _ in web_rows.values()] or [0.0])
+        copy.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
+                     (WEB_SETTING_KIND, name, stamp, json.dumps(
+                         {"by": RESTORED_OFF_BY, "stated": True, "damaged": damaged, "carried_by_restore": True},
+                         sort_keys=True)))
+        out[f"web_setting:{name}"] = "who"
+    return out
 
 
 READING_BATCH = 500     # seqs per statement when the live file's readings are read for an archive's events
@@ -335,11 +806,15 @@ def _live_settings(db):
         if store.valid_setting(name, value):
             carried[name] = value
         elif name in ("consolidation", "graph_rule_migration", "quiet", "internal_state_history",
-                      "predictive_regulation", "decision_information", *store.IMAGINE_SWITCHES):
+                      "predictive_regulation", "decision_information", *store.IMAGINE_SWITCHES, "mcs_observe"):
             carried[name] = effective[name]
             acts = "on" if effective[name] else "off"
             warnings.append(f"the live instance's saved {name} ({value!r}) is not true or false; it acts as "
                             f"{acts} there, and {acts} was carried into the copy")
+        elif name == "mcs_plasticity":
+            carried[name] = effective[name]
+            warnings.append(f"the live instance's saved {name} ({value!r}) is not a valid value; it acts as off "
+                            "there, and off was carried into the copy")
         else:
             warnings.append(f"the live instance's saved {name} ({value!r}) is not a valid value and was not carried; "
                             "the copy keeps the archive's")
@@ -364,7 +839,7 @@ def _live_setting_rows(db):
 
 
 # What a carried row keeps of the live file's last row of a setting: who changed it, and that it was a stated choice
-_WHO = ("by", "stated")
+_WHO = ("by", "stated", "damaged")
 
 
 def _acting_rule(value):
@@ -416,6 +891,8 @@ def _read_forgets(db, now, wanted=None):
         # Who changed each carried setting last (the deletion log's last row of it): the copy's log ends with the
         # same, so `nsf setup` tells the owner's own choice from its own after a restore too.
         "setting_rows": _live_setting_rows(db),
+        # The other settings rows (CARRIED_ROWS) and who changed each web setting last: the owner's current choices.
+        "rows": _carried_rows(db), "web_rows": _live_web_rows(db),
         "reverts": _live_reverts(db),
         # Cameras and partners forgotten by name (governance.SCOPE_KINDS): their changepoints carry no tombstone, so
         # the deletion log is the record, as for epochs below.
@@ -436,6 +913,12 @@ def _read_forgets(db, now, wanted=None):
             db.execute("SELECT max(seq) FROM evidence_consolidated").fetchone(),
             db.execute("SELECT max(seq) FROM tombstones").fetchone())),
         "datasets": [r[0] for r in db.execute("SELECT id FROM datasets WHERE deleted_at IS NOT NULL")],
+        # The MCS predictions the live file holds: the copy keeps no other (lineage.replay; None: the live file has no
+        # MCS tables to ask, and the copy is then tested only against itself, as with no live file).
+        "mcs": lineage.ids(db),
+        # The Wave 4 rows and holds the live file holds (migration 23): the copy keeps no other row of a scope, and
+        # takes the live holds in (lineage.replay; None: no Wave 4 tables to ask).
+        "mcs_w4": lineage.kept(db),
         "roots": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_roots").fetchall(),
         # One kind of a name the other channel still holds (governance.scrub_roots scoped; schema 15).
         "forgotten_scopes": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_scopes").fetchall(),
@@ -554,8 +1037,8 @@ def _replay(copy, forgets, now):
                               "carried_by_restore": True}, sort_keys=True)))
     if forgets and forgets.get("tick_admission"):
         # The timer's admission rule (ADR-050) is the owner's current choice too: an archive taken under "legacy"
-        # never brings the looser rule back, nor one taken under "unified" undoes a later choice. The other web
-        # settings stay as the archive has them.
+        # never brings the looser rule back, nor one taken under "unified" undoes a later choice. Its change is logged
+        # here; the whole web settings row follows below (CARRIED_ROWS).
         from ..webcortex.config import META_KEY
         row = copy.execute("SELECT value FROM meta WHERE key=?", (META_KEY,)).fetchone()
         try:
@@ -573,6 +1056,12 @@ def _replay(copy, forgets, now):
                          (store.SETTING_KIND, "tick_admission", now,
                           json.dumps(change | {"carried_by_restore": True}, sort_keys=True)))
             carried["tick_admission"] = change
+    # After tick_admission (which logs its own change): every other settings row as the live file has it.
+    rows_carried = _carry_rows(copy, forgets["rows"], forgets.get("web_rows") or {}, settings_warnings, now) \
+        if forgets and forgets.get("rows") is not None else {}
+    # The clean-up the live file's own forgets left beside it (governance.schedule_cleanup) is not the copy's: an
+    # archive written while one was pending would otherwise keep its salted digests of a forgotten task's URLs.
+    copy.execute("DELETE FROM meta WHERE key=?", (governance.CLEANUP_KEY,))
     for row in (forgets.get("reverts") or []) if forgets else []:
         # The owner's revert of a strategy or rule (improvement ledger, append-only) is carried like a setting: the
         # copy gets the same row appended unless its own latest row for that capability is already that revert.
@@ -627,6 +1116,9 @@ def _replay(copy, forgets, now):
         effects += copy.execute("DELETE FROM graph_effects WHERE dataset_id=?", (dataset_id,)).rowcount
         invalidated += graphs.invalidate_dependents(copy, dataset_id, now)["invalidated"]
         effects += graphs.erase_learned_from(copy, dataset_id, now)["effects_deleted"]
+    # The keys as the archive holds them: a knowledge item the live file forgot before it forgot a root its key held
+    # left a tombstone of the key as it was then, which the scrub below relabels (governance._key_scrubber).
+    keys_before = dict(copy.execute("SELECT id, key FROM web_knowledge").fetchall()) if web and roots else None
     if roots:
         copy.executemany("INSERT OR IGNORE INTO forgotten_roots(digest,kind,forgotten_at) VALUES(?,?,?)", roots)
         scrubbed += _scrub_copy(copy, candidates, {digest for digest, _, _ in roots}, named)
@@ -665,8 +1157,13 @@ def _replay(copy, forgets, now):
         own_text_removed = emitted.replay(copy, own_text, version)
     if web:
         copy.executemany("INSERT OR IGNORE INTO web_forgotten(kind,digest,forgotten_at) VALUES(?,?,?)", web)
-        web_removed = governance.replay_web_forgets(copy, {(k, d) for k, d, _ in web}, now, web_marks)
+        web_removed = governance.replay_web_forgets(copy, {(k, d) for k, d, _ in web}, now, web_marks,
+                                                    keys_before=keys_before)
         voice = governance.replay_voice_forgets(copy, {(k, d) for k, d, _ in web}, now)
+    # what an archive holds of research or knowledge no longer held, written in the moment of a forget (review 6 M-3)
+    repaired = governance.repair_transcripts(copy)     # (set-based: review 7 M2)
+    copy.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                 (governance.REPAIR_KEY, json.dumps(governance._REPAIR_DONE)))
     # a signed request accepted after the archive was written stays a replay in the copy (security review A-5)
     copy.executemany("INSERT OR IGNORE INTO node_nonces(device,nonce,seen_at) VALUES(?,?,?)", nonces)
     for device, at in revoked:
@@ -705,22 +1202,32 @@ def _replay(copy, forgets, now):
     holds_carried = _artifact_store().replay_holds(copy, forgets.get("artifact_holds") if forgets else None)
     # (an artifact removed above took its form outcomes with it, by schema 21's trigger)
     outcomes_removed = _learn().replay(copy, forgets.get("form_outcomes") if forgets else None, version)
+    # Last of all: the MCS rows that what the copy no longer holds leaves unsupported (ARCHITECTURE 3.3).
+    mcs_removed = lineage.replay(copy, live=forgets.get("mcs") if forgets else None,
+                                 kept=forgets.get("mcs_w4") if forgets else None)
+    mcs_holds_carried = mcs_removed.pop("mcs_holds_carried", 0)
+    if lineage.held(copy):
+        governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")
     copy.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # no frame of a removed row stays behind
     copy.execute("PRAGMA journal_mode=DELETE")
     return {"tombstones_applied": applied, "evidence_removed": removed,
             "evidence_consolidated": consolidated, "consolidated_removed": unconsolidated,
             "settings_carried": carried, "settings_warnings": settings_warnings,
+            **({"settings_rows_carried": rows_carried} if rows_carried else {}),
             "scope_changes_removed": scope_changes,
             "epoch_rows_removed": epoch_rows,
             "datasets_blanked": blobs, "graph_effects_removed": effects,
             "graphs_invalidated": invalidated, "derived_rows_scrubbed": scrubbed, "streams_removed": streams,
             "web_forgotten_applied": len(web), "web_removed": web_removed, "voice_sessions_removed": voice,
             "voice_audio_removed": audio, "node_revocations_applied": nodes_revoked,
+            **({"transcript_lines_repaired": repaired} if repaired else {}),
             "imagined_removed": imagined_removed,
             **({"artifacts_removed": artifacts_removed} if artifacts_removed else {}),
             **({"artifact_holds_carried": holds_carried} if holds_carried else {}),
-            **({"form_outcomes_removed": outcomes_removed} if outcomes_removed else {})} | (
+            **({"form_outcomes_removed": outcomes_removed} if outcomes_removed else {}),
+            **({"mcs_removed": mcs_removed} if mcs_removed else {}),
+            **({"mcs_holds_carried": mcs_holds_carried} if mcs_holds_carried else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 
 
@@ -757,16 +1264,120 @@ def _fsync_dir(folder):
 
 
 @contextmanager
-def _folder_lock(folder):
-    """An exclusive flock on the archive folder itself (no lock file): one rewrite at a time per folder, and no prune
-    or rebuild deletes an archive while it is rewritten."""
+def _folder_lock(folder, wait=True):
+    """An exclusive flock on the archive folder itself (no lock file): one rewrite at a time per folder, no prune or
+    rebuild deletes an archive while it is rewritten, and no archive being made is taken for an unregistered one.
+    wait=False: yields False at once when another holds it."""
     import fcntl
     fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            yield False
+            return
+        yield True
     finally:
         os.close(fd)
+
+
+ARCHIVE_GLOB = "checkpoint-*.nsfa"
+_ARCHIVE_NAME = re.compile(r"checkpoint-\d{8}T\d{6}Z-\d{1,20}(?:-\d{1,6})?\.nsfa")
+NOT_IN_REGISTRY = ("these archive files are in this individual's checkpoint folder but not in its registry (moved "
+                   "with the folder, restored from, copied in by hand, or another individual's of the same name): "
+                   "a forget does not reach them and `nsf checkpoint restore` cannot use them; unpack one with `nsf "
+                   "archive unpack` if you need it, and delete them yourself if you do not")
+
+
+def _marker(folder, db_path):
+    """The marker of an archive this individual's `create` is writing in `folder`: one file per individual."""
+    key = hashlib.sha256(str(Path(db_path).resolve()).encode()).hexdigest()[:16]
+    return Path(folder) / f".in-progress.{key}"
+
+
+def _mark(folder, db_path, name):
+    fd = os.open(_marker(folder, db_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w") as handle:
+        handle.write(json.dumps({"archive": name}))
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def _unmark(folder, db_path):
+    _marker(folder, db_path).unlink(missing_ok=True)
+
+
+def _registered(db):
+    return {str(Path(p).resolve()) for (p,) in db.execute("SELECT path FROM checkpoints WHERE status!='deleted'")}
+
+
+UNFINISHED_ELSEWHERE = ("an archive a checkpoint of this individual began in another folder and did not finish "
+                        "registering: a forget does not reach it and `nsf checkpoint restore` cannot use it; delete it "
+                        "yourself")
+
+
+def remove_unfinished(db, db_path) -> dict:
+    """What this software's own checkpoint began and did not finish registering, which its marker (_mark, in the
+    individual's checkpoint folder, cleared only after the COMMIT that registers the archive: a marker naming a
+    registered archive is dropped and the archive kept) names. In the individual's
+    checkpoint folder (default_dir) that file is removed, with the marker, and the working folders of dead processes
+    (archive.sweep_partials). Nothing else is ever removed: not an archive another individual or older software wrote,
+    not one moved or copied in, not one the marker names when the registry lists it, nor any when the registry's
+    archives lie outside this folder (the individual was moved: unknown_archives reports them instead). A marker
+    naming an absolute path in another folder (a checkpoint into a folder of the owner's choosing) only names that
+    file, when it exists and the registry does not list it (UNFINISHED_ELSEWHERE): nothing outside the individual's
+    own folder is removed. A marker that cannot be read or names anything else is dropped and removes nothing. Run
+    at every open and sweep; skipped while an archive is being made there (the folder lock). Returns {"removed":
+    [names], "left": [absolute paths]} with what there is, {} when nothing."""
+    folder = default_dir(db_path)
+    try:
+        if not folder.is_dir():
+            return {}
+        archive.sweep_partials(folder)
+        marker = _marker(folder, db_path)
+        if not marker.exists():
+            return {}
+        with _folder_lock(folder, wait=False) as held:
+            if not held or not marker.exists():
+                return {}
+            try:
+                name = json.loads(marker.read_text(encoding="utf-8")).get("archive")
+            except (OSError, ValueError, AttributeError):
+                name = None
+            marker.unlink(missing_ok=True)
+            if not isinstance(name, str):
+                return {}
+            registered = _registered(db)
+            if os.path.isabs(name) and Path(name).parent.resolve() != folder.resolve():
+                target = Path(name)
+                if _ARCHIVE_NAME.fullmatch(target.name) and target.is_file() and \
+                        str(target.resolve()) not in registered:
+                    return {"left": [str(target)]}
+                return {}
+            if not _ARCHIVE_NAME.fullmatch(name):
+                return {}
+            target = folder / name
+            if target.is_symlink() or not target.is_file() or str(target.resolve()) in registered:
+                return {}
+            if any(Path(p).parent != folder.resolve() for p in registered):
+                return {}
+            target.unlink()
+        return {"removed": [name]}
+    except OSError:
+        return {}
+
+
+def unknown_archives(db, db_path) -> list:
+    """The archive files in the individual's checkpoint folder that its registry does not list, by name (sorted):
+    reported, never removed (NOT_IN_REGISTRY)."""
+    folder = default_dir(db_path)
+    try:
+        if not folder.is_dir():
+            return []
+        registered = _registered(db)
+        return sorted(f.name for f in folder.glob(ARCHIVE_GLOB) if str(f.resolve()) not in registered)
+    except OSError:
+        return []
 
 
 def _journal(path):
@@ -936,6 +1547,9 @@ def rewrite_stale(db, now, ids=None) -> dict:
             out["rewritten"].append(rewrite(db, row["id"], now))
         except (Conflict, NotFound, OSError, ValueError, sqlite3.DatabaseError) as error:
             out["not_rewritten"].append({"id": row["id"], "reason": str(error)})
+        except (ArithmeticError, RecursionError, TypeError, KeyError) as error:    # a value no check foresaw (review
+            out["not_rewritten"].append({"id": row["id"], "reason": f"the archive could not be rewritten "  # 6 M-2)
+                                         f"({type(error).__name__}); it stays stale until `nsf checkpoint rebuild`"})
     return out
 
 

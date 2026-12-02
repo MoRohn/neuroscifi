@@ -1,5 +1,6 @@
 """`nsf memory | forget | promote | sweep | checkpoint` commands."""
 from pathlib import Path
+import sys
 
 from . import checkpoints, governance, memory, store
 
@@ -8,49 +9,24 @@ def _dir(args):
     return args.dir if args.dir is not None else checkpoints.default_dir(store.resolve_db(args))
 
 
-def _drop_cached(args, urls=(), domain=None):
-    """Drop URLs (or every URL of a domain) from the public cache, which holds bodies and validators only
-    (ADR-023). The cache file is opened only if it exists."""
-    from ..webcortex.services import cache_path
-    path = cache_path(store.resolve_db(args))
-    dropped = {"path": str(path), "exists": path.exists(), "entries_removed": 0}
-    if dropped["exists"] and (urls or domain):
-        from ..webcortex.cache import PublicCache
-        cache = PublicCache(path)
-        try:
-            if domain:
-                dropped["entries_removed"] = cache.forget_domain(domain)
-            else:
-                dropped["entries_removed"] = sum(cache.forget_url(u) for u in sorted(set(urls)))
-        finally:
-            cache.close()
-    return dropped
-
-
 def _forget_source(db, args, now):
-    """governance.forget_source, then drop the URL (or every URL of the domain) from the public cache."""
+    """governance.forget_source, which drops the URL (or every URL of the domain) from the public cache; a source the
+    individual no longer holds may still be cached, and is dropped from there too (governance.clear_sidecars)."""
     result = governance.forget_source(db, args.target, now)
-    target = args.target.strip()
-    keys = (result.get("effects") or {}).get("cache") or {}
-    if "://" in target:
-        dropped = _drop_cached(args, urls=set(keys.get("urls") or []) | {target})
-    else:
-        dropped = _drop_cached(args, domain=target)
-    return result | {"public_cache": dropped}
+    if result["status"] == "absent":
+        target = args.target.strip()
+        result = result | governance.clear_sidecars(db, {"urls": [target]} if "://" in target else {"domain": target})
+    return result
 
 
 def _forget_research(db, args, now):
-    """governance.forget_research, then drop the task's pages that no other task read from the public cache."""
-    result = governance.forget_research(db, args.target, now)
-    urls = ((result.get("effects") or {}).get("cache") or {}).get("urls") or []
-    return result | {"public_cache": _drop_cached(args, urls=urls)}
+    """governance.forget_research, which drops the task's pages that no other task read from the public cache."""
+    return governance.forget_research(db, args.target, now)
 
 
 def _forget_knowledge(db, args, now):
-    """governance.forget_knowledge, then drop the public-cache pages of the refresh tasks forgotten with it."""
-    result = governance.forget_knowledge(db, args.target, now)
-    urls = ((result.get("effects") or {}).get("cache") or {}).get("urls") or []
-    return result | ({"public_cache": _drop_cached(args, urls=urls)} if urls else {})
+    """governance.forget_knowledge, which drops the public-cache pages of the refresh tasks forgotten with it."""
+    return governance.forget_knowledge(db, args.target, now)
 
 
 def _rewriting(func):
@@ -131,6 +107,14 @@ def register(sub, *, with_db, run):
     store.add_db_argument(p)
     p.set_defaults(handler=with_db(lambda db, a, now: governance.sweep(db, now)))
 
+    def _listing(db, a, now):
+        """The registry; archive files in the folder it does not list are named on stderr, apart from it."""
+        unknown = checkpoints.unknown_archives(db, store.resolve_db(a))
+        if unknown:
+            print(f"Not in this individual's registry: {', '.join(unknown)}; {checkpoints.NOT_IN_REGISTRY}.",
+                  file=sys.stderr)
+        return checkpoints.listing(db)
+
     p = sub.add_parser("checkpoint", help="verified archives of the instance")
     csub = p.add_subparsers(dest="checkpoint_what", required=True)
 
@@ -149,7 +133,7 @@ def register(sub, *, with_db, run):
 
     sub_cmd("create", lambda db, a, now: checkpoints.create(
         db, store.resolve_db(a), _dir(a), now, policy=a.policy), dir_option=True, policy=True)
-    sub_cmd("list", lambda db, a, now: checkpoints.listing(db))
+    sub_cmd("list", _listing)
     sub_cmd("verify", lambda db, a, now: checkpoints.verify(db, a.id, now)).add_argument("id", type=int)
     q = sub_cmd("restore", lambda db, a, now: checkpoints.restore(db, a.id, a.dest, now))
     q.add_argument("id", type=int)

@@ -85,7 +85,8 @@ def _support_and_contra(cluster, members):
     return head, support - contra, contra - {head.id}
 
 
-def cluster_verdict(cluster, *, now, freshness_class, ttl_overrides=None, window=None, origins=None) -> dict:
+def cluster_verdict(cluster, *, now, freshness_class, ttl_overrides=None, window=None, origins=None,
+                    decision=None) -> dict:
     """The verification state of a scored cluster's representative statement under the ADR-035 policy: the
     cluster's own bearing (its supporting claims and the claims its contradiction pairs set against them) decided
     by synthesis.decide, the same rule as the report verdict and the per-claim states the reasoning guard reads.
@@ -94,7 +95,9 @@ def cluster_verdict(cluster, *, now, freshness_class, ttl_overrides=None, window
     (consolidation) groups syndicated copies the same way.
 
     {state, category, category_reason, basis, confidence (posterior mean under the category's undated factor),
-     independent_groups {supporting, contradicting}, timeframe, policy 'ADR-035', verified_at}."""
+     independent_groups {supporting, contradicting}, timeframe, policy 'ADR-035', verified_at}.
+    `decision` (a dict, for the source relation of ARCHITECTURE section 10): filled with the decision's "authority" and
+    "supporting_ids" (the supporting groups counted) when the statement was evaluated; the verdict is the same."""
     from . import claims as C, synthesis, temporal
     base = {"policy": "ADR-035", "verified_at": now, "basis": None, "timeframe": None, "confidence": 0.5,
             "independent_groups": {"supporting": 0, "contradicting": 0}}
@@ -117,6 +120,8 @@ def cluster_verdict(cluster, *, now, freshness_class, ttl_overrides=None, window
     d = synthesis.decide(statement, members, relation, category=category, now=now, cls=freshness_class,
                          ttl_overrides=ttl_overrides, window=window, origins=origins, registry_ids=registry)
     sup, con, mean = d["supporting_groups"], d["contradicting_groups"], d["confidence"]
+    if decision is not None:
+        decision.update(authority=d["authority"], supporting_ids=d["supporting_ids"])
     reason = (f"{sup} independent group(s) support, {con} contradict; posterior {mean:.3f} "
               f"({category}: {policy['min_groups']} group(s) needed"
               + (", undated sources do not count" if policy["undated_factor"] is None else "") + ")")
@@ -866,6 +871,26 @@ def settled_forecasts(db) -> dict:
             f"AND {_counted('p.')} ORDER BY coalesce(p.checked_at, 0), p.id"):
         out[kind].append((float(p), 1.0 if outcome == "confirmed" else 0.0))
     return out
+
+
+def settled_predictions(db, *, about_knowledge, since=None, as_of=None) -> list[tuple]:
+    """The settled predictions calibration() scores (a forecast, outcome 'confirmed' or 'error', a settlement that still
+    counts: _counted), about a knowledge item (about_knowledge=True) or not (a hypothesis or the owner's own estimate),
+    checked at or after `since` and at or before `as_of` when given, in settlement order: [(id, probability, outcome 1
+    or 0, created_at, checked_at, kind)], kind as settled_forecasts names it. Reads only. The public read behind the
+    adapters of mcs/ledger.py (ARCHITECTURE 4)."""
+    where, params = ["p.knowledge_id IS NOT NULL" if about_knowledge else "p.knowledge_id IS NULL"], []
+    if since is not None:
+        where.append("p.checked_at>=?")
+        params.append(since)
+    if as_of is not None:
+        where.append("p.checked_at<=?")
+        params.append(as_of)
+    return [(i, p, int(outcome == "confirmed"), created, checked, kind) for i, p, outcome, created, checked, kind in
+            db.execute(f"SELECT p.id, p.probability, p.outcome, p.created_at, p.checked_at, {_KIND_SQL} FROM "
+                       "web_predictions p LEFT JOIN web_hypotheses h ON h.id=p.hypothesis_id WHERE p.outcome IN "
+                       f"('confirmed','error') AND p.probability IS NOT NULL AND {_counted('p.')} AND "
+                       f"{' AND '.join(where)} ORDER BY coalesce(p.checked_at, 0), p.id", params)]
 
 
 def calibrated_forecasts_enabled(db) -> bool:
