@@ -171,7 +171,9 @@ IDENTITY_ARMS = ("M1", "C1")           # Correction 42: the identity digests ID 
 # calls the tool (a test session, a harness script) may hold others, which this control does not judge.
 OWN_CONTROLS = ("prefix", "repeat", "rerun", "digests", "imports", "results", "isolation", "tool_imports", "margins",
                 "V10")
-TOOL_PRODUCT = ("neuroscifi", "neuroscifi.mcs", "neuroscifi.mcs.contracts", "neuroscifi.mcs.registry")
+# The registry is named through the module thresholds.py imports (the measurement package's one product import), not
+# by a string: no module outside the registry names its path in a string (tests/mcs/test_boundaries.py, 6.4).
+TOOL_PRODUCT = ("neuroscifi", "neuroscifi.mcs", "neuroscifi.mcs.contracts", thresholds.registry.__name__)
 
 
 def _product_modules() -> set:
