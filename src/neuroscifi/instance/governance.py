@@ -62,14 +62,16 @@ def name_forms(root):
     return sorted({root, root[:1].upper() + root[1:], root.title(), root.upper()}, key=lambda f: (f != root, f))
 
 
-def _scrubber(roots, *, scoped=False, any_case=False):
-    """roots: {root: (kind, digest)}. Returns text -> text replacing each root by its label.
+def _scrubber(roots, *, scoped=False, any_case=False, spellings=None):
+    """roots: {root: (kind, digest)}. Returns text -> text replacing each root by its label; given a dict `found`
+    (text, found), it also records there each spelling it relabelled, with its root.
 
     `camera:<root>` / `partner:<root>` keep their own prefix; a bare root takes the kind it was forgotten as.
     Matches need a non-word boundary on both sides so a short root does not rewrite unrelated words, and
     existing labels are left untouched. A bare root is matched in its name_forms (as taught, capitalised, title case,
-    capitals); any_case=True matches it in any case (an entity's name, whose identity is its casefolded form:
-    _named_entities).
+    capitals) and in `spellings` ({spelling: root}, exactly as written: a registry's own spelling of the root in its
+    record's text, _RegistryCopies.prose_of); any_case=True matches it in any case (an entity's name, whose identity
+    is its casefolded form: _named_entities).
 
     scoped: only the root's forgotten kind goes, because the other channel still holds the name: `<kind>:<root>`
     (and, for a partner, the executive's "partner <root>"); a bare root is left, since it may name the other one.
@@ -94,6 +96,8 @@ def _scrubber(roots, *, scoped=False, any_case=False):
     for root in sorted(roots):
         for form in name_forms(root):
             spelled.setdefault(form, root)
+    for spelling, root in sorted((spellings or {}).items()):
+        spelled.setdefault(spelling, root)
     folded = {}
     for root in sorted(roots):
         folded.setdefault(root.casefold(), root)
@@ -101,17 +105,27 @@ def _scrubber(roots, *, scoped=False, any_case=False):
     pattern = re.compile(rf"{_LABEL}|(?<![\w-])(?:(camera|partner):)?({alternatives})(?![\w-])",
                          re.IGNORECASE if any_case else 0)
 
+    def root_of(match):
+        return None if match.group(2) is None else spelled.get(match.group(2)) or folded.get(match.group(2).casefold())
+
     def label(match):
-        found = match.group(2)
-        if found is None:
-            return match.group(0)
-        root = spelled.get(found) or folded.get(found.casefold())
+        root = root_of(match)
         if root is None:
             return match.group(0)
         kind, digest = roots[root]
         return f"{match.group(1) or kind}:#{digest}"
 
-    return lambda text: pattern.sub(label, text)
+    def scrub(text, found=None):
+        if found is None:
+            return pattern.sub(label, text)
+
+        def noted(match):
+            if (root := root_of(match)) is not None:
+                found[match.group(2)] = root
+            return label(match)
+        return pattern.sub(noted, text)
+
+    return scrub
 
 
 def _scrub_value(value, roots, sub, kind=None, *, scoped=False, keyed=None, skip=()):
@@ -201,10 +215,11 @@ def _credited_runs(text, wanted, sub):
     return out
 
 
-def _flags_scrubber(roots, sub, folded, site_names):
+def _flags_scrubber(roots, sub, folded, site_named, record_ids):
     """(parsed flags, row) -> flags with each forgotten root relabelled, for a claim's flags (webcortex.claims
-    extract_claims and stamp_origins write them); row: the claim's stored values before this scrub. Each holds a root
-    in the form the product wrote it in:
+    extract_claims and stamp_origins write them); row: the claim's stored values before this scrub (and, as "prose",
+    its registry record's prose scrub: _RegistryCopies.prose_of). Each holds a root in the form the product wrote it
+    in:
       subject        the question's word stems the statement's key holds: tokens of the key, relabelled as the key's
                      are (_relabel_tokens over _key_forms, after `sub`; partially when the key is: _partial_keys);
       origin, credited  outlet keys "name:<normalised name>" (an attribution line's or a credit's outlet: words the
@@ -214,11 +229,15 @@ def _flags_scrubber(roots, sub, folded, site_names):
                      as it is: a key that is the site name of a stored source (`site_named`: that source's domain
                      keeps the name, and so the credit keeps grouping with it), an origin key "site:<host>" or
                      "doc:<url>" (a source's identity, as URLs and domains);
-      package, record_id  a registry record's name and identity (the registry's own spelling, lowercased in an id):
-                     the root in any case with the scrub's word boundaries (`folded`, as an entity's normalised name);
+      package        a registry record's name (the registry's own spelling) in a registry record's statement
+                     (claims.REGISTRY_RECORDS): the root in any case with the scrub's word boundaries (`folded`, as an
+                     entity's normalised name); in any other claim's flags, as prose;
+      record_id      a record's identity, as every copy of it is (`record_ids`: _RecordIds);
       derivation     stays: its "cites" are other pages' site labels (a host's identity) and "echo" a boolean;
-      anything else  (primary_subject, a provider's words) as prose, through `sub`.
+      anything else  (primary_subject, a provider's words) as prose, through `sub` (the claim's registry record's
+                     prose scrub for a claim of a registry record).
     What stays of a root without word boundaries: forget_rules GAPS names_without_word_boundaries."""
+    from ..webcortex import claims
     forms = {root: groups for root in sorted(roots) if (groups := _key_forms(root))}
     names = {}
     for root in sorted(roots):
@@ -241,58 +260,197 @@ def _flags_scrubber(roots, sub, folded, site_names):
             new = names.get(value) or runs.get(value)
             if new is None:
                 return sub(value)
-            return value if value in site_names() else new
+            return value if site_named(value) else new
 
         out = {}
+        prose = row.get("prose") or sub
         for key, value in parsed.items():
             if key == "subject" and isinstance(value, list):
                 out[key] = _relabel_tokens([_scrub_value(t, roots, sub) for t in value], roots, forms,
                                            row.get("partial", ()))
             elif key in ("origin", "credited") and isinstance(value, list):
                 out[key] = [outlet(v) for v in value]
-            elif key in ("record_id", "package"):
-                out[key] = _scrub_value(value, roots, folded)
+            elif key == "record_id":
+                out[key] = record_ids(value)
+            elif key == "package":
+                out[key] = _scrub_value(value, roots, folded if parsed.get("record") in claims.REGISTRY_RECORDS
+                                        else sub)
             elif key == "derivation":
                 out[key] = value
             else:       # a key the product does not write is a string like any other
-                out[sub(key)] = _scrub_value(value, roots, sub)
+                out[sub(key)] = _scrub_value(value, roots, prose)
         return out
 
     return scrub
+
+
+def _record_names(record):
+    """The identifier fields of a registry's provider record (_RECORD_NAMES), as its provider writes them
+    (webcortex/providers/structured.py): a GitHub release's `name` is the release's title, prose, not one."""
+    provider = record.get("provider") or record.get("source")
+    github = isinstance(provider, str) and provider.strip().lower() == "github"
+    return tuple(k for k in _RECORD_NAMES if not (github and k == "name"))
+
+
+def _identifiers(record):
+    """The values of a registry's provider record's identifier fields (_record_names; a list's items one by one)."""
+    values = [record.get(key) for key in _record_names(record)]
+    return {v for value in values for v in (value if isinstance(value, list) else [value]) if isinstance(v, str) and v}
 
 
 def _record_scrubber(roots, sub, folded):
     """(parsed provider record, row) -> record, for a registry source's metadata (webcortex.claims.registry_record):
-    its identifiers (package, name, repo) in any case with the scrub's word boundaries, as a registry claim's are; its
-    URL and domain fields stay; anything else as prose."""
+    its identifiers (_record_names: package, name, repository, tag, advisory id, aliases) and a value equal to one
+    of them (a release named as its tag) in any case with the scrub's word boundaries, as a registry claim's are; its
+    URL and domain fields stay; a provider label (`provider`, `source`) that is not one the product's providers write
+    (_provider_label) in any case, as a statement's is; anything else as the record's prose (`sub(text, ids)`:
+    _RegistryCopies.sub)."""
     def scrub(parsed, row):
+        names, ids = _record_names(parsed), _identifiers(parsed)
+
+        def prose(text):
+            return sub(text, ids)
+
+        def any_case(key, value):
+            return key in names or isinstance(value, str) and (value in ids or key in ("provider", "source") and
+                                                               not _provider_label(value))
         return {sub(key): value if key in _SOURCE_FIELDS else
-                _scrub_value(value, roots, folded if key in _RECORD_NAMES else sub) for key, value in parsed.items()}
+                _scrub_value(value, roots, folded if any_case(key, value) else prose) for key, value in parsed.items()}
     return scrub
 
 
-def _baseline_scrubber(roots, keyed, folded):
+def _baseline_scrubber(roots, keyed, record_ids):
     """(parsed baseline, row) -> baseline with each forgotten root relabelled, for a monitor's baseline
     (webcortex.scheduler snapshot, merge_baseline): its "claims" map and "seen_keys" list are keyed by a claim's subject
-    key, relabelled as every copy of the key is (`keyed`; scheduler.compare meets a relabelled key in the next run's
-    key that has a token in the label's place), or by "record:<record id>", relabelled as a claim's record_id is; its
-    "urls" are sources' identities and stay, and so does anything else."""
+    key, relabelled as every copy of the key is (`keyed`), or by "record:<record id>", relabelled as a claim's
+    record_id is (`record_ids`: _RecordIds); its "urls" are sources' identities and stay, and so does anything else. Each key it relabels is
+    listed in the baseline's "relabelled" map ({key: {label: n}}; an earlier forget's entries move with their keys):
+    n is how many of the key's tokens the label stands for (a subject key: those holding a key form of its root,
+    _key_forms; a record id: the root's words), a number, not the name. scheduler.compare takes a label only where
+    this map lists it, for that many tokens of the next run's key, and merge_baseline keeps the map for the keys the
+    baseline still holds."""
+    by_label = {f"{kind}:#{digest}": root for root, (_, digest) in roots.items() for kind in ("camera", "partner")}
+    forms = {root: {form for group in _key_forms(root) for form in group} for root in roots}
+
     def key(value):
         if not isinstance(value, str):
             return value
         if value.startswith("record:"):
-            return "record:" + _scrub_value(value[len("record:"):], roots, folded)
+            return "record:" + record_ids(value[len("record:"):])
         return keyed(value)
+
+    def widths(old, new):
+        return {label: len(by_label[label].split(" ")) if old.startswith("record:") else
+                sum(1 for token in old.split(" ") if token in forms[by_label[label]])
+                for label in set(re.findall(_LABEL, new)) - set(re.findall(_LABEL, old)) if label in by_label}
 
     def scrub(parsed, row):
         out = dict(parsed)
+        keys = []
         if isinstance(parsed.get("claims"), dict):
             out["claims"] = {key(k): v for k, v in parsed["claims"].items()}
+            keys += parsed["claims"]
         if isinstance(parsed.get("seen_keys"), list):
             out["seen_keys"] = [key(k) for k in parsed["seen_keys"]]
+            keys += parsed["seen_keys"]
+        earlier = parsed.get("relabelled") if isinstance(parsed.get("relabelled"), dict) else {}
+        marks = {}
+        for k in keys:
+            if isinstance(k, str) and ((new := key(k)) != k or k in earlier):
+                kept = earlier.get(k) if isinstance(earlier.get(k), dict) else {}
+                marks[new] = {**kept, **marks.get(new, {}), **widths(k, new)}
+        if marks:
+            out["relabelled"] = marks
         return out
 
     return scrub
+
+
+class _RecordIds:
+    """id -> the id relabelled, for every copy of a record's id (webcortex.claims._record_ids): a claim's flags
+    record_id and a monitor's baseline key "record:<id>". An identifier (a registry record's package:, advisory: or
+    release: id; an academic record's DOI, arXiv, PubMed or OpenAlex id) holds the name in its provider's spelling,
+    lowercased: the root in any case with the scrub's word boundaries (`folded`). An academic record's title id
+    (`title:<its title's words, lowercased>`) is prose: the root goes from it where the record's title writes it in a
+    written form (`sub`), so "Notes by May on how cells may divide" gives "title:notes by <label> on how cells may
+    divide". That is decided from the title of the claims holding the id (`read`, before any of them is rewritten),
+    the same for every copy: each claim whose title gives the id adds its relabels to the id as decided so far, so the
+    name goes where any of those titles writes it as the name (two papers whose titles share their first 200
+    characters, "May" in one where the other has "may"); a title id no claim's title gives is prose as it stands."""
+
+    def __init__(self, roots, sub, folded):
+        self.roots, self.sub, self.folded, self.titled = roots, sub, folded, {}
+
+    def read(self, flags_text, title):
+        """Decide each title id of a claim's stored flags by the claim's stored title (the record's title), read as
+        claims._norm_title reads it (an earlier forget's label there is two words, as in an id made from a title that
+        held it), and lined up word by word (_aligned) with the id as decided so far: an earlier claim's labels stand
+        for this title's words there."""
+        from ..webcortex import text as T
+        try:
+            flags = json.loads(flags_text or "{}")
+        except ValueError:
+            return
+        ids = flags.get("record_id") if isinstance(flags, dict) else None
+        ids = [v for v in (ids if isinstance(ids, list) else [ids]) if isinstance(v, str) and v.startswith("title:")]
+        tokens = T.tokens(title, keep_case=True) if ids and isinstance(title, str) else []
+        for value in ids:
+            body = self.titled.get(value, value)[len("title:"):]
+            if (cased := _aligned(tokens, body.split(" "))) is not None:
+                self.titled[value] = "title:" + self.sub(cased).lower()        # a label is lowercase
+
+    def __call__(self, value):
+        if isinstance(value, list):
+            return [self(v) for v in value]
+        if isinstance(value, str) and value.startswith("title:"):
+            return self.titled.get(value) or self.sub(value)
+        return _scrub_value(value, self.roots, self.folded)
+
+
+def _aligned(tokens, body):
+    """The text a title id was made from, recovered from the claim's title (`tokens`: its words as claims._norm_title
+    reads them, case kept: an earlier forget's label there is two words) and the id (`body`: its words), or None
+    where they do not line up. They line up word for word in lowercase, cut where the id was cut, except:
+      - a label in the id stands for one or more words of the title: the label an earlier forget wrote in both (two
+        words in the title), or in the id alone, where that forget did not relabel the title: a name joined by a
+        hyphen ("Velmora-Smith": claims._norm_title splits it into two words, the prose scrub of the title does not
+        see the name there);
+      - where the title is longer than the id's 200 characters (in lowercase: "İ" is two characters there), the id's
+        last word may be the start of the title's word there, and the title goes on after it. That start keeps the
+        title's case, so where it is written as the name ("Mayfield" cut to "May") the prose scrub relabels it: the
+        end of an id never reads as the name. Where an earlier forget relabelled that word in the title but not in
+        the id (the cut fell inside the name: "Velmora" cut to "velmor", which is not the name), the id's last word
+        stands for that label as it is.
+    A title that only begins with the id, short of 200 characters, does not give it. Lining the words up keeps the
+    case the title writes them in, so a common word equal to the name ("cells may divide") stays even when an earlier
+    label stands in the id; matching the name in any case wherever the title and id differ would rewrite it there.
+    Of a title longer than 200 characters only the words that start within the id's 200 characters can line up (an
+    earlier forget's label counted as a one-letter name, the shortest it can stand for): the rest are not read."""
+    lowered = [token.lower() for token in tokens]
+    cut = len(" ".join(lowered)) > 200
+    if cut:
+        keep, start = 0, 0          # the words kept; where the next one starts
+        while keep < len(tokens) and start <= 200:
+            label = re.fullmatch(_LABEL, ":#".join(lowered[keep:keep + 2])) is not None
+            start, keep = start + (2 if label else len(lowered[keep]) + 1), keep + (2 if label else 1)
+        tokens, lowered = tokens[:keep], lowered[:keep]
+    layer = {0: ()}             # title words lined up -> the text so far, for the id's words read so far
+    for j, word in enumerate(body):
+        last, after = j == len(body) - 1, {}
+        for i, done in layer.items():
+            if i < len(tokens) and lowered[i] == word:
+                after.setdefault(i + 1, done + (tokens[i],))
+            elif cut and last and i < len(tokens) and lowered[i].startswith(word):
+                after.setdefault(i + 1, done + (next((tokens[i][:n] for n in range(len(tokens[i]) + 1)
+                                                      if tokens[i][:n].lower() == word), word),))
+            elif cut and last and re.fullmatch(_LABEL, ":#".join(lowered[i:i + 2])):
+                after.setdefault(i + 2, done + (word,))
+            if re.fullmatch(_LABEL, word):
+                for k in range(i, len(tokens)):
+                    after.setdefault(k + 1, done + (word,))
+        layer = after
+    ends = [i for i in layer if i == len(tokens) or cut]
+    return " ".join(layer[min(ends)]) if ends else None
 
 
 def _registry_claim(flags_text):
@@ -319,70 +477,195 @@ def _registry_source(metadata_text):
         or any(md.get(k) for k in claims.REGISTRY_KEYS)
 
 
-def _registry_copies(db, roots, folded, needles):
-    """The text a registry record's templated statement and title are copied as, mapped to their relabelled form
-    (`folded`: the registry's own spelling, in any case): {statement or title as stored: relabelled}, the statement
-    also as knowledge.quote cuts it. The scrub replaces a whole statement wherever it is copied (a checkpoint, a
-    knowledge item, a prediction, a link) and a title where a value is that title (a knowledge item's source list),
-    never a lowercase word elsewhere. Returns (statements, titles)."""
-    from ..webcortex import knowledge
-    statements, titles = {}, {}
-    if not needles:
-        return statements, titles
-    match = " OR ".join("instr(lower(text),?)>0 OR instr(lower(coalesce(title,'')),?)>0" for _ in needles)
-    for text, title, flags in db.execute(f"SELECT text, title, flags FROM web_claims WHERE kind='metadata' AND "
-                                         f"({match})", [n for n in needles for _ in (0, 1)]):
-        if not _registry_claim(flags):
-            continue
-        if (new := _scrub_value(text, roots, folded)) != text:
-            statements[text] = new
-            if knowledge.quote(text) != text:
-                statements.setdefault(knowledge.quote(text), knowledge.quote(new))
-        if title and (new := _scrub_value(title, roots, folded)) != title:
-            titles[title] = new
-    match = " OR ".join("instr(lower(coalesce(title,'')),?)>0" for _ in needles)
-    for title, metadata in db.execute(f"SELECT title, metadata FROM web_sources WHERE {match}", needles):
-        if _registry_source(metadata) and (new := _scrub_value(title, roots, folded)) != title:
-            titles[title] = new
-    return statements, titles
+# A registry record's templated statement (webcortex.claims._metadata_statements): its identifier slots (the
+# package, an advisory's id and aliases, a release's tag and repository) hold names in the registry's own spelling;
+# the rest (an advisory's summary, the dates) is prose.
+_RECORD_SLOTS = (
+    re.compile(r"^\S+ reports (?P<id>\S+) latest version "),
+    re.compile(r"^\S+ lists release (?P<tag>\S+) of (?P<id>\S+?)(?=, published|\.$)"),
+    re.compile(r"^\S+ lists advisory (?P<adv>\S+?)(?: \((?P<al>[^)]*)\))?(?: for (?P<id>\S+?))?(?=: |; |\.$)"),
+)
 
 
-def _copies_sub(copies, sub):
-    """`sub` that first replaces each whole registry statement of `copies` (_registry_copies) wherever it stands, and
-    a value that is a registry title as a whole."""
-    statements, titles = copies
-    if not statements and not titles:
-        return sub
-    pattern = re.compile("|".join(re.escape(old) for old in sorted(statements, key=len, reverse=True))) \
-        if statements else None
-
-    def replace(text):
-        if text in titles:
-            return sub(titles[text])
-        return sub(pattern.sub(lambda m: statements[m.group(0)], text) if pattern else text)
-
-    return replace
+# A registry record's title as webcortex/providers/structured.py writes it: a package's "<package> <version> (PyPI)"
+# or "(npm)", a release's "<owner>/<repo> <tag>[: <release name>]"; an advisory's is its summary (or its id).
+_TITLE_SLOTS = (
+    re.compile(r"^(?P<id>\S+) \S+ \(\w+\)$"),
+    re.compile(r"^(?P<repo>\S+) (?P<tag>\S+)(?=: |$)"),
+)
 
 
-def _partial_keys(db, roots, forms):
-    """{subject key: roots} for the keys a claim produced from a sentence that names a forgotten root whole, at the
-    scrub's word boundaries, while claim_key kept only some of the root's tokens ("Lumen ... Alice-zq9 says." ->
-    `alic latest lumen releas`): such a key is relabelled by the tokens it holds (_relabel_tokens partial), in every
-    copy (the same key, the same choice). Decided from the claim's text before the text scrub; a key no such claim
-    produced is left (another Alice keeps `alic`)."""
-    out = {}
+def _slotted(text, match, roots, folded, sub):
+    """`text` as a template (`match`) parsed it: its identifier slots in any case with the scrub's word boundaries
+    (`folded`), the text between and after them as prose (`sub`: the record's prose, _RegistryCopies.prose_of), and
+    the text before the first slot (a statement's "<provider> reports" or "lists ...") as it is where its first word
+    is a label the product's own providers write (_provider_label): such a label is not a partner, even one named
+    like it. Any other label came from a provider record's free text ("provider" or "source") and may be the name:
+    it is matched in any case."""
+    out, at = [], 0
+    for name in sorted((n for n, v in match.groupdict().items() if v is not None), key=match.start):
+        head = text[at:match.start(name)]
+        if not out and not _provider_label(label := head.split(" ", 1)[0]):
+            head = folded(label) + head[len(label):]
+        out += [sub(head) if out else head, _scrub_value(match.group(name), roots, folded)]
+        at = match.end(name)
+    return "".join(out + [sub(text[at:])])
+
+
+def _provider_label(word):
+    """Whether `word` is a label the product's own providers write: the label webcortex.claims._provider gives each
+    provider of webcortex/providers/structured.py ("PyPI", "npm", "OSV", "GitHub", "OpenAlex", ...:
+    claims._PROVIDER_LABELS), in any case, as _provider reads a provider record's `provider`."""
+    from ..webcortex import claims
+    return word.strip().lower() in {label.lower() for _, label in claims._PROVIDER_LABELS}
+
+
+def _registry_statement(text, roots, folded, sub):
+    """A registry record's templated statement relabelled by its template (_RECORD_SLOTS, _slotted), so a lowercase
+    word of an advisory's summary that is also the name stays. A statement in no template's shape (a provider's
+    label or a repository with a space) is matched in any case throughout: a common word equal to the name goes
+    too."""
+    for pattern in _RECORD_SLOTS:
+        if (m := pattern.match(text)) is not None:
+            return _slotted(text, m, roots, folded, sub)
+    return folded(text)
+
+
+def _registry_title(title, ids, roots, folded, sub):
+    """A registry record's title relabelled: in any case where it equals one of the record's identifiers (`ids`), or
+    by its provider's template (_TITLE_SLOTS) where every slot does; otherwise (an advisory's summary, which OSV makes
+    its title) as prose."""
+    if title in ids:
+        return _scrub_value(title, roots, folded)
+    for pattern in _TITLE_SLOTS:
+        if (m := pattern.match(title)) is not None and all(v in ids for v in m.groupdict().values()):
+            return _slotted(title, m, roots, folded, sub)
+    return sub(title)
+
+
+def _claim_identifiers(text, flags_text):
+    """The identifiers a registry claim holds: its flags' package and its statement's slots (_RECORD_SLOTS), an
+    advisory's aliases one by one."""
+    flags = json.loads(flags_text)
+    ids = {flags["package"]} if isinstance(flags.get("package"), str) else set()
+    for pattern in _RECORD_SLOTS:
+        if (m := pattern.match(text or "")) is not None:
+            ids |= {v for name, value in m.groupdict().items() if value
+                    for v in (value.split(", ") if name == "al" else [value])}
+            break
+    return ids
+
+
+def _sentence_identifiers(db, rowid, flags_text):
+    """The identifiers of the registry record a claim other than its templated statement came from (a sentence of the
+    record's body or details, its provider's text: webcortex.claims.extract_claims gives such a claim the record's
+    ids), read from its source's provider record; empty for any other claim."""
+    from ..webcortex import claims
+    try:
+        flags = json.loads(flags_text or "{}")
+    except ValueError:
+        return set()
+    ids = flags.get("record_id") if isinstance(flags, dict) else None
+    if not isinstance(ids, list) or not any(isinstance(v, str) and v.split(":", 1)[0] in claims.REGISTRY_RECORDS
+                                            for v in ids):
+        return set()
+    found = db.execute("SELECT s.metadata FROM web_claims c JOIN web_sources s ON s.id=c.source_id WHERE c.rowid=?",
+                       (rowid,)).fetchone()
+    return _identifiers(json.loads(found[0])) if found and _registry_source(found[0]) else set()
+
+
+class _RegistryCopies:
+    """The registry records' statements and titles met in this scrub's pass (sources and claims come first in
+    _SCRUB_TABLES), mapped to their relabelled form: a statement is replaced wherever it is copied whole or as
+    knowledge.quote cuts it (a checkpoint, a knowledge item, a prediction, a question, a link), a title where a whole
+    value is that title (a knowledge item's source list: forgetting "Will" relabels a package named "will" there too),
+    never a lowercase word elsewhere. `sub(text)`: these replacements, and the prose scrub of the rest; `sub(text,
+    ids)`: the same within a record's own text, whose prose is the record's (prose_of). `found`: each spelling of a
+    root relabelled in an identifier, a statement or a title so far (the scrub's pre-filter looks for them in the
+    tables that copy them: a spelling that is neither a written form nor a key form, "may" of a package "may")."""
+
+    def __init__(self, roots, sub, folded):
+        self.roots, self.prose, self.folded = roots, sub, folded
+        self.statements, self.titles, self.ids, self.pattern, self.compiled = {}, {}, {}, None, 0
+        self.spelled, self.found = {}, {}
+
+    def noting(self, text):
+        return self.folded(text, self.found)
+
+    def prose_of(self, ids):
+        """The prose scrub of a registry record's own text (its title when prose, its summary, details, release name
+        and body, its statements' text around their slots, and their copies): the name's written forms and also each
+        exact spelling that this scrub relabels in one of the record's identifiers (`ids`: "zqmay" of the package
+        "zqmay", "may" of the package "may"), as whole words."""
+        ids = frozenset(ids)
+        if ids not in self.spelled:
+            found = {}
+            for value in sorted(ids):
+                self.folded(value, found)
+            self.found.update(found)
+            found = tuple(sorted((s, root) for s, root in found.items() if s not in name_forms(root)))
+            if found and found not in self.spelled:
+                self.spelled[found] = _scrubber(self.roots, spellings=dict(found))
+            self.spelled[ids] = self.spelled[found] if found else self.prose
+        return self.spelled[ids]
+
+    def title(self, title, ids):
+        """A record's title, with the identifiers of its record (a title met again adds its record's to them)."""
+        if title:
+            ids = self.ids[title] = self.ids.get(title, set()) | ids
+            if (new := _registry_title(title, ids, self.roots, self.folded, self.prose_of(ids))) != title:
+                self.titles[title] = new
+
+    def statement(self, text, ids):
+        """A record's templated statement (with its record's identifiers), kept even when nothing in it changes: its
+        copies are replaced by it, not read as prose (its provider's label stays)."""
+        if text:
+            self._copied(text, _registry_statement(text, self.roots, self.noting, self.prose_of(ids)))
+
+    def sentence(self, text, ids):
+        """Another claim of a registry record (a sentence of its body, its provider's text): its copies are replaced
+        by it where the record's prose relabels more than the name's written forms do."""
+        if text and (prose := self.prose_of(ids)) is not self.prose:
+            self._copied(text, prose(text))
+
+    def _copied(self, text, new):
+        from ..webcortex import knowledge
+        self.statements[text] = new
+        if knowledge.quote(text) != text:
+            self.statements.setdefault(knowledge.quote(text), knowledge.quote(new))
+
+    def sub(self, text, ids=()):
+        if text in self.titles:
+            return self.titles[text]
+        prose = self.prose_of(ids) if ids else self.prose
+        if self.statements and self.compiled != len(self.statements):
+            self.pattern = re.compile("|".join(map(re.escape, sorted(self.statements, key=len, reverse=True))))
+            self.compiled = len(self.statements)
+        if self.pattern is None:
+            return prose(text)
+        out, at = [], 0
+        for m in self.pattern.finditer(text):
+            out += [prose(text[at:m.start()]), self.statements[m.group(0)]]
+            at = m.end()
+        return "".join(out + [prose(text[at:])])
+
+
+def _partial_keys(rows, roots, forms, partial):
+    """Add to `partial` ({subject key: roots}) the keys of the claims in `rows` ((key, text) as stored, before this
+    scrub) whose sentence names a forgotten root whole, at the scrub's word boundaries, while claim_key kept only some
+    of the root's tokens ("Lumen ... Alice-zq9 says." -> `alic latest lumen releas`): such a key is relabelled by the
+    tokens it holds (_relabel_tokens partial). The choice is per key string: every copy of the key, and every other
+    claim with that same key (one about another Alice too, whose text still names her), carries the label. A key no
+    such claim produced is left (another Alice's own key keeps `alic`)."""
     for root, groups in forms.items():
         if len(groups) < 2:
             continue
         one = _scrubber({root: roots[root]})
-        forms_of = name_forms(root)
-        for key, text in db.execute(f"SELECT DISTINCT key, text FROM web_claims WHERE "
-                                    f"{' OR '.join('instr(text,?)>0' for _ in forms_of)}", forms_of):
-            tokens = set(key.split(" "))
+        for key, text in rows:
+            tokens = set((key or "").split(" "))
             present = sum(1 for group in groups if tokens & group)
-            if 0 < present < len(groups) and one(text) != text:
-                out.setdefault(key, set()).add(root)
-    return out
+            if 0 < present < len(groups) and text and one(text) != text:
+                partial.setdefault(key, set()).add(root)
 
 
 def _key_forms(root):
@@ -430,7 +713,7 @@ def _key_scrubber(db, roots, sub, instance_id, partial=None):
 
     partial: {key: roots} whose tokens go even when claim_key kept only some of them (_partial_keys)."""
     forms = {root: groups for root in sorted(roots) if (groups := _key_forms(root))}
-    partial = partial or {}
+    partial = {} if partial is None else partial
     chosen = {}
 
     def relabel(key):
@@ -453,15 +736,17 @@ def _key_scrubber(db, roots, sub, instance_id, partial=None):
 
 
 _SCRUB_TABLES = (  # table, scrubbed columns, columns stored as JSON
+    # Web Cortex text (migration 6): an owner-authorised task may name a partner (ADR-019, ADR-029). Claims and
+    # sources first: their pass finds the registry records whose statements and titles other tables copy
+    # (_RegistryCopies), a claim's first (its statement names the record's identifiers, its title among them).
+    # A source's flags (injection findings quote the page) and its provider's record (a package's or author's name).
+    ("web_claims", ("text", "title", "key", "flags"), ("flags",)),
+    ("web_sources", ("title", "flags", "metadata"), ("flags", "metadata")),
     ("belief_revisions", ("summary", "cause"), ("summary",)),
     ("pending", ("scope", "question", "resolution"), ()),
     ("decisions", ("scope", "reason"), ()),
-    # Web Cortex text (migration 6): an owner-authorised task may name a partner (ADR-019, ADR-029).
     ("web_tasks", ("objective", "result", "checkpoint", "error"), ("result", "checkpoint")),
     ("web_events", ("detail",), ("detail",)),
-    # A source's flags (injection findings quote the page) and its provider's record (a package's or author's name).
-    ("web_sources", ("title", "flags", "metadata"), ("flags", "metadata")),
-    ("web_claims", ("text", "title", "key", "flags"), ("flags",)),
     ("web_claim_links", ("detail",), ("detail",)),
     ("web_knowledge", ("statement", "key", "contradicting", "note", "sources"), ("contradicting", "sources")),
     # ... and reaches the hypotheses, feedback keys and predictions made from it, a monitor's topic (a name taught
@@ -480,14 +765,13 @@ _KEY_COLUMNS = {("web_claims", "key"), ("web_knowledge", "key"), ("web_feedback"
 # (or its replay into an older copy) looks for; relabelling a URL that holds the name would hide it from that forget.
 _SOURCE_FIELDS = ("url", "final_url", "canonical_url", "domain")
 # A registry record's identifiers in its provider record (webcortex.claims._metadata_statements reads them).
-_RECORD_NAMES = ("package", "name", "repo")
+_RECORD_NAMES = ("package", "name", "repo", "repository", "tag", "tag_name", "advisory_id", "osv_id", "id", "aliases")
 _SKIP_FIELDS = {("web_knowledge", "sources"): _SOURCE_FIELDS, ("voice_segments", "detail"): _SOURCE_FIELDS,
                 ("web_sources", "flags"): _SOURCE_FIELDS, ("web_sources", "metadata"): _SOURCE_FIELDS}
 # JSON columns with rules of their own (_flags_scrubber, _baseline_scrubber): they hold a root also in the forms the
 # product normalised it to (lowercased, an outlet key, a subject key).
 _RULED_COLUMNS = {("web_claims", "flags"), ("web_monitors", "baseline"), ("web_sources", "metadata"),
                   ("web_claims", "text"), ("web_claims", "title"), ("web_sources", "title")}
-# (a registry record's statement and title are rewritten through _registry_copies, which finds them in any case)
 # Every scrubbed column whose CHECK caps its length (read from the schema; tests/instance/test_forget_rules.py
 # checks this list against it): a label is longer than most names, so a scrubbed value is cut to the cap rather than
 # failing the forget (and a restore's replay of it).
@@ -515,10 +799,11 @@ def scrub_roots(db, roots, *, scoped=False):
     session contexts (_SCRUB_TABLES): a bare root in its name_forms, in subject keys and their copies also in its key
     forms (_key_scrubber; a key that kept part of a root a claim named whole: _partial_keys), in a claim's flags, a
     registry's record and a monitor's baseline also in the forms the product normalised it to (_flags_scrubber,
-    _record_scrubber, _baseline_scrubber), and a registry record's statement and title in any case wherever they are
-    copied (_registry_copies); a value with a CHECK on its length is cut to it (_SCRUB_LIMITS). Delete
-    their changepoints and links; delete the named entities that are one of them and relabel those that contain one
-    (_named_entities).
+    _record_scrubber, _baseline_scrubber), a registry record's identifiers in its title and statement in any case and
+    its own text (and its other claims') also in the spelling its identifiers give the root, wherever they are copied
+    (_RegistryCopies, _registry_title, _registry_statement), a record id alike in every copy (_RecordIds); a value
+    with a CHECK on its length is cut to it (_SCRUB_LIMITS). Delete their changepoints and links; delete the named
+    entities that are one of them and relabel those that contain one (_named_entities).
 
     Caller owns the transaction. roots: {root: (kind, digest)} with kind 'camera' or 'partner'. Returns the
     number of rows rewritten or deleted. Works on any migrated connection to an instance file (also a
@@ -547,7 +832,7 @@ def scrub_roots(db, roots, *, scoped=False):
         sub = _scrubber(chunk, scoped=scoped)
         own = {f"{chunk[root][0]}:{root}": root for root in chunk} if scoped else {}
         forms = {root: groups for root in sorted(chunk) if (groups := _key_forms(root))}
-        partial = {} if scoped else _partial_keys(db, chunk, forms)
+        partial = {}            # filled from the claims' own rows before any key is relabelled (_partial_keys)
         # A scoped forget leaves bare names, and a key holds bare names only.
         keyed = None if scoped else _key_scrubber(db, chunk, sub, store.birth(db)["instance_id"], partial)
         # Summaries are written with ensure_ascii, so a non-ASCII root is stored in its escaped form; keys hold the
@@ -562,34 +847,61 @@ def scrub_roots(db, roots, *, scoped=False):
             root.casefold(), _outlet_key(root), *(f for group in forms.get(root, ()) for f in group)) if form
             for escaped in (form, json.dumps(form)[1:-1])} - set(needles))
         folded = _scrubber(chunk, any_case=True)
-        copies = ({}, {}) if scoped else _registry_copies(db, chunk, folded, sorted({n for n in normalised + needles
-                                                                               if n == n.lower()}))
-        text_sub = _copies_sub(copies, sub)
-        sites = []
+        copies = _RegistryCopies(chunk, sub, folded)
+        text_sub = sub if scoped else copies.sub
+        sites = {}
 
-        def site_names():
-            """The site names of the stored sources (claims._identity_keys), read once and only when needed."""
-            if not sites:
+        def site_named(key):
+            """Whether an outlet key is the site name of a stored source (a web_sources row, of any task: the identity
+            key claims._identity_keys gives its claims), among the domains that hold the key's letters. Looked up
+            only for a key the scrub would otherwise relabel, once per key."""
+            if key not in sites:
                 from ..webcortex import claims
-                sites.append({claims._name_key(claims.site_label(d)) for (d,) in db.execute(
-                    "SELECT domain FROM web_sources UNION SELECT domain FROM web_claims") if d})
-            return sites[0]
+                found = db.execute("SELECT DISTINCT domain FROM web_sources WHERE "
+                                   "instr(replace(lower(domain),'-',''),?)>0", (key[len("name:"):],)).fetchall()
+                sites[key] = any(claims._name_key(claims.site_label(d)) == key for (d,) in found if d)
+            return sites[key]
 
+        record_ids = _RecordIds(chunk, sub, folded)
         rules = {("web_monitors", "baseline"): lambda parsed, row: parsed} if scoped else {
-            ("web_claims", "flags"): _flags_scrubber(chunk, sub, folded, site_names),
+            ("web_claims", "flags"): _flags_scrubber(chunk, sub, folded, site_named, record_ids),
             ("web_sources", "metadata"): _record_scrubber(chunk, text_sub, folded),
-            ("web_monitors", "baseline"): _baseline_scrubber(chunk, keyed, folded)}
+            ("web_monitors", "baseline"): _baseline_scrubber(chunk, keyed, record_ids)}
+        of_record = {}          # a registry record's claim (rowid) -> its record's identifiers
         for table, columns, json_columns in _SCRUB_TABLES:
-            wanted = {c: needles + normalised if (table, c) in _RULED_COLUMNS else needles for c in columns}
+            # a registry record's statement, title or own text copied with a spelling the needles do not hold
+            copied = sorted({e for s in copies.found for e in (s, json.dumps(s)[1:-1])} - set(needles))
+            wanted = {c: needles + normalised + [e for e in copied if e not in normalised]
+                      if (table, c) in _RULED_COLUMNS else needles + copied for c in columns}
             match = " OR ".join(f"instr({c},?)>0" for c in columns for _ in wanted[c])
             params = [n for c in columns for n in wanted[c]]
-            for row in db.execute(f"SELECT rowid,{','.join(columns)} FROM {table} WHERE {match}", params).fetchall():
+            found = db.execute(f"SELECT rowid,{','.join(columns)} FROM {table} WHERE {match}", params).fetchall()
+            if table == "web_claims" and not scoped:     # before any key or statement of them is rewritten
+                _partial_keys([(row[3], row[1]) for row in found], chunk, forms, partial)
+                for row in found:
+                    record_ids.read(row[4], row[2])
+                    if _registry_claim(row[4]):
+                        of_record[row[0]] = _claim_identifiers(row[1], row[4])
+                        copies.statement(row[1], of_record[row[0]])
+                    elif ids := _sentence_identifiers(db, row[0], row[4]):
+                        of_record[row[0]] = ids
+                        copies.sentence(row[1], ids)
+                    if row[0] in of_record:
+                        copies.title(row[2], of_record[row[0]])
+            for row in found:
                 old = list(row[1:])
                 new = old
                 stored = dict(zip(columns, old))
                 registry = not scoped and table == "web_sources" and _registry_source(stored["metadata"])
+                ids = set()
+                if registry:
+                    ids = _identifiers(json.loads(stored["metadata"]))
+                    copies.title(stored["title"], ids)
                 if table == "web_claims" and not scoped:
                     stored["partial"] = partial.get(stored["key"], ())
+                    ids = of_record.get(row[0], set())
+                    stored["prose"] = copies.prose_of(ids)
+                row_sub = text_sub if not ids else (lambda text, ids=ids: copies.sub(text, ids))
                 if own and columns[0] == "scope" and old[0] in own:
                     # A question or decision about the forgotten scope itself: every mention of the name is it.
                     root = own[old[0]]
@@ -604,8 +916,8 @@ def scrub_roots(db, roots, *, scoped=False):
                         rule = None         # another provider's record: prose, its URL fields kept
                     if keyed is not None and text is not None and (table, column) in _KEY_COLUMNS:
                         text = keyed(text)
-                    else:       # a registry record's statement and title: text_sub (_registry_copies)
-                        text = _scrub_text(text, chunk, text_sub, as_json=column in json_columns, scoped=scoped,
+                    else:       # a registry record's statement, title and own text: _RegistryCopies
+                        text = _scrub_text(text, chunk, row_sub, as_json=column in json_columns, scoped=scoped,
                                            keyed=keyed, skip=_SKIP_FIELDS.get((table, column), ()),
                                            rules=None if rule is None else (lambda parsed, f=rule: f(parsed, stored)))
                     scrubbed.append(text)

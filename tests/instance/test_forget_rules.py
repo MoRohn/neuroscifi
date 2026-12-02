@@ -133,8 +133,17 @@ def test_the_gaps_are_exactly_these():
                                           ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
         "forgotten_research_sources_in_surviving_knowledge": (("individual", "web_knowledge"),),
         # names_in_claim_subject_flags (MCS lane 1-B, 2026-11-30) closed by the governance scrub's lane; what it left:
-        "names_without_word_boundaries": (("individual", "web_claims"), ("individual", "web_sources"),
+        "names_without_word_boundaries": (("individual", "pending"), ("individual", "web_claims"),
+                                          ("individual", "web_entities"), ("individual", "web_hypotheses"),
+                                          ("individual", "web_knowledge"), ("individual", "web_monitors"),
+                                          ("individual", "web_predictions"), ("individual", "web_sources"),
+                                          ("individual", "web_tasks"),
                                           ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
+        # round 8 of the forgetting repair: the reviewers' recorded cases, stated, not fixed
+        "names_in_lowercase_or_decomposed_text": (("individual", "pending"), ("individual", "web_claims"),
+                                                  ("individual", "web_monitors"), ("individual", "web_sources"),
+                                                  ("individual", "web_tasks"),
+                                                  ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
         "forgotten_source_addresses_in_other_pages": (("individual", "web_sources"), ("individual", "web_claims"),
                                                       ("individual", "web_claim_links"), ("individual", "web_knowledge"),
                                                       ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),

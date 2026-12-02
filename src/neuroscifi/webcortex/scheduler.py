@@ -207,36 +207,44 @@ def _restated(key, info, old_claims) -> bool:
     return False
 
 
-# A key a forget relabelled (instance/governance.py _key_scrubber): the forgotten name's tokens became one label
-# `<kind>:#<digest>` and the key took the suffix ` #<digest of the key it was>`.
+# A key a forget relabelled (instance/governance.py _key_scrubber, _baseline_scrubber, which lists it in the
+# baseline's "relabelled" map {key: {label: tokens}}): the forgotten name's tokens became one label `<kind>:#<digest>`
+# standing for that many tokens, and the key took the suffix ` #<digest of the key it was>` (a key several forgets
+# relabelled holds a label and a suffix of each).
 _LABEL_TOKEN = re.compile(r"(?:camera|partner):#[0-9a-f]{16}")
 _KEY_SUFFIX = re.compile(r"#[0-9a-f]{16}")
 
 
-def _relabelled(keys) -> list:
-    """[(key, its tokens other than labels, its number of labels)] for the keys of a baseline a forget relabelled; a
-    record's key ("record:<record id>", one token) as (key, a pattern of it with any name in the label's place, 0)."""
+def _relabelled(marks) -> list:
+    """[(key, its tokens other than its labels, the number of tokens its labels stand for)] for the keys of a
+    baseline a forget relabelled (`marks`: the baseline's "relabelled" map); a record's key ("record:<record id>", one
+    token) as (key, a pattern of it with any name, of any number of words, in each label's place, 0). A label-shaped
+    token the map does not list is an ordinary token."""
     out = []
-    for key in keys:
-        if ":#" not in key:
+    for key, widths in marks.items():
+        widths = {label: n for label, n in widths.items() if _LABEL_TOKEN.fullmatch(label) and type(n) is int
+                  and n > 0} if isinstance(widths, dict) else {}
+        if not widths:
             continue
         if key.startswith("record:"):
-            parts = _LABEL_TOKEN.split(key)
+            parts = re.split(f"({'|'.join(map(re.escape, widths))})", key)
             if len(parts) > 1:
-                out.append((key, re.compile(r"[^\s:@/]+".join(map(re.escape, parts))), 0))
+                out.append((key, re.compile("".join(re.escape(p) if i % 2 == 0 else r"[^\s:@/]+(?: [^\s:@/]+)*"
+                                                    for i, p in enumerate(parts))), 0))
             continue
         tokens = key.split(" ")
-        if tokens and _KEY_SUFFIX.fullmatch(tokens[-1]):
+        while tokens and _KEY_SUFFIX.fullmatch(tokens[-1]):     # one suffix per forget that relabelled the key
             tokens = tokens[:-1]
-        labels = sum(1 for t in tokens if _LABEL_TOKEN.fullmatch(t))
-        if labels:
-            out.append((key, sorted(t for t in tokens if not _LABEL_TOKEN.fullmatch(t)), labels))
+        if any(t in widths for t in tokens):
+            out.append((key, sorted(t for t in tokens if t not in widths), sum(widths[t] for t in set(tokens)
+                                                                                if t in widths)))
     return out
 
 
 def _restates(key, entry) -> bool:
-    """Whether `key` restates a relabelled baseline key (_relabelled): its other tokens all there and exactly one more
-    token in each label's place (the name the owner forgot, read again); a record's id with any name there."""
+    """Whether `key` restates a relabelled baseline key (_relabelled): its other tokens all there and exactly as many
+    more tokens as its labels stand for (the name the owner forgot, read again); a record's id with any name
+    there."""
     _, rest, labels = entry
     if not labels:
         return key.startswith("record:") and bool(rest.fullmatch(key))
@@ -268,7 +276,10 @@ def compare(baseline: dict, current: dict, consolidation=None) -> dict:
     old_urls, old_claims = baseline.get("urls") or {}, baseline.get("claims") or {}
     seen = set(baseline.get("seen_keys") or []) | set(old_claims)
     seen_tokens = [_key_tokens(k) for k in seen]
-    relabelled = _relabelled(seen)              # empty unless a forget relabelled a key of this baseline
+    # empty unless a forget relabelled a key of this baseline: a label counts only where the scrub wrote it (it lists
+    # the key), so a provider's id that merely looks like one is an ordinary token
+    marks = baseline.get("relabelled")
+    relabelled = _relabelled({k: v for k, v in marks.items() if k in seen}) if isinstance(marks, dict) else []
     via = _through_labels([k for k in current["claims"] if k not in seen], relabelled) if relabelled else {}
     new_urls = sorted(u for u in current["urls"] if u not in old_urls)
     changed_content = sorted(u for u, h in current["urls"].items() if u in old_urls and old_urls[u] != h)
@@ -306,11 +317,18 @@ def _bounded(old: dict, new: dict, limit: int) -> dict:
 
 
 def merge_baseline(baseline: dict, current: dict) -> dict:
+    """The baseline updated with a run's snapshot; a forget's "relabelled" map (_relabelled) kept for the keys it still
+    holds, in its claims or its seen keys (a run cannot add to it)."""
     seen = list(dict.fromkeys([*(baseline.get("seen_keys") or []), *(baseline.get("claims") or {}),
                                *current["claims"]]))
-    return {"urls": _bounded(baseline.get("urls") or {}, current["urls"], MAX_BASELINE),
-            "claims": _bounded(baseline.get("claims") or {}, current["claims"], MAX_BASELINE),
-            "seen_keys": seen[-MAX_SEEN_KEYS:]}
+    merged = {"urls": _bounded(baseline.get("urls") or {}, current["urls"], MAX_BASELINE),
+              "claims": _bounded(baseline.get("claims") or {}, current["claims"], MAX_BASELINE),
+              "seen_keys": seen[-MAX_SEEN_KEYS:]}
+    if isinstance(baseline.get("relabelled"), dict):
+        held = set(merged["claims"]) | set(merged["seen_keys"])
+        if marks := {k: v for k, v in baseline["relabelled"].items() if k in held}:
+            merged["relabelled"] = marks
+    return merged
 
 
 def _after_monitor_run(db, mon, task, now) -> dict:

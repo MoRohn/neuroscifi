@@ -66,6 +66,7 @@ class Gap:
     consequence: str
     fix: str
     size: str
+    by: tuple = ()          # "module:qualname" of the code the gap's text describes
 
 
 DATABASES = {
@@ -135,6 +136,22 @@ _KEPT_CREDIT = _FLAGS + "test_a_credit_naming_a_stored_sources_site_keeps_groupi
 _COMPOUND = _FLAGS + "test_a_compound_outlet_name_goes_from_a_credit_and_stays_in_an_attribution_lines_origin"
 _MONITOR_AFTER = _FLAGS + ("test_a_monitor_after_the_forget_raises_no_finding_for_the_same_statements_and_still_raises"
                            "_a_real_change")
+_MONITOR_BOUND = _FLAGS + "test_the_forgets_list_of_relabelled_keys_outlives_the_bound_and_names_no_other_key"
+_MONITOR_SECOND = _FLAGS + "test_a_second_forget_moves_a_keys_entry_and_adds_its_own_label"
+_REGISTRY_SHAPES = _FLAGS + "test_a_records_identifiers_go_in_any_case_and_its_prose_only_in_the_names_written_forms"
+_REGISTRY_UNPARSED = _FLAGS + "test_a_registry_statement_in_no_templates_shape_is_matched_in_any_case"
+_PROVIDER_LABEL = _FLAGS + "test_a_providers_label_is_not_a_partner_named_like_it"
+_QUOTED = _FLAGS + "test_a_registry_statement_longer_than_a_quote_goes_from_its_quoted_copies"
+_OWN_TEXT = _FLAGS + "test_a_records_own_text_loses_its_packages_spelling_and_another_records_keeps_the_word"
+_TITLE_ID = _FLAGS + "test_an_academic_records_title_id_loses_the_name_its_title_writes_and_keeps_the_word"
+_SEVERAL = _FLAGS + "test_a_key_holding_several_names_forgotten_one_after_another_still_meets_its_statement"
+_TITLE_SEVERAL = _FLAGS + "test_an_academic_title_id_holding_several_names_loses_each_forgotten_one_after_another"
+_TITLE_ASIS = _FLAGS + "test_an_academic_title_id_no_claims_title_gives_still_goes_through_the_prose_scrub"
+_TITLE_ALIGNED = _FLAGS + "test_an_academic_title_id_is_lined_up_with_its_title_word_by_word"
+_TITLE_SHARED = _FLAGS + "test_two_papers_whose_titles_share_their_first_200_characters_lose_the_name_either_writes"
+_MIXED_CASE = _FLAGS + "test_a_mixed_case_packages_source_is_found_by_the_spelling_its_statement_relabelled"
+_FREE_LABEL = _FLAGS + "test_a_label_from_a_records_free_text_may_be_the_name_and_is_matched_in_any_case"
+_EVERY_SLOT = _FLAGS + "test_a_release_title_in_its_template_is_an_identifier_only_where_every_slot_is_one"
 _SEARCH_LOG = _REACH + "test_every_forget_that_a_query_could_reflect_empties_the_search_daemons_log"
 _VOICE_REACH = "tests/voice/test_forget_transcript_reach.py::"
 _VOICE_SOURCES = _VOICE_REACH + "test_a_forgotten_source_and_name_leave_the_research_reply_in_the_transcript"
@@ -438,37 +455,98 @@ INDIVIDUAL = {
     "web_sources": Rule(
         "cascade", "Documents a task read: deleted with the task and by a forget of the URL or domain. A forgotten "
         "root in a title, in its flags (an injection finding quotes the page) and in its provider record (metadata: "
-        "a package's or an author's name) is replaced by its label; their URL and domain fields stay. A registry's "
-        "record (claims.registry_record) is matched in any case in its title and its identifiers (package, name, "
-        "repo): the registry spells the name its own way (npm: lowercase).",
-        by=(*_WEB_CORE, *_ROOT_SCRUB, "instance.governance:_record_scrubber", "instance.governance:_registry_copies"),
+        "a package's or an author's name) is replaced by its label; their URL and domain fields stay. In ordinary "
+        "text the name is matched as a whole word in its written forms: as the owner taught it, with a capital first "
+        "letter, in title case and in capitals (for \"Zqmay\": \"Zqmay\" and \"ZQMAY\"). So an all-lowercase "
+        "\"zqmay\" in ordinary text (a web page writing \"zqmay is vulnerable\") stays, except in a registry record "
+        "about that name, as said next. A name joined to other letters by a hyphen (\"Zqmay-based\", "
+        "\"zqmay-utils\", \"v1-zqrose\") is not a whole word: it stays, in text and in a record's identifiers (gap "
+        "names_without_word_boundaries). A registry's record (a package, an advisory or a release) is matched in "
+        "any case in its identifiers (package, repository, tag, advisory id, aliases, a package's name; a GitHub "
+        "release's name is not one) and in a value equal to one of them (a release named as its tag): the registry "
+        "spells the name its own way (npm: lowercase). Its title counts as an identifier only where it equals one of "
+        "them or is its provider's usual title made of them (\"<package> <version> (PyPI)\", \"<repository> "
+        "<tag>\", a release's name after it read as text). Any other title (OSV makes an advisory's summary its "
+        "title) and the record's other text (a summary, details, a release's name and body) are the record's own "
+        "text: matched in the name's written forms and also in the exact spelling the record's identifiers give the "
+        "name, as whole words. So forgetting \"Zqmay\" takes the registry's \"zqmay\" from the summary and title of "
+        "an advisory for the package \"zqmay\" (a package \"zqmay-utils\" gives no such spelling, and its record "
+        "keeps \"zqmay\"). In a record about a package named like a common word (\"may\"), that word goes from the "
+        "record's own text too (\"may crash\" in an advisory for the package \"may\"). A record about another "
+        "package, and any other text, keeps its \"may\", except where its title is word for word a title of the "
+        "record about \"may\", or where it repeats word for word one of that record's sentences or statements "
+        "(alone or inside a longer sentence): there the word goes too, as it does in that record. A provider label "
+        "in the record (`provider`, `source`) that is not one the product's own providers write is matched in any "
+        "case: it may be the name. A record's title that the forget changes is replaced by its new form wherever a "
+        "whole value equals it: forgetting \"Will\" relabels an npm package named \"will\" there and in every list "
+        "that names it by that title.",
+        by=(*_WEB_CORE, *_ROOT_SCRUB, "instance.governance:_record_scrubber", "instance.governance:_RegistryCopies",
+            "instance.governance:_registry_title", "instance.governance:_provider_label"),
         replay=_WEB_REPLAY + _ROOT_REPLAY,
         test=(_WEB + "test_forget_source_by_domain_and_url", _WEB + "test_restore_never_resurrects_a_forgotten_source"
-              "_domain", _NAME_REACH, _FLAG_REACH, _FLAG_IDENTITY, _REGISTRY_WORD)),
+              "_domain", _NAME_REACH, _FLAG_REACH, _FLAG_IDENTITY, _REGISTRY_WORD, _REGISTRY_SHAPES,
+              _REGISTRY_UNPARSED, _OWN_TEXT, _FREE_LABEL, _EVERY_SLOT, _MIXED_CASE)),
     "web_claims": Rule(
         "cascade", "Extracted claims: deleted with their task or source; a forgotten root in their text and title is "
-        "replaced by its label, and in their subject key (claims.claim_key: lowercased and stemmed) its key forms "
-        "are, by the same function as every copy of the key (governance._key_scrubber); a key that kept only some of "
-        "a root's tokens is relabelled by those when a claim with that key named the whole root (_partial_keys), in "
-        "every copy. A registry record's templated statement and title hold the name in the registry's spelling and "
-        "are matched in any case, the statement also wherever it is copied whole or quoted (_registry_copies). Their "
-        "flags are relabelled in the form each holds the root (governance._flags_scrubber): the question terms as the "
-        "key's tokens, an outlet key `name:<the name normalised>` (credited, an attribution line's origin) as "
-        "`name:<label>`, a credited key the claim's sentence ran together from the name and more words as "
-        "`name:<label><the rest>`, a registry record's package and id in any case, the primary subject as prose. "
+        "replaced by its label (in its written forms: web_sources says which), and in their subject key "
+        "(lowercased, stemmed words) its key forms are, the same way in every copy of the key; a key that kept only "
+        "some of a root's words is relabelled by those when a claim with that key named the whole root, in every "
+        "copy. The choice is per key: a key that such a claim shares with claims about someone else (another "
+        "Alice) is relabelled for all of them, so those claims carry the label in their key while their text still "
+        "names that other person. A registry record's statement (\"npm reports zqmay latest version 1.0.0.\") "
+        "holds the name in the registry's spelling where it names the record (package, advisory id and aliases, "
+        "release tag and repository), matched there in any case. The provider's name at the start of a statement "
+        "(\"OSV\", \"npm\", \"PyPI\", \"GitHub\", ...) stays, even if a partner has that name. A provider name "
+        "the product did not write itself came from the record's own text and is treated as possibly the partner's "
+        "name: where it is the name, in any case, it is replaced by the label. In a claim's subject key and flags "
+        "the provider's name is an ordinary word, relabelled for a partner of that name. The rest of a statement "
+        "(an advisory's summary) is the "
+        "record's own text, as its source's is: the name's written forms and the exact spelling the record's "
+        "identifiers give it, as whole words (a common word that is the package's name goes from that record's "
+        "text; another record keeps it, except where it repeats that record's title or sentences word for word, as "
+        "web_sources says). The record's other claims (a sentence of its details or body, its provider's text) are "
+        "its own text too, their flags' primary subject included. A statement in none of the providers' usual "
+        "shapes (a provider's label or a repository with a space) is matched in any case throughout, so there a "
+        "common word equal to the name goes too. A record's statements and sentences are replaced wherever they are "
+        "copied whole or quoted (a question, knowledge, a hypothesis, a prediction, the task's checkpoint), also "
+        "where only the registry's spelling names them. A claim's title is relabelled as its source's title is. "
+        "<br><br>What a claim's hidden labels (its flags) keep or lose: they are relabelled in the form each holds "
+        "the root: the question terms as the key's words; an "
+        "outlet key `name:<the name normalised>` (credited, an attribution line's origin) as `name:<label>`; a "
+        "credited key the claim's sentence ran together from the name and more words as `name:<label><the rest>`; "
+        "a registry statement's package in any case (any other claim's as ordinary text); a record's id the same way "
+        "in the flags and in a monitor's baseline. A registry record's id and a paper's DOI, arXiv, PubMed or "
+        "OpenAlex id are identifiers, matched in any case; a paper's title id (`title:<its title, lowercased>`) is "
+        "ordinary text: the name goes from it where the paper's title writes it in a written form, one name after "
+        "another when several are forgotten, so forgetting \"May\" keeps \"cells may divide\" there. Where the id's "
+        "200-character cut ends a longer word of the title right after letters written as the name (\"Mayfield\" "
+        "cut to \"may\"), those letters are taken for the name and relabelled, so the end of an id never reads as "
+        "the name. Where the cut falls inside the name itself (\"Velmora\" cut to \"velmor\"), those letters are "
+        "not the name and stay (gap names_without_word_boundaries), and a name forgotten later still goes from the "
+        "id. Two papers whose titles are the same in their first 200 characters share one title id: the name goes "
+        "from it where either title writes it as the name, even where the other writes the same letters as a common "
+        "word (\"May\" in one, \"may\" in the other). A title id "
+        "that no claim's title gives (a provider record with a title of its own) is ordinary text as it stands: a "
+        "name taught with capitals stays there in lowercase. A title written all in lowercase, or with its accents "
+        "as separate characters, keeps the name in its title id (gap names_in_lowercase_or_decomposed_text). "
+        "The primary subject is ordinary text. "
         "Kept: an outlet key that is the site name of a stored source (that domain keeps the name, so the credit still "
         "groups with that source and grouping after the forget is what it was), an origin key `site:` or `doc:` and "
         "the derivation's cites (hosts' labels) (gap names_inside_urls_and_domains), and an attribution line's origin "
         "that runs the name into a longer outlet name (gap names_without_word_boundaries).",
         by=(*_WEB_CORE, *_ROOT_SCRUB, "instance.governance:_key_scrubber", "instance.governance:_flags_scrubber",
-            "instance.governance:_partial_keys", "instance.governance:_registry_copies"),
+            "instance.governance:_partial_keys", "instance.governance:_RegistryCopies",
+            "instance.governance:_registry_statement", "instance.governance:_registry_title",
+            "instance.governance:_RecordIds", "instance.governance:_sentence_identifiers",
+            "instance.governance:_provider_label"),
         replay=_WEB_REPLAY + _ROOT_REPLAY,
         test=(_WEB + "test_forget_source_by_the_original_redirecting_url_removes_its_claims",
               _WEB + "test_forget_partner_scrubs_web_text_and_a_restored_copy", _NAME_REACH, _KEY_SPLIT, _FLAG_REACH,
               _FLAG_PROBES, _FLAGS + "test_the_stale_archive_is_rebuilt_clean_and_a_second_generation_restore_stays_"
               "clean", _FLAGS + "test_scrubbing_flags_never_makes_invalid_json_and_never_changes_flags_that_do_not_"
               "hold_the_name", _FLAG_IDENTITY, _FLAG_SCOPED, _REGISTRY_WORD, _PARTIAL_KEY, _KEPT_CREDIT,
-              _COMPOUND)),
+              _COMPOUND, _REGISTRY_SHAPES, _REGISTRY_UNPARSED, _PROVIDER_LABEL, _QUOTED, _OWN_TEXT, _TITLE_ID,
+              _FREE_LABEL, _EVERY_SLOT, _TITLE_SEVERAL, _TITLE_ASIS, _TITLE_ALIGNED, _TITLE_SHARED)),
     "web_claim_links": Rule(
         "cascade", "Graph edges: deleted when a node they touch (claim, knowledge, hypothesis, prediction, "
         "observation, an entity that is a forgotten name) is forgotten; an edge of an entity merged into another by a "
@@ -525,19 +603,30 @@ INDIVIDUAL = {
               _REACH + "test_a_forgotten_task_leaves_its_modes_statistics_live_and_restored")),
     "web_monitors": Rule(
         "scrub", "Standing monitors are the owner's instructions and stay. They lose the id of a forgotten task and "
-        "every baseline record naming a forgotten source (also once no row of the source is left). A topic naming a held private name is refused when it is "
-        "set (orchestrator.screen); a name taught after the monitor was set is replaced in its topic by the "
-        "forgotten root's label (cut to the topic's 2000 characters), and in the baseline's claim keys and record "
-        "ids relabelled as the claims' own are (governance._baseline_scrubber; its URLs stay). A later run reads the "
-        "name again in its own keys: webcortex.scheduler.compare takes a relabelled baseline key for the same "
-        "statement when the new key has a token in each label's place (a record's id: any name there), so the run "
-        "raises no finding for it, and a changed value or polarity still is one.",
+        "every baseline record naming a forgotten source (also once no row of the source is left). A topic naming a "
+        "held private name is refused when it is set; a name taught after the monitor was set is replaced in its "
+        "topic by "
+        "the forgotten root's label (cut to the topic's 2000 characters), and in the baseline's claim keys and "
+        "record ids relabelled as the claims' own are (its URLs stay). The baseline lists each key a forget "
+        "relabelled in its \"relabelled\" map, with the number of the key's words each label stands for: the number "
+        "of words of a forgotten name (not the name) stays in a monitor's baseline until that key leaves it. The map "
+        "keeps an entry while the baseline holds its key, in its claims or its seen keys, and a monitor's run cannot "
+        "add one. When the monitor runs again and reads the forgotten name, it recognises the statement it already "
+        "knew (the same words, with the name where the label was: exactly as many words as the map says, one to "
+        "one; in a record's id, a name of any number of words; a key that several forgets relabelled, one name "
+        "after another, is met the same way) and does not report it as new; a changed value is reported under the "
+        "relabelled wording (\"«<the relabelled key>» changed from X to Y\"), never with the name it read again; "
+        "once the key is only a seen key (its values left the bounded claims) nothing is raised at all. Any word in "
+        "the name's place counts, so a different subject there is taken for the forgotten one. A label-shaped word "
+        "the map does not list (a provider's id that merely looks like a label) is an ordinary word.",
         columns=("topic", "last_task_id", "baseline"),
         by=("instance.governance:_forget_research_core", "instance.governance:_scrub_web_mentions", *_ROOT_SCRUB,
-            "instance.governance:_baseline_scrubber"),
+            "instance.governance:_baseline_scrubber", "instance.governance:_RecordIds",
+            "webcortex.scheduler:merge_baseline", "webcortex.scheduler:compare", "webcortex.orchestrator:screen"),
         replay=_WEB_REPLAY + _ROOT_REPLAY,
         test=(_OWN_WEB + "test_a_monitor_keeps_its_topic_and_loses_a_forgotten_source_and_task", _ROOT_REACH,
-              _REPLAY_ORDER, _AFTER_TASK, _FLAG_REACH, _MONITOR_AFTER)),
+              _REPLAY_ORDER, _AFTER_TASK, _FLAG_REACH, _MONITOR_AFTER, _MONITOR_BOUND, _MONITOR_SECOND, _TITLE_ID,
+              _SEVERAL, _TITLE_SEVERAL)),
     "web_predictions": Rule(
         "cascade", "Predictions about a forgotten knowledge item or hypothesis are deleted; one settled by a "
         "forgotten task keeps its outcome but loses what the task observed (detail, task_id). A forgotten root in "
@@ -1185,10 +1274,13 @@ GAPS = {
                  "`site:<host>` and `doc:<url>` and the derivation's cites `name:<site label of a host>`; "
                  "web_claim_links.dst (a source node); the url and domain of web_knowledge.sources; the URLs of a "
                  "monitor's baseline (web_monitors.baseline urls); a credited or origin outlet key `name:<the name>` that "
-                 "is the site name of a stored source (kept so that the credit still groups with that source: "
-                 "governance._flags_scrubber); the url and "
+                 "is the site name of a stored source (kept so that the credit still groups with that source); the url and "
                  "domain of a voice reply's cited sources (voice_segments.detail); the public cache's URL rows "
-                 "(webcache urls) and a page whose body holds the name only in a URL or another case; and so every "
+                 "(webcache urls) and a page whose body holds the name only in a URL or another case; the DOI of a "
+                 "paper's provider record (web_sources.metadata `doi`, a link such as "
+                 "\"https://doi.org/10.1234/zqmay.2020\", read as ordinary text, so a name in lowercase stays "
+                 "there, while the claim's flags and a monitor's baseline relabel the same DOI as an identifier); and "
+                 "so every "
                  "restored copy and every rebuilt archive. The scrub leaves URLs and domains on purpose: they are a "
                  "source's identity, which a forget of the source (and its replay) looks for.",
         consequence="After forgetting a partner, a source whose address holds the name (`kestrelings.example`) "
@@ -1196,7 +1288,8 @@ GAPS = {
         fix="Forget every source whose URL or domain holds a forgotten name together with the name, or relabel the "
             "address and teach the source forget to find a relabelled one. What to do with such a source is the "
             "owner's decision.",
-        size="M: either way, the replay of a source forget must find the address in both forms"),
+        size="M: either way, the replay of a source forget must find the address in both forms",
+        by=("instance.governance:_flags_scrubber",)),
     "forgotten_research_sources_in_surviving_knowledge": Gap(
         tables=(("individual", "web_knowledge"),),
         survives="A knowledge item that a forgotten task supported but that keeps other support loses the task's "
@@ -1210,30 +1303,74 @@ GAPS = {
             "research still supports is the owner's decision.",
         size="S once decided: the pruning exists for a source forget"),
     "names_without_word_boundaries": Gap(
-        tables=(("individual", "web_claims"), ("individual", "web_sources"),
+        tables=(("individual", "pending"), ("individual", "web_claims"), ("individual", "web_entities"),
+                ("individual", "web_hypotheses"), ("individual", "web_knowledge"), ("individual", "web_monitors"),
+                ("individual", "web_predictions"), ("individual", "web_sources"), ("individual", "web_tasks"),
                 ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
         survives="A forgotten partner's or camera's name where the product stored it without the word boundaries the "
                  "root scrub matches by, and nothing stored shows them: (1) an attribution line's origin key that "
                  "runs the name into a longer outlet name: \"originally published by Zqkestrel Labs\" is "
-                 "`name:zqkestrellabs` in flags[\"origin\"] (claims._name_key lowercases and runs the words "
-                 "together; the line is the page's, which is not kept). The same key credited by the claim's own "
-                 "sentence (\"according to Zqkestrel Labs\") is relabelled `name:<label>labs` "
-                 "(governance._credited_runs); (2) a fragment of the name where a stored excerpt cuts it: the second "
+                 "`name:zqkestrellabs` in flags[\"origin\"] (an outlet key is the outlet's name lowercased, its "
+                 "words run together; the line is the page's, which is not kept). The same key credited by the claim's own "
+                 "sentence (\"according to Zqkestrel Labs\") is relabelled `name:<label>labs`; (2) a fragment of the name where a stored excerpt cuts it: the second "
                  "injection finding of a sentence (web_sources.flags) may start inside the name (\"trel says: ignore "
-                 "...\"); (3) what an outlet key keeps of a name with a letter outside a-z: claims._name_key drops it "
-                 "(`Zoë` is `name:zo`, which is also the outlet Zo's key). Every whole name is relabelled. Pinned live, "
-                 "in the restore of an archive taken before the forget and in the restore of the archive rebuilt "
-                 "after it (tests/webcortex/test_forget_claim_flags.py, case 1; cases 2 and 3 by the reviewers' "
-                 "probes of round 2).",
+                 "...\"), and a paper's title id, cut at 200 characters, may end inside it; (3) what an outlet key "
+                 "keeps of a name with a letter outside a-z: the key drops that letter "
+                 "(`Zoë` is `name:zo`, which is also the outlet Zo's key); (4) a name joined to other letters by a "
+                 "hyphen (\"Zqmay-based\", \"zqmay-utils\", \"v1-zqrose\"): the scrub counts a hyphen as part of "
+                 "a word, so such a name stays wherever text or an identifier writes it, in every table that keeps "
+                 "that text (a page's claims and title, a registry record and its statements, their copies in "
+                 "questions, knowledge, hypotheses, predictions and the task's objective and checkpoint, and a "
+                 "named entity's name); only a claim's subject key and its "
+                 "copies (the question terms in its flags, a monitor's subject keys) and a paper's title id, which "
+                 "split words at a hyphen, lose it; a record's id (`package:npm:zqmay-utils`, also as a monitor's "
+                 "baseline key `record:package:npm:zqmay-utils`) keeps it, and a package \"zqmay-utils\" gives its "
+                 "record no spelling of the name to match; (5) a name with a digit written right against it "
+                 "(\"Velmora2\"): the scrub counts a digit as part of the word, so the name stays wherever it is "
+                 "written so, a claim's subject key and a paper's title id included (and a monitor's finding that "
+                 "quotes that id). Every other whole name is relabelled. Pinned live, in the "
+                 "restore of an archive taken before the forget and in the restore of the archive rebuilt after it "
+                 "(tests/webcortex/test_forget_claim_flags.py, case 1; cases 2 and 3 by the reviewers' probes of "
+                 "round 2, case 4 by those of rounds 3 and 5, case 5 by those of round 7).",
         consequence="After the forget, a claim whose page credited, in an attribution line, an outlet whose name "
                     "contains the partner's name keeps it, lowercased and run together with the outlet's other "
-                    "words, in its flags; an excerpt may keep the part of the name after its cut.",
+                    "words, in its flags; an excerpt may keep the part of the name after its cut; a name written "
+                    "with a hyphen or a digit joining it to other characters stays as written.",
         fix="(1) Relabel the root's normalised form wherever it occurs inside an origin key: without word boundaries "
             "that also rewrites other outlets' keys that merely contain the letters (`ann` in `name:annals`) and "
             "changes which claims group with which sources; or keep the attribution line's words with the claim. "
-            "(2) Cut an excerpt at word boundaries, which changes what an injection finding quotes "
-            "(webcortex.safety). The owner's decision.",
-        size="S once decided"),
+            "(2) Cut an excerpt at word boundaries, which changes what an injection finding quotes. (4) Count a "
+            "hyphen as a word boundary for the name, which also rewrites hyphenated "
+            "words that merely contain it (\"may-be\" for a partner named May). (5) Count a digit as a word "
+            "boundary for the name, which also rewrites a product or code named with it (\"Velmora2\" of a "
+            "partner named Velmora). The owner's decision.",
+        size="S once decided",
+        by=("webcortex.claims:_name_key", "instance.governance:_credited_runs", "webcortex.safety:_excerpt")),
+    "names_in_lowercase_or_decomposed_text": Gap(
+        tables=(("individual", "pending"), ("individual", "web_claims"), ("individual", "web_monitors"),
+                ("individual", "web_sources"), ("individual", "web_tasks"),
+                ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
+        survives="A forgotten partner's or camera's name written in a spelling the root scrub does not match: (1) all "
+                 "in lowercase where the name was taught with capitals: a paper titled \"notes by velmora lee on "
+                 "cells\" keeps \"velmora\" in its title (its source's and its claims'), in its statement, "
+                 "in the task's checkpoint, in its title id (a claim's flags, a monitor's "
+                 "baseline key) and in a monitor's finding that quotes that key (the question it puts to the owner). "
+                 "Ordinary text is matched only in the name's written forms (web_sources says which and why), and a "
+                 "title id follows its title's own case; (2) with its accents written as separate characters "
+                 "(Unicode's decomposed form: \"i\" followed by a combining accent where the owner taught \"í\" as "
+                 "one character), or taught so and written as one: the scrub compares characters, so such a name is "
+                 "never relabelled where it is written so (a paper's title, its statement, and with a name taught "
+                 "decomposed also the statement's subject key). Both seen by the reviewers' probes of round 7 and "
+                 "round 8's in a paper's title; so every restored copy and every rebuilt archive.",
+        consequence="After the forget, a paper whose title writes the partner's name all in lowercase, or a text "
+                    "writing it with separate accents, still names them, live and in every copy, and a monitor may "
+                    "report a change under a key that holds the name.",
+        fix="(1) Match the name in any case in a paper's title and its title id, which also rewrites a common word "
+            "equal to the name (\"may\" for a partner named May) in every title: the owner's decision. (2) Compare "
+            "the name and the text in one Unicode form (composed) when matching, rewriting a text that holds the "
+            "name in that form.",
+        size="(1) S once decided; (2) M: the scrub, the key forms and every copy compared with them read one form",
+        by=("instance.governance:name_forms", "instance.governance:_scrubber")),
     "forgotten_source_addresses_in_other_pages": Gap(
         tables=(("individual", "web_sources"), ("individual", "web_claims"), ("individual", "web_claim_links"),
                 ("individual", "web_knowledge"), ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
@@ -1415,7 +1552,7 @@ def document():
                 f"- What survives: {gap.survives}",
                 f"- Consequence: {gap.consequence}",
                 f"- Proposed fix: {gap.fix}",
-                f"- Size: {gap.size}", ""]
+                f"- Size: {gap.size}", *([f"- Code: {_names(gap.by)}"] if gap.by else []), ""]
     return "\n".join(out)
 
 
