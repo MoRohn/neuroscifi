@@ -207,9 +207,10 @@ use tabular figures. Report section labels and table heads are small caps (`font
 - The axe sweeps of every view (console 390, 1024, 1280 px; Pocket; light and dark) and the accessibility-tree
   test.
 - *As redesigned, not yet built:* the matrix moves to the directive's eight screens (RESPONSIVE_SPEC.md §2.4), both
-  themes and three modes. It runs in Chromium, automated. WebKit (Safari's engine) does not start on this machine; the
+  themes and three modes. It runs in Chromium, automated. WebKit (Safari's engine) could not start natively on this machine; the
   owner chose (O10, 2026-12-02) to run it from Playwright's official container image, which the tests on this machine
-  connect to (package W1, ADR-107). Until W1 reports, WebKit is "not run on this host". The owner's hand checklist on
+  connect to (package W1, built; ADR-107). It is Playwright's WebKit on Linux, not Safari on a device. Until 3A wires
+  the switch and a test has run, WebKit is "not run yet". The owner's hand checklist on
   an iPhone and an iPad stays as a complement. The full list of rules and the
   package that tests each is RESPONSIVE_SPEC.md §8; which test proves each of the directive's scenarios is
   PRESENCE_VALIDATION_MATRIX.md.

@@ -8370,7 +8370,8 @@ research form (`pocket/web/index.html:11-13`) and outbox (`outbox.mjs`). Researc
   - web access off is its own outcome, `web-off`: "Not sent: web access is off", with a link "Turn it on" that
     calls the existing `showWebOff` (`console.js:1757-1761`) once `#privacy` has loaded;
   - the privacy sentence (`askHelp`, Pocket's `researchhelp`) is shown as visible text under the field while the
-    field has focus or holds text (owner decision O27, default). It is never visually hidden; at rest it is out of the layout
+    field has focus or holds text (owner decision O27: this is the recommended rule; until the owner answers, the
+    sentence stays visible all the time, as today). It is never visually hidden; at rest it is out of the layout
     and still the field's description;
   - attach is shown only while upload is on, read once at load from the artifacts list's `upload` field. While upload
     is off, "More" says how to keep a file with `nsf artifact add FILE`;
@@ -8391,7 +8392,7 @@ research form (`pocket/web/index.html:11-13`) and outbox (`outbox.mjs`). Researc
 - The web-off link "Turn it on" calls the existing `showWebOff` (`console.js:1757-1761`) after the page that holds the
   switch has loaded, so the switch is shown before it is focused; it does not rely on the address alone.
 - The privacy sentence shows while the field has focus **or** holds text (typed, dictated, shared into Pocket, or a
-  draft kept in memory), so nothing can be sent without it on screen (owner decision O27, default (a)).
+  draft kept in memory), so nothing can be sent without it on screen (owner decision O27: recommended; always visible until answered).
 - "Conversations" are research history with follow-ups (`previous`, `console.js:3044`).
 
 ## Alternatives rejected
@@ -8437,8 +8438,8 @@ header correction keeps the cyan-to-violet emblem in every app header. The owner
 interface with hue only for warning, danger and the entity's flairs; the palette test already allows the wordmark's
 tints (`tests/console/test_palette_rule.py:20`). The gradient is described three ways: "cyan, electric blue and
 violet" (text), cyan → indigo → fuchsia (the reference), cyan → blue → violet (the concept sheet). The existing
-brain icon, `docs/assets/brand/neuroscifi-icon.svg` (byte-identical to Pocket's app icon), is drawn from the same 48
-paths as the banner's hash-locked emblem (each of its path strings appears verbatim in the banner) and uses the
+brain icon, `docs/assets/brand/neuroscifi-icon.svg` (byte-identical to Pocket's app icon), is drawn from the same
+drawing as the banner's hash-locked emblem (both hemispheres, 16 folds, 7 links and 30 nodes; the icon's brain group is byte-identical to the banner's) and uses the
 reference's cyan → indigo → fuchsia. It sits on a dark rounded tile and carries an animated pulse in a `<style>`
 element. The owner's identity instruction asks to "preserve the icon's original visual character, recognizable
 geometry, and established identity" and to avoid "redesigning, replacing, or unnecessarily stylizing the existing
@@ -8808,11 +8809,11 @@ Status: proposed on branch `presence`; not approved by the owner as a record. De
 ## Context
 
 The directive asks to "validate supported Chromium, WebKit and other existing browser targets"
-(`.omc/handoffs/presence/DIRECTIVE.md:1489`). On this host WebKit does not start: Playwright's WebKit build
+(`.omc/handoffs/presence/DIRECTIVE.md:1489`). Natively WebKit could not start on this host: Playwright's WebKit build
 (webkit-2370) is made for Ubuntu 24.04 and needs libraries this Arch aarch64 machine does not have (ICU 74,
 `libxml2.so.2`, `libflite*.so.1`, `libjxl.so.0.8`, `libbacktrace.so.0`; `.omc/handoffs/presence/REPORT_1B.md:20-22`).
-The baseline's census records "not captured" in every WebKit slot. Three places choose a browser today, and none
-fails when WebKit is missing:
+The baseline's census records "not captured" in every WebKit slot. Three places chose a browser at the time, and none
+failed when WebKit was missing (3A, 3D and 1D change them):
 - the shared browser fixture launches Chromium only (`tests/e2e/conftest.py:70-86`);
 - `tests/e2e/test_voice_e2e.py` launches Chromium itself in four places (`:127`, `:392`, `:479`, `:527`, through
   `launch_chromium` with its own media flags);
@@ -8824,11 +8825,15 @@ the host untouched and the owner's running containers not affected.
 
 ## Decision
 
-- **WebKit runtime (package W1, running in its own lane before Phase 4).** A WebKit browser server runs inside
+- **WebKit runtime (package W1, built).** A WebKit browser server runs inside
   Playwright's official container image, and the tests on the host connect to it. W1 owns
   `scripts/ui/webkit_runtime.sh` (start, stop, check) and `docs/presence-project/WEBKIT_RUNTIME.md` (how it runs,
   what it touches, what it costs). Nothing is installed on the host; the owner's `neuroscifi-*` containers are not
-  touched.
+  touched. Built: one pull of `mcr.microsoft.com/playwright/python:v1.64.1-noble` (owner-approved, 2026-12-02);
+  `scripts/ui/webkit_runtime.sh pull|start|stop|status|endpoint` runs the server in the limited container
+  `nsf-test-webkit` on 127.0.0.1:29317; the image holds the browsers but not the server program, so `start` copies the
+  host's own Playwright driver into the container; `scripts/ui/webkit_probe.py` passed (WebKit 27.2). It is
+  Playwright's WebKit on Linux, not Safari on an iPhone or iPad: reports say "tested in Playwright WebKit".
 - **One switch.** `NSF_E2E_BROWSERS`, a comma-separated list, default `chromium`, read by the browser fixture in
   `tests/e2e/conftest.py` (package 3A). `chromium` launches on the host as today; `webkit` connects to W1's server.
   A listed engine that does not start or cannot be reached fails the run with its error and the name of the owner
@@ -8838,9 +8843,10 @@ the host untouched and the owner's running containers not affected.
   own media permissions, or fail loudly where WebKit cannot fake a microphone). 1D changes `presence_capture.py` so a
   listed engine that does not start fails the capture with its reason; "not captured" stays only as a record of the
   baseline.
-- **Until W1 reports** that WebKit starts and connects, every document and report says "WebKit: not run on this host"
+- **Until a test has run in WebKit** (3A wires the switch), every document and report says "WebKit: not run yet"
   (never passed, skipped or "not used"). From then on, every test the documents mark "Chromium and WebKit" runs in
-  both.
+  both. Open finding, for 3A's first WebKit task: the console landing page logs about 20 style-src console errors per
+  load in WebKit (Chromium none; cause unconfirmed); find the cause before filtering anything.
 - **The owner's hand checklist** on the owner's own iPhone and iPad (validation matrix §5) stays in the review
   package as a complement: real Safari on a real device shows the on-screen keyboard, the installed web app and
   VoiceOver, which a container cannot.

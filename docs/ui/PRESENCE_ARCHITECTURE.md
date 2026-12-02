@@ -42,7 +42,7 @@ repeats none of them. Which test proves each of the directive's scenarios is in
   animated, the content animation applies to a section's children other than the stage host, and the last box is
   measured after layout (4.3).
 - The widened poll resumes on `visibilitychange` and when the console comes back online (7.3).
-- The privacy sentence shows while the field has focus or holds text (7.1; owner decision O27).
+- The privacy sentence shows while the field has focus or holds text once the owner answers O27 (7.1); until then it stays visible all the time, as today.
 - Full screen keeps the entity in its adjacent host (2.1, 4.4; owner decision O19, default (b)).
 - "Turn it on" calls `showWebOff` (7.2); the composer's controls have two slots (7.1).
 - The Theme and Motion select lines of `test_presence.py` are re-specified by 5E (3.5).
@@ -776,9 +776,9 @@ visible text directly under the field **while the field has focus or holds text*
 text arrives without focus: dictation, Pocket's share target (the `share_text`, `share_url` query of `manifest.webmanifest:17`, read at
 `research-ui.mjs:930-932`), and a draft kept in the page's memory. So
 nothing can be sent while the sentence is out of sight. It is never visually hidden and never moved behind "More".
-Owner decision O27 (default (a), this rule; the alternative is "always visible"). The two inventory rows
-(`console.disclose.ask`, `pocket.disclose.research`) record when they show, so the census counts them correctly
-(section 11). 5D's and 5F's e2e assert it is visible: after focusing the field; after typing and blurring; after text
+Owner decision O27 (the recommended option (a) is this rule; the alternative is "always visible", which is also what stays until the owner answers). The two inventory rows
+(`console.disclose.ask`, `pocket.disclose.research`) gain a field `shows` (see section 11), so the census counts them
+correctly. Until the owner answers O27 the sentence stays visible all the time, as today (the default-safe behaviour). 5D's and 5F's e2e assert it is visible: after focusing the field; after typing and blurring; after text
 arrives by dictation or the share target without focus; and hidden only with an empty, unfocused field.
 
 **Attach: shown from a small read at load.** The console's `#presence` loader reads whether upload is on with the
@@ -1115,6 +1115,12 @@ review's items 1-2). The files are `docs/ui/feature-parity.json`, `docs/ui/featu
 - **Disclosures stay visible whenever their control can act on text.** A disclosure may be out of the layout only
   while its control cannot act (the composer's privacy sentence with an empty, unfocused field), and its row says so.
   It is never visually hidden.
+- **The `shows` field.** Disclosure rows of the inventory gain a field `shows`: "always" today for every row (the
+  gate lane adds it right after package 2D). Package 5D sets `shows` to "while the field has focus or holds text" on
+  `console.disclose.ask`, and 5F on `pocket.disclose.research`, in the same commit that builds it, each with a narrow
+  approval citing owner decision O27 once the owner has answered it. Until then the sentence is always visible. The
+  census exemption for `hidden` words keys on `shows`: only a row whose `shows` is conditional may have its words
+  out of the layout.
 - **Approvals.** An entry of `owner_approved_changes` is `{row, field, item, reason, decision, approved_by_owner_on}`.
   `decision` must be an id in the `owner_decisions` list at the top of `feature-parity.json`, which is committed and
   holds ids of `.omc/handoffs/presence/OWNER_DECISIONS.md` answers (seeded with `IDENTITY-2026-12-02`, the owner's

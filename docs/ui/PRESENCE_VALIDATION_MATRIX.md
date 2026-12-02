@@ -34,17 +34,20 @@ RESPONSIVE_SPEC §1.1):
 **Themes:** L light, K dark. **Modes:** Pr Presence, W Workspace, C Control. **Apps:** con (the owner's console),
 poc (Pocket on a phone or tablet).
 
-**Engines.** Every browser test runs in Chromium, automated. WebKit (Safari's engine) does not start on this machine:
-Playwright's WebKit build needs libraries this host lacks (`.omc/handoffs/presence/REPORT_1B.md:20-22`). Every WebKit
+**Engines.** Every browser test runs in Chromium, automated. WebKit (Safari's engine) could not start natively on this
+machine: Playwright's WebKit build needs libraries this host lacks (`.omc/handoffs/presence/REPORT_1B.md:20-22`).
 The owner answered O10 on 2026-12-02: WebKit runs in Playwright's official container image, and the tests here connect
-to a WebKit browser server inside it (package W1, before Phase 4; ADR-107). Until W1 reports that it starts and
-connects, every WebKit cell reads **"not run on this host"**, never "passed" or "skipped"; from then on, each cell
-marked for WebKit runs. The switch is `NSF_E2E_BROWSERS` (ADR-107): an engine listed there that does not start or
+to a WebKit browser server inside it (package W1, before Phase 4; ADR-107). W1 is built
+(`scripts/ui/webkit_runtime.sh`; `scripts/ui/webkit_probe.py` passed on WebKit 27.2). It is Playwright's WebKit on
+Linux, not Safari on an iPhone or iPad: reports say "tested in Playwright WebKit". Until 3A wires the switch and a
+test has run, a WebKit cell reads **"not run yet"**, never "passed" or "skipped"; from then on, each cell marked for
+WebKit runs. The console landing page logs about 20 style-src console errors per load in WebKit (open finding, cause
+unconfirmed; 3A's first WebKit task: find the cause before filtering anything). The switch is `NSF_E2E_BROWSERS` (ADR-107): an engine listed there that does not start or
 cannot be reached fails the run loudly, in the browser fixture, in `test_voice_e2e.py`'s own launches (3D) and in
 `presence_capture.py` (1D). The hand checklist in §5 stays as a complement: the on-screen keyboard, the installed web
 app and VoiceOver on a real device.
 
-**"Runs here"** says whether the test runs on this machine in Chromium (yes), and what it cannot show here.
+**"Runs here"** says whether the test runs on this machine in Chromium (yes), and what it cannot show here. For a WebKit row it reads "yes, in Playwright WebKit through W1, once 3A wires the switch"; for a real-device row it reads "owner's hands-on checklist" (§5).
 
 **Evidence kind** (the directive asks to tell real evidence from simulated, `DIRECTIVE.md:1561-1563`):
 - **real**: the real console or Pocket bridge code path, with a scratch individual on this machine;
@@ -145,6 +148,7 @@ by its own package before Phase 3, and again after the redesign:
 | I2 | The emblem reads the same at every size and theme, and nothing stands beside it | P, T, D (390×844, 820×1180, 1440×900) × L, K, against the 39 baseline images | 2D-verify's before-and-after captures | 2D-verify, again in 8C | real | yes |
 | I3 | The emblem's accessible name is exactly "NeuroSciFi", its description "Back to Presence"; it works by keyboard | all 8 × L | 2D-verify's accessible-name check; `test_presence_a11y_e2e.py::test_screen_reader_tree` | 2D-verify, 7C | real | yes |
 | I4 | Nothing else changed: the existing suites pass | | the existing suites, in chunks | 2D-verify, 7D | real | yes |
+| I5 | The voice says "Neuro S F" when it names the product (owner answer O23): the pronunciation pass turns written "NeuroSF" into the letters form; the two spoken strings that name the product use it; "NeuroSF" is accepted as a spoken address; the name is in `SELF_NAMES`, so it is never searched as a subject | the voice engine and command code (no device) | `tests/test_brand_identity.py` (new) plus the voice unit tests | 2D-build | real | yes; "heard on the owner's speakers" is the owner's hands-on check, not automated |
 
 ---------------------------------------------------------------------------------------------------------------------
 

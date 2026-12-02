@@ -19,7 +19,7 @@ older copy of a number survives elsewhere, this document wins.
 Workspace mode the entity now stays in a band above the work (§2.2, §2.6, §3.2), not in the header. The tablet's
 upright Workspace strip is 144 px. The emblem's accessible name is "NeuroSciFi" alone (§4). The menu opened by touch
 focuses its heading, not the search field (§5.3). Closing a sheet and then navigating follow a fixed order (§5.3).
-WebKit runs from Playwright's official container once package W1 reports (§8; owner decision O10, answered). The
+WebKit runs from Playwright's official container through package W1, which is built (§8; owner decision O10, answered); the e2e switch is 3A's. The
 open points moved to `.omc/handoffs/presence/OWNER_DECISIONS.md` (§9).
 
 **Changed after the second review (2026-12-02, `.omc/handoffs/presence/CRITIC_PHASE2_RECHECK.md`).** Full screen
@@ -1101,12 +1101,13 @@ view; empty live regions stay in the accessibility tree (`ui.css:226`).
 Packages are those of the plan (section 4). "New" means the package creates the test; "extend" means it changes an
 existing one.
 
-**Browsers.** Every browser test below runs in Chromium, automated. WebKit does not start on this host (its
+**Browsers.** Every browser test below runs in Chromium, automated. WebKit could not start natively on this host (its
 Playwright build needs libraries this Arch system lacks: `docs/presence-project/baseline/census.json`,
-`browsers.webkit`). The owner answered O10 on 2026-12-02: WebKit runs in Playwright's official container image, and
-the tests on this host connect to a WebKit browser server inside it (package W1, before Phase 4; ADR-107). Until W1
-reports that it starts and connects, every "WebKit" in this table reads **not run on this host**; from then on, each
-row marked "WebKit" runs in both engines. One switch, `NSF_E2E_BROWSERS` (default `chromium`; `chromium,webkit` asks
+`browsers.webkit`), which is why W1 exists. The owner answered O10 on 2026-12-02: WebKit runs in Playwright's official container image, and
+the tests on this host connect to a WebKit browser server inside it (package W1, before Phase 4; ADR-107). W1 is
+built (`scripts/ui/webkit_runtime.sh`; `scripts/ui/webkit_probe.py` passed on WebKit 27.2); until 3A wires the switch
+and a test has run, every "WebKit" cell in this table reads **not run yet**; from then on, each row marked "WebKit"
+runs in both engines, reported as "tested in Playwright WebKit" (Linux), never as Safari on a device. One switch, `NSF_E2E_BROWSERS` (default `chromium`; `chromium,webkit` asks
 for both), read once in `tests/e2e/conftest.py` (package 3A); `test_voice_e2e.py`'s own launches (3D) and
 `presence_capture.py`'s `--browsers` (1D) obey it too. When WebKit is asked for and cannot start or be reached, the
 session fails at once with an error that names O10. It is never skipped quietly.
