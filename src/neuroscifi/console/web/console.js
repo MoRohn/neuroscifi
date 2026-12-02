@@ -956,13 +956,14 @@ async function answerQuestion(q, button, status, body) {
     : web === 'knowledge' ? (body.confirm ? ' The knowledge item is accepted.' : ' The knowledge item is rejected.')
       : web ? (body.confirm === undefined ? ` Recorded: ${body.resolution}.` : '')
         : body.confirm === true ? ' Only that factor is relearned.' : '');
+  let said = text;
   await act(button, status, async () => {
-    await api('POST', `/api/pending/${q.id}/resolve`, body);
+    const result = await api('POST', `/api/pending/${q.id}/resolve`, body);
     if (continued) { state.epoch = q.epoch; $('epochSelect').value = q.epoch; $('evEpoch').value = q.epoch; }
     await reloadQuestionsKeepingFocus(q);
-    return text;
+    return (said = text + resolveWarnings(result));
   });
-  if (!status.isConnected) say($('questionStatus'), text);
+  if (!status.isConnected) say($('questionStatus'), said);
 }
 
 // RT4-01: answering re-renders the list and removes the control that had focus. Keep it where the person was, as
@@ -980,12 +981,28 @@ async function reloadQuestionsKeepingFocus(q) {
 async function resolveQuestion(q, input, button, status) {
   const answer = input.value.trim();
   if (!answer) { say(status, 'Write an answer before resolving.', 'error'); input.focus(); return; }
+  let said = `Question ${q.id} resolved and recorded as a teacher intervention.`;
   await act(button, status, async () => {
-    await api('POST', `/api/pending/${q.id}/resolve`, { resolution: answer });
+    const result = await api('POST', `/api/pending/${q.id}/resolve`, { resolution: answer });
     await reloadQuestionsKeepingFocus(q);
-    return `Question ${q.id} resolved and recorded as a teacher intervention.`;
+    return (said += resolveWarnings(result));
   });
-  if (!status.isConnected) say($('questionStatus'), `Question ${q.id} resolved and recorded as a teacher intervention.`);
+  if (!status.isConnected) say($('questionStatus'), said);
+}
+
+// What an observation did to the beliefs (evidence.observe's belief_revision): a revision id, null when they kept
+// their reading, or {skipped: a sentence} when the MCS noise profiles could not be read and only the revision was
+// skipped (the reading is stored). Plain text: say() puts it on the page as text, never as markup.
+function revisionNote(revision) {
+  if (typeof revision?.skipped === 'string') return `; warning: ${revision.skipped.replace(/\.?$/, '.')}`;
+  return revision ? `; beliefs changed (revision #${revision}).` : '; beliefs kept their MAP reading.';
+}
+
+// The warnings executive.resolve returns with an answer that stands (its belief revision was skipped), as sentences
+// after the outcome, as the forget outcome shows its own warning; nothing when there are none.
+function resolveWarnings(result) {
+  return (Array.isArray(result?.warnings) ? result.warnings : []).filter((w) => typeof w === 'string' && w)
+    .map((w) => ` Warning: ${w.replace(/\.?$/, '.')}`).join('');
 }
 
 // ---- graphs --------------------------------------------------------------------------------------------
@@ -2819,7 +2836,7 @@ function wire() {
       await Promise.all([loadTeach(), loadHeader()]);
       return result.status === 'created'
         ? `Recorded ${id} as evidence #${result.seq} (${obs.channel} ${root}, action ${obs.action} → reading ${obs.bit})` +
-          (result.belief_revision ? `; beliefs changed (revision #${result.belief_revision}).` : '; beliefs kept their MAP reading.')
+          revisionNote(result.belief_revision)
         : `Duplicate of evidence #${result.seq}: the same id and payload were already stored, nothing changed.`;
     });
   });

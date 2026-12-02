@@ -46,7 +46,9 @@ log = logging.getLogger(__name__)
 MIN_PARTNER_WORDS = 4
 QUESTION_TTL_SECONDS = 7 * 86400
 EXPIRED = "expired: no answer within 7 days"
-_SYSTEM_RESOLUTIONS = ("resolved by evidence:", "expired:")
+MODEL_CHANGE = "closed by model change:"
+_SYSTEM_RESOLUTIONS = ("resolved by evidence:", "expired:", MODEL_CHANGE)
+_TRANSITIONS = ("applied", "rolled back", "reset")       # what a noise profile revision did (ARCHITECTURE 7.12)
 _PENDING_COLUMNS = ("id", "epoch", "context", "kind", "scope", "question", "created_at", "resolved_at", "resolution")
 _SINCE = re.compile(r"since evidence #(\d+)")
 _HORIZON = re.compile(r"\(evidence through #(\d+)\)")
@@ -113,13 +115,14 @@ def rule_version(db) -> str:
     return store.config(db).executive_rule
 
 
-def _policy(db, epoch, allowed, why, horizon, rule="rules-v1", seen=None):
+def _policy(db, epoch, allowed, why, horizon, rule="rules-v1", seen=None, terms=True, strict=False):
     """Return (decision, pending kind or None, scope, reason, question or None) before the ask budget. `rule` is the
     rule version: rules-v1 below; information-v1 (information.py) replaces rules 5-7. `seen`, a dict, receives the
-    assessment the policy read."""
+    assessment the policy read. `terms`: beliefs._assess's `profiles` (True: the noise profiles in force; a map: a
+    preview's terms, beliefs.preview)."""
     if not allowed:
         return "defer", None, None, f"writes are paused ({why}); defer until regulation allows new evidence", None
-    assessed = beliefs._assess(db, epoch, legacy=False)
+    assessed = beliefs._assess(db, epoch, legacy=False, profiles=terms, strict=strict)
     result = assessed[0]
     if seen is not None:
         seen["assessed"] = assessed
@@ -259,7 +262,83 @@ def _observe(db, call):
         log.warning("MCS observation failed (%s); the executive's result is unchanged", detail)
 
 
-def _decide(db, epoch, now, record, path):
+_NOT_GIVEN = object()
+
+
+def wanted(db, epoch, *, terms=_NOT_GIVEN):
+    """(kind, scope) of the question the policy wants (None, None for none): step 1 of a profile transition
+    (ARCHITECTURE 7.12 repair 1), read BEFORE the revision is written and passed to close_superseded after it.
+    Records nothing.
+
+    `terms` not given: under the noise profiles in force (plasticity.profiles, read once; a database error is raised).
+    Given: the policy under exactly those terms, nothing read from the resolver; for a transition whose old terms are
+    no longer in force when it runs (the setting turned off, the mechanism reverted, a recovery after a crash). Either
+    None (or {}), the shipped arithmetic, or a map in the shape plasticity.profiles returns, {(channel, root):
+    plasticity.Profile} with every Profile a grid index other than the default and its own grid terms bit for bit;
+    a map it refuses, or anything else, raises ValueError."""
+    if terms is not _NOT_GIVEN and terms is not None and not isinstance(terms, dict):
+        raise ValueError(f"terms are a map {{(channel, root): plasticity.Profile}} or None, not {type(terms).__name__}")
+    beliefs.require_epoch(db, epoch)
+    profiles = True if terms is _NOT_GIVEN else (terms or False)
+    _, kind, scope, _, _ = _policy(db, epoch, True, None, _horizon(db, epoch), rule_version(db), terms=profiles,
+                                   strict=True)
+    return kind, scope
+
+
+def close_superseded(db, epoch, now, cause, before):
+    """Step 2 of a noise profile's apply, rollback or reset (ARCHITECTURE 7.12 repair 1), in the caller's transaction,
+    after the revision is written (the caller bumps the state version). `before`: wanted(db, epoch) read before the
+    revision. Every open ask, test_reference or calibrate question of the epoch that the policy no longer wants is
+    closed: if it was wanted before (the revision removed its premise) as "closed by model change: noise profile
+    revision <N> <applied | rolled back | reset> (reversible)", a system closure with no scope name; if it was not
+    wanted already before, as _decide would close it ("resolved by evidence: ..."). With mcs_observe on, their
+    stored predictions are voided as _decide voids those of the questions it closes. `cause`: (N, one of
+    _TRANSITIONS): the revision the caller is writing. When one loop writes several revisions of an epoch (a reset of
+    every profile), a question is closed by the first call that finds it superseded, so its text names that revision
+    even when a later one of the loop also removed its premise; the text names no scope, so it misleads no one about
+    which. Returns {"model_change": [ids], "evidence": [ids]}."""
+    revision, transition = cause if isinstance(cause, tuple) and len(cause) == 2 else (None, None)
+    if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1 or transition not in _TRANSITIONS:
+        raise ValidationError(f"cause must be (revision number from 1, one of {', '.join(_TRANSITIONS)})")
+    if not (isinstance(before, tuple) and len(before) == 2):
+        raise ValidationError("before must be wanted(db, epoch), read before the revision was written")
+    beliefs.require_epoch(db, epoch)
+    decision, kind, scope, _, _ = _policy(db, epoch, True, None, _horizon(db, epoch), rule_version(db), strict=True)
+    out = {"model_change": [], "evidence": []}
+    for pid, pkind, pscope in db.execute(
+            "SELECT id,kind,scope FROM pending WHERE epoch=? AND resolved_at IS NULL "
+            "AND kind IN ('ask','test_reference','calibrate') ORDER BY id", (epoch,)).fetchall():
+        if (pkind, pscope) == (kind, scope):
+            continue
+        if (pkind, pscope) == before:
+            text, into = f"{MODEL_CHANGE} noise profile revision {revision} {transition} (reversible)", "model_change"
+        else:
+            text, into = (f"resolved by evidence: the executive now recommends {decision}"
+                          + (f" for {scope}" if scope else "")), "evidence"
+        db.execute("UPDATE pending SET resolved_at=?, resolution=? WHERE id=?", (now, text, pid))
+        out[into].append(pid)
+    closed = out["model_change"] + out["evidence"]
+    if closed and store.config(db).mcs_observe:
+        _observe(db, lambda ledger: ledger.emit(db, now, epoch=epoch, ended=closed))
+    return out
+
+
+def _profile_note(db, epoch, asked_at):
+    """'; a noise profile revision (rN) of the epoch, recorded after the question was asked, changed its beliefs' when
+    the epoch has such a belief revision (cause 'mcs:profile:r<N>', ARCHITECTURE 7.11) at or after `asked_at`, else
+    ''. ARCHITECTURE 7.12 repair 2: the refusal names the cause."""
+    row = db.execute("SELECT cause FROM belief_revisions WHERE epoch=? AND cause LIKE 'mcs:profile:%' "
+                     "AND created_at>=? ORDER BY id DESC LIMIT 1", (epoch, asked_at)).fetchone()
+    if row is None:
+        return ""
+    return f"; a noise profile revision ({row[0].rsplit(':', 1)[1]}) of this epoch was recorded after the question was asked"
+
+
+def _decide(db, epoch, now, record, path, *, terms=True, with_assessment=False):
+    """decide()'s work. `terms` other than True (beliefs.preview only) is refused with record=True: a decision is only
+    ever recorded under the noise profiles in force. with_assessment=True returns (result, the assessment read)."""
+    if record and terms is not True:
+        raise ValidationError("a decision is recorded only under the noise profiles in force")
     beliefs.require_epoch(db, epoch)
     cfg = store.config(db)
     budget, (window, window_warning) = cfg.ask_budget_per_epoch, _ask_window(cfg)
@@ -268,7 +347,8 @@ def _decide(db, epoch, now, record, path):
                            (epoch, now - window) if window else (epoch,)).fetchone()[0]
     allowed, why = store.write_allowed(db, path)
     rule, seen = rule_version(db), {}
-    decision, kind, scope, reason, question = _policy(db, epoch, allowed, why, _horizon(db, epoch), rule, seen)
+    decision, kind, scope, reason, question = _policy(db, epoch, allowed, why, _horizon(db, epoch), rule, seen, terms,
+                                                      record)
     if "rule_error" in seen:    # Wave 2 lane X (review2 L3): the stored decision says the fallback decided it
         reason = f"{reason} [{seen['rule_error']}]"
     wanted = (kind, scope)  # the policy's own recommendation, before any budget conversion
@@ -333,7 +413,10 @@ def _decide(db, epoch, now, record, path):
             out["information_error"] = f"the information display could not be computed ({type(exc).__name__})"
     if window_warning:      # absent unless the saved window was unusable
         out["warnings"] = [window_warning]
-    return out
+    model = seen["assessed"][0].get("model") if "assessed" in seen else None
+    if model is not None and model["profiles"] is None:     # the noise profiles could not be read (beliefs, 7.8)
+        out.setdefault("warnings", []).append(model["error"])
+    return (out, seen.get("assessed")) if with_assessment else out
 
 
 def decide(db, epoch, now, *, record=False, path=None):
@@ -344,7 +427,12 @@ def decide(db, epoch, now, *, record=False, path=None):
     if not record:
         return _decide(db, epoch, now, False, path)
     with store.write(db):
-        return _decide(db, epoch, now, True, path)
+        try:
+            return _decide(db, epoch, now, True, path)
+        except beliefs.ProfilesUnreadable as exc:    # nothing recorded under terms that are not those in force
+            raise Conflict(f"The decision was not recorded: the MCS noise profiles could not be read ({exc.args[0]}), "
+                           "and a decision is only recorded under the profiles in force. Run `nsf mcs mode off` to "
+                           "switch the tuning off; decisions are then recorded again.") from exc
 
 
 def pending(db, *, epoch=None, include_resolved=False):
@@ -409,7 +497,7 @@ def precision(db) -> dict:
     answered "continue there": an epoch_links row; a knowledge candidate the owner accepted), rejected (confirm=False:
     a changepoint row confirmed=0; the earlier setup declined; a candidate rejected), answered (the owner answered
     without confirming or rejecting), withdrawn ("resolved by evidence": the executive no longer asks it), expired
-    (no answer within 7 days) or open. precision = confirmed / (confirmed + rejected): for change_alarm, how often
+    (no answer within 7 days) or open; a question closed by a noise profile revision ("closed by model change") is withdrawn. precision = confirmed / (confirmed + rejected): for change_alarm, how often
     the change detector's alarm was a change the owner confirmed. An earlier-setup question the owner closed without
     a link counts as rejected (confirm=False and a bare close leave the same record). Questions about forgotten roots are counted with
     their scrubbed scope; a forgotten epoch's questions are gone with it."""
@@ -434,7 +522,7 @@ def precision(db) -> dict:
             outcome = "open"
         elif resolution.startswith("expired:"):
             outcome = "expired"
-        elif resolution.startswith("resolved by evidence:"):
+        elif resolution.startswith(("resolved by evidence:", MODEL_CHANGE)):
             outcome = "withdrawn"
         elif pid in cps:
             outcome = "confirmed" if cps[pid] else "rejected"
@@ -511,7 +599,8 @@ def _record_answer(db, current, confirm, now):
     if since is None:
         change = beliefs.detect_change(db, epoch)
         if not change["suspected"] or change["scope"] != scope:
-            raise ValidationError(f"Question {current['id']} names no change of {scope} and none is suspected now")
+            raise ValidationError(f"Question {current['id']} names no change of {scope} and none is suspected now"
+                                  + _profile_note(db, epoch, current["created_at"]))
         since = change["since_seq"]
     if confirm:
         known = beliefs.changes(db, epoch)["confirmed"]
@@ -583,12 +672,15 @@ def resolve(db, pending_id, resolution, now, *, confirm=None):
         db.execute("UPDATE pending SET resolved_at=?, resolution=? WHERE id=?", (now, resolution, pending_id))
         store.bump(db, "teacher_interventions")
         store.bump_state_version(db)
+        revision = None
         if changepoint is not None or linked is not None:
-            beliefs.record_revision(db, current["epoch"], now, f"resolve:{pending_id}")
+            revision = beliefs.record_revision(db, current["epoch"], now, f"resolve:{pending_id}")
         if not about_web and store.config(db).mcs_observe:
             _observe(db, lambda ledger: ledger.settle(db, pending_id, confirm, now))
         out = {**dict(zip(_PENDING_COLUMNS, db.execute(select, (pending_id,)).fetchone())),
                "changepoint": changepoint, "link": linked}
         if about_web:
             out["web"] = web
+        if isinstance(revision, dict):      # the answer stands; its belief revision was skipped (MCS, beliefs.py)
+            out["warnings"] = [revision["skipped"]]
         return out

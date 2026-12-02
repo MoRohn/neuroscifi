@@ -112,6 +112,19 @@ def digest(db, epoch, channel=None, root=None) -> str:
     return _digest(store.birth(db)["instance_id"], epoch, channel, root)
 
 
+def digester(db):
+    """`digest` for many names of one file: reads the instance id once and returns a function (epoch, channel=None,
+    root=None) -> str with digest's argument check and digest's results, byte for byte. Valid while the file's instance
+    id is unchanged; a caller keeps it for one call of its own, never across calls."""
+    salt = store.birth(db)["instance_id"]
+
+    def named(epoch, channel=None, root=None) -> str:
+        if (channel is None) != (root is None) or (channel is not None and channel not in contracts.SCOPE_KINDS):
+            raise ValueError(f"a scope's channel is one of {contracts.SCOPE_KINDS} with a root; an epoch has neither")
+        return _digest(salt, epoch, channel, root)
+    return named
+
+
 def content_key(db, scope_digest, parameter, from_index, to_index, deficiency_id) -> str:
     """A proposal's `content_key` (ARCHITECTURE 3.2): the first 32 hex of sha256 of (instance id, the kind
     'proposal', the scope's digest, the parameter, the from and to indexes, the deficiency's id), one JSON list.

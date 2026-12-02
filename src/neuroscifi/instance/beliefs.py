@@ -43,7 +43,10 @@ from bisect import bisect_right
 import functools
 import itertools
 import json
+import contextvars
+import logging
 import math
+import sqlite3
 
 import numpy as np
 
@@ -53,6 +56,8 @@ from ..lab.source_groups import group_log_likelihood
 from . import datasets, store
 from .errors import NotFound, ValidationError
 from .schema import has_consolidated
+
+log = logging.getLogger(__name__)
 
 READING_ERROR = .10
 REFERENCE_FLIP = .15
@@ -576,13 +581,19 @@ def _reference_ll(counts, assignment):
     return _lse(_LOG_KEEP + good, _LOG_FLIP + inverted)
 
 
-def _infer(factors, segments=1):
+def _infer(factors, segments=1, profiles=None, pairs=None):
     """Exact posterior from ordered factors (see _model).
 
+    `profiles`: None, or {(channel, root): (ln(1 - e), ln e)} for the camera and word scopes whose noise profile is in
+    force (_terms_in_force); every other scope uses _LOG_HIT and _LOG_MISS, so with None the operations are today's.
+    `pairs`: the same terms keyed by the factor's key (channel, root, segment), for a caller that scores many variants
+    of one set of factors and builds it once (_detect); given, `profiles` is not read.
     Returns log_marginal (log evidence under the uniform priors), the posterior over mechanism-segment
     assignments, p_segments[m] = P(w_m = 1 | data), and for each camera/word factor segment
     key -> ([P(h=1 | assignment, data) for each assignment], n).
     """
+    if pairs is None and profiles:
+        pairs = {key: profiles[key[:2]] for key, _ in factors if key[:2] in profiles}
     assignments = list(itertools.product((0, 1), repeat=segments))
     log_w = [0.0] * len(assignments)
     conditional = {}
@@ -597,30 +608,47 @@ def _infer(factors, segments=1):
                     log_w[i] += _reference_ll(counts, assignment)
             continue
         given = []
-        for i, assignment in enumerate(assignments):
-            ll = [sum(_bernoulli(n0, n1, assignment[m] ^ h) for m, (n0, n1) in counts.items()) for h in (0, 1)]
-            log_w[i] += _LOG_HALF + _lse(ll[0], ll[1])
-            given.append(_logistic(ll[1] - ll[0]))
+        if not (pairs and key in pairs):    # today's loop, the shipped constants
+            for i, assignment in enumerate(assignments):
+                ll = [sum(_bernoulli(n0, n1, assignment[m] ^ h) for m, (n0, n1) in counts.items()) for h in (0, 1)]
+                log_w[i] += _LOG_HALF + _lse(ll[0], ll[1])
+                given.append(_logistic(ll[1] - ll[0]))
+        else:                           # _bernoulli's operations inline, with the scope's (hit, miss) for the constants
+            hit, miss = pairs[key]
+            for i, assignment in enumerate(assignments):
+                ll = [sum(n1 * hit + (n0 + n1 - n1) * miss if assignment[m] ^ h else n0 * hit + (n0 + n1 - n0) * miss
+                          for m, (n0, n1) in counts.items()) for h in (0, 1)]
+                log_w[i] += _LOG_HALF + _lse(ll[0], ll[1])
+                given.append(_logistic(ll[1] - ll[0]))
         conditional[key] = (given, sum(n0 + n1 for n0, n1 in counts.values()))
     return _inference(log_w, segments, assignments, conditional)
 
 
-def _factor_terms(key, counts, assignments, segments):
+def _factor_terms(key, counts, assignments, segments, pair=None):
     """One factor's part of _infer's loop, the same operations: the term it adds to each assignment's log weight and,
     for a camera/word factor, (given, n) with given[i] = P(h=1 | assignment i, the factor's readings); None for a
     reference root. Both depend on the factor's own counts only, which lets information.py rescore one factor at a
     time. _infer keeps the loop inline (a call per factor made it about 7 % slower); tests/instance/
-    test_information_exact.py checks that the two agree bit for bit."""
+    test_information_exact.py checks that the two agree bit for bit. `pair`: the scope's (ln(1 - e), ln e) when a noise
+    profile is in force for it (_infer's `profiles`), else None."""
     if key[0] == "reference":
         if segments == 1:
             values = _group_values(*counts[0])
             return [values[assignment[0]] for assignment in assignments], None
         return [_reference_ll(counts, assignment) for assignment in assignments], None
     terms, given = [], []
-    for assignment in assignments:
-        ll = [sum(_bernoulli(n0, n1, assignment[m] ^ h) for m, (n0, n1) in counts.items()) for h in (0, 1)]
-        terms.append(_LOG_HALF + _lse(ll[0], ll[1]))
-        given.append(_logistic(ll[1] - ll[0]))
+    if pair is None:
+        for assignment in assignments:
+            ll = [sum(_bernoulli(n0, n1, assignment[m] ^ h) for m, (n0, n1) in counts.items()) for h in (0, 1)]
+            terms.append(_LOG_HALF + _lse(ll[0], ll[1]))
+            given.append(_logistic(ll[1] - ll[0]))
+    else:
+        hit, miss = pair
+        for assignment in assignments:
+            ll = [sum(n1 * hit + (n0 + n1 - n1) * miss if assignment[m] ^ h else n0 * hit + (n0 + n1 - n0) * miss
+                      for m, (n0, n1) in counts.items()) for h in (0, 1)]
+            terms.append(_LOG_HALF + _lse(ll[0], ll[1]))
+            given.append(_logistic(ll[1] - ll[0]))
     return terms, (given, sum(n0 + n1 for n0, n1 in counts.values()))
 
 
@@ -721,11 +749,178 @@ def _segment_start(seqs, index):
     return seqs[index - 1] if index else 0
 
 
-def _assess(db, epoch, *, detect=True, legacy=True, pool=True):
+# ---- noise profiles (MCS M1, ARCHITECTURE 7.8) ----------------------------------------------------------------------
+
+# EVALUATION_PLAN 3.1, benchmark only: the source of per-scope terms that an arm installs in its own child process
+# (install_benchmark_resolver). A context variable, so that it holds for the context that set it; whether a new thread
+# starts with an empty context or a copy of its creator's depends on the build (a free-threaded 3.14 copies it by
+# default), so that is not what protects the product. What does: only an arm's child process, the measurement
+# harness's own, ever installs a resolver, and no product module can (tests/mcs/test_boundaries.py).
+_BENCHMARK_RESOLVER = contextvars.ContextVar("neuroscifi_benchmark_resolver", default=None)
+PRODUCT, BENCHMARK = "product", "benchmark"
+
+
+def install_benchmark_resolver(resolver):
+    """Benchmark only (EVALUATION_PLAN 3.1): from now on in this context (the arm's child process, its main thread),
+    every assessment takes its per-scope terms from `resolver(db, epoch)` instead of plasticity.profiles; None puts
+    plasticity.profiles back. `resolver` returns None or {(channel, root): (ln(1 - e), ln e)} with channel 'camera'
+    or 'word', each pair exactly (math.log1p(-e), math.log(e)) of one e with 0 < e < 0.5. The terms reach beliefs
+    and the change detector exactly where a profile in force does (match_epochs stays on the shipped constants). Only
+    the measurement harness (neuroscifi.acceptance.mcs) calls this. tests/mcs/test_boundaries.py scans the product
+    for a call: a tripwire against accidents, not a proof (a module determined to reach this can)."""
+    if resolver is not None and not callable(resolver):
+        raise TypeError("a benchmark resolver is a function (db, epoch) -> None or {(channel, root): (ln(1 - e), ln e)}")
+    _BENCHMARK_RESOLVER.set(resolver)
+
+
+def _bare_error(pair):
+    """The e of a benchmark pair: an e in (0, 0.5) with (math.log1p(-e), math.log(e)) == pair, else None. Two
+    neighbouring floats can share one pair (about 1.6 % of e drawn at random); then either is the pair's e, and the
+    arithmetic, which reads the pair, is the same."""
+    if not (isinstance(pair, tuple) and len(pair) == 2 and all(type(x) is float and math.isfinite(x) for x in pair)):
+        return None
+    below = above = math.exp(pair[1])        # exp(log(e)) can miss e by a few units in the last place
+    for _ in range(8):
+        for candidate in (above, below):
+            if 0 < candidate < .5 and math.log(candidate) == pair[1] and math.log1p(-candidate) == pair[0]:
+                return candidate
+        below, above = math.nextafter(below, 0.0), math.nextafter(above, 1.0)
+    return None
+
+
+def _checked_terms(terms, source):
+    """{(channel, root): (hit, miss)} for _infer and {(channel, root): (value, revision)} for "model", or ValueError
+    (the whole map is refused). From the product (plasticity.profiles, a preview, a reader of mcs/plasticity.py) only a
+    plasticity.Profile whose index is a grid index other than the default and whose (hit, miss) are bit for bit that
+    index's terms; from the benchmark resolver only a bare pair of one e in (0, 0.5) (_bare_error). The source is
+    who supplied the map, never its shape."""
+    from ..mcs import plasticity
+    if not isinstance(terms, dict):
+        raise ValueError(f"the noise profiles are a {type(terms).__name__}, not a map")
+    out, about = {}, {}
+    for key, entry in terms.items():
+        if not (isinstance(key, tuple) and len(key) == 2 and key[0] in ("camera", "word") and isinstance(key[1], str)):
+            raise ValueError("a noise profile is keyed by (camera | word, root)")
+        if source == BENCHMARK:
+            value = _bare_error(entry)
+            if value is None:
+                raise ValueError("a benchmark noise profile is (log1p(-e), log(e)) of one e in (0, 0.5)")
+            out[key], about[key] = entry, (value, None)
+            continue
+        index = getattr(entry, "index", None) if isinstance(entry, plasticity.Profile) else None
+        if type(index) is not int or not 0 <= index < len(plasticity.GRID) or index == plasticity.DEFAULT:
+            raise ValueError("a noise profile is a plasticity.Profile of a grid index other than the default")
+        e = plasticity.GRID[index]
+        pair = (entry.hit, entry.miss)
+        if pair != (math.log1p(-e), math.log(e)) or not all(type(x) is float for x in pair) or \
+                not (entry.revision is None or type(entry.revision) is int):
+            raise ValueError("a noise profile's terms are not its grid value's")
+        out[key], about[key] = pair, (e, entry.revision)
+    return out, about
+
+
+def _model_of(terms, about):
+    from ..mcs import plasticity
+    shown = []
+    for (channel, root) in sorted(terms):
+        value, revision = about[(channel, root)]
+        entry = {"scope": scope_of(channel, root), "parameter": plasticity.PARAMETER, "value": value}
+        if revision is not None:
+            entry["revision"] = revision
+        shown.append(entry)
+    return {"profiles": shown}
+
+
+_TAKES_ROOTS = {}
+
+
+class ProfilesUnreadable(ValueError):
+    """A path that records found the product's noise profiles unreadable for a reason other than the database (the
+    resolver raised, or returned a map _checked_terms refuses): nothing may be recorded under other terms. `args[0]`:
+    the cause's class name."""
+
+
+def _terms_in_force(db, epoch, roots=None, *, strict=False):
+    """(terms, model) of one assessment (ARCHITECTURE 7.8): plasticity.profiles(db, epoch) (or the benchmark
+    resolver), read once; `roots`: the epoch's camera and word roots with a reading, given to profiles when it takes
+    them, and the only scopes a profile may reach (an entry for another root adds nothing).
+
+    (None, None) whenever the resolver returns None or nothing for a root with a reading: today's arithmetic, and the
+    result has no "model" key. With terms: the result's "model" {"profiles": [{"scope", "parameter", "value",
+    "revision"}]}. When the profiles cannot be read (the resolver raises, writes, leaves a transaction open, or returns
+    a map _checked_terms refuses) the assessment uses today's arithmetic and its "model" says so, {"profiles": None,
+    "error": ...}, logged; except that with strict=True (a path that records: a decision, a belief revision) the
+    failure is raised, so nothing is recorded under terms that are not those in force: any failure of the product's
+    resolver; a database error, a write or an open transaction of the benchmark's."""
+    from ..mcs import plasticity          # lazy: plasticity imports this module at module level
+    resolver = _BENCHMARK_RESOLVER.get()
+    source = PRODUCT if resolver is None else BENCHMARK
+    resolver = plasticity.profiles if resolver is None else resolver
+    was, changes, wrote = db.in_transaction, db.total_changes, False
+    try:
+        if roots is not None and resolver is plasticity.profiles:
+            takes = _TAKES_ROOTS.get(resolver)
+            if takes is None:
+                import inspect
+                takes = _TAKES_ROOTS[resolver] = "roots" in inspect.signature(resolver).parameters
+            given = resolver(db, epoch, roots=roots) if takes else resolver(db, epoch)
+        else:
+            given = resolver(db, epoch)
+        opened, ended = db.in_transaction and not was, was and not db.in_transaction
+        wrote = opened or ended or db.total_changes != changes     # autocommit or the caller's transaction alike
+        if opened:
+            db.rollback()
+        if wrote:
+            raise ValueError("the noise profile resolver " + ("left a transaction open" if opened else
+                                                              "ended the caller's transaction" if ended else "wrote"))
+        if given is None:
+            return None, None
+        terms, about = _checked_terms(given, source)
+    except Exception as exc:              # noqa: BLE001 - today's arithmetic, said in the result and logged
+        opened, ended = db.in_transaction and not was, was and not db.in_transaction     # however the resolver failed
+        if opened:                        # it raised with its own transaction open: undone, none is left behind
+            db.rollback()
+        if ended:                         # the caller's transaction ended under the resolver: begin one, so the
+            db.execute("BEGIN")           # caller's commit or rollback has one to end and this error is the one it sees
+        if source == PRODUCT and ended:   # the product's resolver only reads: SQLite itself rolled the caller's
+            raise exc                     # transaction back (I/O error, full disk); the caller's write fails with that
+        if source == BENCHMARK and not wrote and (opened or ended or db.total_changes != changes):   # wrote, then raised
+            wrote, cause = True, exc
+            exc = ValueError("the noise profile resolver " + ("left a transaction open" if opened else
+                                                              "ended the caller's transaction" if ended else "wrote")
+                             + f" and then failed ({type(cause).__name__})")
+            exc.__cause__ = cause
+        if strict and (source == PRODUCT or wrote or isinstance(exc, sqlite3.Error)):
+            if source == PRODUCT and not wrote and not isinstance(exc, sqlite3.Error):
+                raise ProfilesUnreadable(type(exc).__name__) from exc       # record_revision skips, decide refuses
+            raise exc                     # (a resolver's write inside the caller's transaction is undone with it)
+        log.warning("the noise profiles of an epoch could not be read (%s); its beliefs use the shipped reading error",
+                    type(exc).__name__)
+        return None, {"profiles": None, "error": f"the noise profiles could not be read ({type(exc).__name__}); "
+                                                 f"these beliefs use the shipped reading error {READING_ERROR}"}
+    if roots is not None:
+        terms = {key: pair for key, pair in terms.items() if key in roots}
+    if not terms:
+        return None, None
+    return terms, _model_of(terms, about)
+
+
+def _shows_legacy(result, inference, known):
+    """Whether compute() shows the prototype's status ("legacy"): at most one camera root and one partner, no
+    confirmed change, no linked epoch, and no noise profile in force (ARCHITECTURE 7.8)."""
+    return (len(result["sensors"]) <= 1 and len(result["partners"]) <= 1 and not known["confirmed"]
+            and result["linked_from"] is None and "terms" not in inference)
+
+
+def _assess(db, epoch, *, detect=True, legacy=True, pool=True, profiles=True, strict=False):
     """compute() plus the internals other functions reuse: (result, inference, factors, changes).
 
     detect=False skips change detection; legacy=False leaves "legacy" as None (the O(events) replay);
-    pool=False ignores the epoch's link (its own evidence only).
+    pool=False ignores the epoch's link (its own evidence only); profiles=False (or None, or an empty map) uses the
+    shipped reading error for every scope (epoch matching); profiles=True reads the noise profiles in force once
+    (_terms_in_force; strict=True on a path that records); a map ({(channel, root): plasticity.Profile}, the product's
+    rules of _checked_terms) uses exactly those terms and reads none (preview). Either way only roots with a reading in
+    the epoch take a profile. With terms, the inference carries them as "terms".
     """
     require_epoch(db, epoch)
     known = changes(db, epoch)
@@ -733,6 +928,15 @@ def _assess(db, epoch, *, detect=True, legacy=True, pool=True):
     bounds = sorted({seq for seqs in confirmed.values() for seq in seqs})
     preceded = _preceded(db, epoch)         # read once for the tallies and the change window
     counts, raw = _aggregate(db, epoch, bounds, preceded)
+    roots = {(channel, root) for channel, root, _ in raw if channel != "reference"}
+    if profiles is True:
+        terms, model = _terms_in_force(db, epoch, roots, strict=strict)
+    elif profiles:
+        terms, about = _checked_terms(profiles, PRODUCT)
+        terms = {key: pair for key, pair in terms.items() if key in roots}
+        terms, model = (terms, _model_of(terms, about)) if terms else (None, None)
+    else:
+        terms, model = None, None
     linked = link(db, epoch) if pool else None
     linked_from = None
     if linked is not None:
@@ -747,7 +951,9 @@ def _assess(db, epoch, *, detect=True, legacy=True, pool=True):
         linked_from = {"epoch": linked["source_epoch"], "segments": linked["segments"],
                        "pending_id": linked["pending_id"], "created_at": linked["created_at"], "learning": pooled}
     factors, segments = _model(raw, confirmed, bounds)
-    inference = _infer(factors, segments)
+    inference = _infer(factors, segments, terms)
+    if terms is not None:
+        inference["terms"] = terms
     p_w = inference["p_segments"][-1]
     identifiable = _identifiable(p_w)
     reference_roots = sum(1 for (channel, _, _), _ in factors if channel == "reference")
@@ -792,19 +998,22 @@ def _assess(db, epoch, *, detect=True, legacy=True, pool=True):
             rows.append({"segment": f"{root}@{_segment_start(seqs, fseg)}", "since_seq": _segment_start(seqs, fseg),
                          "p_inverted": _factor_p(inference, given) if given else .5, "n": n})
         segments_detail[scope] = rows
-    simple = len(groups["camera"]) <= 1 and len(groups["word"]) <= 1 and not confirmed and linked_from is None
     result = {
         "epoch": epoch, "state_version": store.state_version(db), "evidence": counts,
         "mechanism": mechanism, "sensors": groups["camera"], "partners": groups["word"],
         "reference_roots": reference_roots, "unidentifiable": unidentifiable,
-        "legacy": _legacy(db, epoch) if simple and legacy else None,
+        "legacy": None,
         "segments": segments_detail,
         "confirmed_changes": [{key: r[key] for key in ("scope", "since_seq", "pending_id", "created_at")}
                               for r in known["records"] if r["confirmed"]],
         "linked_from": linked_from,
     }
+    if legacy and _shows_legacy(result, inference, known):
+        result["legacy"] = _legacy(db, epoch)
+    if model is not None:
+        result["model"] = model
     if detect:
-        change = _detect(db, epoch, known, preceded)
+        change = _detect(db, epoch, known, preceded, terms, checked=True)
         result["change"] = change
         if change["suspected"]:
             # A change is suspected and the owner has neither confirmed nor rejected it: the confident
@@ -858,7 +1067,13 @@ def _window(db, epoch, limit, preceded=None):
     return events[::-1]
 
 
-def _detect(db, epoch, known, preceded=None):
+def _detect(db, epoch, known, preceded=None, profiles=None, *, checked=False):
+    """detect_change's work. `profiles`: None (the shipped reading error, today's arithmetic bit for bit), or the terms
+    in force as plasticity.profiles(db, epoch) returns them (plasticity.Profile entries) or as _infer reads them
+    ((hit, miss) pairs); the readers of mcs/plasticity.py pass the former, so that "suspected" there is this
+    detector's with the values in force (ARCHITECTURE 7.4, 7.6). Anything else raises ValueError."""
+    if profiles and not checked:              # a reader's map: plasticity.profiles' Profile entries only
+        profiles = _checked_terms(profiles, PRODUCT)[0]
     confirmed, rejected = known["confirmed"], known["rejected"]
     window = _window(db, epoch, CHANGE_WINDOW, preceded)
     mechanism = confirmed.get("mechanism", [])
@@ -886,7 +1101,9 @@ def _detect(db, epoch, known, preceded=None):
             out.append((key, counts))
         return out
 
-    base = _infer(factors(), segments)["log_marginal"]
+    # the terms by factor key, built once for the many variants scored below (the keys are the tallies')
+    pairs = {key: profiles[key[:2]] for key in tallies if key[:2] in profiles} if profiles else None
+    base = _infer(factors(), segments, pairs=pairs)["log_marginal"]
     scopes = {"mechanism": []}
     for i, e in enumerate(window):
         scopes["mechanism"].append(i)
@@ -907,7 +1124,7 @@ def _detect(db, epoch, known, preceded=None):
             entry = delta.setdefault((keys[i], msegs[i]), [0, 0])
             entry[readings[i]] += 1
             if len(affected) - k >= MIN_AFTER_CHANGE:
-                found.append((_infer(factors(delta), segments)["log_marginal"] - base, window[i]["seq"]))
+                found.append((_infer(factors(delta), segments, pairs=pairs)["log_marginal"] - base, window[i]["seq"]))
                 tried += 1
         for gain, seq in found:
             if scope not in best or gain >= best[scope][0]:
@@ -938,10 +1155,102 @@ def detect_change(db, epoch):
     tried, across all scopes). Each candidate needs >= 1 affected event before tau and >= 3 from tau on.
     Confirmed changes are part of the model: a scope is only tested on its events after its latest
     confirmed changepoint. A scope the owner rejected is not tested ("suppressed") until at least 3 of
-    its events arrived after the rejection.
+    its events arrived after the rejection. With the noise profiles in force (ARCHITECTURE 7.8); when they cannot be
+    read the test uses the shipped reading error and the result says so in "model", as compute()'s does.
     """
     require_epoch(db, epoch)
-    return _detect(db, epoch, changes(db, epoch))
+    known = changes(db, epoch)
+    terms, model = _terms_in_force(db, epoch)
+    result = _detect(db, epoch, known, profiles=terms, checked=True)
+    if model is not None and model["profiles"] is None:     # the profiles could not be read: said, as compute() says it
+        result["model"] = model
+    return result
+
+
+def reading_probability(db, epoch, channel, root):
+    """P(the next corrected reading (bit XOR action) of camera root or word partner `root` is 1), exactly, under the
+    beliefs in force (ARCHITECTURE 7.8): the ratio of the evidence with that reading added to the evidence without
+    it, the quantity the what-if sandbox obtains by writing to a copy (its _predictive), computed here with no write.
+    The added reading comes after every recorded one, in the current segment of its scope and of the mechanism (the
+    segment a reading recorded now falls in: every confirmed since_seq is a reading's seq, and seqs only grow, so no
+    changepoint lies beyond it; a hand-written question naming a future seq is the one way past that). Read
+    only. When the noise profiles cannot be read this is the shipped reading error's probability, and only the log
+    says so (a float carries no note; compute() of the same epoch shows the fallback in its "model")."""
+    if channel not in _PREFIX or not isinstance(root, str) or not root:
+        raise ValidationError("reading_probability needs channel 'camera' or 'word' and a root")
+    _, inference, factors, known = _assess(db, epoch, detect=False, legacy=False)
+    segments, terms = len(inference["assignments"][0]), inference.get("terms")
+    key, m = (channel, root, len(known["confirmed"].get(scope_of(channel, root), []))), segments - 1
+    lm = []
+    for value in (0, 1):
+        trial, added = [], False
+        for k, counts in factors:
+            if k == key:
+                counts, added = dict(counts), True
+                n0, n1 = counts.get(m, (0, 0))
+                counts[m] = (n0 + 1 - value, n1 + value)
+            trial.append((k, counts))
+        if not added:
+            trial.append((key, {m: (1 - value, value)}))
+        lm.append(_infer(trial, segments, terms)["log_marginal"])
+    return 1.0 / (1.0 + math.exp(lm[0] - lm[1]))
+
+
+def _preview_view(db, epoch, now, terms):
+    from . import executive                 # lazy: the executive imports this module
+    terms = terms if terms else False
+    decision, assessed = executive._decide(db, epoch, now, False, None, terms=terms, with_assessment=True)
+    if assessed is None:                    # writes paused: the policy defers without reading the beliefs
+        assessed = _assess(db, epoch, legacy=False, profiles=terms)
+    result = assessed[0]
+    factors = {"mechanism": {"p_inverted": result["mechanism"]["p_inverted"],
+                             "settled": result["mechanism"]["identifiable"]}}
+    for group, prefix in (("sensors", "camera"), ("partners", "partner")):
+        for root, entry in result[group].items():
+            factors[f"{prefix}:{root}"] = {"p_inverted": entry["p_inverted"], "settled": _identifiable(entry["p_inverted"])}
+    change = result["change"]
+    return {"factors": factors,
+            "alarm": {key: change[key] for key in ("suspected", "scope", "since_seq", "llr", "ambiguous")},
+            "decision": {key: decision[key] for key in ("decision", "scope", "reason")}}
+
+
+def preview(db, epoch, now, *, current, change):
+    """What the epoch's beliefs, change alarm and the executive's next decision WOULD be after a change of noise
+    profiles, beside what they are now (ARCHITECTURE 7.11; PREREGISTRATION, Correction 46): computed on read, never
+    stored, writing nothing, deciding nothing (what the owner approves is the change of value).
+
+    `current`: the map in force, exactly as plasticity.profiles(db, epoch) returned it (None when it returned None);
+    required, the caller reads it, and the preview reads plasticity.profiles(db, epoch) once more only to refuse a
+    `current` that is not what it returns now (a None or {} beside a profile in force would show a wrong before and
+    after); the views themselves are computed from `current` and `change`, reading no profile. `change`: {(channel, root): plasticity.Profile} for the scopes whose value changes,
+    a scope mapped to None returning to the shipped value (a rollback or reset preview; it must be in `current`). The
+    terms after are `current` with `change` applied, so a preview can never drop a profile in force by omission.
+    `now`: the time of the decision. ValueError for anything else.
+
+    Returns {"epoch", "before": view, "after": view, "affected": [scopes whose p_inverted or settled state differs]},
+    a view being {"factors": {"mechanism" | "camera:<root>" | "partner:<root>": {"p_inverted", "settled"}}, "alarm":
+    {"suspected", "scope", "since_seq", "llr", "ambiguous"}, "decision": {"decision", "scope", "reason"}}: the
+    current segment's factors as compute() and explain() show them to the owner (owner scope only)."""
+    from ..mcs import plasticity          # lazy: plasticity imports this module at module level
+    if current is not None and not isinstance(current, dict):
+        raise ValueError("`current` is plasticity.profiles(db, epoch): a map or None")
+    if (current or None) != plasticity.profiles(db, epoch):
+        raise ValueError("`current` is not the noise profiles in force now (plasticity.profiles(db, epoch))")
+    current = dict(current or {})
+    if not isinstance(change, dict) or not change:
+        raise ValueError("a preview needs the change: {(channel, root): plasticity.Profile or None}")
+    for key, entry in change.items():
+        if entry is None and key not in current:
+            raise ValueError(f"{key!r} has no profile in force to return from")
+    if current:
+        _checked_terms(current, PRODUCT)
+    after = {key: entry for key, entry in {**current, **change}.items() if entry is not None}
+    if after:
+        _checked_terms(after, PRODUCT)
+    before, later = _preview_view(db, epoch, now, current), _preview_view(db, epoch, now, after)
+    affected = sorted(scope for scope in set(before["factors"]) | set(later["factors"])
+                      if before["factors"].get(scope) != later["factors"].get(scope))
+    return {"epoch": epoch, "before": before, "after": later, "affected": affected}
 
 
 # ---- epoch matching -----------------------------------------------------------------------------------
@@ -995,7 +1304,7 @@ def _candidate(db, other, tallies):
     when the window depends on it) is charged log(k): its share of a uniform prior over that factor's
     segments, so the score is a lower bound on the configuration-averaged likelihood.
     """
-    result, inference, _, known = _assess(db, other, detect=False, legacy=False, pool=False)
+    result, inference, _, known = _assess(db, other, detect=False, legacy=False, pool=False, profiles=False)
     if not result["evidence"]["learning"]:
         return None
     confirmed = known["confirmed"]
@@ -1315,18 +1624,42 @@ def _signature_text(summary):
         return None
 
 
-def record_revision(db, epoch, now, cause):
+_SKIP_WARNED = set()        # the causes record_revision has warned about in this process (once per cause)
+
+
+def record_revision(db, epoch, now, cause, *, always=False):
     """Caller owns the transaction. Insert belief_revisions(cause) when the MAP assignment of the mechanism,
-    any sensor or any partner, or the mechanism's identifiability, differs from the epoch's previous revision.
+    any sensor or any partner, or the mechanism's identifiability, differs from the epoch's previous revision, or
+    always (a noise profile revision, cause 'mcs:profile:r<N>': ARCHITECTURE 7.11).
     Returns the new revision id, or None when nothing changed.
+
+    MCS never costs the owner an observation or an answer: when the noise profiles in force cannot be read for a
+    reason other than the database (ProfilesUnreadable: the resolver raised, or returned a map it refuses), no row is
+    recorded under terms that are not those in force, the caller's own write stands, a warning naming the remedy is
+    logged once per cause, and the result is {"skipped": <that sentence>} instead of an id. A revision row can
+    therefore be missing for that stretch; the next one recorded carries the state of its own time (its summary's
+    state_version shows how far it reaches), and the calls that skipped said so in their results (evidence.observe's
+    "belief_revision", executive.resolve's "warnings"). A database error still raises (the caller's write could not
+    be trusted), and so does a profile revision's own row (always=True: the lifecycle reads the profiles before it).
     """
-    result = _assess(db, epoch, legacy=False)[0]
+    try:
+        result, inference, _, known = _assess(db, epoch, legacy=False, strict=True)     # the profiles read once
+    except ProfilesUnreadable as exc:
+        if always:
+            raise
+        note = (f"the belief revision of this change was not recorded: the MCS noise profiles could not be read "
+                f"({exc.args[0]}); run `nsf mcs mode off` to switch the tuning off and revisions are recorded again")
+        if exc.args[0] not in _SKIP_WARNED:
+            _SKIP_WARNED.add(exc.args[0])
+            log.warning("%s", note)
+        return {"skipped": note}
     row = db.execute("SELECT summary FROM belief_revisions WHERE epoch=? ORDER BY id DESC LIMIT 1",
                      (epoch,)).fetchone()
     previous = _signature_text(row[0]) if row else _EMPTY_SIGNATURE
-    if previous == _signature(result):
+    if previous == _signature(result) and not always:
         return None
-    result = compute(db, epoch)
+    if _shows_legacy(result, inference, known):            # now compute()'s result, without a second assessment
+        result["legacy"] = _legacy(db, epoch)
     summary = json.dumps(result, separators=(",", ":"), sort_keys=True, allow_nan=False)
     return db.execute("INSERT INTO belief_revisions(epoch,state_version,created_at,cause,summary) VALUES(?,?,?,?,?)",
                       (epoch, result["state_version"], now, cause, summary)).lastrowid

@@ -473,10 +473,11 @@ def test_a_sweep_names_candidates_from_one_table_with_no_further_read(staged):
     db, _ = staged
     for name in ("V1", "V4", "V6"):
         whole = plasticity.table(db, variant_name=name)
+        excluded = {d: plasticity.exclusions(db, d, r.segment_start) for d, r in whole["scopes"].items()}
         statements = []
         db.set_trace_callback(statements.append)
         try:
-            given = {d: candidate(db, d, variant_name=name, table=whole) for d in whole["scopes"]}
+            given = {d: candidate(db, d, variant_name=name, table=whole, excluded=excluded[d]) for d in whole["scopes"]}
             missing = candidate(db, "0" * 16, variant_name=name, table=whole)
         finally:
             db.set_trace_callback(None)

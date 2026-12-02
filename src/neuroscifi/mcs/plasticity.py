@@ -29,6 +29,9 @@ regret_score(applied, b0, b1)      the forward score of the shipped default agai
 regret(applied, b0, b1)            whether the sentinel rolls the profile back (7.10).
 
 table(db, variant_name=...)        every scope's counts, score table, pooled prior and posterior (read only).
+exclusions(db, scope, start)       the to-indices excluded for a scope's segment (7.5; read only).
+profiles(db, epoch, roots=...)     the reading errors the belief path uses in an epoch, or None (7.8; read only).
+active(db, capability)             whether the mechanism may be used (12.4; read only).
 candidate(db, scope, variant_name=...)
                                    the named candidate of one scope (7.5), or None (read only).
 
@@ -78,7 +81,7 @@ import numbers
 
 from ..instance import beliefs
 from . import lineage, registry
-from .contracts import SCOPE_KINDS, SUPPORTED, UNSUPPORTED, Delta
+from .contracts import ACTIVE_MODES, PLASTICITY_CAPABILITY, SCOPE_KINDS, SUPPORTED, UNSUPPORTED, Delta
 
 PARAMETER = registry.READING_ERROR
 GRID = registry.PARAMETERS[PARAMETER].grid
@@ -313,6 +316,17 @@ def stage_one(post, *, excluded=()) -> Delta | None:
     blocked = {_index(index, "excluded index") for index in excluded}
     if not opens(post):
         return None
+    return next_candidate(post, excluded=blocked)
+
+
+def next_candidate(post, *, excluded=()) -> Delta | None:
+    """7.5's ordering and projection alone, without the open gate: the first grid value other than the value in
+    force, in the order of stage_one, whose projection is not in `excluded`, as a Delta; None when every projection
+    is excluded. The candidate stage_one names when the gate opens; and the next candidate of a deficiency already
+    open whose candidate was excluded, equals the value in force, or rests on a terminal proposal (Correction 48)."""
+    if not isinstance(post, Posterior):
+        raise ValueError(f"next_candidate needs a plasticity.Posterior; got {type(post).__name__}")
+    blocked = {_index(index, "excluded index") for index in excluded}
     c = post.in_force
     step = registry.step_of(PARAMETER, variant_name=post.prior.variant)
     order = sorted((i for i in range(len(GRID)) if i != c),
@@ -378,6 +392,16 @@ def regret(applied_index, at_apply, now) -> bool:
 
 
 @dataclass(frozen=True)
+class Profile:
+    """One scope's noise profile as profiles() gives it to the belief path: `hit`, `miss` = terms(index), bit for bit
+    ((ln(1 - e), ln e) of the grid value in force), the grid `index` and the latest `revision` number."""
+    hit: float
+    miss: float
+    index: int
+    revision: int
+
+
+@dataclass(frozen=True)
 class ScopeScore:
     """One scope of table(): its epoch's digest, its kind (`camera` or `word`), the ones `a` and zeros `b` of its
     current segment, whether a change is suspected in it, whether it has an open question, the score table
@@ -390,10 +414,12 @@ class ScopeScore:
     open_question: bool
     scores: tuple[float, ...]
     posterior: Posterior
+    segment_start: int
 
 
 def _counts(db):
-    """([(epoch, channel, root, ones, zeros, suspected, open question)], [epochs that could not be read]) for every
+    """([(epoch, channel, root, ones, zeros, suspected, open question, segment start)], [epochs that could not be
+    read]) for every
     camera and word scope that holds a counted reading in its epoch's own journal or consolidated readings, with the
     counts of its current segment.
 
@@ -430,19 +456,20 @@ def _counts(db):
         for (channel, root, bucket), (n0, n1, _) in raw.items():
             if channel not in SCOPE_KINDS:
                 continue
-            entry = tallies.setdefault((channel, root), [0, 0])
             start = max([*confirmed.get(beliefs.scope_of(channel, root), [])[-1:], *mechanism], default=0)
+            entry = tallies.setdefault((channel, root), [0, 0, start])
             # every confirmed change is a bound, so a bucket lies wholly in the current segment or wholly before it
             if start == 0 or (bucket and bounds[bucket - 1] >= start):
                 entry[0] += n1
                 entry[1] += n0
         if not tallies:
             continue
-        change = beliefs._detect(db, epoch, known, preceded)
+        # the product's own detector with the values in force (Correction 48): what the belief path suspects
+        change = beliefs._detect(db, epoch, known, preceded, profiles=profiles(db, epoch))
         suspected = change["scope"] if change["suspected"] else None
-        for (channel, root), (ones, zeros) in sorted(tallies.items()):
+        for (channel, root), (ones, zeros, start) in sorted(tallies.items()):
             scope = beliefs.scope_of(channel, root)
-            out.append((epoch, channel, root, ones, zeros, scope == suspected, (epoch, scope) in asked))
+            out.append((epoch, channel, root, ones, zeros, scope == suspected, (epoch, scope) in asked, start))
     return out, unreadable
 
 
@@ -454,8 +481,10 @@ def _scored(db, variant_name):
     (fractions) and the scope's own term taken off, so the table costs one pass, not one per pair of scopes."""
     chosen = registry.variant(variant_name)
     counted, unreadable = _counts(db)
+    in_force = _in_force(db, PLASTICITY_CAPABILITY)
     rows = [(lineage.digest(db, epoch, channel, root), lineage.digest(db, epoch), channel, ones, zeros, suspected,
-             asked, scores(ones, zeros)) for epoch, channel, root, ones, zeros, suspected, asked in counted]
+             asked, scores(ones, zeros), start)
+            for epoch, channel, root, ones, zeros, suspected, asked, start in counted]
     pools = {}          # (group, pool size) -> (exact sums of the members' terms, their readings)
 
     def group_of(kind):
@@ -486,20 +515,21 @@ def _scored(db, variant_name):
 
     out = {}
     for row in rows:
-        digest, epoch_digest, kind, ones, zeros, suspected, asked, values = row
+        digest, epoch_digest, kind, ones, zeros, suspected, asked, values, start = row
+        c = in_force.get(digest, (DEFAULT, None))[0]
         group = group_of(kind)
         inside = member(row)
         size = len(members.get(group, ())) - inside
         if size == 0:
-            prior = pooled_prior((), in_force=DEFAULT, kind=kind, variant_name=variant_name)
+            prior = pooled_prior((), in_force=c, kind=kind, variant_name=variant_name)
         else:
             exact, readings = sums(group, size)
             if inside:
                 exact = [x - Fraction(t) for x, t in zip(exact, terms(row, size))]
                 readings -= ones + zeros
-            prior = _moved(DEFAULT, chosen, tuple(float(x) for x in exact), size, readings)
+            prior = _moved(c, chosen, tuple(float(x) for x in exact), size, readings)
         out[digest] = ScopeScore(epoch_digest, kind, ones, zeros, suspected, asked, values,
-                                 posterior(ones, zeros, prior))
+                                 posterior(ones, zeros, prior), start)
     return {"variant": chosen.name, "scopes": dict(sorted(out.items())),
             "unreadable": tuple(sorted(lineage.digest(db, epoch) for epoch in unreadable))}
 
@@ -527,13 +557,141 @@ def table(db, *, variant_name) -> dict:
     be told which epoch it was. Computed on read from the readings the file holds now, so after a forget, an expiry
     or a restore it shows exactly what the surviving readings support.
 
-    The value in force of every scope is the shipped default (grid index 1): no profile can exist before the profile
-    table does (migration 23). `variant_name` is one of registry.VARIANTS, named by the caller (no default). A sweep
-    over many scopes computes this once and names each scope's candidate from it (candidate's `table`)."""
+    Each scope's value in force c (the centre of its prior, 7.3) is the value the belief path uses for it: the index
+    of its latest profile revision when profiles() would give it to the belief path (the mechanism active), else the
+    shipped default (grid index 1). `variant_name` is one of
+    registry.VARIANTS, named by the caller (no default). A sweep over many scopes computes this once and names each
+    scope's candidate from it (candidate's `table`)."""
     return _read(db, variant_name)
 
 
-def candidate(db, scope, *, variant_name, table=None) -> Delta | None:
+def _in_force(db, capability, epoch_digest=None, *, mode=None):
+    """{scope digest: (value index, revision)} of the latest profile revision of each scope (of one epoch, when given) whose
+    value the belief path uses (7.8): {} unless the mechanism is active. The latest revision whatever its state: a
+    rollback revision carries the index it returns to, a reset the default (Correction 47, 3b). Holds are not read:
+    7.8 does not name them among the resolver's conditions, a hold suspends changes and applies (section 11), not a
+    profile in force, and this module may not name their table (section 2). `mode`: the owner's `mcs_plasticity`
+    when the caller has read it already (then the settings row is not read again).
+
+    The tables are not looked up first (a sqlite_master scan costs more than the reads): a file without the ledger
+    table or the Wave 4 tables has nothing in force, which is sqlite's "no such table: main.<name>" on those two reads
+    and nothing else; every other database error (a locked file above all) is raised. Both tables are read by their
+    name in the main database, so a TEMP table of that name, or an ATTACHed file's, is never read instead."""
+    if mode is None:
+        from ..instance import store
+        mode = store.plasticity_mode(db)
+    if mode not in ACTIVE_MODES:                    # the settings first: off costs that one read
+        return {}
+    where, params = ("", (PARAMETER,)) if epoch_digest is None else (" AND p.epoch_digest=?", (PARAMETER, epoch_digest))
+    try:
+        if not _active(db, capability, mode):
+            return {}
+        rows = db.execute(
+            "SELECT p.scope_digest, p.value_index, p.revision FROM main.mcs_profiles p WHERE p.parameter=?" + where + " AND "
+            "p.revision=(SELECT max(q.revision) FROM main.mcs_profiles q WHERE q.scope_digest=p.scope_digest AND "
+            "q.parameter=p.parameter)", params).fetchall()
+    except db.OperationalError as exc:              # the connection's own sqlite3.OperationalError
+        if str(exc) not in ("no such table: main.improvement_ledger", "no such table: main.mcs_profiles"):
+            raise
+        return {}
+    return {scope: (index, revision) for scope, index, revision in rows}
+
+
+def active(db, capability) -> bool:
+    """Whether the mechanism may be used on this individual (12.4, 15): the latest improvement-ledger row of the
+    capability is `retain` (a later `revert` row ends it) and the owner's `mcs_plasticity` is one of ACTIVE_MODES. A
+    damaged setting reads as "off" (store.plasticity_mode, store.config's reading). Read only; a file without the
+    ledger table is not active."""
+    from ..instance import store
+    if capability != PLASTICITY_CAPABILITY:
+        raise ValueError(f"{capability!r} is not an MCS capability; the one in Wave 4 is {PLASTICITY_CAPABILITY}")
+    mode = store.plasticity_mode(db)
+    return mode in ACTIVE_MODES and db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='improvement_ledger'").fetchone() is not None \
+        and _active(db, capability, mode)
+
+
+def _active(db, capability, mode) -> bool:
+    """active() with the owner's `mcs_plasticity` already read (`mode`): the latest ledger row alone. On a file
+    without the ledger table the read raises "no such table" (active() looks first; _in_force catches it)."""
+    if mode not in ACTIVE_MODES:
+        return False
+    latest = db.execute("SELECT decision FROM main.improvement_ledger WHERE capability=? ORDER BY id DESC LIMIT 1",
+                        (capability,)).fetchone()
+    return latest is not None and latest[0] == "retain"
+
+
+def profiles(db, epoch, *, roots=None) -> dict | None:
+    """What the belief path reads (7.8): {(channel, root): Profile} for each scope of `epoch` whose value in
+    force (_in_force: its latest revision, the mechanism active) is not the default index, or None, which is today's
+    arithmetic exactly: the setting "off" or "shadow", the mechanism not active (no `retain` row, or a later `revert`),
+    no revision, or every revision back at the default. One read of the settings row (its one value, through
+    store.plasticity_mode), of the instance id and of the latest ledger row, and one indexed read of mcs_profiles by
+    the epoch's digest, with no lookup of the tables (_in_force); only when a scope has a value other
+    than the default are names digested, to find which names those digests stand for.
+
+    `roots`: the epoch's (channel, root) names that hold a reading, as the belief path has them already (channels
+    other than camera and word are passed over); then only those are digested and the readings are not read. With
+    None, the epoch's camera and word roots with a learning reading are read (the table, the commands). Nothing is
+    kept from one call to the next. Read only; this calls neither table() nor candidate()."""
+    from ..instance import store
+    mode = store.plasticity_mode(db)
+    if mode not in ACTIVE_MODES:                                  # off or shadow: the one settings read of 7.8
+        return None
+    named = lineage.digester(db)
+    values = {scope: value for scope, value in _in_force(db, PLASTICITY_CAPABILITY, named(epoch), mode=mode).items()
+              if value[0] != DEFAULT}
+    if not values:
+        return None
+    if roots is None:
+        roots = db.execute(
+            "SELECT channel, root FROM evidence WHERE epoch=?1 AND consent='learn' AND channel IN ('camera','word') "
+            "UNION SELECT channel, root FROM evidence_consolidated WHERE epoch=?1 AND channel IN ('camera','word')",
+            (epoch,))
+    out = {}
+    for channel, root in roots:
+        if channel not in SCOPE_KINDS:
+            continue
+        value = values.get(named(epoch, channel, root))
+        if value is not None:
+            out[(channel, root)] = Profile(*terms(value[0]), *value)
+    return out or None
+
+
+def exclusions(db, scope, segment_start) -> set:
+    """The to-indices excluded for the rest of the scope's segment that starts at `segment_start` (7.5; Correction 46,
+    B8): refuted by its forward test (`unsupported`) or rejected by the owner (`rejected`), read from the scope's
+    terminal proposals of the segment; cut short by a reading leaving the epoch before it reached `supported`
+    (lineage.ended_exclusions); and rolled back, read from the scope's profile revisions of the segment: a value a
+    `rolled_back` revision left (the previous revision's index) is excluded when the owner rolled it back, or when the
+    regret check (the sentinel) rolled it back ENVELOPE.regret_exclusions times. Who wrote the revision is its `by`
+    (migration 24): `owner`, `sentinel` (the regret check) or `lifecycle` (a system withdrawal, which 7.5 does not
+    exclude); a revision written before version 24 has none and counts as the owner's. Read only; empty on a file
+    without the Wave 4 tables."""
+    if not lineage.present_w4(db):
+        return set()
+    out = {i for (i,) in db.execute(
+        "SELECT to_index FROM main.mcs_proposals INDEXED BY mcs_proposals_scope WHERE scope_digest=? AND parameter=? "
+        "AND state IN ('unsupported','rejected') AND json_extract(basis, '$.segment_start')=?",
+        (scope, PARAMETER, segment_start))}
+    out |= lineage.ended_exclusions(db, scope, PARAMETER, segment_start)
+    revisions = db.execute(
+        "SELECT revision, value_index, state, coalesce(by, 'owner'), json_extract(basis, '$.segment_start') "
+        "FROM main.mcs_profiles WHERE scope_digest=? AND parameter=? ORDER BY revision", (scope, PARAMETER)).fetchall()
+    regrets = {}
+    for (_, before, _, _, _), (_, _, state, by, start) in zip(revisions, revisions[1:]):
+        if state != "rolled_back" or start != segment_start:
+            continue
+        if by == "owner":
+            out.add(before)
+        elif by == "sentinel":
+            regrets[before] = regrets.get(before, 0) + 1
+            if regrets[before] >= registry.ENVELOPE.regret_exclusions:
+                out.add(before)
+    return out
+
+
+def candidate(db, scope, *, variant_name, table=None, excluded=None) -> Delta | None:
     """The named candidate of one scope (7.5), by its digest, or None.
 
     None when the file holds no such scope (an unknown digest, a forgotten scope, a scope with no reading, a scope of
@@ -541,12 +699,12 @@ def candidate(db, scope, *, variant_name, table=None) -> Delta | None:
     does not open there, 7.5), and when its odds do not open a deficiency (ln Omega > ln 4 + beta) or every
     projection is excluded. That is the sparse route of 7.4 for a scope with few readings or none: it keeps the
     shipped value, today's arithmetic, and is never an error; its pool can still name a candidate, which then needs
-    the scope's own later readings (7.6). No proposal row exists before the proposal table does (migration 23), so no
-    to-index is excluded. Whether the scope is held, and whether homeostasis.change_allowed permits, are the
-    deficiency sweep's conditions, not this reader's.
+    the scope's own later readings (7.6). Whether the scope is held, and whether homeostasis.change_allowed permits,
+    are the deficiency sweep's conditions, not this reader's.
 
-    `table`: a result of table(db, variant_name=...) for the same variant. Given, nothing is read (a sweep computes
-    the table once and names every scope's candidate from it); not given, the table is read here."""
+    `table`: a result of table(db, variant_name=...) for the same variant; `excluded`: exclusions(db, scope, its
+    segment start). Each one not given is read here; with both given nothing is read (a sweep computes the table once
+    and names every scope's candidate from it)."""
     if not isinstance(scope, str):
         raise ValueError(f"A scope is named by its digest (lineage.digest), a string; got {type(scope).__name__}")
     if table is None:
@@ -558,4 +716,6 @@ def candidate(db, scope, *, variant_name, table=None) -> Delta | None:
     row = table["scopes"].get(scope)
     if row is None or row.suspected or row.open_question:
         return None
-    return stage_one(row.posterior)
+    if excluded is None:
+        excluded = exclusions(db, scope, row.segment_start)
+    return stage_one(row.posterior, excluded=excluded)

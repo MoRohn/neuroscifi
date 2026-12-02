@@ -154,11 +154,11 @@ def test_the_fuzz_catches_the_stale_mark(tmp_path, monkeypatch):
     it catches up on. The twins part on some seed."""
     real_forgotten, real_of_epochs = governance._mcs_forgotten, lineage._of_epochs
 
-    def old_forgotten(db, effects, readings, questions, logged, **kw):
-        if lineage.held(db) and governance._mcs_missed(db, logged):
-            governance._mcs_removed(effects, lineage.purge_orphans(db, lost=governance._mcs_missed_epochs(db, logged)))
+    def old_forgotten(db, effects, readings, questions, catch_up, **kw):
+        if lineage.held(db) and governance._mcs_missed(db):
+            governance._mcs_removed(effects, lineage.purge_orphans(db, lost=governance._mcs_missed_epochs(db)))
             governance.mcs_checked(db)
-        return real_forgotten(db, effects, readings, questions, logged if logged is not None else -1, **kw)
+        return real_forgotten(db, effects, readings, questions, True, **kw)     # (every call catches up)
     monkeypatch.setattr(governance, "_mcs_forgotten", old_forgotten)
     monkeypatch.setattr(lineage, "_of_epochs", lambda db, salt, epochs: real_of_epochs(db, salt, set(epochs)))
     parted = 0

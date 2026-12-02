@@ -988,3 +988,141 @@ def test_a_forget_that_catches_up_a_missed_expiry_counts_each_under_its_own_word
     governance.forget_evidence(db, "x0", T0 + 8 * DAY + 1)
     assert made["x"] not in scopes_of(db) and made["w"] not in scopes_of(db)
     assert counted(db, "removed_by_forget") == 1 and counted(db, "removed_by_expiry") == 1
+
+
+def _forget_watching_compute(db, made, seqs, kind, monkeypatch):
+    """Run the forget of `kind`, counting at each beliefs.compute the Wave 4 rows left of the scopes it takes.
+    (those counts, [(epoch, summary)] of the belief revisions it stored, without the forget's own keys)."""
+    from neuroscifi.instance import beliefs
+    forget, taken, _, _ = FORGETS[kind]
+    scopes = [made[name]["scope"] for name in taken]
+    seen, real = [], beliefs.compute
+
+    def spy(db_, epoch, *args, **kwargs):
+        marks = ",".join("?" * len(scopes))
+        seen.append(sum(db_.execute(f"SELECT count(*) FROM {t} WHERE scope_digest IN ({marks})", scopes).fetchone()[0]
+                        for t in W4))
+        return real(db_, epoch, *args, **kwargs)
+    monkeypatch.setattr(beliefs, "compute", spy)
+    before = db.execute("SELECT coalesce(max(id), 0) FROM belief_revisions").fetchone()[0]
+    forget(db, seqs, T0 + 8 * DAY + 20)
+    monkeypatch.setattr(beliefs, "compute", real)
+    return seen, [(epoch, {k: v for k, v in json.loads(summary).items()
+                           if k not in ("removed", "cause", "consolidated_now", "consolidation_limit_reached")})
+                  for epoch, summary in db.execute("SELECT epoch, summary FROM belief_revisions WHERE id>?",
+                                                   (before,)).fetchall()]
+
+
+@pytest.mark.parametrize("kind", sorted(FORGETS))
+def test_a_forget_computes_its_belief_summaries_after_the_wave_4_rows_it_takes_are_gone(individual, monkeypatch,
+                                                                                       kind):
+    """The belief-hook lane's finding: the post-deletion revision a forget stores must not be computed while a profile
+    it takes is still in force. For every forget kind and the sweep's expiry, at least one summary is computed (lab
+    continues desk, so a forget of desk, or of a reading of it, revises lab too: the only summary a forget of the epoch
+    stores), no Wave 4 row of a scope the forget takes is left when one is, and each stored summary is what
+    beliefs.compute gives after the forget. No profile is in force here: the next test puts one in force."""
+    from neuroscifi.instance import beliefs
+    db, _ = individual
+    made, seqs = world(db, open_one=True)
+    _link(db, "lab", "desk")
+    if kind == "consolidated":
+        governance.sweep(db, T0 + 8 * DAY)
+    seen, stored = _forget_watching_compute(db, made, seqs, kind, monkeypatch)
+    assert seen and set(seen) == {0} and stored
+    for epoch, summary in stored:
+        assert "model" not in summary
+        assert json.dumps(summary, sort_keys=True) == json.dumps(beliefs.compute(db, epoch), sort_keys=True), \
+            (kind, epoch)
+
+
+@pytest.mark.parametrize("kind", sorted(FORGETS))
+def test_a_forget_stores_no_summary_computed_with_a_profile_it_takes(individual, monkeypatch, kind):
+    """The same with the profiles of the scopes the forget takes in force: mcs_plasticity "propose", a `retain` row in
+    the improvement ledger, and each such scope's open proposal applied at an index that is not the default, so the
+    belief path reads them before the forget ("model"). No summary the forget stores carries a profile ("model"; only
+    the taken scopes have one), and each is what beliefs.compute gives after the forget. With the rows taken after the
+    summaries are computed this fails where the scope keeps other readings (a forget of one event or one consolidated
+    reading)."""
+    from neuroscifi.instance import beliefs
+    from neuroscifi.webcortex import strategies
+    db, _ = individual
+    made, seqs = world(db, open_one=True)
+    _link(db, "lab", "desk")
+    if kind == "consolidated":
+        governance.sweep(db, T0 + 8 * DAY)
+    taken = FORGETS[kind][1]
+    store.set_config(db, {"mcs_plasticity": "propose"}, T0 + 1)
+    strategies.record(db, capability=CAP, level=2, change="M1", evidence={}, generalisation={}, regressions={},
+                      cost={}, reproducibility={}, decision="retain", decided_by="owner", now=T0 + 1)
+    with store.write(db):
+        for name in taken:
+            w4.advance(db, made[name]["open"], "supported", "approved", "applied")
+    assert all(w4.in_force(db, made[name]["scope"]) not in (None, w4.DEFAULT) for name in taken)
+    assert all(beliefs.compute(db, SCOPES[name][0]).get("model", {}).get("profiles") for name in taken)
+    seen, stored = _forget_watching_compute(db, made, seqs, kind, monkeypatch)
+    assert seen and set(seen) == {0} and stored
+    for epoch, summary in stored:
+        assert "model" not in summary, (kind, epoch)
+        assert json.dumps(summary, sort_keys=True) == json.dumps(beliefs.compute(db, epoch), sort_keys=True), \
+            (kind, epoch)
+
+
+def _missed(db, monkeypatch, what, now):
+    """Removals that do not reach the MCS rows and set no mark, as a process of software older than the MCS tables
+    makes them (lineage.held reads False): "expiry", the sweep's expiry of W's readings, unkept; "forget", of x0."""
+    with monkeypatch.context() as m:
+        m.setattr(lineage, "held", lambda db_: False)
+        for one in what:
+            if one == "expiry":
+                assert governance.sweep(db, now)["expired"] == 4
+            else:
+                governance.forget_evidence(db, "x0", now + 1)
+
+
+ACTS = {
+    # what is done next: a forget of a camera that has rows and no reading (_remove's test of what the owner named),
+    # a forget of a reading of X (logged), and a sweep (its own expiry of W's readings, or none, then mcs_catch_up)
+    "named": lambda db, now: governance.forget_camera(db, "never-seen", now),
+    "logged": lambda db, now: governance.forget_evidence(db, "x1", now),
+    "sweep": lambda db, now: governance.sweep(db, now),
+}
+# (removed_by_forget, removed_by_expiry) after it, by the rule: the event's own word rises once when it removes rows
+# itself; the catch-up's word (removed_by_expiry only when every missed removal was an expiry) once for the rows it
+# alone reaches; once in all when the two words are the same. Every scope here holds rows, and the catch-up takes
+# every scope of desk.
+COUNTED = {
+    ((), "named"): (1, 0), ((), "logged"): (1, 0), ((), "sweep"): (0, 1),
+    (("forget",), "named"): (1, 0), (("forget",), "logged"): (1, 0), (("forget",), "sweep"): (1, 1),
+    (("expiry",), "named"): (1, 1), (("expiry",), "logged"): (1, 1), (("expiry",), "sweep"): (0, 1),
+    (("expiry", "forget"), "named"): (1, 0), (("expiry", "forget"), "logged"): (1, 0),
+    (("expiry", "forget"), "sweep"): (1, 0),
+}
+
+
+@pytest.mark.parametrize("pending, act", [pytest.param(p, a, id=f"{'+'.join(p) or 'none'}-{a}")
+                                          for p, a in sorted(COUNTED)])
+def test_each_missed_removal_is_caught_up_and_counted_once_under_its_own_word_whatever_comes_next(
+        individual, monkeypatch, pending, act):
+    """The reviewer's early_catchup probe: a removal whose named camera had rows and no reading counted its own
+    forget in _remove's test of what was named, and that suppressed the count of the catch-up the same removal made.
+    For every next removal (named, logged, the sweep's) and every kind of missed removal pending (none, a forget, an
+    expiry, both): every missed removal is applied once, the catch-up is counted once under the word of what it
+    caught up (COUNTED), this removal is one event, and nothing is counted twice. A forget of a camera that touches nothing is not logged, counts nothing and
+    leaves the catch-up to the next removal."""
+    db, _ = individual
+    made = _x_and_w(db)
+    with store.write(db):
+        made["never"] = plant(db, "desk", "camera", "never-seen")["scope"]
+    store.set_config(db, {"consolidation": False}, T0 + 100)
+    _missed(db, monkeypatch, pending, T0 + 8 * DAY)
+    assert governance._mcs_missed(db) == bool(pending) and scopes_of(db) == set(made.values())
+    logged = db.execute("SELECT count(*) FROM deletion_log").fetchone()[0]
+    governance.forget_camera(db, "cam-nowhere", T0 + 8 * DAY + 50)
+    assert db.execute("SELECT count(*) FROM deletion_log").fetchone()[0] == logged
+    assert (counted(db), counted(db, "removed_by_expiry")) == (0, 0)
+    assert governance._mcs_missed(db) == bool(pending) and scopes_of(db) == set(made.values())
+    ACTS[act](db, T0 + 8 * DAY + 100)
+    assert (counted(db), counted(db, "removed_by_expiry")) == COUNTED[pending, act]
+    assert not governance._mcs_missed(db)
+    if pending:
+        assert scopes_of(db) == set()                  # the catch-up took every scope of desk
