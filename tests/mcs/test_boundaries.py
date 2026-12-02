@@ -23,7 +23,11 @@ MODULES = {
     # Wave 4 lane 4-A: the arithmetic, and its readers (table, candidate): the belief path's tallies and change
     # detection, and the scope digest
     "mcs/plasticity.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.registry", "neuroscifi.mcs.lineage",
-                          "neuroscifi.instance.beliefs"},
+                          "neuroscifi.instance.beliefs",
+                          "neuroscifi.instance.store"},    # Wave 4 lane 4-A part 3: active() reads the setting
+    # Wave 4 lane 4-A part 3: the deficiency sweep (the only writer of mcs_deficiencies)
+    "mcs/diagnose.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.registry", "neuroscifi.mcs.lineage",
+                        "neuroscifi.mcs.plasticity", "neuroscifi.mcs.ledger", "neuroscifi.instance.store"},
     "mcs/lineage.py": {"neuroscifi.mcs.contracts", "neuroscifi.instance.store"},     # Wave 1 lane 1-A
     # Wave 1 lane 1-B: the belief path's counting rule and reading error (reading.next), the adapters' Web Cortex reads
     "mcs/ledger.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.lineage", "neuroscifi.instance.store",
@@ -31,10 +35,34 @@ MODULES = {
     # Wave 1 lane 1-C: the registries and surfaces (read only, but for the owner's setting in cli.py)
     "mcs/competence.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.ledger"},
     "mcs/status.py": {"neuroscifi.mcs.competence", "neuroscifi.mcs.contracts", "neuroscifi.mcs.ledger",
-                      "neuroscifi.mcs.lineage", "neuroscifi.instance.store"},
+                      "neuroscifi.mcs.lineage", "neuroscifi.instance.store",
+                      "neuroscifi.mcs.registry"},       # Wave 4 lane 4-C: the plasticity view (the default index)
     "mcs/cli.py": {"neuroscifi.mcs.competence", "neuroscifi.mcs.contracts", "neuroscifi.mcs.ledger",
                    "neuroscifi.mcs.status", "neuroscifi.instance.store", "neuroscifi.instance.errors",
-                   "neuroscifi.resources.shared"},
+                   "neuroscifi.resources.shared",
+                   # Wave 4 lane 4-C: the owner's commands of section 15, and `session` (sweep, step, sentinel)
+                   "neuroscifi.mcs.diagnose", "neuroscifi.mcs.homeostasis", "neuroscifi.mcs.lifecycle",
+                   "neuroscifi.mcs.lineage", "neuroscifi.mcs.plasticity", "neuroscifi.mcs.registry",
+                   "neuroscifi.mcs.sentinel", "neuroscifi.mcs.session",
+                   "neuroscifi.mcs.promotion",       # promotion.TRUST, the sentence printed after `promote`
+                   "neuroscifi.instance.beliefs"},   # beliefs.preview (7.11)
+    # Wave 4 lane 4-C (Correction 48): the one pass the CLI and the arms call, and the root of the look's pinned files:
+    # only what one pass needs
+    "mcs/session.py": {"neuroscifi.mcs.diagnose", "neuroscifi.mcs.lifecycle", "neuroscifi.mcs.sentinel"},
+    # Wave 4 lane 4-C: the limits (read only), the lifecycle, the sentinel (section 2; the sentinel's lineage import,
+    # for scope digests only, is beyond section 2's list: reported)
+    "mcs/homeostasis.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.plasticity", "neuroscifi.mcs.registry"},
+    "mcs/lifecycle.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.diagnose", "neuroscifi.mcs.homeostasis",
+                         "neuroscifi.mcs.lineage", "neuroscifi.mcs.plasticity", "neuroscifi.mcs.registry",
+                         "neuroscifi.mcs.promotion",   # 12.4: the checks a look ledger must pass before `promote`
+                         "neuroscifi.instance.beliefs", "neuroscifi.instance.executive", "neuroscifi.instance.store",
+                         "neuroscifi.instance.errors", "neuroscifi.webcortex.strategies"},
+    # Wave 4 (Correction 48): the promotion check of 12.4. It reads the look ledger and the look tool's committed
+    # verify report as strictly as the look tool does, and never imports neuroscifi.acceptance; it writes nothing.
+    "mcs/promotion.py": {"neuroscifi.mcs.contracts"},
+    "mcs/sentinel.py": {"neuroscifi.mcs.contracts", "neuroscifi.mcs.registry", "neuroscifi.mcs.ledger",
+                        "neuroscifi.mcs.lineage", "neuroscifi.instance.beliefs", "neuroscifi.instance.executive",
+                        "neuroscifi.instance.store"},
 }
 # Pure modules: no database, no file, no SQL, no process; only these standard-library modules.
 PURE = {"mcs/__init__.py", "mcs/contracts.py", "mcs/registry.py", "mcs/plasticity.py"}
@@ -42,7 +70,8 @@ PURE = {"mcs/__init__.py", "mcs/contracts.py", "mcs/registry.py", "mcs/plasticit
 # name of the top-level function. The purity rules apply to everything else in the module, which besides may refer
 # to no neuroscifi module but those of PURE_USES and may not call a reader: so the arithmetic is pure, provably, and
 # only the named functions read. A reader is added here by name, never by exempting a file.
-READERS = {"mcs/plasticity.py": {"_counts", "_scored", "_read", "table", "candidate"}}
+READERS = {"mcs/plasticity.py": {"_counts", "_scored", "_read", "table", "candidate", "_in_force", "_active", "active",
+                                    "profiles", "exclusions"}}
 PURE_USES = {"neuroscifi.mcs.contracts", "neuroscifi.mcs.registry"}
 PURE_STDLIB = {"__future__", "dataclasses", "decimal", "fractions", "hashlib", "json", "math", "numbers", "types",
                "typing"}
@@ -50,13 +79,24 @@ PURE_CALLS = {"open", "eval", "exec", "compile", "__import__", "execute", "execu
               "write_text", "write_bytes", "connect"}
 # No MCS module imports these (section 2): the measurement side, and the inference gateway (no model is called).
 NEVER = ("neuroscifi.acceptance", "neuroscifi.inference")
+# The one text that may name a NEVER package: the command the owner is told to type before `nsf mcs promote`
+# (12.4, Correction 48: promotion needs the look tool's verify report). Only this exact string constant, only in the
+# module named; the module still may not import the package, and any other string naming it is a problem.
+COMMAND_TEXT = {"mcs/cli.py": {"python -m neuroscifi.acceptance.mcs.seal verify"}}
 # The MCS tables each module may INSERT into, UPDATE or DELETE from (section 2: none on a table it does not own).
 # Wave 4 lane 4-C0: lineage deletes a forgotten scope's rows of migration 23, carries the live holds into a restored
 # copy, and raises mcs_counts' removed_by_forget (ARCHITECTURE 3.3 names lifecycle.py the only writer of mcs_counts:
 # reported, the forget's own count cannot be written by lifecycle in the forget's transaction).
 WRITES: dict[str, set] = {"mcs/lineage.py": {"mcs_predictions", "mcs_refs", "mcs_deficiencies", "mcs_proposals",
                                              "mcs_profiles", "mcs_holds", "mcs_counts"},
-                          "mcs/ledger.py": {"mcs_predictions", "mcs_refs"}}
+                          "mcs/ledger.py": {"mcs_predictions", "mcs_refs"},
+                          "mcs/diagnose.py": {"mcs_deficiencies"},
+                          # Wave 4 lane 4-C: the lifecycle's tables (3.3); the sentinel's hold and rollback revision,
+                          # with the applied proposal's move and its count that the database's order of 12.2 needs;
+                          # the owner's pause and resume (3.3: `nsf mcs pause` writes a hold, `resume` clears it)
+                          "mcs/lifecycle.py": {"mcs_proposals", "mcs_profiles", "mcs_counts"},
+                          "mcs/sentinel.py": {"mcs_holds", "mcs_profiles", "mcs_proposals", "mcs_counts"},
+                          "mcs/cli.py": {"mcs_holds"}}
 # Calls no MCS module makes (section 2), and calls only the named modules make.
 FORBIDDEN = {"neuroscifi.instance.rules.register", "neuroscifi.webcortex.state.set_config", "neuroscifi.background.cli",
              "neuroscifi.instance.evidence.observe", "neuroscifi.webcortex.consolidate.run",
@@ -72,7 +112,9 @@ NOT_SENTINEL = {"mcs/plasticity.py", "mcs/diagnose.py", "mcs/lifecycle.py"}
 PRODUCT = ("instance", "webcortex", "resources")
 HOOKS: dict[str, set] = {"instance/governance.py": {"neuroscifi.mcs.lineage"},
                          "instance/checkpoints.py": {"neuroscifi.mcs.lineage"},
-                         "instance/executive.py": {"neuroscifi.mcs.ledger"}}
+                         "instance/executive.py": {"neuroscifi.mcs.ledger"},
+                         # Wave 4 lane 4-B: the belief hook reads plasticity.profiles (ARCHITECTURE 7.8)
+                         "instance/beliefs.py": {"neuroscifi.mcs.plasticity"}}
 # The modules at the top of the package (outside PRODUCT) that may import neuroscifi.mcs, and which of it: the
 # self-description's `development` section (Wave 1 lane 1-C). `cli.py` names `neuroscifi.mcs.cli` in COMMAND_MODULES
 # (a string it imports by name), and imports nothing of MCS itself.
@@ -233,7 +275,7 @@ def mcs_problems(rel, source, modules=MODULES, readers=READERS):
     problems += evasions(source, names, FORBIDDEN | set(ONLY))
     for text in strings(source):
         for package in NEVER:
-            if package in text:
+            if package in text and text not in COMMAND_TEXT.get(rel, set()):
                 problems.append(f"names {package}")
         for table in SQL_WRITE.findall(text):
             if table not in WRITES.get(rel, set()):
@@ -345,7 +387,7 @@ def test_nothing_assigns_to_the_registry_outside_it():
     ("from ..acceptance.mcs import rule\n", "imports neuroscifi.acceptance.mcs.rule"),
     ("from ..inference import gateway\n", "imports neuroscifi.inference.gateway"),
     ("import neuroscifi.inference\n", "imports neuroscifi.inference"),
-    ("from ..instance import store\n", "imports neuroscifi.instance.store, not in its MODULES row"),
+    ("from ..instance import executive\n", "imports neuroscifi.instance.executive, not in its MODULES row"),
     ("import sqlite3\n", "pure module imports sqlite3"),
     ("import os\n", "pure module imports os"),
     ("Q = 'SELECT a FROM evidence'\n", "pure module carries SQL"),
@@ -451,3 +493,164 @@ def test_only_lineage_ends_a_proposal():
     writes = re.compile(r"UPDATE\s+mcs_proposals\s+SET\b[^;]*?'ended'", re.I | re.S)
     found = {rel for rel, text in _sources(".").items() if writes.search(text)}
     assert found == {"mcs/lineage.py"}
+
+
+_BELIEFS = "neuroscifi.instance.beliefs"
+HARNESS = "neuroscifi.acceptance.mcs"
+
+
+def _text(node):
+    """The value of a string constant, or of a + of string constants and an f-string of constant parts, else None."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _text(node.left), _text(node.right)
+        return None if left is None or right is None else left + right
+    if isinstance(node, ast.FormattedValue) and node.conversion == -1 and node.format_spec is None:
+        return _text(node.value)
+    if isinstance(node, ast.JoinedStr):
+        parts = [_text(v) for v in node.values]
+        return None if None in parts else "".join(parts)
+    return None
+
+
+def resolver_problems(source, rel):
+    """What lets a module select a benchmark resolver (lane 4-B): naming the installer or its variable, in code or in
+    any string (a + of constants and an f-string included); naming the beliefs module in a string (sys.modules[...],
+    importlib); storing to an attribute of beliefs, or reaching it through getattr / setattr / delattr / vars /
+    __dict__, under any name it is bound to (an import alias, `b = beliefs`, a dotted chain)."""
+    tree = ast.parse(source)
+    names, _ = bindings(source, rel)
+    aliases = {local for local, target in names.items() if target == _BELIEFS}
+    grown = True
+    while grown:                                    # b = beliefs; c = b
+        grown = False
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and _is_beliefs(node.value, names, aliases):
+                for target in node.targets:
+                    if isinstance(target, ast.Name) and target.id not in aliases:
+                        aliases.add(target.id)
+                        grown = True
+    found = [w for w in ("benchmark_resolver", "BENCHMARK_RESOLVER") if w in source]
+    for node in ast.walk(tree):
+        text = _text(node)
+        if text is not None:
+            if "benchmark_resolver" in text.lower():
+                found.append(f"a string names the benchmark resolver ({text!r})")
+            if re.fullmatch(r"[\w.]*instance\.beliefs", text):
+                found.append(f"a string names the beliefs module ({text!r})")
+        if _imported_by_name(node, names) and any("beliefs" in (_text(c) or "") for c in ast.walk(node)):
+            found.append("imports beliefs by name")             # fromlist included
+        if isinstance(node, ast.Call) and any(_is_beliefs(a, names, aliases) for a in node.args):
+            found.append("passes the beliefs module to a call")  # attrgetter(name)(beliefs) and the like
+        if isinstance(node, ast.Subscript) and any("beliefs" in (_text(c) or "") for c in ast.walk(node.slice)) and (
+                qualify(node.value, names) == "sys.modules" or
+                (isinstance(node.value, ast.Call) and getattr(node.value.func, "id", None) in ("globals", "vars"))):
+            found.append("looks the beliefs module up by name")
+        targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else \
+            [node.target] if isinstance(node, (ast.AugAssign, ast.AnnAssign)) else []
+        for target in targets:
+            if isinstance(target, (ast.Attribute, ast.Subscript)) and _is_beliefs(target.value, names, aliases):
+                found.append("stores to beliefs")
+        if isinstance(node, ast.Attribute) and node.attr == "__dict__" and _is_beliefs(node.value, names, aliases):
+            found.append("beliefs.__dict__")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and \
+                node.func.id in ("getattr", "setattr", "delattr", "vars") and node.args and \
+                _is_beliefs(node.args[0], names, aliases):
+            found.append(f"{node.func.id}(beliefs, ...)")
+    return found
+
+
+def _imported_by_name(node, names):
+    """Whether `node` is a call of importlib.import_module or __import__ with an argument."""
+    return isinstance(node, ast.Call) and bool(node.args) and (
+        (isinstance(node.func, ast.Name) and node.func.id == "__import__") or
+        qualify(node.func, names) == "importlib.import_module" or
+        (isinstance(node.func, ast.Name) and names.get(node.func.id) == "importlib.import_module"))
+
+
+def _is_beliefs(node, names, aliases):
+    return (isinstance(node, ast.Name) and node.id in aliases) or \
+        (isinstance(node, (ast.Name, ast.Attribute)) and qualify(node, names) == _BELIEFS)
+
+
+def test_only_the_measurement_harness_installs_a_benchmark_resolver():
+    """EVALUATION_PLAN 3.1 (lane 4-B): an arm's benchmark-only resolver is installed by
+    beliefs.install_benchmark_resolver, only in an arm's child process (the measurement harness's own), and nothing
+    under src/neuroscifi outside acceptance/mcs/ can select one (resolver_problems; the scan is shown to catch each
+    form below). The scan is a tripwire against accidents, not a proof: a module determined to reach the installer
+    (built names, objects passed around, exec) can evade a static scan. The belief hook calls plasticity.profiles and
+    reads nothing else of MCS but the grid's names (ARCHITECTURE 7.8)."""
+    named = {}
+    for path in sorted(SRC.rglob("*.py")):
+        rel = str(path.relative_to(SRC))
+        if rel.startswith("acceptance/mcs/") or rel == "instance/beliefs.py":
+            continue
+        found = resolver_problems(path.read_text(), rel)
+        if found:
+            named[rel] = found
+    assert named == {}
+    for evasion in (
+            "from . import beliefs as _b\ngetattr(_b, 'install_' + 'benchmark' + '_resolver')(print)\n",
+            "from . import beliefs\n_b = beliefs\nf = getattr(_b, NAME)\n",
+            "import sys\nsys.modules['neuroscifi.instance.beliefs'].__dict__['x'](print)\n",
+            "import importlib\nm = importlib.import_module('neuroscifi.' + 'instance.beliefs')\n",
+            "from .. import instance\ninstance.beliefs.READING_ERROR = 0.3\n",
+            "import neuroscifi.instance.beliefs as nb\nvars(nb)['_BENCH' + 'MARK_RESOLVER']\n",
+            "from . import beliefs\nb = beliefs\nc = b\nc.READING_ERROR = 0.3\n",
+            "from . import beliefs\nbeliefs.__dict__.get('x')\n",
+            "name = f'install_{\"benchmark\"}_resolver'\n",
+            "from . import beliefs\ndel beliefs.READING_ERROR\n",
+            "import operator\nfrom . import beliefs\noperator.attrgetter(NAME)(beliefs)\n",
+            "import sys\nm = sys.modules[PKG + '.beliefs']\n",
+            "from . import beliefs\nm = globals()['beliefs']\n",
+            "m = __import__('neuroscifi.instance', fromlist=['beliefs']).beliefs\n"):
+        assert resolver_problems(evasion, "instance/x.py"), evasion
+    assert resolver_problems("from . import beliefs\nbeliefs.compute(db, 'e')\nx = beliefs.READING_ERROR\n",
+                             "instance/x.py") == []
+    used = {node.attr for node in ast.walk(ast.parse((SRC / "instance/beliefs.py").read_text()))
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "plasticity"}
+    assert used == {"profiles", "Profile", "GRID", "DEFAULT", "PARAMETER"}
+
+
+def test_no_product_module_imports_the_measurement_package():
+    """Lane 4-B, LOW 5: no module under src/neuroscifi outside acceptance/ imports the measurement harness
+    neuroscifi.acceptance.mcs (where the only installer of a benchmark resolver lives), by an import statement, by an
+    import of neuroscifi.acceptance's `mcs`, or by importlib / __import__ with its name. mcs/cli.py holds the command
+    TEXT "python -m neuroscifi.acceptance.mcs.seal verify", a string the owner types, which is not an import; the other
+    packages of neuroscifi.acceptance (the doctor that `nsf setup` runs) are not the harness."""
+    found = {}
+    for path in sorted(SRC.rglob("*.py")):
+        rel = str(path.relative_to(SRC))
+        if rel.startswith("acceptance/"):
+            continue
+        source = path.read_text()
+        _, imported = bindings(source, rel)
+        bad = [name for name in imported if name == HARNESS or name.startswith(HARNESS + ".")]
+        names, _ = bindings(source, rel)
+        bad += [_text(node.args[0]) for node in ast.walk(ast.parse(source)) if _imported_by_name(node, names) and
+                (_text(node.args[0]) or "").lstrip(".").startswith(("acceptance.mcs", HARNESS))]
+        if bad:
+            found[rel] = bad
+    assert found == {}
+    for evasion in ("from neuroscifi.acceptance.mcs import seal\n", "import neuroscifi.acceptance.mcs.arms\n",
+                    "from ..acceptance import mcs\n", "from ..acceptance.mcs import arms as a\n",
+                    "import importlib\nimportlib.import_module('neuroscifi.acceptance.' + 'mcs.arms')\n"):
+        names, imported = bindings(evasion, "mcs/x.py")
+        texts = [_text(node.args[0]) for node in ast.walk(ast.parse(evasion)) if _imported_by_name(node, names)]
+        assert any(n.startswith(HARNESS) for n in imported + texts), evasion
+    _, imported = bindings("from .acceptance import doctor\n", "setup_cli.py")
+    assert not any(n.startswith(HARNESS) for n in imported)
+
+
+def test_only_the_owner_s_command_text_may_name_the_measurement_package():
+    """COMMAND_TEXT: the exact command string in cli.py passes; the same string in another module, a longer or
+    shorter string naming the package, and an import of it all stay problems."""
+    text = next(iter(COMMAND_TEXT["mcs/cli.py"]))
+    assert not [p for p in mcs_problems("mcs/cli.py", f"C = {text!r}\n") if p.startswith("names")]
+    assert "names neuroscifi.acceptance" in mcs_problems("mcs/status.py", f"C = {text!r}\n")
+    for other in (text + " --all", "neuroscifi.acceptance.mcs.seal", "run " + text):
+        assert "names neuroscifi.acceptance" in mcs_problems("mcs/cli.py", f"C = {other!r}\n"), other
+    assert any(p.startswith("imports neuroscifi.acceptance")
+               for p in mcs_problems("mcs/cli.py", "from neuroscifi.acceptance.mcs import seal\n"))
+

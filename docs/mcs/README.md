@@ -1,9 +1,10 @@
 # Metaplastic Cognitive System (MCS)
 
-Status: 2026-11-30. **Wave 0 only: discovery, design and the baseline. No MCS mechanism is built and nothing is
-switched on.** No MCS setting, table or command exists in the product; no preregistered look has been taken; no
-result of any MCS mechanism exists. Wave 0's foundation work (the forget-rule registry, the measurement package) is
-being written by other lanes on branch `mcs`, cut from `main` at `3beb6b7`, and changes no behaviour.
+Status: 2026-12-02, written when branch `mcs` was merged into `main`. **The prediction ledger and the first mechanism (M1) are built, the tools that would test M1 are only
+partly built, and M1 is off on every individual and cannot be switched on.** No rehearsal and no
+preregistered look has been run, the look ledger is empty, nothing is promoted, and no result of any MCS mechanism
+exists. What the merge holds, what it does not, and what must happen before any rehearsal or promotion is listed
+in "State at the merge" below and in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), section 10.
 
 MCS is the owner's programme (directive of 2026-11-29) to find out, by measurement, whether NeuroSciFi can become
 better at learning without becoming less reliable, less knowledgeable, less stable or less accountable. It follows
@@ -25,7 +26,27 @@ results stay negative.
 5. Inside the one individual: one memory, one authority, the existing ledger and gate; the owner adopts every change
    and the quiet switch wins over everything.
 
-## What has been done (Wave 0)
+## State at the merge (2026-12-02)
+
+| Part | State |
+|---|---|
+| Wave 0: audit, research assessment, design, evaluation plan, preregistration (corrections 1 to 47), baseline, forget rules | built, committed |
+| Wave 1: the prediction ledger, competence, `nsf mcs status`, `predictions`, `competencies`, `observe` | built, reviewed, committed; `mcs_observe` is the owner's setting |
+| Wave 4, M1's product path: the belief hook, the score table, deficiencies, proposals and their lifecycle, the limits, the sentinel, promotion, the owner's commands (`nsf mcs plasticity`, `deficiencies`, `proposals`, `history`, `approve`, `reject`, `cancel`, `rollback`, `pause`, `resume`, `mode`, `session --once`, `promote`, `revert`), schema 23 to 26 | built and independently reviewed; **off**: nothing is suggested or changed on an individual until M1 is promoted, and a promotion needs a verified, replicated look result that does not exist |
+| The look tool and the seal (`acceptance/mcs/final.py`, `seal.py`, `pinned.py`) | built and reviewed as code; **never run for real** |
+| The measurement harness (arms, driver, metrics, controls) | **partly built**: the comparison arms O, C1 to C3 and P1 and the driver run; the M1 arm itself and the arms XG, A1, A2, W and P2 are not built, so no rehearsal can run (KNOWN_LIMITATIONS 10.2) |
+| The rehearsal, the look, its replication | not run |
+| Waves 2-C, 3, 5, 6 and 7 (the source-relation track is withdrawn; background work, the console and Pocket surfaces, the later mechanisms) | not started |
+
+With M1 not active an individual's beliefs, decisions and tables are as before: an independent twin run against
+the code before it (40 pairs, every setting of `mcs_plasticity`, individuals holding no MCS record) gave identical
+results, with no MCS record written. That run was made on the tree just before four last small changes (a hint's
+wording, comments, the handling of a failing benchmark resolver, a core-dump limit in the harness); the suites
+were run again after them. One thing does change for every existing individual: the first command after the
+upgrade takes a safety copy and moves the file to schema 26, and refuses if it cannot
+([MIGRATIONS.md](../operations/MIGRATIONS.md)).
+
+## What was done in Wave 0
 
 | Step | State | Where |
 |---|---|---|
@@ -78,8 +99,9 @@ later wave and will be written only from what that wave measures.
 
 ## What is not claimed
 
-- No improvement of any kind is claimed. Wave 0 measured nothing new; every figure in these documents is an earlier
-  programme's or the audits' reading of the code.
+- No improvement of any kind is claimed. No look has been taken, so nothing was measured about M1; every figure in
+  these documents is an earlier programme's, the audits' reading of the code, or a development run that the
+  preregistration does not count.
 - Nothing is claimed about real use: there is no live individual with readings yet, and every planned measurement is
   "in synthetic worlds driven through the real modules".
 - The earlier programmes' negative results stand: the learning loop shows "no measured gain" and sits below a blind

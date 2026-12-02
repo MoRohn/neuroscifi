@@ -288,6 +288,26 @@ SITES = {
         (1, "owner", "`... seal open | complete` and the rehearsal, the look, a replay: one isolated interpreter, "
                      "started as an arm starts, that reports the platform, numpy and Python an arm sees "
                      "(Corrections 46, 47), measurement only"),
+    ("neuroscifi.acceptance.mcs.arms:run", "process"):
+        (1, "owner", "the look, a rehearsal or `scripts/bench_mcs_streams.py develop`: one isolated interpreter per "
+                     "arm and instance (pinned.command, its audit hook refusing spawns and connections) that drives "
+                     "a temporary individual and ends with the instance, measurement only"),
+    ("neuroscifi.acceptance.mcs.arms:_drive.ask", "loop"):
+        (2, "owner", "the look, a rehearsal or `scripts/bench_mcs_streams.py develop`: the parent writes one command to an "
+                     "arm's child and reads its one reply, each wait bounded by select until the run's deadline "
+                     "(arms.TIMEOUT), measurement only"),
+    ("neuroscifi.acceptance.mcs.pinned:namespaces.works", "process"):
+        (1, "owner", "`... seal open | complete`, the rehearsal and the look (through pinned.system()): at most two "
+                     "short probes, once per process, `unshare -rmn true` and `bwrap ... -- /bin/true`, that tell "
+                     "whether the arms' operating-system isolation is available here (the critic's ruling Q16), "
+                     "measurement only"),
+    ("neuroscifi.acceptance.mcs.controls:freeze", "process"):
+        (1, "owner", "the look's control V11: one read-only `git status` of the measured tree, measurement only"),
+    ("neuroscifi.mcs.promotion:required", "process"):
+        (1, "owner", "`nsf mcs promote`: one isolated interpreter (`-I -B -S`, a fixed small environment) that imports "
+                     "neuroscifi.mcs.session from the installed package to list the files the mechanism loads, so the "
+                     "look's pinned files can be checked for completeness (ARCHITECTURE 12.4); it ends with the "
+                     "command and writes nothing"),
 }
 
 

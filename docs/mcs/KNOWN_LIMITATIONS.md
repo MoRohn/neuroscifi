@@ -231,3 +231,90 @@ section, generated from `instance/forget_rules.py` and pinned by a test). Beside
 - **A proposal that was waiting for the owner can disappear.** After a forget in its epoch, or after readings
   there expired without being kept, a supported proposal is ended and tested again from new readings. The
   owner's view is to say so in plain words; the writers that show proposals are not built.
+
+## 10. State at the merge into `main` (2026-12-02): what is not done
+
+Branch `mcs` was merged on the owner's instruction to land what was built. This section is the honest remainder.
+
+### 10.1 Nothing is shown to work
+
+- **No rehearsal and no look has been run.** The look ledger (`docs/quality/evidence/mcs_final_uses.jsonl`) is
+  empty. M1 holds no `retain` row anywhere, so on every individual nothing is suggested, applied or changed,
+  whatever `mcs_plasticity` says. Whether M1 helps is unknown.
+- **The code is ahead of the preregistration's text.** An independent critic ruled on 40 questions about the built
+  rules (Q1 to Q40). Fifteen rulings replace a rule. Eight of them are built: a decided outcome is stored
+  apart from the running score (Q1); no deficiency opens while a scope is held or its limits refuse, or while M1
+  is not active (Q2, Q11); a `seal verify` report with an unknown commit is refused (Q8); an apply closes its
+  deficiency (Q10); an applied change whose segment ends is reset and withdrawn (Q18); the pinned files are the
+  run-time set plus the import closure (Q31); the isolation wrapper (Q16, not yet used by the arms). Built besides:
+  no draft from a deficiency opened before a regret rollback (Q5), the stray-copy check (Q15), the compute cap as
+  CPU time (Q32), the machine record (Q33, Q34). **Their registered wording (Correction 48) is not written**, and
+  it must be committed before any freeze. **Seven replacing rulings are not built, and the critic's condition is
+  that each is built before the code is pinned for a rehearsal:** the strict belief read (Q14: neither the
+  product's `reading_probability(strict=...)` nor its use in the arms exists), the cost ceiling at the 95th
+  percentile on the frozen tree (Q36), and the harness's metric rulings (Q24 to Q28). Also not built: the seams
+  (Q22, Q23) and the harness's Q12, Q21 (showing on the frozen tree that a governance sweep leaves M1's table
+  unchanged), Q35, Q37 and Q38. Q39 (two sparse sources showing one estimate) was traced to legitimate pooling
+  and the command now says so, but the critic has not closed it. Questions Q41 to Q130 are not ruled.
+- **Three points for the critic that the builds raised.** A deficiency whose candidate would be a second reversal
+  no longer opens, so the sentinel's reversal hold (which only the owner clears) is now rare: less restrictive, and
+  any count of such holds would under-count. The move that writes `supported` stores the running score, not the
+  score at the decision, because schema 26 drops `due` and `due_f` on that move. A `supported` result can be
+  written, after a wait, while the running score has since fallen: the apply's own re-check is what then refuses.
+- **One decision was the coordinator's, not ruled:** a deficiency whose candidate equals the value in force is
+  closed `no_longer_holds` when no live proposal rests on it.
+
+### 10.2 Before any rehearsal or look
+
+- **No freeze is possible today.** Eight product lines trip the pinned-files rule (an import by a name that is not
+  a literal, or through a package without `__init__.py`): `archive.py:18`, `artifacts/adapters/__init__.py:57` and
+  `:112-113`, `artifacts/adapters/_b1.py:16`, `_b2.py:27`, `artifacts/make/__init__.py:34`, `instance/cli.py:425`.
+  Three import tricks are neither refused nor disclosed, and four harmless constructs are refused.
+- **The harness cannot run a rehearsal.** The M1 arm itself and the arms XG, A1, A2, W and P2 are not built, nor
+  are M1's conditions read from its own records; `controls.harness()` therefore refuses, and controls V1, V2 and
+  V6 are not computed. The registered CPU cap is not bound (an interim 600 seconds is used, and the registered
+  rule would end some P1 runs); the reply line the parent reads and the canary scan are unbounded; routes past the
+  child's guard remain (sqlite's own file opening and extensions, sibling runs' folders, reverse DNS, a signal to
+  the parent); the owner's window counts a change after the scope's last reading. The arms do not start through
+  the isolation wrapper, and when they do, bubblewrap's own `PWD` makes
+  every arm fail its isolation report until it is removed; a signal death arrives as 128 + the signal under the
+  wrapper; the CPU of a process a child forks and never waits for is not counted; there is no per-child memory or
+  file-size limit; the predictive read is not verified to use the resolver; seven mutants of the harness and three
+  of the look tool survive. Whether an arm must also be kept from the measurement package's other files (only the
+  worlds are hidden today) is an open question for the critic.
+- **The wrapper hides the repository only because this checkout lies under the home directory.** A checkout
+  elsewhere would leave its `.git` readable to an arm.
+- **Personal data.** Nothing the look tool and the seal write (checked on their five written files) holds a home path, the user name or the host name, with one known
+  hole: a home path written directly before `.`, `_` or `-` is not replaced when the home folder's name does not
+  contain the user name. The repository's public address and the operator's notes are written as given.
+- **The belief hook's cost** was last measured one round before its final changes (95th-percentile ratio 1.036 for
+  `compute`, 1.048 for `decide`, against a ceiling of 1.05) and must be measured again on the frozen tree.
+- **The owner's open questions** (twenty, among them the branch protection that the first look's push witness
+  needs) are not asked yet.
+
+### 10.3 Before any promotion: owner-facing faults that exist only while M1 is active
+
+None can be reached today, because nothing is promoted.
+
+- After two applied changes on one source, `nsf mcs rollback` undoes only the later one; a second rollback says
+  there is nothing to roll back while the first change stays in force, and `nsf mcs plasticity` still offers the
+  command. `nsf mcs mode off` does return every source to the standard.
+- On a setup the belief path cannot read (more than six confirmed mechanism changes) with a tuned setting in
+  force: `approve` records an approval with a false sentence, `cancel` and `mode off` print a raw message, and
+  `mode off` stops part-way (the setting is off and nothing tuned is used, but the resets are not written).
+- `nsf mcs plasticity` promises a note "at the next session" for a source whose next candidate would be a second
+  reversal; none comes.
+- After consolidation was turned off and on again, `nsf mcs proposals` gives the wrong cause for suggestions that
+  ended.
+- A suggestion whose result is decided but waits under a pause is described two ways at once.
+- The sentinel's reversal hold is placed again at the next session after the owner's `resume`.
+- The apply-time re-check between the two bounds has no killing test.
+- A damaged saved `mcs_plasticity` reads as off, and the next session then resets tuned settings.
+
+### 10.4 Smaller, later
+
+The commands' remaining wording list (raw setting names, "stretch", long sentences, `inspect` on a proposal,
+deficiency or hold id), the commands' plants and mutants not re-run after their last round, a showing count kept
+in ended proposals, the console's guard for a malformed skipped-revision note, Pocket's outbox end-to-end failure
+and the intermittent tests, which wait for the owner's end-to-end pass.
+
