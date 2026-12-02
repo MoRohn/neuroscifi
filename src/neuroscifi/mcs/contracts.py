@@ -192,7 +192,12 @@ PROPOSAL_BASIS_KEYS = ("a", "b", "segment_start", "forward_score", "last_a", "la
 # Keys a non-ended proposal's basis may hold besides those (migration 25). `paused`: 1 when the last pass was not clear
 # (7.6: the next stretch is not counted), 0 when it was, a bit as JSON_KINDS says; a basis written without it (before
 # migration 25) reads as 0. An `ended` basis holds ENDED_BASIS_KEYS only.
-PROPOSAL_BASIS_OPTIONAL_KEYS = ("paused",)
+# `due` and `due_f` (migration 26; Correction 48, the critic's ruling Q1): the outcome a forward test reached at the
+# pass where F first crossed a bound, one of DUE_OUTCOMES, and F at that pass, while it waits to be written (a hold, or
+# the owner's attention full); both or neither, only while `experimenting`, never changed once set, and removed by the
+# move that leaves `experimenting` (the written outcome is never the other word: a decided test is never re-decided).
+PROPOSAL_BASIS_OPTIONAL_KEYS = ("paused", "due", "due_f")
+DUE_OUTCOMES = (SUPPORTED, UNSUPPORTED)
 ENDED_BASIS_KEYS = ("segment_start", "readings")   # an `ended` proposal: segment start, a + b at naming (Corr. 46)
 PROPOSAL_HISTORY_KEYS = ("state", "at", "by", "reason", "state_version", "outcome")       # one per transition
 PROPOSAL_HISTORY_REQUIRED = ("state", "at", "by", "state_version")    # reason and outcome only when there is one
@@ -212,7 +217,8 @@ REASON_OPEN_QUESTION = "open_question"       # an apply refused while the epoch 
 REASONS = (REASON_NO_LONGER_HOLDS, REASON_REGRET, REASON_OPEN_QUESTION)
 DEFICIENCY_CLOSE_REASONS = (REASON_NO_LONGER_HOLDS, "segment_ended", "mechanism_reverted", "setting_off",
                             "no_candidate",   # migration 24: no grid value remains whose projection is not excluded
-                            "rolled_back")    # migration 25 (Correction 48): the sentinel's regret rollback closed it
+                            "rolled_back",    # migration 25 (Correction 48): the sentinel's regret rollback closed it
+                            "applied")        # migration 26 (Q10): its proposal's apply closed it, in that transaction
 # The owner's reasons for `nsf mcs reject ID --reason CODE` (migration 24; the documents name none: a minimal list in
 # plain words, for their author to confirm): not now; the value proposed is wrong; never change this scope; another.
 REJECT_REASONS = ("not_now", "wrong_value", "do_not_change_this", "other")
@@ -248,6 +254,7 @@ JSON_KINDS = {"a": "count", "b": "count", "segment_start": "count", "readings": 
               "last_b": "count", "state_version": "count", "to_index": "index", "forward_score": "score", "at": "time",
               "variant": PROPOSAL_RULE_VERSIONS, "state": PROPOSAL_STATES, "by": ACTORS,
               "reason": REASONS + DEFICIENCY_CLOSE_REASONS[1:4] + REJECT_REASONS, "outcome": PROPOSAL_OUTCOMES,
-              "p": "probability", "llr": "score", "value": "bit", "paused": "bit"}
+              "p": "probability", "llr": "score", "value": "bit", "paused": "bit", "due": DUE_OUTCOMES,
+              "due_f": "score"}
 W4_JSON_KEYS = tuple(dict.fromkeys(DEFICIENCY_MEASURE_KEYS + PROPOSAL_BASIS_KEYS + PROPOSAL_BASIS_OPTIONAL_KEYS
                                    + ENDED_BASIS_KEYS + PROPOSAL_HISTORY_KEYS + PROFILE_BASIS_KEYS))

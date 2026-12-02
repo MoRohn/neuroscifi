@@ -54,9 +54,12 @@ def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base
     assert now == expected                          # every compute, explain, decide, alarm, match and table row
 
     before, after = _objects(base_path), _objects(tmp_path / "s1.sqlite")
-    assert {k: v for k, v in after.items() if k in before} == before          # nothing of the base changed
+    again = {("trigger", "mcs_predictions_never_replaced")}       # 26: no REPLACE over a rowid (test_schema_26)
+    assert {k: v for k, v in after.items() if k in before and k not in again} == \
+        {k: v for k, v in before.items() if k not in again}          # nothing else of the base changed
     added = set(after) - set(before)
-    repaired = {"mcs_predictions_shape_i", "mcs_predictions_shape_u", "mcs_refs_shape"}   # the Wave 1 tables' checks
+    repaired = {"mcs_predictions_shape_i", "mcs_predictions_shape_u", "mcs_refs_shape",   # the Wave 1 tables' checks
+                "mcs_refs_never_replaced"}                                             # (26)
     assert repaired <= {n for _, n in added}
     assert all(any(n == t or n.startswith(t + "_") or n.startswith("sqlite_autoindex_" + t) for t in W4)
                for _, n in added if n not in repaired)
@@ -73,9 +76,16 @@ def test_s1_with_plasticity_off_computes_and_leaves_what_the_lane_base_does(base
     assert (born.pop("schema_version"), born_before.pop("schema_version")) == (schema.SCHEMA_VERSION, 22)
     assert born == born_before and new_meta == old_meta
     with closing(sqlite3.connect(tmp_path / "s1.sqlite")) as made:
-        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 25
+        assert made.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 26
 
 
+# what migration 26 changes and adds in a file (test_schema_26)
+CHANGED_26 = {("trigger", n) for n in ("mcs_predictions_never_replaced", "mcs_deficiencies_never_replaced",
+                                       "mcs_proposals_never_replaced", "mcs_holds_never_replaced",
+                                       "mcs_counts_never_replaced", "mcs_predictions_shape_i",
+                                       "mcs_predictions_shape_u")}
+ADDED_26 = {("trigger", n) for n in ("mcs_proposals_due_kept", "mcs_deficiencies_closed_applied",
+                                     "mcs_profiles_never_replaced", "mcs_refs_never_replaced")}
 HEAD_23 = "f663db7"          # the commit lane 4-C1 started from: schema 23
 
 
@@ -102,12 +112,13 @@ def test_s1_against_schema_23_differs_by_migration_24_only(head, tmp_path):
                        ("trigger", "mcs_proposals_bounded_json_i"), ("trigger", "mcs_proposals_bounded_json_u"),
                        ("trigger", "mcs_proposals_moved_by_the_rules"), ("trigger", "mcs_profiles_bounded_json"),
                        ("trigger", "mcs_deficiencies_bounded_json_i"),
-                       ("trigger", "mcs_deficiencies_bounded_json_u")}     # (the last four: migration 25)
+                       ("trigger", "mcs_deficiencies_bounded_json_u")     # (the last four: migration 25)
+                       } | CHANGED_26
     assert set(after) - set(before) == {("trigger", "mcs_profiles_by_given"),
-                                        ("index", "mcs_holds_uncleared")} and not set(before) - set(after)
+                                        ("index", "mcs_holds_uncleared")} | ADDED_26 and not set(before) - set(after)
     old, new = _rows(head_path), _rows(tmp_path / "s1.sqlite")
     assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
     old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
     born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
-    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (25, 23)
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (26, 23)
     assert born == born_before and new_meta == old_meta

@@ -1373,10 +1373,20 @@ bits, not against itself.
 ## 14. Migrations, the pre-migration checkpoint, and what rollback means
 
 - Two forward-only migrations: 22 (Wave 1: `mcs_predictions`, `mcs_refs`; built) and 23 (Wave 4: the other five
-  tables and the setting `mcs_plasticity`; built, under review). The current version is 23. Version 23 also
+  tables and the setting `mcs_plasticity`; built, under review). Version 23 also
   repairs the shape checks of the two Wave 1 tables, with three added triggers (section 3.1).
   Each is one transaction, `CREATE ... IF NOT EXISTS`, appended last. Migrations run on open whatever the settings
   are (`store.py:764`, `schema.migrate` :1083).
+- **Versions 24 to 26 (added 2026-12-02; each is described in full in
+  [MIGRATIONS.md](../operations/MIGRATIONS.md)). The current version is 26.** Version 24 records who wrote each
+  profile revision and the owner's reject reasons, and lets a deficiency stand with no candidate left. Version 25
+  adds a proposal's paused bit and a hold lookup that does not scan cleared holds. Version 26 adds, as triggers
+  only: a proposal's basis may hold `due` (supported or unsupported) and `due_f` (F at the pass where it first
+  crossed a bound), both or neither, only while experimenting, unchanged until the move that writes that same
+  outcome removes them; a deficiency may close `applied`, only while a proposal resting on it holds the profile in
+  force by its `applied` revision; an INSERT OR REPLACE over an existing rowid is refused on every MCS table; a
+  prediction's JSON refuses a duplicate key and the integer -0. No row is rewritten; the safety copy is taken
+  before it as before 22 to 25; software of schema 25 refuses a version-26 file.
 - **Pre-migration checkpoint: a short-lived safety net, not the way back.** Before the first MCS migration,
   `store.open_existing` (:756) takes a checkpoint of the file as it is (schema 21) through `checkpoints.create`
   (:83), into the individual's usual checkpoint folder (`checkpoints.default_dir` :67), registered like any other.

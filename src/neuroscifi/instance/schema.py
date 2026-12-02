@@ -663,7 +663,6 @@ _TRIGGERS_24 = {
 # word and the words in mcs_profiles_by_given, so a later word is a trigger change. No row's content changes: a basis
 # without `paused` stays valid and reads as 0.
 MCS_PAUSED_VERSION = 25
-MCS_LAST_VERSION = 25       # the last MCS migration: store takes its safety copy before any of them (ARCHITECTURE 14)
 _MCS6_BASIS_OPTIONAL = ("paused",)                                          # contracts.PROPOSAL_BASIS_OPTIONAL_KEYS
 _W6_KINDS = _W5_KINDS | {"paused": "bit"}                                   # contracts.JSON_KINDS
 _MCS6_TRANSITIONS = _MCS4_TRANSITIONS + (("approved", "expired"),)          # contracts.PROPOSAL_TRANSITIONS
@@ -764,6 +763,129 @@ _REBUILD_25 = (
     f"INSERT INTO main.mcs_profiles(rowid, {', '.join(_PROFILE_COLUMNS)}) SELECT kept_rowid, "
     f"{', '.join(_PROFILE_COLUMNS)} FROM temp.mcs_profiles_25 ORDER BY kept_rowid;\n"
     "DROP TABLE temp.mcs_profiles_25;\n" + ";\n".join((*_PROFILE_INDEXES_25, *_PROFILE_TRIGGERS_25)) + ";\n")
+
+# Version 26 (MCS Wave 4; PREREGISTRATION Correction 48, the critic's rulings Q1 and Q10): a proposal's basis may hold
+# the outcome its forward test reached at the pass where F first crossed a bound (`due`: supported or unsupported) and
+# F at that pass (`due_f`), while the outcome waits to be written (a hold, or the owner's attention full: the proposal
+# is still `experimenting` then). Both or neither; only while `experimenting`; `due_f` on the side of 0 its word says
+# (the bounds themselves are plasticity's: ln 5 + beta is far from 0); once set, never changed while it stays
+# experimenting, removed only by the move that leaves it, and the outcome that move writes is never the other word
+# (mcs_proposals_due_kept). A deficiency may close `applied`, and only while a proposal resting on it is approved or
+# applied with its `applied` revision the one in force (the apply's transaction: mcs_deficiencies_closed_applied).
+# Hardening: an INSERT OR REPLACE naming the rowid of a row it would delete is refused on every MCS table (a REPLACE
+# deletes without a trigger); the Wave 1 JSON values (a prediction's distribution and outcome) refuse a key written
+# twice and the integer -0, as the Wave 4 ones do from 25. The triggers are dropped and created again; no table is
+# rebuilt and no row changes (every check is BEFORE INSERT or BEFORE UPDATE of the new value only).
+MCS_DUE_VERSION = 26
+MCS_LAST_VERSION = 26       # the last MCS migration: store takes its safety copy before any of them (ARCHITECTURE 14)
+_MCS7_DUE = ("supported", "unsupported")                                    # contracts.DUE_OUTCOMES
+_MCS7_BASIS_OPTIONAL = _MCS6_BASIS_OPTIONAL + ("due", "due_f")              # contracts.PROPOSAL_BASIS_OPTIONAL_KEYS
+_W7_KINDS = _W6_KINDS | {"due": _MCS7_DUE, "due_f": "score"}                # contracts.JSON_KINDS
+_MCS7_CLOSE_REASONS = _MCS6_CLOSE_REASONS + ("applied",)                    # contracts.DEFICIENCY_CLOSE_REASONS
+
+
+def _key(expr, key, how="json_extract"):
+    """SQL: json_extract (or json_type) of `key` in the JSON text `expr`, NULL when it is not a JSON object."""
+    return f"{how}(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'object' THEN {expr} END, '$.{key}')"
+
+
+def _due_bad(expr, state):
+    """SQL: the basis `expr` of a proposal in `state` holds `due` without `due_f` or the other way round, or holds them
+    outside `experimenting`, or with due_f not on the side of 0 its word says."""
+    due, f = _key(expr, "due"), _key(expr, "due_f")
+    return (f"(({_key(expr, 'due', 'json_type')} IS NULL) != ({_key(expr, 'due_f', 'json_type')} IS NULL) "
+            f"OR ({_key(expr, 'due', 'json_type')} IS NOT NULL AND ({state} IS NOT 'experimenting' "
+            f"OR NOT (({due} = 'supported' AND {f} > 0) OR ({due} = 'unsupported' AND {f} < 0)))))")
+
+
+def _rowid_taken(table):
+    """SQL, in a BEFORE INSERT trigger: the insert names a rowid (an automatic one reads -1) that a row of `table`
+    holds, or one below 1, which no writer names: an INSERT OR REPLACE would delete that row without a trigger."""
+    return f"(NEW.rowid != -1 AND (NEW.rowid < 1 OR EXISTS (SELECT 1 FROM {table} WHERE rowid=NEW.rowid)))"
+
+
+def _w1_twice(expr):
+    """SQL: an object in the Wave 1 JSON text `expr` has a key written twice (json_tree reads both)."""
+    return (f"EXISTS (SELECT 1 FROM json_tree(CASE WHEN json_valid({expr}) THEN {expr} END) t "
+            f"WHERE typeof(t.key) = 'text' GROUP BY t.parent, t.key HAVING count(*) > 1)")
+
+
+def _w1_minus_zero(expr):
+    """SQL: the Wave 1 JSON text `expr` holds the integer -0 as a value or in a list (it holds no string)."""
+    return f"{expr} GLOB '*[:,[]-0[],}}]*'"
+
+
+def _again(name, statement, old, new):
+    """`statement` (trigger `name`, as an earlier version created it) dropped and created again with `old` replaced by
+    `new`."""
+    statement = statement.split(";\n", 1)[1] if statement.startswith("DROP TRIGGER") else statement
+    assert statement.count(old) == 1, name
+    return f"DROP TRIGGER IF EXISTS {name};\n" + statement.replace(old, new)
+
+
+_BASIS_OBJECT_25 = _object_bad("NEW.basis", _W6_KINDS, _MCS4_BASIS_KEYS + _MCS6_BASIS_OPTIONAL, _MCS4_BASIS_KEYS)
+_BASIS_BAD_26 = ("(" + _BASIS_BAD_25.replace(_BASIS_OBJECT_25, _object_bad(
+    "NEW.basis", _W7_KINDS, _MCS4_BASIS_KEYS + _MCS7_BASIS_OPTIONAL, _MCS4_BASIS_KEYS)) +
+    f" OR {_due_bad('NEW.basis', 'NEW.state')})")
+assert _BASIS_BAD_25.count(_BASIS_OBJECT_25) == 1
+_W1_OUTCOME = _w1_numbers_bad("NEW.outcome")
+_W1_DISTRIBUTION = _w1_numbers_bad("NEW.distribution")
+_OLD_DUE = _key("OLD.basis", "due")
+_TRIGGERS_26 = {
+    name: _again(name, _TRIGGERS_25[name], _BASIS_BAD_25, _BASIS_BAD_26)
+    for name in ("mcs_proposals_bounded_json_i", "mcs_proposals_bounded_json_u")} | {
+    "mcs_deficiencies_closed_once": _again("mcs_deficiencies_closed_once", _TRIGGERS_25["mcs_deficiencies_closed_once"],
+                                           _words(_MCS6_CLOSE_REASONS), _words(_MCS7_CLOSE_REASONS)),
+    # Q1: a decided test is never re-decided. While `due` is set (only in experimenting), it and due_f stay as they
+    # are; the move that leaves experimenting removes them (_due_bad), and writes no outcome but the decided one
+    "mcs_proposals_due_kept": f"""DROP TRIGGER IF EXISTS mcs_proposals_due_kept;
+    CREATE TRIGGER IF NOT EXISTS mcs_proposals_due_kept BEFORE UPDATE OF basis, state ON mcs_proposals
+      WHEN {_key('OLD.basis', 'due', 'json_type')} IS NOT NULL AND (
+        (NEW.state = OLD.state AND ({_key('NEW.basis', 'due')} IS NOT {_OLD_DUE}
+          OR {_key('NEW.basis', 'due_f')} IS NOT {_key('OLD.basis', 'due_f')}))
+        OR (NEW.state IN ('supported','unsupported') AND NEW.state IS NOT {_OLD_DUE})
+        OR (NEW.state = 'inconclusive' AND {_OLD_DUE} = 'unsupported'))
+      {_refuse('a decided MCS forward test is never decided again: its due outcome is kept until it is written')}""",
+    # Q10: closed `applied` only at the apply: a proposal resting on it is approved or applied, and the revision in
+    # force of its scope is the `applied` one naming it (written first, in the apply's transaction)
+    "mcs_deficiencies_closed_applied": f"""DROP TRIGGER IF EXISTS mcs_deficiencies_closed_applied;
+    CREATE TRIGGER IF NOT EXISTS mcs_deficiencies_closed_applied BEFORE UPDATE OF status, close_reason ON
+      mcs_deficiencies WHEN NEW.close_reason = 'applied' AND OLD.status = 'open' AND NOT EXISTS (
+        SELECT 1 FROM mcs_proposals p WHERE p.deficiency_id = OLD.id AND p.state IN ('approved','applied')
+          AND (SELECT state || ':' || coalesce(proposal_id, '') FROM mcs_profiles WHERE scope_digest=p.scope_digest
+            AND parameter=p.parameter ORDER BY revision DESC LIMIT 1) = 'applied:' || p.id)
+      {_refuse('an MCS deficiency closes applied only at the apply of a proposal resting on it')}""",
+    # no REPLACE over another row's rowid, on any MCS table
+    "mcs_predictions_never_replaced": _again("mcs_predictions_never_replaced",
+                                             _TRIGGERS_22["mcs_predictions_never_replaced"], "WHERE id=NEW.id)",
+                                             f"WHERE id=NEW.id) OR {_rowid_taken('mcs_predictions')}"),
+    "mcs_deficiencies_never_replaced": _again("mcs_deficiencies_never_replaced",
+                                              _TRIGGERS_23["mcs_deficiencies_never_replaced"], "WHERE id=NEW.id)",
+                                              f"WHERE id=NEW.id) OR {_rowid_taken('mcs_deficiencies')}"),
+    "mcs_proposals_never_replaced": _again("mcs_proposals_never_replaced",
+                                           _TRIGGERS_23["mcs_proposals_never_replaced"], "WHERE id=NEW.id)",
+                                           f"WHERE id=NEW.id) OR {_rowid_taken('mcs_proposals')}"),
+    "mcs_holds_never_replaced": _again("mcs_holds_never_replaced", _TRIGGERS_23["mcs_holds_never_replaced"],
+                                       "WHERE id=NEW.id)", f"WHERE id=NEW.id) OR {_rowid_taken('mcs_holds')}"),
+    "mcs_counts_never_replaced": _again("mcs_counts_never_replaced", _TRIGGERS_23["mcs_counts_never_replaced"],
+                                        "AND event=NEW.event)",
+                                        f"AND event=NEW.event) OR {_rowid_taken('mcs_counts')}"),
+    "mcs_profiles_never_replaced": f"""DROP TRIGGER IF EXISTS mcs_profiles_never_replaced;
+    CREATE TRIGGER IF NOT EXISTS mcs_profiles_never_replaced BEFORE INSERT ON mcs_profiles
+      WHEN {_rowid_taken('mcs_profiles')} {_refuse('an MCS record is never rewritten')}""",
+    "mcs_refs_never_replaced": f"""DROP TRIGGER IF EXISTS mcs_refs_never_replaced;
+    CREATE TRIGGER IF NOT EXISTS mcs_refs_never_replaced BEFORE INSERT ON mcs_refs
+      WHEN {_rowid_taken('mcs_refs')} {_refuse('an MCS reference is never rewritten')}""",
+    # the Wave 1 JSON values: no key twice, no -0 (as the Wave 4 ones from 25)
+    "mcs_predictions_shape_i": _again("mcs_predictions_shape_i", _TRIGGERS_23["mcs_predictions_shape_i"],
+                                      f"OR {_W1_DISTRIBUTION} OR {_W1_OUTCOME}",
+                                      f"OR {_W1_DISTRIBUTION} OR {_W1_OUTCOME} OR {_w1_twice('NEW.distribution')} "
+                                      f"OR {_w1_twice('NEW.outcome')} OR {_w1_minus_zero('NEW.distribution')} "
+                                      f"OR {_w1_minus_zero('NEW.outcome')}"),
+    "mcs_predictions_shape_u": _again("mcs_predictions_shape_u", _TRIGGERS_23["mcs_predictions_shape_u"],
+                                      f"OR {_W1_OUTCOME}", f"OR {_W1_OUTCOME} OR {_w1_twice('NEW.outcome')} "
+                                      f"OR {_w1_minus_zero('NEW.outcome')}"),
+}
 
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
@@ -1710,6 +1832,13 @@ MIGRATIONS = [
     -- copied with their rowids, in this migration's transaction, before its triggers exist again). DROP and CREATE
     -- IF NOT EXISTS throughout, so the statements can run again on a file that has them.
     """ + ";\n".join(_TRIGGERS_25.values()) + ";\n" + _INDEX_25 + ";\n" + _REBUILD_25,
+    # ---- version 26 (MCS Wave 4, Correction 48 rulings Q1 and Q10: a decided outcome waits in the basis; applied) ---
+    """
+    -- mcs_proposals.basis may hold `due` and `due_f` while experimenting (mcs_proposals_due_kept keeps them); a
+    -- deficiency may close `applied` at its proposal's apply (mcs_deficiencies_closed_applied); no REPLACE over a
+    -- rowid on any MCS table; no key twice and no -0 in a prediction's JSON. Triggers only, DROP and CREATE IF NOT
+    -- EXISTS, so the statements can run again on a file that has them; no row is read or written.
+    """ + ";\n".join(_TRIGGERS_26.values()) + ";\n",
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

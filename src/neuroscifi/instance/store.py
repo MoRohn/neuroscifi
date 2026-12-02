@@ -385,6 +385,25 @@ def config(db):
     return InstanceConfig.from_json(_meta(db, "config"))
 
 
+def plasticity_mode(db) -> str:
+    """config(db).mcs_plasticity, the same in every case, without building the whole settings (the belief path reads
+    it at every assessment, ARCHITECTURE 7.8): the same row and the same parse, so a missing row raises NotFound and a
+    row that is not JSON, or not a JSON object, raises as config does; an absent value is the default "off", and a
+    damaged one (not one of MCS_PLASTICITY) reads as "off" and is reported once per process, as config reports it.
+    Other settings are not looked at, so their damage is reported by config, not here."""
+    raw = json.loads(_meta(db, "config"))
+    if not isinstance(raw, dict):
+        raise ValueError("the settings are not a JSON object")
+    value = raw.get("mcs_plasticity", InstanceConfig.mcs_plasticity)
+    if _SETTABLE["mcs_plasticity"](value):
+        return value
+    if "mcs_plasticity" not in _REPORTED:
+        _REPORTED.add("mcs_plasticity")
+        logging.getLogger(__name__).warning("the saved instance setting %s is not a valid value and is not used as "
+                                            "saved (nsf config says what applies)", "mcs_plasticity")
+    return "off"
+
+
 def sound_number(value, low=None, high=None) -> bool:
     """Whether a value read from a stored setting or record is a number (never a bool) that is finite, within what a
     float can hold, and within [low, high] where given. Judged without converting it: JSON holds integers of any size,
@@ -898,8 +917,8 @@ def _folder_problem(folder):
 
 
 def _checkpoint_before_mcs(db, path):
-    """Before an MCS migration (schema.MCS_FIRST_VERSION 22 to MCS_LAST_VERSION 25) runs on an existing individual,
-    take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take a file at 22 to 24 as it is, take a
+    """Before an MCS migration (schema.MCS_FIRST_VERSION 22 to MCS_LAST_VERSION 26) runs on an existing individual,
+    take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take a file at 22 to 25 as it is, take a
     checkpoint of it (checkpoints.create, into
     checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes
     (UPGRADE_LOCK; the version is read again once it is held, so however many processes open the file at once exactly
@@ -908,7 +927,7 @@ def _checkpoint_before_mcs(db, path):
     saved, no MCS migration is applied and WritesPaused says why in one sentence with both ways forward: fix
     what is wrong (make room, a folder that can be written), or repeat the command with
     NSF_MIGRATE_WITHOUT_CHECKPOINT=1.
-    One copy for a file going from 21 or older to 25, taken at 21. No copy is taken for a file already at 25 or
+    One copy for a file going from 21 or older to 26, taken at 21. No copy is taken for a file already at 26 or
     later, for one that holds only what `nsf init` wrote
     (_holds_nothing), or with that variable set to 1 (said on stderr). Returns the checkpoint's row, or None."""
     import fcntl
@@ -924,7 +943,7 @@ def _checkpoint_before_mcs(db, path):
     if db.execute("PRAGMA query_only").fetchone()[0] or not os.access(path, os.W_OK):
         raise WritesPaused(f"This individual cannot be upgraded to this version of NeuroSciFi because its file {path} "
                            "cannot be written; let the user that runs NeuroSciFi write it, then run the command again.")
-    at = migrate(db, until=MCS_FIRST_VERSION - 1)          # 21, or 22 to 24 for a file already there
+    at = migrate(db, until=MCS_FIRST_VERSION - 1)          # 21, or 22 to 25 for a file already there
     if at >= MCS_LAST_VERSION or _holds_nothing(db):
         return None                         # (migrate is safe across processes; open_existing applies the rest)
     from . import checkpoints       # lazy: checkpoints imports this module

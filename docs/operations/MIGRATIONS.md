@@ -2,7 +2,7 @@
 
 ## 1. How the instance database is versioned
 
-The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
+The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (26 with a forward test's decided result kept while it waits, the close reason `applied` and the refusal of a replace over an MCS record; 25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
 
 - **Forward only.** Opening an instance with `nsf` applies every pending migration in order, each in one transaction that also sets `user_version`. The version is read again under the write lock, so two processes opening an old file at once apply each migration once; a migration that fails is rolled back. There are no down-migrations. A released migration is never edited; changes arrive as a new migration.
 - **Newer than the software is refused.** If `user_version` is greater than the software's version, the command stops with "Instance schema N is newer than this software (M)" and changes nothing. Do not run older software on a database an upgrade has opened.
@@ -191,6 +191,30 @@ row's content and takes milliseconds. Before applying it, the software takes the
 schema 25 is newer than this software (24)"); going back means installing the earlier software and putting back
 your own copy of the file from before the upgrade (section 2, Rollback). Unlike version 24, this migration's
 statements can run a second time on a file that has them and change nothing.
+
+**Version 26 (the Metaplastic Cognitive System, Wave 4; PREREGISTRATION Correction 48, the critic's rulings Q1 and
+Q10).** A forward test's result is decided at the first check where its score crosses a bound, but it may have to
+wait before it is recorded: while a hold is on, or while the owner already has as many proposals waiting as the
+limit allows. From this version the decision is kept in the proposal while it waits: `due` holds the result
+(`supported` or `unsupported`) and `due_f` holds the score at the check where it was decided. The database accepts
+them only together, only while the proposal is `experimenting`, and only with a score on the matching side of 0
+(above 0 for `supported`, below 0 for `unsupported`; not 0, not `-0`, not infinite, and no key written twice). Once
+they are set they cannot be changed. They are removed only by the move that records the result, and that move must
+record the same result: a decided test is never decided again. A deficiency may now close `applied`. This happens
+when the proposal resting on it is applied, and the database accepts that reason only while that proposal's
+revision is the value in force. Hardening: an `INSERT OR REPLACE` naming the internal row number of an existing MCS
+record is refused on every MCS table, because a replace deletes a row without the checks a delete passes through.
+The prediction ledger's values (a prediction's distribution and outcome) now refuse a key written twice and the
+integer `-0`, as the other MCS values have since version 25. No writer of this software produces either. The checks
+apply only to new values, so no stored row can become invalid. This migration changes only triggers, in one
+transaction: no table is rebuilt and no row is read or changed, and a failure anywhere leaves the file at version 25
+as it was, except that the safety copy taken just before it stays registered (one checkpoint row, and the state
+version it moved). It takes milliseconds. Before applying it, the software takes the same safety copy as before versions 22
+to 25 (one copy, whatever the version the file comes from), with the same refusal and the same
+`NSF_MIGRATE_WITHOUT_CHECKPOINT=1` way past it. Software of schema 25 or earlier refuses a version-26 file ("Instance
+schema 26 is newer than this software (25)"); going back means installing the earlier software and putting back
+your own copy of the file from before the upgrade (section 2, Rollback). The statements can run a second time on a
+file that has them and change nothing.
 
 ## 2. Upgrade procedure
 

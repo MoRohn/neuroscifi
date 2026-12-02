@@ -133,7 +133,7 @@ def full(db):
 
 def test_version_23_is_the_wave_4_tables_appended_last():
     number = next(i for i, s in enumerate(schema.MIGRATIONS) if "CREATE TABLE IF NOT EXISTS mcs_deficiencies(" in s)
-    assert number + 1 == schema.MCS_W4_VERSION == 23 and schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 25
+    assert number + 1 == schema.MCS_W4_VERSION == 23 and schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 26
     assert all(not any(t + "(" in script for t in W4) for script in schema.MIGRATIONS[:number])
 
 

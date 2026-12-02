@@ -20,7 +20,7 @@ from neuroscifi.mcs import contracts, lineage
 import _before
 import _identity_script as script
 import _w4_rows as w4
-from test_identity_w4 import HERE, _objects as _objects_by_name, _rows
+from test_identity_w4 import ADDED_26, CHANGED_26, HERE, _objects as _objects_by_name, _rows
 from test_schema_23 import COLUMNS, SOUND, T0, _at, _dump, _objects, insert, move, refused, refused_row
 
 HEAD_24 = "d91e700"           # the tree this lane started from: schema 24
@@ -75,10 +75,11 @@ def _proposal_in(db, state):
 # ---- the words and the place of the migration -------------------------------------------------------------------
 
 def test_the_words_of_migration_25_are_the_contracts_words():
-    assert schema.MCS_PAUSED_VERSION == schema.MCS_LAST_VERSION == schema.SCHEMA_VERSION == len(schema.MIGRATIONS) \
-        == 25
-    assert schema._MCS6_BASIS_OPTIONAL == contracts.PROPOSAL_BASIS_OPTIONAL_KEYS == ("paused",)
-    assert schema._W6_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS}
+    assert schema.MCS_PAUSED_VERSION == 25 < schema.MCS_LAST_VERSION == schema.SCHEMA_VERSION \
+        == len(schema.MIGRATIONS)                                       # 26: test_schema_26
+    assert schema._MCS6_BASIS_OPTIONAL == contracts.PROPOSAL_BASIS_OPTIONAL_KEYS[:1] == ("paused",)
+    assert schema._W6_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS
+                                and k not in contracts.PROPOSAL_BASIS_OPTIONAL_KEYS[1:]}     # (26's: test_schema_26)
     assert contracts.JSON_KINDS["paused"] == "bit" and contracts.JSON_BOUNDS["bit"] == (0, 1)
     assert not set(contracts.PROPOSAL_BASIS_OPTIONAL_KEYS) & set(contracts.PROPOSAL_BASIS_KEYS
                                                                  + contracts.ENDED_BASIS_KEYS)
@@ -88,7 +89,7 @@ def test_the_words_of_migration_25_are_the_contracts_words():
     # Correction 48's words, each appended at the end (readers index the tuples by position)
     assert schema._MCS6_TRANSITIONS == contracts.PROPOSAL_TRANSITIONS == schema._MCS4_TRANSITIONS + (
         ("approved", "expired"),)
-    assert schema._MCS6_CLOSE_REASONS == contracts.DEFICIENCY_CLOSE_REASONS == (
+    assert schema._MCS6_CLOSE_REASONS == contracts.DEFICIENCY_CLOSE_REASONS[:6] == (
         "no_longer_holds", "segment_ended", "mechanism_reverted", "setting_off", "no_candidate", "rolled_back")
     assert schema._MCS6_PROFILE_BY == contracts.PROFILE_BY == ("owner", "sentinel", "lifecycle", "integrity")
     assert contracts.ACTORS == schema._MCS4_ACTORS == ("system", "owner", "sentinel")      # a history's `by`: as it was
@@ -395,7 +396,7 @@ def test_a_file_holding_wave_4_rows_is_copied_and_upgraded_with_every_row_byte_i
     before = _bytes(path)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 25
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         taken = checkpoints.listing(db)
         assert len(taken) == 1 and taken[0]["status"] == "valid"
         assert taken[0]["state_version"] == dict(_dump(path)["counters"])["state_version"] - 1
@@ -406,10 +407,10 @@ def test_a_file_holding_wave_4_rows_is_copied_and_upgraded_with_every_row_byte_i
     changed = {t for t in same if after[t] != before[t]}
     assert changed == ({"mcs_profiles"} if version == 23 else set())        # 24's column `by`, read as owner
     assert set(after) == set(before)
-    with closing(sqlite3.connect(path)) as raw:                         # the statements of 25 run again: nothing
+    with closing(sqlite3.connect(path)) as raw:                 # the statements of 25 (and on) run again: nothing
         objects = _objects(path)
-        raw.executescript("BEGIN IMMEDIATE;" + schema.MIGRATIONS[24] + ";COMMIT;")
-        assert raw.execute("PRAGMA user_version").fetchone()[0] == 25
+        raw.executescript("BEGIN IMMEDIATE;" + ";\n".join(schema.MIGRATIONS[24:]) + ";COMMIT;")
+        assert raw.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
     assert _bytes(path) == after and _objects(path) == objects
     db = store.open_existing(path)                                      # a second open changes nothing
     db.close()
@@ -422,7 +423,7 @@ def test_one_safety_copy_for_a_file_going_to_25(tmp_path, monkeypatch, version):
     _at(monkeypatch, path, version)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 25 and len(checkpoints.listing(db)) == 1
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION and len(checkpoints.listing(db)) == 1
     finally:
         db.close()
 
@@ -455,14 +456,14 @@ def test_a_checkpoint_taken_at_24_verifies_and_restores_at_25_with_its_rows(tmp_
     kept = _bytes(path)
     db = store.open_existing(path)          # the upgrade: nothing changed since that checkpoint, so it is the copy
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 25
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         assert [r["id"] for r in checkpoints.listing(db)] == [made["id"]]
         assert checkpoints.verify(db, made["id"], T0 + 20)["ok"]
         checkpoints.restore(db, made["id"], tmp_path / "copy.sqlite", T0 + 30)
     finally:
         db.close()
     with closing(sqlite3.connect(tmp_path / "copy.sqlite")) as copy:
-        assert copy.execute("PRAGMA user_version").fetchone()[0] == 25
+        assert copy.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         assert copy.execute("SELECT 1 FROM sqlite_master WHERE name='mcs_holds_uncleared'").fetchone() == (1,)
     restored = _bytes(tmp_path / "copy.sqlite")
     for table in ("mcs_deficiencies", "mcs_proposals", "mcs_profiles", "mcs_holds", "mcs_counts"):
@@ -486,9 +487,9 @@ def test_the_software_of_schema_24_refuses_a_file_at_25(tmp_path):
     (where / "open.py").write_text("import sys\nfrom neuroscifi.instance import store\n"
                                    "try:\n    store.open_existing(sys.argv[1])\nexcept Exception as e:\n    print(e)\n")
     said = _before.run(src, where, where / "open.py", path).stdout
-    assert said.startswith("Instance schema 25 is newer than this software (24)")
+    assert said.startswith(f"Instance schema {schema.SCHEMA_VERSION} is newer than this software (24)")
     with closing(sqlite3.connect(path)) as raw:
-        assert raw.execute("PRAGMA user_version").fetchone()[0] == 25
+        assert raw.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
 
 
 def test_s1_against_schema_24_differs_by_migration_25_only(tmp_path):
@@ -508,13 +509,13 @@ def test_s1_against_schema_24_differs_by_migration_25_only(tmp_path):
         ("trigger", "mcs_proposals_moved_by_the_rules"), ("trigger", "mcs_deficiencies_closed_once"),
         ("table", "mcs_profiles"), ("trigger", "mcs_profiles_by_given"),
         ("trigger", "mcs_deficiencies_bounded_json_i"), ("trigger", "mcs_deficiencies_bounded_json_u"),
-        ("trigger", "mcs_profiles_bounded_json")}
-    assert set(after) - set(before) == {("index", "mcs_holds_uncleared")} and not set(before) - set(after)
+        ("trigger", "mcs_profiles_bounded_json")} | CHANGED_26
+    assert set(after) - set(before) == {("index", "mcs_holds_uncleared")} | ADDED_26 and not set(before) - set(after)
     old, new = _rows(where / "head.sqlite"), _rows(tmp_path / "s1.sqlite")
     assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
     old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
     born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
-    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (25, 24)
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (schema.SCHEMA_VERSION, 24)
     assert born == born_before and new_meta == old_meta
 
 
@@ -713,7 +714,7 @@ def test_a_failure_in_the_rebuild_comes_after_the_safety_copy_and_leaves_24(tmp_
     assert len(after[2]["checkpoints"]) == 1                    # the safety copy was taken first, and stays
     db = store.open_existing(path)                              # the next open finishes the upgrade, no second copy
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 25 and len(checkpoints.listing(db)) == 1
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION and len(checkpoints.listing(db)) == 1
     finally:
         db.close()
 
@@ -728,7 +729,7 @@ def test_a_populated_table_is_rebuilt_row_for_row_and_refuses_what_it_refused(tm
     with closing(sqlite3.connect(path)) as raw:
         raw.execute("PRAGMA foreign_keys=ON")                   # as store.connect sets it
         pragmas = [raw.execute(f"PRAGMA {p}").fetchone() for p in ("foreign_keys", "legacy_alter_table")]
-        assert schema.migrate(raw) == 25
+        assert schema.migrate(raw) == schema.SCHEMA_VERSION
         assert [raw.execute(f"PRAGMA {p}").fetchone() for p in ("foreign_keys", "legacy_alter_table")] == pragmas
         assert raw.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
         assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -812,7 +813,7 @@ def test_stored_rows_with_no_key_twice_stay_valid_after_the_upgrade(tmp_path, mo
     _w4_rows_at(path, 24, monkeypatch)
     store.open_existing(path).close()
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 25
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         db.execute("UPDATE mcs_deficiencies SET measure=measure")
         db.execute("UPDATE mcs_proposals SET basis=basis, history=history")
         scope, e, basis = db.execute("SELECT scope_digest, epoch_digest, basis FROM mcs_profiles").fetchone()
