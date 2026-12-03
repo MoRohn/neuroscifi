@@ -1,0 +1,38 @@
+{
+ "state": "consolidation",
+ "fixture": "consolidating",
+ "note": "planned from a real state the aggregator derived (tests/presence/fixtures/cognitive_states.json); not a drawing",
+ "intent": {
+  "activity": "consolidating",
+  "priority": "foreground",
+  "concept": "construction",
+  "state": "consolidation",
+  "states": [
+   "consolidation"
+  ],
+  "blend": null,
+  "subtle": false,
+  "condition": [],
+  "others": [],
+  "short": "Consolidating knowledge",
+  "text": "Consolidating knowledge (step 4 of 4). “Was the Zephyr compiler version 4.2.0 released?”. Consolidating verified findings into knowledge."
+ },
+ "plan": {
+  "concept": "construction",
+  "tier": "A",
+  "blend": null,
+  "breathe": false,
+  "slots": {
+   "ground": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,90]},
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["converge"],"centre":[35,68]},
+   "m0": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["converge"],"centre":[35,71.5]},
+   "m1": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["converge"],"centre":[59.2,68]},
+   "m2": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["converge"],"centre":[59.2,71.5]},
+   "m3": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["converge"],"centre":[47.1,47]},
+   "m4": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["converge"],"centre":[47.1,50.5]},
+   "a0": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[72,16]},
+   "a1": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[80,21.5]},
+   "a2": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[83,30.5]}
+  }
+ }
+}

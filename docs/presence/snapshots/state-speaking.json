@@ -1,0 +1,35 @@
+{
+ "state": "speaking",
+ "fixture": "speaking_voice",
+ "note": "planned from a real state the aggregator derived (tests/presence/fixtures/cognitive_states.json); not a drawing",
+ "intent": {
+  "activity": "responding",
+  "priority": "communication",
+  "concept": "responding",
+  "state": "speaking",
+  "states": [
+   "speaking"
+  ],
+  "blend": null,
+  "subtle": false,
+  "condition": [],
+  "others": [],
+  "short": "Responding",
+  "text": "Responding. Speaking the answer."
+ },
+ "plan": {
+  "concept": "responding",
+  "tier": "A",
+  "blend": null,
+  "breathe": false,
+  "slots": {
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[47,50]},
+   "m0": {"tone":"ink","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["dots"],"centre":[37,48]},
+   "m1": {"tone":"ink","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["dots"],"centre":[47,48]},
+   "m2": {"tone":"ink","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["dots"],"centre":[57,48]},
+   "a0": {"tone":"yellow","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[73,12]},
+   "a1": {"tone":"yellow","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[81,17.5]},
+   "a2": {"tone":"yellow","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[84,26.5]}
+  }
+ }
+}

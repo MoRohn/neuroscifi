@@ -221,8 +221,18 @@ export const OVERLAY = {
   degraded: () => ({ m5: S(g.arc(91, 84, 6, 200, 320), 'secondary', { width: 'fine' }), a3: S(g.arc(91, 84, 6, 20, 140), 'secondary', { width: 'fine' }) }),
 };
 
+// Blend accents (docs/presence/COGNITIVE_STATE_MAPPING.md §Blends): one small mark taken from the partner's own
+// composition, drawn at the upper left, clear of the props on the right and of the overlays at the lower right.
+// Not compositions: they are never drawn alone and add no name to CANONICAL_NAMES or SYSTEM_NAMES.
+export const ACCENT = {
+  // the thinking ring, small, with its own swing (structured motion)
+  thinking: () => S(g.ellipse(15, 15, 10, 3.6, -18), 'ink', { width: 'fine', anims: [{ k: 'swing', amp: 9, period: 7.5, ox: 15, oy: 15 }] }),
+  // one cube of construction, settling into place (geometric reorganisation)
+  construction: () => S(g.regular(15, 15, 7, 6, 0), 'ink', { width: 'fine', anims: [{ k: 'converge', dx: 2, dy: 2, period: 3.2, phase: 0 }] }),
+};
+
 export function composition(name) {
-  const make = CANONICAL[name] ?? SYSTEM[name];
+  const make = Object.hasOwn(CANONICAL, name) ? CANONICAL[name] : Object.hasOwn(SYSTEM, name) ? SYSTEM[name] : null;
   if (!make) return null;
   const c = make();
   return { id: name, tier: CANONICAL[name] ? 'A' : 'A-system', breathe: !!c.breathe, slots: c.slots };

@@ -1,0 +1,38 @@
+{
+ "state": "artifact",
+ "fixture": "making_artifact",
+ "note": "planned from a real state the aggregator derived (tests/presence/fixtures/cognitive_states.json); not a drawing",
+ "intent": {
+  "activity": "generating",
+  "priority": "foreground",
+  "concept": "construction",
+  "state": "artifact",
+  "states": [
+   "artifact"
+  ],
+  "blend": null,
+  "subtle": false,
+  "condition": [],
+  "others": [],
+  "short": "Writing a response",
+  "text": "Writing a response. Making and checking what you asked for."
+ },
+ "plan": {
+  "concept": "construction",
+  "tier": "A",
+  "blend": null,
+  "breathe": false,
+  "slots": {
+   "ground": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,90]},
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["converge"],"centre":[35,68]},
+   "m0": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["converge"],"centre":[35,71.5]},
+   "m1": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["converge"],"centre":[59.2,68]},
+   "m2": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["converge"],"centre":[59.2,71.5]},
+   "m3": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["converge"],"centre":[47.1,47]},
+   "m4": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["converge"],"centre":[47.1,50.5]},
+   "a0": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[72,16]},
+   "a1": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[80,21.5]},
+   "a2": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[83,30.5]}
+  }
+ }
+}

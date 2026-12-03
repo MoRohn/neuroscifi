@@ -1,0 +1,38 @@
+{
+ "state": "creativity",
+ "fixture": "predicting",
+ "note": "planned from a real state the aggregator derived (tests/presence/fixtures/cognitive_states.json); not a drawing",
+ "intent": {
+  "activity": "predicting",
+  "priority": "background",
+  "concept": "ideation",
+  "state": "creativity",
+  "states": [
+   "creativity"
+  ],
+  "blend": null,
+  "subtle": true,
+  "condition": [],
+  "others": [],
+  "short": "Predicting",
+  "text": "Predicting. Recorded 1 prediction to check later."
+ },
+ "plan": {
+  "concept": "ideation",
+  "tier": "A",
+  "blend": null,
+  "breathe": false,
+  "slots": {
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[50,36.6]},
+   "m0": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,48]},
+   "m1": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,62]},
+   "m2": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,69]},
+   "m3": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,76]},
+   "m4": {"tone":"yellow","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[18,52]},
+   "a0": {"tone":"yellow","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[18,32]},
+   "a1": {"tone":"yellow","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[25,12]},
+   "a2": {"tone":"yellow","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[75,12]},
+   "a3": {"tone":"mint","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["orbit"],"centre":[18.9,20.9]}
+  }
+ }
+}
