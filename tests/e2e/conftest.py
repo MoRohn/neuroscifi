@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
+from _pytest.runner import runtestprotocol
 from playwright.sync_api import expect, sync_playwright
 
 from neuroscifi.pocket.server import Handler, Store, ThreadingHTTPServer
@@ -81,6 +82,7 @@ def pytest_configure(config):
     except ValueError as e:
         raise pytest.UsageError(str(e)) from None
     config.nsf_chromium_only = []
+    config.nsf_network_changed = []
 
 
 def pytest_generate_tests(metafunc):
@@ -117,6 +119,61 @@ def pytest_collection_modifyitems(config, items):
 def pytest_terminal_summary(terminalreporter, config):
     for nodeid, reason in getattr(config, "nsf_chromium_only", []):
         terminalreporter.write_line(f"DESELECTED (chromium_only) {nodeid}: {reason}", yellow=True)
+    reruns = getattr(config, "nsf_network_changed", [])
+    if reruns:
+        terminalreporter.write_line(
+            f"{len(reruns)} test(s) rerun after the host's network changed ({NETWORK_CHANGED_ERROR}): " + "; ".join(
+                f"{nodeid} ({count} aborted request(s); {outcome} on rerun)" for nodeid, count, outcome in reruns),
+            yellow=True)
+
+
+# Chromium aborts the requests waiting for a connection with this error whenever the host's addresses change, on
+# 127.0.0.1 too: its network change notifier (net/base/address_tracker_linux.cc) watches every interface, and another
+# tenant's container on this workstation is recreated every 20 s, which deletes and adds a veth interface and its
+# IPv6 link-local address (measured 2026-12-03: every burst of this error fell within 10 ms of such an address
+# event). Chromium has no launch option that turns the notifier off or makes it ignore an interface.
+NETWORK_CHANGED_ERROR = "net::ERR_NETWORK_CHANGED"
+NETWORK_CHANGED = f"Failed to load resource: {NETWORK_CHANGED_ERROR}"
+
+
+def only_the_network_changed(item, reports):
+    """True when the test failed in its call only because the host's network changed: the failure names
+    net::ERR_NETWORK_CHANGED, and every problem its pages recorded (new_page) is exactly that console line. Anything
+    else (another console error, a page error, a failure in setup or teardown) fails the test as before."""
+    failed = [r for r in reports if r.failed]
+    if len(failed) != 1 or failed[0].when != "call" or NETWORK_CHANGED_ERROR not in str(failed[0].longrepr):
+        return False
+    problems = [p for page in getattr(item, "nsf_pages", []) for p in page.problems]
+    return bool(problems) and all(p == NETWORK_CHANGED for p in problems)
+
+
+def pytest_runtest_protocol(item, nextitem):
+    """A test that uses new_page and failed only because the host's network changed runs once more; the first run
+    is reported as `rerun` and named in the run's summary. A second failure, for any reason, fails the test."""
+    if "new_page" not in getattr(item, "fixturenames", ()):
+        return None
+    item.ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
+    reports = runtestprotocol(item, nextitem=nextitem, log=False)
+    if only_the_network_changed(item, reports):
+        count = sum(p == NETWORK_CHANGED for page in item.nsf_pages for p in page.problems)
+        for report in reports:
+            if report.failed:
+                report.outcome = "rerun"
+            item.ihook.pytest_runtest_logreport(report=report)
+        item.nsf_pages = []
+        reports = runtestprotocol(item, nextitem=nextitem, log=False)
+        item.config.nsf_network_changed.append(
+            (item.nodeid, count, "failed" if any(r.failed for r in reports) else "passed"))
+    for report in reports:
+        item.ihook.pytest_runtest_logreport(report=report)
+    item.ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
+    return True
+
+
+def pytest_report_teststatus(report, config):
+    if report.outcome == "rerun":
+        return "rerun", "R", ("RERUN", {"yellow": True})
+    return None
 
 
 def paced(per_page: float, pages: int) -> float:
@@ -245,15 +302,19 @@ def harmless_in_webkit(v):
 
 
 @pytest.fixture
-def new_page(browser):
+def new_page(browser, request):
     """Factory: new_page(width, height, **context_options) -> page with dialogs accepted and errors recorded.
 
     Errors recorded in `page.problems`: page errors and console errors. In WebKit only, a style-src refusal is
     recorded from its violation event instead of WebKit's console line, which does not say what was refused: every
     refusal counts except the two of harmless_in_webkit. (A refusal on an element that is not in the document when it
     is refused sends no event to the document, so WebKit misses it; Chromium, which records every console line, still
-    catches it.)"""
+    catches it.)
+
+    The pages are also kept on the test's item (`nsf_pages`), for the one rerun after a host network change
+    (pytest_runtest_protocol above)."""
     contexts = []
+    request.node.nsf_pages = pages = []
     webkit = browser.browser_type.name == "webkit"
 
     def make(width=390, height=844, **options):
@@ -271,6 +332,7 @@ def new_page(browser):
         page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" and not (
             webkit and m.text == WEBKIT_STYLE_REFUSAL) else None)
         page.on("dialog", lambda d: d.accept())
+        pages.append(page)
         return page
 
     yield make
