@@ -77,11 +77,13 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "chromium_only(reason): the test drives something only Chromium can fake or "
                                        "expose; with webkit listed its WebKit run is deselected and named, with the "
                                        "reason, in the run's summary")
+    config.addinivalue_line("markers", "webkit_only(reason): the test checks a limit of Playwright's WebKit build; its "
+                                       "Chromium run is deselected and named, with the reason, in the run's summary")
     try:
         config.nsf_engines = listed_engines(os.environ.get("NSF_E2E_BROWSERS"))
     except ValueError as e:
         raise pytest.UsageError(str(e)) from None
-    config.nsf_chromium_only = []
+    config.nsf_engine_deselected = []
     config.nsf_network_changed = []
 
 
@@ -92,20 +94,19 @@ def pytest_generate_tests(metafunc):
 
 
 def pytest_collection_modifyitems(config, items):
-    """With webkit listed: deselect, and name, the WebKit runs of `chromium_only` tests; then fail the whole session
-    before any test runs if no WebKit server answers."""
-    if "webkit" not in config.nsf_engines:
-        return
+    """Deselect, and name, the WebKit runs of `chromium_only` tests and the Chromium runs of `webkit_only` tests; then,
+    with webkit listed, fail the whole session before any test runs if no WebKit server answers."""
     keep, dropped, reasons = [], [], []
     for item in items:
-        mark = item.get_closest_marker("chromium_only")
         engine = getattr(item, "callspec", None) and item.callspec.params.get("browser")
-        if mark and engine == "webkit":
+        mark = engine and item.get_closest_marker("chromium_only" if engine == "webkit" else "webkit_only")
+        if mark:
             dropped.append(item)
-            reasons.append((item.nodeid, mark.args[0] if mark.args else mark.kwargs.get("reason")))
+            reasons.append((mark.name, item.nodeid, mark.args[0] if mark.args else mark.kwargs.get("reason")))
         else:
             keep.append(item)
-    if any(getattr(i, "callspec", None) and i.callspec.params.get("browser") == "webkit" for i in keep):
+    if "webkit" in config.nsf_engines and any(
+            getattr(i, "callspec", None) and i.callspec.params.get("browser") == "webkit" for i in keep):
         endpoint, source = webkit_endpoint()
         error = webkit_answers(endpoint) if endpoint else "no endpoint"
         if error:
@@ -113,12 +114,14 @@ def pytest_collection_modifyitems(config, items):
     if dropped:
         config.hook.pytest_deselected(items=dropped)
         items[:] = keep
-        config.nsf_chromium_only.extend(reasons)
+        config.nsf_engine_deselected.extend(reasons)
 
 
 def pytest_terminal_summary(terminalreporter, config):
-    for nodeid, reason in getattr(config, "nsf_chromium_only", []):
-        terminalreporter.write_line(f"DESELECTED (chromium_only) {nodeid}: {reason}", yellow=True)
+    for name, nodeid, reason in getattr(config, "nsf_engine_deselected", []):
+        terminalreporter.write_line(f"DESELECTED ({name}) {nodeid}: {reason}", yellow=True)
+    if "webkit" in getattr(config, "nsf_engines", ()):
+        terminalreporter.write_line(PUSH_STUB_NOTICE, yellow=True)
     reruns = getattr(config, "nsf_network_changed", [])
     if reruns:
         terminalreporter.write_line(
@@ -301,6 +304,19 @@ def harmless_in_webkit(v):
     return v["directive"] == "style-src-elem" and v["target"] == "#document"
 
 
+# Playwright's WebKit build (webkit-2370, Playwright 1.64.1, in its container) replaces the page's process underneath
+# Playwright when a page calls PushManager.getSubscription() on a service worker registration: the page stops
+# answering scripts, screenshots and reloads, and Playwright reports neither a navigation nor a crash (found
+# 2026-12-03; .omc/handoffs/presence/REPORT_WEBKIT_FREEZE_NETNOISE.md, docs/presence-project/WEBKIT_RUNTIME.md).
+# Pocket makes that call on every load, so WebKit pages answer it with "no subscription", as Chromium does there.
+# test_webkit_limits.py's canary fails when the build no longer breaks: then remove this stub and the canary.
+NO_PUSH_SUBSCRIPTION = ("if (self.PushManager) PushManager.prototype.getSubscription = "
+                        "function () { return Promise.resolve(null); };")
+PUSH_STUB_NOTICE = ("WebKit runs: PushManager.getSubscription() is stubbed to resolve null in every new_page page, "
+                    "because Playwright's WebKit build replaces the page's process underneath Playwright on that "
+                    "call (found 2026-12-03; canary: tests/e2e/test_webkit_limits.py).")
+
+
 @pytest.fixture
 def new_page(browser, request):
     """Factory: new_page(width, height, **context_options) -> page with dialogs accepted and errors recorded.
@@ -310,6 +326,9 @@ def new_page(browser, request):
     refusal counts except the two of harmless_in_webkit. (A refusal on an element that is not in the document when it
     is refused sends no event to the document, so WebKit misses it; Chromium, which records every console line, still
     catches it.)
+
+    In WebKit only, PushManager.getSubscription() resolves null (NO_PUSH_SUBSCRIPTION: a defect of Playwright's WebKit
+    build; named at the end of every run that lists webkit).
 
     The pages are also kept on the test's item (`nsf_pages`), for the one rerun after a host network change
     (pytest_runtest_protocol above)."""
@@ -322,6 +341,7 @@ def new_page(browser, request):
                                   permissions=["microphone", "camera"], **options)
         contexts.append(ctx)
         if webkit:
+            ctx.add_init_script(NO_PUSH_SUBSCRIPTION)
             ctx.add_init_script(REPORT_VIOLATIONS)
             ctx.expose_binding("__nsfViolation", lambda source, v: None if harmless_in_webkit(v) else getattr(
                 source["page"], "problems", []).append(f"CSP refused {v['blocked']} ({v['directive']}) on "

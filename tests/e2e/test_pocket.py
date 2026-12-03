@@ -181,7 +181,9 @@ def test_evening_review(bridge, new_page):
 
 
 def test_forget_session_reports_partial_failure(bridge, new_page):
-    page = new_page()
+    # In WebKit, page.route does not see the requests of a page that a service worker controls (seen 2026-12-03:
+    # /api/forget went to the bridge unrouted); Playwright's documentation for routing says to block service workers.
+    page = new_page(service_workers="block")
     page.goto(bridge.url)
     pair(page)
     share(page, "walk", False)

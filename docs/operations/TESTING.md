@@ -42,7 +42,16 @@ On this workstation, start every run inside the memory cap: `.omc/bin/capped bas
 If WebKit is listed and no server answers, the run stops before any test with what was asked, what was tried and
 the start command; it never skips WebKit and never uses Chromium instead. An unknown engine name stops the run the
 same way. A test marked `chromium_only("reason")` is left out of the WebKit run and named, with its reason, at the
-end of the run.
+end of the run; a test marked `webkit_only("reason")` is left out of the Chromium run the same way.
+
+**Limits of this WebKit.** Playwright's WebKit build stops answering when a page asks for its push subscription
+(`PushManager.getSubscription()`), and Pocket asks on every load. In WebKit runs the `new_page` fixture therefore
+makes that call answer "no subscription", and every run that lists WebKit says so at the end. The canary
+`tests/e2e/test_webkit_limits.py` fails when a Playwright release fixes the build, and says to remove the stub.
+A test that routes Pocket's requests opens its page with service workers blocked, because WebKit's routing does not
+see a worker-controlled page's requests. WebKit's first microphone grant fires `devicechange`, which stops Pocket's
+first sound measurement, so the tests that measure sound fail in WebKit. Details and the per-test results:
+`docs/presence-project/WEBKIT_RUNTIME.md`, "Limits of this WebKit".
 
 ## How CI runs
 

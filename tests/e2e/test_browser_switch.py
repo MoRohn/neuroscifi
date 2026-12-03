@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, harmless_in_webkit, listed_engines, webkit_endpoint, webkit_unreachable
+from conftest import PUSH_STUB_NOTICE, ROOT, harmless_in_webkit, listed_engines, webkit_endpoint, webkit_unreachable
 
 HERE = Path(__file__).resolve().parent
 SAMPLE = '''
@@ -30,11 +30,18 @@ def test_needs_no_browser():
 def test_cdp_only(browser):
     pass
 '''
+WEBKIT_SAMPLE = '''
+import pytest
+
+@pytest.mark.webkit_only("a defect of Playwright's WebKit build")
+def test_webkit_limit(browser):
+    pass
+'''
 
 
-def run_pytest(tmp_path, env, *args):
-    """pytest on SAMPLE with this folder's conftest as its only plugin; returns (exit code, all output)."""
-    (tmp_path / "test_sample.py").write_text(SAMPLE)
+def run_pytest(tmp_path, env, *args, sample=SAMPLE):
+    """pytest on `sample` with this folder's conftest as its only plugin; returns (exit code, all output)."""
+    (tmp_path / "test_sample.py").write_text(sample)
     (tmp_path / "pytest.ini").write_text("[pytest]\n")
     environ = {k: v for k, v in os.environ.items() if k not in ("NSF_E2E_BROWSERS", "NSF_WEBKIT_WS")}
     environ.update(env, PYTHONPATH=os.pathsep.join([str(HERE), str(ROOT / "src"), environ.get("PYTHONPATH", "")]))
@@ -129,6 +136,30 @@ def test_the_default_run_is_chromium_only(tmp_path):
     assert code == pytest.ExitCode.OK, out
     assert "test_uses_a_page[chromium]" in out and "webkit" not in out
     assert "test_cdp_only[chromium]" in out and "DESELECTED" not in out
+    assert "stubbed" not in out
+
+
+def test_webkit_only_runs_are_named_and_the_push_stub_is_announced_when_webkit_is_listed(tmp_path):
+    with closing(socket.socket()) as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        endpoint = f"ws://127.0.0.1:{listener.getsockname()[1]}/"
+        code, out = run_pytest(tmp_path, {"NSF_E2E_BROWSERS": "chromium,webkit", "NSF_WEBKIT_WS": endpoint},
+                               "--collect-only", sample=WEBKIT_SAMPLE)
+    assert code == pytest.ExitCode.OK, out
+    assert "test_sample.py::test_webkit_limit[webkit]" in out
+    assert ("DESELECTED (webkit_only) test_sample.py::test_webkit_limit[chromium]: a defect of Playwright's WebKit "
+            "build") in out
+    assert "1/2 tests collected (1 deselected)" in out
+    assert PUSH_STUB_NOTICE in out
+
+
+def test_the_default_run_names_its_deselected_webkit_only_runs_and_stubs_nothing(tmp_path):
+    code, out = run_pytest(tmp_path, {}, "--collect-only", sample=WEBKIT_SAMPLE)
+    assert code == pytest.ExitCode.NO_TESTS_COLLECTED, out
+    assert ("DESELECTED (webkit_only) test_sample.py::test_webkit_limit[chromium]: a defect of Playwright's WebKit "
+            "build") in out
+    assert "stubbed" not in out
 
 
 @pytest.mark.parametrize("violation, harmless", [
@@ -196,6 +227,9 @@ def test_smoke_a_page_opens_in_the_listed_engine(request, browser, new_page, tmp
         ua = page.locator("#ua").text_content()
         assert page.title() == "switch"
         assert page.viewport_size == {"width": 390, "height": 844}
+        # conftest.NO_PUSH_SUBSCRIPTION: in WebKit pages only
+        assert page.evaluate("String(PushManager.prototype.getSubscription).includes('[native code]')") is (
+            engine == "chromium")
         if engine == "webkit":
             assert "AppleWebKit" in ua and "Chrome" not in ua, ua
         else:

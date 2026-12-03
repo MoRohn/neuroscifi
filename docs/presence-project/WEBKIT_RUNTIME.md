@@ -136,6 +136,45 @@ counts every refusal except these two shapes (`harmless_in_webkit` in `tests/e2e
 `tests/e2e/test_browser_switch.py` proves that a style attribute or a script-added `<style>` still fails a test in
 both engines). Whether Safari on a real device logs the same is not known; this is Playwright WebKit.
 
+### Limits of this WebKit (2026-12-03)
+
+**Pocket did not freeze because of Pocket.** In this WebKit every Pocket page stopped answering scripts,
+screenshots and reloads soon after it loaded. The service worker was suspected at first. It is not the cause. The
+cause is one call: `(await navigator.serviceWorker.ready).pushManager.getSubscription()`. In this build that call
+replaces the page's process underneath Playwright, and Playwright reports neither a navigation nor a crash. Pocket
+makes the call on every load (`pocket/web/research-ui.mjs`, `browserSub`). A scratch page with a one-line worker
+breaks the same way, and Pocket with its real worker answers at every step once that one call returns `null`. The
+evidence is in `.omc/handoffs/presence/REPORT_WEBKIT_FREEZE_NETNOISE.md`, problem 1. Chromium answers `null` on the
+same page. Whether Safari on a real device is affected is not known: this is Playwright's WebKit on Linux.
+
+The limits, and what the suite does about each:
+
+| Limit | What the suite does |
+|---|---|
+| `PushManager.getSubscription()` replaces the page's process | In WebKit only, `new_page` adds an init script that makes it resolve `null` (`NO_PUSH_SUBSCRIPTION` in `tests/e2e/conftest.py`). Every run that lists WebKit says so in its last lines. The canary `tests/e2e/test_webkit_limits.py` runs the call on a scratch page without the stub and expects a reload to time out. When a Playwright release fixes the build, the canary fails and says to remove the stub and itself. Because of the stub, no WebKit test can see a real push subscription. |
+| `page.route` does not see the requests of a page that a service worker controls | A test that routes a Pocket request opens its page with `new_page(service_workers="block")`, as Playwright's routing documentation advises (`test_forget_session_reports_partial_failure`). |
+| The first microphone grant fires `devicechange` | Before the grant, WebKit lists one unlabelled microphone. The grant reveals four mock microphones ("Mock audio device 1" to "4") and fires `devicechange` about 0.4 s later. Pocket stops a capture on `devicechange` (`pocket/web/mobile.js`, "Input devices changed"), so the first "Measure sound" on a page reads nothing, and a second one works. Chromium's fake devices are listed from the start, so no event fires there. This WebKit has a microphone: `getUserMedia({audio: true})` returns a track ("Mock audio device 1"). The tests that measure sound fail in WebKit for this reason (see below). Whether Safari on a phone fires the event on the first grant has not been tested. |
+
+`test_pocket.py` in WebKit, each test alone with a time limit:
+
+| Test | Without the stub | With the stub |
+|---|---|---|
+| `test_prototype_journey` | hung (killed at 60 s) | fails: the first sound measurement is stopped by `devicechange` |
+| `test_field_session_and_vault` | page never answered | fails: the same |
+| `test_evening_review` | hung | fails: the same |
+| `test_predict_with_linked_devices_requires_pairing` | page never answered | passes |
+| `test_forget_session_reports_partial_failure` | page never answered | passes, with service workers blocked (it failed until then: the route was not seen) |
+| `test_offline_cold_open` | hung | passes |
+| `test_manifest_is_linked_and_shortcut_targets_exist` | page never answered | passes |
+| `test_layouts` | page never answered | passes |
+| `test_accessibility_axe` (tablet, phone) | hung | both pass |
+| `test_keyboard_reaches_every_enabled_button` (unpaired, paired) | hung; page never answered | both pass |
+| `test_handoff_between_devices` | page never answered | passes |
+
+Without the stub, 0 of 13 passed. With it, 10 of 13 pass, each alone and in two full runs on a freshly started container. The three that fail are not marked
+`chromium_only`, because the reason is not a missing device: the fix belongs to Pocket's `devicechange` handling or
+to the owner's decision, not to the suite.
+
 ### How the e2e tests use it (built by package 3A in `tests/e2e/conftest.py`; commands in `docs/operations/TESTING.md`)
 
 - `NSF_E2E_BROWSERS=chromium,webkit` selects the browsers. The default stays `chromium`.
