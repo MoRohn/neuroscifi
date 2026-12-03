@@ -25,14 +25,15 @@ repeats none of them. Which test proves each of the directive's scenarios is in
 - The move between hosts is corrected: the figure is animated, from its top-left corner; the size class is read from
   layout size; stacking and focus are kept; CSS View Transitions are rejected (4.3).
 - The composer reads its task's state from the research poll, widened while a task it started is active (7.3). It
-  keeps the web-off recovery, the privacy sentence and the upload state (7.1, 7.2), and the `next()` transition
-  function is gone (7.2).
+  keeps the web-off recovery and the upload state (7.1, 7.2), and the `next()` transition function is gone (7.2). The
+  privacy sentence is on each app's settings page (7.1; owner decision O27).
 - The attention chip lights from the Presence channel and from every microphone and sensor; the menu repeats its
   entries (6.2, 6.3).
 - The menu opened by touch does not raise the keyboard (6.2).
 - "What it is doing now" stays under Presence (3.2).
 - Knowledge and graph items open in Workspace (8.4).
-- The 50 % census counts two ways (11), and the inventory has a frozen baseline (11, 12).
+- The census counts two ways and reports both against the 50 % direction (11; owner decision O2), and the inventory
+  has a frozen baseline (11, 12).
 
 **Changed after the second review (2026-12-02, `.omc/handoffs/presence/CRITIC_PHASE2_RECHECK.md`).**
 - The inventory gate is described as the inventory lane builds it: rows point into `src/neuroscifi/`, scripted names
@@ -42,7 +43,8 @@ repeats none of them. Which test proves each of the directive's scenarios is in
   animated, the content animation applies to a section's children other than the stage host, and the last box is
   measured after layout (4.3).
 - The widened poll resumes on `visibilitychange` and when the console comes back online (7.3).
-- The privacy sentence shows while the field has focus or holds text once the owner answers O27 (7.1); until then it stays visible all the time, as today.
+- The privacy sentence is not in the composer: it is on the console's `#privacy` and Pocket's `#spark`, in the same
+  words (7.1, 3.2, 3.3; owner decision O27).
 - Full screen keeps the entity in its adjacent host (2.1, 4.4; owner decision O19, default (b)).
 - "Turn it on" calls `showWebOff` (7.2); the composer's controls have two slots (7.1).
 - The Theme and Motion select lines of `test_presence.py` are re-specified by 5E (3.5).
@@ -231,7 +233,7 @@ Existing addresses keep their names, their section ids and their heading ids. Ne
 | `#autonomy` | control | System | Autonomy | `console.autonomy.*` |
 | `#checkpoints` | control | System | Checkpoints | `console.checkpoints.*` |
 | `#phones` | control | System | Devices | add a phone or tablet |
-| `#privacy` **new** | control | System | Privacy and web | the web settings (from Research): web access, autonomous research, research from phones, sandboxed rendering, latest questions on phones |
+| `#privacy` **new** | control | System | Privacy and web | the web settings (from Research): web access, autonomous research, research from phones, sandboxed rendering, latest questions on phones; and the privacy sentence `askHelp` (row `console.disclose.ask`, from the research form; section 7.1, owner decision O27) |
 | `#appearance` **new** | control | System | Appearance | theme, motion, motion intensity, model doodles (today in the entity's panel, `presence.mjs:73-89`; the panel keeps a link here) |
 
 `#overview` keeps its address and its heading id `h-overview`; its menu label becomes "Status" and its search keywords
@@ -245,13 +247,13 @@ reading would be the redundant navigation §8 forbids. Ids that already exist ma
 
 | Address | Mode | Group | Menu label | Sections it shows (row ids) |
 |---|---|---|---|---|
-| `#presence` **new, default** | presence | Presence | Presence | `home` (new: hero host, line, pair nudge before pairing, "What your Spark is doing" behind the entity's details), composer (`#researchform` moved out of `#research`; `#researchhelp` goes with it, section 7.1) |
+| `#presence` **new, default** | presence | Presence | Presence | `home` (new: hero host, line, pair nudge before pairing, "What your Spark is doing" behind the entity's details), composer (`#researchform` moved out of `#research`; the privacy sentence of `#researchhelp` goes to `#spark`, section 7.1) |
 | `#voice` | presence | Presence | Voice | `voice` |
 | `#research` | workspace | Workspace | Research | `research`: answers, one answer, waiting to send, saved for offline |
 | `#workspace` | workspace | Workspace | Field session | `workspace`, `sensor`, `mark`, `review` (owner decision O8, default (a); the anchors `#sensor`, `#mark`, `#review` open this page at that section) |
 | `#localmem` | control | Mind | Memory on this device | `localmem` |
 | `#evening` | control | Mind | Evening review | `evening` |
-| `#spark` | control | System | Your Spark | `spark`; and moved into it: research node, "notify me", push notices |
+| `#spark` | control | System | Your Spark | `spark`; and moved into it: research node, "notify me", push notices, and the privacy sentence of `researchhelp` (row `pocket.disclose.research`; section 7.1, owner decision O27) |
 | `#appearance` **new** | control | System | Appearance | theme and motion (today in the entity's panel; package 5F; owner decision O14) |
 
 Pocket today has no router (`pocket/web/index.html:8`: links scroll one long page). With PRESENCE it shows one
@@ -808,10 +810,11 @@ Below it, one short line with the request's state.
 It is on `#presence` and, for a follow-up, on `#research` (`ask: true` in the table); nowhere else.
 
 It is **the existing forms, moved**, not a new form: the console's research form keeps every id (`askForm`,
-`askObjective`, `askCount`, `askHelp`, `askDiscloseRow`, `askDisclose`, `askMode`, `askBtn`, `askStatus`;
+`askObjective`, `askCount`, `askDiscloseRow`, `askDisclose`, `askMode`, `askBtn`, `askStatus`;
 `console/web/index.html:145-154`; `askObjective` and `askBtn` are used 20 and 21 times in e2e), and Pocket's keeps
 its ids (`researchform`, `objective`, `objectivecount`, `dictate`, `researchmode`, `researchsubmit`,
-`researchsubmithint`, and the help line `researchhelp`; `pocket/web/index.html:10-13`). The form moves out of the
+`researchsubmithint`; `pocket/web/index.html:10-13`). The two help lines that carry the privacy sentence, `askHelp`
+and `researchhelp`, keep their ids and go to the settings pages (below). The form moves out of the
 research section into a shell-level `<div id="askBar">` that CSS places under the hero or under the work. New ids:
 `askBar`, `askAttach` (console), `askVoice` (both), `askMore` (the disclosure).
 
@@ -820,20 +823,26 @@ timeline that a `kind: 'history'` answer fills (`showHistory`, `console.js:3060-
 section: it is a wide table, not a status line, and the `history` outcome opens `#research` (section 2.2). The web-off
 notice `#webOff` and its switch `#webEnable` stay where 5E puts them (`#privacy`).
 
-**The privacy sentence is on screen whenever the field can send.** `askHelp` ("Up to 2000 characters. Do not include private names, e-mail
-addresses or other personal details: the question is sent to search providers.", `index.html:149`) and Pocket's
-`researchhelp` ("Your Spark researches the public web and reports with sources. Pocket only sends the question.",
-`research-ui.mjs:131`) are disclosures (a `disclosure` row in the inventory). At rest, on the idle Presence page,
-each is out of the layout (the `hidden` attribute, never `.vh`), and the field keeps pointing at it with
-`aria-describedby`, so a screen reader announces it whenever the field is reached. The sentence is shown as normal
-visible text directly under the field **while the field has focus or holds text**. "Holds text" covers every way
-text arrives without focus: dictation, Pocket's share target (the `share_text`, `share_url` query of `manifest.webmanifest:17`, read at
-`research-ui.mjs:930-932`), and a draft kept in the page's memory. So
-nothing can be sent while the sentence is out of sight. It is never visually hidden and never moved behind "More".
-Owner decision O27 (the recommended option (a) is this rule; the alternative is "always visible", which is also what stays until the owner answers). The two inventory rows
-(`console.disclose.ask`, `pocket.disclose.research`) gain a field `shows` (see section 11), so the census counts them
-correctly. Until the owner answers O27 the sentence stays visible all the time, as today (the default-safe behaviour). 5D's and 5F's e2e assert it is visible: after focusing the field; after typing and blurring; after text
-arrives by dictation or the share target without focus; and hidden only with an empty, unfocused field.
+**The privacy sentence is on the settings page, not in the composer.** Owner decision O27 (answered 2026-12-03):
+"This is not necessary in the always user facing UI. Add this to a settings page instead." The console's `askHelp`
+("Up to 2000 characters. Do not include private names, e-mail addresses or other personal details: the question is
+sent to search providers.", `index.html:149`) and Pocket's `researchhelp` ("Your Spark researches the public web and
+reports with sources. Pocket only sends the question.", `research-ui.mjs:131`) are disclosures (rows
+`console.disclose.ask` and `pocket.disclose.research`). Each element moves whole, with its id and its words
+unchanged, to its app's settings page: `askHelp` to System > Privacy and web (`#privacy`), `researchhelp` to
+System > Your Spark (`#spark`), together with the two other lines it writes when research is off or a shared link
+waits for pairing. There it is normal visible text, shown whenever its page is. The composer, on `#presence` and on
+`#research`, holds no privacy sentence: not under the field, not on focus, not when text arrives, not behind "More",
+and the field's `aria-describedby` no longer names it (the console's field keeps `askCount`, which tells the
+2000-character limit). The privacy refusal and the "send these details anyway" confirmation
+(`console.disclose.ask-anyway`) stay with the composer: they act on a question being sent. Both settings pages are
+in the menu, so the sentence is reachable in at most two actions (open the menu, choose).
+
+In the inventory, the package that moves the sentence (3B for the console, 3C for Pocket) points the row's
+`current`, `beside` and `target` at the settings page, which the gate does not compare with the baseline, and records
+one approval of `capability` (today's capability sentences say "beside the question" and "above the question") and,
+where its `shows` changes, one of `shows`, each citing the decision `O27`, in the same commit. `O27` excuses only
+those two fields on those two rows: the words, the controls and the rows stay.
 
 **Attach: shown from a small read at load.** The console's `#presence` loader reads whether upload is on with the
 same request the artifacts page makes (`GET /api/artifacts?page=0`, `artifacts.mjs:135`, whose `upload` field,
@@ -1123,26 +1132,32 @@ items, (b) other controls, (c) containers, (d) headings, (e) visible words, (f) 
   navigating. For Pocket that is its whole long page; for the console, the Overview below the fold. Package 1D adds
   this count to `census.py` and measures the baseline for it on `dc64085`.
 
-**The gate (ADR-103).**
-- Desktop and tablet: (a)+(b)+(c)+(d) at least 50 % lower under **both** counts, at each of their viewports.
-- Phone: (a)+(b)+(c)+(d) at least 50 % lower under count **(ii)**. Count (i) is reported beside it, and where it is
-  less than 50 % lower the report says so plainly: "not met under the first-screen count". Today's phone first
-  screens hold only 8 to 13 such elements (console 11, 12, 13; Pocket paired 8, 10, 12; Pocket unpaired 8, 13, 15 at
-  320, 390 and 430 px wide). The designed Presence home holds 7, or 8 with upload on: the emblem and the menu button
-  (a); the field, More, and Talk or Send, one at a time (b); the composer and the home region (c); the attach button
-  when upload is on (b). Its `h1` is visually hidden and counted in (g), not (d). Whether phones are judged under count (ii) is owner decision O2
-  (default: yes).
-- Every class: (e) at least 50 % lower under both counts; (f) only the entity, the emblem and live warnings.
+**The 50 % is a direction, and both counts are reported (ADR-103).** Owner decision O2 (answered 2026-12-03): "Be
+reasonable, the 50% fewer is not a 'required' target, but more of a directive target". The census report gives, per
+device class and viewport, (a)+(b)+(c)+(d) and (e) under both counts, each beside its baseline and the reduction
+reached, measured honestly. A reduction short of 50 % is reported as it is, not as a failure, and no layout is
+contorted to reach the number. The direction:
+- Desktop and tablet: (a)+(b)+(c)+(d) toward 50 % lower under **both** counts, at each of their viewports.
+- Phone: (a)+(b)+(c)+(d) toward 50 % lower under count **(ii)**; count (i) is reported beside it with the reduction it
+  reaches. Today's phone first screens hold only 8 to 13 such elements (console 11, 12, 13; Pocket paired 8, 10, 12;
+  Pocket unpaired 8, 13, 15 at 320, 390 and 430 px wide). The designed Presence home holds 7, or 8 with upload on: the
+  emblem and the menu button (a); the field, More, and Talk or Send, one at a time (b); the composer and the home
+  region (c); the attach button when upload is on (b). Its `h1` is visually hidden and counted in (g), not (d).
+- Every class: (e) toward 50 % lower under both counts.
+
+Hard rules, whatever the reduction: (f) holds only the entity, the emblem and live warnings, and none of the
+reductions below is used.
 
 **Reductions that do not count, and how the census catches each.** These are forbidden by §18 ("not through
-inaccessible controls, suppressed warnings or weakened accessibility"). 1D builds the detection; 7C applies it:
+inaccessible controls, suppressed warnings or weakened accessibility"), and the census fails on each of them. 1D
+builds the detection; 7C applies it:
 
 | Forbidden way to lower a count | How the census detects it |
 |---|---|
 | Moving text into visually hidden elements | a new count (g): words in visually hidden elements (`.vh`, `.pc-vh`, anything clipped to 1 px or less, or positioned off screen) that are **not** under `aria-hidden="true"`. (g) may rise above its baseline only by words that a parity row names as an accessible name or hidden heading (the Presence page's `h1`, the menu button's "Menu", the emblem's description), listed with their row in the census's allow-list; any other rise fails |
 | Swapping a `<section>` (or `<article>`) for a `<div>` | (c) counts by role and box, not by tag: any element whose role is `region`, `article`, `group`, `complementary`, `form` or a landmark, and any element with a visible boundary (a border of at least 1 px, a background different from its parent's, or a box shadow) |
 | Removing a border but keeping the box | the same rule: a box with its own background or shadow is still counted |
-| Words in `hidden` elements | (g) also counts the words of elements with the `hidden` attribute inside the landing view's sections, unless an inventory row declares when they show (for example the composer's privacy sentence: "while the field has focus or holds text", section 7.1) |
+| Words in `hidden` elements | (g) also counts the words of elements with the `hidden` attribute inside the landing view's sections, unless an inventory row's `shows` declares the condition under which they are visible |
 | Moving a control behind a disclosure without saying where | a count (h): controls inside a closed `<details>`, or inside an element with `hidden` within the landing view's sections. Each must belong to a parity row whose `target` names the disclosure that holds it; a control in (h) with no such row fails |
 
 The counts still exclude the entity (`.nsf-presence`) and `[aria-hidden="true"]` content.
@@ -1167,14 +1182,13 @@ review's items 1-2). The files are `docs/ui/feature-parity.json`, `docs/ui/featu
   page's 15 s and the research poll); `recovery` (what a person is told to do after a failure, such as `errorText`'s
   advice for 403, 409, 429 and 507, and where focus goes, such as `showWebOff`); and live-region announcements.
 - **Disclosures stay visible whenever their control can act on text.** A disclosure may be out of the layout only
-  while its control cannot act (the composer's privacy sentence with an empty, unfocused field), and its row says so.
-  It is never visually hidden.
-- **The `shows` field.** Disclosure rows of the inventory gain a field `shows`: "always" today for every row (the
-  gate lane adds it right after package 2D). Package 5D sets `shows` to "while the field has focus or holds text" on
-  `console.disclose.ask`, and 5F on `pocket.disclose.research`, in the same commit that builds it, each with a narrow
-  approval citing owner decision O27 once the owner has answered it. Until then the sentence is always visible. The
-  census exemption for `hidden` words keys on `shows`: only a row whose `shows` is conditional may have its words
-  out of the layout.
+  while its control cannot act, and its row says so. It is never visually hidden.
+- **The `shows` field.** Each disclosure row says in `shows` when its sentence is visible; its value at `dc64085` is
+  pinned, and a change needs an approval citing a decision that covers `shows` on that row. The inventory decision
+  `O27` (owner decision O27) covers `shows` and `capability` on `console.disclose.ask` and `pocket.disclose.research`
+  only, for the privacy sentence's move to the settings pages (section 7.1); it never covers their words, their
+  controls or their removal. The census exemption for `hidden` words keys on `shows`: only a row whose `shows` is
+  conditional may have its words out of the layout.
 - **Approvals.** An entry of `owner_approved_changes` is `{row, field, item, reason, decision, approved_by_owner_on}`.
   `decision` must be an id in the `owner_decisions` list at the top of `feature-parity.json`, which is committed and
   holds ids of `.omc/handoffs/presence/OWNER_DECISIONS.md` answers (seeded with `IDENTITY-2026-12-02`, the owner's
@@ -1264,12 +1278,12 @@ them adds scope silently. This document's old ids map to it as follows:
 |---|---|---|---|
 | identity refinement (before Phase 3) | 2D-build | the two header lines of each `index.html` and the brand lines of `setup.html` and `gallery.html` the audit names; the header rules of `console.css` and Pocket's `style.css`; one marked emblem block in `presence/web/theme.css` (`--em-*`, `--emblem-size`, the link's target and focus ring) and the removal of unused `--wm-*` rules; `scripts/brand/**`, `docs/assets/brand/**`, `tests/test_brand_wordmark.py`, `tests/test_brand_assets.py`, `tests/test_brand_identity.py` (new); `docs/ui/BRAND_IDENTITY.md` and `brand-audit.json`; every file and pinning test the audit lists under a changed entry (among them `voice/engines.py:254`, `voice/commands.py:67`, `webcortex/intent.py:134`); the inventory rows whose words change; Pocket's cache name (`sw.js`, `tests/js/offline_check.mjs`) (plan §4) | the wordmark block and "Owner console" become the emblem link (to `#overview` / the top of Pocket's page); the instance details and link state stay until 3B and 3C (6.1); rule 7 of section 12; `shell.css` (3A) uses the emblem tokens and does not redefine them |
 | destinations, shell, shell.css, size tokens | 3A | `presence/web/{destinations.mjs,shell.mjs,shell.css}`, `tests/js/shell_check.mjs`, `tests/e2e/nav.py`, `tests/e2e/conftest.py` (the browser switch), `tests/console/test_palette_rule.py` (the glob) | the tokens of RESPONSIVE_SPEC §2 and §6 live in `shell.css`, except the emblem's, which 2D-build put in `theme.css`; the node check joins the parity JSON (5.2); item addresses (3.1 rule 3); the `nsf:capture` listener (6.3); the `NSF_E2E_BROWSERS` switch (RESPONSIVE_SPEC §8), which reaches WebKit through W1's container (ADR-107) |
-| console shell | 3B | console web files, console e2e, the console side of `test_presence.py`, `test_ui_matrix.py`, `test_a11y_tree.py`; `voice/web/{voice-client.mjs,voice-check.mjs}` for the capture events only | the Presence section is `home`; the skip link (3.1); `openCount`/`activeCount` move into the menu; chip rows 1, 4, 5, 8 |
-| Pocket shell and router | 3C | Pocket web files (`mobile.js` with the `#pair=` order of 3.1 rule 2; `research-ui.mjs` for the dictation capture event only), Pocket e2e | Pocket's `onRoute`; `#navresearch`/`#navvoice` become menu entries (3.5); chip rows 3, 6, 7 |
+| console shell | 3B | console web files, console e2e, the console side of `test_presence.py`, `test_ui_matrix.py`, `test_a11y_tree.py`; `voice/web/{voice-client.mjs,voice-check.mjs}` for the capture events only | the Presence section is `home`; the skip link (3.1); `openCount`/`activeCount` move into the menu; chip rows 1, 4, 5, 8; `askHelp` moves to `#privacy` with the row's `O27` approvals (7.1) |
+| Pocket shell and router | 3C | Pocket web files (`mobile.js` with the `#pair=` order of 3.1 rule 2; `research-ui.mjs` for the dictation capture event only), Pocket e2e | Pocket's `onRoute`; `#navresearch`/`#navvoice` become menu entries (3.5); chip rows 3, 6, 7; `researchhelp` moves to `#spark` with the row's `O27` approvals (7.1) |
 | mixed e2e files | 3D | the Pocket side of `test_presence.py`, `test_ui_matrix.py`, `test_a11y_tree.py`; `test_voice_e2e.py`, `test_voice_check_e2e.py`, `test_t4_ux.py`; `scripts/ui/readme_screenshots.py` selectors | the re-specified clicks of 3.5 |
 | stage and the guard | 4A | `presence/web/{stage.mjs,presence.mjs,…}`; for Phase 4 also `tests/e2e/test_presence.py`, the placement assertions of `test_ui_matrix.py`, and `test_console_artifacts_e2e.py:146` | `instances()`, `host()`, `moves()`, `resized()`; the `data-place` values; `mount()` and `expand()` follow the hosts; the corrected move of 4.3; each re-specification of 3.5 |
 | honest vocabulary | 4B | `presence/web/{interpreter,planner,canonical}.mjs` | the artifacts `construction` option (section 9) |
-| composer | 5A, 5D, 5F | `presence/web/{ask.mjs,ask-state.mjs,ask.css}`, `console/web/ask-console.mjs`, Pocket modules | `cancelled` as a tenth word; stateless mappings, no `next()`; `web-off`; the widened research poll (7.3); the visible privacy sentence and the upload read (7.1); drafts in memory only |
+| composer | 5A, 5D, 5F | `presence/web/{ask.mjs,ask-state.mjs,ask.css}`, `console/web/ask-console.mjs`, Pocket modules | `cancelled` as a tenth word; stateless mappings, no `next()`; `web-off`; the widened research poll (7.3); no privacy sentence in the composer, and the upload read (7.1); drafts in memory only |
 | presenter | 5B | `console/web/{workspace.mjs,workspace.css,artifacts.mjs}`; `console/server.py` (`ASSETS` only: it also adds the `ask-console.mjs` entry for 5D) | the kind table of 8.2 with `knowledge` and `graph`; `leave()`; export named as command-line only (8.1). The report kind is wired to `reportBody` by 5D, which owns `console.js` |
 | new pages | 5E | console files, and `presence/web/presence.mjs` in wave 3 (the entity's panel loses its theme and motion settings and gains the "what it is doing now" slot) | `#growth`, `#privacy`, `#appearance`, the Overview split of 3.2 |
 | Pocket wiring | 5F | Pocket files of 3C, `research-ui.mjs`, `pocket-voice.mjs` | Pocket's `#appearance` page |

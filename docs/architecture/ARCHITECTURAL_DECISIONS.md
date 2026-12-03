@@ -8316,9 +8316,10 @@ inventory of package 1A lists 124 rows: 71 console, 25 Pocket, 4 setup page, 5 g
 - **Mind**: knowledge and graphs (the lists), teach and beliefs, evidence, memory (with the memory inventory), a new
   "Growth" page (development counters, what it imagined, curiosity); Pocket's device memory and evening review.
 - **System**: Status (`#overview`: birth record, regulation, resources, instance metadata, provider health, language
-  model), autonomy, checkpoints, devices (`#phones`), a new "Privacy and web" page (the web settings), a new
-  "Appearance" page (theme, motion, intensity, model doodles); Pocket's "Your Spark" (pairing, linked devices, research
-  node, notices) and Appearance.
+  model), autonomy, checkpoints, devices (`#phones`), a new "Privacy and web" page (the web settings, and the privacy
+  sentence that says research questions go to search providers: O27), a new "Appearance" page (theme, motion,
+  intensity, model doodles); Pocket's "Your Spark" (pairing, linked devices, research node, notices, and the sentence
+  that Pocket only sends the question: O27) and Appearance.
 - The shell rows (entity, menu, notices, confirmation, locked page, Pocket's link state) carry mode `all` and route
   `*`. Command-line rows carry the group they would join and no route; the phone setup page and the gallery keep their
   own addresses (route `null`).
@@ -8365,14 +8366,16 @@ research form (`pocket/web/index.html:11-13`) and outbox (`outbox.mjs`). Researc
 ## Decision
 
 - The composer is the existing research forms moved to a shell-level bar, every id kept (`askObjective` and `askBtn`
-  are used 20 and 21 times in e2e); new: attach (console, only while upload is on), Talk (goes to `#voice`), More.
-- It keeps every recovery and every disclosure of the forms it replaces:
+  are used 20 and 21 times in e2e) except the two help lines that carry the privacy sentence, which keep their ids on
+  the settings pages; new: attach (console, only while upload is on), Talk (goes to `#voice`), More.
+- It keeps every recovery and every disclosure of the forms it replaces, the privacy sentence on a settings page:
   - web access off is its own outcome, `web-off`: "Not sent: web access is off", with a link "Turn it on" that
     calls the existing `showWebOff` (`console.js:1757-1761`) once `#privacy` has loaded;
-  - the privacy sentence (`askHelp`, Pocket's `researchhelp`) is shown as visible text under the field while the
-    field has focus or holds text (owner decision O27: this is the recommended rule; until the owner answers, the
-    sentence stays visible all the time, as today). It is never visually hidden; at rest it is out of the layout
-    and still the field's description;
+  - the privacy sentence (`askHelp`, Pocket's `researchhelp`) is not part of the composer, nor of the research form
+    on `#research`: it is on a settings page, in the same words, as visible text (the console's System > Privacy,
+    `#privacy`; Pocket's System > Your Spark, `#spark`). The field does not point at it with `aria-describedby`, and
+    focus or text in the field does not bring it back (owner decision O27, answered 2026-12-03: "This is not necessary
+    in the always user facing UI. Add this to a settings page instead.");
   - attach is shown only while upload is on, read once at load from the artifacts list's `upload` field. While upload
     is off, "More" says how to keep a file with `nsf artifact add FILE`;
   - the history table (`askHistory`) stays on `#research`.
@@ -8391,8 +8394,10 @@ research form (`pocket/web/index.html:11-13`) and outbox (`outbox.mjs`). Researc
   every section, stops while hidden and resumes on its own `visibilitychange` (`research-ui.mjs:918`); it is unchanged.
 - The web-off link "Turn it on" calls the existing `showWebOff` (`console.js:1757-1761`) after the page that holds the
   switch has loaded, so the switch is shown before it is focused; it does not rely on the address alone.
-- The privacy sentence shows while the field has focus **or** holds text (typed, dictated, shared into Pocket, or a
-  draft kept in memory), so nothing can be sent without it on screen (owner decision O27: recommended; always visible until answered).
+- The privacy sentence lives on the settings page of each app, where the owner looks for what is sent and to whom;
+  the composer holds the field, its two button slots and the state line (O27). The privacy refusal and the
+  "send these details anyway" confirmation (`console.disclose.ask-anyway`) stay in the composer: they act on a
+  question being sent.
 - "Conversations" are research history with follow-ups (`previous`, `console.js:3044`).
 
 ## Alternatives rejected
@@ -8406,10 +8411,10 @@ research form (`pocket/web/index.html:11-13`) and outbox (`outbox.mjs`). Researc
   (`:401-402`). "Finished" would have to be guessed from a task's absence.
 - A transition function (`next(current, event)`) kept beside the mappings: a second record of the request's state
   that could disagree with the server's.
-- Hiding the privacy sentence visually and relying on `aria-describedby` alone: sighted owners would lose the warning
-  that the question is sent to search providers.
-- Showing the privacy sentence only while the field has focus: dictation, Pocket's share target and a kept draft fill
-  the field without focus, and the question could then be sent with the sentence out of sight.
+- Keeping the privacy sentence under the field, always visible or shown while the field has focus or holds text:
+  the owner decided it does not belong in the always user facing interface (O27).
+- Hiding the privacy sentence visually and keeping it as the field's description: a sentence a sighted owner cannot
+  see is a forbidden way to lower a count (ADR-103), and the owner placed it on the settings page instead.
 - An attach button that is always shown: while upload is off (the default) it would be a control on the idle page
   that cannot do what it shows.
 
@@ -8419,7 +8424,11 @@ research form (`pocket/web/index.html:11-13`) and outbox (`outbox.mjs`). Researc
 (`console.js:2159-2170`) gain the second condition, the hidden-page stop, and the resume on `visibilitychange` and in
 `setOffline(false)` (`console.js:261`), which the console has no listener for today (5D; tests
 `test_poll_stops_when_hidden` and `test_poll_resumes_when_shown`). The composer is absent where it would compete (voice, Control
-pages). Pocket has no attach: it shows no artifacts (ADR-079).
+pages). Pocket has no attach: it shows no artifacts (ADR-079). The package that moves the privacy sentence (3B for
+the console, 3C for Pocket) updates the rows `console.disclose.ask` and `pocket.disclose.research` in the same commit:
+`current` and `beside` point at the settings page, and `shows` and `capability` change only through approvals citing
+the inventory decision `O27`, which excuses those two fields on those two rows and nothing else. The words, the
+controls and the rows themselves stay.
 
 ## Rollback
 
@@ -8634,6 +8643,8 @@ section 11. Project PRESENCE decision AD-10.
 
 §18 asks for at least 50 % fewer persistent idle-view navigation and visual elements, less explanatory wording, less
 visual competition and a complete capability mapping, and forbids reaching them by removing features or controls.
+The owner set how the 50 % is judged (O2, answered 2026-12-03): "Be reasonable, the 50% fewer is not a 'required'
+target, but more of a directive target".
 
 ## Decision
 
@@ -8644,18 +8655,21 @@ words, hued elements. It counts two ways, reported per device class:
 - (ii) the whole idle document, everything reachable on the landing view by scrolling (1D measures its baseline on
   `dc64085`).
 
-The gate:
-- desktop and tablet: the first four together at least 50 % lower under both counts;
-- phones: at least 50 % lower under count (ii). Count (i) is reported, and stated as not met where it is less than
-  50 % lower: today's phone first screens hold only 8 to 13 such elements, and the designed Presence home about 8.
-  Judging phones under count (ii) is owner decision O2 (default: yes);
-- every class: words at least 50 % lower under both counts; hue only on the entity, the emblem and live warnings.
+The 50 % is a directional target, not a pass / fail gate. The report gives, for every device class, the first four
+together and the words under both counts, each beside its baseline and the reduction reached, measured honestly. The
+direction:
+- desktop and tablet: the first four together toward 50 % lower under both counts;
+- phones: toward 50 % lower under count (ii). Count (i) is reported beside it with the reduction it reaches: today's
+  phone first screens hold only 8 to 13 such elements, and the designed Presence home 7 or 8;
+- every class: words toward 50 % lower under both counts.
 
-Reductions that do not count, each caught by the census (design §11):
+No layout is contorted to reach the number. Hue only on the entity, the emblem and live warnings stays a hard rule.
+
+Reductions that do not count, each caught by the census (design §11), are forbidden and fail the census whatever the
+reduction reached:
 - text moved into visually hidden elements: a count of visually hidden words not under `aria-hidden`, with an
   allow-list tied to parity rows. Words in elements with the `hidden` attribute inside the landing view's sections
-  count too, unless an inventory row declares when they show (for example the composer's privacy sentence: "while
-  the field has focus or holds text");
+  count too, unless an inventory row's `shows` declares the condition under which they are visible;
 - a `<section>` swapped for a `<div>`, or a border removed while the box stays: containers are counted by role and
   by visible boundary (border, own background, shadow), not by tag;
 - a control moved behind a disclosure: such a control must belong to a parity row whose target names the disclosure.
@@ -8674,6 +8688,8 @@ in the committed `owner_decisions` list, one entry per difference; the product's
 - Counting the first screen only: a phone's first screen holds so few elements today that halving it would mean
   removing the composer's own controls, which §18 forbids; and a first-screen count rewards pushing things below the
   fold.
+- A pass / fail gate on the 50 %: it rewards contorting a layout to reach a number; the owner made the 50 % a
+  direction (O2).
 - Counting by tag (`article`, `section`): a tag swap would pass it without any simplification.
 
 ## Consequences
@@ -8692,10 +8708,10 @@ section 9. Resolves contradiction 5 of the plan.
 
 ## Context
 
-§6.3 lists seventeen states for the entity, including "reflection and metacognitive evaluation" and "self-evaluation
+§6.3 lists sixteen states for the entity, including "reflection and metacognitive evaluation" and "self-evaluation
 and improvement"; §6.4 forbids implying that the system is reasoning, learning or improving when that is not
 verified. Today's 20 activities (`contracts.mjs:7-9`) each have a real source (`presence/aggregator.py`). Two of the
-seventeen reach the entity from no source: a reflection does run and is stored (`webcortex/reflection.py:190-206`),
+sixteen reach the entity from no source: a reflection does run and is stored (`webcortex/reflection.py:190-206`),
 but the aggregator does not read it (`aggregator.py:450-465`); self-evaluation is the Metaplastic Cognitive System,
 which ships its first mechanism off, shows nothing in the console, and rules out a new Presence word (ADR-093;
 `docs/mcs/ARCHITECTURE.md:1461-1469`).

@@ -40,6 +40,19 @@
         "structural_ids:nsf-em-stroke",
         "structural_ids:nsf-em-fill"
       ]
+    },
+    {
+      "id": "O27",
+      "date": "2026-12-03",
+      "summary": "The owner's answer O27 about the privacy sentence under the ask box: \"This is not necessary in the always user facing UI. Add this to a settings page instead.\" The sentence leaves the ask box in both applications and is shown, in the same words, on a settings page: the console's System > Privacy (#privacy) and Pocket's System > Your Spark (#spark). The gate does not compare where a row points (current, beside), so this may excuse only what that move changes and the gate compares: when the sentence shows, and the capability sentence that says where a person is told it; never its words, its controls or its removal",
+      "fields": [
+        "capability",
+        "shows"
+      ],
+      "rows": [
+        "console.disclose.ask",
+        "pocket.disclose.research"
+      ]
     }
   ],
   "pages": {

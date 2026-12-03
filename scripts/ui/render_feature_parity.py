@@ -196,7 +196,10 @@ md = [
     "(whenever its page section is shown), or while a state holds, when something is shown, after an action, inside a "
     "named fold, or in the confirmation that asks before an action (the \"When it shows\" column below). The values at "
     "`dc64085` are recorded in `feature-parity.pages.json` and pinned by digest in the test, because the baseline does "
-    "not hold them. A change needs an approval of field `shows`; no decision covers it yet.",
+    "not hold them. A change needs an approval of field `shows`, citing a decision that covers it on that row"
+    + ("; " + "; ".join(f"`{x['id']}` covers it on " + ", ".join(f"`{r}`" for r in x["rows"])
+                        for x in doc["owner_decisions"] if "shows" in x["fields"]) + "." if any(
+        "shows" in x["fields"] for x in doc["owner_decisions"]) else "; no decision covers it yet."),
     "",
     "**The product's name.** A disclosure's or recovery sentence's words, a capability sentence, and the name of a "
     "control may differ from the baseline by the product's name alone without an approval: the test puts every whole "

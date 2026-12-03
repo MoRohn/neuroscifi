@@ -552,6 +552,11 @@ The console's **attach** button (only while upload is on) is a third slot next t
 (the `composer` container query, §1.4); narrower, it is inside More. At the narrowest composer (288 px at 320×568) the
 field keeps 288 − 2 × 44 − 2 × 8 (padding) = **184 px**. Talk is also always in the menu (Voice).
 
+**What it holds, and nothing more.** The field, its button slots and the one state line under it. The privacy
+sentence is not in the composer and no space is kept for it: it is on the settings page of each app (the console's
+`#privacy`, Pocket's `#spark`; `PRESENCE_ARCHITECTURE.md` §7.1, owner decision O27), so the heights above are the
+composer's whole height on every class.
+
 From the concept: the composer's radius is a third of its height on desktop and tablet (rx 9 on a 27-unit box) and
 37.5 % on the phone (rx 6 on 16), hence 18 px and 20 px. The concept draws it at 80 % of the frame's width on all
 three devices; this spec departs twice: on the phone it is 92 % (16 px gutters), so the text field is wider at
@@ -1148,7 +1153,7 @@ session fails at once with an error that names O10. It is never skipped quietly.
 | Reflow at 320×568 and at 320×256 (400 % zoom): no horizontal scroll | `test_ui_matrix.py` (extend) | 7C |
 | Text spacing (1.4.12): with the four spacings injected, no clipped text | `test_presence_a11y_e2e.py` (new; a context with `bypass_csp=True` for that one test only, said so in the test) | 7C |
 | Focus order, focus not hidden under the header or composer, axe in both themes × 3 modes × 8 viewports | `test_presence_a11y_e2e.py` and `test_a11y_tree.py` (extend) | 7C, 3D |
-| Idle census, two counts per device class: (i) the first screen, (ii) the whole idle document, with the visually hidden words that are not `aria-hidden` and the controls behind disclosures counted separately (`PRESENCE_ARCHITECTURE.md` §11, ADR-103) | `tests/e2e/census.py` (1B; count (ii) added by 1D), thresholds in `tests/e2e/test_presence_a11y_e2e.py` (7C) | 1B, 1D, 7C |
+| Idle census, two counts per device class: (i) the first screen, (ii) the whole idle document, with the visually hidden words that are not `aria-hidden` and the controls behind disclosures counted separately (`PRESENCE_ARCHITECTURE.md` §11, ADR-103). Reported against the 50 % direction (owner decision O2), not gated on it; the forbidden reductions fail | `tests/e2e/census.py` (1B; count (ii) added by 1D), the report and the forbidden-reduction checks in `tests/e2e/test_presence_a11y_e2e.py` (7C) | 1B, 1D, 7C |
 
 ---------------------------------------------------------------------------------------------------------------------
 

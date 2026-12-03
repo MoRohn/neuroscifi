@@ -69,6 +69,9 @@ BRANCH_POINT = "dc64085"
 # The baseline's own digest, pinned here too: regenerating the baseline means changing this line, in review.
 BASELINE_DIGEST = "2e3ace9564432a6c490a73e56bbc994776930fb2fd3a5590c33092638c899a6d"
 IDENTITY = "IDENTITY-2026-12-02"
+# The owner's answer O27 (2026-12-03): the privacy sentence leaves the ask box for a settings page, on these two rows.
+PRIVACY_SENTENCE = "O27"
+PRIVACY_SENTENCE_ROWS = ("console.disclose.ask", "pocket.disclose.research")
 FIRST_DAY = datetime.date(2026, 12, 2)     # no owner decision about the redesign predates the project
 APPROVAL_KEYS = {"row", "field", "item", "reason", "decision", "approved_by_owner_on"}
 APPROVABLE = {"capability", "words", "value", "control", "scripted", "api", "auth", "privacy", "removed", "focus",
@@ -83,6 +86,7 @@ DECISION_KEYS = {"id", "date", "summary", "fields", "rows"}
 # sees it. Only add an answer the owner really gave (.omc/handoffs/presence/OWNER_DECISIONS.md, not committed).
 OWNER_DECISIONS_PINNED = {
     "IDENTITY-2026-12-02": "a9fe091cbb2009b4ee08887e9920d312edad50a27d0de7970bd86195fb8894db",
+    "O27": "e9c2edffd245e3edfa3043c8bbae0ce97b6f870f1b28ef4feee1228202afde2b",
 }
 NEW_DECISION = ("a new or changed owner decision: it must be an answer the owner really gave; update the pinned list "
                 "in this test in the same commit")
@@ -853,6 +857,18 @@ def test_the_identity_decision_is_scoped_to_the_name():
     assert set(x["rows"]) - set(structural) <= known, "the identity decision names a row the baseline does not hold"
 
 
+def test_the_privacy_sentence_decision_is_scoped_to_its_place():
+    """O27 moves the privacy sentence from the ask box to a settings page. The gate does not compare where a row
+    points (`current`, `beside`), so the decision may excuse only what that move changes and the gate compares: when
+    the sentence shows and the capability sentence that says where a person is told it, on its two rows; never the
+    words, a control or a removal (the cases below prove each)."""
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == PRIVACY_SENTENCE)
+    assert x["date"] == "2026-12-03", x["date"]
+    assert set(x["fields"]) == {"capability", "shows"}, x["fields"]
+    assert sorted(x["rows"]) == sorted(PRIVACY_SENTENCE_ROWS), x["rows"]
+    assert "Add this to a settings page instead." in x["summary"], "the summary quotes the owner's answer"
+
+
 def test_disclosures_say_when_they_show():
     """`shows` is "always" or says when the sentence is visible: "while …", "when …", "after …", "inside the fold
     '…'" (the fold's summary is in the row's file), "in the dialog that asks before …" or "in the browser's
@@ -1174,6 +1190,60 @@ def test_an_approval_of_a_removal_lets_that_row_go_and_no_other(decided):
     problems = parity_problems(inventory, BASELINE)
     assert not [p for p in problems if p.startswith(f"{rid}:")], problems
     assert [p for p in problems if p.startswith("console.research.monitors:")], problems
+
+
+# ---- O27: the privacy sentence moves to a settings page, in the same words ------------------------------------------
+def o27(row, field, item=None):
+    return approval(row, field, item, decision=PRIVACY_SENTENCE, day="2026-12-03")
+
+
+@pytest.mark.parametrize("rid", PRIVACY_SENTENCE_ROWS)
+def test_o27_lets_the_privacy_sentence_move(rid):
+    """(a) The sentence's row may point at the settings page and say when and where it now shows."""
+    def move(i):
+        r = row_of(i, rid)
+        r["current"] = {**r["current"], "section": "privacy", "line": 1}
+        r["shows"] = "while the settings page that holds it is open"
+        r["capability"] = "Told, on the settings page, what is sent with a research question."
+        i["owner_approved_changes"] += [o27(rid, "shows"), o27(rid, "capability")]
+    inventory = tampered(move)
+    assert not approval_problems(inventory, BASELINE), approval_problems(inventory, BASELINE)
+    gate_passes(inventory, rid)
+
+
+@pytest.mark.parametrize("rid", PRIVACY_SENTENCE_ROWS)
+@pytest.mark.parametrize("field, change, words", [
+    ("words", lambda r: r.__setitem__("words", "Your question stays private."), "words a person is told changed"),
+    ("control", lambda r: r["controls"].clear(), "is gone from the row"),
+])
+def test_o27_does_not_excuse_the_words_or_a_control(rid, field, change, words):
+    """(b) Approvals citing O27 do not count for the sentence's words or its control."""
+    def tamper(i):
+        r = row_of(i, rid)
+        item = r["controls"][0] if field == "control" else None
+        change(r)
+        i["owner_approved_changes"].append(o27(rid, field, item))
+    inventory = tampered(tamper)
+    assert any(f"may excuse only capability, shows, not {field}" in p for p in approval_problems(inventory, BASELINE))
+    gate_says(inventory, rid, words)
+
+
+@pytest.mark.parametrize("rid", PRIVACY_SENTENCE_ROWS)
+def test_o27_does_not_excuse_a_removal(rid):
+    def drop(i):
+        i["destinations"].remove(row_of(i, rid))
+        i["owner_approved_changes"].append(o27(rid, "removed"))
+    inventory = tampered(drop)
+    assert any("not removed" in p for p in approval_problems(inventory, BASELINE))
+    gate_says(inventory, rid, "the row is gone")
+
+
+def test_o27_does_not_reach_another_row():
+    rid = "console.disclose.web-off"
+    inventory = tampered(lambda i: (row_of(i, rid).__setitem__("shows", "always"),
+                                    i["owner_approved_changes"].append(o27(rid, "shows"))))
+    assert any(f"does not cover {rid}" in p for p in approval_problems(inventory, BASELINE))
+    gate_says(inventory, rid, "when the disclosure shows changed")
 
 
 # ---- the name-only rule -------------------------------------------------------------------------------------------
