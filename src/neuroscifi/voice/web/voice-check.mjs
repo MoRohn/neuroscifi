@@ -56,8 +56,18 @@ export class VoiceCheck extends EventTarget {
     this.frames = 0;
   }
 
+  // the check's own capture, on or off: the shell's chip hears it ("nsf:capture", as before) and the session's client
+  // knows it, so neither the panel nor the compact control starts a second capture while it runs
+  _capture(on) {
+    sendCapture("voice-check", on);
+    if (this.client && typeof this.client === "object") {
+      this.client.checking = on;
+      if (typeof this.client.changed === "function") this.client.changed();
+    }
+  }
+
   async begin() {
-    if (this.client.micOn) await this.client.micOff("The voice session microphone is off during the voice check.");
+    if (this.client.micOn || this.client.starting) await this.client.micOff("The voice session microphone is off during the voice check.");
     this.client.stopSpeaking("stop");
     const r = await this.t.post("selftest", { action: "start", surface: this.surface });
     this.run = r.run;
@@ -82,7 +92,7 @@ export class VoiceCheck extends EventTarget {
     // stops it, when every track ends by itself, when the page is hidden or left (the tracks stop too), or when
     // setting up the capture fails (the tracks stop and the error goes on)
     const stream = this.stream;
-    sendCapture("voice-check", true);
+    this._capture(true);
     try {
       if (!this.client._workletLoaded) {
         await ctx.audioWorklet.addModule(new URL("./capture-worklet.mjs", import.meta.url));
@@ -96,15 +106,15 @@ export class VoiceCheck extends EventTarget {
       for (const t of stream.getTracks()) t.stop();
       try { this.src?.disconnect(); } catch { /* gone */ }
       this.node = this.src = this.stream = null;
-      sendCapture("voice-check", false);
+      this._capture(false);
       throw err;
     }
-    const gone = () => { if (this.stream === stream && !this.liveTracks()) sendCapture("voice-check", false); };
+    const gone = () => { if (this.stream === stream && !this.liveTracks()) this._capture(false); };
     for (const t of stream.getTracks()) t.addEventListener("ended", gone);
     this._pagehide = () => {
       if (this.stream !== stream) return;
       for (const t of stream.getTracks()) t.stop();
-      sendCapture("voice-check", false);
+      this._capture(false);
     };
     window.addEventListener("pagehide", this._pagehide, { once: true });
     const track = this.stream.getAudioTracks()[0];
@@ -132,7 +142,7 @@ export class VoiceCheck extends EventTarget {
     if (this.src) { try { this.src.disconnect(); } catch { /* gone */ } }
     const tracks = this.stream ? this.stream.getTracks() : [];
     for (const t of tracks) t.stop();
-    if (tracks.length) sendCapture("voice-check", false);
+    if (tracks.length) this._capture(false);
     if (this._pagehide) window.removeEventListener("pagehide", this._pagehide);
     this._pagehide = null;
     const framesAt = this.frames;

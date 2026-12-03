@@ -6906,7 +6906,7 @@
         "view": "voice",
         "section": "voiceMount",
         "file": "src/neuroscifi/voice/web/voice-ui.mjs",
-        "line": 216
+        "line": 217
       },
       "label": "Correct a transcript",
       "capability": "Correct what the speech recognition heard in one of your sentences, and save the correction.",
@@ -6994,7 +6994,7 @@
         "view": "voice",
         "section": "voiceMount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 317
+        "line": 327
       },
       "label": "Voice check",
       "capability": "Run a guided check of this device's microphone, speaker, echo cancellation and interruptions, step by step, and download its report.",
@@ -7530,7 +7530,7 @@
         "view": "voice",
         "section": "voicemount",
         "file": "src/neuroscifi/voice/web/voice-ui.mjs",
-        "line": 216
+        "line": 217
       },
       "label": "Correct a transcript",
       "capability": "Correct what the speech recognition heard in one of your sentences, and save the correction.",
@@ -7576,7 +7576,7 @@
         "view": "voice",
         "section": "voicemount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 317
+        "line": 327
       },
       "label": "Voice check",
       "capability": "Run a guided check of this device's microphone, speaker, echo cancellation and interruptions, step by step, and download its report.",
@@ -9738,7 +9738,7 @@
         "view": "voice",
         "section": "voiceMount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 492
+        "line": 502
       },
       "label": "What the voice check keeps",
       "capability": "Told, before a voice check, that the sentences read are scored and deleted and only the numbers are kept.",
@@ -9772,7 +9772,7 @@
         "view": "voice",
         "section": "voiceMount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 466
+        "line": 476
       },
       "label": "No audio was kept",
       "capability": "Told, after a voice check, where its report was saved and that no audio was kept.",
@@ -9839,7 +9839,7 @@
         "view": "voice",
         "section": "voicemount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 492
+        "line": 502
       },
       "label": "What the voice check keeps",
       "capability": "Told, before a voice check, that the sentences read are scored and deleted and only the numbers are kept.",
@@ -9873,7 +9873,7 @@
         "view": "voice",
         "section": "voicemount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 466
+        "line": 476
       },
       "label": "No audio was kept",
       "capability": "Told, after a voice check, where its report was saved and that no audio was kept.",
@@ -11852,7 +11852,7 @@
         "view": "voice",
         "section": null,
         "file": "src/neuroscifi/voice/web/voice-ui.mjs",
-        "line": 300,
+        "line": 308,
         "match": "}, 15000)"
       },
       "label": "Voice status refreshes itself (console)",
@@ -11881,7 +11881,7 @@
         "view": "voice",
         "section": null,
         "file": "src/neuroscifi/voice/web/voice-ui.mjs",
-        "line": 300,
+        "line": 308,
         "match": "}, 15000)"
       },
       "label": "Voice status refreshes itself (Pocket)",

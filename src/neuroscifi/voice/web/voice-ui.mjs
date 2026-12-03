@@ -3,7 +3,7 @@
 import { VoiceClient, consoleTransport, pocketTransport, MODES } from "./voice-client.mjs";
 import { mountVoiceCheck } from "./voice-check.mjs";
 
-const MODE_TEXT = {
+export const MODE_TEXT = {
   voice_text: ["Voice and text", "You speak or type; answers come as text and speech."],
   voice_in_text_out: ["Voice in, text out", "You speak or type; answers are text only (no audio output)."],
   text_only: ["Text only", "No microphone and no speech; works without any voice service."],
@@ -45,7 +45,7 @@ export function mountPocket(root, getKey) {
 
 export function mountVoice(root, transport, { owner, storage, pauseInBackground } = {}) {
   if (root.__nsfVoice) return root.__nsfVoice;
-  const client = new VoiceClient(transport, { storage });
+  const client = new VoiceClient(transport, { storage, pauseInBackground });
   const ui = {};
   const segments = new Map();
 
@@ -139,14 +139,16 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
     const s = client.snapshot();
     ui.session.textContent = s.session ? "End voice session" : "Start voice session";
     // turning the microphone OFF is always possible; only turning it on needs a session, a voice mode and ASR
-    ui.mic.disabled = !s.micOn && (!s.session || s.mode === "text_only" || !state.voiceIn);
+    ui.mic.disabled = !s.micOn && (!s.session || s.mode === "text_only" || !s.voiceIn);
     ui.mic.setAttribute("aria-pressed", String(s.micOn));
     ui.mic.textContent = s.micOn ? "Turn microphone off" : "Turn microphone on";
     ui.mute.setAttribute("aria-pressed", String(s.outputMuted));
     ui.mute.textContent = s.outputMuted ? "Unmute speech" : "Mute speech";
     ui.mute.disabled = s.mode !== "voice_text";
-    ui.indicator.dataset.on = String(s.micOn);
-    const mic = s.micOn ? (s.userSpeaking ? "● Microphone on — hearing you" : "● Microphone on — capturing") : "Microphone off";
+    // the indicator says what captures: on only while a track still captures (as the shell's chip says); when every
+    // track ends by itself the client ends the capture through micOff, so the switch above turns off with it
+    ui.indicator.dataset.on = String(s.live);
+    const mic = s.live ? (s.userSpeaking ? "● Microphone on — hearing you" : "● Microphone on — capturing") : "Microphone off";
     ui.indicator.textContent = s.speaking ? `${mic} · NeuroSF speaking` : mic;
     for (const r of ui.modes.querySelectorAll("input")) r.checked = r.value === s.mode;
     ui.confirm.hidden = !s.pending;
@@ -156,14 +158,13 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
     root.dataset.mic = String(s.micOn);
   }
 
-  const state = { voiceIn: false, voiceOut: false };
-
   async function refreshStatus() {
     const st = await client.status().catch((err) => ({ error: err.message }));
     if (st.error) { ui.health.textContent = `Voice status unavailable: ${st.error}`; return st; }
-    state.voiceIn = st.available.voice_in;
-    state.voiceOut = st.available.voice_out;
-    if (!state.voiceIn && client.micOn) await client.micOff("Speech recognition is unavailable, so the microphone is off. Type instead.");
+    // one copy of what the services offer: the client's, read by this panel and by the compact control
+    const voiceIn = Boolean(st.available.voice_in), voiceOut = Boolean(st.available.voice_out);
+    if (client.voiceIn !== voiceIn || client.voiceOut !== voiceOut) { client.voiceIn = voiceIn; client.voiceOut = voiceOut; client.changed(); }
+    if (!client.voiceIn && client.micOn) await client.micOff("Speech recognition is unavailable, so the microphone is off. Type instead.");
     const e = st.engines;
     const word = (x) => `${x.state}${x.reason && x.state !== "ready" ? ` (${String(x.reason).slice(0, 80)})` : ""}`;
     ui.health.textContent = `Speech recognition: ${word(e.asr)} · Speech output: ${word(e.tts)} · PersonaPlex ` +
@@ -254,7 +255,13 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
     const t = await transport.get("transcripts", { session: client.session });
     for (const s of t.segments.reverse()) upsertSegment(s);
   }));
-  ui.mic.addEventListener("click", () => act(async () => { if (client.micOn) await client.micOff(); else await micOn(); }));
+  // today's start and stop paths; the compact control (voice-talk.mjs) calls the same two through the panel's handle.
+  // A click on the switch while a start is still in flight (a prompt left unanswered) tries again, as before: the
+  // earlier start is cancelled first, so it can never go live as well.
+  const startMic = () => act(() => micOn());
+  const stopMic = () => act(() => client.micOff());
+  ui.mic.addEventListener("click", () => (client.micOn ? stopMic()
+    : client.starting ? act(async () => { await client.micOff(); await micOn(); }) : startMic()));
   ui.mute.addEventListener("click", () => client.setMuted(!client.outputMuted));
   ui.volume.addEventListener("input", () => client.setVolume(ui.volume.value));
   ui.modes.addEventListener("change", (e) => act(() => client.setMode(e.target.value)));
@@ -291,17 +298,36 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
 
   if (pauseInBackground) {   // mobile browsers suspend background pages: stop capture rather than fail silently
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && client.micOn) client.micOff("Microphone paused: the page went to the background.");
+      // a start still in flight is cancelled too: it never goes live on a hidden page
+      if (document.hidden && (client.micOn || client.starting)) client.micOff("Microphone paused: the page went to the background.");
     });
   }
-  window.addEventListener("pagehide", () => { if (client.micOn) client.micOff(); });
+  window.addEventListener("pagehide", () => { if (client.micOn || client.starting) client.micOff(); });
 
   const check = mountVoiceCheck(ui.check, transport, client, { surface: owner ? "console" : "pocket" });
   const timer = setInterval(() => { if (!document.hidden) refreshStatus(); }, 15000);
   refreshStatus();
   render();
-  const api = { client, check, refreshStatus, ui, stop: () => clearInterval(timer) };
+  const api = { client, check, refreshStatus, ui, stop: () => clearInterval(timer), startMic, stopMic };
   root.__nsfVoice = api;
   window.__nsfVoice = api;   // read-only handle for diagnostics and the end-to-end tests
+  // one panel per page: a panel mounted later ends the earlier panel's capture (or its start in flight) before the
+  // compact controls move to the new one, so no capture goes on that no control follows
+  const earlier = pagePanel;
+  if (earlier && earlier.client !== client && (earlier.client.micOn || earlier.client.starting)) earlier.client.micOff();
+  pagePanel = api;
+  for (const fn of [...panelWatchers]) {
+    try { fn(api); } catch { /* a host's error never breaks the panel's mount */ }
+  }
   return api;
+}
+
+// The compact microphone control (voice-talk.mjs) drives this page's panel: it learns of the panel here, at once if
+// the panel is already mounted, else when it mounts (the console mounts it on the first visit to #voice).
+const panelWatchers = new Set();
+let pagePanel = null;
+export function watchPanel(fn) {
+  if (pagePanel) fn(pagePanel);   // a throw here reaches the caller, and nothing stays registered
+  panelWatchers.add(fn);
+  return () => { panelWatchers.delete(fn); };
 }

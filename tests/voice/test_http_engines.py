@@ -102,7 +102,7 @@ def test_console_serves_voice_modules(console):
         st, headers, body = call(port, "GET", f"/voice/{name}", token=None)
         assert st == 200 and len(body) > 100, name
     st, _, page = call(port, "GET", "/", token=None)
-    assert b'data-view="voice"' in page and b"/voice/voice.css" in page
+    assert b'<section id="voice"' in page and b"/voice/voice.css" in page
 
 
 def test_console_events_long_poll_and_speech(console):

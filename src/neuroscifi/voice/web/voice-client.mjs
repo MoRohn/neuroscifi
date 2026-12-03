@@ -29,7 +29,11 @@ const RENEW_MS = 5000;
 export function sendCapture(source, on) {
   globalThis.window?.dispatchEvent(new CustomEvent("nsf:capture", { detail: { source, kind: "microphone", on } }));
 }
-const ASR_DOWN = "Speech recognition is unavailable, so the microphone is off. Type instead; text works without voice services.";
+export const ASR_DOWN = "Speech recognition is unavailable, so the microphone is off. Type instead; text works without voice services.";
+const NO_LEASE = "The voice service did not answer, so the microphone stays off.";
+const DEVICE_ENDED = "The microphone stopped: the browser or the device ended the capture.";
+const TIMED_OUT = Symbol("timed out");
+const CANCELLED = Symbol("cancelled");
 
 // ---- transports -----------------------------------------------------------------------------------------------
 
@@ -122,7 +126,7 @@ function rmsOf(analyser, buf) {
 // ---- the client ---------------------------------------------------------------------------------------------------
 
 export class VoiceClient extends EventTarget {
-  constructor(transport, { deviceId, storage } = {}) {
+  constructor(transport, { deviceId, storage, pauseInBackground } = {}) {
     super();
     this.t = transport;
     this.storage = storage || null;
@@ -135,6 +139,21 @@ export class VoiceClient extends EventTarget {
     this.outputMuted = this._stored("nsf.voice.muted") === "1";
     this.volume = Number(this._stored("nsf.voice.volume") || "0.9");
     this.inputDevice = this._stored("nsf.voice.input") || "";
+    // What the panel and the compact control (voice-talk.mjs) both read, so they show the same truth: a start in
+    // flight (the lease, the browser's permission prompt), consent given in this page and this session (the dialog's
+    // "Allow microphone" or a capture started here), speech recognition and speech output available (the panel's
+    // status read; null until known), the browser's refusal of the microphone and the guided voice check capturing
+    // (voice-check.mjs). Changes are told with "state" only (changed()), never with "nsf:voice" or "nsf:capture".
+    this.starting = false;
+    this.consentedHere = false;
+    this.voiceIn = null;
+    this.voiceOut = null;
+    this.blocked = false;
+    this.checking = false;
+    this.pauseInBackground = pauseInBackground === true;   // Pocket: never go live on a hidden page
+    this.leaseWaitMs = RENEW_MS;   // a lease request unanswered for one renewal period has failed
+    this._gen = 0;                 // the start in flight; micOff() moves it on, which cancels that start
+    this._startLease = false;      // the start in flight holds the lease
     this.speaking = false;
     this.userSpeaking = false;
     this.since = 0;
@@ -174,8 +193,14 @@ export class VoiceClient extends EventTarget {
   snapshot() {
     return { session: this.session, mode: this.mode, micOn: this.micOn, speaking: this.speaking,
              userSpeaking: this.userSpeaking, outputMuted: this.outputMuted, volume: this.volume,
-             consented: this.consented, pending: this.pending, stats: { ...this.stats } };
+             consented: this.consented, pending: this.pending, stats: { ...this.stats },
+             // live: the microphone is on and a track still captures (a track that ended by itself is not a capture)
+             live: this.micOn && this.tracksLive() > 0, starting: this.starting, consentedHere: this.consentedHere,
+             voiceIn: this.voiceIn, voiceOut: this.voiceOut, blocked: this.blocked, checking: this.checking };
   }
+
+  // the views read the state again; nothing is sent to the server or to the page's "nsf:voice" / "nsf:capture"
+  changed() { this.emit("state", this.snapshot()); }
 
   // ---- audio graph ------------------------------------------------------------------------------------------
   _ensureContext() {
@@ -213,6 +238,7 @@ export class VoiceClient extends EventTarget {
   async start(mode) {
     const s = await this.t.post("session", { action: "start", device: this.device, ...(mode ? { mode } : {}) });
     this.session = s.session;
+    this.consentedHere = false;   // every new session asks again through the voice page first, whatever ended the old
     this.mode = s.mode;
     this.consented = s.consented;
     this.since = s.events_seq || 0;
@@ -227,6 +253,7 @@ export class VoiceClient extends EventTarget {
     this.stopSpeaking("stop");
     const sid = this.session;
     this.session = null;
+    this.consentedHere = false;   // a new session asks again through the voice page first
     this._report();
     if (sid) await this.t.post("session", { action: "stop", session: sid }).catch(() => {});
   }
@@ -238,6 +265,7 @@ export class VoiceClient extends EventTarget {
   async consent(accept) {
     await this.t.post("consent", { session: this.session, accept });
     this.consented = accept;
+    this.consentedHere = accept === true;
     if (!accept) await this.micOff();
     this._report();
   }
@@ -282,24 +310,83 @@ export class VoiceClient extends EventTarget {
   }
 
   // ---- microphone -------------------------------------------------------------------------------------------------
-  async micOnNow({ handoff } = {}) {
+  // One capture at a time: while a start is in flight, the microphone is on or the guided voice check captures,
+  // another start (a second tap, the panel and the compact control together) opens nothing. A start in flight is
+  // cancelled by micOff() (switched off, the page hidden or left, consent withdrawn, the session ended): it then stops
+  // any track it got and never goes live, so `starting` never stays true.
+  async micOnNow(opts) {
+    if (this.micOn || this.starting || this.checking) return;
+    const gen = ++this._gen;
+    this.starting = true;
+    this._startLease = false;
+    this.changed();
+    try {
+      await this._micOnNow(opts, gen);
+    } finally {
+      if (gen === this._gen) {   // not cancelled: micOff() already told the views
+        this.starting = false;
+        this._startLease = false;
+        this.changed();
+      }
+    }
+  }
+
+  async _micOnNow({ handoff } = {}, gen = this._gen) {
+    const stale = () => gen !== this._gen;
     if (!this.session) throw new Error("start a session first");
     if (this.mode === "text_only") throw new Error("text-only mode: switch to a voice mode first");
     if (!this.consented) throw Object.assign(new Error("consent required"), { code: "consent" });
     if (!window.isSecureContext || !navigator.mediaDevices) throw new Error("microphone needs a secure context (HTTPS)");
-    const lease = await this.t.post("capture", { session: this.session, action: handoff ? "handoff" : "acquire",
-                                                 ...(handoff ? { confirm: handoff } : {}) });
+    const sid = this.session;
+    const release = () => this.t.post("capture", { session: sid, action: "release" }).catch(() => {});
+    const asked = this.t.post("capture", { session: sid, action: handoff ? "handoff" : "acquire",
+                                           ...(handoff ? { confirm: handoff } : {}) });
+    // a lease granted after this start gave up on it (timed out or cancelled) is given back, unless a newer capture
+    // of this device holds or asks for it now
+    const giveBackLate = () => asked.then((l) => { if (l && l.granted && !this.micOn && !this.starting) release(); }, () => {});
+    let timer;
+    let lease;
+    try {
+      lease = await Promise.race([asked, new Promise((_, no) => { timer = setTimeout(() => no(TIMED_OUT), this.leaseWaitMs); })]);
+    } catch (err) {
+      if (err !== TIMED_OUT) {
+        if (stale()) return;   // a start the person already cancelled says nothing
+        throw err;
+      }
+      giveBackLate();
+      if (stale()) return;
+      throw new Error(NO_LEASE);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (stale()) { giveBackLate(); return; }
     if (!lease.granted) throw Object.assign(new Error(`The microphone is in use on ${lease.holder.label}`),
                                             { code: "busy", holder: lease.holder });
+    this._startLease = true;   // from here a cancelling micOff() gives the lease back
     const ctx = this._ensureContext();
     await ctx.resume();
+    if (stale()) return;
+    let stream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: {
         ...CAPTURE, ...(this.inputDevice ? { deviceId: { exact: this.inputDevice } } : {}) } });
     } catch (err) {
-      await this.t.post("capture", { session: this.session, action: "release" }).catch(() => {});
+      if (stale()) return;
+      this.blocked = Boolean(err && err.name === "NotAllowedError");
+      this._startLease = false;
+      await release();
       throw err;
     }
+    // the browser answered: go live only if this start still stands (not cancelled, the same session, consent still
+    // given, a Pocket page still shown); otherwise the tracks stop, the lease goes back and no "on" is sent
+    const hidden = this.pauseInBackground && globalThis.document?.hidden === true;
+    if (stale() || this.session !== sid || !this.consented || hidden) {
+      for (const track of stream.getTracks()) track.stop();
+      if (!stale()) { this._startLease = false; await release(); }
+      return;
+    }
+    this.blocked = false;
+    this.stream = stream;
     // the microphone is live from here: the shell's chip says so before anything else can fail, and any later
     // failure stops the tracks, gives the lease back and turns the chip off again
     sendCapture("voice", true);
@@ -308,6 +395,7 @@ export class VoiceClient extends EventTarget {
         await ctx.audioWorklet.addModule(new URL("./capture-worklet.mjs", import.meta.url));
         this._workletLoaded = true;
       }
+      if (stale()) throw CANCELLED;   // cancelled while the worklet loaded: undone below, no error
       this.src = ctx.createMediaStreamSource(this.stream);
       this.micAnalyser = ctx.createAnalyser();
       this.micAnalyser.fftSize = 1024;
@@ -316,18 +404,23 @@ export class VoiceClient extends EventTarget {
       this.src.connect(this.micAnalyser);
       this.src.connect(this.node);
     } catch (err) {
-      for (const track of this.stream?.getTracks() ?? []) track.stop();
-      try { this.src?.disconnect(); } catch { /* gone */ }
-      this.node = this.src = this.stream = this.micAnalyser = null;
-      await this.t.post("capture", { session: this.session, action: "release" }).catch(() => {});
+      for (const track of stream.getTracks()) track.stop();
+      if (this.stream === stream) {
+        try { this.src?.disconnect(); } catch { /* gone */ }
+        this.node = this.src = this.stream = this.micAnalyser = null;
+      }
+      if (!stale()) { this._startLease = false; await release(); }   // a cancelling micOff() gave it back already
       sendCapture("voice", false);
+      if (stale()) return;
       throw err;
     }
     this.micOn = true;
-    const stream = this.stream;
+    this.consentedHere = true;   // a capture started in this page, through today's consent check
     for (const track of stream.getTracks()) {
+      // every track ended by itself (the device went away, the browser stopped it): the capture is over, so it ends
+      // through micOff() and the switch, the indicator, "nsf:voice", "nsf:capture" and the lease all agree
       track.addEventListener("ended", () => {
-        if (this.stream === stream && this.micOn && !this.tracksLive()) sendCapture("voice", false);
+        if (this.stream === stream && this.micOn && !this.tracksLive()) this.micOff(DEVICE_ENDED);
       });
     }
     this.vad = { ...this.vad, active: false, confirmed: false, frames: [], pre: [], voiced: 0, silent: 0 };
@@ -338,6 +431,13 @@ export class VoiceClient extends EventTarget {
 
   async micOff(reason) {
     const wasOn = this.micOn;
+    const cancelled = this.starting;               // a start in flight is cancelled: it never goes live
+    const heldLease = cancelled && this._startLease;
+    if (cancelled) {
+      this._gen += 1;
+      this.starting = false;
+      this._startLease = false;
+    }
     this.micOn = false;
     if (wasOn) sendCapture("voice", false);
     this.userSpeaking = false;
@@ -349,7 +449,8 @@ export class VoiceClient extends EventTarget {
     this.vad.active = false;
     this.vad.frames = [];
     this.vad.pre = [];
-    if (wasOn && this.session) {
+    if (cancelled) this.changed();
+    if ((wasOn || heldLease) && this.session) {
       await this.t.post("capture", { session: this.session, action: "release" }).catch(() => {});
     }
     if (wasOn) { this._report(); if (reason) this.emit("notice", reason); }
@@ -369,7 +470,7 @@ export class VoiceClient extends EventTarget {
         this._report();
       }
     } catch (err) {
-      if (err.status === 404) await this.micOff("The voice session ended.");
+      if (err.status === 404) { this.consentedHere = false; await this.micOff("The voice session ended."); }
     }
   }
 
@@ -520,7 +621,7 @@ export class VoiceClient extends EventTarget {
         if (this.session === sid && Number.isInteger(r.seq)) this.since = Math.max(this.since, r.seq);
         if (!r.active) break;
       } catch (err) {
-        if (err.status === 404) { this.emit("notice", "The voice session ended."); this.session = null; break; }
+        if (err.status === 404) { this.emit("notice", "The voice session ended."); this.session = null; this.consentedHere = false; break; }
         await new Promise((ok) => setTimeout(ok, backoff));
         backoff = Math.min(8000, backoff * 2);
       }
@@ -529,6 +630,8 @@ export class VoiceClient extends EventTarget {
   }
 
   _event(e) {
+    // the session ended or the conversation was forgotten (a fresh session): consent given in this page is over
+    if (e.type === "forgotten" || (e.type === "session" && e.status === "ended")) this.consentedHere = false;
     if (e.type === "transcript" || e.type === "interrupted") { if (e.segment) this.emit("segment", e.segment); }
     else if (e.type === "reply") {
       if (e.segment) this.emit("segment", e.segment);

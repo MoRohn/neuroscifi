@@ -1042,13 +1042,53 @@ export const ANNOUNCE_GAP_MS = 1500;
 
 | Action | Console (`console/web/ask-console.mjs`, given a context object as `loadArtifacts` gives one, `console.js:3340-3345`) | Pocket (inside Pocket's own modules) |
 |---|---|---|
-| submit | `submitResearch(disclose)` (`console.js:3133-3173`), with its privacy refusal, clarification and disclosure flow unchanged; 5D makes it return the outcome object instead of only writing status text | the existing submit handler (`research-ui.mjs:874-890`), including the outbox when the Spark is out of reach |
-| cancel | `POST /api/web/tasks/{id}/cancel` as `taskActions` does (`console.js:1768-1786`) | `cancelTask` (`research-ui.mjs:776-779`) |
-| resume / retry | `resumeTask` (`console.js:1788-1800`) | `continueTask` (`research-ui.mjs:771-774`) |
-| updates | the research view's existing poll, **widened** (below): `schedulePoll` (`console.js:2204-2209`) and `poll` (`:2212`) | Pocket's existing poll (`research-ui.mjs:817-840`), unchanged: it has no view guard today and gets none |
+| submit | `submitResearch(disclose)` (`console.js:3133-3173`), with its privacy refusal, clarification and disclosure flow unchanged; 5D makes it return the outcome object instead of only writing status text | the existing submit handler (`research-ui.mjs:886-902`), including the outbox when the Spark is out of reach |
+| cancel | `POST /api/web/tasks/{id}/cancel` as `taskActions` does (`console.js:1768-1786`) | `cancelTask` (`research-ui.mjs:784-787`) |
+| resume / retry | `resumeTask` (`console.js:1788-1800`) | `continueTask` (`research-ui.mjs:779-782`) |
+| updates | the research view's existing poll, **widened** (below): `schedulePoll` (`console.js:2204-2209`) and `poll` (`:2212`) | Pocket's existing poll (`research-ui.mjs:826-849`), unchanged: it has no view guard today and gets none |
 | attach | only while upload is on, read at load (section 7.1): the files go through the existing upload and the page opens `#artifacts`; while it is off, the button is absent and "More" says how to keep a file with `nsf artifact add FILE` (the words of `#uploadOff`, `index.html:287`) | absent: Pocket shows no artifacts (ADR-079 consequences) |
-| Talk | goes to `#voice` (the panel mounts as today, `console.js:3439-3443`) | goes to `#voice`; dictation into the field stays the `#dictate` button inside "More" (`research-ui.mjs:852-860`, on-device recognition only) |
-| open result | `#research` + `openTask(id)` (`console.js:1822`) | `#research` + `openTask(id)` (`research-ui.mjs:580`) |
+| Talk | owner decision O31 (default b, not yet answered): goes to `#voice` (the panel mounts as today, `console.js:3439-3443`), except that once consent was given in this page visit and session, the voice slot's control (below) starts listening in place when the reply will be spoken: mode `voice_text`, speech output up and not muted | the same rule (O31); dictation into the field stays the `#dictate` button inside "More" (`research-ui.mjs:863-871`, on-device recognition only) |
+| open result | `#research` + `openTask(id)` (`console.js:1822`) | `#research` + `openTask(id)` (`research-ui.mjs:588`) |
+
+**The voice slot: the compact microphone control (5C, `voice/web/voice-talk.mjs`).** `mountTalk(parent, { app,
+onOpenVoice, onLive })` returns `{ node, button, state, live, setDisabled(on), dispose() }`; the page puts `node` in
+`slots.voice`, calls `ask.setCapture(live)` from `onLive` and `setDisabled(busy)` from the composer's busy state (busy
+sets `aria-disabled="true"` and the control ignores taps; it never sets `disabled`, so a focused button keeps focus,
+and never while a capture is live, which can always be stopped). `onLive` is called once at mount, then whenever the
+panel's capture becomes live or a live capture ends; a start that never went live calls nothing. If `onLive` throws at
+mount, `mountTalk` throws it and leaves nothing mounted (no node, listener or watcher). The control holds no microphone,
+lease, session or stream: it follows the page's voice panel (`voice-ui.mjs` `watchPanel`, before or after the panel
+mounts) and reads the panel's client on each of its `state` events. Its states, each from the client: **off**;
+**asking** (a start in flight, `client.starting`; an open consent dialog is not asking); **live** (the microphone on
+and a track still capturing); **speaking** (a reply plays, output not muted); **unavailable** (not a secure page, the
+browser blocked the microphone, speech recognition down, text-only mode; the reason in today's words is the button's
+description), which wins over asking. A tap, by owner decision O31 (default b, not yet answered): live stops it
+through the panel's own stop (`client.micOff`); off or speaking starts it in place through the panel's own start path
+(`startMic`: consent check, lease, `getUserMedia`, the busy and hand-off notices) **only** when all hold: consent was
+given in this page visit and session (the dialog's "Allow microphone", or a capture started here from the panel;
+reset by every new session whatever ended the old one, i.e. in the client's `start()`, and also when the session ends:
+"End voice session", the server's "session ended" event, a 404 on the lease renewal or on the event poll, a forgotten
+conversation (a fresh session), and consent withdrawn), a session is open, speech
+recognition is up, the mode is `voice_text`, speech output is up and not muted, and the guided voice check is not
+capturing. Otherwise, and in every other state, it does what Talk does in the table (`onOpenVoice()`, `#voice`), so
+the microphone is never opened by the control on first use, not even when the server remembers an earlier consent. A
+start that leaves no live capture opens `#voice` too, where the panel says why. What `tests/js/voice_talk_check.mjs`
+proves: `live` turns false, once, on every way a live capture ends (the control, the panel's switch, an error,
+`pagehide`, every track ended by itself, the lease lost, the session ended, consent withdrawn, Pocket's page hidden; a
+change of input is off then on). A start in flight is cancelled by `micOff()`, `pagehide`, consent withdrawn, the
+session ended and Pocket's hidden page, and a browser answer that arrives after any of them, or after the session
+changed, is stopped and its lease given back, with no "on"; a start cancelled while the lease is asked for gives back
+a lease granted later and shows no error if the request fails; one cancelled while the audio context resumes never
+asks for `getUserMedia`; one cancelled while the worklet loads sends "on" and "off" once. The guided voice check begun
+during a start in flight cancels it, so only one capture is live. A lease that does not answer within one renewal period
+(`RENEW_MS`, 5 s) ends the start with "The voice service did not answer, so the microphone stays off.", and a later
+start works. When every track ends by itself the capture ends through `micOff()` ("The microphone stopped: the browser
+or the device ended the capture."), so the switch, the indicator, `data-mic`, `nsf:voice`, `nsf:capture` (off once)
+and the lease agree. While the voice check captures, `micOnNow` refuses. A panel mounted later first ends the earlier
+panel's capture, so no capture stays on unfollowed; a host whose `watchPanel` callback throws does not break the mount.
+No live region of its own: the shell's chip announces "Microphone on"; the control's name says its state ("Talk",
+"Microphone on", "Waiting for microphone permission", with " · reply playing" while a reply plays). `nsf:voice` and
+`nsf:capture` keep the shapes of commit 313c012; the client tells the views with `state` only.
 
 **Where the composer's live state comes from (ADR-098).** Today the console's poll runs only on the research view:
 `schedulePoll` returns unless `state.view === 'research'` (`console.js:2207`), and so does `poll` (`:2214`). A
