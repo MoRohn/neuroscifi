@@ -92,7 +92,9 @@ def test_pocket_queued_message_cleared_and_basis_wording_t4_04(spark, new_page):
 
 
 def test_pocket_insufficient_basis_says_why_t4_04(spark, new_page):
-    page = new_page(390, 844)
+    # page.route below; in WebKit it does not see the requests of a page that a service worker controls, so the worker
+    # is blocked (as in test_pocket.py). The service worker only serves the shell; the wording checked here is not its.
+    page = new_page(390, 844, service_workers="block")
     page.goto(spark.url)
     pair(page)
     page.route("**/api/research_evidence*", lambda r: spark.fulfill_signed(r,   # as the Spark signs it (ADR-042)

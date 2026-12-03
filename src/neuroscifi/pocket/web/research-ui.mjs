@@ -31,6 +31,9 @@ let tabOutbox=[], draining=false, outboxTimer=0, outboxTries=0, moving=false;
 // Why sending stopped: "network" (out of reach: any reply from the Spark is the moment to send again) or "spark"
 // (the Spark said not now: wait for the backoff, or for Send now).
 let heldBy=null;
+// Requests to the Spark that failed so far, counted by mobile.js for all of Pocket. A reply to a request sent before
+// the latest of them says nothing about reaching the Spark now: it neither marks it reachable nor sends what waits.
+const lost=()=>window.pocketLost?.()??0;
 const say=t=>{$("researchmsg").textContent=t;};
 const active=t=>!TERMINAL.includes(t.status);
 
@@ -61,10 +64,10 @@ async function call(route,data,retry=true){
   const text=JSON.stringify(data), bytes=new TextEncoder().encode(text), nonce=nodeKey.nonce(), path="/api/"+route;
   const headers={"Content-Type":"application/json",Authorization:"Bearer "+token,"X-NSF-Nonce":nonce};
   if(signs(route,data))Object.assign(headers,await nodeKey.signedHeaders(nodeInfo,path,bytes,nonce));
-  let response;
+  let response;const since=lost();
   try{response=await fetch(path,{method:"POST",headers,body:text,cache:"no-store",credentials:"omit"});}
   catch{if(window.pocketToken?.()===token)window.pocketReach?.(false);throw Object.assign(Error("Spark unreachable"),{status:0});}
-  if(window.pocketToken?.()===token){if(response.status===403)window.pocketRefused?.();else window.pocketReach?.(true);}
+  if(window.pocketToken?.()===token){if(response.status===403)window.pocketRefused?.();else if(since===lost())window.pocketReach?.(true);}
   const raw=new Uint8Array(await response.arrayBuffer().catch(()=>new ArrayBuffer(0)));
   const genuine=await nodeKey.verifySpark(pin,response.status,path,nonce,raw,response.headers.get("X-NSF-Spark-Signature")).catch(()=>false);
   let body={};
@@ -254,9 +257,11 @@ function scheduleOutbox(){
     outboxTimer=setTimeout(drain,outbox.backoff(outboxTries)*1000);
 }
 // Send what waits for this Spark, oldest first, one at a time; stop at the first reply that says "not now".
-async function drain(){
+// `asked`: the owner pressed Send now, which tries even while the device says it is offline.
+async function drain(asked){
   clearTimeout(outboxTimer);outboxTimer=0;
   if(draining||!paired||!research||document.hidden)return;
+  if(asked!==true&&navigator.onLine===false){scheduleOutbox();return;}   // offline: the online event sends; the timer keeps its turn
   const items=outbox.due(allWaiting(),window.pocketSpark?.());
   if(!items.length)return;
   draining=true;drawOutbox();
@@ -786,11 +791,12 @@ function update(t){
 }
 async function refresh(){
   if(!research||!paired)return;
-  const g=generation;
+  const g=generation, since=lost();
   try{
     const reply=await call("research_list",{});if(g!==generation)return;tasks=reply.tasks;
     workerRunning=typeof reply.worker_running==="boolean"?reply.worker_running:null;drawList();schedule();scheduleList();
-    if(!draining&&heldBy!=="spark")drain();   // the Spark answers: send what waits, unless it said "not now"
+    // the Spark answers: send what waits, unless it said "not now" or this list was asked for before a request failed
+    if(!draining&&heldBy!=="spark"&&since===lost())drain();
     $("researchworker").hidden=workerRunning!==false;
     $("researchworker").textContent=workerRunning===false?NO_WORKER+": questions wait as Queued until your owner starts one on the Spark.":"";
     if(!nodeInfo||nodeInfo.error||nodeInfo.pending==="attested")loadNode();
@@ -903,7 +909,7 @@ $("researchform").onsubmit=async e=>{
   }
   finally{busy=false;buttons();}
 };
-$("outboxsend").onclick=()=>{outboxTries=0;heldBy=null;drain();};
+$("outboxsend").onclick=()=>{outboxTries=0;heldBy=null;drain(true);};
 document.addEventListener("pocketpair",e=>{
   const next=!!e.detail?.paired, allowed=next&&e.detail?.research===true, pushes=allowed&&e.detail?.push===true;
   if(next===paired&&allowed===research&&pushes===offered){refresh();return;}

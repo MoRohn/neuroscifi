@@ -92,9 +92,16 @@ def test_a_question_written_offline_waits_and_is_sent_once_when_back(spark, new_
 
 def test_a_lost_reply_is_asked_again_and_queues_one_task(spark, new_page):
     """The Spark queued the question but its reply never reached the phone: the phone keeps the question, asks
-    again with the same key, and the Spark answers with the task it already queued."""
-    page = new_page()
+    again with the same key, and the Spark answers with the task it already queued. The page.route below does not see
+    a worker-controlled page's requests in WebKit, so the service worker is blocked; it serves the shell only and
+    plays no part in sending a question.
+
+    The page's clock is paused from the submit to the end of the checks: the retry Pocket makes by itself (mobile.js
+    checks the Spark again 1 s after a failed request, and a reply then sends what waits) would otherwise race the
+    click on Send now. Replies still arrive while the clock is paused; only the page's timers wait."""
+    page = new_page(service_workers="block")
     sent = posts(page)
+    page.clock.install()
     page.goto(spark.url)
     pair(page)
 
@@ -103,6 +110,7 @@ def test_a_lost_reply_is_asked_again_and_queues_one_task(spark, new_page):
         route.abort()          # ... and the reply is lost on the way back
     page.route("**/api/research_submit", lose_reply)
     page.locator("#objective").fill(QUESTION)
+    page.clock.pause_at(page.evaluate("Date.now()") / 1000 + 1)   # seconds: one second ahead of the page
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("the question waits on this device")
     expect(page.locator("#outboxlist li")).to_have_count(1)
@@ -117,6 +125,7 @@ def test_a_lost_reply_is_asked_again_and_queues_one_task(spark, new_page):
     assert len(keys) == 2 and keys[0] == keys[1]
     expect(page.locator("#researchlist li")).to_have_count(1)
     assert not offline_noise(page.problems), page.problems
+    page.clock.resume()
 
 
 def test_a_waiting_question_survives_a_reload_in_the_vault_and_is_sent_once(spark, new_page):

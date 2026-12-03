@@ -3,6 +3,9 @@ const el = id => document.getElementById(id);
 let key = "", draft = null, selected = null, generation = 0, sharing = false, lastActive = 0;
 let reach = "", refused = false, muting = false, pairingNow = false, messageTimer = 0;
 let probeTimer = 0, probeDelay = 0, restoring = false;
+// Requests to the Spark that failed, from any part of Pocket (reached(false)). A reply to a request sent before the
+// latest failure says nothing about reaching the Spark now (research-ui.mjs reads it through window.pocketLost).
+let lost = 0;
 // A pairing invitation from a QR code (ADR-043): https://<spark>/#pair=<code> from the Spark's "Add a phone" screen.
 // The fragment never reaches a server. It is read once and removed from the address bar and this tab's history at
 // once (the browser's own history may still list the visited link; the code works once, for 5 minutes), and used only
@@ -55,6 +58,7 @@ function linkText() {
 // the Spark answers, then reload state so the header, Research and Voice come back without a reload (R2-01). A reload
 // still forgets a pairing kept only in tab memory (POC-07); one kept in the vault is restored and re-checked.
 function reached(ok) {
+  if (!ok) lost++;
   if (!key) return;
   const next = ok ? "ok" : "down", was = reach;
   if (reach !== next) { reach = next; linkText(); }
@@ -87,7 +91,7 @@ function revoked() {
 }
 
 async function api(route, data) {
-  const headers = {"Content-Type": "application/json"}, sent = key;
+  const headers = {"Content-Type": "application/json"}, sent = key, since = lost;
   if (key) headers.Authorization = "Bearer " + key;
   let response;
   try {
@@ -98,7 +102,7 @@ async function api(route, data) {
   }
   if (sent && sent === key) {
     if (response.status === 403 && route !== "pair") { revoked(); throw Object.assign(Error("Pairing refused"), {status: 403, revoked: true}); }
-    reached(true);
+    if (since === lost) reached(true);
   }
   if (!response.ok) {
     const body = await Promise.resolve(response.json?.()).catch(() => ({}));
@@ -168,7 +172,7 @@ async function acquire(kind, timed = false, survey = false) {
       ? {audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false}
       : {audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:320},height:{ideal:240}}});
     if (serial !== generation || document.hidden) {stream.getTracks().forEach(t=>t.stop()); return;}
-    run.stream = stream;
+    run.stream = stream; run.inputs = noteInputs(stream);
     stream.getTracks().forEach(track=>{
       track.onended = track.onmute = ()=>{if (serial === generation) stop("Input interrupted");};
     });
@@ -178,6 +182,7 @@ async function acquire(kind, timed = false, survey = false) {
       const v = document.createElement("video");
       run.video = v; v.muted = true; v.playsInline = true; v.srcObject = stream;
       await v.play();
+      while (run.checks) await run.checking;   // a frame is read only once every device-change check is over
       if (serial !== generation) return;
       const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1;
       const ctx = canvas.getContext("2d");
@@ -199,6 +204,8 @@ async function acquire(kind, timed = false, survey = false) {
     run.timer = setInterval(async ()=>{
       if (serial !== generation) return;
       if (document.hidden) { stop(); return; }
+      // while a device change is checked, readings are dropped (no draft, no share), as an immediate stop would
+      if (run.checks) { power=0; count=0; envelope.length=0; lastPreview=performance.now(); return; }
       analyser.getFloatTimeDomainData(buf);
       let samplePower=0;
       for(const v of buf) samplePower+=v*v;
@@ -412,7 +419,53 @@ function privatePause() { stop(); review(null); el("handoff").textContent=""; }
 document.addEventListener("visibilitychange",()=>{if (document.hidden) privatePause();});
 window.addEventListener("pagehide",privatePause);
 
-navigator.mediaDevices?.addEventListener?.("devicechange",()=>{if(selected) stop("Input devices changed");});
+// A changed input (devicechange). Right after a grant Pocket notes each track's device (id and group) and then the
+// devices of the same kind. A change stops the capture with "Input devices changed" unless the devices of that kind
+// are still exactly the ones noted, each with the same group: a track that ended, a track with no device id or another
+// id or group, a device without an id, its device gone, a device of its kind added or moved to another group (the
+// phone may move the sound to it), or a list that cannot be read within a second all stop it. Speech recognition does
+// not say which input it uses, so any change stops it. A change while the permission request is still open does not
+// cancel it: Playwright's WebKit announces the devices that a first grant shows just before the request resolves, and
+// the devices are noted after the grant. While any check runs, no reading is kept.
+const INPUT_KIND = {audio:"audioinput", video:"videoinput"};
+function devicesNow() {
+  return Promise.race([Promise.resolve().then(()=>navigator.mediaDevices.enumerateDevices()).catch(()=>null),
+    new Promise(done=>setTimeout(()=>done(null),1000))]);
+}
+function inputOf(track) {
+  const settings = typeof track.getSettings === "function" ? track.getSettings() : null;
+  return settings ? {id:settings.deviceId || "", group:settings.groupId || ""} : null;
+}
+const sameDevices = (a, b) => a.length === b.length && a.every(x=>b.some(y=>y.id === x.id && y.group === x.group));
+async function noteInputs(stream) {
+  const noted = stream.getTracks().map(track=>({track, kind:INPUT_KIND[track.kind], input:inputOf(track)}));
+  const listed = await devicesNow();
+  for (const n of noted) n.devices = listed && listed.filter(d=>d.kind===n.kind).map(d=>({id:d.deviceId, group:d.groupId}));
+  return noted;
+}
+async function inputChanged(run) {
+  const noted = await run.inputs, listed = await devicesNow();
+  if (!listed) return true;
+  for (const n of noted) {
+    const now = inputOf(n.track), devices = listed.filter(d=>d.kind===n.kind).map(d=>({id:d.deviceId, group:d.groupId}));
+    if (n.track.readyState === "ended" || !now || !n.input || !now.id || now.id !== n.input.id || now.group !== n.input.group) return true;
+    if (!n.devices || devices.some(d=>!d.id) || !devices.some(d=>d.id === now.id && d.group === now.group)) return true;
+    if (!sameDevices(devices, n.devices)) return true;
+  }
+  return false;
+}
+navigator.mediaDevices?.addEventListener?.("devicechange",async()=>{
+  const run=selected;
+  if(!run) return;
+  if(run.origin==="speak") {stop("Input devices changed"); return;}
+  if(!run.stream) return;
+  const check=inputChanged(run).catch(()=>true);
+  run.checks=(run.checks||0)+1;
+  run.checking=Promise.all([run.checking,check]);   // settles once every check so far is over
+  const changed=await check;
+  run.checks--;
+  if(changed&&selected===run) stop("Input devices changed");
+});
 
 window.pocketBridge=api; window.pocketHistory=historyView; window.pocketSound=()=>["sound","dynamics"].includes(draft?.channel)?{[draft.channel]:[draft.value,"mic"]}:null;
 
@@ -428,7 +481,7 @@ el("linkdevice").onclick=()=>once("link", async()=>{
 
 window.pocketToken=()=>key;
 window.pocketSpark=()=>key?spark:null;
-window.pocketReach=reached; window.pocketRefused=revoked;
+window.pocketReach=reached; window.pocketRefused=revoked; window.pocketLost=()=>lost;
 // A credential restored from the vault is checked with the Spark before the header says "Paired" (P-02).
 window.pocketSetPair=(token,pin=null)=>{
  key=token; spark=key&&pin?.alg?pin:null; shared.clear(); refused=false; reach=key?"checking":""; stopProbing(); showPin();
