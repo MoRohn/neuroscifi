@@ -109,20 +109,44 @@ page was then opened in this WebKit at 390x844 and at 1440x900.
   nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy." The console's
   policy is `style-src 'self'`. The errors point at lines of `console/web/index.html` that hold labels, forms and
   form controls, and those lines contain no inline styles. Chromium reports nothing on the same page, because the
-  Chromium tests assert `page.problems == []`. The likely cause, not yet confirmed, is WebKit's own built-in styling
-  of form controls, which WebKit checks against the page's policy. Whatever the cause, the `new_page` fixture records
-  console errors as problems. The console tests would therefore fail under WebKit until this is understood, and then
-  either fixed or filtered with a stated reason. No product code was changed.
+  Chromium tests assert `page.problems == []`. The cause was found by package 3A; see "The style-src finding" below.
 
-### How the e2e tests will use it (planned; another package owns `tests/e2e/conftest.py`)
+### The style-src finding (package 3A, 2026-12-02)
+
+Every one of those console lines has one of two causes, and neither is the page's own style. Each refusal also fires
+a `securitypolicyviolation` event that names what was refused; an init script recorded them.
+
+1. **One per `<select>` element: WebKit's own styling inside the select.** The event is `style-src-attr` (a style
+   attribute), blocked `inline`, on the `<select>` itself, which carries no style attribute. The console has 20
+   (17 in `console/web/index.html`, 3 in the entity's settings panel built by `presence/web/presence.mjs:73-75`);
+   Pocket has 5 (2 in `pocket/web/index.html`, the same 3). A reduced page holding only
+   `<select><option>Alpha</option></select>` under `style-src 'self'` gives exactly one, and checkboxes, labels,
+   forms, text inputs and buttons give none. `style-src-attr 'unsafe-inline'` silences it. The refusal changes
+   nothing visible: every visible select of the console (19) and of Pocket (1, in four views) was captured with the policy enforced
+   and with it bypassed (`bypass_csp`), and the captures are identical (0 differing pixels) with identical computed
+   size, padding, background and appearance.
+2. **One per screenshot: Playwright's own `<style>`.** `page.screenshot()` adds a `<style>` to the page (even with
+   `caret="initial"`); WebKit applies the page's policy to it (`style-src-elem`, blocked `inline`, on the document),
+   Chromium does not. Without a screenshot it does not occur. It is why the first check counted 21, not 20.
+
+Neither is a defect of the product, and the product cannot remove either without weakening its policy
+(`style-src-attr 'unsafe-inline'` would admit every inline style attribute) or replacing every native `<select>`.
+The `new_page` fixture therefore records a WebKit style refusal from its event, not from the console line, and
+counts every refusal except these two shapes (`harmless_in_webkit` in `tests/e2e/conftest.py`;
+`tests/e2e/test_browser_switch.py` proves that a style attribute or a script-added `<style>` still fails a test in
+both engines). Whether Safari on a real device logs the same is not known; this is Playwright WebKit.
+
+### How the e2e tests use it (built by package 3A in `tests/e2e/conftest.py`; commands in `docs/operations/TESTING.md`)
 
 - `NSF_E2E_BROWSERS=chromium,webkit` selects the browsers. The default stays `chromium`.
-- `NSF_WEBKIT_WS` holds the WebKit endpoint, for example `ws://127.0.0.1:29317/` from
-  `scripts/ui/webkit_runtime.sh endpoint`. If WebKit is selected and the endpoint does not answer, the tests should
-  be skipped with a plain reason. They should never fall back to a local launch.
-- The `browser` fixture is parametrised per browser. WebKit uses `pw.webkit.connect(os.environ["NSF_WEBKIT_WS"])`
-  instead of `launch_chromium`. The Chromium-only flags (`FAKE_MEDIA`) are not passed to WebKit. Media tests need
-  their own WebKit path or a skip with a reason.
+- `NSF_WEBKIT_WS` holds the WebKit endpoint; when it is unset the endpoint is what
+  `scripts/ui/webkit_runtime.sh endpoint` prints (`ws://127.0.0.1:29317/`). If WebKit is selected and nothing answers
+  there, the run stops before any test, with what was asked, what was tried and the start command (ADR-107: never
+  skipped, never a fallback to Chromium or a local launch).
+- The `browser` fixture is parametrised per browser. WebKit uses `pw.webkit.connect(endpoint)` instead of
+  `launch_chromium`. The Chromium-only flags (`FAKE_MEDIA`) are not passed to WebKit. A test that needs what only
+  Chromium can fake or expose (a fake microphone, a CDP session) carries `chromium_only("reason")`; its WebKit run is
+  left out and named, with the reason, at the end of the run.
 - `new_context` options carry over unchanged: viewport, `color_scheme`, `is_mobile`, `has_touch`, `user_agent` and
   `ignore_https_errors`. Two exceptions:
   - **Permissions.** A WebKit context accepted `permissions=["microphone", "camera"]`, `notifications` and

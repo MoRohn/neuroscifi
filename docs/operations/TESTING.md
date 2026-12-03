@@ -22,6 +22,28 @@ Focused runs: `pytest -q tests/test_pocket_invitation.py tests/test_mobile.py te
 
 `systemd-analyze verify` on a host without the venv reports that `/opt/neuroscifi/venv/bin/nsf` is not executable. To check the units cleanly, lay out a root with a stand-in file at that path and run `systemd-analyze verify --root=DIR --man=no /etc/systemd/system/neuroscifi-pocket.service ...`.
 
+## Browser engines for the browser tests
+
+`NSF_E2E_BROWSERS` chooses the engines of layer 5 (ADR-107): a comma-separated list of `chromium` and `webkit`, default
+`chromium`. Each browser test runs once per listed engine, and its name ends with the engine, for example
+`test_owner_journey[webkit]`. WebKit is Playwright's WebKit on Linux, run in a container, not Safari: report results
+as "tested in Playwright WebKit".
+
+```
+bash scripts/e2e.sh                                    # Chromium only, as before
+scripts/ui/webkit_runtime.sh start                     # WebKit: start the server first (docs/presence-project/WEBKIT_RUNTIME.md)
+NSF_E2E_BROWSERS=webkit bash scripts/e2e.sh            # WebKit only
+NSF_E2E_BROWSERS=chromium,webkit bash scripts/e2e.sh   # both
+scripts/ui/webkit_runtime.sh stop                      # when done
+```
+
+On this workstation, start every run inside the memory cap: `.omc/bin/capped bash scripts/e2e.sh`.
+`NSF_WEBKIT_WS` overrides the WebKit server's address (default: what `scripts/ui/webkit_runtime.sh endpoint` prints).
+If WebKit is listed and no server answers, the run stops before any test with what was asked, what was tried and
+the start command; it never skips WebKit and never uses Chromium instead. An unknown engine name stops the run the
+same way. A test marked `chromium_only("reason")` is left out of the WebKit run and named, with its reason, at the
+end of the run.
+
 ## How CI runs
 
 `.github/workflows/ci.yml`, on every push and pull request, Ubuntu with Python 3.12 and Node 22:
