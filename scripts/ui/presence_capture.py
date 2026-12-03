@@ -60,13 +60,16 @@ TOUCH_MAX = 1180                     # widths up to this are phones and tablets:
 MIN_FREE_GB = 20
 OFFLINE_TOKEN = "presence-offline-token-" + "o" * 26
 # The landing view's sections, for the census's `hidden` words and closed disclosures (PRESENCE_ARCHITECTURE.md §11):
-# the console's header, nav and Overview; Pocket's whole page.
-LANDING = {"console": "body > header, #nav, #overview, body > footer",
+# the console's header and Overview (since package 3B there is no sidebar: the menu is closed at rest); Pocket's whole
+# page.
+LANDING = {"console": "body > header, #overview, body > footer",
            "pocket": "body > header, #main > *, body > footer"}
-# the open report's card at the top, below the section bar when that bar sticks across the top (phones, tablets)
+# the open report's card at the top, below the bars that stick across the top: the header, and on phones and tablets
+# the entity's band beside a Workspace page (#stageAdjacent)
 REPORT_TOP_JS = """() => { const r = document.querySelector('#report'), card = r.closest('.card') ?? r;
-  const nav = document.querySelector('#nav'), box = nav.getBoundingClientRect(), cs = getComputedStyle(nav);
-  const over = /sticky|fixed/.test(cs.position) && box.width > innerWidth / 2 ? (parseFloat(cs.top) || 0) + box.height : 0;
+  const over = Math.max(0, ...[...document.querySelectorAll('body > header, #stageAdjacent')].map((bar) => {
+    const box = bar.getBoundingClientRect(), cs = getComputedStyle(bar);
+    return /sticky|fixed/.test(cs.position) && box.width > innerWidth / 2 ? (parseFloat(cs.top) || 0) + box.height : 0; }));
   window.scrollTo(0, card.getBoundingClientRect().top + scrollY - over - 16); }"""
 # Masks for the image only, undone after each capture (so a later census counts the page as served): the console's
 # instance id and Pocket's hand-off code (`rules`), key fingerprints, artifact ids and the scratch instance's UUID.
@@ -317,8 +320,10 @@ class Run:
 
     # ---- console -------------------------------------------------------------------------------------------------
     def console_go(self, page, view):
+        """Open a console page through the menu (tests/e2e/nav.py; the console has no sidebar since package 3B)."""
         from playwright.sync_api import expect
-        page.locator(f"#nav a[data-view='{view}']").click()
+        import nav
+        nav.go(page, view)
         expect(page.locator(f"#{view}")).to_be_visible()
         expect(page.locator(f"html[data-view='{view}'][data-inflight='0']")).to_have_count(1)
         expect(page.locator(f"#{view} [aria-busy='true']")).to_have_count(0)
@@ -340,7 +345,7 @@ class Run:
                 ctx = new_context(browser, *group[0], theme)
                 page = ctx.new_page()
                 page.goto(self.research.url)
-                expect(page.locator("#h-overview")).to_be_visible()
+                expect(page.locator("#h-presence")).to_be_visible()   # the landing page since package 3B
                 for w, h in group:
                     page.set_viewport_size({"width": w, "height": h})
                     for view in (("overview",) if landing_only else CONSOLE_VIEWS):
@@ -370,6 +375,7 @@ class Run:
                 page = ctx.new_page()
                 try:
                     page.goto(server.url)
+                    self.console_go(page, "overview")
                     expect(page.locator("#h-overview")).to_be_visible()
                     expect(page.locator("html[data-view='overview'][data-inflight='0']")).to_have_count(1)
                 finally:

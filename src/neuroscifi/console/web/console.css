@@ -1,9 +1,8 @@
 /* Owner console layout on the shared design system (/presence/ui.css, docs/ui/DESIGN_SYSTEM.md): tokens only, no
    literal colours, so light, dark, more-contrast and forced colours all come from one place. The research and voice
-   views are interaction surfaces: the presence entity stands on a stage beside (wide) or above (narrow) the dialogue. */
-:root { --shell-max: 1360px; --nav-w: 216px; }
-@media (min-width: 1700px) { :root { --shell-max: 1600px; --nav-w: 232px; } }
-@media (min-width: 2200px) { :root { --shell-max: 1840px; --stage-size: 304px; } }
+   views are interaction surfaces. The header, the menu, the attention chip and the three hosts of the presence entity
+   (hero on Presence and Voice, adjacent beside Workspace pages, compact in the header) are the shared shell's
+   (/presence/shell.css, docs/ui/PRESENCE_ARCHITECTURE.md §4 and §6). */
 body { overflow-wrap: anywhere; }
 h1 { margin: 0; }
 h2 { margin: 0 0 var(--sp-3); }
@@ -11,17 +10,23 @@ h3 { margin: var(--sp-4) 0 var(--sp-2); }
 h4 { margin: var(--sp-3) 0 var(--sp-1); }
 p { margin: var(--sp-2) 0 var(--sp-3); }
 
-/* ---- header: the brain emblem (presence/web/theme.css .nsf-emblem), presence when it is not on a stage, instance
-   status ---- */
-.top {
-  --edge: max(var(--gutter), calc((100% - var(--shell-max)) / 2 + var(--gutter)));
-  position: relative; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5);
-  min-height: 64px; padding: calc(var(--safe-t) + 8px) max(var(--edge), var(--safe-r)) 8px max(var(--edge), var(--safe-l));
-  background: var(--surface); border-bottom: 1px solid var(--line);
-}
-.top > .nsf-emblem { margin-inline-end: auto; }
+/* ---- header (the shell's): the brain emblem, the compact host of the entity, the attention chip, the menu button ---- */
 .presence-host:empty { display: none; }
-.meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); margin: 0; font-size: var(--fs-sm); }
+/* the compact host is centred on the header's width (§4), whatever the chip beside the menu button holds */
+header > [data-stage="compact"] { position: absolute; inset-block: var(--safe-t) 0; inset-inline: 0; margin-inline: auto;
+  inline-size: max-content; display: flex; align-items: center; }
+/* its panel is anchored under the figure, 360 px wide (§5.1), so it is centred on the page and inside it at every
+   width; it scrolls inside itself when the window is short. Phones keep the bottom sheet (theme.css). */
+@media (min-width: 481px) {
+  header > [data-stage="compact"] .pc-panel { left: 50%; right: auto; transform: translateX(-50%);
+    max-block-size: calc(100svh - var(--header-h) - var(--safe-t) - 16px); overflow: auto; overscroll-behavior: contain; }
+}
+/* the skip link: hidden by a clip, never by a far offset, so a right-to-left page does not grow wide */
+.skip:not(:focus) { left: auto; inset-inline-start: 0; inline-size: 1px; block-size: 1px; padding: 0; border: 0;
+  overflow: hidden; white-space: nowrap; clip-path: inset(50%); }
+
+/* ---- the instance status (System > Status) ---- */
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); margin: 0 0 var(--sp-5); font-size: var(--fs-sm); }
 .meta div { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .meta dt { color: var(--ink-muted); white-space: nowrap; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .03em; }
 .meta dd { margin: 0; font-weight: 650; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; min-width: 0;
@@ -33,26 +38,8 @@ p.why { margin: var(--sp-1) 0 0; }
 .banner { margin: var(--sp-4) 0 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--danger-line); border-left: 4px solid var(--danger);
   border-radius: var(--r-md); background: var(--danger-soft); color: var(--ink); font-weight: 600; }
 
-/* ---- shell and navigation ---- */
-.shell { max-width: var(--shell-max); margin: 0 auto;
-  padding: 0 max(var(--gutter), var(--safe-r)) var(--sp-8) max(var(--gutter), var(--safe-l)); }
-#nav { position: sticky; top: 0; z-index: 9; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter);
-  background: var(--bg); background: color-mix(in srgb, var(--bg) 90%, transparent);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
-nav ul { list-style: none; margin: 0; padding: 0 var(--sp-3); display: flex; flex-wrap: nowrap; gap: 2px; overflow-x: auto;
-  scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding-inline: var(--sp-6);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--sp-3), #000 calc(100% - var(--sp-6)), transparent);
-  mask-image: linear-gradient(90deg, transparent 0, #000 var(--sp-3), #000 calc(100% - var(--sp-6)), transparent); }
-nav ul::-webkit-scrollbar { display: none; }
-nav li { flex: none; }
-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 8px 12px; border-radius: 0;
-  font-weight: 600; text-decoration: none; color: var(--ink-muted); white-space: nowrap;
-  box-shadow: inset 0 -2px 0 transparent; transition: color var(--dur-1) var(--ease-out), box-shadow var(--dur-2) var(--ease-out); }
-nav a:hover { color: var(--ink); text-decoration: none; box-shadow: inset 0 -2px 0 var(--line-strong); }
-nav a[aria-current="page"] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--primary); }
-nav a:focus-visible { outline-offset: -3px; }
-.count { font-size: var(--fs-xs); font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
-.count:empty { display: none; }
+/* ---- the frame: the adjacent host and the page (the shell lays them out side by side in Workspace) ---- */
+.shell-frame { padding: 0 max(var(--gutter), var(--safe-r)) var(--sp-8) max(var(--gutter), var(--safe-l)); }
 main { outline: none; min-width: 0; }
 .view { padding: var(--sp-6) 0 var(--sp-5); }
 .viewhead { display: flex; flex-wrap: wrap; gap: var(--sp-3); justify-content: space-between; align-items: center; margin-bottom: var(--sp-2); }
@@ -64,6 +51,58 @@ main { outline: none; min-width: 0; }
 /* ---- the interaction surface: stage + dialogue (research and voice) ---- */
 .interact { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2) var(--sp-7); margin: 0 0 var(--sp-6); }
 .interact > .presence-stage { padding-bottom: var(--sp-4); }
+
+/* ---- Presence (the home page): the entity, its word and one line, and the composer; nothing else ----
+   RESPONSIVE_SPEC §2.3, §2.4, §3.1 and §3.5. The entity, its word and the line are one block, centred in the space
+   between the header and the composer's top (§2.4; the room for it is what §2.3's fixed heights leave); the composer
+   is fixed at the bottom above its gap (8svh, or the home indicator plus 16 px), 100 % − 2G wide up to 640 / 720 px,
+   52 / 56 px tall. The line's row is one line high (§2.3), whether the line is hidden, shown or wraps: a second line
+   runs on into the space below, so nothing above it moves. Per class: entity → word 12 / 16 / 16, word → line
+   4 / 8 / 8, the line's text at most 18 / 22 / 24 px (× 1.3 for its row). */
+:root.shell-root { --home-word-gap: 12px; --home-line-gap: 4px; --home-line-font: min(var(--fs-line), 1.125rem); }
+:root.shell-root[data-device="tablet"] { --home-word-gap: 16px; --home-line-gap: 8px; --home-line-font: min(var(--fs-line), 1.375rem); }
+:root.shell-root[data-device="desktop"] { --home-word-gap: 16px; --home-line-gap: 8px; --home-line-font: min(var(--fs-line), 1.5rem); }
+:root.shell-root[data-view="presence"] { scroll-padding-block-end: calc(var(--composer-h) + var(--composer-gap-b) + 8px); }
+:root.shell-root[data-view="presence"] .shell-frame { padding-block-end: 0; }
+.view.home { display: grid; justify-items: center; text-align: center;
+  grid-template-rows: 1fr auto calc(var(--home-line-gap) + var(--home-line-font) * 1.3) 1fr;
+  min-block-size: calc(100svh - var(--header-h) - var(--safe-t));
+  padding: 0 0 calc(var(--composer-h) + var(--composer-gap-b)); }
+.view.home[hidden] { display: none; }
+#stageHero { grid-row: 2; min-block-size: 0; margin: 0; padding: 0; }
+#stageHero .pc-toggle { gap: var(--home-word-gap); padding: 0; border-width: 0; }
+#stageHero .pc-word { font-size: var(--fs-state); line-height: 16px; font-variant-caps: all-small-caps; letter-spacing: .04em; }
+[data-stage="hero"] .pc-word { font-size: var(--fs-lg); max-width: 28ch; }
+.presence-line { grid-row: 3; align-self: start; margin: var(--home-line-gap) 0 0; max-width: var(--measure);
+  font-size: var(--home-line-font); line-height: 1.3; color: var(--ink-muted);
+  /* as many lines as fit above the composer (console-boot.mjs measures --line-fits; one on a phone held sideways),
+     the rest cut with an ellipsis; the whole sentence stays its text for screen readers (§2.3) */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--line-fits, 3); overflow: hidden; }
+.presence-line[hidden] { display: none; }
+/* the entity's panel under the large figure (§5.1): an invisible run after it lets the page scroll its last row above
+   the fixed composer (console-boot.mjs brings it into view when it opens); phones keep the bottom sheet */
+@media (min-width: 481px) {
+  #stageHero .pc-panel::after { content: ''; position: absolute; inset-block-start: 100%; inset-inline-start: 0;
+    inline-size: 1px; block-size: calc(var(--composer-h) + var(--composer-gap-b) + 8px); }
+}
+.home-ask { position: fixed; inset-block-end: var(--composer-gap-b);
+  inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r)); margin-inline: auto;
+  max-inline-size: var(--composer-max); block-size: var(--composer-h); display: flex; align-items: center; gap: var(--sp-2);
+  padding: calc((var(--composer-h) - var(--control-h)) / 2 - 1px); border: 1px solid var(--line-strong);
+  border-radius: var(--composer-radius); background: var(--surface); }
+.home-ask:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-gap); }
+/* by the form's id: ui.css's field rule (input:not(…) × 4) would otherwise draw a second box inside the pill */
+#homeAsk input { flex: 1; min-width: 0; block-size: var(--control-h); min-block-size: var(--control-h); border: 0;
+  background: transparent; font-size: max(16px, var(--fs-md)); text-align: start; }
+.home-ask input:focus-visible { outline: none; }
+.home-ask button { flex: none; margin: 0; block-size: var(--control-h); min-block-size: var(--control-h);
+  border-radius: calc(var(--composer-radius) - 4px); }   /* beside the field, not under it (form > button) */
+/* beside a Workspace page the entity stands at the frame's start edge (left, or right in right-to-left): its panel opens
+   from there, not centred on it, and never wider than the space between the gutters */
+@media (min-width: 481px) {
+  .stage-adjacent .pc-panel { left: auto; right: auto; inset-inline-start: 0; inset-inline-end: auto; transform: none;
+    max-inline-size: calc(100vw - 2 * var(--gutter)); }
+}
 .dialogue { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); min-width: 0; align-content: start; }
 .card.ask h2 { font-size: var(--fs-xl); letter-spacing: -.015em; }
 
@@ -292,6 +331,8 @@ label.switch input:disabled + .switchtrack { opacity: .45; }
 dialog .buttons { justify-content: flex-end; }
 dialog h2 { margin-top: 0; }
 .foot { font-size: var(--fs-xs); color: var(--ink-muted); text-align: center; padding: var(--sp-3) var(--gutter) calc(var(--safe-b) + 72px); }
+/* Presence holds the entity, its word and line, and the composer: the footer's note shows on every other page */
+:root.shell-root[data-mode="presence"] .foot { display: none; }
 .vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .nodes { list-style: none; margin: var(--sp-2) 0 0; padding: 0; }
 .nodes > li { padding: 10px 0; border-top: 1px solid var(--line); }
@@ -330,27 +371,14 @@ code.fp { font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
   .evlists, .probs, .sides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1000px) {
-  .shell { display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); gap: var(--sp-7); }
-  #nav { position: static; margin: 0; padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; }
-  nav ul { position: sticky; top: 0; flex-direction: column; gap: 2px; padding: var(--sp-6) 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
-  nav a { width: 100%; min-height: 44px; padding: 8px 12px 8px 14px; border-radius: var(--r-sm); box-shadow: none; color: var(--ink-muted); }
-  nav a:hover { background: var(--surface-muted); box-shadow: none; }
-  nav a[aria-current="page"] { background: var(--primary-soft); color: var(--ink); box-shadow: inset 3px 0 0 var(--primary); }
-  nav a:focus-visible { outline-offset: 2px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid .wide { grid-column: 1 / -1; }
   .probs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .heatwrap { grid-template-columns: minmax(0, 520px) minmax(0, 1fr); }
   .view { padding-top: var(--sp-7); }
 }
-/* wide: the stage takes the free width beside a comfortable reading column, and stays in view while a report scrolls */
-@media (min-width: 1200px) {
-  .interact { grid-template-columns: minmax(260px, 1fr) minmax(0, 46rem); }
-  .interact > .presence-stage { position: sticky; top: var(--sp-4); align-self: start; min-height: calc(var(--stage-size) + 120px); padding-top: var(--sp-6); }
-}
 @media (min-width: 1700px) {
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .interact { grid-template-columns: minmax(300px, 1fr) minmax(0, 50rem); }
 }
 
 /* Forced colours replace backgrounds, so a budget bar's fill must be a real border/system colour to survive. */
@@ -359,12 +387,9 @@ code.fp { font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
   .mtrack .used { background: Highlight !important; forced-color-adjust: none; }
   .mtrack .held { background: repeating-linear-gradient(135deg, Highlight 0 2px, Canvas 2px 6px); opacity: 1; }
   .meter[data-state="out"] .mtrack .used { background: LinkText !important; }
-  nav a[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .stages li.current { border: 2px solid Highlight; }
   .switchtrack { border-color: CanvasText; }
   label.switch input:checked + .switchtrack { background: Highlight; }
-  #nav { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  nav ul { -webkit-mask-image: none; mask-image: none; }
 }
 
 /* ---- Add a phone (ADR-043): two QR codes side by side from 720 px, stacked on narrow screens ------------------- */

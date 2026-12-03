@@ -13,6 +13,7 @@ import time
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import pair
 from neuroscifi.console.server import ConsoleServer
 from neuroscifi.instance import store
@@ -60,7 +61,7 @@ def ask_enrolment(page):
 
 
 def console_enrols(owner, fingerprint, name, alg_text):
-    owner.locator("#nav").get_by_role("link", name=re.compile("^Autonomy")).click()
+    nav.go(owner, "autonomy")
     owner.locator("#refreshAutonomy").click()
     row = owner.locator("#nodePending li", has_text=fingerprint)
     expect(row).to_contain_text(alg_text)

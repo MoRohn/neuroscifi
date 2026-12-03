@@ -222,6 +222,11 @@ gap:
 | composer (`--composer-h`) | 52 | 56 | 56 |
 | **total** | **196** | **225** | **240** |
 
+The line's row is one line high. A sentence that wraps runs on below it, so nothing above the line moves, and it
+never reaches the composer: the line shows as many lines as fit above it, cut with an ellipsis. On a phone held
+sideways (§1.1) the room under the line is only a few pixels, so there the line is one line; the whole sentence always
+stays in the accessible text (added in 3B's fix rounds).
+
 ### 2.4 The eight viewports (Presence, Workspace, compact)
 
 Arithmetic for `--entity-hero`: `min(target, 92svh − fixed)`, then at least 96. Safe-area insets are 0 in the test
@@ -652,9 +657,13 @@ and focus ring (§7.2). 3A's `shell.css` uses these tokens and does not define t
 | menu button | 44 × 44, glyph 20 × 14 | same | same |
 | attention chip | 44 tall target, 32 tall visible pill | same | same |
 
-Layout, left to right: emblem button at `max(G, --safe-l)`; the compact entity host, centred on the header's width;
-the attention chip; the menu button at `max(G, --safe-r)` from the right. At 320 px: emblem 16–60, entity 140–180,
-chip and menu 208–304; nothing overlaps.
+Layout, left to right: the emblem's drawn mark at `max(G, --safe-l)`, flush with the content edge (the headings start
+there too), as 2D built it (`docs/ui/BRAND_IDENTITY.md`); its 44 × 44 target extends the padding (8 / 6 / 4) into the
+gutter on the start side; the compact entity host, centred on the header's width; the attention chip; the menu button
+at `max(G, --safe-r)` from the right. At 320 px: emblem mark 16–44 (its target 8–52), entity 140–180, chip and menu
+208–304; nothing overlaps. (Corrected 2026-12-03 in 3B's second fix round: this line said "emblem button at
+`max(G, --safe-l)`" and "emblem 16–60", which indented the mark 8 / 6 / 4 px from the headings; the owner's flush
+construction stands.)
 
 **Header surface.** Background `--bg` (the page colour), no shadow, no blur. In Presence there is no bottom line. In
 Workspace and Control a 1 px `--line` bottom border appears once content has scrolled under the header: `shell.mjs`
@@ -686,14 +695,16 @@ While the menu is open, the same entries appear as the menu's first group, "Need
 
 | Reason | Ground / text / border | Glyph |
 |---|---|---|
-| waiting for the owner (questions, approvals) | `--surface-muted` / `--ink` / `--line-strong` | count |
+| waiting for the owner (questions, approvals) | `--surface-muted` / `--ink` / `--line-strong` | count ("?" while no number is known) |
 | privacy-sensitive activity on (microphone, camera, sensing) | `--primary` / `--on-primary` / `--primary` (inverted graphite) | microphone or sensor glyph |
 | offline | `--surface-muted` / `--ink-muted` / `--line-strong` | broken link |
 | warning | `--warn-soft` / `--warn` / `--warn-line` | "!" |
 | error, danger | `--danger-soft` / `--danger` / `--danger-line` | "!" |
 
 The words are visible from a 480 px header width ("2 waiting", "Microphone on", "Offline"); below it, glyph and count
-only, with the words in the accessible name. The chip's appearance is announced through the existing polite live
+only, with the words in the accessible name. Nothing in the header overlaps: where the words would come within 8 px
+of the entity centred in the header (header widths of about 480 to 700 px with the longer rows), the chip drops its
+words the same way and keeps its glyph and count (added in 3B's second fix round). The chip's appearance is announced through the existing polite live
 region. It never pulses or glows.
 
 **Menu button**: three lines, 20 px wide, strokes 2 px, 6 px apart, `--ink-muted` (the concept's secondary ink),

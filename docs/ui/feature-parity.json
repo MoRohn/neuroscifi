@@ -53,6 +53,17 @@
         "console.disclose.ask",
         "pocket.disclose.research"
       ]
+    },
+    {
+      "id": "PRESENCE-NAV",
+      "date": "2026-11-30",
+      "summary": "The owner's Project PRESENCE directive of 2026-11-30 (.omc/handoffs/presence/DIRECTIVE.md, section 8, Simplified Navigation & Information Architecture, and the Presence-mode lists), verbatim: \"No permanent navigation sidebar.\" \"Compact navigation menu.\" \"Searchable command palette.\" \"Avoid redundant navigation mechanisms that perform the same function.\" The console's sidebar list (#nav) leaves the page and the menu, built from destinations.mjs, carries the same links. So this may excuse only the sidebar control itself (nav) leaving the row console.nav, because the same links are built by the menu; never a link, a count, a route or a capability sentence",
+      "fields": [
+        "control"
+      ],
+      "rows": [
+        "console.nav"
+      ]
     }
   ],
   "pages": {
@@ -63,8 +74,8 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "d193baa299d2c8b36b440e22cfededff69557c3974dc435d8f6aa728c3dabecc",
-      "words": 1946
+      "words_sha256": "dcbb23c476f05a6e6c5c2a090bb60d447042277666c1ba0c41bfe33984c007c9",
+      "words": 2024
     },
     "src/neuroscifi/pocket/web/index.html": {
       "words_sha256": "7e0a7f47b22eb2ce361594615305a41749c0c466d062bb18d9a34fdf4a0125ac",
@@ -153,6 +164,30 @@
       "reason": "A gradient inside the brain icon's generated drawing (scripts/brand/build_brand.py): paint, not a control or a sentence.",
       "decision": "IDENTITY-2026-12-02",
       "approved_by_owner_on": "2026-12-02"
+    },
+    {
+      "row": "console.disclose.ask",
+      "field": "capability",
+      "item": null,
+      "reason": "O27: the sentence moved whole from the question form to the Privacy and web page (package 3B); the capability now says where a person is told it.",
+      "decision": "O27",
+      "approved_by_owner_on": "2026-12-03"
+    },
+    {
+      "row": "console.disclose.ask",
+      "field": "shows",
+      "item": null,
+      "reason": "O27: the sentence moved whole from the question form to the Privacy and web page (package 3B); it shows while that page is open instead of always beside the question.",
+      "decision": "O27",
+      "approved_by_owner_on": "2026-12-03"
+    },
+    {
+      "row": "console.nav",
+      "field": "control",
+      "item": "nav",
+      "reason": "PRESENCE-NAV: the sidebar list #nav is gone from the console (package 3B); the menu builds the same links from destinations.mjs, each named as the sidebar named it, and the counts openCount and activeCount stay on the row.",
+      "decision": "PRESENCE-NAV",
+      "approved_by_owner_on": "2026-11-30"
     }
   ],
   "structural_ids": {
@@ -261,14 +296,14 @@
       "id": "console.header.instance",
       "app": "console",
       "current": {
-        "view": null,
+        "view": "overview",
         "section": "instanceId",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 9
+        "line": 37
       },
       "label": "Instance status (header)",
       "capability": "See which individual this console is showing, how many changes it has recorded, and whether it may record anything new right now (and why not, when it is paused).",
-      "note": "Shown on every view, to the right of the Presence figure.",
+      "note": "On System › Overview (#overview), under the page's opening line; until package 3B it sat in the header of every view. Writes paused also lights the attention chip (row console.shell.attention).",
       "controls": [
         "instanceId",
         "stateVersion",
@@ -300,8 +335,8 @@
         "line": 6
       },
       "label": "Brain icon (header)",
-      "capability": "Go back to the Overview from any page by choosing the brain icon in the header.",
-      "note": "A link named NeuroSciFi, top left on every view; its description and tooltip say \"Back to Overview\". In the redesign it returns to Presence (the address #presence, whose section is home: the id presence is already the header's presence host).",
+      "capability": "Go back to Presence from any page by choosing the brain icon in the header.",
+      "note": "A link named NeuroSciFi, top left on every page; its description and tooltip say \"Back to Presence\". It opens #presence, whose section is home (the id presence is the header's host of the entity).",
       "controls": [
         "emblem"
       ],
@@ -329,9 +364,11 @@
       },
       "label": "The Presence figure",
       "capability": "Watch the Presence figure show what NeuroSciFi is doing; open it to read one status sentence and to choose the theme, the motion, the motion intensity and whether the local model may propose drawings for new ideas.",
-      "note": "Sits in the header and moves, without restarting, onto the stage of Research, Made and kept and Voice. Its panel and settings are built by presence.mjs; Escape closes the panel. It also reacts when you type or press keys anywhere on the page.",
+      "note": "Sits in the header and moves, without restarting, onto the stage of Research, Made and kept and Voice. Its panel and settings are built by presence.mjs; Escape closes the panel. It also reacts when you type or press keys anywhere on the page. Its three hosts (package 3B): large in the middle of Presence (stageHero, its block centred between the header and the composer; the Voice page has its own), beside a Workspace page (stageAdjacent), small in the header, centred on its width, elsewhere and while the console is locked (presence). The same element moves; it is never made twice. Its data-place reads dock in the large and beside-the-page hosts and header in the header (presence.mjs is unchanged until package 4A).",
       "controls": [
-        "presence"
+        "presence",
+        "stageHero",
+        "stageAdjacent"
       ],
       "api": [
         "GET /api/presence",
@@ -404,15 +441,14 @@
       "app": "console",
       "current": {
         "view": null,
-        "section": "nav",
-        "file": "src/neuroscifi/console/web/index.html",
-        "line": 15
+        "section": "menu",
+        "file": "src/neuroscifi/presence/web/shell.mjs",
+        "line": 451
       },
-      "label": "Section menu",
+      "label": "Pages in the menu",
       "capability": "Move between the thirteen sections; the Questions and Research links show how many questions are open and how many research tasks are running.",
-      "note": "A sidebar on wide screens, one scrolling row on narrow ones.",
+      "note": "Since package 3B the sidebar is gone: every page is a link in the menu (row console.shell.menu), in four groups (Presence, Workspace, Mind, System), built by the shell from destinations.mjs. The Questions and Research links carry the counts openCount and activeCount (in the page's markup, moved into the menu when it is built).",
       "controls": [
-        "nav",
         "openCount",
         "activeCount"
       ],
@@ -432,68 +468,88 @@
       "scripted": [
         {
           "role": "link",
-          "name": "Overview",
-          "in": "src/neuroscifi/console/web/index.html"
-        },
-        {
-          "role": "link",
-          "name": "Teach & beliefs",
-          "in": "src/neuroscifi/console/web/index.html"
-        },
-        {
-          "role": "link",
-          "name": "Evidence",
-          "in": "src/neuroscifi/console/web/index.html"
-        },
-        {
-          "role": "link",
-          "name": "Questions {open}",
-          "in": "src/neuroscifi/console/web/index.html"
-        },
-        {
-          "role": "link",
-          "name": "Research {running}",
-          "in": "src/neuroscifi/console/web/index.html"
-        },
-        {
-          "role": "link",
-          "name": "Autonomy",
-          "in": "src/neuroscifi/console/web/index.html"
-        },
-        {
-          "role": "link",
-          "name": "Knowledge",
-          "in": "src/neuroscifi/console/web/index.html"
-        },
-        {
-          "role": "link",
-          "name": "Made and kept",
-          "in": "src/neuroscifi/console/web/index.html"
-        },
-        {
-          "role": "link",
-          "name": "Graphs",
-          "in": "src/neuroscifi/console/web/index.html"
-        },
-        {
-          "role": "link",
-          "name": "Checkpoints",
-          "in": "src/neuroscifi/console/web/index.html"
-        },
-        {
-          "role": "link",
-          "name": "Memory log",
-          "in": "src/neuroscifi/console/web/index.html"
+          "name": "Presence",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
         },
         {
           "role": "link",
           "name": "Voice",
-          "in": "src/neuroscifi/console/web/index.html"
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Research {running}",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Questions {open}",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Made and kept",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Knowledge",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Teach & beliefs",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Evidence",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Graphs",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Memory log",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Growth",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Overview",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Autonomy",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Checkpoints",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
         },
         {
           "role": "link",
           "name": "Add a phone",
-          "in": "src/neuroscifi/console/web/index.html"
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Privacy and web",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Appearance",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
         }
       ],
       "check": null
@@ -505,12 +561,14 @@
         "view": null,
         "section": "menu",
         "file": "src/neuroscifi/presence/web/shell.mjs",
-        "line": 462
+        "line": 466
       },
       "label": "Menu (shell)",
       "capability": "Reach every destination from one menu on every page, and search it: typing narrows the list to the destinations that match, and a status line says how many match or that nothing matches.",
-      "note": "Part of the new shared shell (PRESENCE_ARCHITECTURE section 6.2): a dialog opened by the menu button, Ctrl+K or Cmd+K, or /. The shell is mounted by packages 3B (console) and 3C (Pocket); until then no page loads it, and Pocket gets the same menu from the same file. The controls it adds (menuBtn, the search field and the menu's links) get their own rows when a page carries them.",
-      "controls": [],
+      "note": "The shared shell's menu (PRESENCE_ARCHITECTURE section 6.2), mounted in the console by package 3B: a dialog opened by the menu button (menuBtn, top right), Ctrl+K or Cmd+K, or / (and g then p goes to Presence); a bottom sheet on phones, a side sheet on tablets. Its page links are row console.nav.",
+      "controls": [
+        "menuBtn"
+      ],
       "api": [],
       "auth": "owner-loopback",
       "privacy": [],
@@ -521,7 +579,18 @@
         "route": "*"
       },
       "kind": "destination",
-      "scripted": [],
+      "scripted": [
+        {
+          "role": "searchbox",
+          "name": "Go to",
+          "in": "src/neuroscifi/presence/web/shell.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Close the menu",
+          "in": "src/neuroscifi/presence/web/shell.mjs"
+        }
+      ],
       "check": null,
       "announces": [
         {
@@ -539,13 +608,17 @@
         "view": null,
         "section": "attention",
         "file": "src/neuroscifi/presence/web/shell.mjs",
-        "line": 407
+        "line": 409
       },
       "label": "Attention chip (shell)",
       "capability": "See in the header, on every page, when something needs you (for example a microphone that is on or questions that wait) and open the list of what needs you, each with its own action; a screen reader is told in words when this changes.",
-      "note": "Part of the new shared shell (PRESENCE_ARCHITECTURE sections 6.3 and 6.4): it lights only from states the page already knows. The shell is mounted by packages 3B (console) and 3C (Pocket); until then no page loads it, and Pocket gets the same chip from the same file. The control it adds (attention) gets its own row when a page carries it.",
-      "controls": [],
-      "api": [],
+      "note": "The shared shell's chip (PRESENCE_ARCHITECTURE sections 6.3 and 6.4), mounted in the console by package 3B. It lights from: the server stopped, a microphone on (the voice panel and the voice check), questions waiting (the Presence channel), writes paused, a research device waiting to be let in (GET /api/web/nodes, read with the header's own read on every change of page). The menu's \"Needs you\" lists the same rows.",
+      "controls": [
+        "attention"
+      ],
+      "api": [
+        "GET /api/web/nodes"
+      ],
       "auth": "owner-loopback",
       "privacy": [],
       "cli_only": false,
@@ -555,7 +628,13 @@
         "route": "*"
       },
       "kind": "destination",
-      "scripted": [],
+      "scripted": [
+        {
+          "role": "button",
+          "name": "Close the list",
+          "in": "src/neuroscifi/presence/web/shell.mjs"
+        }
+      ],
       "check": null,
       "announces": [
         {
@@ -573,7 +652,7 @@
         "view": null,
         "section": "locked",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 33
+        "line": 16
       },
       "label": "Locked page",
       "capability": "Explains how to get back in (open the link printed by nsf console again) when this page has no valid session key.",
@@ -601,7 +680,7 @@
         "view": null,
         "section": "offline",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 31
+        "line": 14
       },
       "label": "Server stopped warning and short notices",
       "capability": "Warns when the console server has stopped (buttons that change anything switch off until it answers again) and shows short notices when an action finishes.",
@@ -644,7 +723,7 @@
         "view": null,
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 466
+        "line": 485
       },
       "label": "Confirmation dialog",
       "capability": "Asks you to confirm before anything is forgotten, rejected, pruned or switched on, with Cancel as the safe choice.",
@@ -689,7 +768,7 @@
         "view": "overview",
         "section": "overview",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 39
+        "line": 33
       },
       "label": "Overview",
       "capability": "Open a one-page summary of this individual and refresh it.",
@@ -741,7 +820,7 @@
         "view": "overview",
         "section": "selfdesc",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 43
+        "line": 42
       },
       "label": "What it is doing now / What we were just doing",
       "capability": "Read in plain sentences what NeuroSciFi is doing now, what it is unsure of, how its own measurements look and what you were just doing together, each with where it came from and how old it is.",
@@ -772,7 +851,7 @@
         "view": "overview",
         "section": "resources",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 45
+        "line": 44
       },
       "label": "Resources",
       "capability": "See whether memory is getting tight, whether background research may run and whether a voice session is using audio; measure the graphics card, containers and model server on request.",
@@ -805,10 +884,10 @@
       "id": "console.overview.imagined",
       "app": "console",
       "current": {
-        "view": "overview",
+        "view": "growth",
         "section": "imagined",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 46
+        "line": 460
       },
       "label": "Imagined, not evidence",
       "capability": "Look at what NeuroSciFi imagined (scenarios, guesses, model-written inferences), always marked as not evidence.",
@@ -838,7 +917,7 @@
         "view": "overview",
         "section": "birth",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 47
+        "line": 45
       },
       "label": "Birth record",
       "capability": "Read the birth record: when this individual was made, with which software, encoders, first graph and starting assumptions.",
@@ -868,7 +947,7 @@
         "view": "overview",
         "section": "regulation",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 48
+        "line": 46
       },
       "label": "Regulation",
       "capability": "See whether new evidence may be written and, if not, why; read the limits, warnings, damaged settings and whether background work is held quiet.",
@@ -898,7 +977,7 @@
         "view": "overview",
         "section": "inventory",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 49
+        "line": 47
       },
       "label": "Memory inventory",
       "capability": "Count every kind of record held in memory, including what was learned from the web.",
@@ -925,10 +1004,10 @@
       "id": "console.overview.development",
       "app": "console",
       "current": {
-        "view": "overview",
+        "view": "growth",
         "section": "development",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 50
+        "line": 459
       },
       "label": "Development counters",
       "capability": "See how much this individual has learned and done so far.",
@@ -958,7 +1037,7 @@
         "view": "teach",
         "section": "teach",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 55
+        "line": 52
       },
       "label": "Teach & beliefs",
       "capability": "Open the teaching page: record what was commanded and what was observed, and see the beliefs, change detection and next step that follow.",
@@ -989,7 +1068,7 @@
         "view": "teach",
         "section": "epochSelect",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 61
+        "line": 58
       },
       "label": "Calibration epoch",
       "capability": "Choose the calibration period (epoch) to work in, or start a new one with a name, a note and the graph context of its panel.",
@@ -1037,7 +1116,7 @@
         "view": "teach",
         "section": "observeForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 73
+        "line": 70
       },
       "label": "Record an observation",
       "capability": "Record one observation: the commanded action and the reading from a camera, a partner's word or a mechanical reference; it can be kept without learning from it, and resending the same one counts once.",
@@ -1128,7 +1207,7 @@
         "view": "teach",
         "section": "matchCard",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 87
+        "line": 84
       },
       "label": "Looks like an earlier setup",
       "capability": "See whether the recent evidence looks like it comes from an earlier setup.",
@@ -1159,7 +1238,7 @@
         "view": "teach",
         "section": "beliefs",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 88
+        "line": 85
       },
       "label": "Beliefs",
       "capability": "Read the current beliefs of the chosen epoch with how sure each one is.",
@@ -1189,7 +1268,7 @@
         "view": "teach",
         "section": "change",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 89
+        "line": 86
       },
       "label": "Change detection",
       "capability": "See whether the evidence suggests that something in the setup has changed.",
@@ -1219,7 +1298,7 @@
         "view": "teach",
         "section": "decision",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 90
+        "line": 87
       },
       "label": "Executive decision",
       "capability": "See the step NeuroSciFi would take next (act, wait for readings, ask you, ask for a reference test, or wait) and record that decision.",
@@ -1262,7 +1341,7 @@
         "view": "teach",
         "section": "explain",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 94
+        "line": 91
       },
       "label": "Which experience supports each belief",
       "capability": "See which recorded experiences support each belief.",
@@ -1294,7 +1373,7 @@
         "view": "teach",
         "section": "revisions",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 95
+        "line": 92
       },
       "label": "Revision history",
       "capability": "Read how each belief was revised over time.",
@@ -1324,7 +1403,7 @@
         "view": "evidence",
         "section": "evidence",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 99
+        "line": 96
       },
       "label": "Evidence",
       "capability": "Open the evidence journal of one epoch, filter it, and forget or keep what is in it.",
@@ -1363,7 +1442,7 @@
         "view": "evidence",
         "section": "evFilter",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 103
+        "line": 100
       },
       "label": "Journal",
       "capability": "List the recorded evidence of an epoch by channel and source; forget one entry (only a content-free marker stays) or keep it beyond its normal lifetime.",
@@ -1413,7 +1492,7 @@
         "view": "evidence",
         "section": "forgetEpoch",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 114
+        "line": 111
       },
       "label": "Forget this epoch",
       "capability": "Forget a whole epoch: its evidence, questions, decisions and belief revisions; older checkpoints are marked out of date.",
@@ -1445,7 +1524,7 @@
         "view": "evidence",
         "section": "forgetPartnerForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 116
+        "line": 113
       },
       "label": "Forget a partner",
       "capability": "Forget everything a named partner's words taught, in every epoch.",
@@ -1480,7 +1559,7 @@
         "view": "evidence",
         "section": "forgetCameraForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 119
+        "line": 116
       },
       "label": "Forget a camera",
       "capability": "Forget everything a camera taught, in every epoch.",
@@ -1515,7 +1594,7 @@
         "view": "questions",
         "section": "questions",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 125
+        "line": 122
       },
       "label": "Questions",
       "capability": "Answer the questions NeuroSciFi asked you instead of acting, including whether to accept new web knowledge; show answered ones too.",
@@ -1658,7 +1737,7 @@
         "view": "research",
         "section": "research",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 133
+        "line": 130
       },
       "label": "Research",
       "capability": "Open research: ask the public web, follow tasks, read reports, and manage web settings, monitors and the providers it uses.",
@@ -1698,7 +1777,7 @@
         "view": "research",
         "section": "webOff",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 136
+        "line": 133
       },
       "label": "Web access is off",
       "capability": "Turn on web access when it is off, after reading what that allows and how it is limited.",
@@ -1740,7 +1819,7 @@
         "view": "research",
         "section": "askForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 145
+        "line": 141
       },
       "label": "Ask a research question",
       "capability": "Ask a research question of up to 2000 characters and choose the kind of research; details that look private are held back unless you tick the box to send them anyway.",
@@ -1795,7 +1874,7 @@
         "view": "research",
         "section": "reportCard",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 157
+        "line": 152
       },
       "label": "Report",
       "capability": "Follow a task's progress and read its report, every sentence quoted from or computed from a cited source, and review its evidence.",
@@ -1862,7 +1941,7 @@
         "view": "research",
         "section": "webSummary",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 165
+        "line": 160
       },
       "label": "Web settings",
       "capability": "See the web settings and switch web access, autonomous research, research from paired phones, sandboxed page rendering, and showing your latest questions on paired phones.",
@@ -1911,7 +1990,7 @@
         "view": "research",
         "section": "taskFilter",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 178
+        "line": 173
       },
       "label": "Research history",
       "capability": "List research tasks by status or by words, open one, cancel a running one or continue an interrupted one.",
@@ -1986,7 +2065,7 @@
         "view": "research",
         "section": "monitorForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 188
+        "line": 183
       },
       "label": "Monitors",
       "capability": "Have a topic researched again every few hours and recorded only when something meaningful changed; pause, resume or stop a monitor.",
@@ -2064,7 +2143,7 @@
         "view": "research",
         "section": "providerTable",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 198
+        "line": 193
       },
       "label": "Provider health",
       "capability": "See how each search provider did in recent research, without contacting any of them.",
@@ -2094,7 +2173,7 @@
         "view": "research",
         "section": "llmStatus",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 201
+        "line": 196
       },
       "label": "Language model",
       "capability": "See the state of the local language model that writes summaries from the collected evidence.",
@@ -2121,10 +2200,10 @@
       "id": "console.research.curiosity",
       "app": "console",
       "current": {
-        "view": "research",
+        "view": "growth",
         "section": "curiosityList",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 204
+        "line": 463
       },
       "label": "Curiosity",
       "capability": "See what NeuroSciFi would look into next, ranked by how much it expects to learn for the cost.",
@@ -2154,7 +2233,7 @@
         "view": "autonomy",
         "section": "autonomy",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 209
+        "line": 201
       },
       "label": "Autonomy",
       "capability": "Open the page about research NeuroSciFi starts on its own: its switch, daily limits, budgets, candidates, decisions and research nodes.",
@@ -2194,7 +2273,7 @@
         "view": "autonomy",
         "section": "autoState",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 214
+        "line": 206
       },
       "label": "Owner switch",
       "capability": "Switch autonomous research on (after confirming) or off; both are recorded with who did it and when.",
@@ -2238,7 +2317,7 @@
         "view": "autonomy",
         "section": "autoLimits",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 221
+        "line": 213
       },
       "label": "Daily limits",
       "capability": "Set the daily limits for autonomous research and for your own research (searches, pages, time, spending, work at the same time) and the smallest expected gain worth researching.",
@@ -2289,7 +2368,7 @@
         "view": "autonomy",
         "section": "autoBudgets",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 245
+        "line": 237
       },
       "label": "Today's budgets",
       "capability": "See how much of today's two budgets has been used.",
@@ -2319,7 +2398,7 @@
         "view": "autonomy",
         "section": "autoCandidates",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 249
+        "line": 241
       },
       "label": "Ranked candidates",
       "capability": "See what the records give a reason to research now, ranked by expected gain per cost.",
@@ -2349,7 +2428,7 @@
         "view": "autonomy",
         "section": "autoDecisions",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 253
+        "line": 245
       },
       "label": "Recent decisions",
       "capability": "Read the last ten autonomy decisions: what was chosen and why, and what was refused and why.",
@@ -2379,7 +2458,7 @@
         "view": "autonomy",
         "section": "autoNodes",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 257
+        "line": 249
       },
       "label": "Research nodes",
       "capability": "Approve a paired phone or tablet as a research node after comparing its key fingerprint, turn down a request, or revoke a node.",
@@ -2440,7 +2519,7 @@
         "view": "knowledge",
         "section": "knowledge",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 264
+        "line": 256
       },
       "label": "Knowledge",
       "capability": "Find what was learned from the web by topic or status; accept or reject items waiting for review, ask for a fresh check, archive an item or forget it.",
@@ -2551,7 +2630,7 @@
         "view": "artifacts",
         "section": "artifacts",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 276
+        "line": 268
       },
       "label": "Made and kept",
       "capability": "Open the files you handed over and what NeuroSciFi made from them; everything it made is marked as not evidence.",
@@ -2582,7 +2661,7 @@
         "view": "artifacts",
         "section": "makeForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 283
+        "line": 274
       },
       "label": "Make something",
       "capability": "Choose kept files and say what you want to know or see; NeuroSciFi picks the form, or answers in a few words and makes nothing.",
@@ -2627,7 +2706,7 @@
         "view": "artifacts",
         "section": "uploadBox",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 291
+        "line": 282
       },
       "label": "Hand over files",
       "capability": "Hand over files by dropping or choosing them, once upload has been switched on from the command line.",
@@ -2673,7 +2752,7 @@
         "view": "artifacts",
         "section": "artifactCard",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 298
+        "line": 289
       },
       "label": "Shown here",
       "capability": "Show one kept or made item in its own form (text, table, document, picture, sound or interactive model), say whether a made form was useful, or forget it and everything made from it.",
@@ -2781,7 +2860,7 @@
         "view": "artifacts",
         "section": "artifactList",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 306
+        "line": 297
       },
       "label": "Kept",
       "capability": "Browse everything kept, newest first, page by page.",
@@ -2829,7 +2908,7 @@
         "view": "graphs",
         "section": "graphs",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 311
+        "line": 302
       },
       "label": "Graphs",
       "capability": "Open the page about population datasets, learned candidate graphs and the gate that decides whether a candidate replaces the active graph.",
@@ -2861,7 +2940,7 @@
         "view": "graphs",
         "section": "simForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 316
+        "line": 307
       },
       "label": "Simulate a dataset",
       "capability": "Make simulated training, validation and held-out data for a context.",
@@ -2906,7 +2985,7 @@
         "view": "graphs",
         "section": "learnForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 324
+        "line": 315
       },
       "label": "Learn a candidate",
       "capability": "Learn a candidate graph from a training and a validation dataset.",
@@ -2951,7 +3030,7 @@
         "view": "graphs",
         "section": "datasetTable",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 331
+        "line": 322
       },
       "label": "Datasets",
       "capability": "List the stored datasets and forget one.",
@@ -2990,7 +3069,7 @@
         "view": "graphs",
         "section": "revisionGroups",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 332
+        "line": 323
       },
       "label": "Revisions by context",
       "capability": "List every graph revision, grouped by context, and open one.",
@@ -3026,7 +3105,7 @@
         "view": "graphs",
         "section": "graphDetailCard",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 333
+        "line": 324
       },
       "label": "Revision detail",
       "capability": "Inspect one revision's measurements, gate decision and weights; test it on held-out data, run the promotion gate, or reject it with a reason.",
@@ -3091,7 +3170,7 @@
         "view": "graphs",
         "section": "fmapForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 346
+        "line": 337
       },
       "label": "Functional map",
       "capability": "Work out which populations act together, and with what delay, in a stored dataset; the routes it suggests are guesses, not connections.",
@@ -3135,7 +3214,7 @@
         "view": "graphs",
         "section": "recallForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 356
+        "line": 347
       },
       "label": "Recall",
       "capability": "Replay a stored dataset through the active graphs to see which context predicts it best.",
@@ -3187,7 +3266,7 @@
         "view": "checkpoints",
         "section": "checkpoints",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 366
+        "line": 357
       },
       "label": "Checkpoints",
       "capability": "Open the page about verified archives of the whole individual.",
@@ -3218,7 +3297,7 @@
         "view": "checkpoints",
         "section": "ckForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 371
+        "line": 362
       },
       "label": "Create a checkpoint",
       "capability": "Make a verified archive of the whole individual, choosing smallest-but-slower or quicker-but-larger.",
@@ -3259,7 +3338,7 @@
         "view": "checkpoints",
         "section": "ckKeepForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 377
+        "line": 368
       },
       "label": "Retention",
       "capability": "Delete the oldest archives beyond a number you choose, or rebuild archives that are out of date.",
@@ -3305,7 +3384,7 @@
         "view": "checkpoints",
         "section": "ckTable",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 383
+        "line": 374
       },
       "label": "Archive registry",
       "capability": "List every archive and check that one is still intact.",
@@ -3342,7 +3421,7 @@
         "view": "memory",
         "section": "memory",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 387
+        "line": 378
       },
       "label": "Memory log",
       "capability": "Open the page about what was deleted, what was decided, and every other kind of memory.",
@@ -3373,7 +3452,7 @@
         "view": "memory",
         "section": "deletionLog",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 391
+        "line": 382
       },
       "label": "Deletion log",
       "capability": "Read what was deleted, newest first.",
@@ -3403,7 +3482,7 @@
         "view": "memory",
         "section": "decisionLog",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 392
+        "line": 383
       },
       "label": "Recorded decisions",
       "capability": "Read the decisions NeuroSciFi recorded, newest first.",
@@ -3433,7 +3512,7 @@
         "view": "memory",
         "section": "memKind",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 394
+        "line": 385
       },
       "label": "Browse memory",
       "capability": "Browse any other kind of memory, and forget a consolidated reading.",
@@ -3487,7 +3566,7 @@
         "view": "voice",
         "section": "voiceMount",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 412
+        "line": 403
       },
       "label": "Voice",
       "capability": "Start or end a voice session and talk or type to NeuroSciFi; it answers in text and, if you choose, in speech, with its sources.",
@@ -3567,7 +3646,7 @@
         "view": "phones",
         "section": "phones",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 416
+        "line": 407
       },
       "label": "Add a phone or tablet",
       "capability": "Add a phone or tablet by scanning two codes: the first makes it trust your Spark, the second pairs it; new codes appear by themselves and the page says when the phone has paired.",
@@ -3625,7 +3704,7 @@
         "view": "phones",
         "section": "setupUrl",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 453
+        "line": 444
       },
       "label": "Can't scan the codes?",
       "capability": "Set up and pair a phone by typing two addresses and a pairing code, and compare the certificate fingerprint to be sure it is your own Spark.",
@@ -3669,7 +3748,7 @@
         "view": "memory",
         "section": null,
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 400
+        "line": 391
       },
       "label": "Re-activate an archived graph",
       "capability": "Make an archived graph revision the active one again.",
@@ -3695,7 +3774,7 @@
         "view": "memory",
         "section": null,
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 401
+        "line": 392
       },
       "label": "Restore a checkpoint",
       "capability": "Restore a checkpoint into a new instance file.",
@@ -3721,7 +3800,7 @@
         "view": "memory",
         "section": null,
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 402
+        "line": 393
       },
       "label": "Read memory as raw data",
       "capability": "Read any kind of memory as raw data (JSON).",
@@ -5846,7 +5925,7 @@
         "view": null,
         "section": "locked",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3205
+        "line": 3310
       },
       "label": "Unlock with the link nsf console prints",
       "capability": "Open the console from the link nsf console prints: the key after #token= unlocks the page, is kept in memory only and is removed from the address bar at once.",
@@ -5976,7 +6055,7 @@
         "view": "overview",
         "section": "recent",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 499
+        "line": 544
       },
       "label": "Open a recent question",
       "capability": "Open one of the latest questions from your devices straight into its research task.",
@@ -6010,7 +6089,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3069
+        "line": 3167
       },
       "label": "Already running",
       "capability": "Asking a question that is already being researched opens the running task instead of starting it twice, and the page says 'Already running — opened the existing task'.",
@@ -6041,7 +6120,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3044
+        "line": 3142
       },
       "label": "Follow-up questions",
       "capability": "Ask a follow-up such as 'Is that version secure?': it is read about your previous question of this visit, the page says how it read it, and an unclear follow-up gets a question back about which subject you mean.",
@@ -6071,7 +6150,7 @@
         "view": "research",
         "section": "askHistory",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3089
+        "line": 3187
       },
       "label": "What changed in my understanding",
       "capability": "Ask what changed in your understanding of a topic and get the stored versions, what replaced what and a dated timeline, with no web search.",
@@ -6099,7 +6178,7 @@
         "view": "research",
         "section": "askHistory",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3105
+        "line": 3203
       },
       "label": "Research this on the web now",
       "capability": "From a stored-history answer, research the same topic on the public web with one button.",
@@ -6135,7 +6214,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3078
+        "line": 3176
       },
       "label": "Personal details refused",
       "capability": "When a question holds personal details, nothing is sent: the page names what it found and offers to send it anyway only after you confirm.",
@@ -6165,7 +6244,7 @@
         "view": "research",
         "section": "report",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1765
+        "line": 1810
       },
       "label": "From a report to its new knowledge",
       "capability": "From a report, follow the link to Knowledge, opened and filtered to the new provisional items it proposed for your review.",
@@ -6204,7 +6283,7 @@
         "view": "autonomy",
         "section": "autoDecisions",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2715
+        "line": 2761
       },
       "label": "From a decision to its task",
       "capability": "From an autonomy decision, open the research task it started under Research.",
@@ -6238,7 +6317,7 @@
         "view": "autonomy",
         "section": "autoState",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2437
+        "line": 2483
       },
       "label": "Autonomy while web access is off",
       "capability": "Told that nothing runs while web access is off, with a link to Research → Web settings to turn it on.",
@@ -6270,7 +6349,7 @@
         "view": "autonomy",
         "section": "autoState",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2434
+        "line": 2480
       },
       "label": "Switch on without a recorded decision",
       "capability": "Told when the switch is on but no owner decision is recorded, so the investigator stays off until you switch it on here.",
@@ -6895,7 +6974,7 @@
         "view": "voice",
         "section": "voiceMount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 293
+        "line": 317
       },
       "label": "Voice check",
       "capability": "Run a guided check of this device's microphone, speaker, echo cancellation and interruptions, step by step, and download its report.",
@@ -7477,7 +7556,7 @@
         "view": "voice",
         "section": "voicemount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 293
+        "line": 317
       },
       "label": "Voice check",
       "capability": "Run a guided check of this device's microphone, speaker, echo cancellation and interruptions, step by step, and download its report.",
@@ -8265,14 +8344,14 @@
       "app": "console",
       "kind": "disclosure",
       "current": {
-        "view": "research",
+        "view": "privacy",
         "section": "askHelp",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 149
+        "line": 470
       },
       "label": "Questions go to search providers",
-      "capability": "Told, beside the question, that it is sent to search providers and must not hold personal details.",
-      "note": "",
+      "capability": "Told, on Privacy and web (System), under \"When you ask a question\", that a question is sent to search providers and must not hold personal details.",
+      "note": "Owner decision O27: the sentence left the question form (the composer holds no privacy sentence) and is shown, in the same words, on Privacy and web. The form's own count (askCount) still says the 2000-character limit.",
       "controls": [
         "askHelp"
       ],
@@ -8284,16 +8363,16 @@
       ],
       "cli_only": false,
       "target": {
-        "group": "Presence",
-        "mode": "presence",
-        "route": "#presence"
+        "group": "System",
+        "mode": "control",
+        "route": "#privacy"
       },
       "check": null,
       "words": "Up to 2000 characters. Do not include private names, e-mail addresses or other personal details: the question is sent to search providers.",
       "beside": {
-        "id": "askObjective"
+        "id": "h-askprivacy"
       },
-      "shows": "always"
+      "shows": "while Privacy and web is open"
     },
     {
       "id": "console.disclose.ask-anyway",
@@ -8303,7 +8382,7 @@
         "view": "research",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3159
+        "line": 3257
       },
       "label": "Sending personal details anyway",
       "capability": "Told, before sending a question with personal details anyway, that it goes as written to search providers and the sites they return, and that this is recorded as your authorisation.",
@@ -8342,7 +8421,7 @@
         "view": "research",
         "section": "webOff",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 137
+        "line": 134
       },
       "label": "What turning web access on does",
       "capability": "Told, beside Turn on web access, what reaching the web means and that it can be turned off again.",
@@ -8375,7 +8454,7 @@
         "view": "research",
         "section": "providerTable",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 197
+        "line": 192
       },
       "label": "Provider health contacts nothing",
       "capability": "Told that the provider health shown is from earlier runs and that opening the page contacts nothing.",
@@ -8406,7 +8485,7 @@
         "view": "research",
         "section": "llmStatus",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 200
+        "line": 195
       },
       "label": "The language model",
       "capability": "Told what the local language model does with the evidence and that opening the page asks it for its state.",
@@ -8437,7 +8516,7 @@
         "view": "research",
         "section": "report",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1584
+        "line": 1629
       },
       "label": "Model-written summary",
       "capability": "Told, on a report, that a summary was written by the language model and how each sentence was checked.",
@@ -8468,7 +8547,7 @@
         "view": "autonomy",
         "section": "autonomy",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 211
+        "line": 203
       },
       "label": "What autonomous research is",
       "capability": "Told that autonomous research is off until you switch it on, spends only its own budget and that nothing it finds is accepted without your review.",
@@ -8501,7 +8580,7 @@
         "view": "autonomy",
         "section": "autoSwitchHelp",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 216
+        "line": 208
       },
       "label": "Switching autonomy is recorded",
       "capability": "Told, beside the switch, that switching on asks for confirmation and that both switching on and off are recorded.",
@@ -8536,7 +8615,7 @@
         "view": "autonomy",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2689
+        "line": 2735
       },
       "label": "Switching autonomous research on",
       "capability": "Told, before switching autonomous research on, exactly how much it may spend a day, that nothing is accepted without review and that the decision is recorded.",
@@ -8575,7 +8654,7 @@
         "view": "autonomy",
         "section": "lim-min_gain-help",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 239
+        "line": 231
       },
       "label": "Nothing browses for activity's sake",
       "capability": "Told, beside the minimum gain, that a subject below it is refused and nothing browses just to generate activity.",
@@ -8608,7 +8687,7 @@
         "view": "autonomy",
         "section": "autoNodes",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 256
+        "line": 248
       },
       "label": "Research nodes",
       "capability": "Told what a research node may do, to compare its fingerprint before enrolling it, and that revoking it deletes its key.",
@@ -8639,7 +8718,7 @@
         "view": "autonomy",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2378
+        "line": 2424
       },
       "label": "Revoking a research node",
       "capability": "Told, before revoking a research node, that its key is deleted and what it can still do.",
@@ -8679,7 +8758,7 @@
         "view": "evidence",
         "section": "evidence",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 101
+        "line": 98
       },
       "label": "Forgetting evidence",
       "capability": "Told that forgetting deletes a row and leaves only a tombstone, and that promoting keeps it longer.",
@@ -8712,7 +8791,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 833
+        "line": 878
       },
       "label": "Forgetting one evidence row",
       "capability": "Told, before forgetting one evidence row, what is deleted, what stays and what becomes stale.",
@@ -8752,7 +8831,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 846
+        "line": 891
       },
       "label": "Keeping one evidence row",
       "capability": "Told, before promoting an evidence row, that it will no longer expire.",
@@ -8792,7 +8871,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2859
+        "line": 2905
       },
       "label": "Forgetting an epoch's evidence",
       "capability": "Told, before forgetting an epoch's evidence, everything that is deleted with it.",
@@ -8831,7 +8910,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2874
+        "line": 2920
       },
       "label": "Forgetting a partner",
       "capability": "Told, before forgetting a partner, that every word evidence row from it is deleted.",
@@ -8870,7 +8949,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2889
+        "line": 2935
       },
       "label": "Forgetting a camera",
       "capability": "Told, before forgetting a camera, that every reading from it is deleted.",
@@ -8909,7 +8988,7 @@
         "view": "graphs",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1279
+        "line": 1324
       },
       "label": "Forgetting a dataset",
       "capability": "Told, before forgetting a dataset, which graph revisions and checkpoints it invalidates.",
@@ -8949,7 +9028,7 @@
         "view": "checkpoints",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1323
+        "line": 1368
       },
       "label": "Pruning checkpoints",
       "capability": "Told, before pruning, that archive files are deleted from disk and that this cannot be undone.",
@@ -8988,7 +9067,7 @@
         "view": "checkpoints",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1337
+        "line": 1382
       },
       "label": "Rebuilding checkpoints",
       "capability": "Told, before rebuilding, that stale archive files are deleted and older ones pruned.",
@@ -9027,7 +9106,7 @@
         "view": "memory",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1395
+        "line": 1440
       },
       "label": "Forgetting a kept reading",
       "capability": "Told, before forgetting a consolidated reading, what is deleted and that checkpoints become stale.",
@@ -9067,7 +9146,7 @@
         "view": "research",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2148
+        "line": 2193
       },
       "label": "Stopping a monitor",
       "capability": "Told, before stopping a monitor, that a stopped monitor cannot be restarted.",
@@ -9105,7 +9184,7 @@
         "view": "knowledge",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2251
+        "line": 2296
       },
       "label": "Forgetting knowledge",
       "capability": "Told, before forgetting a knowledge item, that it and every earlier version are deleted and that this cannot be undone.",
@@ -9145,7 +9224,7 @@
         "view": "questions",
         "section": "questions",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 127
+        "line": 124
       },
       "label": "Answers are recorded",
       "capability": "Told that an answer to a question is recorded as a teacher intervention.",
@@ -9178,7 +9257,7 @@
         "view": "checkpoints",
         "section": "checkpoints",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 368
+        "line": 359
       },
       "label": "Where checkpoints are written",
       "capability": "Told where checkpoints are written and that forgetting makes older ones stale.",
@@ -9209,7 +9288,7 @@
         "view": "checkpoints",
         "section": "ckKeepForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 376
+        "line": 367
       },
       "label": "What pruning and rebuilding delete",
       "capability": "Told, beside Prune and Rebuild, which archive files each deletes.",
@@ -9242,7 +9321,7 @@
         "view": "artifacts",
         "section": "uploadOff",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 296
+        "line": 287
       },
       "label": "Upload is off",
       "capability": "Told, where upload would be, that it is off and which commands keep a file or turn it on.",
@@ -9275,7 +9354,7 @@
         "view": "artifacts",
         "section": "uploadTrust",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 293
+        "line": 284
       },
       "label": "Hand over only files you trust",
       "capability": "Told, beside choose files, to hand over only files you trust.",
@@ -9310,7 +9389,7 @@
         "view": "artifacts",
         "section": "artifacts",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 278
+        "line": 270
       },
       "label": "What is made is not evidence",
       "capability": "Told that everything NeuroSciFi made is marked as not evidence and never used as a source of facts.",
@@ -9413,7 +9492,7 @@
         "view": null,
         "section": "lockedText",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 35
+        "line": 18
       },
       "label": "The key stays in memory",
       "capability": "Told how to get back in and that the page keeps its key in memory only.",
@@ -9446,7 +9525,7 @@
         "view": null,
         "section": "locked",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 36
+        "line": 19
       },
       "label": "This computer only",
       "capability": "Told that the console listens on this computer only and that a restart makes the old link stop working.",
@@ -9477,7 +9556,7 @@
         "view": "voice",
         "section": "voice",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 409
+        "line": 400
       },
       "label": "Spoken questions are kept like typed ones",
       "capability": "Told that spoken questions go through the same research, evidence checks and memory as typed ones.",
@@ -9510,7 +9589,7 @@
         "view": "phones",
         "section": "phones",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 418
+        "line": 409
       },
       "label": "Each phone has its own history",
       "capability": "Told that each phone added gets its own private history, and how to put a tablet in the same family.",
@@ -9541,7 +9620,7 @@
         "view": "phones",
         "section": "phones",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 456
+        "line": 447
       },
       "label": "Compare the fingerprint",
       "capability": "Told to compare the certificate fingerprint on the phone with the one shown here.",
@@ -9572,7 +9651,7 @@
         "view": "phones",
         "section": "phones",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 460
+        "line": 451
       },
       "label": "Linked devices share",
       "capability": "Told that linked devices share their questions and answers.",
@@ -9639,7 +9718,7 @@
         "view": "voice",
         "section": "voiceMount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 468
+        "line": 492
       },
       "label": "What the voice check keeps",
       "capability": "Told, before a voice check, that the sentences read are scored and deleted and only the numbers are kept.",
@@ -9673,7 +9752,7 @@
         "view": "voice",
         "section": "voiceMount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 442
+        "line": 466
       },
       "label": "No audio was kept",
       "capability": "Told, after a voice check, where its report was saved and that no audio was kept.",
@@ -9740,7 +9819,7 @@
         "view": "voice",
         "section": "voicemount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 468
+        "line": 492
       },
       "label": "What the voice check keeps",
       "capability": "Told, before a voice check, that the sentences read are scored and deleted and only the numbers are kept.",
@@ -9774,7 +9853,7 @@
         "view": "voice",
         "section": "voicemount",
         "file": "src/neuroscifi/voice/web/voice-check.mjs",
-        "line": 442
+        "line": 466
       },
       "label": "No audio was kept",
       "capability": "Told, after a voice check, where its report was saved and that no audio was kept.",
@@ -10701,7 +10780,7 @@
         "view": "research",
         "section": "askCount",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3117,
+        "line": 3215,
         "match": "chars > 2000"
       },
       "label": "Question length (console)",
@@ -10759,7 +10838,7 @@
         "view": "research",
         "section": "monHours",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3173,
+        "line": 3271,
         "match": "hours < 1"
       },
       "label": "Monitor interval",
@@ -10933,7 +11012,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3236,
+        "line": 3352,
         "match": "PHONE_RENEWALS = 6"
       },
       "label": "New codes by themselves",
@@ -11666,7 +11745,7 @@
         "view": "autonomy",
         "section": "autonomy",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2284,
+        "line": 2329,
         "match": "AUTO_POLL_MS = 15000"
       },
       "label": "Autonomy refreshes itself",
@@ -11695,7 +11774,7 @@
         "view": "research",
         "section": "taskList",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1472,
+        "line": 1517,
         "match": "POLL_MS = 2000"
       },
       "label": "Research refreshes while a task runs",
@@ -11724,7 +11803,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3320,
+        "line": 3436,
         "match": "}, 2000)"
       },
       "label": "Add a phone checks for the phone",
@@ -11927,7 +12006,7 @@
         "view": "research",
         "section": "webOff",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 179
+        "line": 182
       },
       "label": "Web access is off (after a request)",
       "capability": "Told, when a request needs the web and web access is off, that nothing was sent and how to turn it on; the \"Web access is off\" notice opens and focus moves to its switch.",
@@ -11957,7 +12036,7 @@
         "view": "autonomy",
         "section": "autoSwitchStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 186
+        "line": 189
       },
       "label": "Autonomy allowance used up",
       "capability": "Told, when approving a proposal after the daily allowance is spent, to approve it again tomorrow or raise the allowance.",
@@ -11985,7 +12064,7 @@
         "view": null,
         "section": "writesWhy",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 191
+        "line": 194
       },
       "label": "Writes paused (after a request)",
       "capability": "Told, when the individual may not record anything right now, why, that nothing was saved and what frees it; the header's write status reloads.",
@@ -12013,7 +12092,7 @@
         "view": null,
         "section": "lockedText",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 248
+        "line": 274
       },
       "label": "Session key refused",
       "capability": "Told, when the server refuses the page's session key, to open the URL nsf console printed again; the page locks.",
@@ -12041,7 +12120,7 @@
         "view": null,
         "section": "offline",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 31
+        "line": 14
       },
       "label": "Server stopped",
       "capability": "Told, when the console's server stops answering, to restart it and open the new URL; buttons that change anything are off until it answers.",
@@ -12069,7 +12148,7 @@
         "view": null,
         "section": null,
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 234
+        "line": 260
       },
       "label": "Request too large",
       "capability": "Told, before sending, that a request is too large and to shorten its text fields.",
@@ -12097,7 +12176,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3037
+        "line": 3135
       },
       "label": "Empty question",
       "capability": "Told to write a question first; focus returns to the question field.",
@@ -12127,7 +12206,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3078
+        "line": 3176
       },
       "label": "Question refused for personal details",
       "capability": "Told that nothing was sent because the question holds personal details, and the two ways on; the field is marked invalid and focused, and the \"send anyway\" tick box appears.",
@@ -12157,7 +12236,7 @@
         "view": "research",
         "section": "askCount",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3118
+        "line": 3216
       },
       "label": "Question too long in bytes",
       "capability": "Told by how many bytes the question is too long; submitting focuses the field.",
@@ -12187,7 +12266,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3316
+        "line": 3432
       },
       "label": "Phone codes expired",
       "capability": "Told, after the codes renewed themselves 6 times, that they expired and how to get new ones.",
@@ -12215,7 +12294,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3313
+        "line": 3429
       },
       "label": "Phone codes replaced",
       "capability": "Told that newer codes were made elsewhere and how to use this page again.",
@@ -12243,7 +12322,7 @@
         "view": "voice",
         "section": null,
         "file": "src/neuroscifi/voice/web/voice-client.mjs",
-        "line": 26
+        "line": 32
       },
       "label": "Speech recognition unavailable (console)",
       "capability": "Told that the microphone is off because speech recognition is unavailable, and to type instead.",
@@ -13591,7 +13670,7 @@
         "view": "voice",
         "section": null,
         "file": "src/neuroscifi/voice/web/voice-client.mjs",
-        "line": 26
+        "line": 32
       },
       "label": "Speech recognition unavailable (Pocket)",
       "capability": "Told that the microphone is off because speech recognition is unavailable, and to type instead.",
@@ -13638,6 +13717,197 @@
       "check": null,
       "words": "Not yet trusted. Follow the steps above, then come back here.",
       "focus_after": null
+    },
+    {
+      "id": "console.home",
+      "app": "console",
+      "kind": "destination",
+      "note": "Package 3B. The page heading (h-presence) is read by screen readers only (PRESENCE_ARCHITECTURE section 6.4). Owner decision O3: one line under the figure, the presence interpreter's description of the current activity (presence/web/interpreter.mjs): the server's own detail for a task, or one of the interpreter's own sentences (connecting, the voice panel listening or speaking, the state unreadable, the connection lost). Hidden at rest and when it only says the word again (\"Finished\" / \"Research finished\"); its row stays one line high, and a sentence that wraps runs on below, so nothing above it moves.",
+      "controls": [
+        "home",
+        "h-presence",
+        "presenceLine"
+      ],
+      "scripted": [],
+      "api": [],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "check": null,
+      "label": "Presence (start page)",
+      "current": {
+        "view": "presence",
+        "section": "home",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 22
+      },
+      "capability": "Open Presence, the start page: the figure large in the middle of the screen, the word for what it is doing and, when it adds to the word, one line saying what is happening now.",
+      "target": {
+        "group": "Presence",
+        "mode": "presence",
+        "route": "#presence"
+      }
+    },
+    {
+      "id": "console.home.ask",
+      "app": "console",
+      "kind": "destination",
+      "note": "Package 3B's minimal composer (PRESENCE_ARCHITECTURE section 7.1): no kind of research, no attachments and no privacy sentence (owner decision O27). Refused or unclear questions go on in Research's form.",
+      "controls": [
+        "homeAsk",
+        "homeQuestion",
+        "homeSend"
+      ],
+      "scripted": [],
+      "api": [
+        "POST /api/web/tasks"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [
+        "network",
+        "memory-write"
+      ],
+      "cli_only": false,
+      "check": null,
+      "label": "Ask from Presence",
+      "current": {
+        "view": "presence",
+        "section": "homeAsk",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 26
+      },
+      "capability": "Ask a research question from Presence with one field and Send; Research opens and the question runs there as if it had been asked in its own form.",
+      "target": {
+        "group": "Presence",
+        "mode": "presence",
+        "route": "#presence"
+      }
+    },
+    {
+      "id": "console.growth",
+      "app": "console",
+      "kind": "destination",
+      "note": "Package 3B: the development counters and what it imagined came from Overview, curiosity from Research.",
+      "controls": [
+        "growth",
+        "h-growth",
+        "refreshGrowth"
+      ],
+      "scripted": [],
+      "api": [
+        "GET /api/inventory",
+        "GET /api/web/status"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "check": null,
+      "label": "Growth (page)",
+      "current": {
+        "view": "growth",
+        "section": "growth",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 455
+      },
+      "capability": "Open Growth (Mind): how this individual is developing, what it imagined and what it would look into next.",
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      }
+    },
+    {
+      "id": "console.privacy",
+      "app": "console",
+      "kind": "destination",
+      "note": "Package 3B: the sentence of row console.disclose.ask (owner decision O27). The web settings move here later (package 5E).",
+      "controls": [
+        "privacy",
+        "h-privacy",
+        "h-askprivacy"
+      ],
+      "scripted": [],
+      "api": [],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "check": null,
+      "label": "Privacy and web (page)",
+      "current": {
+        "view": "privacy",
+        "section": "privacy",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 467
+      },
+      "capability": "Open Privacy and web (System) and read what happens to a question you ask.",
+      "target": {
+        "group": "System",
+        "mode": "control",
+        "route": "#privacy"
+      }
+    },
+    {
+      "id": "console.appearance",
+      "app": "console",
+      "kind": "destination",
+      "note": "Package 3B (PRESENCE_ARCHITECTURE section 6.2; WCAG 2.1.4). On by default; kept in this browser under nsf.single-keys. Theme and motion stay in the figure's panel.",
+      "controls": [
+        "appearance",
+        "h-appearance",
+        "h-keys",
+        "singleKeys",
+        "singleKeysHelp"
+      ],
+      "scripted": [],
+      "api": [],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "check": null,
+      "label": "Single-key shortcuts",
+      "current": {
+        "view": "appearance",
+        "section": "singleKeys",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 477
+      },
+      "capability": "Turn the single-key shortcuts (/ opens the menu, ? opens Appearance, g then p goes to Presence) off or on, on Appearance (System); Ctrl+K or Cmd+K always opens the menu.",
+      "target": {
+        "group": "System",
+        "mode": "control",
+        "route": "#appearance"
+      }
+    },
+    {
+      "id": "console.disclose.emblem",
+      "app": "console",
+      "kind": "disclosure",
+      "note": "The hidden hint beside the link (structural id emblemHint): read once as the link's description.",
+      "controls": [],
+      "scripted": [],
+      "api": [],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "check": null,
+      "label": "Where the brain icon goes",
+      "current": {
+        "view": null,
+        "section": "emblemHint",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 6
+      },
+      "capability": "Told where the brain icon goes, as its description and its tooltip.",
+      "target": {
+        "group": "Presence",
+        "mode": "all",
+        "route": "*"
+      },
+      "words": "Back to Presence",
+      "beside": {
+        "id": "emblem"
+      },
+      "shows": "when the brain icon has the focus or the pointer rests on it"
     }
   ]
 }

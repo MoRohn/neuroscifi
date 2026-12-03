@@ -72,7 +72,13 @@ IDENTITY = "IDENTITY-2026-12-02"
 # The owner's answer O27 (2026-12-03): the privacy sentence leaves the ask box for a settings page, on these two rows.
 PRIVACY_SENTENCE = "O27"
 PRIVACY_SENTENCE_ROWS = ("console.disclose.ask", "pocket.disclose.research")
+# The owner's Project PRESENCE directive (2026-11-30, .omc/handoffs/presence/DIRECTIVE.md), section 8 and the
+# Presence-mode lists: no permanent sidebar, one compact menu. It excuses the console's sidebar list leaving console.nav.
+PRESENCE_NAV = "PRESENCE-NAV"
 FIRST_DAY = datetime.date(2026, 12, 2)     # no owner decision about the redesign predates the project
+# ... except the directive itself, which founded the project: only a decision quoting it may carry its day.
+DIRECTIVE_DAY = datetime.date(2026, 11, 30)
+DIRECTIVE_DECISIONS = {PRESENCE_NAV}
 APPROVAL_KEYS = {"row", "field", "item", "reason", "decision", "approved_by_owner_on"}
 APPROVABLE = {"capability", "words", "value", "control", "scripted", "api", "auth", "privacy", "removed", "focus",
               "announce", "structural", "shows"}
@@ -87,7 +93,11 @@ DECISION_KEYS = {"id", "date", "summary", "fields", "rows"}
 OWNER_DECISIONS_PINNED = {
     "IDENTITY-2026-12-02": "a9fe091cbb2009b4ee08887e9920d312edad50a27d0de7970bd86195fb8894db",
     "O27": "e9c2edffd245e3edfa3043c8bbae0ce97b6f870f1b28ef4feee1228202afde2b",
+    "PRESENCE-NAV": "2c573c39f1895601eac078ee6b5bf28ad115cf90a2054951e841d48f9bf99dc1",
 }
+# A decision narrower than a row: the only items its approvals may name. PRESENCE-NAV lets the sidebar list itself go,
+# never the counts openCount and activeCount, which are controls of the same row.
+DECISION_ITEMS = {PRESENCE_NAV: {"nav"}}
 NEW_DECISION = ("a new or changed owner decision: it must be an answer the owner really gave; update the pinned list "
                 "in this test in the same commit")
 # When each disclosure shows, as it did at dc64085 (`shows_at_dc64085` in feature-parity.pages.json), pinned here.
@@ -354,13 +364,18 @@ def write_pages():   # pragma: no cover - run by hand, in the commit that change
 
 
 # ---- the parity gate ------------------------------------------------------------------------------------------------
-def real_day(value):
-    """A real date (YYYY-MM-DD), not before the project's first day and not in the future."""
+def real_day(value, decision=None):
+    """A real date (YYYY-MM-DD), not before the project's first day (the directive's day, for a decision quoting the
+    directive) and not in the future."""
     try:
         day = datetime.date.fromisoformat(value) if isinstance(value, str) and DATE.match(value) else None
     except ValueError:
         day = None
-    return day is not None and FIRST_DAY <= day <= datetime.date.today()
+    return day is not None and first_day(decision) <= day <= datetime.date.today()
+
+
+def first_day(decision):
+    return DIRECTIVE_DAY if decision in DIRECTIVE_DECISIONS else FIRST_DAY
 
 
 def items_of(b, field):
@@ -450,9 +465,13 @@ def approval_problems(inventory, baseline):
             if not covers(decision, key):
                 problems.append(f"{what}: decision {decision['id']} does not cover {key}, so the approval does not "
                                 "count.")
-        if not real_day(entry["approved_by_owner_on"]):
-            problems.append(f"{what}: approved_by_owner_on is not a real date (YYYY-MM-DD) from {FIRST_DAY} to today, "
-                            "so the approval does not count.")
+            if decision["id"] in DECISION_ITEMS and item not in DECISION_ITEMS[decision["id"]]:
+                problems.append(f"{what}: decision {decision['id']} may excuse only "
+                                f"{', '.join(sorted(DECISION_ITEMS[decision['id']]))}, not {item!r}, so the approval "
+                                "does not count.")
+        if not real_day(entry["approved_by_owner_on"], entry["decision"]):
+            problems.append(f"{what}: approved_by_owner_on is not a real date (YYYY-MM-DD) from "
+                            f"{first_day(entry['decision'])} to today, so the approval does not count.")
     return problems
 
 
@@ -804,8 +823,8 @@ def test_owner_decisions_are_recorded():
         if not isinstance(x, dict) or set(x) != DECISION_KEYS:
             problems.append(f"{x}: needs exactly id, date, summary, fields and rows")
             continue
-        if not real_day(x["date"]):
-            problems.append(f"{x['id']}: date {x['date']!r} is not a real date from {FIRST_DAY} to today")
+        if not real_day(x["date"], x["id"]):
+            problems.append(f"{x['id']}: date {x['date']!r} is not a real date from {first_day(x['id'])} to today")
         if not isinstance(x["summary"], str) or not x["summary"].strip():
             problems.append(f"{x['id']}: no summary")
         if not isinstance(x["fields"], list) or not x["fields"] or not set(x["fields"]) <= APPROVABLE:
@@ -821,6 +840,18 @@ def test_owner_decisions_are_recorded():
             if x.get("id") == IDENTITY:
                 if not (owner / "IDENTITY_DIRECTIVE.md").is_file():
                     problems.append(f"{IDENTITY}: .omc/handoffs/presence/IDENTITY_DIRECTIVE.md is missing")
+                continue
+            if x.get("id") in DIRECTIVE_DECISIONS:
+                directive = owner / "DIRECTIVE.md"
+                quoted = re.findall(r'"([^"]+)"', str(x.get("summary")))
+                if not directive.is_file():
+                    problems.append(f"{x.get('id')}: .omc/handoffs/presence/DIRECTIVE.md is missing")
+                elif not quoted:
+                    problems.append(f"{x.get('id')}: the summary quotes no sentence of the directive")
+                else:
+                    lines = {line.strip() for line in directive.read_text().splitlines()}
+                    problems += [f"{x.get('id')}: {q!r} is not a line of the directive, word for word" for q in quoted
+                                 if q not in lines]
                 continue
             listed = owner / "OWNER_DECISIONS.md"
             if not listed.is_file():
@@ -1246,6 +1277,91 @@ def test_o27_does_not_reach_another_row():
     gate_says(inventory, rid, "when the disclosure shows changed")
 
 
+# ---- PRESENCE-NAV: the console's sidebar list goes; the menu carries the same links --------------------------------
+NAV_ROW = "console.nav"
+DIRECTIVE_SENTENCES = ("No permanent navigation sidebar.", "Compact navigation menu.", "Searchable command palette.",
+                       "Avoid redundant navigation mechanisms that perform the same function.")
+
+
+def nav_ok(row, field, item=None, day="2026-11-30"):
+    return approval(row, field, item, decision=PRESENCE_NAV, day=day)
+
+
+def test_the_sidebar_decision_is_scoped_to_the_control():
+    """PRESENCE-NAV quotes the directive's four sentences and may excuse one thing: the control `nav` (the sidebar list)
+    leaving console.nav. Never a link, a count, an address, the capability sentence or the row (the cases below)."""
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == PRESENCE_NAV)
+    assert x["date"] == DIRECTIVE_DAY.isoformat(), x["date"]
+    assert x["fields"] == ["control"] and x["rows"] == [NAV_ROW], (x["fields"], x["rows"])
+    assert DECISION_ITEMS[PRESENCE_NAV] == {"nav"}
+    assert all(f'"{s}"' in x["summary"] for s in DIRECTIVE_SENTENCES), "the summary quotes the directive verbatim"
+    assert [(e["row"], e["field"], e["item"]) for e in INVENTORY["owner_approved_changes"]
+            if e["decision"] == PRESENCE_NAV] == [(NAV_ROW, "control", "nav")]
+
+
+def test_gate_catches_the_sidebar_leaving_without_the_decision():
+    inventory = tampered(lambda i: i.__setitem__("owner_approved_changes", [
+        e for e in i["owner_approved_changes"] if e["decision"] != PRESENCE_NAV]))
+    gate_says(inventory, NAV_ROW, "the control nav is gone from the row")
+
+
+def test_gate_presence_nav_lets_only_the_sidebar_go():
+    gate_passes(INVENTORY, NAV_ROW)
+
+
+@pytest.mark.parametrize("field, item, change, refused, words", [
+    ("scripted", "Knowledge", lambda r: r.__setitem__("scripted", [s for s in r["scripted"] if s["name"] != "Knowledge"]),
+     "may excuse only control, not scripted", "the link 'Knowledge' that the page builds is gone"),
+    ("control", "openCount", lambda r: r["controls"].remove("openCount"),
+     "may excuse only nav, not 'openCount'", "the control openCount is gone"),
+    ("control", "activeCount", lambda r: r["controls"].remove("activeCount"),
+     "may excuse only nav, not 'activeCount'", "the control activeCount is gone"),
+    ("api", "GET /api/inventory", lambda r: r["api"].remove("GET /api/inventory"),
+     "may excuse only control, not api", "no longer uses the address GET /api/inventory"),
+    ("capability", None, lambda r: r.__setitem__("capability", "Open the menu."),
+     "may excuse only control, not capability", "capability sentence changed"),
+])
+def test_gate_presence_nav_does_not_excuse_a_link_a_count_a_route_or_the_capability(field, item, change, refused,
+                                                                                       words):
+    def tamper(i):
+        change(row_of(i, NAV_ROW))
+        i["owner_approved_changes"].append(nav_ok(NAV_ROW, field, item))
+    inventory = tampered(tamper)
+    assert any(refused in p for p in approval_problems(inventory, BASELINE)), approval_problems(inventory, BASELINE)
+    gate_says(inventory, NAV_ROW, words)
+
+
+def test_gate_presence_nav_does_not_excuse_a_removal():
+    def drop(i):
+        i["destinations"].remove(row_of(i, NAV_ROW))
+        i["owner_approved_changes"].append(nav_ok(NAV_ROW, "removed"))
+    inventory = tampered(drop)
+    assert any("not removed" in p for p in approval_problems(inventory, BASELINE))
+    gate_says(inventory, NAV_ROW, "the row is gone")
+
+
+def test_gate_presence_nav_does_not_reach_another_row():
+    """The same kind of control on Pocket's navigation (package 3C's) is not excused by it."""
+    rid = "pocket.nav"
+    inventory = tampered(lambda i: (row_of(i, rid)["controls"].remove("navvoice"),
+                                    i["owner_approved_changes"].append(nav_ok(rid, "control", "navvoice"))))
+    problems = approval_problems(inventory, BASELINE)
+    assert any(f"does not cover {rid}" in p for p in problems) and any("may excuse only nav" in p for p in problems)
+    gate_says(inventory, rid, "the control navvoice is gone")
+
+
+@pytest.mark.parametrize("entry", [nav_ok(NAV_ROW, "control", "nav", day="2026-11-29"),
+                                   approval(NAV_ROW, "control", "nav", day="2026-11-30")])
+def test_gate_presence_nav_keeps_the_first_day(entry):
+    """Only the decision quoting the directive may carry the directive's day; nothing may predate it."""
+    def swap(i):
+        i["owner_approved_changes"] = [e for e in i["owner_approved_changes"] if e["decision"] != PRESENCE_NAV]
+        i["owner_approved_changes"].append(entry)
+    inventory = tampered(swap)
+    assert any("not a real date" in p for p in approval_problems(inventory, BASELINE))
+    gate_says(inventory, NAV_ROW, "the control nav is gone from the row")
+
+
 # ---- the name-only rule -------------------------------------------------------------------------------------------
 VOICE_CONSENT = "console.disclose.voice-consent"
 
@@ -1466,9 +1582,9 @@ FOCUS_OR_TEXT = "while the field has focus or holds text"
 
 
 def test_when_a_disclosure_shows_cannot_change_without_the_owner():
-    """No decision covers `shows` yet (O27 is unanswered): the privacy sentence beside the research question may not
-    become conditional, even with an approval citing the identity decision."""
-    rid = "console.disclose.ask"
+    """Only O27 covers `shows`, and only for the two privacy sentences it moved: another sentence that always shows (the
+    providers' note) may not become conditional, even with an approval citing the identity decision."""
+    rid = "console.disclose.providers"
     assert row_of(INVENTORY, rid)["shows"] == "always"
     inventory = tampered(lambda i: row_of(i, rid).__setitem__("shows", FOCUS_OR_TEXT))
     gate_says(inventory, rid, f"when the disclosure shows changed from 'always' to '{FOCUS_OR_TEXT}'")
@@ -1544,7 +1660,7 @@ def test_the_kept_sentences_must_match_the_pinned_digest():
 def test_page_sentences_leave_out_scripts_styles_and_drawings():
     words = page_sentences(INVENTORY["pages"]["console"])
     assert "NeuroSF · Owner console" in words                       # the title
-    assert "Back to Overview" in words and "NeuroSciFi" in words    # the emblem link's title and aria-label
+    assert "Back to Presence" in words and "NeuroSciFi" in words    # the emblem link's title and aria-label
     assert not [s for s in words if "linearGradient" in s or "nsf-emblem:begin" in s or "import " in s]
 
 

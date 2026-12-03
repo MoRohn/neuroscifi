@@ -21,6 +21,9 @@
 /* ---- the presence element ---- */
 .nsf-presence{position:relative;display:inline-flex;align-items:center;min-width:0;color:var(--pc-panel-text)}
 .pc-toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;padding:2px 8px 2px 2px;border:1px solid transparent;border-radius:12px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+/* the word, the figure and the hidden name take no pointer events: a press and release on any of them is a click of
+   the button itself (WebKit sent none when the text under the pointer changed between the two) */
+.pc-toggle > *{pointer-events:none}
 .pc-toggle:hover{border-color:var(--pc-panel-line)}
 .pc-toggle:focus-visible{outline:3px solid var(--focus,#1D191B);outline-offset:2px}
 .pc-word{font-size:.86rem;white-space:nowrap;max-width:16ch;overflow:hidden;text-overflow:ellipsis}
@@ -82,6 +85,7 @@
 @media (min-width:1200px) and (max-width:1366px) and (pointer:coarse) and (hover:none){:root{--emblem-size:32px}}
 @media (orientation:landscape) and (max-height:499.98px) and (max-width:999.98px){:root{--emblem-size:28px}}
 .nsf-emblem{display:inline-flex;flex:none;align-items:center;justify-content:center;width:var(--emblem-target);height:var(--emblem-target);border-radius:12px;margin-block:calc((var(--emblem-size) - var(--emblem-target)) / 2);margin-inline-start:calc((var(--emblem-size) - var(--emblem-target)) / 2)}
+.nsf-emblem:focus-visible{outline-offset:-3px}
 .nsf-em{display:block;width:var(--emblem-size);height:var(--emblem-size)}
 .nsf-em .em-s0{stop-color:var(--em-stop-0)}.nsf-em .em-s1{stop-color:var(--em-stop-1)}.nsf-em .em-s2{stop-color:var(--em-stop-2)}
 .nsf-em .em-f0{stop-color:var(--em-stop-1)}.nsf-em .em-f1{stop-color:var(--em-stop-0)}

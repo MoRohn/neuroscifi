@@ -9,13 +9,12 @@ import pytest
 from playwright.sync_api import expect
 
 from conftest import AXE, SHOTS
+from nav import destinations, go
 from neuroscifi.console.server import ConsoleServer
 from neuroscifi.instance import checkpoints, datasets, evidence, executive, governance, graphs, store
 
 TOKEN = "e2e-console-token-" + "k" * 30
-VIEWS = ["overview", "teach", "evidence", "questions", "graphs", "checkpoints", "memory"]
-NAV = {"overview": "Overview", "teach": "Teach & beliefs", "evidence": "Evidence", "questions": "Questions",
-       "graphs": "Graphs", "checkpoints": "Checkpoints", "memory": "Memory log"}
+VIEWS = ["overview", "teach", "evidence", "questions", "graphs", "checkpoints", "memory"]   # destination ids
 
 
 class Console:
@@ -86,11 +85,10 @@ def seeded(console):
     return console
 
 
-def go(page, view):
-    page.locator("#nav").get_by_role("link", name=re.compile("^" + re.escape(NAV[view]))).click()
-    expect(page.locator(f"#{view}")).to_be_visible()
-    expect(page.locator(f"html[data-view='{view}'][data-inflight='0']")).to_have_count(1)
-    expect(page.locator(f"#{view} [aria-busy='true']")).to_have_count(0)
+def landed(page):
+    """The console opens on Presence (PRESENCE_ARCHITECTURE §3.5): the router's mark, the entity and the composer."""
+    expect(page.locator("html[data-view='presence'][data-mode='presence']")).to_have_count(1)
+    expect(page.locator("#homeQuestion")).to_be_visible()
 
 
 def record(page, channel, action, bit, root):
@@ -114,9 +112,11 @@ def test_owner_journey(console, new_page):
     SHOTS.mkdir(exist_ok=True)
     page = new_page(1280, 900)
     page.goto(console.url)
-    # (a) the token is taken from the fragment and removed from the location bar
-    expect(page.locator("#h-overview")).to_be_visible()
+    # (a) the token is taken from the fragment and removed from the location bar; the console opens on Presence and
+    # the instance status (writes allowed) is on Overview (#overview)
+    landed(page)
     assert "token" not in page.url and TOKEN not in page.evaluate("location.href")
+    go(page, "overview")
     expect(page.locator("#writes")).to_have_text("allowed")
     expect(page.locator("#birth")).to_contain_text("commanded direction A")
     expect(page.locator("#inventory")).to_contain_text("epochs")
@@ -348,7 +348,7 @@ def test_owner_journey(console, new_page):
     expect(page.locator("#deletionLog")).to_contain_text("evidence")
     expect(page.locator("#decisionLog tbody tr")).to_have_count(4)
     expect(page.locator("#decisionLog")).to_contain_text("camera:cam1")
-    go(page, "overview")
+    go(page, "growth")   # the development counters moved from Overview to Growth (PRESENCE_ARCHITECTURE §3.2)
     expect(page.locator("#development")).to_contain_text("teacher interventions")
     # (i) nothing was logged to the console, including CSP violations
     assert not page.problems, page.problems
@@ -372,7 +372,7 @@ def test_forget_a_consolidated_reading_and_a_camera(console, new_page):
         db.close()
     page = new_page(1280, 900, bypass_csp=True)        # only so axe can be injected for the scan at the end
     page.goto(console.url)
-    expect(page.locator("#h-overview")).to_be_visible()
+    landed(page)
     go(page, "evidence")
     expect(page.locator("#evidenceTable")).to_contain_text("No evidence in this epoch yet")
     expect(page.locator("#epochSummary")).to_contain_text("8 consolidated readings kept from expired events")
@@ -463,7 +463,8 @@ def test_the_overview_says_when_consolidated_readings_reach_their_limit(console,
         db.close()
     page = new_page(1280, 900, bypass_csp=True)        # only so axe can be injected for the scan at the end
     page.goto(console.url)
-    expect(page.locator("#h-overview")).to_be_visible()
+    landed(page)
+    go(page, "overview")
     card = page.locator("#regulation")
     expect(card).to_contain_text("Consolidated readings")
     expect(card).to_contain_text("4 of 4")
@@ -498,7 +499,8 @@ def test_the_overview_says_whether_background_work_is_quiet(console, new_page):
     """ADR-050: the Regulation card names the owner's quiet switch in plain words, and the change shows on refresh."""
     page = new_page(1280, 900)
     page.goto(console.url)
-    expect(page.locator("#h-overview")).to_be_visible()
+    landed(page)
+    go(page, "overview")
     card = page.locator("#regulation")
     expect(card).to_contain_text("Background work")
     expect(card).to_contain_text("Runs as your autonomy and monitor settings say")
@@ -529,7 +531,8 @@ def test_the_overview_describes_what_it_is_doing_its_resources_and_what_is_imagi
         db.close()
     page = new_page(1280, 900, bypass_csp=True)        # only so axe can be injected for the scan at the end
     page.goto(console.url)
-    expect(page.locator("#h-overview")).to_be_visible()
+    landed(page)
+    go(page, "overview")
     me = page.locator("#selfdesc")
     expect(me).to_contain_text("0 research tasks running and 1 queued")
     for question in ("What am I doing?", "What do I know?", "What am I uncertain about?", "What can I do next?",
@@ -539,16 +542,20 @@ def test_the_overview_describes_what_it_is_doing_its_resources_and_what_is_imagi
     expect(me.locator("details")).to_contain_text("web_tasks (status, stage, origin)")
     expect(page.locator("#resources")).to_contain_text("Background research")
     expect(page.locator("#resources")).to_contain_text("Memory is")
-    imag = page.locator("#imagined")
-    expect(imag).to_contain_text("Imagined, not evidence")
-    expect(imag).to_contain_text("what if the next reading differs?")
-    assert imag.locator("button, input, form").count() == 0              # read-only
     recent = page.locator("#recent")
     expect(recent).to_contain_text("“Where does the okapi live?” · console")
     page.add_script_tag(path=str(AXE))
     found = {}
     scan(page, found, "overview-self-description")
+    # what it imagined is on Growth (PRESENCE_ARCHITECTURE §3.2), read-only, and passes the same scan
+    go(page, "growth")
+    imag = page.locator("#imagined")
+    expect(imag).to_contain_text("Imagined, not evidence")
+    expect(imag).to_contain_text("what if the next reading differs?")
+    assert imag.locator("button, input, form").count() == 0              # read-only
+    scan(page, found, "growth-imagined")
     assert not found, found
+    go(page, "overview")
     recent.get_by_role("button", name="Open: Where does the okapi live?").click()
     expect(page.locator("#research")).to_be_visible()
     expect(page.locator("#report")).to_contain_text("Where does the okapi live?")
@@ -563,7 +570,8 @@ def test_locked_states_and_api_errors(console, new_page):
     page.goto(console.base)
     expect(page.locator("#locked")).to_be_visible()
     expect(page.locator("#lockedText")).to_contain_text("Open the URL printed by nsf console")
-    expect(page.locator("#nav")).to_be_hidden()
+    expect(page.locator("#menuBtn")).to_be_hidden()   # no menu while locked (the shell's locked mode)
+    expect(page.locator("html[data-mode='locked']")).to_have_count(1)
     assert requests == []
     page.goto(console.base + "#token=" + "w" * 40)
     expect(page.locator("#lockedText")).to_contain_text("session token was rejected")
@@ -601,9 +609,21 @@ def test_phone_layout(seeded, new_page):
         if view == "graphs":
             open_graph(page)
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), view
-        controls = page.locator(f"#{view} :is(button, select, input:not([type=radio]):not([type=checkbox])), #nav a")
+        controls = page.locator(f"#{view} :is(button, select, input:not([type=radio]):not([type=checkbox])), "
+                                "header :is(a, button)")
         for box in (b.bounding_box() for b in controls.all() if b.is_visible()):
             assert box["height"] >= 43.5, (view, box)
+    # every entry of the open menu (the sidebar's links before 3B) is a 44 px target too, as are its search and close
+    page.locator("#menuBtn").click()
+    expect(page.locator("#menu")).to_be_visible()
+    entries = [e for e in page.locator("#menu :is(a, button, input)").all() if e.is_visible()]
+    pages = [e["id"] for e in destinations() if e["app"] == "console" and e["menu"]]
+    assert sorted(e.get_attribute("data-dest") for e in entries if e.get_attribute("data-dest")) == sorted(pages)
+    for entry in entries:
+        box = entry.bounding_box()
+        assert box["height"] >= 43.5, ("menu", entry.get_attribute("data-dest") or entry.get_attribute("class"), box)
+    page.keyboard.press("Escape")
+    expect(page.locator("#menu")).to_be_hidden()
     go(page, "teach")
     beliefs, observe = page.locator("#h-beliefs").bounding_box(), page.locator("#h-observe").bounding_box()
     assert beliefs["y"] > observe["y"] and abs(beliefs["x"] - observe["x"]) < 2, "single column on a phone"
@@ -617,9 +637,53 @@ def test_phone_layout(seeded, new_page):
     go(desktop, "teach")
     epoch, observe = desktop.locator("#h-epoch").bounding_box(), desktop.locator("#h-observe").bounding_box()
     assert abs(epoch["y"] - observe["y"]) < 2 and observe["x"] > epoch["x"] + 200, "two columns from 1000px"
-    nav, main = desktop.locator("#nav").bounding_box(), desktop.locator("#main").bounding_box()
-    assert nav["x"] + nav["width"] <= main["x"], "navigation sits beside the content"
+    # no sidebar (PRESENCE_ARCHITECTURE §3.5): at 1280×900 no navigation landmark shows until the menu opens, the menu
+    # button is in the header's right half, and the content column is centred (Control mode)
+    assert desktop.evaluate("""() => [...document.querySelectorAll('nav, [role=navigation]')]
+        .filter(n => n.checkVisibility()).length""") == 0
+    button = desktop.locator("#menuBtn").bounding_box()
+    assert button["x"] >= 640 and button["y"] < 64, button
+    main = desktop.locator("#main").bounding_box()
+    assert abs(main["x"] - (1280 - main["x"] - main["width"])) < 2, main
+    desktop.locator("#menuBtn").click()
+    expect(desktop.locator("#menuList")).to_be_visible()
     assert not page.problems and not desktop.problems, (page.problems, desktop.problems)
+
+
+def test_skip_link_keeps_the_page(console, new_page):
+    """PRESENCE_ARCHITECTURE §3.1 and §3.4: "Skip to content" moves focus to the main area and changes neither the page
+    nor the address nor the history (before 3B it jumped to Overview); an in-page `#main` arriving later is no route
+    change either; a page loaded with `#main` has no page to keep and opens Presence once unlocked."""
+    page = new_page(1280, 900)
+    page.goto(console.url)
+    landed(page)
+    go(page, "research")
+    before = page.evaluate("[location.hash, history.length]")
+    skip = page.locator("a.skip")
+    skip.focus()           # the menu left the focus on the page's heading; the Tab order is test_console_shell_e2e's
+    expect(skip).to_be_focused()
+    box = skip.bounding_box()
+    assert box["width"] > 1 and box["height"] > 1, box        # shown while it has the focus
+    page.keyboard.press("Enter")
+    expect(page.locator("#main")).to_be_focused()
+    expect(page.locator("html[data-view='research']")).to_have_count(1)
+    expect(page.locator("#research")).to_be_visible()
+    assert page.evaluate("[location.hash, history.length]") == before
+    hidden = skip.evaluate("e => { const r = e.getBoundingClientRect(); return [r.width, r.height]; }")
+    assert hidden[0] <= 1 and hidden[1] <= 1, hidden          # clipped again once the focus has left it
+    page.locator("a.skip").evaluate("a => a.click()")         # a click by code: the same handling
+    assert page.evaluate("[location.hash, history.length]") == before
+    page.evaluate("location.hash = '#main'")                  # typed in the address bar: no route change
+    expect(page.locator("html[data-view='research']")).to_have_count(1)
+    expect(page.locator("#research")).to_be_visible()
+    # loaded with an old bookmark of #main: locked first (the token is never kept), then the link unlocks onto Presence
+    fresh = new_page(1280, 900)
+    fresh.goto(console.base + "#main")
+    expect(fresh.locator("#locked")).to_be_visible()
+    fresh.evaluate("t => { location.hash = '#token=' + t; }", TOKEN)
+    landed(fresh)
+    assert "token" not in fresh.url and "#main" not in fresh.url, fresh.url
+    assert not page.problems and not fresh.problems, (page.problems, fresh.problems)
 
 
 def scan(page, found, name):
@@ -635,7 +699,7 @@ def scan(page, found, name):
 def test_accessibility_axe(seeded, new_page, size):
     page = new_page(*size, bypass_csp=True)  # only so axe can be injected; the CSP is enforced in the other tests
     page.goto(seeded.url)
-    expect(page.locator("#h-overview")).to_be_visible()
+    landed(page)
     page.add_script_tag(path=str(AXE))
     found = {}
     for view in VIEWS:
@@ -750,7 +814,7 @@ def test_gate_rejects_a_graph_no_better_than_no_graph(tmp_path, new_page):
     try:
         page = new_page(1280, 900)
         page.goto(server.url)
-        expect(page.locator("#h-overview")).to_be_visible()
+        landed(page)
         go(page, "graphs")
         open_graph(page, revision)
         expect(page.locator("#graphDetail")).to_contain_text("Scoring rule")
@@ -810,7 +874,8 @@ def test_the_graph_rule_migration_is_shown_on_the_overview_and_the_archived_grap
     try:
         page = new_page(1280, 900)
         page.goto(server.url)
-        expect(page.locator("#h-overview")).to_be_visible()
+        landed(page)
+        go(page, "overview")
         expect(page.locator("#birth")).to_contain_text("Graph rules")
         expect(page.locator("#birth")).to_contain_text("moved from gate-v1 to best-learner-v1")
         expect(page.locator("#birth")).to_contain_text(f"archived revision {bad} (desk): worse than a graph with no edges")

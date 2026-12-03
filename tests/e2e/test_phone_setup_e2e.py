@@ -18,6 +18,7 @@ import time
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import AXE, SHOTS
 from neuroscifi.console.server import ConsoleServer
 from neuroscifi.instance import store
@@ -106,7 +107,7 @@ def problems(page):
 def test_add_a_phone_from_the_console_to_a_paired_phone(spark, new_page):
     desk = new_page(1280, 900)
     desk.goto(spark.console.url)
-    desk.locator("#nav a[data-view=phones]").click()
+    nav.go(desk, "phones")
     expect(desk.locator("#h-phones")).to_have_text("Add a phone or tablet")
     expect(desk.locator("#qrSetup svg.qr")).to_have_count(1)
     expect(desk.locator("#qrPair svg.qr")).to_have_count(1)
@@ -202,7 +203,7 @@ def test_console_add_a_phone_when_pocket_is_not_running(tmp_path, new_page):
     try:
         page = new_page(1280, 900, bypass_csp=True)                    # bypass only so axe can be injected
         page.goto(console.url)
-        page.locator("#nav a[data-view=phones]").click()
+        nav.go(page, "phones")
         expect(page.locator("#phoneStopped")).to_be_visible()
         expect(page.locator("#phoneStopped")).to_contain_text("nsf start")
         expect(page.locator("#phoneCodes")).to_be_hidden()

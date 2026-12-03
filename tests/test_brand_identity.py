@@ -60,7 +60,7 @@ NOT_WEB = {
 }
 PAGES = {"console": SRC / "console/web/index.html", "pocket": SRC / "pocket/web/index.html",
          "setup": SRC / "pocket/web/setup.html", "gallery": SRC / "presence/web/gallery.html"}
-APP_PAGES = {"console": ("#overview", "Back to Overview"), "pocket": ("#main", "Back to the top")}
+APP_PAGES = {"console": ("#presence", "Back to Presence"), "pocket": ("#main", "Back to the top")}
 FULL = re.compile(r"\bneuro[ -]?sci[ -]?fi", re.I)
 SHORT = re.compile(r"\bneuro ?sf\b", re.I)
 VISIBLE_ATTRS = ("title", "alt", "aria-label", "aria-description", "placeholder", "content", "label", "value")
@@ -599,10 +599,19 @@ def test_the_emblem_colours_reach_the_contrast_the_specification_states():
     # starts at the content edge; the box reaches into the header's padding (logical properties: right-to-left safe)
     pull = "calc((var(--emblem-size) - var(--emblem-target)) / 2)"
     assert f"margin-block:{pull};margin-inline-start:{pull}" in block
-    for app_css in ("pocket/web/style.css", "console/web/console.css"):
-        css = (SRC / app_css).read_text()
-        assert "--emblem-target" not in css and not re.search(r"\.nsf-emblem\s*\{[^}]*margin-(?:block|top|bottom|left|"
-                                                              r"inline-start)", css), app_css
+    # no app stylesheet restyles the emblem's box: no margin (shorthand, sides or logical), padding, or size on any rule
+    # whose selector names .nsf-emblem, and no --emblem-target; theme.css only inside the generated block
+    theme = (SRC / "presence/web/theme.css").read_text()
+    sheets = {"presence/web/theme.css (outside the generated block)": CSS_BLOCK.sub("", theme)}
+    for app_css in ("pocket/web/style.css", "console/web/console.css", "presence/web/shell.css", "presence/web/ui.css"):
+        sheets[app_css] = (SRC / app_css).read_text()
+    box = re.compile(r"(?:^|[;{\s])(?:margin|padding|width|height|inline-size|block-size|min-width|min-height|max-width|"
+                     r"max-height|min-inline-size|min-block-size|max-inline-size|max-block-size)(?:-[a-z-]+)?\s*:")
+    for name, css in sheets.items():
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)        # comments name the emblem without styling it
+        assert "--emblem-target" not in css, name
+        for selector, body in re.findall(r"([^{}]*\.nsf-emblem[^{}]*)\{([^{}]*)\}", css):
+            assert not box.search(body), (name, selector.strip(), body)
 
 
 # ---- (f) titles and the installed app's names ----------------------------------------------------------------------

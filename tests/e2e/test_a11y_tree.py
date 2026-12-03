@@ -166,12 +166,13 @@ def test_console_research_progress_is_announced_and_focus_follows_the_form(resea
     page = new_page(1280, 900)
     page.goto(research.url)
     ax = AX(page)
-    expect(page.locator("#h-overview")).to_be_visible()
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)   # the console opens on Presence
     assert unnamed_controls(ax) == []
     walk = focus_walk(page, ax, 12)
     assert walk[0]["role"] == "link" and re.match("Skip", walk[0]["name"]), walk[0]
+    assert (walk[1]["role"], walk[1]["name"]) == ("link", "NeuroSciFi"), walk[1]   # then the brain icon (3B)
     assert all(step and step["name"].strip() for step in walk), walk
-    go(page, "research", "Research")
+    go(page, "research")
     enable_web(page)
     assert unnamed_controls(ax) == []
     # From the question field, Tab goes to the mode and then to the submit button (reading order).
@@ -202,7 +203,7 @@ def test_console_voice_state_is_a_polite_status(research, new_page):
     page = new_page(1280, 900)
     page.goto(research.url)
     ax = AX(page)
-    go(page, "voice", "Voice")
+    go(page, "voice")
     expect(page.locator(".nsfv-indicator")).to_be_attached()
     indicator = ax.node("document.querySelector('.nsfv-indicator')")
     assert indicator["role"] == "status"

@@ -6,6 +6,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import pair
 from test_console_autonomy_e2e import AutoConsole, go
 from test_pocket_research_e2e import Spark
@@ -137,7 +138,7 @@ def test_pocket_volume_slider_and_checkbox_targets_t4_07(spark, new_page):
 def test_console_voice_panel_consent_dialog_indicator_and_targets_t4_07_t4_08(decided, new_page):
     page = new_page(1280, 900)
     page.goto(decided.url)
-    page.locator("#nav").get_by_role("link", name="Voice").click()
+    nav.go(page, "voice")
     expect(page.locator("#voice .nsfv")).to_be_visible()
     for sel in (".nsfv-check", ".nsfv-mode"):
         for box in [e.bounding_box() for e in page.locator(sel).all()]:
@@ -210,7 +211,7 @@ def test_knowledge_empty_state_has_a_next_step_and_provisional_wording_t4_03_t4_
     try:
         page = new_page(1280, 900)
         page.goto(c.url)
-        page.locator("#nav").get_by_role("link", name=re.compile("^Knowledge")).click()
+        nav.go(page, "knowledge")
         expect(page.locator("#knowledgeList .empty")).to_contain_text("Next step")
         item = {"id": 7, "statement": "The Zephyr compiler is at 4.2.0", "status": "provisional", "version": 1,
                 "confidence": 0.6, "freshness_class": "volatile", "last_verified_at": 1_700_000_000,
@@ -241,7 +242,7 @@ def test_an_owner_assertion_is_labelled_by_its_provenance_not_as_verified_t1_18(
                                         "cortex in 1999.", when)["id"]
         page = new_page(1280, 900)
         page.goto(c.url)
-        page.locator("#nav").get_by_role("link", name=re.compile("^Knowledge")).click()
+        nav.go(page, "knowledge")
         page.locator("#kTopic").fill("predictive coding")
         page.keyboard.press("Enter")
         card = page.locator(f"[data-knowledge='{kid}']")
@@ -266,7 +267,7 @@ def test_changed_views_axe_clean(spark, owner, new_page, width, theme):
     page.goto(owner.url)
     page.add_script_tag(path=str(AXE))
     for view in ("Knowledge", "Autonomy", "Voice"):
-        page.locator("#nav").get_by_role("link", name=re.compile(f"^{view}")).click()
+        nav.go(page, view.lower())
         page.wait_for_timeout(400)
         if view == "Voice":
             page.evaluate("() => { window.__nsfVoice.ui.consent.hidden = false; }")

@@ -5,7 +5,7 @@
 // Readings are uploaded only to be scored by this computer's speech recognition and are deleted there; the report
 // (numbers, transcripts of the displayed sentences, device and browser model) is saved on the NeuroSciFi host.
 // DOM through createElement/textContent only (strict CSP).
-import { CAPTURE } from "./voice-client.mjs";
+import { CAPTURE, sendCapture } from "./voice-client.mjs";
 import { VAD, createVad, vadStep } from "./vad.mjs";
 
 const FRAME = 320;                 // 20 ms at 16 kHz
@@ -78,14 +78,35 @@ export class VoiceCheck extends EventTarget {
     } catch (err) {
       return { granted: false, error: err.name || "error" };
     }
-    if (!this.client._workletLoaded) {
-      await ctx.audioWorklet.addModule(new URL("./capture-worklet.mjs", import.meta.url));
-      this.client._workletLoaded = true;
+    // the shell's chip (sendCapture in voice-client.mjs): on as soon as the microphone is live; off when the check
+    // stops it, when every track ends by itself, when the page is hidden or left (the tracks stop too), or when
+    // setting up the capture fails (the tracks stop and the error goes on)
+    const stream = this.stream;
+    sendCapture("voice-check", true);
+    try {
+      if (!this.client._workletLoaded) {
+        await ctx.audioWorklet.addModule(new URL("./capture-worklet.mjs", import.meta.url));
+        this.client._workletLoaded = true;
+      }
+      this.src = ctx.createMediaStreamSource(stream);
+      this.node = new AudioWorkletNode(ctx, "nsf-capture");
+      this.node.port.onmessage = (e) => this._frame(e.data);
+      this.src.connect(this.node);
+    } catch (err) {
+      for (const t of stream.getTracks()) t.stop();
+      try { this.src?.disconnect(); } catch { /* gone */ }
+      this.node = this.src = this.stream = null;
+      sendCapture("voice-check", false);
+      throw err;
     }
-    this.src = ctx.createMediaStreamSource(this.stream);
-    this.node = new AudioWorkletNode(ctx, "nsf-capture");
-    this.node.port.onmessage = (e) => this._frame(e.data);
-    this.src.connect(this.node);
+    const gone = () => { if (this.stream === stream && !this.liveTracks()) sendCapture("voice-check", false); };
+    for (const t of stream.getTracks()) t.addEventListener("ended", gone);
+    this._pagehide = () => {
+      if (this.stream !== stream) return;
+      for (const t of stream.getTracks()) t.stop();
+      sendCapture("voice-check", false);
+    };
+    window.addEventListener("pagehide", this._pagehide, { once: true });
     const track = this.stream.getAudioTracks()[0];
     const st = track && track.getSettings ? track.getSettings() : {};
     this.settings = st;
@@ -111,6 +132,9 @@ export class VoiceCheck extends EventTarget {
     if (this.src) { try { this.src.disconnect(); } catch { /* gone */ } }
     const tracks = this.stream ? this.stream.getTracks() : [];
     for (const t of tracks) t.stop();
+    if (tracks.length) sendCapture("voice-check", false);
+    if (this._pagehide) window.removeEventListener("pagehide", this._pagehide);
+    this._pagehide = null;
     const framesAt = this.frames;
     await new Promise((ok) => setTimeout(ok, MICOFF_GRACE_MS));
     const settled = this.frames;

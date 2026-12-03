@@ -87,7 +87,7 @@ Three rules hold everywhere:
 | **Control** | The same header; a management page (settings, logs, checkpoints, devices, knowledge lists, graphs). Dense pages are allowed here because you asked for them. | `compact`: a small figure in the header, beside the attention chip and the menu button |
 
 A fourth state exists only in the console: **locked**, before a valid session key has arrived (today's locked page,
-`console/web/index.html:33-37`). It shows the header and the locked text; the entity sits in `compact` and says it is
+`console/web/index.html:16-20`). It shows the header and the locked text; the entity sits in `compact` and says it is
 not signed in (`interpreter.mjs:83-86`).
 
 ### 2.2 The states and the events that move between them
@@ -97,8 +97,8 @@ changes the address or changes nothing.
 
 | Event | What triggers it | Effect |
 |---|---|---|
-| **route** | a menu choice, a link in a page (for example the report's "review them under Knowledge", `console.js:2040-2041`, or `location.hash = '#research'` at `console.js:499`), the browser's back or forward button, an address typed or opened from a shortcut | the mode of the new address; the entity moves to that mode's host |
-| **work started** | the composer's submit gets back a real task (the server returned a task id) or a stored answer (`kind: 'history'`, `console.js:3060-3063`) | go to `#research` with that task open: Presence to Workspace |
+| **route** | a menu choice, a link in a page (for example the report's "review them under Knowledge", `console.js:2085-2086`, or `location.hash = '#research'` at `console.js:544`), the browser's back or forward button, an address typed or opened from a shortcut | the mode of the new address; the entity moves to that mode's host |
+| **work started** | the composer's submit gets back a real task (the server returned a task id) or a stored answer (`kind: 'history'`, `console.js:3158-3161`) | go to `#research` with that task open: Presence to Workspace |
 | **work not started** | the submit was refused for private details, asked for clarification, failed, was held (writes paused) or is waiting offline | no route change; the composer shows the request state (section 7) |
 | **open a report** | "Open" on a research task (anywhere) | `#research` with the task open (Workspace) |
 | **open an artifact** | choosing an item that was made or kept | `#artifacts` with the item shown (Workspace) |
@@ -106,7 +106,7 @@ changes the address or changes nothing.
 | **emblem** | activating the emblem in the header | `#presence` (Presence) |
 | **Esc** | the Escape key | closes the topmost layer first, in this order: a dialog (menu, attention list, confirmation), the entity's details panel (`presence.mjs:100`), an open inspector. Only when none is open **and** the mode is Workspace **and** the focus is not in a text field that holds text does Esc leave: an item view (`#knowledge/<id>`, `#graphs/<id>`) returns to its list; every other Workspace page goes to `#presence`. Esc never leaves a Control page (forms there would lose their place) and never discards a draft |
 | **back** | the browser's back button or gesture | the previous address, so the previous mode. There is no second history of its own |
-| **unlock / lock** (console) | a valid `#token=` arrives (`console.js:3205-3213`) / the key is refused (`console.js:3196-3203`) | locked to the address's mode (an empty address means `#presence`) / any mode to locked |
+| **unlock / lock** (console) | a valid `#token=` arrives (`console.js:3310-3318`) / the key is refused (`console.js:3294-3306`) | locked to the address's mode (an empty address means `#presence`) / any mode to locked |
 | resize, rotate, theme change, menu opened | | **nothing**: the mode and the host stay; only the host's layout and size follow the device class (section 4.4). Rotating also keeps the reader's place in the work and the focus (RESPONSIVE_SPEC §2.4) |
 
 ```
@@ -131,10 +131,12 @@ the mode.
 | Control | `control` | `mind` or `system` | the destination's `id` (section 5), for every existing console view exactly today's name | `compact` |
 | locked | `locked` | absent | absent | `compact` |
 
-`data-view` keeps today's meaning and values for every existing console view (`console.js:3337`), so every test that
+`data-view` keeps today's meaning and values for every existing console view (`console.js:3337` at commit dc64085, before PRESENCE; the shell sets it now, `shell.mjs:51-52`), so every test that
 waits on `html[data-view='research'][data-inflight='0']` keeps working. `data-app` (`console` / `pocket`) stays as it
 is (`console/web/index.html:2`). The entity's root keeps `data-size` (`presence.mjs:146`) and `data-place`, whose
-values change from today's `dock` / `header` (`presence.mjs:170`) to `hero` / `adjacent` / `compact`.
+values change from today's `dock` / `header` (`presence.mjs:170`) to `hero` / `adjacent` / `compact`. That change is
+4A's: after 3B, `presence.mjs` is unchanged, so `data-place` reads `dock` in the hero hosts (`#stageHero`, the Voice
+page's) and in `#stageAdjacent` (all carry `data-presence-dock`), and `header` in the compact host `#presence`.
 
 ### 2.4 What must never happen
 
@@ -153,7 +155,7 @@ values change from today's `dock` / `header` (`presence.mjs:170`) to `hero` / `a
      `#navresearch` hidden until allowed).
 3. **A mode change starts nothing by itself.** No microphone, camera, sensing, notification permission, autonomy
    switch or network request is triggered by entering a mode or a destination, beyond the destination's own loader
-   that runs today (`console.js:3217-3219`). Opening `#voice` mounts the panel; the microphone still needs your tap
+   that runs today (`console.js:3332-3335`). Opening `#voice` mounts the panel; the microphone still needs your tap
    and consent (`voice-ui.mjs:46` onward; consent unchanged).
 4. **Active privacy-sensitive work is never hidden by a mode.** Whatever is shown, a live microphone, live sensing,
    pending questions and a stopped server light the attention chip (section 6.3).
@@ -169,7 +171,7 @@ values change from today's `dock` / `header` (`presence.mjs:170`) to `hero` / `a
 In order, the first rule that applies decides:
 
 1. An empty address or `#` → `#presence`.
-2. An address the app consumes before routing: the console's `#token=…` (`console.js:3205-3213`) and Pocket's
+2. An address the app consumes before routing: the console's `#token=…` (`console.js:3310-3318`) and Pocket's
    `#pair=…` (`mobile.js:6-17`). Both remove themselves from the address bar (`history.replaceState`) as today. After
    `#token=` the console shows `#presence`; after `#pair=` Pocket opens `#spark` with the code filled in (today it
    scrolls there, `mobile.js:446-451`). **The order is fixed by how the scripts load:**
@@ -180,14 +182,29 @@ In order, the first rule that applies decides:
      A `#pair=` link opened while Pocket is already open arrives as a `hashchange`: the shell's `intercept` hands it
      to the same reader (3C exposes it to `pocket-boot.mjs`), which removes it from the address at once in the same
      way.
-   - Console: `takeToken()` (`console.js:3205-3213`) runs inside `console.js`'s start-up, before it calls
-     `mountShell`; on a later `hashchange` the shell calls `intercept` first, which is `takeToken`. The shell never
-     routes an address that still holds `#token=`.
+   - Console: `takeToken()` (`console.js:3310`, handed out as `consoleApp.intercept`) runs at load in
+     `console-boot.mjs`, before the entity starts its channel and before `mountShell` (3B: taken any later, the entity
+     would show "Not connected" until the token arrived); on a later `hashchange` the shell calls `intercept` first,
+     which is `takeToken`. The shell never routes an address that still holds `#token=`. The token leaves the address
+     at once (`history.replaceState`, no history entry of its own); once the header has loaded and the shell has
+     opened Presence, the bare address becomes `#presence` the same way (written then, not during the page's load,
+     where the browser would start the Tab order at the header's `#presence` host). Should `console-boot.mjs` not run
+     (one of its imports failed), `console.js` takes the token itself once the page's scripts have run
+     (`DOMContentLoaded`, `console.js:3503`), so it never stays in the address or in history. In that case only (the
+     shell was never attached) the locked notice says "This page did not load completely. Reload it.", since opening
+     the URL again would fail the same way.
+   - Console, until 5E builds the item views: `consoleApp.intercept` also replaces `#knowledge/<id>` and
+     `#graphs/<id>` by the list's address (`dropItem`, `console.js:3322`), so no page shows an item that nothing
+     opens.
 3. The `hash` (or one of the `legacy` hashes) of a destination of this app → that destination. An **item address**
    `#<hash>/<id>` (only for destinations whose entry declares `item`, section 5.1: `#knowledge/<id>`,
    `#graphs/<id>`) → that destination's item view in Workspace mode.
 4. **The anchor rule:** the id of an element that lies inside a destination's sections → that destination, then the
-   element is scrolled into view and, if it can take focus, focused. This keeps every in-page link working: Pocket's
+   element is focused (if it can take focus) and brought into view, at once under reduced motion; one path for a
+   mouse, the keyboard and code. The console brings it into view once more when that page's own loads have settled,
+   if it still has the focus and the person has not moved on (a wheel, a touch, a key or a press since the route
+   cancels it; `console.js` `keepInView`): lists above it may have grown. This keeps every in-page link
+   working: Pocket's
    `#sensor`, `#mark`, `#review`, the manifest shortcuts (`pocket/web/manifest.webmanifest`: `/#workspace`, `/#mark`,
    `/#sensor`), and any console anchor such as `#reportCard` or `#webEnable`.
 5. The id of an element outside every destination's sections (the skip link's `#main`) → **no route change**; the
@@ -206,9 +223,9 @@ notification's `/#research` (`pocket/web/sw.js:24`) and the manifest shortcuts.
 **The skip link.** The shell handles the skip link's activation itself: it moves focus to `<main>` and cancels the
 navigation (`preventDefault`), so the address never becomes `#main` and the page stays where it is. Should a page be
 loaded with an address that rule 5 matches (an old bookmark of `#main`), there is no current destination to keep:
-the shell opens `#presence` and replaces the address with `#presence`. Today the skip link (`console/web/index.html:4`,
-`href="#main"`) fires `hashchange`, and `route()` turns every unknown name into `overview` (`console.js:3333-3334`),
-so "Skip to content" on any view jumps to the Overview page; this rule fixes that defect.
+the shell opens `#presence` and replaces the address with `#presence`. Before PRESENCE (commit dc64085) the skip link (`console/web/index.html:4`,
+`href="#main"`) fired `hashchange`, and `route()` turned every unknown name into `overview` (`console.js:3333-3334`),
+so "Skip to content" on any view jumped to the Overview page; this rule fixes that defect.
 
 Query strings are not routes: Pocket's share target `/?share_url=…` (`research-ui.mjs:926-932`) keeps working as it is.
 
@@ -224,24 +241,26 @@ Existing addresses keep their names, their section ids and their heading ids. Ne
 | `#questions` | workspace | Workspace | Questions | questions waiting for your answer |
 | `#artifacts` | workspace | Workspace | Made and kept | make, upload, shown, kept |
 | `#knowledge` | control | Mind | Knowledge | `console.knowledge` (the list); `#knowledge/<id>` opens one item in Workspace (section 8.4) |
-| `#teach` | control | Mind | Teach and beliefs | `console.teach.*` |
+| `#teach` | control | Mind | Teach & beliefs | `console.teach.*` |
 | `#evidence` | control | Mind | Evidence | `console.evidence.*` |
 | `#graphs` | control | Mind | Graphs | `console.graphs.*` (the list); `#graphs/<id>` opens one graph in Workspace (section 8.4) |
-| `#memory` | control | Mind | Memory | memory log, deletions, decisions, browse, and the memory inventory (from Overview); stays a Control page (owner decision O17) |
+| `#memory` | control | Mind | Memory log | memory log, deletions, decisions, browse, and the memory inventory (from Overview); stays a Control page (owner decision O17) |
 | `#growth` **new** | control | Mind | Growth | development counters, what it imagined, curiosity (from Overview and Research) |
-| `#overview` | control | System | Status | birth record, regulation, resources, instance metadata (from the header), provider health and language model (from Research) |
+| `#overview` | control | System | Overview | birth record, regulation, resources, instance metadata (from the header), provider health and language model (from Research) |
 | `#autonomy` | control | System | Autonomy | `console.autonomy.*` |
 | `#checkpoints` | control | System | Checkpoints | `console.checkpoints.*` |
-| `#phones` | control | System | Devices | add a phone or tablet |
+| `#phones` | control | System | Add a phone | add a phone or tablet |
 | `#privacy` **new** | control | System | Privacy and web | the web settings (from Research): web access, autonomous research, research from phones, sandboxed rendering, latest questions on phones; and the privacy sentence `askHelp` (row `console.disclose.ask`, from the research form; section 7.1, owner decision O27) |
 | `#appearance` **new** | control | System | Appearance | theme, motion, motion intensity, model doodles (today in the entity's panel, `presence.mjs:73-89`; the panel keeps a link here) |
 
-`#overview` keeps its address and its heading id `h-overview`; its menu label becomes "Status" and its search keywords
-include "overview" and "health". The plan's separate `#health` is folded into it: two pages for the same kind of
+Four pages keep the names of today's sidebar in the menu, "Overview", "Teach & beliefs", "Memory log" and "Add a
+phone", until the owner decides otherwise (open decision O28, which proposes "Status", "Teach and beliefs", "Memory"
+and "Devices"); their search keywords hold the proposed words, so "status", "devices", "pairing" and "memory" find them.
+`#overview` keeps its address and its heading id `h-overview`; its search keywords include "status" and "health". The plan's separate `#health` is folded into it: two pages for the same kind of
 reading would be the redundant navigation §8 forbids. Ids that already exist make three other names impossible:
 `id="presence"` is the entity's header host (`console/web/index.html:7`), so the Presence page's section is `home`
 (the address is still `#presence`; rule 3 finds the destination before rule 4 could find the element);
-`h-self` is taken (`index.html:43`) and `development` is taken (`index.html:50`), so the new Mind page is `#growth`.
+`h-self` is taken (`index.html:42`) and `development` is taken (`index.html:459`), so the new Mind page is `#growth`.
 
 ### 3.3 Pocket destinations
 
@@ -272,15 +291,15 @@ pages with their own addresses; they are not destinations of the shell and keep 
 
 | Address or link | Today | After PRESENCE | Pinned by |
 |---|---|---|---|
-| every console view `#overview` … `#phones` (`console.js:4-5`) | opens the view | opens the same view, in its mode | `go()` helpers below; 7A's parity e2e |
-| `#token=…` | unlocks, then Overview | unlocks, then Presence | `tests/e2e/test_console.py:568` and every console e2e fixture |
+| every console view `#overview` … `#phones` (`console.js:7-8`) | opens the view | opens the same view, in its mode | `go()` helpers below; 7A's parity e2e |
+| `#token=…` | unlocks, then Overview | unlocks, then Presence | `tests/e2e/test_console.py:576` and every console e2e fixture |
 | `#pair=…` | fills the code, scrolls to Your Spark | fills the code, opens `#spark` (the order: section 3.1 rule 2); the code is in neither the address nor the history | Pocket e2e pairing tests; `test_pocket_pwa_e2e.py::test_pair_link_opens_your_spark` (6C, new) |
 | `#knowledge/<id>`, `#graphs/<id>` **new** | (no such address) | opens that item in Workspace; back returns to the list | `test_workspace_presenter_e2e.py` (5D, new) |
 | `/#research` while the Spark has research off | scrolls to a hidden section | opens `#presence` with "Research is not available from this Spark." | `test_pocket_pwa_e2e.py::test_research_link_when_research_is_off` (6C, new) |
 | `/#research` from a notification (`pocket/web/sw.js:24`) | scrolls to Research | opens `#research` | `tests/js/offline_check.mjs` (worker code) |
 | `/#workspace`, `/#mark`, `/#sensor` (manifest shortcuts) | scroll | open the Field session at that section | `tests/test_mobile_http.py:195` |
 | Pocket's `#spark` link in the pair nudge (`pocket/web/index.html:7`) | scrolls | opens `#spark` | Pocket UAT |
-| `#knowledge` set by the report (`console.js:1769`) | opens Knowledge | the same | `tests/e2e/test_console_research.py` |
+| `#knowledge` set by the report (`console.js:1814`) | opens Knowledge | the same | `tests/e2e/test_console_research.py` |
 | `#main` (skip link) | jumps to Overview (defect) | moves focus to the main area; no route change and no change of address; a page loaded with `#main` opens `#presence` | `tests/e2e/test_a11y_tree.py:118` (focus order); `test_console.py::test_skip_link_keeps_the_page` (3B, new) |
 
 ### 3.5 Tests that pin today's layout: re-specified, not deleted
@@ -290,24 +309,24 @@ Deleting an assertion without a replacement is a blocker (plan §0 rule 8).
 
 | Pinned today (file:line) | Owner package | Re-specified as |
 |---|---|---|
-| sidebar beside the content: `#nav` left of `#main` (`tests/e2e/test_console.py:620-621`; the plan's old `:628-629` was the axe helper) | 3B | at 1280×900 no navigation landmark is visible until the menu opens; the menu button is in the header's right half; `#main` starts at the content's left edge |
-| nav labels (`test_console.py:15-17`, `test_console_uat.py:23-25`) | 3B | label dictionaries become destination ids; the labels are read from `destinations.mjs` |
-| `#nav li` in one row on a phone (`test_console_uat.py:425-452`) | 3B | at 390×844 the header is one row (emblem, chip when lit, menu button); the menu opens as a bottom sheet holding four group headings; the current destination carries `aria-current="page"` inside the menu |
-| `go()` clicking `#nav` (`test_console.py:89-93`, `test_console_research.py:98-102`, `test_ui_matrix.py:90-92`, and the artifacts, autonomy and phone-setup e2e files) | 3A writes `tests/e2e/nav.py` `go(page, dest)`; 3B switches the callers | open the menu, activate `[data-dest="<id>"]`, then the same waits (`html[data-view=…][data-inflight='0']`, no `aria-busy`) |
+| sidebar beside the content: `#nav` left of `#main` (`tests/e2e/test_console.py:620-621` at commit dc64085, before PRESENCE; the plan's old `:628-629` was the axe helper) | 3B | at 1280×900 no navigation landmark is visible until the menu opens; the menu button is in the header's right half; `#main` starts at the content's left edge |
+| nav labels (`test_console.py:15-17`, `test_console_uat.py:23-25`, both at commit dc64085, before PRESENCE) | 3B | label dictionaries become destination ids; the labels are read from `destinations.mjs` |
+| `#nav li` in one row on a phone (`test_console_uat.py:425-452` at commit dc64085, before PRESENCE) | 3B | at 390×844 the header is one row (emblem, chip when lit, menu button); the menu opens as a bottom sheet holding four group headings; the current destination carries `aria-current="page"` inside the menu |
+| `go()` clicking `#nav` (`test_console.py:89-93`, `test_console_research.py:98-102`, `test_ui_matrix.py:90-92`, all at commit dc64085, before PRESENCE; and the artifacts, autonomy and phone-setup e2e files) | 3A writes `tests/e2e/nav.py` `go(page, dest)`; 3B switches the callers | open the menu, activate `[data-dest="<id>"]`, then the same waits (`html[data-view=…][data-inflight='0']`, no `aria-busy`) |
 | landing on Overview (`#h-overview` visible right after opening: 8 places in `test_console.py`, 3 in `test_console_uat.py`, 2 in `test_ui_matrix.py`, 1 each in `test_a11y_tree.py`, `test_console_research.py`, `test_console_artifacts_e2e.py`) | 3B | landing waits for `html[data-view='presence']`; a test that needs Overview calls `go(page, 'overview')` |
-| `test_console_research_and_voice_views_stage_the_presence_as_the_hero` (`tests/e2e/test_presence.py:584-618`). Today: at 1280×900 on `#research` and `#voice` the entity is inside `[data-presence-dock]`, `data-size="expanded"` (`:595`, `:608`), `data-place="dock"`, at least 200 px wide and left of `.dialogue`; on Overview it is in the header | 4A | Every size below is the value RESPONSIVE_SPEC §2.4 gives for the viewport, ±2 px. Landing (`#presence`): `data-place="hero"`, `data-size="expanded"`, the hero size. `#research`: `data-place="adjacent"`, `data-size="expanded"` (kept), the desktop adjacent size, the figure's right edge left of the content column. `#voice` (Presence mode): `data-place="hero"`, `data-size="expanded"`. `#overview`: `data-place="compact"`, `data-size="compact"`, the compact size. Throughout: one `svg.pc-svg`, `instances() === 1`, and one `requestAnimationFrame` chain counted by the wrapper of section 4.5 |
-| `test_small_screens_console_and_pocket` (`test_presence.py:361-385`). Today: at widths 320, 360 and 390 the console's Overview shows the compact header figure at most 44 px wide (`:373`); Pocket shows the docked hero, `data-size="expanded"` | 4A | Both apps land on `#presence`: `data-place="hero"`, `data-size="expanded"`, the phone hero size, inside the viewport. Added: the console's `#research` at 390×844 shows `data-place="adjacent"`, `data-size="normal"`, the phone band size, the figure above the content (its bottom at or above the content's top) and below the header |
-| `test_ui_matrix.py:84-87` with `STAGED = ("research", "voice")` (`:17`). Today: on the staged views `place == "dock"` and the figure at least 140 px wide, at every width of `WIDTHS` | 4A | `STAGED` becomes a mapping from view to expected host: `research` → `adjacent`, `voice` → `hero`, every other console view → `compact`, Pocket's landing → `hero`. The assertion checks that host and that the width equals the RESPONSIVE_SPEC token for the width's class ±2 px (adjacent on a phone: the band, at least 96; hero: at least the class's floor). Nothing is deleted; 7C later replaces `WIDTHS` with the eight viewports |
-| `test_the_view_in_both_themes_and_at_phone_width_with_axe` (`test_console_artifacts_e2e.py:146`). Today: `#artifacts [data-presence-dock] .nsf-presence` has count 1 | 4A | `#stageAdjacent .nsf-presence` has count 1, `html[data-mode='workspace']`, and the entity's `data-place` is `adjacent`, at both widths of the test |
-| the console's `#nav` clicks in the voice e2e files (`tests/e2e/test_voice_e2e.py:139`, `:485`, `:533`; `test_voice_check_e2e.py:168`) and in `test_t4_ux.py` (`:138`, `:211`, `:242`, `:267`), and Pocket's `#navvoice` clicks in the same files (`test_voice_e2e.py:402-403`, `:540-541`; `test_voice_check_e2e.py:216-217`; `test_t4_ux.py:125`) | 3D | the console clicks call `go(page, '<dest>')` of `tests/e2e/nav.py`; the Pocket clicks open the menu first and then click `#navvoice`, which is now the menu's Voice entry. What each test checks after navigating is unchanged |
+| `test_console_research_and_voice_views_stage_the_presence_as_the_hero` (`tests/e2e/test_presence.py:584-618` at commit dc64085, before PRESENCE). Today: at 1280×900 on `#research` and `#voice` the entity is inside `[data-presence-dock]`, `data-size="expanded"` (`:595`, `:608`), `data-place="dock"`, at least 200 px wide and left of `.dialogue`; on Overview it is in the header | 4A | Every size below is the value RESPONSIVE_SPEC §2.4 gives for the viewport, ±2 px. Landing (`#presence`): `data-place="hero"`, `data-size="expanded"`, the hero size. `#research`: `data-place="adjacent"`, `data-size="expanded"` (kept), the desktop adjacent size, the figure's right edge left of the content column. `#voice` (Presence mode): `data-place="hero"`, `data-size="expanded"`. `#overview`: `data-place="compact"`, `data-size="compact"`, the compact size. Throughout: one `svg.pc-svg`, `instances() === 1`, and one `requestAnimationFrame` chain counted by the wrapper of section 4.5 |
+| `test_small_screens_console_and_pocket` (`test_presence.py:361-385` at commit dc64085, before PRESENCE). Today: at widths 320, 360 and 390 the console's Overview shows the compact header figure at most 44 px wide (`:373`); Pocket shows the docked hero, `data-size="expanded"` | 4A | Both apps land on `#presence`: `data-place="hero"`, `data-size="expanded"`, the phone hero size, inside the viewport. Added: the console's `#research` at 390×844 shows `data-place="adjacent"`, `data-size="normal"`, the phone band size, the figure above the content (its bottom at or above the content's top) and below the header |
+| `test_ui_matrix.py:84-87` (at commit dc64085, before PRESENCE) with `STAGED = ("research", "voice")` (`:17`). Today: on the staged views `place == "dock"` and the figure at least 140 px wide, at every width of `WIDTHS` | 4A | `STAGED` becomes a mapping from view to expected host: `research` → `adjacent`, `voice` → `hero`, every other console view → `compact`, Pocket's landing → `hero`. The assertion checks that host and that the width equals the RESPONSIVE_SPEC token for the width's class ±2 px (adjacent on a phone: the band, at least 96; hero: at least the class's floor). Nothing is deleted; 7C later replaces `WIDTHS` with the eight viewports |
+| `test_the_view_in_both_themes_and_at_phone_width_with_axe` (`test_console_artifacts_e2e.py:146` at commit dc64085, before PRESENCE). Today: `#artifacts [data-presence-dock] .nsf-presence` has count 1 | 4A | `#stageAdjacent .nsf-presence` has count 1, `html[data-mode='workspace']`, and the entity's `data-place` is `adjacent`, at both widths of the test |
+| before PRESENCE (every line here at commit dc64085): the console's `#nav` clicks in the voice e2e files (`tests/e2e/test_voice_e2e.py:139`, `:485`, `:533`; `test_voice_check_e2e.py:168`) and in `test_t4_ux.py` (`:138`, `:211`, `:242`, `:267`), and Pocket's `#navvoice` clicks in the same files (`test_voice_e2e.py:402-403`, `:540-541`; `test_voice_check_e2e.py:216-217`; `test_t4_ux.py:125`) | 3D | the console clicks call `go(page, '<dest>')` of `tests/e2e/nav.py`; the Pocket clicks open the menu first and then click `#navvoice`, which is now the menu's Voice entry. What each test checks after navigating is unchanged |
 | Pocket's `#navresearch` and `#navvoice` visible once allowed (`tests/e2e/test_pocket_uat.py:683-687`) | 3C | the two ids move to the Research and Voice entries of Pocket's menu; the test asserts they lose `hidden` once allowed and are visible when the menu is open |
-| `test_pocket_navigation_shows_the_small_indicator`: the small indicator `#navresearch svg.pc-ind` (`test_presence.py:621-657`) | 3C, 4A | the indicator (`presence.mjs:175-185`, `pocket-boot.mjs:16-18`) moves with `#navresearch` into the menu entry (owner decision O9, default (a)); the same assertions run with the menu open |
+| `test_pocket_navigation_shows_the_small_indicator`: the small indicator `#navresearch svg.pc-ind` (`test_presence.py:640-676`) | 3C, 4A | the indicator (`presence.mjs:175-185`, `pocket-boot.mjs:16-18`) moves with `#navresearch` into the menu entry (owner decision O9, default (a)); the same assertions run with the menu open |
 | "Field session" in the offline shell (`tests/js/offline_check.mjs:39`) | 3C | unchanged: the field session stays in Pocket's document |
-| the ids and counts that today's scripts address in a navigation link (`research-ui.mjs:128` `navresearch`, `pocket-voice.mjs:7` `navvoice`, `console.js:365-366` and `:1653` `openCount` and `activeCount`) | 3A (the table and the shell), 3C | the table's `navId` field names the id a menu entry's link carries (Pocket's Research `navresearch`, Voice `navvoice`); `count` names its count element. The shell builds every entry and adopts or makes every count when it mounts, before the menu first opens, and keeps an entry that is not allowed in the document with `hidden`. Each entry has an empty slot `[data-slot="ind"]` for the indicator (`shell.slot(id)`). A node check fails if a script addresses a navigation id that no entry carries |
+| the ids and counts that today's scripts address in a navigation link (`research-ui.mjs:128` `navresearch`, `pocket-voice.mjs:7` `navvoice`, `console.js:393-394` and `:1698` `openCount` and `activeCount`) | 3A (the table and the shell), 3C | the table's `navId` field names the id a menu entry's link carries (Pocket's Research `navresearch`, Voice `navvoice`); `count` names its count element. The shell builds every entry and adopts or makes every count when it mounts, before the menu first opens, and keeps an entry that is not allowed in the document with `hidden`. Each entry has an empty slot `[data-slot="ind"]` for the indicator (`shell.slot(id)`). A node check fails if a script addresses a navigation id that no entry carries |
 | Pocket's Research shown only under today's condition (`research-ui.mjs:128`) | 3C | Pocket feeds `capabilities.research` with that whole condition: research on, or saved answers, or sharing, or questions waiting to send. So saved answers stay reachable offline. `capabilities.voice` is `pocket-voice.mjs`'s `available()` |
 | the h1 "Pocket" (`tests/e2e/test_pocket.py:211`) | 3C | the h1 stays; it may be visually hidden, and the role-and-name query still finds it |
 | one `.nsf-wm` wordmark per page header (`tests/test_brand_wordmark.py:108-120`) and the tagline kept (`:68-78`) | 2B (the brand files), 2D-build (the headers; it owns the file from then on) | 2B: no tagline, subtitle or `<desc>` in any brand file; the emblem hash lock (`:18-25`) stays, and the header emblem's path data, transforms and node centres equal the icon's (A2). 2D-build: one emblem block per page header, no `.nsf-wm` in any app page, and `tests/test_brand_identity.py` (new) for the rest of `BRAND_IDENTITY.md` §12 |
-| the Theme and Motion selects in the entity's panel: `test_presence.py:219` and `:236` (Theme, in `test_theme_toggle_mid_animation_keeps_state_and_motion`), `:457` and `:462` (Motion, in `test_reduced_motion_is_static_and_distinguishable`), `:669` (Theme, in `test_presence_axe`), in both apps | 5E (it owns `test_presence.py` in wave 3) | each select is reached on System › Appearance (`go(page, 'appearance')`, both apps) instead of the panel; the same label and the same option are selected, and the test then returns to the view it was checking (the entity's state and motion are checked as before, the axe run covers both pages). The entity's panel is asserted to link to `#appearance` |
+| the Theme and Motion selects in the entity's panel: `test_presence.py:220` and `:237` (Theme, in `test_theme_toggle_mid_animation_keeps_state_and_motion`), `:460` and `:465` (Motion, in `test_reduced_motion_is_static_and_distinguishable`), `:688` (Theme, in `test_presence_axe`), in both apps | 5E (it owns `test_presence.py` in wave 3) | each select is reached on System › Appearance (`go(page, 'appearance')`, both apps) instead of the panel; the same label and the same option are selected, and the test then returns to the view it was checking (the entity's state and motion are checked as before, the axe run covers both pages). The entity's panel is asserted to link to `#appearance` |
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -326,7 +345,7 @@ created += 1;
 ```
 
 There is no build step and so no "development mode"; the guard always throws. Boot code never calls `new Presence`
-twice: `console-boot.mjs:10`, `pocket-boot.mjs:10` and `gallery.mjs:52` each make the page's only one today, and the
+twice: `console-boot.mjs:17`, `pocket-boot.mjs:10` and `gallery.mjs:52` each make the page's only one today, and the
 gallery page never loads a boot module. The throw turns a future mistake into a visible error instead of a silent
 second engine.
 
@@ -355,10 +374,31 @@ class Stage {
   `pocket/web/index.html:4`); it becomes the `compact` host and keeps its id, so `#presence .nsf-presence` keeps its
   meaning. `#stageHero` is a new element inside the Presence page's `home` section. `#stageAdjacent` is one new
   element at shell level, beside `<main>` (wide) or above it (narrow), used by every Workspace page. The per-view docks
-  (`[data-presence-dock]` in the console's research, artifacts and voice views and Pocket's first column) are removed
-  with the layouts that held them; they carry no ids, so the inventory is not affected.
+  (`[data-presence-dock]` in the console's research and artifacts views and Pocket's first column) are removed with
+  the layouts that held them; they carry no ids, so the inventory is not affected. The console's Voice page keeps one
+  hero host of its own, `[data-stage="hero"]` without an id (3B): `#stageHero` is inside `home`, which is hidden while
+  Voice is open.
+- **What 3B built on `#presence`** (`console/web/console.css`, the Presence block). The large entity, its state word
+  and the line under it are one block, centred in the space between the header and the composer's top (RESPONSIVE_SPEC
+  §2.4: the entity's centre at about 43 % of the height); the composer is fixed at the bottom above its gap (§3.5:
+  8svh, or the home indicator plus 16 px; `100% − 2G` wide up to 640 / 720 px; 52 / 56 px tall). It is a minimal
+  composer, one field and Send, which hands the question to Research's form (5D replaces it with `mountAsk`). The line
+  (owner decision O3) is the interpreter's description of the current activity (`presence/web/interpreter.mjs`): the
+  server's own detail for a task, or one of the interpreter's own sentences (connecting, the voice panel listening or
+  speaking, the state unreadable, the connection lost). It is hidden at rest and when it only says the word again
+  (`addsNothing` in `console-boot.mjs`: the same words, without case, punctuation, "a", "the", "research" and "task",
+  so "Finished" / "Research finished" hides it). Its row is one line high whether it is hidden, shown or wraps; a
+  second line runs on below, so nothing above it moves, and it shows only as many lines as fit above the composer
+  (one on a phone held sideways), cut with an ellipsis, the whole sentence still its text. In the header the compact host is centred on the header's
+  width (§4) and its panel is centred under it, 360 px wide, inside the page at every width (§5.1); beside a Workspace
+  page the panel opens from the entity's start edge (logical sides, so right-to-left mirrors it). When the console
+  locks, the entity goes back to the header and its word says "Not connected" at once; after an unlock the channel
+  asks for the whole state (a stopped channel forgets its version), so the word is right at once. On `#presence` and `#voice`
+  the panel under the large figure is scrolled into view when it opens. Where the chip's words would come within 8 px
+  of the entity centred in the header (header widths of about 480 to 700 px), the chip shows its glyph and count
+  only (`fitChip` in `shell.mjs`).
 - **Who calls it.** The shell's router (section 6) calls `stage().transition(MODE_HOST[mode], mutate)` on every route.
-  Today's MutationObserver on `data-view` (`console-boot.mjs:14-20`) is removed with it: one caller, one order.
+  The MutationObserver on `data-view` that placed the entity before PRESENCE (`console-boot.mjs:14-20` at commit dc64085) is removed with it: one caller, one order.
 - **`mount()` stays.** `transition` re-parents with the existing `presence.mount(host)` (`presence.mjs:166-171`),
   which collapses an open details panel first. 4A changes `mount` to set `data-place` from the host's `data-stage`
   attribute (`hero` / `adjacent` / `compact`) and changes `expand()` (`presence.mjs:194`) to move the figure into the
@@ -434,7 +474,7 @@ mode uses, and that is the same on every class:
 | Workspace, one item expanded to full screen | `adjacent`, unchanged | owner decision O19, default (b): the other parts of the work view step aside, the entity does not move (RESPONSIVE_SPEC §3.2) |
 | Control, locked | `compact` | the header |
 
-These tokens replace `--stage-size` (`presence/web/ui.css:105-109`, `console/web/console.css:6`). They are defined in
+These tokens replace `--stage-size` (`presence/web/ui.css:105-109`, `console/web/console.css:6` at commit dc64085, before PRESENCE). They are defined in
 `presence/web/shell.css` (package 3A), which both apps load after `ui.css`; package 6B adapts them while a phone's
 keyboard is open.
 
@@ -544,7 +584,7 @@ Workspace view (`knowledge` with kind `'knowledge'`, `graphs` with kind `'graph'
 reads `#knowledge/<id>` as `{ dest, item: '<id>' }`.
 
 Rules on the data, checked by 3A's node check (`tests/js/shell_check.mjs`): ids unique per app; exactly the four
-groups; every console view name of today (`console.js:4-5`) has an entry whose `id` equals it; no Pocket entry has
+groups; every console view name of today (`console.js:7-8`) has an entry whose `id` equals it; no Pocket entry has
 `owner: true`; every `heading` and every `sections` id exists in that app's `index.html` once the package that adds
 it has landed; `resolve` implements section 3.1 for every address in the table of 3.4.
 
@@ -620,7 +660,7 @@ focus ring are in one marked emblem block of `presence/web/theme.css`; `shell.cs
   button.
 
 What leaves the header and where it goes: the wordmark and "Owner console" leave it in 2D-build ("Owner console"
-stays in the tab title, the footer and the locked page); the instance metadata (`index.html:8-12`, row `console.header.instance`) moves to Status (`#overview`),
+stays in the tab title, the footer and the locked page); the instance metadata (`index.html:36-40`, row `console.header.instance`) moves to Overview (`#overview`),
 and "writes paused" also lights the chip; Pocket's link state (`#linkstate`, `pocket/web/index.html:4`) stays in the
 header as the chip's Pocket text source (it is shown only when it says something is wrong; when paired and reachable
 it is visually hidden but still in the page, so `#linkstate` keeps its text for the tests).
@@ -628,7 +668,7 @@ it is visually hidden but still in the page, so `#linkstate` keeps its text for 
 ### 6.2 The menu, which is also the palette (ADR-096)
 
 One `<dialog id="menu">` opened with `showModal()` (the console already uses a native dialog,
-`console/web/index.html:466-470`). Inside, top to bottom:
+`console/web/index.html:485-489`). Inside, top to bottom:
 
 - a heading `#menuTitle` ("Menu", `tabindex="-1"`);
 - a search field `#menuSearch` (type `search`, label "Go to");
@@ -637,8 +677,8 @@ One `<dialog id="menu">` opened with `showModal()` (the console already uses a n
   and "Go to Questions" one step away on every class;
 - **Recent**: up to five destinations and items you opened in this tab (kept in memory only, section 10);
 - the four groups, each a heading with its destinations as links (`<a href="#…" data-dest="<id>">`), each
-  destination's `count` shown beside its label (the questions and research counts of today's nav,
-  `console/web/index.html:19-20`, come with it: `openCount` and `activeCount` move into the menu entries).
+  destination's `count` shown beside its label (the questions and research counts of the nav before PRESENCE,
+  `console/web/index.html:19-20` at commit dc64085, come with it: `openCount` and `activeCount` move into the menu entries).
 
 | Device class | The menu appears as |
 |---|---|
@@ -689,18 +729,18 @@ own action, focus on the first.
 
 | # | App | Real state (source today) | Chip words | Entry's action |
 |---|---|---|---|---|
-| 1 | console | the server stopped answering (`setOffline(true)`, `console.js:261-265`) | "Server stopped" | none; the existing `#offline` alert (`index.html:31`) stays and says what to do |
+| 1 | console | the server stopped answering (`setOffline(true)`, `console.js:287-291`) | "Server stopped" | none; the existing `#offline` alert (`index.html:14`) stays and says what to do |
 | 2 | both | a microphone or camera is capturing, from **any** of the five capture paths (the `nsf:capture` event below) | "Microphone on" (or "Camera on") | the path's own stop: the voice panel's microphone switch, "Stop" for dictation, the field session's `#stop`; and "Go there" |
 | 3 | Pocket | sensing is live (`nsf:capture` with `source: 'sensing'`, sent where `mobile.js` starts it, `:167-175` and `:267`, and stops it, `:149`) | "Sensing on" | "Stop sensing": the existing `#stop` button's action (`mobile.js:135`) |
-| 4 | console | questions or approvals wait for you: the Presence channel's state (condition `awaiting_permission` and `signals.open_questions`, `presence/aggregator.py:469-473`, sent with every state, `:576-581`). The channel is a long-poll that already runs on every page (`presence/web/channel.mjs:2`), so a question that arrives while you sit on the idle Presence page lights the chip. The light follows the condition exactly (it is part of the state's version, `aggregator.py:585-590`); the number shown is the newest of the channel's count and `loadHeader`'s (`console.js:364-365`) | "2 questions" | go to `#questions` |
-| 5 | console | writes are paused by regulation (`inv.regulation.writes_allowed === false`, `console.js:361-363`) | "Writes paused" | go to `#overview` |
+| 4 | console | questions or approvals wait for you: the Presence channel's state (condition `awaiting_permission` and `signals.open_questions`, `presence/aggregator.py:469-473`, sent with every state, `:576-581`). The channel is a long-poll that already runs on every page (`presence/web/channel.mjs:2`), so a question that arrives while you sit on the idle Presence page lights the chip. The light follows the condition exactly (it is part of the state's version, `aggregator.py:585-590`); the number shown is the newest of the channel's count and `loadHeader`'s (`console.js:392-393`) | "2 questions" | go to `#questions` |
+| 5 | console | writes are paused by regulation (`inv.regulation.writes_allowed === false`, `console.js:389-391`) | "Writes paused" | go to `#overview` |
 | 6 | Pocket | the pairing was refused, or the Spark is unreachable, or the device is offline (the text `mobile.js:50` writes into `#linkstate`) | that text, e.g. "Paired · Spark unreachable" | go to `#spark` |
 | 7 | Pocket | an observation waits for your review (`#draft` says one waits; `pocket/web/index.html:38`) | "1 to review" | go to `#review` |
-| 8 | console | a research node's enrolment waits for the owner (the pending list of `GET /api/web/nodes`, `console.js:2327-2328`), read by `loadHeader` at load and on every change of page; owner decision O7, default (a) | "1 device waits for you" | go to `#autonomy`, focused on `#autoNodes` |
+| 8 | console | a research node's enrolment waits for the owner (the pending list of `GET /api/web/nodes`, `console.js:2372-2373`), read by `loadHeader` at load and on every change of page; owner decision O7, default (a) | "1 device waits for you" | go to `#autonomy`, focused on `#autoNodes` |
 
 **One event for every capture.** Every place that starts or stops a microphone, a camera or a sensor dispatches one
 event on `window`: `nsf:capture` with `{ source, kind, on }`, where `source` is `voice` (the voice panel,
-`voice-client.mjs`, where it already sends `nsf:voice`, `:154`), `dictation` (Pocket's Dictate, `research-ui.mjs:848-860`
+`voice-client.mjs`, where it already sends `nsf:voice`, `:160`), `dictation` (Pocket's Dictate, `research-ui.mjs:848-860`
 and its stop), `mark-voice` ("Mark an activity" by voice, `mobile.js:232-242`), `voice-check` (the guided voice check,
 `voice-check.mjs:77`) or `sensing` (`mobile.js`, row 3); `kind` is `microphone`, `camera` or `sensors`; `on` is
 true at start and false at every way it ends (stopped, finished, failed, the page hidden). The shell keeps one row
@@ -722,14 +762,17 @@ its own: one source, one chip entry.
 Not lit, on purpose: a finished or failed task (the entity shows it, and the composer shows the request's state);
 autonomous research running (the owner turned it on, and the entity shows background work subtly,
 `interpreter.mjs:122-126`). Row 8 adds no polling: `GET /api/web/nodes` is read with the header's existing reads when
-a page loads or changes, never on a timer. So a request that arrives while you stay on one page lights the chip at the
-next change of page; this is disclosed in the review package. A live light would need the Presence channel to carry
-the count, which is a change to `presence/aggregator.py` that no package owns.
+a page loads or changes, never on a timer (on Autonomy its own list sets the row; a failed read turns the row off
+rather than keep an old number). The header is also read again whenever the Presence channel's count of questions or
+of research tasks changes (`console-boot.mjs`), so the menu's "open" and "active" counts follow the long-poll the page
+already runs. A device request that arrives while you stay on one page still lights the chip at the next change of
+page or of those counts; this is disclosed in the review package. A live light would need the Presence channel to
+carry the count, which is a change to `presence/aggregator.py` that no package owns.
 
 ### 6.4 Focus and announcements
 
 - Every route to a new address moves the focus to the destination's `heading`: the menu, a link, the emblem, Esc,
-  `go()`, and code that sets `location.hash` (as `route(true)` does today, `console.js:3345`). An address inside the
+  `go()`, and code that sets `location.hash` (as `route(true)` did before PRESENCE, `console.js:3345` at commit dc64085). An address inside the
   page already open focuses that element and runs no loaders again. The Presence page's heading is a visually hidden
   `<h1 id="h-presence">`. A route at load, and back or forward, moves no focus. The shell tells back and forward
   apart by a mark on the history entries it routed (`nsfEntry`), read on `popstate`.
@@ -739,7 +782,7 @@ the count, which is a change to `presence/aggregator.py` that no package owns.
 - Closing a dialog returns the focus to the element that opened it.
 - `#shellLive` (polite) announces chip changes in words ("Microphone on", "2 questions wait for you", "Sensing
   stopped"). Route changes are not announced there: the focused heading is announced by the screen reader. "Server
-  stopped" is announced by the existing `role="alert"` (`index.html:31`). The entity's own two live regions stay as
+  stopped" is announced by the existing `role="alert"` (`index.html:14`). The entity's own two live regions stay as
   they are (`presence.mjs:66-67`).
 
 ### 6.5 `presence/web/shell.mjs`: exports
@@ -781,10 +824,10 @@ Announcements in `#shellLive` are at most one per 1.5 s; what arrives in between
 most urgent first. A route asked for while one applies runs after it, never inside it; more than eight redirects in a
 row written by `onRoute` stop on the page reached.
 
-The router is the shell's: one `hashchange` listener per page (today's is `console.js:2999`; it moves). On each
+The router is the shell's: one `hashchange` listener per page (before PRESENCE it was `console.js:2999` at commit dc64085; it moved). On each
 route the shell calls `stage.transition(MODE_HOST[dest.mode], () => { set the html attributes; onRoute(...) })`.
-The console's `route()` (`console.js:3331-3350`) becomes its `onRoute` (show the section, poll, load), and keeps
-`artifactView?.leave()` (`console.js:3335`) when leaving `#artifacts`. Pocket's `onRoute` is new (package 3C) and
+The console's `route()` (`console.js:3331-3350` at commit dc64085, before PRESENCE) becomes its `onRoute` (`console.js:3450-3462`) (show the section, poll, load), and keeps
+`artifactView?.leave()` (`console.js:3454`) when leaving `#artifacts`. Pocket's `onRoute` is new (package 3C) and
 only shows and hides sections; Pocket's loads stay where they are.
 
 `presence/web/shell.css`: the header, the menu and attention dialogs, the three hosts, the mode layouts
@@ -811,22 +854,22 @@ It is on `#presence` and, for a follow-up, on `#research` (`ask: true` in the ta
 
 It is **the existing forms, moved**, not a new form: the console's research form keeps every id (`askForm`,
 `askObjective`, `askCount`, `askDiscloseRow`, `askDisclose`, `askMode`, `askBtn`, `askStatus`;
-`console/web/index.html:145-154`; `askObjective` and `askBtn` are used 20 and 21 times in e2e), and Pocket's keeps
+`console/web/index.html:141-149`; `askObjective` and `askBtn` are used 20 and 21 times in e2e), and Pocket's keeps
 its ids (`researchform`, `objective`, `objectivecount`, `dictate`, `researchmode`, `researchsubmit`,
 `researchsubmithint`; `pocket/web/index.html:10-13`). The two help lines that carry the privacy sentence, `askHelp`
 and `researchhelp`, keep their ids and go to the settings pages (below). The form moves out of the
 research section into a shell-level `<div id="askBar">` that CSS places under the hero or under the work. New ids:
 `askBar`, `askAttach` (console), `askVoice` (both), `askMore` (the disclosure).
 
-**What stays behind in `#research`.** `askHistory` (`index.html:155`), the table of a topic's stored versions and
-timeline that a `kind: 'history'` answer fills (`showHistory`, `console.js:3060-3063`), stays in the research
+**What stays behind in `#research`.** `askHistory` (`index.html:150`), the table of a topic's stored versions and
+timeline that a `kind: 'history'` answer fills (`showHistory`, `console.js:3158-3161`), stays in the research
 section: it is a wide table, not a status line, and the `history` outcome opens `#research` (section 2.2). The web-off
 notice `#webOff` and its switch `#webEnable` stay where 5E puts them (`#privacy`).
 
 **The privacy sentence is on the settings page, not in the composer.** Owner decision O27 (answered 2026-12-03):
 "This is not necessary in the always user facing UI. Add this to a settings page instead." The console's `askHelp`
 ("Up to 2000 characters. Do not include private names, e-mail addresses or other personal details: the question is
-sent to search providers.", `index.html:149`) and Pocket's `researchhelp` ("Your Spark researches the public web and
+sent to search providers.", `index.html:470`) and Pocket's `researchhelp` ("Your Spark researches the public web and
 reports with sources. Pocket only sends the question.", `research-ui.mjs:131`) are disclosures (rows
 `console.disclose.ask` and `pocket.disclose.research`). Each element moves whole, with its id and its words
 unchanged, to its app's settings page: `askHelp` to System > Privacy and web (`#privacy`), `researchhelp` to
@@ -851,7 +894,7 @@ on each visit to `#presence`; no timer. While upload is on,
 the attach button is shown and dropping a file on the composer works (the existing upload; the page then opens
 `#artifacts`). While it is off, the attach button is absent, and "More" says in plain words how to keep a file
 anyway: "Upload from this page is off. To keep a file, use `nsf artifact add FILE`, or turn upload on with
-`nsf config --console-artifact-upload on`" (the words of `#uploadOff`, `index.html:296`). Reason for this choice
+`nsf config --console-artifact-upload on`" (the words of `#uploadOff`, `index.html:287`). Reason for this choice
 over "always show attach": while upload is off, a visible attach button would be a control on the idle page that
 cannot do what it shows; the read is one existing request. Pocket has no attach (it shows no
 artifacts, ADR-079).
@@ -861,42 +904,83 @@ Not to be confused with `presence/web/composer.mjs`, which composes the entity's
 ### 7.2 The request states, from real states only
 
 `presence/web/ask-state.mjs` is pure (no DOM, no network) and maps what the apps already know to the directive's
-words (§7). "Real" means each word comes from a field or an outcome that exists today:
+words (§7). "Real" means each word comes from a field or an outcome that exists today. The word below is the state's
+short word, `word` in the view model, for the entity and the chip; the status line says something else (next
+paragraph after the table):
 
 | Word shown | State | Console: from | Pocket: from |
 |---|---|---|---|
 | (nothing) | `empty` | the field is empty | the field is empty |
-| Draft | `drafted` | text in `#askObjective`; also after a clarification question (`t.kind === 'clarify'`, `console.js:3055`, shown at `:3072-3074`), with that question shown | text in `#objective`; also after the device's own private-details check (`research-ui.mjs:878`) |
-| Sending | `submitted` | `POST /api/web/tasks` in flight (`console.js:3048`) | `research_submit` in flight (`research-ui.mjs:886`) |
-| Queued | `queued` | task `status: 'queued'` (`webcortex/types.py:28`; labels `console.js:1469-1470`); with "no research worker is running" when `workerMissing(t)` (`console.js:1814-1823`) | the same status from the Spark (`research-ui.mjs:120`) |
-| Working, step n of 4 | `running` | `discovering`, `reading`, `evaluating`, `synthesizing` (`console.js:1468`); "stopping" while `cancel_requested` | the same (`research-ui.mjs:118-124`) |
-| Waiting for you | `awaiting_approval` | a privacy refusal (`kind: 'refused'` or a 400 naming private data, `console.js:3049-3054`): only your explicit "send anyway" and its confirmation resend it, never an automatic resend; a task `proposed` by autonomy (`console.js:1484`) | the voice panel's confirmation (`voice-ui.mjs:152-153`) when the request was spoken |
-| Done | `completed` | `completed`; `partial` as "Done, partly" (the aggregator's words, `aggregator.py:443-445`); a stored answer (`kind: 'history'`) as "Answered from memory" | `completed`, `partial` |
-| Failed | `failed` | `failed` (`console.js:1838`), and any HTTP error with its existing words (`errorText`, `console.js:182-193`) | `failed`; an outbox entry refused for good (`outbox.mjs:40`; state `refused` set at `research-ui.mjs:274`), with "Edit" |
-| Not sent: web access is off | `failed`, note `web-off` | the submit's 409 "web access is disabled" (`isWebOff`, `console.js:180`): nothing was sent. The line says "Not sent: web access is off." with a link "Turn it on" (`href="#webEnable"`). Activating it calls the existing `showWebOff` (`console.js:1757-1761`) once the page that holds the switch (`#privacy`) has loaded: that function shows `#webOff` and then focuses `#webEnable`. The anchor rule alone (section 3.1 rule 4) would focus before `#privacy`'s loader shows `#webOff`, so on a first visit the switch would still be hidden. The draft stays in the field | the Spark's answer that research is off (`research-ui.mjs:85`): "Research is not available from this Spark." (the owner turns it on at the Spark; Pocket has no switch for it) |
-| Paused | `paused` | writes paused by regulation at submit (HTTP 507, `console.js:189-191`: nothing was queued); a running task whose worker stopped responding (`t.worker_alive === false`, `console.js:1862-1863`: resumable) | the Spark held it (`heldBy === 'spark'`, `research-ui.mjs:283`: hourly limit, paused storage, research off; the words of `laterNote`, `:206-214`); the microphone paused because the page went to the background (`voice-ui.mjs:294`) |
-| Offline · waiting to send | `offline` | the console server stopped (`state.offline`, `console.js:262-265`): the draft stays, nothing is sent | an outbox entry waiting because the network or the Spark is out of reach (`state: "waiting"`, `outbox.mjs:13`; `heldBy === 'network'`, `research-ui.mjs:283`) |
+| Draft | `drafted` | text in `#askObjective`; also after a clarification question (`t.kind === 'clarify'`, `console.js:3153`, shown at `:3170-3172`), with that question shown | text in `#objective`; also after the device's own private-details check (`research-ui.mjs:878`) |
+| Sending | `submitted` | `POST /api/web/tasks` in flight (`console.js:3146`) | `research_submit` in flight (`research-ui.mjs:886`) |
+| Queued | `queued` | task `status: 'queued'` (`webcortex/types.py:28`; labels `console.js:1514-1515`); with "no research worker is running" when `workerMissing(t)` (`console.js:1859-1868`) | the same status from the Spark (`research-ui.mjs:120`) |
+| Working, step n of 4 | `running` | `discovering`, `reading`, `evaluating`, `synthesizing` (`console.js:1513`); "stopping" while `cancel_requested` | the same (`research-ui.mjs:118-124`) |
+| Waiting for you | `awaiting_approval` | a privacy refusal (`kind: 'refused'` or a 400 naming private data, `console.js:3147-3152`): only your explicit "send anyway" and its confirmation resend it, never an automatic resend; a task `proposed` by autonomy (`console.js:1529`) | the voice panel's confirmation (`voice-ui.mjs:152-153`) when the request was spoken |
+| Done | `completed` | `completed`; `partial` as "Done, partly" (the aggregator's words, `aggregator.py:443-445`); a stored answer (`kind: 'history'`) | `completed`, `partial` |
+| Failed | `failed` | `failed` (`console.js:1883`), and any HTTP error with its existing words (`errorText`, `console.js:185-196`) | `failed`; an outbox entry refused for good (`outbox.mjs:40`; state `refused` set at `research-ui.mjs:274`), with "Edit" |
+| Failed (web access off) | `failed`, note `web-off` | the submit's 409 "web access is disabled" (`isWebOff`, `console.js:183`): nothing was sent. The line says today's `WEB_OFF_TEXT` (`console.js:182`) with a link "Turn on web access" (`href="#webEnable"`). Activating it calls the existing `showWebOff` (`console.js:1802-1806`) once the page that holds the switch (`#privacy`) has loaded: that function shows `#webOff` and then focuses `#webEnable`. The anchor rule alone (section 3.1 rule 4) would focus before `#privacy`'s loader shows `#webOff`, so on a first visit the switch would still be hidden. The draft stays in the field | the Spark's answer that research is off (`research-ui.mjs:85`): "Research is not available from this Spark." (the owner turns it on at the Spark; Pocket has no switch for it) |
+| Paused | `paused` | writes paused by regulation at submit (HTTP 507, `console.js:192-194`: nothing was queued); a running task whose worker stopped responding (`t.worker_alive === false`, `console.js:1907-1908`: resumable) | the Spark held it (`heldBy === 'spark'`, `research-ui.mjs:283`: hourly limit, paused storage, research off; the words of `laterNote`, `:206-214`); the microphone paused because the page went to the background (`voice-ui.mjs:294`) |
+| Offline · waiting to send | `offline` | the console server stopped (`state.offline`, `console.js:288-291`): the draft stays; the word is "Offline", since nothing sends it later | a submit that got no answer or an unconfirmed one, kept in the outbox (`research-ui.mjs:897-906`); an outbox entry waiting because the network or the Spark is out of reach (`state: "waiting"`, `outbox.mjs:13`; `heldBy === 'network'`, `research-ui.mjs:283`) |
 | Cancelled | `cancelled` | `cancelled` | `cancelled` |
+| Cannot tell | `unknown` | input that is none of the above (a malformed outcome or row) | the same |
 
 "Cancelled" is a tenth word the directive's list lacks: folding a cancel you chose into "Failed" would be false, so it
-keeps its own word. "Paused" is shown only from the sources in its row; research tasks have no paused status of their
+keeps its own word. "Cannot tell" (`unknown`, the twelfth state) is what malformed input gives, never a guess and never
+a throw. "Paused" is shown only from the sources in its row; research tasks have no paused status of their
 own (`webcortex/types.py:28-29`). Monitors can be paused (`webcortex/scheduler.py:141`), but a monitor is not a
 composer request; it shows its own status on `#research` as today. "Conversations" (§4.2, §8) are shown as what
-exists: research history with follow-ups through `previous` (`console.js:3044`, `:3059`), no conversation store.
+exists: research history with follow-ups through `previous` (`console.js:3142`, `:3157`), no conversation store.
+
+**The status line says today's sentences.** `line` (what the status line shows and announces) is, for every state that
+exists today, the sentence that app says today, word for word: the console's from `console.js` (`submitResearch`,
+`errorText`, `askCount`, `renderReport`'s messages, `taskLabel`) and its `index.html`; Pocket's from
+`research-ui.mjs` (the submit handler, `fail()`, `buttons()`, `stageText()`, `drain()`, `refusedNote`) and its
+`index.html`. 5A's node check reads those files at HEAD and compares. Only these lines have no counterpart today:
+- "Cannot tell what is happening with this question." (`unknown`: a task row, outbox, draft or view model that is not
+  one);
+- "Cannot tell whether the question was sent. It is still in the field." (`unknown`: only after a submit whose
+  outcome could not be read);
+- "Draft" (a draft's line, shown nowhere unless a page renders it);
+- "Completed · Answered from memory": the console's label and its badge (`renderReport`) on one line;
+- "Waiting to send · {note}": Pocket's outbox row (`drawOutbox`) without "written {date}" and "kept on this device
+  until {date}", since the mapping reads no clock;
+- a refused outbox entry with no note says `refusedNote`'s general sentence, where today's row is empty (`drain()`
+  always writes a note, so it does not occur from Pocket's own code).
 
 ```js
 export const STATES = Object.freeze(['empty', 'drafted', 'submitted', 'queued', 'running', 'awaiting_approval',
-  'completed', 'failed', 'paused', 'offline', 'cancelled']);
-export const WORDS = Object.freeze({ /* the "Word shown" column */ });
-export function fromTask(task, { workerMissing = false } = {});          // -> { state, step, note }
-export function fromSubmit(outcome);                                      // -> { state, note, link }
-export function fromOutbox(item, { heldBy = null } = {});                 // -> { state, note }
-export function fromDraft(text);                                          // -> { state: 'empty' | 'drafted' }
-export const LIMITS = Object.freeze({ console: { chars: 2000 }, pocket: { chars: 300, bytes: 1024 } });
+  'completed', 'failed', 'paused', 'offline', 'cancelled', 'unknown']);
+export const TEXT = Object.freeze({ word, both, console, pocket });   // word: the "Word shown" column; the rest per app
+export function fromTask(task, { app, workerMissing = false, workerDown = false } = {});
+export function fromSubmit(outcome, { app, workerMissing = false } = {});
+export function fromOutbox(entries, online, { draining, heldBy, sent, gone } = {});
+export function fromDraft(text, limits, { app, mode } = {});
+export function disclosure(kinds);                                        // -> { title, text, ok }
+export const LIMITS = Object.freeze({ console: { chars: 2000, bytes: 8192, reserve: 200 },
+  pocket: { chars: 300, bytes: 1024, reserve: 0 } });
+// each mapping -> { from, state, word, line, tone, step, primary, secondary, accepted, invalid, override, kinds,
+//                   count, controls: { send, talk, more, attach } }
 ```
 
-`outcome` is `{ kind: 'task', task } | { kind: 'history' } | { kind: 'clarify', text } | { kind: 'refused', kinds,
-canOverride } | { kind: 'web-off' } | { kind: 'error', status, message } | { kind: 'offline' }`.
+`app` is `'console'` (the default) or `'pocket'`. `workerMissing` is a flag the page computes (the console's
+`workerMissing(t)` reads a clock, `console.js:1859-1868`; Pocket's is `workerRunning === false`); `workerDown` says the
+console's web status reports no worker alive (`queuedHint`'s first wording). The console's `LIMITS` carry its byte
+limit: 8192 bytes (`MAX_TEXT_BODY`), less the 200 that `askCount` keeps for the rest of the body.
+
+`outcome` is one of:
+- `{ kind: 'sending' }`: the composer's own request in flight;
+- `{ kind: 'task', task }`: accepted (the console's task row; Pocket's `{ id }` or `{ id, replayed }`);
+- `{ kind: 'history', topic }` (console);
+- `{ kind: 'clarify', clarify }`: the server's field is `clarify` (`text` is read too);
+- `{ kind: 'refused', kinds }`: the privacy screen (console) or Pocket's own check before sending; every console
+  refusal offers the override (`_web_submit` refuses only a send without authorization, `console/server.py:534-535`);
+- `{ kind: 'web-off' }`;
+- `{ kind: 'error', status, message, code }`: the console's in its own words (`errorText`); Pocket's by code, then
+  status (`fail()`), its transport message ("Spark returned N") never shown;
+- `{ kind: 'thrown' }`: the page's submit threw;
+- `{ kind: 'offline' }` (console: the server stopped) or `{ kind: 'offline', kept, unverified, message }` (Pocket: kept
+  in the outbox, the field empties; `unverified` for a reply Pocket could not confirm; not kept, `message` says why);
+- `{ kind: 'empty' }` and `{ kind: 'too-long', chars | bytes, limit }`: stopped before sending.
 
 **No second store, no transition machine.** The module has only these stateless mappings: each takes what the app
 already holds (the field's text, the submit's outcome, the server's task row, the outbox entry) and returns the words
@@ -911,24 +995,63 @@ input always gives the same words.
 gives it an adapter:
 
 ```js
-// { app, limits, modes() -> [{ value, label }], submit({ text, mode, disclose }) -> Promise<outcome>,
-//   cancel(taskId), resume(taskId), subscribe(onTask) -> unsubscribe, attach: null | { pick(), accepts(file) },
-//   openResult(taskId), voice() }
-export function mountAsk(root, adapter);
+export function mountAsk(root, { app, limits, onSubmit, confirm, onTalk, onMore, onAttach, onAction, modes, slots, ids });
+//   onSubmit({ text, mode, disclose }) -> Promise<outcome>   required: a missing one throws at mount
+//   confirm(action, { kinds, title, text, ok }) -> Promise<boolean>   the console's dialog before a disclosure;
+//            required on the console: a missing one throws at mount
+//   modes: [{ value, label }]   slots: { attach: true | false, voice: Node, more: Node }   ids: { form, field, ... }
+// -> { root, field, slots: { voice, more }, value, busy, focus(), clear(), setDraft(text), setModes(list),
+//      setAvailability({ send, reason, online }), setCapture(live), render(viewModel), dispose() }
+export const ANNOUNCE_GAP_MS = 1500;
 ```
 
-| Action | Console (`console/web/ask-console.mjs`, given a context object as `loadArtifacts` gives one, `console.js:3224-3229`) | Pocket (inside Pocket's own modules) |
+- **Root and ids.** The composer is one `<form class="ask-composer">` (the console's research card already carries the
+  class `ask`). `ids` names its parts: 5D passes all of `askForm`, `askObjective`, `askBtn`, `askCount`, `askStatus`,
+  `askMode`, `askDisclose` and `askDiscloseRow` (as `form`, `field`, `send`, `count`, `status`, `mode`, `disclose`,
+  `discloseRow`), so every id of today's form stays. The same id given to two parts throws, and so does an id
+  already in the document at mount: 5D removes today's form before mounting.
+- **One path to the server.** Send, Enter and the disclosure all go through `onSubmit`, behind one busy guard: while a
+  submit is in flight Send and the disclosure box are disabled and nothing sends twice. The field is emptied only for
+  an accepted outcome, and only if it still holds the text that was sent. The composer invents no timeout: a submit
+  that never settles keeps "Working…" and `busy`; the page owns timeouts.
+- **The override.** After the console's privacy refusal the composer remembers the refused text. The box "Send these
+  details to search providers anyway" (inside More, opened for it) exists only while the field holds exactly that
+  text; any input removes it and every action the outcome offered, as `clearPrivacy` does today (`console.js:3120`).
+  Ticking it calls the page's `confirm` (today's `confirmAction` dialog with today's words, `disclosure(kinds)`), then
+  sends that same text once with `disclose: true`; declining unticks it. The console's `confirm` is required, so the
+  box the refusal sentence names always exists. Pocket has none. While the refusal is open (the field still holds the
+  refused text), `render()` of a task or outbox model (a poll) leaves the refusal's line, `aria-invalid` and the box
+  in place; input, a new Send, `clear()` and `setDraft()` close it.
+- **The count.** As today in each app: the console's (`askCount`, `aria-live="polite"`) shows whenever there is text,
+  and the "too long" sentences in its place; Pocket's is always shown, with characters and bytes, the bytes those of
+  the body `body()` builds with the chosen kind of research.
+- **`setAvailability({ send, reason, online })`.** The page disables Send with a reason: `'web-off'` (the console's
+  "Turn on web access first.") or `'unpaired'` (Pocket's "Pair with a research-enabled Spark to submit."), shown under
+  the line and named by Send's `aria-describedby`; Pocket's hint also says "Type a question to enable Submit.",
+  "Shorten the question to enable Submit." and, while `online` is false, "This device is offline. …".
+- **`setCapture(live)`.** While the page says a capture is live (5C's microphone), the voice slot stays shown even
+  when the field holds text, and Send shows beside it.
+- **Showing.** The line and its actions change at once; only the screen reader's announcement waits, at most one per
+  `ANNOUNCE_GAP_MS`, the latest winning. Two live regions: `p.ask-say` (`role="status"`, `aria-live="polite"`,
+  `aria-atomic="true"`, visually hidden; id `ask-{n}-say`) says each status line; the console's count (`askCount`,
+  `aria-live="polite"`, no role) says the count and the "too long" sentences. The status line (`askStatus`) is not a
+  live region. The same words are said again after a new Send or an edit (each attempt is heard), never for a
+  repeated `render()` alone. A view model that is not one shows "Cannot tell what is happening with this question.".
+  Focus inside the composer when Send is pressed returns to the field after the outcome, unless the page has moved it
+  elsewhere.
+
+| Action | Console (`console/web/ask-console.mjs`, given a context object as `loadArtifacts` gives one, `console.js:3340-3345`) | Pocket (inside Pocket's own modules) |
 |---|---|---|
-| submit | `submitResearch(disclose)` (`console.js:3035-3075`), with its privacy refusal, clarification and disclosure flow unchanged; 5D makes it return the outcome object instead of only writing status text | the existing submit handler (`research-ui.mjs:874-890`), including the outbox when the Spark is out of reach |
-| cancel | `POST /api/web/tasks/{id}/cancel` as `taskActions` does (`console.js:1723-1741`) | `cancelTask` (`research-ui.mjs:776-779`) |
-| resume / retry | `resumeTask` (`console.js:1743-1755`) | `continueTask` (`research-ui.mjs:771-774`) |
-| updates | the research view's existing poll, **widened** (below): `schedulePoll` (`console.js:2159-2164`) and `poll` (`:2166`) | Pocket's existing poll (`research-ui.mjs:817-840`), unchanged: it has no view guard today and gets none |
-| attach | only while upload is on, read at load (section 7.1): the files go through the existing upload and the page opens `#artifacts`; while it is off, the button is absent and "More" says how to keep a file with `nsf artifact add FILE` (the words of `#uploadOff`, `index.html:296`) | absent: Pocket shows no artifacts (ADR-079 consequences) |
-| Talk | goes to `#voice` (the panel mounts as today, `console.js:3323-3327`) | goes to `#voice`; dictation into the field stays the `#dictate` button inside "More" (`research-ui.mjs:852-860`, on-device recognition only) |
-| open result | `#research` + `openTask(id)` (`console.js:1777`) | `#research` + `openTask(id)` (`research-ui.mjs:580`) |
+| submit | `submitResearch(disclose)` (`console.js:3133-3173`), with its privacy refusal, clarification and disclosure flow unchanged; 5D makes it return the outcome object instead of only writing status text | the existing submit handler (`research-ui.mjs:874-890`), including the outbox when the Spark is out of reach |
+| cancel | `POST /api/web/tasks/{id}/cancel` as `taskActions` does (`console.js:1768-1786`) | `cancelTask` (`research-ui.mjs:776-779`) |
+| resume / retry | `resumeTask` (`console.js:1788-1800`) | `continueTask` (`research-ui.mjs:771-774`) |
+| updates | the research view's existing poll, **widened** (below): `schedulePoll` (`console.js:2204-2209`) and `poll` (`:2212`) | Pocket's existing poll (`research-ui.mjs:817-840`), unchanged: it has no view guard today and gets none |
+| attach | only while upload is on, read at load (section 7.1): the files go through the existing upload and the page opens `#artifacts`; while it is off, the button is absent and "More" says how to keep a file with `nsf artifact add FILE` (the words of `#uploadOff`, `index.html:287`) | absent: Pocket shows no artifacts (ADR-079 consequences) |
+| Talk | goes to `#voice` (the panel mounts as today, `console.js:3439-3443`) | goes to `#voice`; dictation into the field stays the `#dictate` button inside "More" (`research-ui.mjs:852-860`, on-device recognition only) |
+| open result | `#research` + `openTask(id)` (`console.js:1822`) | `#research` + `openTask(id)` (`research-ui.mjs:580`) |
 
 **Where the composer's live state comes from (ADR-098).** Today the console's poll runs only on the research view:
-`schedulePoll` returns unless `state.view === 'research'` (`console.js:2162`), and so does `poll` (`:2168`). A
+`schedulePoll` returns unless `state.view === 'research'` (`console.js:2207`), and so does `poll` (`:2214`). A
 question sent from `#presence`, or a return to Presence with Esc while a task runs, would leave the composer's line
 frozen ("Working, step 2 of 4" after the task has finished). Two existing sources were compared:
 - **The Presence channel's long-poll** (`presence/web/channel.mjs`) runs on every page, but it is not a record of a
@@ -941,18 +1064,19 @@ frozen ("Working, step 2 of 4" after the task has finished). Two existing source
 
 **Chosen: the research poll, widened.** The guard becomes "on the research view, **or** the composer has a task it
 started that is not finished". Off the research view, the widened poll fetches only that one task (not the list),
-every `POLL_MS` (2 s, `console.js:1472`). It stops when the task is finished (completed, partial, failed or
+every `POLL_MS` (2 s, `console.js:1517`). It stops when the task is finished (completed, partial, failed or
 cancelled), while the page is hidden (`document.hidden`: this part of the poll obeys the directive's "no polling while
 hidden", §12), and while the server is offline (`state.offline`). It **resumes** when the reason ends, if the
 composer still has an unfinished task: on `visibilitychange` to visible (the console has no such listener today;
-Pocket's is `research-ui.mjs:918`) and inside `setOffline(false)` (`console.js:261`), when the console comes back
+Pocket's is `research-ui.mjs:918`) and inside `setOffline(false)` (`console.js:287`), when the console comes back
 online. Without this the chained timer would simply stop and the line would freeze again. No new endpoint and no new
 timer: the same `web.timer`. 5D's tests: `test_poll_stops_when_hidden` and `test_poll_resumes_when_shown` (and the
 same for offline and back). It is the same request the page already makes on the research view, for the one task the owner is
 waiting on. Pocket needs no change: its poll already runs whatever section is showing (`research-ui.mjs:819-824`:
 paired, research allowed, page visible, a task active). The router does not add a view guard to it.
 
-**The limits that stay**: the console's 2000 characters (`index.html:149`; body limit `console.js:17-18`); Pocket's 300
+**The limits that stay**: the console's 2000 characters (`index.html:470`) in a body of 8192 bytes less the 200 that
+`askCount` keeps (`console.js:20-21`, `:3209-3220`); Pocket's 300
 characters and 1024 bytes (`pocket/web/index.html:11`), 10 questions an hour per family (`research-ui.mjs:96`), at most
 10 waiting questions kept 7 days (`outbox.mjs:8`); the upload's size limit and 1 MiB chunks, the make's 60 s and 16 MiB
 (ADR-079). An unsafe or unclear request is answered by the existing clarification or refusal, never by choosing a path
@@ -1088,7 +1212,7 @@ graph" among the work that gets its own space (§4.2, lines 302-315). So opening
 **lists** stay Control pages:
 - `#knowledge` (the list, filters, review queue) and `#graphs` (the list of graphs and fitting jobs) are Control.
 - Choosing an item, through the knowledge item's "Open" or the graph's existing "Show" button (`showGraph(id, button)`,
-  `console.js:1108`), sets `#knowledge/<id>` or `#graphs/<id>` (section 3.1 rule 3). The router enters Workspace
+  `console.js:1153`), sets `#knowledge/<id>` or `#graphs/<id>` (section 3.1 rule 3). The router enters Workspace
   mode, the entity moves to the adjacent host, and the presenter draws the item with kind `knowledge` (layout
   `reading`) or `graph` (layout `interactive`). The renderers are today's, moved into a `register` call: no new
   drawing code.
@@ -1122,7 +1246,7 @@ activities (`contracts.mjs:7-9`, the same list in `aggregator.py:33-35`) are all
 | Learning and memory integration | `learning`, `consolidating` | a monitor found a meaningful change (`aggregator.py:448-449`); verified findings are consolidated (`:115-116`) | `discovery`, `construction` | backed |
 | Consolidation and stabilization | `consolidating` | as above | `construction` | backed for consolidation; "stabilization" has no separate signal and is not claimed |
 | **Self-evaluation and improvement** | none | the Metaplastic Cognitive System measures, but its first mechanism ships off (`dc64085`), shows nothing in the console (`docs/mcs/ARCHITECTURE.md:1461-1469`), and its decision record forbids a new Presence word (ADR-093, `ARCHITECTURAL_DECISIONS.md:8084`); any Presence indication is MCS Wave 6, from measured records only (`docs/mcs/ARCHITECTURE.md:1467-1469`, `:1986-1989`) | nothing | **not drawn; disclosed as unsupported** |
-| Uncertainty | `comparing` | contradictions found while evaluating (`aggregator.py:108-111`) | `comparing` | backed only while sources disagree; otherwise uncertainty is said in words where it is known (the report's "Uncertainties", `console.js:2023`; claim states), never drawn as a mood |
+| Uncertainty | `comparing` | contradictions found while evaluating (`aggregator.py:108-111`) | `comparing` | backed only while sources disagree; otherwise uncertainty is said in words where it is known (the report's "Uncertainties", `console.js:2068`; claim states), never drawn as a mood |
 | Degraded operation | conditions `network_degraded`, `resource_constrained` | failing providers, unreachable speech engines, memory pressure, paused writes (`interpreter.mjs:27-50`) | the `degraded` overlay (`planner.mjs:49`) | backed |
 | Required owner intervention | `asking`; condition `awaiting_permission` | open questions (`aggregator.py:469-483`) | `asking`, the `question` overlay (`planner.mjs:47`) | backed |
 | Disconnection and recovery | `disconnected`; `recovering` | the channel lost the server, or no key (`interpreter.mjs:83-86`); an expired lease on a task (`aggregator.py:414-417`) | `disconnected`, `recovering` | backed |
@@ -1155,7 +1279,7 @@ source is still real appears once more (ADR-102). Dismissing never answers the q
 | Kept where | What | Why it stays there |
 |---|---|---|
 | this browser, `localStorage` (as today) | the theme (`nsf.theme`, `theme.mjs:6`); the entity's motion, intensity and doodle preferences (`nsf.presence.prefs`, `contracts.mjs:46`); the console's voice settings (`voice-ui.mjs:38`) | there is no authorised transport for preferences between the console (loopback only) and a paired phone, and §11 forbids a second store or a new sync path. Pocket keeps nothing of the voice panel in storage (`voice-ui.mjs:42`) |
-| this page, in memory only | drafts in the composer; recent items of the menu; which item a workspace shows | the console keeps your last question in memory only, never stored (`console.js:3030-3034`); Pocket's credentials live in tab memory (POC-07, `pocket/web/sw.js:15`). Writing drafts to `sessionStorage`, as the plan's §6.2 suggested, would store question text that today is never stored; the composer's element persists across modes anyway, so a draft survives every move inside the page |
+| this page, in memory only | drafts in the composer; recent items of the menu; which item a workspace shows | the console keeps your last question in memory only, never stored (`console.js:3128-3132`); Pocket's credentials live in tab memory (POC-07, `pocket/web/sw.js:15`). Writing drafts to `sessionStorage`, as the plan's §6.2 suggested, would store question text that today is never stored; the composer's element persists across modes anyway, so a draft survives every move inside the page |
 | already shared, unchanged | research tasks of one family, handoff of a research session (`research-ui.mjs:697-770`), voice handoff, the outbox per device (in the vault when open, `outbox.mjs:1-6`) | these are the authorised contracts that exist; PRESENCE shows them, it adds nothing to them |
 
 **Recent activity and work history** (directive §8, line 907). Two different things, kept where they already are:
@@ -1175,8 +1299,8 @@ part of this project.
 
 ## 11. How "50 % fewer idle elements" is measured (ADR-103)
 
-The idle view is what the app shows on opening with nothing running: today `#overview` in the console
-(`console/web/index.html:39-53` with its header and nav) and Pocket's page; after PRESENCE, `#presence`. The census is
+The idle view is what the app shows on opening with nothing running: before PRESENCE `#overview` in the console
+(`console/web/index.html:39-53` at commit dc64085, with its header and nav) and Pocket's page; after PRESENCE, `#presence`. The census is
 `census(page)` of `tests/e2e/census.py` (package 1B), at the eight viewports of §17, in both themes: (a) navigation
 items, (b) other controls, (c) containers, (d) headings, (e) visible words, (f) elements with a hue.
 
@@ -1271,7 +1395,7 @@ Simplification by removal is not a pass (§18).
    `destinations.mjs`, `shell.mjs`, `shell.css`, `ask.mjs`, `ask-state.mjs`, `ask.css`, the emblem file) goes into the
    service worker's list with a new cache name (`pocket/web/sw.js:1-5`, `neuroscifi-pocket-shell-28` today), and
    `tests/js/offline_check.mjs` follows (the name at `:26`, the count of 39 at `:32`). New shared modules are added to
-   `SHARED` in `presence/__init__.py:19-23` so both servers serve them.
+   `SHARED` in `presence/__init__.py:19-24` so both servers serve them.
 4. **The palette rule.** Grayscale everywhere; hue only for `--warn`, `--danger`, `--rust`, the entity's five flairs
    (`--pc-*`) and the wordmark (`--wm-*`) (`tests/console/test_palette_rule.py:20`), plus, from ADR-099, the emblem's
    own `--em-*` tokens (the `--wm-*` exception goes when 2D-build removes the wordmark's dead rules). No green except the entity's mint flair. 3A makes the rule scan every `*.css`, `*.mjs`, `*.js`
@@ -1300,7 +1424,7 @@ Simplification by removal is not a pass (§18).
    "NeuroSciFi" stays in accessible names that carry the brand, official text and every technical identifier. No
    package adds a visible name, or anything beside the emblem. This applies to every word this document specifies:
    the composer's placeholder and help lines, the menu's entries, the line under the entity, the chip's words, the
-   voice panel (today "Talk to NeuroSciFi", `console/web/index.html:409`), Pocket's welcome and pairing text, and the
+   voice panel (today "Talk to NeuroSciFi", `console/web/index.html:400`), Pocket's welcome and pairing text, and the
    error and offline pages. 2D's test fails on a visible full name outside the audit's allow-list.
 8. **Names.** `console.js` must not contain the letters `mcs` anywhere (`tests/console/test_console_self_mcs.py:76`).
 9. **The shared machine.** Tests and runs follow plan §0 (memory-capped scopes, at most three heavy runs, never the
@@ -1316,7 +1440,7 @@ them adds scope silently. This document's old ids map to it as follows:
 
 | Old id | What it asks | Now |
 |---|---|---|
-| OP-1 | A switch on the Privacy page that does exactly what `nsf quiet on` does, after asking you to confirm (row `cli.quiet`; today the console only shows the state, `console.js:398-400`) | O15, default: keep the command and show it on `#privacy` |
+| OP-1 | A switch on the Privacy page that does exactly what `nsf quiet on` does, after asking you to confirm (row `cli.quiet`; today the console only shows the state, `console.js:433-435`) | O15, default: keep the command and show it on `#privacy` |
 | OP-2 | A list of your paired phones on the Add a phone page, each with a Remove button (row `cli.pocket-pairings`) | O16, default: keep the commands and name them on `#phones` |
 | OP-3 | Let the entity show it is thinking things over, just after NeuroSciFi really has reviewed its own research (section 9); this needs a small change behind the screens | O11, default: not shown |
 | OP-4 | Pocket's evening review under Mind or in the Field session | O8, default: Mind |

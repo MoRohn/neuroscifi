@@ -145,6 +145,105 @@ def test_a_match_on_several_lines_follows_the_diff_and_is_listed_to_check_by_han
     assert "refused: r: src/x.mjs:12" in capsys.readouterr().err
 
 
+def rebase_repo(tmp_path):
+    """REF: rows a, b, c, m and e anchored right. Then three lines are added at the top, line 10 is edited, the match
+    row's line is edited (it keeps its match), and the inventory is re-anchored by hand, partly wrong."""
+    code = [f"line {i}" for i in range(1, 31)]
+    code[15 - 1] = "const MAX=3; // x"
+    rows = [row("a", "src/x.mjs", 5), row("b", "src/x.mjs", 20), row("c", "src/x.mjs", 10),
+            row("m", "src/x.mjs", 15, "MAX=3"), row("e", "src/y.mjs", 2)]
+    inv = setup(tmp_path, rows, {"src/x.mjs": code, "src/y.mjs": ["y 1", "y 2"]})
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "base")
+    new = ["// one", "// two", "// three"] + code
+    new[3 + 10 - 1] = "line 10;"
+    new[3 + 15 - 1] = "const MAX=3; // y"
+    (tmp_path / "src/x.mjs").write_text("\n".join(new) + "\n")
+    doc = json.loads(inv.read_text())
+    by_id = {r["id"]: r for r in doc["destinations"]}
+    by_id["a"]["current"]["line"] = 7            # wrong: line 5 is now at 8
+    by_id["b"]["current"]["line"] = 23           # right
+    by_id["c"]["current"]["line"] = 13
+    by_id["m"]["current"]["line"] = 15           # wrong, and the match is not on it
+    by_id["e"]["current"] = {**by_id["e"]["current"], "file": "src/x.mjs", "line": 9}   # now cites another file
+    doc["destinations"].append(row("d", "src/x.mjs", 4))                                 # new since REF
+    inv.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    return inv, new
+
+
+def test_rebase_numbers_rows_from_ref_and_lists_what_it_cannot_tell(tmp_path, capsys):
+    inv, new = rebase_repo(tmp_path)
+    before = inv.read_text()
+    assert run(tmp_path, "--rebase", "HEAD") == 0                       # dry run
+    out = capsys.readouterr().out
+    assert inv.read_text() == before
+    assert "a: src/x.mjs 7 -> 8" in out and "m: src/x.mjs 15 -> 18" in out
+    assert "b:" not in out.replace("by hand", "")                      # already right: not listed
+    assert "check by hand: c: src/x.mjs:13 (left as it is): HEAD:10 read 'line 10'" in out
+    assert "most similar now: 13 'line 10;' (0.93)" in out               # the edited line comes first
+    assert "new since HEAD: anchored by hand: d: src/x.mjs:4: 'line 1' (new)" in out
+    assert "new since HEAD: anchored by hand: e: src/x.mjs:9: 'line 6' (cited another file)" in out
+    assert "2 to move, 1 already right, 1 to check by hand, 2 new since HEAD, 0 refused (dry run)" in out
+    assert run(tmp_path, "--rebase", "HEAD", "--write") == 0
+    assert inv.read_text() == before.replace('"line": 7', '"line": 8').replace('"line": 15', '"line": 18')
+    lines = {r["id"]: r["current"]["line"] for r in json.loads(inv.read_text())["destinations"]}
+    assert lines == {"a": 8, "b": 23, "c": 13, "m": 18, "e": 9, "d": 4} and new[8 - 1] == "line 5"
+    capsys.readouterr()
+    assert run(tmp_path, "--rebase", "HEAD", "--file", "src/y.mjs") == 2   # no row cites y now
+
+
+def test_rebase_refuses_a_match_it_cannot_place_and_writes_nothing(tmp_path, capsys):
+    inv, new = rebase_repo(tmp_path)
+    new[3 + 15 - 1] = "const LIMIT=4;"                                  # the match is gone from the file
+    (tmp_path / "src/x.mjs").write_text("\n".join(new) + "\n")
+    before = inv.read_bytes()
+    assert run(tmp_path, "--rebase", "HEAD", "--write") == 1
+    assert inv.read_bytes() == before
+    assert "refused: m: src/x.mjs:15: the match is in no line of the file" in capsys.readouterr().out
+
+
+def test_verify_lists_rows_whose_line_does_not_read_as_at_ref(tmp_path, capsys):
+    inv, _new = rebase_repo(tmp_path)
+    before = inv.read_bytes()
+    assert run(tmp_path, "--verify", "HEAD") == 1
+    out = capsys.readouterr().out
+    assert inv.read_bytes() == before
+    assert "differs: a: src/x.mjs:7 reads 'line 4'; at HEAD:5 it read 'line 5'" in out
+    assert "differs: c: src/x.mjs:13" in out and "differs: m: src/x.mjs:15" in out and "differs: b:" not in out
+    assert "4 rows checked against HEAD, 3 differ, 2 new since HEAD" in out
+    run(tmp_path, "--rebase", "HEAD", "--write")
+    capsys.readouterr()
+    assert run(tmp_path, "--verify", "HEAD") == 1                       # the edited lines stay: c and m
+    out = capsys.readouterr().out
+    assert "differs: a:" not in out and "differs: c:" in out and "differs: m: src/x.mjs:18" in out
+    # only lines moved, none edited: rebase, then verify is clean
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "now")
+    text = (tmp_path / "src/x.mjs").read_text()
+    (tmp_path / "src/x.mjs").write_text("// added\n// added\n" + text)
+    assert run(tmp_path, "--verify", "HEAD") == 1
+    assert run(tmp_path, "--rebase", "HEAD", "--write") == 0
+    capsys.readouterr()
+    assert run(tmp_path, "--verify", "HEAD") == 0
+    assert "6 rows checked against HEAD, 0 differ, 0 new since HEAD" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        run(tmp_path, "--verify", "HEAD", "--write")
+
+
+def test_similar_ranks_lines_by_difflib_ratio():
+    lines = ["const a = takeToken();", "", "function takeToken() {", "takeToken();"]
+    best = tool.similar(lines, "  takeToken();  ")
+    assert [i for _r, i in best] == [4, 1, 3] and best[0][0] == 1.0
+
+
+def test_holding_names_the_lines_with_the_rarest_word():
+    lines = ["function taskTone(t) {", "function takeToken(hash = location.hash) {", "  takeToken(hash);",
+             "function other() {"]
+    assert tool.holding(lines, "function takeToken() {") == "'takeToken' is on lines 2, 3"
+    assert tool.holding(lines, "nothing() {") == "no word of it is in the file now"
+
+
 def test_moved_follows_unified_zero_context_hunks():
     parts = tool.hunks("@@ -4,0 +5,3 @@\n+a\n+b\n+c\n@@ -10 +13 @@\n-x\n+y\n@@ -15,2 +17,0 @@\n-p\n-q\n")
     assert parts == [(4, 0, 5, 3), (10, 1, 13, 1), (15, 2, 17, 0)]

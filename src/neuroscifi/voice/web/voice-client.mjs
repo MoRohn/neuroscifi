@@ -23,6 +23,12 @@ const CHUNK_RETRY_MS = 200;   // pause before the one retry of an audio chunk wh
 const { END_SILENCE_MS, PREROLL_MS, FRAME_MS } = VAD;   // VAD thresholds and timings: vad.mjs
 const LEVEL_HZ = 15;
 const RENEW_MS = 5000;
+// The attention chip of the shared shell (presence/web/shell.mjs, PRESENCE_ARCHITECTURE §6.3) hears every start and stop
+// of a capture: window "nsf:capture" {source, kind, on}, sent when the microphone starts and when it stops (switched
+// off, the page hidden or left, or every track ended by itself).
+export function sendCapture(source, on) {
+  globalThis.window?.dispatchEvent(new CustomEvent("nsf:capture", { detail: { source, kind: "microphone", on } }));
+}
 const ASR_DOWN = "Speech recognition is unavailable, so the microphone is off. Type instead; text works without voice services.";
 
 // ---- transports -----------------------------------------------------------------------------------------------
@@ -294,18 +300,36 @@ export class VoiceClient extends EventTarget {
       await this.t.post("capture", { session: this.session, action: "release" }).catch(() => {});
       throw err;
     }
-    if (!this._workletLoaded) {
-      await ctx.audioWorklet.addModule(new URL("./capture-worklet.mjs", import.meta.url));
-      this._workletLoaded = true;
+    // the microphone is live from here: the shell's chip says so before anything else can fail, and any later
+    // failure stops the tracks, gives the lease back and turns the chip off again
+    sendCapture("voice", true);
+    try {
+      if (!this._workletLoaded) {
+        await ctx.audioWorklet.addModule(new URL("./capture-worklet.mjs", import.meta.url));
+        this._workletLoaded = true;
+      }
+      this.src = ctx.createMediaStreamSource(this.stream);
+      this.micAnalyser = ctx.createAnalyser();
+      this.micAnalyser.fftSize = 1024;
+      this.node = new AudioWorkletNode(ctx, "nsf-capture");
+      this.node.port.onmessage = (e) => this._frame(e.data);
+      this.src.connect(this.micAnalyser);
+      this.src.connect(this.node);
+    } catch (err) {
+      for (const track of this.stream?.getTracks() ?? []) track.stop();
+      try { this.src?.disconnect(); } catch { /* gone */ }
+      this.node = this.src = this.stream = this.micAnalyser = null;
+      await this.t.post("capture", { session: this.session, action: "release" }).catch(() => {});
+      sendCapture("voice", false);
+      throw err;
     }
-    this.src = ctx.createMediaStreamSource(this.stream);
-    this.micAnalyser = ctx.createAnalyser();
-    this.micAnalyser.fftSize = 1024;
-    this.node = new AudioWorkletNode(ctx, "nsf-capture");
-    this.node.port.onmessage = (e) => this._frame(e.data);
-    this.src.connect(this.micAnalyser);
-    this.src.connect(this.node);
     this.micOn = true;
+    const stream = this.stream;
+    for (const track of stream.getTracks()) {
+      track.addEventListener("ended", () => {
+        if (this.stream === stream && this.micOn && !this.tracksLive()) sendCapture("voice", false);
+      });
+    }
     this.vad = { ...this.vad, active: false, confirmed: false, frames: [], pre: [], voiced: 0, silent: 0 };
     this._renew = setInterval(() => this._renewLease(), RENEW_MS);
     this._levelLoop();
@@ -315,6 +339,7 @@ export class VoiceClient extends EventTarget {
   async micOff(reason) {
     const wasOn = this.micOn;
     this.micOn = false;
+    if (wasOn) sendCapture("voice", false);
     this.userSpeaking = false;
     clearInterval(this._renew);
     if (this.node) { try { this.node.port.postMessage("stop"); this.node.disconnect(); } catch { /* gone */ } }

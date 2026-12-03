@@ -237,12 +237,17 @@ html.shell-modal { overflow: hidden; }
 .shell-chip-glyph .shell-glyph { inline-size: 16px; block-size: 16px; stroke: currentColor; stroke-width: 2; fill: none;
   stroke-linecap: round; stroke-linejoin: round; }
 .shell-chip-more:empty { display: none; }
-/* below 480 px of header: glyph and count only, the words in the accessible name; a row with no glyph keeps its
-   words, so the pill is never empty */
+/* below 480 px of header, and wherever the words would touch the entity centred in the header (data-crowded, set by
+   shell.mjs: nothing in the header overlaps, §4): glyph and count only, the words in the accessible name; a row with
+   no glyph keeps its words, so the pill is never empty */
+.shell-chip[data-crowded] .shell-chip-glyph:not(:empty) ~ .shell-chip-text { position: absolute; inline-size: 1px;
+  block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @container header (max-width: 479.98px) {
   .shell-chip-glyph:not(:empty) ~ .shell-chip-text { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap; }
 }
+/* from 480 px the words show, and they already hold the count ("1 question"): the number is said once */
+@container header (min-width: 480px) { .shell-chip:not([data-crowded]) .shell-chip-glyph[data-count] { display: none; } }
 
 /* ---- 6. the menu and the attention list: bottom sheet (phone), side sheet (tablet), anchored panel (desktop) ------ */
 .shell-menu {

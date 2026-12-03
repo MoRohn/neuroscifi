@@ -93,16 +93,29 @@ for (const v of views) {
   const r = D.resolve('console', `#${v}`, PAGE.console);
   ok(r.rule === 3 && r.dest.id === v, `console view #${v} opens the destination with its own id`);
 }
+// Since package 3B the page has no sidebar: the menu builds one link per destination of the table, so the links a
+// person can follow are the page's own, console.js's, and the table's hashes.
+ok(!/<nav\b[^>]*\sid="nav"/.test(consoleHtml), 'the console page has no sidebar #nav: the menu is the one navigation');
 const consoleLinks = new Set([...consoleHtml.matchAll(/href="(#[^"]*)"/g)].map((m) => m[1]));
 for (const m of consoleJs.matchAll(/(?:location\.hash\s*=\s*|href:\s*)'(#[A-Za-z][\w-]*)'/g)) consoleLinks.add(m[1]);
-ok(consoleLinks.size >= 13, 'console links read from the page and console.js');
+for (const e of D.forApp('console')) consoleLinks.add(e.hash);
+ok(consoleLinks.size >= 13, 'console links read from the page, console.js and the menu');
 for (const h of consoleLinks) {
   const r = D.resolve('console', h, PAGE.console);
   if (h === '#main') ok(r.rule === 5 && r.dest === null, 'the skip link changes no route');
   else ok([3, 4].includes(r.rule) && r.dest, `console link ${h} lands on a destination`);
 }
-for (const m of consoleHtml.matchAll(/<section id="([^"]+)" class="view"/g)) {
-  ok(D.forApp('console').some((e) => e.sections.includes(m[1])), `console view section #${m[1]} belongs to a destination`);
+// a page without a destination fails (the locked screen is shown before the session key, never routed) ...
+const consoleSections = [...consoleHtml.matchAll(/<section id="([^"]+)" class="view(?: [^"]*)?"/g)].map((m) => m[1]);
+ok(consoleSections.length >= 13, 'console view sections read');
+for (const s of consoleSections.filter((s) => s !== 'locked')) {
+  ok(D.forApp('console').some((e) => e.sections.includes(s)), `console view section #${s} belongs to a destination`);
+}
+// ... and so does a destination without a page: each menu entry's sections and heading are in the page
+for (const e of D.forApp('console')) {
+  for (const s of e.sections) ok(consoleSections.includes(s), `console.${e.id}: its section #${s} is a view of the page`);
+  ok(PAGE.console.map.has(e.heading) && e.sections.some((s) => PAGE.console.map.get(e.heading).includes(s)),
+    `console.${e.id}: its heading #${e.heading} is inside its section`);
 }
 // every element inside today's view sections opens its destination by the anchor rule (e.g. #reportCard, #webEnable)
 let anchored = 0;
@@ -139,9 +152,11 @@ eq(D.resolve('pocket', '#sensor').anchor, 'sensor', '... at that section');
 // every id inside today's navigation lists, and every nav id the page scripts address, is a table entry's navId or count
 const navIds = (html, open) => { const at = html.indexOf(open); return [...html.slice(at, html.indexOf('</nav>', at)).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]); };
 const tableIds = (app) => new Set(D.forApp(app).flatMap((e) => [e.navId, e.count]).filter(Boolean));
-const consoleNav = navIds(consoleHtml, '<nav id="nav"').filter((id) => id !== 'nav');
-eq(consoleNav.sort(), ['activeCount', 'openCount'], 'the console nav holds two counts');
-for (const id of consoleNav) ok(tableIds('console').has(id), `console nav #${id} is a table entry's count`);
+// the console's two counts are in the page's markup (the menu moves them onto its links when it is built)
+const consoleNav = [...consoleHtml.matchAll(/<span id="([^"]+)" class="count"/g)].map((m) => m[1]);
+eq(consoleNav.sort(), ['activeCount', 'openCount'], 'the console page holds two counts');
+for (const id of consoleNav) ok(tableIds('console').has(id), `console count #${id} is a table entry's count`);
+eq([...tableIds('console')].sort(), ['activeCount', 'openCount'], 'every count of the table is in the page');
 const pocketNav = navIds(pocketHtml, '<nav aria-label="Sections"');
 eq(pocketNav.sort(), ['navresearch', 'navvoice'], 'Pocket nav ids read');
 for (const id of pocketNav) ok(tableIds('pocket').has(id), `Pocket nav #${id} is a table entry's navId`);
@@ -244,9 +259,15 @@ eq(D.rank('', pool), [], 'an empty query ranks nothing');
 eq(D.rank('g', pool).some((e) => e.id === 'fuzzy'), true, 'a single letter still matches by containment');
 eq(D.rank('gp', [fake('x', 'Mind', 1, 'Graph paper')]).length, 1, 'two letters in order match');
 eq(S.rank, D.rank, 'shell.mjs exports the same rank (§6.5)');
-eq(D.search('status', 'console')[0].id, 'overview', 'Status is #overview');
-eq(D.search('health', 'console')[0].id, 'overview', '"health" finds Status');
-eq(D.search('overview', 'console')[0].id, 'overview', '"overview" finds Status');
+eq(D.search('status', 'console')[0].id, 'overview', '"status" finds Overview (#overview)');
+eq(D.search('health', 'console')[0].id, 'overview', '"health" finds Overview');
+eq(D.search('overview', 'console')[0].id, 'overview', '"overview" finds Overview');
+// the four pages keep today's names until the owner decides otherwise (open decision O28); search still finds the
+// words a rename would have given them
+eq(['Overview', 'Teach & beliefs', 'Memory log', 'Add a phone'], ['overview', 'teach', 'memory', 'phones'].map((id) => D.byId('console', id).label), "today's four names");
+for (const [q, id] of [['status', 'overview'], ['devices', 'phones'], ['pairing', 'phones'], ['memory', 'memory'], ['teach and', 'teach']]) {
+  ok(D.search(q, 'console').some((e) => e.id === id), `"${q}" still finds console.${id}`);
+}
 ok(['research', 'artifacts', 'memory', 'autonomy'].every((id) => D.search('history', 'console').some((e) => e.id === id)), '"history" finds the work history pages');
 eq(D.search('mémoire', 'console').length, 0, 'no accidental matches');
 eq(D.search('MÉMORY', 'console')[0].id, 'memory', 'accents are folded');
@@ -694,9 +715,10 @@ eq(said(a.questions({ waiting: true, count: 1 })), '1 question waits for you', '
 eq(said(a.questionCount(2)), '2 questions wait for you', 'the header\'s newer number');
 eq(said(a.questions({ waiting: true, count: 0 })), 'Something waits for you', 'an approval without questions');
 eq(a.rows()[0].text, 'Waiting for you', '... in plain words');
+eq(a.rows()[0].glyph, '?', '... with a glyph while no number is known, so it drops its words like the other rows');
 eq(a.questions({ waiting: false }), null, 'off');
 eq(said(a.writes(true)), 'Writes paused', 'row 5');
-eq([a.rows()[0].look, a.rows()[0].target], ['warn', '#overview'], 'row 5 goes to Status');
+eq([a.rows()[0].look, a.rows()[0].target], ['warn', '#overview'], 'row 5 goes to Overview');
 eq(a.writes(false), null, 'row 5 off');
 eq(said(a.enrolment(1)), '1 device waits for you', 'row 8');
 eq(said(a.enrolment(3)), '3 devices wait for you', 'row 8 count');
@@ -732,7 +754,7 @@ let model = S.menuModel({ app: 'console' });
 eq([model.needsYou, model.results, model.recent, model.groups.map((x) => x.group)], [[], null, [], [...D.GROUPS]], 'at rest: the four groups');
 a = new S.Attention();
 a.capture(cap('voice', 'microphone', true));
-model = S.menuModel({ app: 'console', attention: a.rows(), query: 'sta' });
+model = S.menuModel({ app: 'console', attention: a.rows(), query: 'stat' });
 eq([model.needsYou.length, model.results[0].id, model.groups], [1, 'overview', []], 'Needs you stays while searching');
 const rec = new S.Recents();
 rec.visit(D.byId('pocket', 'research')); rec.visit(D.byId('pocket', 'spark'));
@@ -980,7 +1002,7 @@ Date.now = () => now;
   shell.go('overview');
   eq([html.getAttribute('data-view'), html.getAttribute('data-mode'), html.getAttribute('data-item'), doc.activeElement.id],
     ['overview', 'control', null, 'h-overview'], 'go() routes and focuses the heading');
-  // code that sets location.hash moves the focus too (console.js:499, :1769); back and forward do not
+  // code that sets location.hash moves the focus too (console.js:508, :1769); back and forward do not
   doc.activeElement = doc.body;
   win.location.hash = '#teach';
   eq([doc.activeElement.id, routes.at(-1).focus], ['h-teach', true], 'a hash set by code focuses the heading');
@@ -1186,6 +1208,24 @@ Date.now = () => now;
     depth -= 1;
   } });
   eq([deepest, d2.documentElement.getAttribute('data-view')], [1, 'memory'], 'a route asked for inside onRoute runs after it, never inside');
+}
+// 3B fix round: the page's own menu button gets the shell's one glyph (the page draws none); a count the chip's words
+// already hold is marked, so shell.css shows it once from 480 px
+{
+  const { doc, win } = fakePage({ app: 'console', width: 'desktop', extra: ({ el, doc: d }) => el('button', 'menuBtn', d.querySelector('header'), { type: 'button' }) });
+  S.mountShell({ app: 'console', doc, win });
+  const btn = doc.getElementById('menuBtn');
+  eq(findAll(btn, (n) => n.tagName?.toLowerCase() === 'svg').map((n) => n.getAttribute('class')), ['shell-glyph shell-glyph-menu'], 'the adopted menu button carries the one glyph');
+  const shell = S.mountShell({ app: 'console', doc, win });
+  eq(findAll(btn, (n) => n.tagName?.toLowerCase() === 'svg').length, 1, '... once, however often the shell mounts');
+  const chip = doc.getElementById('attention');
+  const glyph = find(chip, (n) => n.getAttribute?.('class') === 'shell-chip-glyph');
+  shell.signals.questions({ waiting: true, count: 1 });
+  eq([texts(glyph).join(''), glyph.getAttribute('data-count'), texts(doc.getElementById('attentionText')).join(''), chip.getAttribute('aria-label')],
+    ['1', '', '1 question', '1 question'], 'a count glyph is marked; the name says the number once');
+  shell.signals.questions({ waiting: false });
+  shell.signals.writes(true);
+  eq([texts(glyph).join(''), glyph.getAttribute('data-count')], ['!', null], 'a glyph that is not the count is not marked');
 }
 Date.now = realNow;
 assert.throws(() => S.mountShell({ app: 'gallery', doc: {}, win: {} }), TypeError); checks += 1;

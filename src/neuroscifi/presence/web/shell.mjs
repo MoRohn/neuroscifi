@@ -241,8 +241,10 @@ export class Attention {
   #questionRow() {
     if (!this.waiting.on) return this.set('questions', null);
     const n = this.waiting.count;
+    // the glyph is the count (§4); while no number is known it is "?", so the row, like every other, can drop its words
+    // where the header is narrow or crowded and still shows something
     return this.set('questions', { text: n ? plural(n, '1 question', '{n} questions') : 'Waiting for you', urgency: 4,
-      look: 'waiting', glyph: n ? String(n) : null, target: '#questions', dest: 'questions',
+      look: 'waiting', glyph: n ? String(n) : '?', target: '#questions', dest: 'questions',
       say: n ? plural(n, '1 question waits for you', '{n} questions wait for you') : 'Something waits for you' });
   }
 
@@ -410,6 +412,8 @@ export function mountShell({ app, doc = globalThis.document, win = globalThis.wi
   const menuBtn = ensure('menuBtn', () => node('button', { type: 'button', id: 'menuBtn', class: 'shell-menu-btn',
     'aria-haspopup': 'dialog', 'aria-controls': 'menu', 'aria-expanded': 'false', title: 'Menu (Ctrl K or ⌘ K)' },
   glyph('menu'), node('span', { class: 'vh' }, 'Menu')));
+  // an adopted button (the page's own markup) gets the same glyph: the page draws none of its own
+  if (![...(menuBtn.childNodes ?? [])].some((n) => String(n.tagName).toLowerCase() === 'svg')) menuBtn.prepend(glyph('menu'));
   const keysLabel = () => menuBtn.setAttribute('aria-keyshortcuts', single ? 'Control+K Meta+K /' : 'Control+K Meta+K');
   keysLabel();
   if (header && !header.contains(chip)) header.append(chip);
@@ -675,6 +679,26 @@ export function mountShell({ app, doc = globalThis.document, win = globalThis.wi
     keep(attList, () => attList.replaceChildren(...attention.rows().map((r) => needItem(r, attSheet))),
       () => doc.getElementById('attentionTitle'));
   }
+  // Nothing in the header overlaps (§4). Where the entity stands centred in the header and the chip's words would come
+  // within 8 px of it (header widths of about 480 to 700 px, with the longer rows), the chip drops its words and keeps
+  // its glyph and count, as below 480 px (shell.css, data-crowded). Measured with the words shown, every time the chip,
+  // the header or the entity's host changes size, and once the page's fonts have loaded (a crowded chip's hidden words
+  // do not change its size). Inside the callback the chip ends at the size it had, so the observer does not fire again.
+  function fitChip() {
+    chip.removeAttribute('data-crowded');
+    const host = header?.querySelector?.('[data-stage="compact"]');
+    if (chip.hidden || !host || typeof host.getBoundingClientRect !== 'function' || typeof chip.getBoundingClientRect !== 'function') return;
+    const a = host.getBoundingClientRect(), c = chip.getBoundingClientRect();
+    if (a.width && c.width && a.left < c.right + 8 && c.left < a.right + 8) chip.setAttribute('data-crowded', '');
+  }
+  if (header && typeof win.ResizeObserver === 'function') {
+    const sizes = new win.ResizeObserver(() => fitChip());
+    sizes.observe(header);
+    sizes.observe(chip);
+    const host = header.querySelector('[data-stage="compact"]');
+    if (host) sizes.observe(host);
+  }
+  doc.fonts?.ready?.then?.(() => fitChip());
   function renderChip() {
     const c = attention.chip();
     const hadFocus = doc.activeElement === chip;
@@ -684,6 +708,9 @@ export function mountShell({ app, doc = globalThis.document, win = globalThis.wi
     if (c.hidden) { chip.removeAttribute('aria-label'); chip.removeAttribute('data-look'); } else setAttrs(chip, { 'aria-label': c.name, 'data-look': c.look });
     const g = c.glyph;
     chipGlyph.replaceChildren(...(g && GLYPHS[g] ? [glyph(g)] : g ? [g] : []));
+    // a count that the words already hold is not shown twice once the words are visible (shell.css)
+    if (g && /^\d+$/.test(g)) chipGlyph.setAttribute('data-count', ''); else chipGlyph.removeAttribute('data-count');
+    fitChip();
     if (c.hidden && hadFocus) main?.focus?.();
     if (attSheet.open) {
       if (c.hidden) attSheet.dismiss(); else renderAttention();
@@ -696,6 +723,12 @@ export function mountShell({ app, doc = globalThis.document, win = globalThis.wi
   const stamped = () => ({ ...(win.history.state ?? {}), nsfEntry: true });
   // `force`: an explicit request for the address already open (go() or the menu to the page you are on) re-runs it;
   // an address event that resolves to the page already open (a repeated hashchange, an alias) only scrolls and focuses
+  // a place inside a page (an anchor, by mouse, keyboard or code alike): focus it, then bring it into view, at once
+  // under reduced motion. The app brings it into view once more when the page's own loads have settled (onRoute).
+  const toAnchor = (target, focus = true) => {
+    if (focus) target.focus?.({ preventScroll: true });
+    target.scrollIntoView?.({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  };
   function show(result, focus, force = false) {
     if (result.replace) win.history.replaceState(stamped(), '', result.dest.hash);
     else if (!win.history.state?.nsfEntry) win.history.replaceState(stamped(), '');
@@ -703,8 +736,8 @@ export function mountShell({ app, doc = globalThis.document, win = globalThis.wi
     if (same && (result.anchor || !force)) {   // a place inside the page already open: no new route, no new loads
       current = result;
       const target = doc.getElementById(result.anchor ?? result.dest.heading);
-      if (result.anchor) target?.scrollIntoView?.({ block: 'start' });
-      if (focus) target?.focus?.({ preventScroll: true });
+      if (target && result.anchor) toAnchor(target, focus);
+      else if (focus) target?.focus?.({ preventScroll: true });
       return;
     }
     const from = current?.dest ?? null;
@@ -715,7 +748,7 @@ export function mountShell({ app, doc = globalThis.document, win = globalThis.wi
       onRoute({ dest: result.dest, anchor: result.anchor, item: result.item, from, focus, refused: result.refused,
         allowed: result.allowed });
       const target = result.anchor ? doc.getElementById(result.anchor) : null;
-      if (target) { target.scrollIntoView?.({ block: 'start' }); target.focus?.({ preventScroll: true }); }
+      if (target) toAnchor(target);
       else if (focus) doc.getElementById(result.dest.heading)?.focus?.();
     };
     // the first placement at load is instant (§4.3); every later move is the stage's to animate

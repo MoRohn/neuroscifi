@@ -80,7 +80,7 @@ def research(tmp_path, model):
 
 def run(page, research):
     page.goto(research.url)
-    go(page, "research", "Research")
+    go(page, "research")
     enable_web(page)
     ask(page, QUESTION, "fact_verification")
     finish(page)

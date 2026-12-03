@@ -110,8 +110,8 @@
 
 /* more contrast when the system asks for it: hairlines become real borders, secondary text darkens */
 @media (prefers-contrast: more) {
-  :root, [data-theme="light"] { --line: #8A8084; --ink-muted: #3E373A; --line-strong: #5F565A; --primary-line: #6E6569; --info: #3E373A; }
-  [data-theme="dark"] { --line: #8E8489; --ink-muted: #D9D0D3; --line-strong: #A89EA3; --primary-line: #8E8489; --info: #D9D0D3; }
+  :root, [data-theme="light"] { --line: #8A8084; --ink-muted: #3E373A; --line-strong: #5F565A; --primary-line: #6E6569; --info: #3E373A; --scrim: rgba(29, 25, 27, .6); }
+  [data-theme="dark"] { --line: #8E8489; --ink-muted: #D9D0D3; --line-strong: #A89EA3; --primary-line: #8E8489; --info: #D9D0D3; --scrim: rgba(0, 0, 0, .72); }
   a { text-decoration-thickness: 2px; }
 }
 

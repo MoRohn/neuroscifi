@@ -94,13 +94,13 @@ it is 28 / 32 / 36 px against today's compact header entity of 40 px (`presence/
 of 72 px or more.
 
 **Clear space and alignment.** Nothing else sits inside the link box. Neighbours keep at least the header's own gap
-(console `--sp-5`, 20 px; Pocket `--sp-3`, 12 px). **The drawn icon is flush with the content edge**: its start edge
-is the page gutter (`max(var(--edge), var(--safe-l))`, the left edge of the page content below and, on the desktop
-console, of the sidebar's first item), as the wordmark's was; the hit box extends past it into the header's padding
+(console `--sp-2`, 8 px, the shell header's since package 3B; Pocket `--sp-3`, 12 px). **The drawn icon is flush with the content edge**: its start edge
+is the page gutter (`max(var(--edge), var(--safe-l))`, the left edge of the page content and its headings below; the
+console has had no sidebar since package 3B), as the wordmark's was; the hit box extends past it into the header's padding
 (start, top and bottom), never past the viewport. Measured in Chromium at 320, 390, 430, 820, 1180 and 1440 px wide in
 every console view, the locked page and Pocket: the drawing's left edge equals the content edge to 0 px. The emblem is
-centred vertically in the header row. Margins are logical properties (`margin-inline-start`, and the console's
-`margin-inline-end: auto`), so a right-to-left page mirrors it. It sits at the same place in every state of the page
+centred vertically in the header row. Margins are logical properties (`margin-inline-start`; the shell header's
+padding is logical too), so a right-to-left page mirrors it. It sits at the same place in every state of the page
 (paired or not, locked, offline).
 
 **Colour per theme.** The emblem takes its colours from `--em-*` custom properties (`RESPONSIVE_SPEC.md` §6.5),
@@ -117,10 +117,10 @@ Added to a page that does not have a brand mark today (the Presence gallery, the
 **Accessible name and keyboard.** The emblem is one link, `<a id="emblem" class="nsf-emblem">`, whose accessible name
 is exactly **"NeuroSciFi"** (`aria-label`; the header correction: "Retain an accessible NeuroSciFi label without visible
 text"). The drawing inside is `aria-hidden="true" focusable="false"` and has no `<title>`, so the name is read once.
-Where it goes is its accessible description and its `title` (so a mouse user sees it on hover): today "Back to Overview"
-(console, `href="#overview"`) and "Back to the top" (Pocket, `href="#main"`), from `<span id="emblemHint" hidden>`,
-which `aria-describedby` reads although it is hidden, so the words are read once (a visually hidden span was read a
-second time as text). Once 3B builds the Presence page, "Back to Presence": the target is that page, whose section id
+Where it goes is its accessible description and its `title` (so a mouse user sees it on hover): "Back to Presence"
+(console, `href="#presence"`, since package 3B) and "Back to the top" (Pocket, `href="#main"`, until 3C), from
+`<span id="emblemHint" hidden>`, which `aria-describedby` reads although it is hidden, so the words are read once (a
+visually hidden span was read a second time as text). The console's target is the Presence page, whose section id
 is `home` (`PRESENCE_ARCHITECTURE.md` §3.2). `presence` is already an element id in both pages (the header's presence
 host), so the emblem must not rely on `#presence` resolving as an element id; the address `#presence` reaches the
 page only through 3B's router, which finds the destination before it would find the element. It is the first stop after the skip link; Enter follows it; it shows the shared focus ring

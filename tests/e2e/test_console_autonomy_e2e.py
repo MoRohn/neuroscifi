@@ -4,7 +4,6 @@ exactly what GET /api/web/autonomy reports, budget changes reach a live region, 
 critical in light and dark at 390 and 1280 px."""
 from contextlib import closing
 import json
-import re
 import threading
 import time
 from pathlib import Path
@@ -12,6 +11,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import AXE, SHOTS
 from neuroscifi.console.server import ConsoleServer
 from neuroscifi.instance import store
@@ -108,7 +108,7 @@ def decided(tmp_path):
 
 
 def go(page):
-    page.locator("#nav").get_by_role("link", name=re.compile("^Autonomy")).click()
+    nav.go(page, "autonomy")
     settle(page)
 
 

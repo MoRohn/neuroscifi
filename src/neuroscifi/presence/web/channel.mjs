@@ -31,10 +31,14 @@ class Channel {
     if (!document.hidden) this.resume();
   }
 
+  // a stopped channel forgets the version it last saw: the first request after start() asks for the whole state, which
+  // the server answers at once (the console's long-poll would otherwise hold an unchanged state for up to 20 s, and the
+  // status would stay what it was before the stop, e.g. "locked", until then)
   stop() {
     this.running = false;
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.pause();
+    this.version = null;
   }
 
   pause() { this.abort?.abort(); this.abort = null; }

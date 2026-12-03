@@ -14,6 +14,7 @@ import struct
 
 from playwright.sync_api import expect
 
+import nav
 from test_voice_e2e import Console, engines, need_speech, record
 
 FAKE_MIC = """
@@ -165,7 +166,7 @@ def test_voice_check_flow_on_a_fake_device(browser, tmp_path):
     page.on("request", lambda r: uploads.append(r.url) if r.url.endswith("/api/voice/selftest_audio") else None)
     try:
         page.goto(console.url)
-        page.locator("#nav").get_by_role("link", name="Voice").click()
+        nav.go(page, "voice")
         expect(page.locator(".nsfv-health")).to_contain_text("Speech recognition: ready", timeout=15_000)
         ev = drive_check(page, tmp_path, "console")
         assert len(uploads) >= 5

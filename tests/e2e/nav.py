@@ -1,7 +1,8 @@
 """Navigation for the browser tests, driven by the one destination table (src/neuroscifi/presence/web/destinations.mjs;
 docs/ui/PRESENCE_ARCHITECTURE.md §3.5). `go(page, dest)` opens a destination by its id: on a page with the shared shell
-it opens the menu and activates `[data-dest="<id>"]`; on today's pages (before packages 3B and 3C) it clicks the
-console's `#nav` link or Pocket's section link, or sets the address when the page has the section but no link. Then it
+(the console since package 3B) it opens the menu and activates `[data-dest="<id>"]`; on Pocket before package 3C it
+clicks Pocket's section link, or sets the address when the page has the section but no link. The console has no
+sidebar (`#nav`) any more: a console page without the menu button is an error, never a reason to look for one. Then it
 waits as the existing `go()` helpers do. The table is read from the module through node, never copied here."""
 from functools import lru_cache
 import json
@@ -43,9 +44,14 @@ def go(page, dest):
     if page.locator("#menuBtn").count():
         page.locator("#menuBtn").click()
         page.locator(f"#menu [data-dest='{dest}']").click()
+        # settled includes the menu's close: choosing the page already open changes no address, so nothing below
+        # would wait while the menu still fades out over the page
+        expect(page.locator("#menu")).to_be_hidden()    # a closed <dialog> (no eval: the pages' CSP forbids it)
+    elif app == "console":
+        raise AssertionError("the console has no menu button (#menuBtn): since package 3B every page is reached "
+                             "through the menu")
     else:
-        link = page.locator(f"#nav a[data-view='{dest}']") if app == "console" else \
-            page.locator(f"nav a[href='{e['hash']}']")
+        link = page.locator(f"nav a[href='{e['hash']}']")
         if link.count() and link.first.is_visible():
             link.first.click()
         elif any(page.locator(f"#{s}").count() for s in e["sections"]):

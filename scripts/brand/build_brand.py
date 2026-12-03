@@ -656,6 +656,9 @@ def emblem_css(em):
               "width:var(--emblem-target);height:var(--emblem-target);border-radius:12px;"
               "margin-block:calc((var(--emblem-size) - var(--emblem-target)) / 2);"
               "margin-inline-start:calc((var(--emblem-size) - var(--emblem-target)) / 2)}",
+              # the focus ring inside the link's box (RESPONSIVE_SPEC §7.2's 3 px ring): the box reaches the viewport's
+              # top in some headers, where a ring drawn outside it lost its top side (IDENTITY_VERIFICATION finding 1)
+              ".nsf-emblem:focus-visible{outline-offset:-3px}",
               ".nsf-em{display:block;width:var(--emblem-size);height:var(--emblem-size)}",
               "".join(f".nsf-em .em-s{i}{{stop-color:var(--em-stop-{i})}}" for i in range(len(em.stroke["stops"]))),
               "".join(f".nsf-em .em-f{i}{{stop-color:var(--em-stop-{j})}}" for i, j in enumerate(_fill_stops(em))),

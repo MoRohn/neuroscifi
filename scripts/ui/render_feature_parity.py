@@ -22,7 +22,8 @@ VIEW_WORDS = {"overview": "Overview", "teach": "Teach & beliefs", "evidence": "E
               "research": "Research", "autonomy": "Autonomy", "knowledge": "Knowledge", "artifacts": "Made and kept",
               "graphs": "Graphs", "checkpoints": "Checkpoints", "memory": "Memory log", "voice": "Voice",
               "phones": "Add a phone", "workspace": "Field session", "localmem": "Memory", "sensor": "Sense",
-              "evening": "Evening review", "spark": "Your Spark"}
+              "evening": "Evening review", "spark": "Your Spark", "presence": "Presence", "growth": "Growth",
+              "privacy": "Privacy and web", "appearance": "Appearance"}
 MODE_WORDS = {"control": "Control mode", "workspace": "Workspace mode", "presence": "Presence mode", "all": "every mode"}
 NEW_ROUTES = {"#growth", "#presence", "#privacy"}
 ROLE_WORDS = {"button": "button", "link": "link", "checkbox": "tick box", "radio": "choice", "combobox": "list",
@@ -182,7 +183,11 @@ md = [
     "(`.omc/`, not committed) are absent; where they are present, each id is also confirmed there. The identity "
     "decision may excuse changes of words, capability sentences and control names only, on the rows that named the "
     "product at `dc64085` or that the brand audit lists, plus the three structural ids of the header's brain icon; "
-    "never a removal, an address, who may use a row, privacy tags, a limit, where focus goes or when a disclosure shows.",
+    "never a removal, an address, who may use a row, privacy tags, a limit, where focus goes or when a disclosure shows. "
+    "A decision narrower than a row also names, in the test (`DECISION_ITEMS`), the only items its approvals may name: "
+    "`PRESENCE-NAV`, the owner's directive of 2026-11-30, may excuse the sidebar list `nav` leaving `console.nav` and "
+    "nothing else, never a link, a count, an address or the capability sentence. It is the one decision that may carry "
+    "the directive's own date (2026-11-30), before the project's first day (2026-12-02).",
     "",
     "**Growth is visible.** An id newly listed in `structural_ids` needs an approval of field `structural` naming it, "
     "so a new element cannot be declared structure to escape needing a row. The visible words of each application page "

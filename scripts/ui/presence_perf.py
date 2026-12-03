@@ -7,7 +7,7 @@
 Measures three views in Chromium (Playwright's bundled full Chromium in new headless mode, as tests/e2e/conftest.py
 launches it; NSF_CHROMIUM overrides) at 390x844, 820x1180 and 1440x900, each in a fresh browser context:
 
-  console-landing   the owner console's overview, loaded with its token;
+  console-landing   the owner console's landing page (Presence since package 3B), loaded with its token;
   console-research  the console's Research view with a finished report open (reached in-app from the landing, so its
                     load figures are those of the console document; `open_report_ms` is the in-app step);
   pocket-home       Pocket's home, paired. The load is measured on a returning visit (the second load of the context;
@@ -198,7 +198,7 @@ def open_view(page, view, servers, width, height):
         page.reload()                         # the measured load: a returning phone, before it pairs again
     else:
         page.goto(servers.console.url)
-        expect(page.locator("html[data-view='overview'][data-inflight='0']")).to_have_count(1)
+        expect(page.locator("html[data-view='presence'][data-inflight='0']")).to_have_count(1)
     page.wait_for_load_state("load")
     nav = page.evaluate(NAV_JS)
     deadline = time.monotonic() + 30

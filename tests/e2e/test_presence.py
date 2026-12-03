@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import AXE, SHOTS, paced, pair
 from neuroscifi.console.server import ConsoleServer
 from neuroscifi.instance import store
@@ -368,9 +369,11 @@ def test_small_screens_console_and_pocket(idle_spark, bridge, new_page, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (url, width)
         box = page.locator(".nsf-presence .pc-svg").bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= width
-        if url == idle_spark.url:   # console overview: the compact header button
-            expect(root).to_have_attribute("data-size", "compact")
-            assert box["width"] <= 44
+        if url == idle_spark.url:   # the console opens on Presence: the entity is the page's hero (package 3B)
+            expect(page.locator("#stageHero .nsf-presence")).to_have_count(1)
+            expect(root).to_have_attribute("data-place", "dock")
+            expect(root).to_have_attribute("data-size", "expanded")
+            assert box["width"] > 140 and box["y"] >= 0 and box["y"] + box["height"] <= 740, (width, box)
         else:                       # Pocket: the entity is the hero on its interaction stage (docs/ui/DESIGN_SYSTEM.md)
             expect(root).to_have_attribute("data-place", "dock")
             expect(root).to_have_attribute("data-size", "expanded")
@@ -396,7 +399,7 @@ def slot_box(page, slot):
 def test_the_entity_is_alive_and_follows_its_environment(idle_spark, new_page):
     page = new_page(1280, 900)
     open_console(page, idle_spark)
-    page.locator("#nav a[data-view=research]").click()      # the interaction stage: hero size, with its light
+    nav.go(page, "research")      # a Workspace page: the entity beside it (#stageAdjacent), with its light
     root = page.locator(".nsf-presence")
     expect(root).to_have_attribute("data-place", "dock")
     halo = page.locator(".nsf-presence .pc-halo")
@@ -467,7 +470,9 @@ def test_reduced_motion_is_static_and_distinguishable(idle_spark, new_page):
 
 # ---- I: novel concepts -> procedural doodle or safe fallback; Tier C via the gallery ---------------------------------
 
-def test_gallery_renders_every_tier_with_the_production_renderer(idle_spark, new_page):
+def test_gallery_renders_every_tier_with_the_production_renderer(idle_spark, new_page, browser):
+    """The gallery's snapshots in docs/presence/snapshots are Chromium's: another engine renders and checks them but
+    writes nothing there (3A's WebKit finding 4)."""
     page = new_page(1280, 900)
     page.goto(idle_spark.base + "/presence/gallery")
     expect(page.locator("#glocked")).to_be_visible()          # behind the console token
@@ -489,10 +494,18 @@ def test_gallery_renders_every_tier_with_the_production_renderer(idle_spark, new
     page.locator("#cAsk").click()
     expect(page.locator("#cResult")).to_contain_text("not_configured")
     expect(page.locator("#cLight figure")).to_have_attribute("data-tier", re.compile("B|fallback"))
-    SNAPSHOTS.mkdir(parents=True, exist_ok=True)
+    writes = browser.browser_type.name == "chromium"
+    if writes:
+        SNAPSHOTS.mkdir(parents=True, exist_ok=True)
     for panel, name in (("aLight", "tierA-light"), ("aDark", "tierA-dark"), ("bLight", "tierB-light"), ("bDark", "tierB-dark"),
                         ("tLight", "tierB-32px-light"), ("tDark", "tierB-32px-dark"), ("sLight", "sizes-light"), ("sDark", "sizes-dark")):
-        page.locator(f"#{panel}").screenshot(path=str(SNAPSHOTS / f"gallery-{name}.png"))
+        if writes:
+            page.locator(f"#{panel}").screenshot(path=str(SNAPSHOTS / f"gallery-{name}.png"))
+        else:   # compare only: the panel renders to an image of the same size as Chromium's snapshot
+            shot = page.locator(f"#{panel}").screenshot()
+            kept = (SNAPSHOTS / f"gallery-{name}.png").read_bytes()
+            assert shot[:8] == kept[:8] == b"\x89PNG\r\n\x1a\n", name
+            assert shot[16:24] == kept[16:24], (name, "width and height differ from the Chromium snapshot")
     assert page.problems == []
 
 
@@ -582,25 +595,31 @@ def test_quiet_is_said_in_plain_words_on_pocket(bridge, new_page, tmp_path):
 # ---- sizes in the app: the hero on an interaction stage (console research and voice, Pocket), small indicator (Pocket nav) ---
 
 def test_console_research_and_voice_views_stage_the_presence_as_the_hero(idle_spark, new_page):
+    """Package 3B's hosts (PRESENCE_ARCHITECTURE §4.2): the hero of Presence and of Voice, beside a Workspace page
+    (#stageAdjacent), small in the header elsewhere. The same element moves, without animation until package 4A's
+    stage; its `data-place` stays "dock" on the stages until 4A sets it from the host's `data-stage`."""
     page = new_page(1280, 900)
     open_console(page, idle_spark)
     root = page.locator(".nsf-presence")
-    expect(page.locator("#presence .nsf-presence")).to_have_count(1)
-    expect(root).to_have_attribute("data-size", "compact")
+    expect(page.locator("#stageHero .nsf-presence")).to_have_count(1)     # landing: Presence
+    expect(root).to_have_attribute("data-size", "expanded")
     loops = stats(page)["loopStarts"]
-    for view in ("research", "voice"):
-        page.locator(f"#nav a[data-view={view}]").click()
-        expect(page.locator(f"#{view} [data-presence-dock] .nsf-presence")).to_have_count(1)
-        # the interaction stage (owner direction, docs/ui/DESIGN_SYSTEM.md): the entity is the hero, beside the dialogue
+    for view, host in (("research", "#stageAdjacent"), ("voice", "#voice [data-stage='hero']")):
+        nav.go(page, view)
+        expect(page.locator(f"{host} .nsf-presence")).to_have_count(1)
         expect(root).to_have_attribute("data-size", "expanded")
         expect(root).to_have_attribute("data-place", "dock")
         box = page.locator(".nsf-presence .pc-svg").bounding_box()
         assert box["width"] >= 200, box
-        dialogue = page.locator(f"#{view} .dialogue").bounding_box()
-        assert box["x"] + box["width"] <= dialogue["x"] and box["y"] < dialogue["y"] + 200, (box, dialogue)
+        if view == "research":     # beside the content column
+            main = page.locator("#main").bounding_box()
+            assert box["x"] + box["width"] <= main["x"] and box["y"] < main["y"] + 200, (box, main)
+        else:                      # the voice panel beneath the entity
+            dialogue = page.locator("#voice .dialogue").bounding_box()
+            assert box["y"] + box["height"] <= dialogue["y"], (box, dialogue)
         page.locator(".pc-toggle").click()                          # the panel works from the stage
         expect(page.locator(".pc-panel")).to_be_visible()
-        expect(page.locator(f"#{view} [data-presence-dock] .pc-toggle svg.pc-svg")).to_have_count(1)   # the figure stays
+        expect(page.locator(f"{host} .pc-toggle svg.pc-svg")).to_have_count(1)   # the figure stays
         panel = page.locator(".pc-panel").bounding_box()
         assert panel["x"] >= 0 and panel["x"] + panel["width"] <= 1280
         page.keyboard.press("Escape")
@@ -608,7 +627,7 @@ def test_console_research_and_voice_views_stage_the_presence_as_the_hero(idle_sp
         expect(root).to_have_attribute("data-size", "expanded")
         SHOTS.mkdir(exist_ok=True)
         page.screenshot(path=str(SHOTS / f"presence-dock-{view}.png"))
-    page.locator("#nav a[data-view=overview]").click()
+    nav.go(page, "overview")
     expect(page.locator("#presence .nsf-presence")).to_have_count(1)
     expect(root).to_have_attribute("data-size", "compact")
     s = stats(page)
@@ -679,9 +698,8 @@ def test_presence_axe(idle_spark, bridge, new_page, theme):
             found[name] = bad
         if name == "console" and theme == "dark":   # the whole console in the dark theme, view by view
             page.keyboard.press("Escape")
-            for view in page.locator("#nav a").evaluate_all("as => as.map(a => a.dataset.view)"):
-                page.locator(f"#nav a[data-view={view}]").click()
-                expect(page.locator(f"html[data-view='{view}'][data-inflight='0']")).to_have_count(1)
+            for view in [e["id"] for e in nav.destinations() if e["app"] == "console"]:
+                nav.go(page, view)
                 page.locator("details").evaluate_all("els => els.forEach(e => e.open = true)")
                 result = page.evaluate("""axe.run(document,{resultTypes:['violations']}).then(r =>
                     r.violations.map(v => ({id:v.id, impact:v.impact, nodes:v.nodes.map(n => n.target.join(' ')).slice(0,5)})))""")
