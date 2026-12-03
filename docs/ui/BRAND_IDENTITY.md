@@ -7,12 +7,13 @@ builds the next screen. Its evidence is the audit [`brand-audit.json`](brand-aud
 instance a person can see, hear or have read to them in today's product (commit `dc64085`; no product code has changed
 on this branch since). The audit and this page change no file of the product.
 
-**Built (package 2D-build, 2026-12-02).** The owner answered the open points the same day, and his answers override
-this page's first recommendations: **O1** the header icon is option A2 (the same drawing with heavier lines; light
+**Built (package 2D-build, 2026-12-02).** The owner answered three open points the same day (O1, O22, O23), and those answers
+override this page's first recommendations: **O1** the header icon is option A2 (the same drawing with heavier lines; light
 theme `#0B7A8B` / `#4E5EF5` / `#BE0AD9` with nodes in the ink and no inner tint; dark theme the icon's own colours);
 **O22** the terminal keeps "NeuroSciFi"; **O23** the voice says "Neuro S F" (one pronunciation entry), hears
-"NeuroSF", "neuro s f" and "neuro sf" as an address, and keeps "NeuroSF" out of searches; **O24** the installed app's
-names stay ("NeuroSciFi Pocket", "Pocket"); **O25** tab titles read "NeuroSF · …". Every audit entry now carries
+"NeuroSF", "neuro s f" and "neuro sf" as an address, and keeps "NeuroSF" out of searches. Two points the owner has not
+answered were built at their defaults and can still be changed: **O24** the installed app's names stay
+("NeuroSciFi Pocket", "Pocket"); **O25** tab titles read "NeuroSF · …". Every audit entry now carries
 `done`: "built" (35) or "unchanged" (40); `change` holds the words the product has now. `tests/test_brand_identity.py`
 enforces the standard, reading the audit as its allow-list. After the review and the browser verification
 (`docs/presence-project/IDENTITY_VERIFICATION.md`) the same day: the emblem's box no longer grows any header and its
@@ -325,8 +326,8 @@ as an address ("NeuroSciFi, ..."), which `commands.py:67` strips. "NeuroSF" has 
 would spell it or guess. Recommendation: **the voice always says NeuroSciFi.** Keep the self-test sentence; add one
 table entry so a written "NeuroSF" is spoken with the same phonemes; accept "NeuroSF" as a spoken address too.
 
-**(iii) The installed app's name.** Owner's answer O24: A for the installed app (names unchanged), with the tab
-titles "NeuroSF · …" (O25) rather than A's bare titles. What the owner sees today and after each option:
+**(iii) The installed app's name.** Not yet answered by the owner; built at the defaults: A for the installed app
+(O24, names unchanged), with the tab titles "NeuroSF · …" (O25) rather than A's bare titles. What the owner sees today and after each option:
 
 | Option | Home screen (iPhone, Android) | Install prompt, Android app settings, launch splash | Browser tab | Already-installed phones |
 |---|---|---|---|---|
