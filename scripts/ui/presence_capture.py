@@ -3,13 +3,22 @@
 views, at the directive's eight viewports, in light and dark, in Chromium and WebKit.
 
     PYTHONPATH=src python scripts/ui/presence_capture.py [--only PART[,PART...]] [--out DIR] [--raw DIR]
-        [--census FILE] [--browsers chromium,webkit] [--census-only] [--check FILE] [--scratch DIR]
+        [--census FILE] [--browsers chromium,webkit] [--census-only] [--check FILE] [--scratch DIR] [--commit SHA]
 
 Parts (`--only`): console (overview, research and its open report, voice, artifacts, knowledge, autonomy, phones),
 offline (the console after its server stopped), pocket (unpaired, paired, a question waiting in the outbox) and
 curate (encode the chosen raw captures into `--out` as presence-before-<app>-<view>-<w>x<h>-<theme>.webp).
 `--census-only` visits only the landing views (console #overview, Pocket paired and unpaired) and takes no
 screenshots; with `--check FILE` the counts are compared with an earlier census and any difference fails the run.
+
+The census holds two methods (tests/e2e/census.py): `census` is the first-screen count of package 1B, unchanged;
+`census_two` (package 1D) adds count (ii), the whole idle document, beside count (i), with containers counted by role
+and visible boundary, the visually hidden words (g) and the controls behind closed disclosures (h), judged against
+docs/ui/feature-parity.json. `--commit` names the measured tree when it is not a git checkout (a `git archive` copy).
+
+`--browsers` lists the engines (default: `NSF_E2E_BROWSERS`, else chromium; ADR-107). Chromium launches on the host;
+WebKit connects to `NSF_WEBKIT_WS` (scripts/ui/webkit_runtime.sh) when it is set and launches natively otherwise. A
+listed engine that cannot start fails the capture with its reason, before any server starts.
 
 Everything runs in this process on 127.0.0.1 with free ports, with XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME,
 XDG_RUNTIME_DIR and NSF_SEARCH_KEY_DIR pointed into a scratch folder, and no network: the console is the README
@@ -27,6 +36,7 @@ on at widths up to 1180 px. One browser runs at a time, and each launch waits un
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -49,6 +59,10 @@ CONSOLE_VIEWS = ("overview", "research", "research-report", "voice", "artifacts"
 TOUCH_MAX = 1180                     # widths up to this are phones and tablets: touch, coarse pointer
 MIN_FREE_GB = 20
 OFFLINE_TOKEN = "presence-offline-token-" + "o" * 26
+# The landing view's sections, for the census's `hidden` words and closed disclosures (PRESENCE_ARCHITECTURE.md §11):
+# the console's header, nav and Overview; Pocket's whole page.
+LANDING = {"console": "body > header, #nav, #overview, body > footer",
+           "pocket": "body > header, #main > *, body > footer"}
 # the open report's card at the top, below the section bar when that bar sticks across the top (phones, tablets)
 REPORT_TOP_JS = """() => { const r = document.querySelector('#report'), card = r.closest('.card') ?? r;
   const nav = document.querySelector('#nav'), box = nav.getBoundingClientRect(), cs = getComputedStyle(nav);
@@ -129,7 +143,33 @@ def launch(pw, name):
     if name == "chromium":
         exe = os.environ.get("NSF_CHROMIUM") or ("/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None)
         return pw.chromium.launch(executable_path=exe, channel=None if exe else "chromium")
-    return pw.webkit.launch()
+    endpoint = os.environ.get("NSF_WEBKIT_WS")
+    return pw.webkit.connect(endpoint, timeout=30_000) if endpoint else pw.webkit.launch()
+
+
+def listed_browsers(value):
+    """The engines `--browsers` (or NSF_E2E_BROWSERS) names, in order, without repeats; blank means chromium."""
+    names = list(dict.fromkeys(n.strip().lower() for n in (value or "").split(",") if n.strip())) or ["chromium"]
+    unknown = [n for n in names if n not in BROWSERS]
+    if unknown:
+        raise SystemExit(f"--browsers names an engine this capture cannot run: {', '.join(unknown)} "
+                         f"(allowed: {', '.join(BROWSERS)})")
+    return names
+
+
+def cannot_start(name, error):
+    hint = (" WebKit runs from Playwright's container: start it with scripts/ui/webkit_runtime.sh start and set "
+            "NSF_WEBKIT_WS to the address `scripts/ui/webkit_runtime.sh endpoint` prints."
+            if name == "webkit" else "")
+    return f"{name} cannot start, so the capture stops: {plain_reason(error)}{hint}"
+
+
+def git_commit():
+    try:
+        return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              timeout=30, check=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
 
 
 def plain_reason(error: Exception) -> str:
@@ -158,6 +198,7 @@ class Run:
         self.rs, self.args, self.scratch = rs, args, scratch
         self.shots = not args.census_only
         self.census = {f"{w}x{h}": {} for w, h in VIEWPORTS}
+        self.census_two = {f"{w}x{h}": {} for w, h in VIEWPORTS}
         self.browsers = {}
         self.written = []
 
@@ -223,19 +264,27 @@ class Run:
 
     # ---- helpers -------------------------------------------------------------------------------------------------
     def record(self, w, h, app, browser, theme, page):
-        from census import census
-        counts = census(page)
+        from census import census, census_two, inventory_rows
+        kind = app.split("-")[0]
+        rows = inventory_rows(kind)
+
+        def both():
+            return census(page), census_two(page, rows, LANDING[kind])
+        counts, two = both()
         for _ in range(10):   # a count is kept once it repeats a second later
             page.wait_for_timeout(1000)
-            again = census(page)
-            if again == counts:
+            again = both()
+            if again == (counts, two):
                 break
-            counts = again
+            counts, two = again
         else:
             raise RuntimeError(f"the census of {app} {w}x{h} {browser} {theme} did not settle")
         self.census[f"{w}x{h}"].setdefault(app, {}).setdefault(browser, {})[theme] = counts
+        self.census_two[f"{w}x{h}"].setdefault(app, {}).setdefault(browser, {})[theme] = two
         print(f"  census {app} {w}x{h} {browser} {theme}: sum {counts['sum_abcd']}, words {counts['e_words']}, "
-              f"coloured {counts['f_coloured']}")
+              f"coloured {counts['f_coloured']}; method 2: (i) {two['first_screen']['sum_abcd']}, "
+              f"(ii) {two['document']['sum_abcd']}, (g) {two['g_hidden_words']['words']}, "
+              f"(h) {two['h_closed_controls']['controls']}")
 
     def snap(self, page, browser, name):
         if not self.shots:
@@ -381,10 +430,8 @@ class Run:
         print(f"{bname}: {wait_for_memory():.0f} GB free")
         try:
             browser = launch(pw, bname)
-        except Exception as error:   # noqa: BLE001 - a browser that cannot start is recorded with its cause
-            self.browsers[bname] = {"status": "not captured", "reason": plain_reason(error)}
-            print(f"{bname}: not captured: {self.browsers[bname]['reason']}")
-            return
+        except Exception as error:   # noqa: BLE001 - a listed engine that cannot start fails the capture (ADR-107)
+            raise SystemExit(cannot_start(bname, error)) from None
         self.browsers[bname] = {"status": "captured", "version": browser.version}
         failures = []
         try:
@@ -437,6 +484,38 @@ class Run:
             "touch": f"has_touch and is_mobile at widths up to {TOUCH_MAX} px",
             "browsers": self.browsers,
             "census": self.census,
+            "census_two": self.census_two_document(),
+        }
+
+    def census_two_document(self):
+        from census import CENSUS_METHOD, INVENTORY
+        return {
+            "about": "Method 2 of the idle census (package 1D; PRESENCE_ARCHITECTURE.md §11, ADR-103), counted on the "
+                     "same pages in the same state as `census`. Layout: census -> viewport -> app -> browser -> "
+                     "theme -> {first_screen, document, g_hidden_words, h_closed_controls}. Compare method 2 with "
+                     "method 2 only: its containers and words follow other rules than `census` (method 1).",
+            "method": CENSUS_METHOD,
+            "measured_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "commit": self.args.commit or git_commit(),
+            "inventory": {"file": "docs/ui/feature-parity.json",
+                          "sha256": hashlib.sha256(INVENTORY.read_bytes()).hexdigest()},
+            "landing_sections": LANDING,
+            "counts": {
+                "first_screen": "count (i): a-f of what the viewport shows without scrolling",
+                "document": "count (ii): a-f of everything reachable on the landing view by scrolling, without "
+                            "activating anything",
+                "c_containers": "role article, region, group, complementary, form, banner, contentinfo, main, "
+                                "navigation, search or separator; or a non-inline box with a border, a shadow, or a "
+                                "background other than what is behind it",
+                "e_words": "words a person can see: not visually hidden (those are in g)",
+                "g_hidden_words": "visually hidden words not under aria-hidden, and words of hidden elements in the "
+                                  "landing sections; allowed only with an inventory row (skip link, live region, "
+                                  "name of a visible element, heading) or, for hidden elements, a conditional `shows`",
+                "h_closed_controls": "controls behind closed details, collapsed regions, closed dialogs or menus and "
+                                     "hidden elements of the landing sections; matched when a row lists the control "
+                                     "and names the disclosure",
+            },
+            "census": self.census_two,
         }
 
 
@@ -468,6 +547,10 @@ def counts_only(doc):
 
 def compare(old, new):
     a, b = counts_only(old), counts_only(new)
+    if "census_two" in old and "census_two" in new:   # method 2 as well, when both runs have it
+        a = {"census": a, "census_two": old["census_two"]["census"]}
+        b = {"census": b, "census_two": new["census_two"]["census"]}
+        return [f"{key} {d}" for key in a for d in compare({"census": a[key]}, {"census": b[key]})]
     diffs = []
     for vp in sorted(set(a) | set(b)):
         for app in sorted(set(a.get(vp, {})) | set(b.get(vp, {}))):
@@ -484,11 +567,15 @@ def main():
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="curated WebP before-images")
     ap.add_argument("--raw", type=Path, default=DEFAULT_RAW, help="raw PNG captures (git ignores the default)")
     ap.add_argument("--census", type=Path, default=DEFAULT_CENSUS, help="where census.json is written")
-    ap.add_argument("--browsers", default=",".join(BROWSERS))
+    ap.add_argument("--browsers", default=os.environ.get("NSF_E2E_BROWSERS", "chromium"),
+                    help="comma-separated engines (default: NSF_E2E_BROWSERS, else chromium); one that cannot start "
+                         "fails the capture")
     ap.add_argument("--census-only", action="store_true", help="landing views only, no screenshots")
     ap.add_argument("--check", type=Path, help="an earlier census.json the counts must match exactly")
     ap.add_argument("--scratch", type=Path, help="parent of the temporary folder (servers, XDG folders)")
+    ap.add_argument("--commit", help="the measured commit, recorded in census_two (default: git rev-parse HEAD)")
     a = ap.parse_args()
+    browsers = listed_browsers(a.browsers)
     parts = set(filter(None, a.only.split(","))) or set(PARTS)
     if parts - set(PARTS):
         ap.error(f"unknown parts: {sorted(parts - set(PARTS))}")
@@ -506,6 +593,13 @@ def main():
     doc = None
     try:
         if parts & {"console", "offline", "pocket"}:
+            with sync_playwright() as pw:   # every listed engine must start before any server does
+                for bname in browsers:
+                    wait_for_memory()
+                    try:
+                        launch(pw, bname).close()
+                    except Exception as error:   # noqa: BLE001 - its reason is the message
+                        raise SystemExit(cannot_start(bname, error)) from None
             run = Run(a, scratch)
             try:
                 if parts & {"console", "offline"}:
@@ -513,7 +607,7 @@ def main():
                 if "pocket" in parts:
                     run.start_pocket()
                 with sync_playwright() as pw:
-                    for bname in filter(None, a.browsers.split(",")):
+                    for bname in browsers:
                         run.browse(pw, bname, parts)
             finally:
                 run.close()

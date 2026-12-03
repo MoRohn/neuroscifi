@@ -300,10 +300,51 @@ scripting p95 1.3 ms and one completed request.
   CPU or network throttling. `test_presence_perf.py` has the x4 CPU-throttled entity figures.
 - **The two voice e2e files.** They were not run, for the reason given in section 3.
 
-## 6. Files
+## 6. The idle census, second count (package 1D)
+
+`tests/e2e/census.py` now holds two methods. Method 1 is package 1B's first-screen census, unchanged; method 2
+(`census_two`, PRESENCE_ARCHITECTURE.md §11, ADR-103) counts (a)-(f) as (i) the first screen and (ii) the whole idle
+document, counts containers by role and visible boundary instead of by tag, finds visually hidden words by what they
+look like (g), and lists the controls behind closed disclosures (h), each judged against `docs/ui/feature-parity.json`.
+Compare method 2 only with method 2: its containers include landmarks (header, nav, main), so its count (i) is 1 to 7
+higher than method 1's on the same page.
+
+Measured on a `git archive` copy of `dc64085` (the product imported from that copy, asserted), Chromium 153 as in 1B,
+the eight viewports, both themes, the same fixture state, census-only:
+`scripts/ui/presence_capture.py --census-only --browsers chromium --commit dc64085… --check census.json`. The run
+reproduced every method-1 count of `census.json` exactly (48 entries; "census matches"), three times. The new key
+`census_two` holds the counts, `measured_at`, the commit, `method: 2` and the inventory's SHA-256. Light and dark gave
+the same counts everywhere.
+
+Sum (a)+(b)+(c)+(d), method 2 (ranges over the class's viewports; phone 320/390/430, tablet 820×1180/1180×820,
+desktop 1440/1920/2560):
+
+| | Count (i) | Count (ii) | Words (i) | Words (ii) | (g) words | (h) controls |
+|---|---|---|---|---|---|---|
+| console, phone | 12-15 | 98 | 49-129 | 467 | 10 | 1 |
+| console, tablet | 27-28 | 98 | 162-195 | 467 | 10 | 1 |
+| console, desktop | 34-47 | 98 | 212-384 | 467 | 10 | 1 |
+| Pocket paired, phone | 10-14 | 93 | 30-55 | 526 | 322 | 45 |
+| Pocket paired, tablet | 32-41 | 93 | 88-153 | 526 | 322 | 45 |
+| Pocket paired, desktop | 34-48 | 93 | 95-231 | 526 | 322 | 45 |
+| Pocket unpaired, phone | 10-18 | 55 | 53-72 | 211 | 181 | 33 |
+| Pocket unpaired, tablet | 26-41 | 55 | 94-133 | 211 | 181 | 33 |
+| Pocket unpaired, desktop | 32-50 | 55 | 106-188 | 211 | 181 | 33 |
+
+Count (ii) does not change with the viewport on these pages: nothing on them is hidden or shown by width. Most of
+(g) is words in `hidden` elements of the landing sections that no inventory row with a conditional `shows` covers
+(Pocket's state-dependent boxes: the pairing form, the outbox, the voice consent and confirmation, the research
+section before pairing); the visually hidden words proper are the skip links and the console's hidden table captions,
+which rows name, and Pocket's voice field label "Message", which none does. Of the (h) controls, 1 (console), 7
+(Pocket paired) and 9 (Pocket unpaired) belong to no row that names their disclosure; the census lists each.
+"50 % fewer" means at most half of each number above, per viewport.
+
+## 7. Files
 
 - `scripts/ui/presence_perf.py`: the measuring script (rerun it after the redesign with the same arguments).
 - `docs/presence-project/baseline/perf.json`: every run (3 views x 3 viewports x 3 repeats), the load average
   beside each, the summary (median, min, max and range per metric), and the existing `test_presence_perf.py`
   measurements of the same commit.
+- `docs/presence-project/baseline/census.json`: the idle census, method 1 (`census`, 1B) and method 2
+  (`census_two`, 1D, section 6), with every item (g) and (h) found; `tests/e2e/census.py` counts it.
 - This file.
