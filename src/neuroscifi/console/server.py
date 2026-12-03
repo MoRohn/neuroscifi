@@ -54,6 +54,9 @@ ASSETS.update(voice_assets())
 # first-party files (the same bytes the explorable documents inline, pinned by hash in check/explorable.py).
 from . import artifacts as artifact_view  # noqa: E402
 ASSETS["/artifacts.mjs"] = ("artifacts.mjs", "text/javascript; charset=utf-8")
+# The Workspace presenter (PRESENCE package 5B; docs/ui/PRESENCE_ARCHITECTURE.md section 8): its registry and styles.
+ASSETS["/workspace.mjs"] = ("workspace.mjs", "text/javascript; charset=utf-8")
+ASSETS["/workspace.css"] = ("workspace.css", "text/css; charset=utf-8")
 ASSETS["/artifacts/explorable.mjs"] = (str(WEB.parent.parent / "artifacts" / "web" / "explorable.mjs"),
                                        "text/javascript; charset=utf-8")
 ASSETS["/artifacts/explorable.css"] = (str(WEB.parent.parent / "artifacts" / "web" / "explorable.css"),

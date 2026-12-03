@@ -979,52 +979,107 @@ printed in a terminal with `nsf web show ID` (`webcortex/cli.py:1207`), and its 
 
 ### 8.2 The registry
 
-`console/web/workspace.mjs` (package 5B):
+`console/web/workspace.mjs` (package 5B) exports exactly these:
 
 ```js
 export const LAYOUTS = Object.freeze(['reading', 'wide', 'gallery', 'audio', 'interactive', 'compare']);
-// render: (item, body, ctx) -> Promise<void> | void; leave: () -> void (stop a sound, unmount a model)
-export function register(kind, { layout, render, leave = null });
-export function presenterFor(item);     // by item.kind; an unknown kind -> the 'unknown' presenter, never an error
-export function present(item, pane, ctx);   // sets pane.dataset.layout, draws the provenance line first, then render()
-export function leave();                // called by the router when leaving the destination (console.js:3335 today)
+export const PROVENANCE_CLASSES = Object.freeze(['verified', 'owner', 'made', 'inferred', 'imagined', 'unsupported', 'unknown']);
+export function register(kind, { layout, title, provenance, exportHint, actions, render });  // once per kind
+export function kinds();                    // the registered kinds
+export function presenterFor(item);         // {kind, layout, title, provenance, actions, exportHint, mount}
+export function present(item, pane, ctx);   // one item per pane: sets pane.dataset.layout, mounts, returns ready
+export function leave();                    // disposes the shown item and removes pane.dataset.layout
 ```
 
-The kinds that exist today, and the renderer each keeps:
+- `register`: `layout` is a name of `LAYOUTS` or a function of the item; `title`, `provenance`, `exportHint` and
+  `actions` are functions of the item; `render(item, body, v, ctx)` draws the content into `body`. Registering a kind
+  that has a presenter throws.
+- `presenterFor(item)` never throws: an item whose kind has no presenter gets the `unknown` presenter.
+- `mount(root, item, ctx)` draws the item it is given, by that item's own kind, appended to `root`, and returns
+  `{node, ready, dispose}`. `ready` settles when the drawing is done. `dispose()` stops a sound, unmounts a model,
+  removes the listeners it added and its nodes; after it nothing more is read or drawn.
+- The frame draws, in order: the provenance line (8.3), the title, the content, and the export commands, each
+  command in a code element of its own.
+- `provenance` is `{cls, words, source, when}`: `cls` is a name of `PROVENANCE_CLASSES`, `words` the label, `source`
+  where it came from (or null), `when` seconds since 1970 (or null).
+- `exportHint` is a list of `{words, command}`. Commands are the command line's, built only from an id the server
+  makes (`artifact-` and 32 hex digits, a task's UUID, a revision number):
+  - something kept or made: `nsf artifact export ID FILE`; a held file: `nsf artifact forget ID` and
+    `nsf artifact release ID`;
+  - a research report: `nsf web show ID`;
+  - a graph: `nsf graph show ID` and `nsf graph export ID FILE`;
+  - knowledge: `nsf web knowledge` (no command prints one item by its number);
+  - nothing to export: the frame says "There is no command to keep a copy of it."
+- `actions` is a list of `{name, label}` that the page wires and draws beside the item: `forget` ("Forget") for
+  something kept or made, then `leave()` once it is forgotten. The presenter draws no action button.
 
-| Kind | Source today | Layout |
+Item shapes:
+- something kept or made: the detail of `GET /api/artifacts/{id}` as the server sends it; its kind is the server's
+  `view`, and counts only with an id of the form `artifact-` and 32 hex digits;
+- a research report: `{kind: 'report', task}`, `task` from `GET /api/web/tasks/{id}` (the report is `task.result`);
+- a knowledge item: `{kind: 'knowledge', knowledge}`, one item of `GET /api/web/knowledge`;
+- a graph: `{kind: 'graph', graph}`, from `GET /api/graphs/{id}`.
+An item names its own kind only as `report`, `knowledge`, `graph` or `unknown`.
+
+`ctx`: the page's helpers as the "Made and kept" view receives them (`h`, `rich`, `table`, `technical`, `kv`,
+`badge`, `fmtBytes`); `content(id, 'text'|'bytes')` (the stored file), `image(id)` (`{url}`, the short-lived picture
+address under `/artifact-image/`), `explorable()` (the runtime module: `artifacts.mjs` `loadExplorable`), and
+`draw.report(task, {h})`, `draw.knowledge(knowledge, {h})`, `draw.graph(graph, {h})` (a node or a list of nodes; a
+renderer that builds with the given `h` has its listeners removed by `dispose()`). The presenter never fetches.
+
+The kinds and the renderer each uses:
+
+| Kind | Renderer | Layout |
 |---|---|---|
-| `report` | `reportBody(r, t)` (`console.js:2002`), with `reasoningBlock` (`:1587`) and the comparison table (`:2008-2012`) | `reading` (a comparison: `compare`) |
-| `document` | `showDocument` (artifacts `x.view === 'document'`, `artifacts.mjs:215`) | `reading` |
-| `held` | the hold notice (`artifacts.mjs:211`) | `reading` |
-| `table` | `tableOf` (`artifacts.mjs:213-214`) | `wide` |
-| `svg` | `showSvg` (`artifacts.mjs:212`) | `gallery` |
-| `raster` | `showRaster` (`artifacts.mjs:218`) | `gallery` |
-| `sound` | `soundBlock` (`artifacts.mjs:216`) | `audio` |
-| `explorable` | `showExplorable` (`artifacts.mjs:217`) | `interactive` |
-| `unknown` | "This view cannot show it…" with the export command (`artifacts.mjs:219`) | `reading` |
-| `knowledge` | one knowledge item as the list draws it today (`renderKnowledge`, `console.js:2202`), with its versions, sources and review actions | `reading` |
-| `graph` | one graph as its detail panel draws it today (`showGraph` and `renderGraph`, `console.js:1108-1125`; `GET /api/graphs/{id}`) | `interactive` |
+| `report` | `ctx.draw.report`: today's `reportBody(r, t)` (`console.js`), with `reasoningBlock` and the comparison table | `reading` (a comparison: `compare`) |
+| `document` | `showDocument` (artifacts `view` `document`, `artifacts.mjs`) | `reading` |
+| `held` | the hold notice (`artifacts.mjs`) | `reading` |
+| `table` | `tableOf` (`artifacts.mjs`) | `wide` |
+| `svg` | `showSvg` through the allow-list (`artifacts.mjs`) | `gallery` |
+| `raster` | `showRaster` (`artifacts.mjs`) | `gallery` |
+| `sound` | `soundBlock` (`artifacts.mjs`) | `audio` |
+| `explorable` | `showExplorable`, the explorable runtime's own mount (`artifacts.mjs`) | `interactive` |
+| `unknown` | "This view cannot show it…" with the export command; the server's `view` `facts` is this kind (`artifacts.mjs` `cannotShow`) | `reading` |
+| `knowledge` | `ctx.draw.knowledge`: one knowledge item as the list draws it today (`console.js`), with its versions, sources and review actions | `reading` |
+| `graph` | `ctx.draw.graph`: one graph as its detail panel draws it today (`console.js`) | `interactive` |
 
-`kind` is today's `x.view` for artifacts (set by the server, `console/artifacts.py`) and `'report'` for a research
-task. Video has no renderer and no kind today, and Pocket shows no artifacts (ADR-079); neither is claimed. A future
-kind is one `register` call.
+Video has no renderer and no kind, and Pocket shows no artifacts (ADR-079); neither is claimed. A future kind is a
+`register` call and the server field that names it.
 
 ### 8.3 Provenance classes that must stay visibly apart
 
-| Class (directive §9) | Where it comes from in today's data | Words today |
-|---|---|---|
-| verified | claim clusters `corroborated` or `supported` (`console.js:1438`, `:1601`); knowledge items with provenance `verified_conclusion` (`provenance.py:31-32`) | "Corroborated", "C1: Supported" |
-| owner-provided | artifacts not `made` (`artifacts.mjs:155`); knowledge `user_asserted` (`provenance.py:32`); your answers to questions (recorded as a teacher's intervention, `index.html:127`) | "Given by you" |
-| system-made | artifacts with `made` (`artifacts.mjs:155`; the page's own sentence at `index.html:278`) | today "Made by NeuroSciFi, not evidence"; the product's name in it follows the identity audit (2D, ADR-108), so "Made by NeuroSF, not evidence" if the audit keeps a name. The meaning, "made here, not evidence", never changes |
-| inferred | a model-written answer (`generated_by: model:<name>`, `console.js:1577-1600`); imagined records of kind `inference` (`console.js:528`); suggested routes of a functional map (`console.js:2984`); relations "the system's claim" (`artifacts.mjs:371`) | "Model-written summary", "model conclusion", "Coactivation is not connection" |
-| imagined | the imagined store, kinds `simulation` and `speculation` (`provenance.py:15-20`; `console.js:528`, `:533`) | "Imagined, not evidence", "what-if", "possibility" |
-| unsupported | `single_source`, `contested`, `insufficient` (`console.js:1438-1439`); a template answer when no model sentence survived (`console.js:1590-1595`); "No sources were read" (`console.js:2035`) | "Single source", "Contested", "Insufficient evidence" |
+The presenter draws the item's provenance line before its content, from these server fields only:
 
-Rules: `present()` draws the item's provenance line **before** its content, from these server fields only; an item
-whose class cannot be read shows "Not established", never "verified"; the six classes differ by their words first,
-and by shape or weight second, never by colour alone (the palette rule allows no hue for them, section 12); no
-renderer may drop a citation, a limitation (`console.js:2024-2028`) or a freshness note (`:2029-2034`).
+| Class | Item and field | Words |
+|---|---|---|
+| `verified` | knowledge with provenance `verified_conclusion`, status `accepted`, not stale and not contested | "Last verified" |
+| `owner` | something kept with `origin == 'given'` | "Given by you" |
+| `owner` | knowledge with provenance `user_asserted`, status `provisional` or `accepted`, not stale and not contested | "Asserted by you" |
+| `made` | something kept with `origin == 'made'` | "Made by NeuroSciFi, not evidence" |
+| `inferred` | a report whose `reasoning` holds a model-written answer | "Model-written summary" |
+| `inferred` | knowledge with provenance `verified_conclusion` and status `provisional` | "Last checked against sources" |
+| `inferred` | a graph with origin `learner` | "Learned from datasets" |
+| `imagined` | no item the Workspace opens | — |
+| `unsupported` | a report with no sources read | "No sources were read." |
+| `unsupported` | a report whose `reasoning` is the template (no model sentence survived) | "Extractive summary (template)" |
+| `unsupported` | knowledge that is contested; knowledge that is stale | "Contested", "Stale" |
+| `unsupported` | knowledge with status `rejected`, `superseded` or `archived` | "Rejected", "Replaced by a newer version", "Archived" |
+| `unknown` | a report with no `reasoning`, where today's page heads the answer "Answer" | "Answer" |
+| `unknown` | no provenance field; any other origin (`fetched`); a graph with origin `founding` ("Founding graph: not learned here"); a report not finished | "Not established" |
+
+Rules:
+- An item whose class cannot be read shows "Not established", never "verified"; "verified" means accepted, not stale
+  and not contested.
+- The line then names where the item came from ("Made from …", "Research task ID (origin)", "From 2 sources",
+  "Lineage: …", or "source not recorded") and when.
+- Control and direction-changing characters in a title or a source become spaces, as the artifact store cleans a
+  label.
+- The seven classes differ by their words first and by shape second (`workspace.css`: the edge's style and width,
+  the words' underline or slant), never by colour alone; contrast settings change colours only.
+- No renderer may drop a citation, a limitation or a freshness note.
+- `fetched`: nothing writes this origin. The first writer of it changes the server's `provenance` field and the
+  "Made and kept" page's badge to a choice on `origin` with three answers in the same change; until then the page's
+  badge keys on `made`, and the Workspace says "Not established" for it.
 
 ### 8.4 Knowledge and graph items
 

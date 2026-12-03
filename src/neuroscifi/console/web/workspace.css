@@ -1,0 +1,93 @@
+/* The Workspace presenter (workspace.mjs): the frame of one item, its provenance line, its export line, the content
+   layouts of architecture section 8.2 (reading, wide, gallery, audio, interactive, compare), and the work area's two
+   panes and expanded state (docs/ui/RESPONSIVE_SPEC.md section 3.2). The frame around it (the entity's column, band or
+   strip and the columns per device class) is shell.css's; this file lays out only what is inside the content column.
+   Every rule is under a .ws- class, so linking this file changes nothing on a page that has none. Tokens only (ui.css,
+   shell.css); logical properties; no colour carries meaning on its own. */
+
+/* The lengths this file uses, named once. */
+.ws-area, .ws-frame {
+  --ws-edge: 3px;            /* the provenance line's edge */
+  --ws-edge-double: 6px;     /* a double edge needs room for two lines and the gap */
+  --ws-edge-thin: 1px;
+  --ws-pane-min: 480px;      /* RESPONSIVE_SPEC 3.2: each of two panes side by side */
+  --ws-stage-min: 18rem;     /* the least height of an interactive model */
+  --ws-media-max: 75svh;     /* the tallest a picture is drawn */
+  --ws-viewport: 100svh;     /* the whole visible height */
+}
+
+/* The work area: one pane, or two (Open beside, package 6A). The container query decides, never the device: from
+   1100px of work-area width (RESPONSIVE_SPEC 3.2; a container query cannot read a custom property) the panes stand
+   side by side; below that they stack. */
+.ws-area { container: ws-area / inline-size; display: grid; gap: var(--sp-5); min-inline-size: 0; }
+.ws-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
+@container ws-area (min-width: 1100px) {
+  .ws-panes[data-panes="2"] { grid-template-columns: repeat(2, minmax(var(--ws-pane-min), 1fr)); }
+}
+.ws-pane { min-inline-size: 0; }
+/* Expanded (owner decision O19 (b)): the item takes the rest; what is beside it steps aside. The entity's host is not
+   part of the work area, so it stays where it is. */
+.ws-area[data-expanded="true"] .ws-aside { display: none; }
+.ws-area[data-expanded="true"] .ws-frame { min-block-size: calc(var(--ws-viewport) - var(--header-h) - var(--sp-6)); }
+
+/* One item. */
+.ws-frame { display: grid; gap: var(--sp-3); align-content: start; min-inline-size: 0; padding-block: var(--sp-4);
+  overflow-wrap: anywhere; animation: ws-enter var(--dur-base) var(--ease-out) both; }
+.ws-title { margin: 0; font-size: var(--fs-xl); line-height: var(--lh-tight); }
+.ws-title:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-gap); }
+.ws-body { min-inline-size: 0; }
+
+/* The provenance line comes first. Its class is said in words, and drawn as a shape of its own: the edge's style and
+   width, and the words' underline or slant. Contrast settings change colours only, so every shape stays.
+     verified      solid edge
+     owner         double edge
+     made          dashed edge
+     inferred      dotted edge
+     imagined      dotted edge, the words underlined with dots
+     unsupported   thin solid edge, the words underlined with a wave
+     unknown       no edge, the words slanted */
+.ws-provenance { margin: 0; padding-inline-start: var(--sp-3); border-inline-start: var(--ws-edge) solid var(--line-strong);
+  color: var(--ink-muted); font-size: var(--fs-sm); line-height: var(--lh-body); }
+.ws-provenance[data-provenance="verified"] { border-inline-start-style: solid; }
+.ws-provenance[data-provenance="owner"] { border-inline-start-style: double; border-inline-start-width: var(--ws-edge-double); }
+.ws-provenance[data-provenance="made"] { border-inline-start-style: dashed; }
+.ws-provenance[data-provenance="inferred"] { border-inline-start-style: dotted; }
+.ws-provenance[data-provenance="imagined"] { border-inline-start-style: dotted; }
+.ws-provenance[data-provenance="imagined"] .ws-prov-words { text-decoration-line: underline; text-decoration-style: dotted; }
+.ws-provenance[data-provenance="unsupported"] { border-inline-start-style: solid; border-inline-start-width: var(--ws-edge-thin); }
+.ws-provenance[data-provenance="unsupported"] .ws-prov-words { text-decoration-line: underline; text-decoration-style: wavy; }
+.ws-provenance[data-provenance="unknown"] { border-inline-start-style: none; }
+.ws-provenance[data-provenance="unknown"] .ws-prov-words { font-style: italic; }
+.ws-prov-words { font-weight: 600; }
+.ws-prov-source, .ws-prov-when { unicode-bidi: isolate; }
+
+/* The export line: each command a person copies whole. */
+.ws-export { margin: 0; }
+.ws-command { user-select: all; overflow-wrap: anywhere; font-family: var(--font-mono); }
+
+/* The layouts. */
+.ws-reading .ws-body, .ws-audio .ws-body { max-inline-size: var(--measure); inline-size: 100%; margin-inline: auto; }
+.ws-reading .ws-title, .ws-reading .ws-provenance, .ws-reading .ws-export,
+.ws-audio .ws-title, .ws-audio .ws-provenance, .ws-audio .ws-export { max-inline-size: var(--measure); inline-size: 100%;
+  margin-inline: auto; box-sizing: border-box; }
+.ws-wide .ws-body, .ws-compare .ws-body { inline-size: 100%; overflow-x: auto; }
+.ws-gallery .ws-body { display: grid; justify-items: center; gap: var(--sp-3); }
+.ws-gallery .ws-body figure { margin: 0; max-inline-size: 100%; }
+.ws-gallery .ws-body svg, .ws-gallery .ws-body img { max-inline-size: 100%; max-block-size: var(--ws-media-max); block-size: auto; }
+.ws-interactive .ws-body { inline-size: 100%; min-block-size: var(--ws-stage-min); overflow: auto; }
+
+@keyframes ws-enter { from { opacity: 0; transform: translateY(var(--sp-2)); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-frame { animation: none; }
+}
+
+@media (prefers-contrast: more) {
+  .ws-provenance { border-inline-start-color: var(--ink); color: var(--ink); }
+}
+
+@media (forced-colors: active) {
+  .ws-frame { border: var(--ws-edge-thin) solid CanvasText; padding-inline: var(--sp-3); }
+  .ws-provenance { border-inline-start-color: CanvasText; }
+  .ws-title:focus-visible { outline-color: Highlight; }
+}
