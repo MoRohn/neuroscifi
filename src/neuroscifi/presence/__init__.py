@@ -15,10 +15,11 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent / "web"
 MIME = {".mjs": "text/javascript; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8"}
-# Served by the console and by Pocket; POCKET is also cached by Pocket's service worker shell (pocket/web/sw.js).
+# Served by the console and by Pocket; POCKET is also cached by Pocket's service worker shell (pocket/web/sw.js), except
+# destinations.mjs, shell.mjs and shell.css, which join the worker's list when Pocket's page first loads them (3C).
 SHARED = ("ui.css", "theme-boot.js", "theme.css", "theme.mjs", "contracts.mjs", "geometry.mjs", "canonical.mjs", "composer.mjs",
           "validator.mjs", "interpreter.mjs", "planner.mjs", "motion.mjs", "renderer.mjs", "a11y.mjs", "channel.mjs",
-          "presence.mjs")
+          "presence.mjs", "destinations.mjs", "shell.mjs", "shell.css")
 POCKET = SHARED + ("pocket-boot.mjs",)
 CONSOLE = SHARED + ("console-boot.mjs", "gallery.html", "gallery.mjs", "gallery.css")
 

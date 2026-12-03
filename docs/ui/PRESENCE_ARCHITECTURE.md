@@ -301,6 +301,8 @@ Deleting an assertion without a replacement is a blocker (plan §0 rule 8).
 | Pocket's `#navresearch` and `#navvoice` visible once allowed (`tests/e2e/test_pocket_uat.py:683-687`) | 3C | the two ids move to the Research and Voice entries of Pocket's menu; the test asserts they lose `hidden` once allowed and are visible when the menu is open |
 | `test_pocket_navigation_shows_the_small_indicator`: the small indicator `#navresearch svg.pc-ind` (`test_presence.py:621-657`) | 3C, 4A | the indicator (`presence.mjs:175-185`, `pocket-boot.mjs:16-18`) moves with `#navresearch` into the menu entry (owner decision O9, default (a)); the same assertions run with the menu open |
 | "Field session" in the offline shell (`tests/js/offline_check.mjs:39`) | 3C | unchanged: the field session stays in Pocket's document |
+| the ids and counts that today's scripts address in a navigation link (`research-ui.mjs:128` `navresearch`, `pocket-voice.mjs:7` `navvoice`, `console.js:365-366` and `:1653` `openCount` and `activeCount`) | 3A (the table and the shell), 3C | the table's `navId` field names the id a menu entry's link carries (Pocket's Research `navresearch`, Voice `navvoice`); `count` names its count element. The shell builds every entry and adopts or makes every count when it mounts, before the menu first opens, and keeps an entry that is not allowed in the document with `hidden`. Each entry has an empty slot `[data-slot="ind"]` for the indicator (`shell.slot(id)`). A node check fails if a script addresses a navigation id that no entry carries |
+| Pocket's Research shown only under today's condition (`research-ui.mjs:128`) | 3C | Pocket feeds `capabilities.research` with that whole condition: research on, or saved answers, or sharing, or questions waiting to send. So saved answers stay reachable offline. `capabilities.voice` is `pocket-voice.mjs`'s `available()` |
 | the h1 "Pocket" (`tests/e2e/test_pocket.py:211`) | 3C | the h1 stays; it may be visually hidden, and the role-and-name query still finds it |
 | one `.nsf-wm` wordmark per page header (`tests/test_brand_wordmark.py:108-120`) and the tagline kept (`:68-78`) | 2B (the brand files), 2D-build (the headers; it owns the file from then on) | 2B: no tagline, subtitle or `<desc>` in any brand file; the emblem hash lock (`:18-25`) stays, and the header emblem's path data, transforms and node centres equal the icon's (A2). 2D-build: one emblem block per page header, no `.nsf-wm` in any app page, and `tests/test_brand_identity.py` (new) for the rest of `BRAND_IDENTITY.md` §12 |
 | the Theme and Motion selects in the entity's panel: `test_presence.py:219` and `:236` (Theme, in `test_theme_toggle_mid_animation_keeps_state_and_motion`), `:457` and `:462` (Motion, in `test_reduced_motion_is_static_and_distinguishable`), `:669` (Theme, in `test_presence_axe`), in both apps | 5E (it owns `test_presence.py` in wave 3) | each select is reached on System › Appearance (`go(page, 'appearance')`, both apps) instead of the panel; the same label and the same option are selected, and the test then returns to the view it was checking (the entity's state and motion are checked as before, the axe run covers both pages). The entity's panel is asserted to link to `#appearance` |
@@ -464,13 +466,25 @@ checks (3A's node check and 7A's e2e).
 ```js
 export const GROUPS = Object.freeze(['Presence', 'Workspace', 'Mind', 'System']);
 export const MODES = Object.freeze(['presence', 'workspace', 'control']);
-export const DESTINATIONS = Object.freeze([ /* entries, below */ ]);
+export const APPS = Object.freeze(['console', 'pocket']);
+export const DEFAULT_ID = 'presence';
+export const CONSUMED = Object.freeze({ console: ['#token='], pocket: ['#pair='] });   // rule 2
+export const DESTINATIONS = Object.freeze([ /* entries, below: one per app and destination */ ]);
 export function forApp(app) /* -> entries of that app, in menu order */;
 export function byId(app, id) /* -> entry | null */;
-// The routing rules of section 3.1, minus the DOM: `sectionOf(id)` is supplied by the page (the id of the destination
-// section that contains element `id`, or null). Returns { dest, anchor } where anchor is an element id or null;
-// { dest: null, anchor } for rule 5; the default destination for rules 1 and 6.
-export function resolve(app, hash, { sectionOf = () => null } = {});
+export function isItemId(id) /* -> true for a safe item id: one path segment */;
+// true, false, or null while the server has not answered. capabilities[dest.needs] is the app's whole condition
+// for the destination. Pocket never gets an owner-only entry. Never reads the viewport or the mode.
+export function isAllowed(dest, app, capabilities = {});
+export function groupsFor(app, capabilities = {}) /* -> the four groups, each with its allowed listed entries */;
+// The routing rules of section 3.1, minus the DOM. The page supplies `sectionOf(id)` (the destination section that
+// holds element `id`, or null) and `exists(id)`. With `capabilities`, a destination the server refuses opens the
+// default instead. Returns { dest, mode, group, item, anchor, rule, replace, consumed, refused, allowed }:
+// `consumed: true` with `dest: null` for rule 2; `dest: null` with an anchor for rule 5; `replace: true` when the
+// address must be rewritten (rule 6, or a refusal, with `refused` naming the destination).
+export function resolve(app, hash, { sectionOf = () => null, exists = () => false, capabilities = undefined } = {});
+export function rank(query, entries);           // section 6.2
+export function search(query, app, capabilities = {});
 ```
 
 ### 5.1 The entry shape, with two full examples
@@ -490,11 +504,17 @@ export function resolve(app, hash, { sectionOf = () => null } = {});
   keywords: ['ask', 'question', 'report', 'history', 'monitor', 'sources', 'web'],
   owner: true,                    // owner-only: every console entry; never a Pocket entry
   count: 'activeCount',           // optional: id of an existing element whose text the menu shows ("2 active")
+  navId: null,                    // optional: the id the menu entry's link carries (Pocket: 'navresearch', 'navvoice')
+  needs: null,                    // optional: the capability that allows it (Pocket: 'research', 'voice')
+  item: null,                     // optional: { kind, mode: 'workspace' }, below
   ask: true,                      // the composer is shown on this destination
   menu: true,                     // listed in the menu
   order: 20,                      // position inside its group
 }
 ```
+
+The menu shows `label`. The table holds one entry per app: the console's and Pocket's Research are two entries,
+each with its own `app`, `label` and `owner`.
 
 ```js
 {
@@ -640,17 +660,23 @@ keyword that starts with it, (3) a label or hint that contains it; ties keep `or
 | Key | Where | Does |
 |---|---|---|
 | Ctrl+K / Cmd+K | anywhere, even in a text field | opens the menu; again closes it |
-| `/` | anywhere except a text field | opens the menu |
+| `/` | anywhere except a text field | opens the menu; never closes it |
 | Esc | in the menu | closes it; focus returns to the button that opened it |
 | ↓ / ↑ | in the menu | moves through the visible entries (from the search field, ↓ enters the list) |
 | Home / End | in the list | first / last entry |
 | Enter | on an entry | goes there; the menu closes; focus moves to the destination's heading |
 | Tab / Shift+Tab | in the menu | moves through it; focus stays inside the dialog while it is open |
-| `g` then `p` | anywhere except a text field | goes to Presence |
+| `g` then `p` | anywhere except a text field | goes to Presence, when `p` follows `g` within 1,000 ms (a click in between ends the wait) |
 | `?` | anywhere except a text field | opens the list of shortcuts (package 6A) |
 
 Single-key shortcuts never act while the focus is in a text field, a select or a content-editable element (the same
 test `presence.mjs:14-16` uses for typing).
+
+**The single-key preference** (WCAG 2.1.4). `/`, `?` and `g p` are on by default. A person can turn them off with the
+switch "Single-key shortcuts" on Appearance (3B and 3C put it there). The shell keeps the choice in `localStorage`
+under `nsf.single-keys` (`'on'` or `'off'`, named like `nsf.theme`), reads it at mount and when another tab changes
+it, and exposes it as `shell.singleKeys.get()` and `.set(on)`. While they are off, the menu button's
+`aria-keyshortcuts` is `Control+K Meta+K`. Ctrl/Cmd+K always works.
 
 ### 6.3 The attention chip: exactly which real states light it
 
@@ -675,8 +701,13 @@ event on `window`: `nsf:capture` with `{ source, kind, on }`, where `source` is 
 `voice-client.mjs`, where it already sends `nsf:voice`, `:154`), `dictation` (Pocket's Dictate, `research-ui.mjs:848-860`
 and its stop), `mark-voice` ("Mark an activity" by voice, `mobile.js:232-242`), `voice-check` (the guided voice check,
 `voice-check.mjs:77`) or `sensing` (`mobile.js`, row 3); `kind` is `microphone`, `camera` or `sensors`; `on` is
-true at start and false at every way it ends (stopped, finished, failed, the page hidden). The shell keeps one entry
-per source and lights rows 2 and 3 from it, whichever page is showing. So a live microphone on a hidden page (the
+true at start and false at every way it ends (stopped, finished, failed, the page hidden). The shell keeps one row
+per source and kind, so sensing's microphone and camera never switch each other off, and lights rows 2 and 3 from
+them, whichever page is showing. A start whose source or kind is not one of these lights a generic row 2,
+"Microphone or camera in use", which the same source and kind turn off; a live capture is never dropped. The apps
+mount the shell before any capture can start; a capture already live at mount is declared in `captures` (or with
+`shell.replay`). Row 6 takes `{ ok, text }`: the app says whether the link is right, and the shell shows `text`
+only while `ok` is false. So a live microphone on a hidden page (the
 router hides sections, which it did not before) always shows. `nsf:voice` stays as it is for the entity
 (`presence.mjs:101-102`). Who adds each dispatch: 3B for `voice-client.mjs` and `voice-check.mjs`; 3C for `mobile.js`
 and `research-ui.mjs` (plan §4). 7B tests each of the five.
@@ -695,9 +726,13 @@ the count, which is a change to `presence/aggregator.py` that no package owns.
 
 ### 6.4 Focus and announcements
 
-- A route by the menu, a link, the emblem or Esc moves the focus to the destination's `heading` (as `route(true)`
-  does today, `console.js:3345`). The Presence page's heading is a visually hidden `<h1 id="h-presence">`. A route at
-  load (or from back/forward) moves no focus, as `route(false)` today.
+- Every route to a new address moves the focus to the destination's `heading`: the menu, a link, the emblem, Esc,
+  `go()`, and code that sets `location.hash` (as `route(true)` does today, `console.js:3345`). An address inside the
+  page already open focuses that element and runs no loaders again. The Presence page's heading is a visually hidden
+  `<h1 id="h-presence">`. A route at load, and back or forward, moves no focus. The shell tells back and forward
+  apart by a mark on the history entries it routed (`nsfEntry`), read on `popstate`.
+- When a dialog closes and the element that opened it is gone or hidden, the focus goes to `main`. When the menu
+  re-renders under the focus, the focus returns to the control with the same key, else to the search field.
 - The focus never goes into the composer by itself (on a phone that would open the keyboard).
 - Closing a dialog returns the focus to the element that opened it.
 - `#shellLive` (polite) announces chip changes in words ("Microphone on", "2 questions wait for you", "Sensing
@@ -708,22 +743,41 @@ the count, which is a change to `presence/aggregator.py` that no package owns.
 ### 6.5 `presence/web/shell.mjs`: exports
 
 ```js
-// Mount the header controls, the menu, the attention chip and the router. One call per page.
+// Mount the header controls, the menu, the attention chip and the router. One call per page, before any capture
+// can start. Sets the class `shell-root` on <html>, which switches shell.css on.
 export function mountShell({
   app,                      // 'console' | 'pocket'
   stage = null,             // the Stage of stage.mjs (null on a page without an entity)
-  intercept = () => false,  // (hash) -> true when the app consumed the address (#token=, a later #pair=; section 3.1 rule 2)
-  isAllowed = () => true,   // (dest) -> true | false | null (not known yet): false when the server has not allowed it (Pocket research off). Never reads the viewport.
-  onRoute,                  // ({ dest, anchor, from, focus }) -> void: the app shows its sections and loads, synchronously starting its loads
+  intercept = () => false,  // (hash) -> true when the app consumed the address. Called first, on every address, also
+                            // while locked. A #token= or #pair= it declines is replaced by #presence (never a second
+                            // history entry) and Presence opens
+  capabilities = {},        // { [needs]: true | false | null }: the app's whole condition per destination (section 3.5)
+  captures = [],            // [{ source, kind, on: true }] already live at mount
+  onRoute,                  // ({ dest, anchor, item, from, focus, refused, allowed }) -> void: the app shows its
+                            // sections and starts its loads
+  onHelp = null,            // () -> void: "?"
   locked = false,           // console: start locked
+  stops = {},               // { [capture source]: { label, run } }: the path's own stop for "Needs you"
+  reducedMotion = () => false,   // () -> true to open and close the sheets at once
 }) /* -> Shell */;
 
-// Shell: go(id, { replace = false }), current() -> { dest, mode, group }, lock(), unlock(), openMenu(), closeMenu(),
-//        setAttention(key, item | null) with item { text, urgency (1-8, the row of 6.3), target: destId | null,
-//        action: { label, run } | null }, refreshMenu(), announce(text)
-export function rank(query, entries);          // pure
-export function shortcut(event, { inText });   // pure: 'menu' | 'presence' | 'help' | null
+// Shell: go(id, { replace, item, label }) (throws on an unknown id or an item the destination cannot open),
+//        current() -> { dest, mode, group, item }, lock(), unlock(), openMenu(source), closeMenu(),
+//        setAttention(key, item | null) with item { text, urgency (1-8, the row of 6.3), look, glyph,
+//        target: an address inside `dest` | null, dest: destId | null, action: { label, run } | null },
+//        signals { server, writes, questions, questionCount, enrolment, link({ ok, text }), review, capture },
+//        replay(captures), setCapabilities(next), refreshMenu(), slot(id) -> the entry's [data-slot="ind"],
+//        nameItem(id, item, label), announce(text, urgency), attention() -> rows,
+//        singleKeys { get(), set(on) }
+export function rank(query, entries);           // pure (re-exported from destinations.mjs)
+export function shortcut(event, { inText, prefix, single });   // pure: 'menu' | 'open' | 'presence' | 'help' | 'prefix' | null
+export function sheetStep(state, event);        // pure: the close-then-navigate order of RESPONSIVE_SPEC §5.3
+// also: DEVICE_QUERIES, MODE_HOST, deviceClass, sheetKind, routeState, Recents, Attention, menuModel
 ```
+
+Announcements in `#shellLive` are at most one per 1.5 s; what arrives in between is joined into the next one, the
+most urgent first. A route asked for while one applies runs after it, never inside it; more than eight redirects in a
+row written by `onRoute` stop on the page reached.
 
 The router is the shell's: one `hashchange` listener per page (today's is `console.js:2999`; it moves). On each
 route the shell calls `stage.transition(MODE_HOST[dest.mode], () => { set the html attributes; onRoute(...) })`.

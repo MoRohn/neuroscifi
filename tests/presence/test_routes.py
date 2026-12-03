@@ -230,6 +230,55 @@ def test_pocket_presence_without_shared_research_is_idle(tmp_path):
         s.close()
 
 
+SHELL_FILES = {"destinations.mjs": "text/javascript; charset=utf-8", "shell.mjs": "text/javascript; charset=utf-8",
+               "shell.css": "text/css; charset=utf-8"}
+
+
+def fetch(port, route):
+    c = HTTPConnection("127.0.0.1", port, timeout=10)
+    c.request("GET", route)
+    r = c.getresponse()
+    body = r.read()
+    c.close()
+    return r, body
+
+
+def test_both_apps_serve_the_shell_modules_with_their_types(console, tmp_path):
+    """Package 3A: the destination table, the shell and its stylesheet are served by both apps under /presence/, with
+    the right content type and each app's own CSP, byte for byte the files on disk."""
+    from neuroscifi import presence
+    (tmp_path / "pocket").mkdir()
+    pocket = Spark(tmp_path / "pocket")
+    try:
+        for name, mime in SHELL_FILES.items():
+            assert name in presence.SHARED and name in presence.POCKET and name in presence.CONSOLE
+            on_disk = (presence.WEB / name).read_bytes()
+            for port, csp in ((console.server_port, console_server.HEADERS["Content-Security-Policy"]),
+                              (pocket.server.server_port, None)):
+                r, body = fetch(port, f"/presence/{name}")
+                assert r.status == 200, (port, name)
+                assert r.headers["Content-Type"] == mime, (name, r.headers["Content-Type"])
+                assert body == on_disk, name
+                if csp:
+                    assert r.headers["Content-Security-Policy"] == csp
+                else:
+                    assert "script-src 'self'" in r.headers["Content-Security-Policy"]
+    finally:
+        pocket.close()
+
+
+def test_the_shell_modules_are_package_data():
+    import fnmatch
+    import tomllib
+    from importlib import resources
+    root = Path(__file__).resolve().parents[2]
+    patterns = tomllib.loads((root / "pyproject.toml").read_text())["tool"]["setuptools"]["package-data"][
+        "neuroscifi.presence"]
+    for name in SHELL_FILES:
+        assert any(fnmatch.fnmatch("web/" + name, p) for p in patterns), name
+        assert (resources.files("neuroscifi.presence") / "web" / name).is_file(), name
+
+
 def test_pocket_serves_presence_modules_and_not_the_gallery(spark):
     for route, want in (("/presence/presence.mjs", 200), ("/presence/pocket-boot.mjs", 200),
                         ("/presence/gallery", 404), ("/presence/console-boot.mjs", 404)):

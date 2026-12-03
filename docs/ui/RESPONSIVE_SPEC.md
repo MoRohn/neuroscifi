@@ -74,28 +74,33 @@ Orientation inside a class: `(orientation: portrait)` when the height is at leas
 A square window counts as portrait.
 
 How the cascade expresses "unless" without a preprocessor (CSS has no named media queries): `shell.css` (package 3A)
-writes the phone values on `:root`, then overrides them in this order, so the last matching block wins:
+writes the phone values on `:root.shell-root` with no query, then overrides them in this order, so the last matching
+block wins:
 
 ```css
-:root { /* phone values */ }
-@media (min-width: 600px) { :root { /* tablet values */ } }
-@media (min-width: 1200px) { :root { /* desktop values */ } }
-@media (min-width: 1200px) and (max-width: 1366px) and (pointer: coarse) and (hover: none) { :root { /* tablet values */ } }
-@media (orientation: landscape) and (max-height: 499.98px) and (max-width: 999.98px) { :root { /* phone values */ } }
+:root.shell-root { /* phone values */ }
+@media (min-width: 600px) { :root.shell-root { /* tablet values */ } }
+@media (min-width: 1200px) { :root.shell-root { /* desktop values */ } }
+@media (min-width: 1200px) and (max-width: 1366px) and (pointer: coarse) and (hover: none) { :root.shell-root { /* tablet values */ } }
+@media (orientation: landscape) and (max-height: 499.98px) and (max-width: 999.98px) { :root.shell-root { /* phone values */ } }
 ```
+
+The phone is the base: it has no block, so the phone row's `(max-width: 599.98px)` describes the class and appears
+in no stylesheet. The cascade has four queries. The class `shell-root` on `<html>` switches the whole file on, so
+linking `shell.css` changes nothing until it is set.
 
 The tablet values appear twice and the phone values twice. That duplication is accepted. The alternative, a class
 attribute set by script, would leave the first paint without a layout.
 
-**CSS is the source of truth.** `shell.mjs` (3A) exports the same five strings as one frozen constant,
-`DEVICE_QUERIES`, and mirrors the result onto `<html>` as `data-device="phone|tablet|desktop"` and
+**CSS is the source of truth.** `shell.mjs` (3A) exports the same four strings, in cascade order, as one frozen
+constant, `DEVICE_QUERIES`, and mirrors the result onto `<html>` as `data-device="phone|tablet|desktop"` and
 `data-orient="portrait|landscape"`, through `matchMedia(...).addEventListener('change', …)` (no polling, no resize
 listener). Script uses these attributes for one decision only: which kind of sheet the menu opens as (§5). Which
 host each mode uses no longer depends on the class (§2.4); how the Workspace host is laid out (a band, a strip or a
 column) is CSS. A node check (3A) asserts that the strings in `shell.mjs` and `shell.css` are identical.
 
 **This is the one definition of a phone** (and of a tablet and a desktop). `PRESENCE_ARCHITECTURE.md` and every
-test use these five queries; no other document defines a class.
+test use these rules; no other document defines a class.
 
 ### 1.2 Inputs, read separately from the class
 

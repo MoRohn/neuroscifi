@@ -486,6 +486,74 @@
       "check": null
     },
     {
+      "id": "console.shell.menu",
+      "app": "console",
+      "current": {
+        "view": null,
+        "section": "menu",
+        "file": "src/neuroscifi/presence/web/shell.mjs",
+        "line": 462
+      },
+      "label": "Menu (shell)",
+      "capability": "Reach every destination from one menu on every page, and search it: typing narrows the list to the destinations that match, and a status line says how many match or that nothing matches.",
+      "note": "Part of the new shared shell (PRESENCE_ARCHITECTURE section 6.2): a dialog opened by the menu button, Ctrl+K or Cmd+K, or /. The shell is mounted by packages 3B (console) and 3C (Pocket); until then no page loads it, and Pocket gets the same menu from the same file. The controls it adds (menuBtn, the search field and the menu's links) get their own rows when a page carries them.",
+      "controls": [],
+      "api": [],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Presence",
+        "mode": "all",
+        "route": "*"
+      },
+      "kind": "destination",
+      "scripted": [],
+      "check": null,
+      "announces": [
+        {
+          "region": "menuStatus",
+          "in": "src/neuroscifi/presence/web/shell.mjs",
+          "match": "id: 'menuStatus'",
+          "says": "while you search the menu: how many destinations match (“1 match”, “3 matches”), or that nothing matches what you typed"
+        }
+      ]
+    },
+    {
+      "id": "console.shell.attention",
+      "app": "console",
+      "current": {
+        "view": null,
+        "section": "attention",
+        "file": "src/neuroscifi/presence/web/shell.mjs",
+        "line": 407
+      },
+      "label": "Attention chip (shell)",
+      "capability": "See in the header, on every page, when something needs you (for example a microphone that is on or questions that wait) and open the list of what needs you, each with its own action; a screen reader is told in words when this changes.",
+      "note": "Part of the new shared shell (PRESENCE_ARCHITECTURE sections 6.3 and 6.4): it lights only from states the page already knows. The shell is mounted by packages 3B (console) and 3C (Pocket); until then no page loads it, and Pocket gets the same chip from the same file. The control it adds (attention) gets its own row when a page carries it.",
+      "controls": [],
+      "api": [],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "System",
+        "mode": "all",
+        "route": "*"
+      },
+      "kind": "destination",
+      "scripted": [],
+      "check": null,
+      "announces": [
+        {
+          "region": "shellLive",
+          "in": "src/neuroscifi/presence/web/shell.mjs",
+          "match": "id: 'shellLive'",
+          "says": "politely, when the attention chip changes: “Microphone on”, “2 questions wait for you”, “Sensing stopped”; at most one announcement every 1.5 seconds, and route changes are not announced here"
+        }
+      ]
+    },
+    {
       "id": "console.locked",
       "app": "console",
       "current": {

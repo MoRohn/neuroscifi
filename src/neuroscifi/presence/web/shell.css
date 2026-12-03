@@ -1,0 +1,388 @@
+/* The shared shell (docs/ui/PRESENCE_ARCHITECTURE.md §4.4, §6; docs/ui/RESPONSIVE_SPEC.md §1-§7): the size and timing
+   tokens per device class, the three entity hosts, the mode layouts, the header's menu button and attention chip, the
+   menu and the attention list as an anchored panel, a side sheet or a bottom sheet. Loaded after ui.css and
+   theme.css; it uses their colour tokens and the emblem block's own colour and size tokens, and defines none of them.
+   No colour of any hue here (the palette rule scans this file). Logical properties throughout.
+
+   Everything is scoped under the class `shell-root` on <html> (shell.mjs's SHELL_ROOT; mountShell sets it, a page can
+   carry it in its markup): linking this file changes nothing until the class is set, `--stage-size` included.
+
+   The device classes are the cascade of RESPONSIVE_SPEC §1.1: the phone values with no query, then four blocks, the
+   last match wins; shell.mjs's DEVICE_QUERIES holds the same four strings.
+
+   Markup the layouts expect (PRESENCE_ARCHITECTURE §4.2): the hosts carry `data-stage="hero|adjacent|compact"`
+   (#stageHero inside the `home` section, #stageAdjacent, the header's #presence); #stageAdjacent and <main> are the
+   two children of one `.shell-frame` element, the host first. */
+
+/* ---- 1. tokens: phone (upright; held sideways is the last block of section 2) ----------------------------------- */
+:root.shell-root {
+  --header-h: 56px;
+  --entity-target: clamp(160px, min(56vw, 30svh), 240px);
+  --hero-fixed: 196px;
+  --entity-floor: 96px;
+  --entity-hero: max(var(--entity-floor), min(var(--entity-target), calc(92svh - var(--hero-fixed) - var(--safe-t))));
+  --entity-adjacent: clamp(96px, 13svh, 112px);
+  --entity-adjacent-kb: 72px;
+  --adjacent-band-h: calc(var(--entity-adjacent) + 16px);
+  --entity-compact: 40px;
+  --entity-col: calc(var(--entity-adjacent) + 32px);
+  --stage-size: var(--entity-hero);
+  --z-header: 20;
+  --z-move: 30;
+  --composer-h: 52px;
+  --composer-radius: 20px;
+  --composer-max: none;
+  --composer-gap-b: max(calc(var(--safe-b) + 16px), 8svh);
+  --workspace-max: none;
+  --content-max: none;
+  --menu-w: 360px;
+  --sheet-side-w: min(400px, 85vw);
+  --sheet-max-h: 85svh;
+  --sheet-radius: 24px;
+  --drawer-w: 400px;
+  --focus-w: 3px;
+  --focus-gap: 2px;
+  --fs-state: .8125rem;
+  --fs-line: clamp(1.125rem, 1rem + .5vw, 1.5rem);
+  /* motion (§6.6): every change of place or context lasts 160-300 ms */
+  --dur-fast: 160ms;
+  --dur-base: 200ms;
+  --dur-move: 240ms;
+  --dur-sheet: 280ms;
+  --dur-sheet-out: 200ms;
+  --dur-3: 280ms;
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-move: cubic-bezier(.2, 0, 0, 1);
+  /* the Workspace frame (§2.6, §3.2): upright, the adjacent host is a band above the work */
+  --frame-cols: minmax(0, 1fr);
+  --frame-gap: 0px;
+  --adjacent-flow: row;
+  --adjacent-h: var(--adjacent-band-h);
+  --adjacent-top: 0px;
+}
+
+/* ---- 2. tokens: tablet, desktop, large touch screens (tablet), phones held sideways (phone) ------------------------ */
+@media (min-width: 600px) {
+  :root.shell-root {
+    --header-h: 60px;
+    --entity-target: clamp(220px, min(40vw, 36svh), 320px);
+    --hero-fixed: 225px;
+    --entity-adjacent: 144px;
+    --entity-compact: 44px;
+    --composer-h: 56px;
+    --composer-radius: 18px;
+    --composer-max: 640px;
+    --content-max: 1280px;
+  }
+  /* sideways: a column beside the work (§3.2: gap 24) */
+  @media (orientation: landscape) {
+    :root.shell-root { --entity-adjacent: clamp(160px, 24svh, 220px); --frame-cols: var(--entity-col) minmax(0, 1fr);
+      --frame-gap: 24px; --adjacent-flow: column; --adjacent-h: auto; --adjacent-top: 16px; }
+  }
+}
+@media (min-width: 1200px) {
+  :root.shell-root {
+    --header-h: 64px;
+    --entity-target: clamp(260px, min(30vw, 42svh), 420px);
+    --hero-fixed: 240px;
+    --entity-adjacent: clamp(180px, 24svh, 240px);
+    --entity-compact: 48px;
+    --entity-col: calc(var(--entity-adjacent) + 48px);
+    --composer-max: 720px;
+    --workspace-max: 1680px;
+    --frame-cols: var(--entity-col) minmax(0, 1fr);
+    --frame-gap: 32px;
+    --adjacent-flow: column;
+    --adjacent-h: auto;
+    --adjacent-top: 16px;
+  }
+}
+@media (min-width: 1200px) and (max-width: 1366px) and (pointer: coarse) and (hover: none) {
+  :root.shell-root {
+    --header-h: 60px;
+    --entity-target: clamp(220px, min(40vw, 36svh), 320px);
+    --hero-fixed: 225px;
+    --entity-adjacent: 144px;
+    --entity-compact: 44px;
+    --entity-col: calc(var(--entity-adjacent) + 32px);
+    --composer-max: 640px;
+    --workspace-max: none;
+    --frame-cols: minmax(0, 1fr);
+    --frame-gap: 0px;
+    --adjacent-flow: row;
+    --adjacent-h: var(--adjacent-band-h);
+    --adjacent-top: 0px;
+  }
+  @media (orientation: landscape) {
+    :root.shell-root { --entity-adjacent: clamp(160px, 24svh, 220px); --frame-cols: var(--entity-col) minmax(0, 1fr);
+      --frame-gap: 24px; --adjacent-flow: column; --adjacent-h: auto; --adjacent-top: 16px; }
+  }
+}
+@media (orientation: landscape) and (max-height: 499.98px) and (max-width: 999.98px) {
+  :root.shell-root {
+    --header-h: 56px;
+    --entity-target: clamp(160px, min(56vw, 30svh), 240px);
+    --hero-fixed: 196px;
+    --entity-adjacent: clamp(96px, 13svh, 112px);
+    --entity-compact: 40px;
+    --entity-col: calc(var(--entity-adjacent) + 32px);
+    --composer-h: 52px;
+    --composer-radius: 20px;
+    --composer-max: none;
+    --content-max: none;
+    /* sideways: a column beside the work (§3.2: gap 16) */
+    --frame-cols: var(--entity-col) minmax(0, 1fr);
+    --frame-gap: 16px;
+    --adjacent-flow: column;
+    --adjacent-h: auto;
+    --adjacent-top: 16px;
+  }
+}
+@media (min-width: 1800px) { :root.shell-root { --content-max: 1600px; } }
+
+/* the phone's on-screen keyboard (§2.5, §2.6, §3.6). 6B's script sets data-keyboard, --vvh and --vv-top; data-device
+   is shell.mjs's mirror. The hero fits the visible height above the 144 px reserve, never below the floor; the band's
+   entity is 72 px. */
+:root.shell-root[data-device="phone"][data-keyboard="open"] {
+  --entity-hero: max(var(--entity-floor), min(var(--entity-target), calc(var(--vvh, 100svh) - 144px)));
+  --entity-adjacent: var(--entity-adjacent-kb);
+}
+
+/* ---- 3. page-level rules the shell needs ------------------------------------------------------------------------- */
+:root.shell-root { scroll-padding-block-start: calc(var(--header-h) + var(--safe-t) + 8px); }
+html.shell-modal { overflow: hidden; }
+.shell-marker { block-size: 1px; margin-block-end: -1px; }
+/* the entity's move between hosts (§4.3): the figure scales from its top-left corner; the landing host is raised */
+:root.shell-root .pc-moving { transform-origin: 0 0; }
+:root.shell-root .stage-moving { z-index: var(--z-move); }
+
+/* ---- 4. the three hosts and the mode layouts (§2.4, §3; PRESENCE_ARCHITECTURE §4.2, §4.4) ------------------------ */
+/* the entity's square per host; no host clips its content */
+:root.shell-root [data-stage] { overflow: visible; }
+:root.shell-root [data-stage="hero"] .pc-toggle .pc-svg { inline-size: var(--entity-hero); block-size: var(--entity-hero); }
+:root.shell-root [data-stage="adjacent"] .pc-toggle .pc-svg { inline-size: var(--entity-adjacent); block-size: var(--entity-adjacent); }
+:root.shell-root [data-stage="compact"] .pc-toggle .pc-svg { inline-size: var(--entity-compact); block-size: var(--entity-compact); }
+
+/* Presence: the hero, centred, at least 8 px under the header (§2.3) */
+:root.shell-root [data-stage="hero"] {
+  position: relative; display: flex; justify-content: center; align-items: center;
+  min-block-size: var(--entity-hero); margin-block-start: 8px;
+}
+
+/* Workspace: the adjacent host is a band (phone upright), a strip (tablet upright) or a column (sideways, desktop),
+   by the tokens of section 2; sticky under the header, never in it */
+:root.shell-root:not([data-mode="workspace"]) [data-stage="adjacent"] { display: none; }
+:root.shell-root[data-mode="workspace"] .shell-frame {
+  display: grid; grid-template-columns: var(--frame-cols); column-gap: var(--frame-gap); align-items: start;
+  max-inline-size: var(--workspace-max); margin-inline: auto;
+  padding-inline: max(var(--gutter), var(--safe-l)) max(var(--gutter), var(--safe-r));
+}
+:root.shell-root[data-mode="workspace"] [data-stage="adjacent"] {
+  position: sticky; inset-block-start: calc(var(--header-h) + var(--safe-t) + var(--adjacent-top));
+  z-index: calc(var(--z-header) - 1);
+  display: flex; flex-direction: var(--adjacent-flow); align-items: center; gap: var(--sp-3);
+  block-size: var(--adjacent-h); background: var(--bg);
+}
+/* the band with the keyboard open: when --vvh - 204 leaves under 64 px of work (--vvh below 268 px), it scrolls with
+   the work instead of sticking (§2.6): the offset drops far above the screen, so it never sticks */
+:root.shell-root[data-device="phone"][data-orient="portrait"][data-keyboard="open"][data-mode="workspace"] [data-stage="adjacent"] {
+  inset-block-start: calc(var(--header-h) + var(--safe-t) - clamp(0px, (268px - var(--vvh, 100svh)) * 100000, 100000px));
+}
+
+/* Control: one centred column (§3.3); the entity is in the header's compact host */
+:root.shell-root[data-mode="control"] main { max-inline-size: var(--content-max); margin-inline: auto; }
+
+/* ---- 5. the header ------------------------------------------------------------------------------------------------ */
+.shell-header {
+  position: sticky; inset-block-start: 0; z-index: var(--z-header);
+  display: flex; align-items: center; gap: var(--sp-2);
+  min-block-size: calc(var(--header-h) + var(--safe-t));
+  padding-block: var(--safe-t) 0;
+  padding-inline: max(var(--gutter), var(--safe-l)) max(var(--gutter), var(--safe-r));
+  background: var(--bg); border-block-end: 1px solid transparent; box-shadow: none;
+  container: header / inline-size;
+}
+:root.shell-root:not([data-mode="presence"]) .shell-header[data-scrolled="true"] { border-block-end-color: var(--line); }
+
+.shell-menu-btn {
+  margin-inline-start: auto; flex: none;
+  inline-size: var(--control-h); block-size: var(--control-h); min-block-size: var(--control-h); padding: 0;
+  border-color: transparent; border-radius: var(--r-md); background: transparent; color: var(--ink-muted);
+}
+.shell-menu-btn:hover:not(:disabled) { background: var(--surface-muted); color: var(--ink); }
+.shell-menu-btn .shell-glyph { inline-size: 20px; block-size: 14px; stroke: currentColor; stroke-width: 2; fill: none; }
+.shell-menu-btn[aria-expanded="true"] { color: var(--ink); }
+
+/* the attention chip: a 44 px target around a 32 px pill; never pulses or glows */
+.shell-chip {
+  margin-inline-start: auto; flex: none;
+  min-block-size: var(--control-h); padding: 0; border: 0; border-radius: var(--r-pill); background: transparent;
+  font-size: var(--fs-sm); font-weight: 600;
+}
+.shell-chip:hover:not(:disabled) { background: transparent; }
+/* only a shown chip takes the push to the right; while it is hidden the menu button keeps it */
+.shell-chip:not([hidden]) + .shell-menu-btn { margin-inline-start: 0; }
+.shell-chip-pill {
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  min-block-size: 32px; padding-inline: var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-pill);
+  background: var(--surface-muted); color: var(--ink); white-space: nowrap;
+}
+.shell-chip[data-look="privacy"] .shell-chip-pill { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.shell-chip[data-look="offline"] .shell-chip-pill { color: var(--ink-muted); }
+.shell-chip[data-look="warn"] .shell-chip-pill { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-line); }
+.shell-chip[data-look="danger"] .shell-chip-pill { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-line); }
+.shell-chip-glyph { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 16px;
+  font-variant-numeric: tabular-nums; }
+.shell-chip-glyph:empty { display: none; }
+.shell-chip-glyph .shell-glyph { inline-size: 16px; block-size: 16px; stroke: currentColor; stroke-width: 2; fill: none;
+  stroke-linecap: round; stroke-linejoin: round; }
+.shell-chip-more:empty { display: none; }
+/* below 480 px of header: glyph and count only, the words in the accessible name; a row with no glyph keeps its
+   words, so the pill is never empty */
+@container header (max-width: 479.98px) {
+  .shell-chip-glyph:not(:empty) ~ .shell-chip-text { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ---- 6. the menu and the attention list: bottom sheet (phone), side sheet (tablet), anchored panel (desktop) ------ */
+.shell-menu {
+  position: fixed; margin: 0; padding-block: 0 calc(var(--safe-b) + 16px); padding-inline: var(--sp-4);
+  inset-inline: 0; inset-block: auto 0;
+  inline-size: 100%; max-inline-size: none; max-block-size: var(--sheet-max-h);
+  overflow: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); border-block-end: 0;
+  border-start-start-radius: var(--sheet-radius); border-start-end-radius: var(--sheet-radius);
+  border-end-start-radius: 0; border-end-end-radius: 0;
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-3);
+}
+.shell-menu[open] { animation: shell-rise var(--dur-sheet) var(--ease-out); }
+.shell-menu.is-closing { animation: shell-sink var(--dur-sheet-out) var(--ease-in) forwards; }
+.shell-menu[open]::backdrop { background: var(--scrim); animation: shell-fade var(--dur-sheet) var(--ease-out); }
+
+@media (min-width: 600px) {
+  .shell-menu {
+    inset-block: 0; inset-inline: auto 0;
+    inline-size: var(--sheet-side-w); block-size: 100%; max-block-size: none;
+    padding-block: calc(var(--safe-t) + 16px) var(--sp-4); padding-inline: var(--sp-4) max(16px, var(--safe-r));
+    border: 1px solid var(--line); border-inline-end: 0;
+    border-start-start-radius: var(--sheet-radius); border-end-start-radius: var(--sheet-radius);
+    border-start-end-radius: 0; border-end-end-radius: 0;
+  }
+  .shell-menu[open] { animation-name: shell-slide-in; }
+  .shell-menu.is-closing { animation-name: shell-slide-out; }
+  .shell-menu[open]:dir(rtl) { animation-name: shell-slide-in-rtl; }
+  .shell-menu.is-closing:dir(rtl) { animation-name: shell-slide-out-rtl; }
+}
+@media (min-width: 1200px) {
+  .shell-menu {
+    inset-block: calc(var(--safe-t) + var(--header-h) + 8px) auto;
+    inset-inline: auto max(var(--gutter), var(--safe-r));
+    inline-size: var(--menu-w); block-size: auto;
+    max-block-size: min(640px, calc(100svh - var(--header-h) - var(--safe-t) - 32px));
+    padding-block: 0 var(--sp-4); padding-inline: var(--sp-4);
+    border: 1px solid var(--line); border-radius: var(--r-lg);
+  }
+  .shell-menu[open], .shell-menu[open]:dir(rtl) { animation: shell-drop var(--dur-fast) var(--ease-out); }
+  .shell-menu.is-closing, .shell-menu.is-closing:dir(rtl) { animation: shell-lift var(--dur-fast) var(--ease-in) forwards; }
+  .shell-menu[open]::backdrop { background: transparent; animation: none; }
+}
+@media (min-width: 1200px) and (max-width: 1366px) and (pointer: coarse) and (hover: none) {
+  .shell-menu {
+    inset-block: 0; inset-inline: auto 0;
+    inline-size: var(--sheet-side-w); block-size: 100%; max-block-size: none;
+    padding-block: calc(var(--safe-t) + 16px) var(--sp-4); padding-inline: var(--sp-4) max(16px, var(--safe-r));
+    border: 1px solid var(--line); border-inline-end: 0;
+    border-start-start-radius: var(--sheet-radius); border-end-start-radius: var(--sheet-radius);
+    border-start-end-radius: 0; border-end-end-radius: 0;
+  }
+  .shell-menu[open] { animation: shell-slide-in var(--dur-sheet) var(--ease-out); }
+  .shell-menu.is-closing { animation: shell-slide-out var(--dur-sheet-out) var(--ease-in) forwards; }
+  .shell-menu[open]:dir(rtl) { animation: shell-slide-in-rtl var(--dur-sheet) var(--ease-out); }
+  .shell-menu.is-closing:dir(rtl) { animation: shell-slide-out-rtl var(--dur-sheet-out) var(--ease-in) forwards; }
+  .shell-menu[open]::backdrop { background: var(--scrim); animation: shell-fade var(--dur-sheet) var(--ease-out); }
+}
+@media (orientation: landscape) and (max-height: 499.98px) and (max-width: 999.98px) {
+  .shell-menu {
+    inset-inline: 0; inset-block: auto 0;
+    inline-size: 100%; block-size: auto; max-block-size: var(--sheet-max-h);
+    padding-block: 0 calc(var(--safe-b) + 16px); padding-inline: max(var(--sp-4), var(--safe-l)) max(var(--sp-4), var(--safe-r));
+    border: 1px solid var(--line); border-block-end: 0;
+    border-start-start-radius: var(--sheet-radius); border-start-end-radius: var(--sheet-radius);
+    border-end-start-radius: 0; border-end-end-radius: 0;
+  }
+  .shell-menu[open], .shell-menu[open]:dir(rtl) { animation-name: shell-rise; }
+  .shell-menu.is-closing, .shell-menu.is-closing:dir(rtl) { animation-name: shell-sink; }
+}
+.shell-menu.is-instant, .shell-menu.is-instant::backdrop { animation: none; }
+
+/* the side sheet comes in from the inline end: the right edge, or the left edge in a right-to-left page */
+@keyframes shell-rise { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes shell-sink { from { transform: none; } to { transform: translateY(100%); } }
+@keyframes shell-slide-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes shell-slide-out { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes shell-slide-in-rtl { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes shell-slide-out-rtl { from { transform: none; } to { transform: translateX(-100%); } }
+@keyframes shell-drop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes shell-lift { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@keyframes shell-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* the sheet's heading row: grab handle (decorative, centred in either direction), heading, close button */
+.shell-sheet-head {
+  position: sticky; inset-block-start: 0; z-index: 1;
+  display: flex; align-items: center; gap: var(--sp-2);
+  min-block-size: var(--control-h); padding-block-start: var(--sp-2); background: var(--surface);
+}
+.shell-grab { position: absolute; inset-block-start: 8px; inset-inline: 0; margin-inline: auto;
+  inline-size: 36px; block-size: 4px; border-radius: 2px; background: var(--line-strong); }
+.shell-title { margin: 0; font-size: var(--fs-lg); line-height: var(--lh-tight); }
+.shell-close { margin-inline-start: auto; inline-size: var(--control-h); block-size: var(--control-h); padding: 0;
+  border-color: transparent; background: transparent; color: var(--ink-muted); }
+.shell-close .shell-glyph { inline-size: 20px; block-size: 20px; stroke: currentColor; stroke-width: 2; fill: none;
+  stroke-linecap: round; }
+@media (min-width: 600px) { .shell-grab { display: none; } }
+
+.shell-search { display: grid; gap: var(--sp-1); padding-block: var(--sp-2) var(--sp-3); }
+.shell-search-label { font-size: var(--fs-sm); font-weight: 600; color: var(--ink-muted); }
+.shell-search-field { inline-size: 100%; font-size: var(--fs-md); }
+.shell-status { margin-block: 0 var(--sp-3); margin-inline: 0; color: var(--ink-muted); }
+
+.shell-group:not([hidden]) ~ .shell-group:not([hidden]) { margin-block-start: var(--sp-4); }
+.shell-group-title { margin-block: 0 var(--sp-1); margin-inline: 0; padding-inline: var(--sp-3); font-size: var(--fs-sm); font-weight: 700;
+  letter-spacing: .03em; font-variant-caps: all-small-caps; color: var(--ink-muted); }
+.shell-list { list-style: none; margin: 0; padding: 0; }
+.shell-entry {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--sp-2);
+  min-block-size: var(--control-h); padding-block: var(--sp-2); padding-inline: var(--sp-3); border: 1px solid transparent;
+  border-radius: var(--r-md); color: var(--ink); text-decoration: none;
+}
+.shell-entry:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+.shell-entry[aria-current="page"] { background: var(--primary-soft); border-color: var(--primary-line); }
+.shell-entry-label { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: 600; }
+/* the slot an app fills with an indicator (Pocket's small entity beside Research) */
+.shell-ind { display: inline-flex; align-items: center; }
+.shell-ind:empty { display: none; }
+.shell-entry-hint { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--ink-muted); }
+.shell-count { color: var(--accent); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.shell-count:empty { display: none; }
+@media (hover: hover) { .shell-entry:hover { background: var(--surface-muted); } }
+
+/* "Needs you": the chip's entries with their own actions */
+.shell-need { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-block: var(--sp-2); padding-inline: var(--sp-3);
+  border-radius: var(--r-md); }
+.shell-need-text { flex: 1 1 12ch; font-weight: 600; }
+.shell-need[data-look="warn"] .shell-need-text { color: var(--warn); }
+.shell-need[data-look="danger"] .shell-need-text { color: var(--danger); }
+.shell-go { display: inline-flex; align-items: center; min-block-size: var(--control-h); }
+
+/* ---- 7. reduced motion, forced colours (more contrast: the tokens of ui.css's block) ----------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .shell-menu, .shell-menu[open], .shell-menu.is-closing, .shell-menu::backdrop, .shell-menu[open]::backdrop,
+  .shell-menu[open]:dir(rtl), .shell-menu.is-closing:dir(rtl) { animation: none; }
+}
+@media (forced-colors: active) {
+  .shell-header { border-block-end: 1px solid CanvasText; }
+  .shell-menu { border: 1px solid CanvasText; }
+  .shell-chip-pill { border: 2px solid CanvasText; }
+  .shell-entry[aria-current="page"] { outline: 2px solid Highlight; }
+  .shell-glyph { stroke: CanvasText; }
+}
