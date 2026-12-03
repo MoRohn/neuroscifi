@@ -52,12 +52,12 @@ Everything NeuroSciFi's web pages let a person do, tell a person, or hold a pers
 
 | Where | Destinations | Disclosures | Limits | After a failure | Live regions |
 |---|---|---|---|---|---|
-| Owner console | 105 | 42 | 16 | 12 | 52 |
+| Owner console | 105 | 42 | 16 | 12 | 54 |
 | Pocket (phones and tablets) | 57 | 26 | 25 | 48 | 14 |
 | Phone setup page | 4 | 3 | 1 | 1 | 1 |
 | Presence gallery (development page) | 5 | 0 | 0 | 0 | 2 |
 | Only on the command line | 19 | — | — | — | — |
-| **All 364 rows** | **190** | **71** | **42** | **61** | **69** |
+| **All 364 rows** | **190** | **71** | **42** | **61** | **71** |
 
 Live regions are counted once each, under the app whose row records them first; the voice panel's and the Presence figure's regions belong to rows of both the console and Pocket.
 
@@ -480,6 +480,8 @@ The elements through which a screen reader is told what happened without moving 
 | `webOffStatus` | `console/web/index.html` | the outcome of an action under “Web access is off”: Working…, the result, or the error and what to do next | `console.research.web-off` |
 | `askCount` | `console/web/index.html` | how many of the 2000 characters are used, or that the question is too long | `console.research.ask` |
 | `askStatus` | `console/web/index.html` | the outcome of an action under “Ask a research question”: Working…, the result, or the error and what to do next | `console.research.ask` |
+| `ask:count` | `presence/web/ask.mjs` | how many of the 2000 characters are used, or that the question is too long; built by the shared ask box (package 5A), which no page mounts yet | `console.research.ask` |
+| `ask:say` | `presence/web/ask.mjs` | the ask box's status line, read out once when it changes (at most one announcement every 1.5 seconds); built by the shared ask box (package 5A), which no page mounts yet | `console.research.ask`, `pocket.research.ask` |
 | `reportStatus` | `console/web/index.html` | the outcome of an action under “Report”: Working…, the result, or the error and what to do next | `console.research.report` |
 | `webSettingsStatus` | `console/web/index.html` | the outcome of an action under “Web settings”: Working…, the result, or the error and what to do next | `console.research.web-settings` |
 | `taskStatusMsg` | `console/web/index.html` | the outcome of an action under “Research history”: Working…, the result, or the error and what to do next | `console.research.history` |

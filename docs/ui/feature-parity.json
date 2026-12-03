@@ -1864,6 +1864,18 @@
           "in": "src/neuroscifi/console/web/index.html",
           "match": "id=\"askStatus\"",
           "says": "the outcome of an action under “Ask a research question”: Working…, the result, or the error and what to do next"
+        },
+        {
+          "region": "ask:count",
+          "in": "src/neuroscifi/presence/web/ask.mjs",
+          "match": "'ask-count', app === 'console' ? { id: idOf('count'), 'aria-live': 'polite' }",
+          "says": "how many of the 2000 characters are used, or that the question is too long; built by the shared ask box (package 5A), which no page mounts yet"
+        },
+        {
+          "region": "ask:say",
+          "in": "src/neuroscifi/presence/web/ask.mjs",
+          "match": "'ask-vh ask-say', { id: idOf('say'), role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }",
+          "says": "the ask box's status line, read out once when it changes (at most one announcement every 1.5 seconds); built by the shared ask box (package 5A), which no page mounts yet"
         }
       ]
     },
@@ -4539,7 +4551,15 @@
       },
       "kind": "destination",
       "scripted": [],
-      "check": null
+      "check": null,
+      "announces": [
+        {
+          "region": "ask:say",
+          "in": "src/neuroscifi/presence/web/ask.mjs",
+          "match": "'ask-vh ask-say', { id: idOf('say'), role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }",
+          "says": "the ask box's status line, read out once when it changes (at most one announcement every 1.5 seconds); built by the shared ask box (package 5A), which no page mounts yet"
+        }
+      ]
     },
     {
       "id": "pocket.research.outbox",

@@ -267,6 +267,34 @@ def test_both_apps_serve_the_shell_modules_with_their_types(console, tmp_path):
         pocket.close()
 
 
+ASK_FILES = {"ask.mjs": "text/javascript; charset=utf-8", "ask-state.mjs": "text/javascript; charset=utf-8",
+             "ask.css": "text/css; charset=utf-8"}
+
+
+def test_both_apps_serve_the_composer_files_with_their_types(console, tmp_path):
+    """Package 5A: the composer's component, its mappings and its stylesheet are served by both apps under /presence/,
+    with the right content type and each app's own CSP, byte for byte the files on disk."""
+    from neuroscifi import presence
+    (tmp_path / "pocket").mkdir()
+    pocket = Spark(tmp_path / "pocket")
+    try:
+        for name, mime in ASK_FILES.items():
+            assert name in presence.SHARED and name in presence.POCKET and name in presence.CONSOLE
+            on_disk = (presence.WEB / name).read_bytes()
+            for port, csp in ((console.server_port, console_server.HEADERS["Content-Security-Policy"]),
+                              (pocket.server.server_port, None)):
+                r, body = fetch(port, f"/presence/{name}")
+                assert r.status == 200, (port, name)
+                assert r.headers["Content-Type"] == mime, (name, r.headers["Content-Type"])
+                assert body == on_disk, name
+                if csp:
+                    assert r.headers["Content-Security-Policy"] == csp
+                else:
+                    assert "script-src 'self'" in r.headers["Content-Security-Policy"]
+    finally:
+        pocket.close()
+
+
 def test_the_shell_modules_are_package_data():
     import fnmatch
     import tomllib
@@ -274,7 +302,7 @@ def test_the_shell_modules_are_package_data():
     root = Path(__file__).resolve().parents[2]
     patterns = tomllib.loads((root / "pyproject.toml").read_text())["tool"]["setuptools"]["package-data"][
         "neuroscifi.presence"]
-    for name in SHELL_FILES:
+    for name in (*SHELL_FILES, *ASK_FILES):
         assert any(fnmatch.fnmatch("web/" + name, p) for p in patterns), name
         assert (resources.files("neuroscifi.presence") / "web" / name).is_file(), name
 

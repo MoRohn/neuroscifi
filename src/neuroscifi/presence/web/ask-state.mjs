@@ -1,0 +1,574 @@
+// The composer's words, from real states only (docs/ui/PRESENCE_ARCHITECTURE.md §7.2; ADR-098; plan AD-5). Four pure,
+// stateless mappings turn what an app already holds into what the composer says and offers:
+//   fromTask(task, {app, workerMissing, workerDown})   the research task row (GET /api/web/tasks/{id}: webcortex/
+//                                                      orchestrator.py _public; Pocket's research_get: task_detail)
+//   fromSubmit(outcome, {app, workerMissing})          what one submit came back with (console.js submitResearch;
+//                                                      Pocket's research_submit and its outbox, research-ui.mjs:874-905)
+//   fromOutbox(entries, online, {...})                 Pocket's waiting questions (outbox.mjs rows)
+//   fromDraft(text, limits, {app, mode})               the field's text against the real limits
+// Each returns a frozen view model; the same input always gives a deep-equal output. No next(), no record of a request,
+// no clock, no DOM, no network. Unknown or malformed input gives the honest "cannot tell" model, never a throw.
+//
+// The line a person reads is today's sentence for that app, word for word (console.js, the console's index.html,
+// pocket/web/research-ui.mjs and Pocket's index.html at HEAD; tests/js/ask_check.mjs compares them). `word` is the short
+// state word of §7.2 for the entity and the chip. Every word is in TEXT; strings from a server are shown with their
+// control and direction-changing characters made spaces (clean()), so they read in the order they are written.
+// Not to be confused with composer.mjs, which composes the entity's drawings.
+
+export const STATES = Object.freeze(['empty', 'drafted', 'submitted', 'queued', 'running', 'awaiting_approval',
+  'completed', 'failed', 'paused', 'offline', 'cancelled', 'unknown']);
+export const TONES = Object.freeze(['normal', 'warn', 'danger']);
+// The actions the composer draws under its line (ask.mjs), and nothing else.
+export const ACTIONS = Object.freeze(['open', 'cancel', 'resume', 'run-again', 'continue', 'web-on', 'edit', 'remove',
+  'send-now']);
+// The console's 2000 characters (webcortex MAX_OBJECTIVE) inside its 8192-byte body (console/server.py MAX_TEXT_BODY)
+// less the 200 bytes askCount keeps for the rest of the body (console.js); Pocket's 300 characters and 1024 bytes
+// (research-ui.mjs MAX, MAX_BYTES; pocket/server.py).
+export const LIMITS = Object.freeze({
+  console: Object.freeze({ chars: 2000, bytes: 8192, reserve: 200 }),
+  pocket: Object.freeze({ chars: 300, bytes: 1024, reserve: 0 }),
+});
+// A string from a server longer than this is shown cut (no real producer comes near it: the longest, a task's error,
+// is a type name and 500 characters, orchestrator.py).
+export const FIELD_MAX = 1000;
+
+export const TEXT = Object.freeze({
+  // the word of each state (§7.2 "Word shown"), for the entity and the chip; not the status line
+  word: Object.freeze({
+    empty: '', drafted: 'Draft', submitted: 'Sending', queued: 'Queued', running: 'Working, step {n} of 4',
+    awaiting_approval: 'Waiting for you', completed: 'Done', failed: 'Failed', paused: 'Paused',
+    offline: 'Offline · waiting to send', cancelled: 'Cancelled', unknown: 'Cannot tell',
+    partial: 'Done, partly', waiting: 'Waiting to send', stopped: 'Offline',
+  }),
+  // both apps: the composer's own controls (RESPONSIVE_SPEC §3.5), the placeholder (owner decision O4) and the two
+  // sentences for input that says nothing true
+  both: Object.freeze({
+    placeholder: 'Ask a question to research…', more: 'More', talk: 'Talk', attach: 'Choose files',
+    mode: 'Kind of research',
+    unknown: 'Cannot tell what is happening with this question.',
+    unknownSubmit: 'Cannot tell whether the question was sent. It is still in the field.',
+    join: '{a} · {b}', cut: '{a}…', listMore: '{a}, {b}', listTwo: '{a} and {b}',
+  }),
+  console: Object.freeze({
+    label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', cancel: 'Cancel',
+      resume: 'Resume from checkpoint', 'run-again': 'Run again as a new task', 'web-on': 'Turn on web access',
+      disclose: 'Send these details to search providers anyway' }),
+    // console.js TASK_LABELS and taskLabel
+    task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
+      synthesizing: 'Synthesizing', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled',
+      proposed: 'Proposed (awaiting your approval)', memory: 'Answered from memory' }),
+    // console.js MODE_LABELS (modeLabel)
+    mode: Object.freeze({ auto: 'Choose for me', quick_lookup: 'Quick lookup', deep_research: 'Deep research',
+      fact_verification: 'Check a claim', comparative: 'Compare options', scientific: 'Scientific literature',
+      technical: 'Technical (packages, releases, advisories)', continuous: 'Continuous investigation',
+      change_detection: 'What changed', gap_resolution: 'Fill a knowledge gap', none: '—' }),
+    // console.js PRIVATE_KINDS (kindList)
+    kind: Object.freeze({ email: 'an e-mail address', phone: 'a phone number', api_key: 'an API key',
+      jwt: 'a login token', iban: 'a bank account number (IBAN)', credit_card: 'a card number',
+      mac_address: 'a device (MAC) address', ipv4: 'an IP address', ipv6: 'an IP address',
+      file_path: 'a file path on this computer', private_term: 'a term you marked private',
+      evidence_root: 'a name from this individual’s own evidence', root: 'a name from this individual’s own evidence',
+      mixed_script: 'text that mixes alphabets (a look-alike trick)', other: 'private data ({kind})', none: 'private details' }),
+    line: Object.freeze({
+      working: 'Working…',
+      empty: 'Write a question or objective first.',
+      queued: 'Research queued ({mode}): “{objective}”.{read} Its progress and report appear under Report.',
+      already: 'Already running — opened the existing task. Its progress and report are under Report.{read}',
+      read: ' “{anaphor}” was read as {subject}, from your previous question.',
+      history: 'Answered from what this individual has stored about “{topic}”: no web search was made.',
+      refused: 'Nothing was sent. Your question contains {kinds}. Remove personal details such as e-mail addresses, phone numbers or names you marked private, or tick “Send these details to search providers anyway”.',
+      webOff: 'Web access is off for this individual, so nothing was sent. Turn it on with “Turn on web access” to research.',
+      allowance: 'Today’s allowance for autonomous research is used up, so this proposal cannot start now. Approve it again tomorrow, or raise the daily allowance with `nsf web config`.',
+      writesPaused: 'Writes are paused by regulation ({reason}), so nothing was saved. Free disk space, forget evidence or raise the limit, then try again.',
+      http: '{message} (HTTP {status})',
+      offline: 'Server stopped. Restart `nsf console` and open the new URL it prints.',
+      unexpected: 'Unexpected error in the console page.',
+      tooLongChars: '{chars} characters: the limit is {limit}. Shorten the question; nothing is cut off for you.',
+      tooLongBytes: 'Too long by {over} bytes. Shorten the question.',
+      count: '{chars} of {limit} characters',
+      stopping: 'Cancel requested: the run stops before its next network request.',
+      noWorker: 'No research worker has picked this task up yet. Is the research service running? Start `neuroscifi-webcortex` (or run `nsf web work`), or restart the console with `--web-worker`.',
+      workerDown: 'Your Spark has no research worker running, so this task waits. Start `neuroscifi-webcortex` (or run `nsf web work`), or restart the console with `--web-worker`.',
+      workerStopped: 'The research worker running this task stopped responding. Cancel it, or resume it once the worker runs again.',
+      workerError: 'This research stopped because of an error inside the research worker. Resume it to continue from its last checkpoint; sources already read are reused.',
+      endedEarly: 'This research ended early ({label}).',
+      ended: 'This research ended: {reason}.',
+      confirmTitle: 'Send private details to search providers?',
+      confirmText: 'Your question contains {kinds}. If you continue, the question is sent as written to search providers and to the sites they return, which may log it. This is recorded as your authorisation for this question only.',
+      confirmOk: 'Send anyway',
+    }),
+    // why Send cannot be pressed (console.js syncControls: enable('askBtn', webOn, WEB_OFF_WHY))
+    why: Object.freeze({ 'web-off': 'Turn on web access first.' }),
+  }),
+  pocket: Object.freeze({
+    label: Object.freeze({ field: 'Question for your Spark', send: 'Submit', open: 'Open', cancel: 'Cancel research',
+      continue: 'Continue research', edit: 'Edit', remove: 'Remove', 'send-now': 'Send now' }),
+    // research-ui.mjs LABEL
+    task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
+      synthesizing: 'Synthesizing', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled' }),
+    // research-ui.mjs PRIVATE_WORDS (Pocket's own check, before anything is sent)
+    kind: Object.freeze({ api_key: 'an API key', jwt: 'a login token', email: 'an e-mail address',
+      mac_address: 'a device (MAC) address', file_path: 'a file path' }),
+    line: Object.freeze({
+      sending: 'Sending your question…',
+      queued: 'Queued on your Spark. Its research worker runs it; this page follows each stage.',
+      queuedNoWorker: 'Queued on your Spark, but your Spark has no research worker running: it waits until your owner starts one.',
+      refusedHere: 'Nothing was sent. The question contains {kinds}. Remove personal details and submit again.',
+      outOfReach: 'Your Spark is out of reach, so the question waits on this device. Pocket sends it once your Spark answers.',
+      unconfirmed: 'Pocket could not confirm your Spark\'s reply, so the question waits on this device and is asked again. It is never queued twice.',
+      notKept: '{reason} Nothing was stored; the question is still in the field.',
+      couldNotKeep: 'Could not keep the question.',
+      // fail(): code first, then status (research-ui.mjs:82-103)
+      notAvailable: 'Research is not available from this Spark.',
+      unverified: 'Pocket could not confirm that this reply came from your Spark, so nothing from it is shown. Check that this device is on your own network, or pair again.',
+      noPin: 'This pairing does not know your Spark\'s signing key, so Pocket cannot check its answers. Forget this pairing and pair again with a new code.',
+      dailyBudget: 'Your Spark\'s daily research budget is used up. Nothing was queued. It renews tomorrow, or the owner can raise it.',
+      owned: 'Another of your devices is driving this research right now. Ask it to hand it over.',
+      notContinuable: 'Only a cancelled, partial or failed question can be continued.',
+      hourly: 'Limit reached: up to 10 questions per hour from your linked devices together. Try again later.',
+      refusedBySpark: 'Refused by your Spark: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and submit again.',
+      paused: 'Your Spark has paused new research because its storage needs attention. Nothing was queued. Try again after the owner frees space.',
+      rejected: 'Your Spark rejected that request. Keep the question within 300 characters and 1024 bytes.',
+      pairing: 'Your Spark no longer accepts this pairing. Pair again.',
+      unreachable: 'Spark unreachable. Saved findings stay readable on this device.',
+      status: 'Your Spark could not do that right now (error {status}). Try again in a moment.',
+      // the hint under Submit (research-ui.mjs buttons(), #researchsubmithint)
+      typeFirst: 'Type a question to enable Submit.',
+      shorten: 'Shorten the question to enable Submit.',
+      offlineHere: 'This device is offline. Your question will wait here and be sent once your Spark answers.',
+      count: '{chars} / {limit} characters · {bytes} / {byteLimit} bytes',
+      countOver: '{count} · too long to send',
+      // stageText()
+      cancelling: 'Cancelling…',
+      queuedTask: 'Queued · waiting for your Spark\'s research worker',
+      queuedNoWorkerTask: 'Queued · Your Spark has no research worker running',
+      step: '{label} · step {n} of 4{spent}',
+      spent: ' · {searches} searches, {pages} pages so far',
+      // the outbox (drawOutbox, drain, refusedNote)
+      draining: 'Sending…',
+      waiting: 'Waiting to send',
+      refusedNote: 'Not sent: your Spark rejected it as written (at most 300 characters and 1024 bytes). Edit it or remove it.',
+      sentOne: 'Sent a waiting question to your Spark.',
+      sentMany: 'Sent {n} waiting questions to your Spark.',
+      goneOne: 'One waiting question had already reached your Spark and was removed there since; it was not sent again.',
+      goneMany: '{n} waiting questions had already reached your Spark and were removed there since; they were not sent again.',
+      both: '{a} {b}',
+    }),
+    // research-ui.mjs NODE_TEXT: a research node's request refused
+    node: Object.freeze({
+      signature_required: 'Your Spark accepts this research node\'s changes only when signed, and this device could not sign. Check the research node section below.',
+      signature_invalid: 'Your Spark refused this device\'s signature. Ask the owner to enrol this device again.',
+      replayed_request: 'Your Spark refused a repeated request. Try again.',
+      malformed: 'Your Spark refused this device\'s signature. Ask the owner to enrol this device again.',
+      stale_request: 'Your Spark refused the request because this device\'s clock differs from the Spark\'s by more than 2 minutes. Correct the clock and try again.',
+      node_revoked: 'The owner revoked this device as a research node, and your Spark deleted its key. It can still ask and read research; ask the owner to enrol it again to drive research.',
+      unknown_node: 'Your Spark does not know this device\'s key. Ask the owner to enrol this device again.',
+      wrong_family: 'Your Spark refused the request: this device\'s key belongs to another pairing.',
+      reenrol: 'This device was enrolled as a research node before your Spark required signed requests. Enrol it again under “This device as a research node”; the owner confirms the fingerprint on the Spark console.',
+    }),
+    // why Submit cannot be pressed (research-ui.mjs buttons(): not paired, or research off on the Spark)
+    why: Object.freeze({ unpaired: 'Pair with a research-enabled Spark to submit.' }),
+  }),
+});
+
+const STAGES = ['discovering', 'reading', 'evaluating', 'synthesizing'];
+const TERMINAL = ['completed', 'partial', 'failed', 'cancelled'];
+const WEB_ON_HREF = '#webEnable';
+// console.js errorBlock: a failure text that reads like code stays under technical detail, never in the line
+const TECHNICAL = /[A-Z][A-Za-z]+(Error|Exception)\b|Traceback|\w+_\w+|\.py\b/;
+const WRITES_PAUSED = /^(web memory )?writes are paused:\s*/i;
+const WEB_OFF = /web access is (disabled|off)/i;
+const ALLOWANCE = /allowance is spent/i;
+const PRIVATE_DATA = /private data \(([^)]*)\)/i;
+// The same rule as workspace.mjs and the artifact store (artifacts/store.py _CONTROL): control and direction-changing
+// characters become spaces.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+// A field of the input, only its own (never one from a prototype); an object whose reading throws says nothing.
+function own(o, k) {
+  try {
+    return o !== null && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+const str = (v) => (typeof v === 'string' ? v : '');
+const lookup = (table, key) => (typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : undefined);
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(values, k) ? String(values[k]) : m));
+const appOf = (options) => (own(options, 'app') === 'pocket' ? 'pocket' : 'console');
+
+// A string from a server as it may be shown: control and direction-changing characters made spaces, trimmed, at most
+// FIELD_MAX characters.
+export function clean(value) {
+  const text = str(value).replace(CONTROL, ' ').trim();
+  const chars = [...text];
+  return chars.length > FIELD_MAX ? fill(TEXT.both.cut, { a: chars.slice(0, FIELD_MAX).join('') }) : text;
+}
+// console.js short(): cut at n UTF-16 units, the last one an ellipsis
+const short = (text, n) => (text.length > n ? fill(TEXT.both.cut, { a: text.slice(0, n - 1) }) : text);
+
+function deepFreeze(o) {
+  for (const v of Object.values(o)) if (v && typeof v === 'object') deepFreeze(v);
+  return Object.freeze(o);
+}
+
+const control = (shown, enabled) => ({ shown, enabled });
+const act = (app, action, extra = {}) => ({ action, label: TEXT[app].label[action], ...extra });
+
+// The one shape every mapping returns. `from` names the mapping; `line` is what the status line shows and announces;
+// `override` (with `kinds`) marks the console's privacy refusal that the owner may override. `controls`: from a task,
+// an outcome or the outbox, Send and Talk "may show" (the field's text picks one) and `enabled` is false only while a
+// submit is in flight; from a draft, they describe that draft's own text.
+function model(state, { from, word = TEXT.word[state], line = word, tone = 'normal', step = null, primary = null,
+  secondary = null, accepted = false, invalid = false, override = false, kinds = [], count = null, busy = false,
+  text = null } = {}) {
+  return deepFreeze({
+    from, state, word, line, tone, step, primary, secondary, accepted, invalid, override, kinds: [...kinds], count,
+    controls: {
+      send: control(text === null ? true : text, !busy && (text === null || (text && !invalid))),
+      talk: control(text === null ? true : !text, !busy),
+      more: control(true, !busy),
+      attach: control(true, !busy),
+    },
+  });
+}
+
+const unknown = (from, line = TEXT.both.unknown) => model('unknown', { from, line, tone: 'warn' });
+
+// console.js kindList: words for the kinds the privacy screen named, in its order, each once
+function kindList(kinds, app) {
+  const list = (Array.isArray(kinds) ? kinds : []).filter((k) => typeof k === 'string').map(clean).filter(Boolean);
+  const words = [...new Set(list.map((k) => lookup(TEXT[app].kind, k) ?? fill(TEXT.console.kind.other, { kind: k.replaceAll('_', ' ') })))];
+  if (!words.length) return TEXT.console.kind.none;
+  if (words.length === 1) return words[0];
+  const head = words.slice(0, -1).reduce((a, b) => fill(TEXT.both.listMore, { a, b }));
+  return fill(TEXT.both.listTwo, { a: head, b: words.at(-1) });
+}
+
+// The console's confirmation before a disclosure (console.js wireResearch, askDisclose's change): the page's dialog
+// shows these words (confirmAction(title, text, okLabel)).
+export function disclosure(kinds) {
+  return Object.freeze({ title: TEXT.console.line.confirmTitle, ok: TEXT.console.line.confirmOk,
+    text: fill(TEXT.console.line.confirmText, { kinds: kindList(kinds, 'console') }) });
+}
+
+// ---- the task row ------------------------------------------------------------------------------------------------
+export function fromTask(task, options = {}) {
+  try {
+    return taskModel(task, appOf(options), own(options, 'workerMissing') === true, own(options, 'workerDown') === true);
+  } catch {
+    return unknown('task');
+  }
+}
+
+function taskModel(t, app, workerMissing, workerDown) {
+  if (t === null || typeof t !== 'object' || Array.isArray(t)) return unknown('task');
+  const status = own(t, 'status');
+  const at = STAGES.indexOf(status);
+  if (status !== 'queued' && at < 0 && !TERMINAL.includes(status)) return unknown('task');
+  const proposed = own(t, 'proposed') === true;
+  const cancelRequested = Boolean(own(t, 'cancel_requested'));
+  const finished = TERMINAL.includes(status);
+  const active = !finished && !proposed;
+  const stopping = cancelRequested && active;
+  const labels = TEXT[app].task;
+  const open = act(app, 'open');
+  const cancel = active && !cancelRequested ? act(app, 'cancel') : null;
+  const again = !finished ? null : app === 'pocket' ? (status === 'completed' ? null : act(app, 'continue'))
+    : status === 'failed' ? act(app, 'resume') : status === 'completed' ? null : act(app, 'run-again');
+  const line = app === 'pocket' ? pocketLine(t, status, at, workerMissing) : consoleLine(t, status, at, stopping, proposed, workerMissing, workerDown);
+  const base = { from: 'task', line, primary: open, secondary: cancel ?? again };
+  if (proposed && !finished) return model('awaiting_approval', { ...base, tone: 'warn' });
+  if (status === 'queued') return model('queued', { ...base, tone: workerMissing && !stopping ? 'warn' : 'normal' });
+  if (at >= 0) {
+    if (own(t, 'worker_alive') === false) return model('paused', { ...base, tone: 'warn' });
+    return model('running', { ...base, word: fill(TEXT.word.running, { n: at + 1 }), step: at + 1 });
+  }
+  if (status === 'completed') return model('completed', base);
+  if (status === 'partial') return model('completed', { ...base, word: TEXT.word.partial, tone: 'warn' });
+  if (status === 'failed') return model('failed', { ...base, tone: 'danger' });
+  return model('cancelled', base);
+}
+
+// console.js renderReport: the task's label (taskLabel), and the one message the report shows for it
+function consoleLine(t, status, at, stopping, proposed, workerMissing, workerDown) {
+  const L = TEXT.console.line;
+  const label = TEXT.console.task[status];
+  if (proposed && !TERMINAL.includes(status)) return TEXT.console.task.proposed;
+  if (stopping) return L.stopping;
+  if (status === 'queued') return workerMissing ? (workerDown ? L.workerDown : L.noWorker) : label;
+  if (at >= 0) return own(t, 'worker_alive') === false ? L.workerStopped : label;
+  const error = clean(own(t, 'error'));
+  if (status === 'completed') {
+    const memory = own(own(own(t, 'result'), 'memory'), 'answered_from_memory') === true;
+    return memory ? fill(TEXT.both.join, { a: label, b: TEXT.console.task.memory }) : label;
+  }
+  if (!error) return label;
+  if (status === 'failed') return L.workerError;
+  if (TECHNICAL.test(error)) return fill(L.endedEarly, { label: label.toLowerCase() });
+  return fill(L.ended, { reason: error.replace(/\.$/, '') });
+}
+
+// research-ui.mjs stageText
+function pocketLine(t, status, at, workerMissing) {
+  const L = TEXT.pocket.line;
+  if (Boolean(own(t, 'cancel_requested')) && !TERMINAL.includes(status)) return L.cancelling;
+  if (status === 'queued') return workerMissing ? L.queuedNoWorkerTask : L.queuedTask;
+  if (at < 0) return TEXT.pocket.task[status];
+  const s = own(t, 'spent');
+  const searches = own(s, 'searches'), pages = own(s, 'pages');
+  const count = (v) => typeof v === 'number' && Number.isFinite(v);
+  const spent = count(searches) && (searches || (count(pages) && pages))
+    ? fill(L.spent, { searches, pages: count(pages) ? pages : 0 }) : '';
+  return fill(L.step, { label: TEXT.pocket.task[status], n: at + 1, spent });
+}
+
+// ---- one submit's outcome ----------------------------------------------------------------------------------------
+// outcome: {kind:'sending'} while the request is in flight (the composer's own), or what came back:
+//   {kind:'task', task}                       accepted: the task row (console), {id} or {id, replayed} (Pocket)
+//   {kind:'history', topic, ...}              answered from the stored record (console/server.py _web_submit)
+//   {kind:'clarify', clarify | text}          the server asks which subject a follow-up means
+//   {kind:'refused', kinds}                   the privacy screen found private data; nothing was sent
+//   {kind:'web-off'}                          409 "web access is disabled" (console) / 404 research off (Pocket)
+//   {kind:'error', status, message, code}     any other refusal: the console's in its own words (errorText), Pocket's
+//                                             by code and status (fail(); its transport message is never shown)
+//   {kind:'thrown'}                           the page's submit threw something that is not a server's answer
+//   {kind:'offline'}                          the console's server stopped answering (request(): fetch failed)
+//   {kind:'offline', kept, unverified, message}   Pocket: out of reach (or an unconfirmed reply); kept: true when the
+//                                             question waits in the outbox (the field empties), else `message` says why not
+//   {kind:'empty'} | {kind:'too-long', chars, limit} | {kind:'too-long', bytes, limit}   stopped before sending
+export function fromSubmit(outcome, options = {}) {
+  const app = appOf(options);
+  try {
+    return submitModel(outcome, app, own(options, 'workerMissing') === true);
+  } catch {
+    return unknown('submit', TEXT.both.unknownSubmit);
+  }
+}
+
+function submitModel(o, app, workerMissing) {
+  const L = TEXT[app].line;
+  const say = (state, line, extra = {}) => model(state, { from: 'submit', line, ...extra });
+  if (o === null || typeof o !== 'object' || Array.isArray(o)) return unknown('submit', TEXT.both.unknownSubmit);
+  const kind = own(o, 'kind');
+  if (kind === 'sending') return say('submitted', app === 'pocket' ? L.sending : L.working, { busy: true });
+  if (kind === 'task') return taskOutcome(own(o, 'task'), app, workerMissing);
+  if (kind === 'history' && app === 'console') {
+    const topic = clean(own(o, 'topic'));
+    if (!topic) return unknown('submit', TEXT.both.unknownSubmit);
+    return say('completed', fill(L.history, { topic: short(topic, 60) }), { accepted: true });
+  }
+  if (kind === 'clarify') {
+    const question = clean(own(o, 'clarify') ?? own(o, 'text'));
+    if (!question) return unknown('submit', TEXT.both.unknownSubmit);
+    return say('drafted', question, { tone: 'warn' });
+  }
+  if (kind === 'refused') return refusal(own(o, 'kinds'), app);
+  if (kind === 'web-off') return webOff(app);
+  if (kind === 'error') {
+    return app === 'pocket' ? pocketError(own(o, 'status'), own(o, 'code'))
+      : consoleError(own(o, 'status'), own(o, 'message'));
+  }
+  if (kind === 'thrown') return app === 'console' ? say('failed', L.unexpected, { tone: 'danger' }) : unknown('submit', TEXT.both.unknownSubmit);
+  if (kind === 'offline') {
+    if (app === 'console') return say('offline', L.offline, { word: TEXT.word.stopped, tone: 'warn' });
+    if (own(o, 'kept') === true) {
+      return say('offline', own(o, 'unverified') === true ? L.unconfirmed : L.outOfReach, { tone: 'warn', accepted: true });
+    }
+    const why = clean(own(o, 'message')) || L.couldNotKeep;
+    return say('failed', fill(L.notKept, { reason: why }), { tone: 'warn' });
+  }
+  if (kind === 'empty') return say('empty', app === 'pocket' ? L.typeFirst : L.empty, { tone: 'warn' });
+  if (kind === 'too-long') return tooLong(own(o, 'chars'), own(o, 'bytes'), own(o, 'limit'), app);
+  return unknown('submit', TEXT.both.unknownSubmit);
+}
+
+function taskOutcome(task, app, workerMissing) {
+  if (task === null || typeof task !== 'object' || typeof own(task, 'id') !== 'string' || !own(task, 'id')) {
+    return unknown('submit', TEXT.both.unknownSubmit);
+  }
+  if (app === 'pocket') {
+    // research_submit answers {id} (201) or {id, replayed} (200); Pocket says the same for both (research-ui.mjs:886-889)
+    const seen = own(task, 'status') === undefined ? null : taskModel(task, 'pocket', workerMissing, false);
+    if (seen && seen.state === 'unknown') return unknown('submit', TEXT.both.unknownSubmit);
+    const L = TEXT.pocket.line;
+    return model(seen ? seen.state : 'queued', { from: 'submit',
+      word: seen ? seen.word : TEXT.word.queued, line: workerMissing ? L.queuedNoWorker : L.queued,
+      tone: workerMissing ? 'warn' : 'normal', primary: act('pocket', 'open'), accepted: true });
+  }
+  const seen = taskModel(task, 'console', false, false);
+  if (seen.state === 'unknown') return unknown('submit', TEXT.both.unknownSubmit);
+  const L = TEXT.console.line;
+  const followup = own(task, 'resolved_followup');
+  const anaphor = clean(own(followup, 'anaphor')), subject = clean(own(followup, 'subject'));
+  const read = followup && typeof followup === 'object' ? fill(L.read, { anaphor, subject }) : '';
+  const again = own(task, 'deduplicated') === true || own(task, 'existing') === true;
+  const mode = own(task, 'mode');
+  const modeWord = lookup(TEXT.console.mode, mode) ?? (typeof mode === 'string' ? clean(mode) : TEXT.console.mode.none);
+  const line = again ? fill(L.already, { read })
+    : fill(L.queued, { mode: modeWord, objective: short(clean(own(task, 'objective')), 90), read });
+  return model(seen.state, { from: 'submit', word: seen.word, line, tone: 'normal', step: seen.step, primary: seen.primary,
+    secondary: seen.secondary, accepted: true });
+}
+
+function refusal(kinds, app) {
+  if (app === 'pocket') {
+    // Pocket's own check before sending (research-ui.mjs:878-883): no override, a draft to edit
+    return model('drafted', { from: 'submit', line: fill(TEXT.pocket.line.refusedHere, { kinds: kindList(kinds, 'pocket') }),
+      tone: 'warn', invalid: true });
+  }
+  // console: only the owner's tick of "send these details anyway", after its confirmation, sends it again (ask.mjs).
+  // Every console refusal offers it: _web_submit refuses only a send without authorization (console/server.py:534-535),
+  // and the console's composer always has the box (mountAsk requires its confirm).
+  const list = (Array.isArray(kinds) ? kinds : []).filter((k) => typeof k === 'string').map(clean).filter(Boolean);
+  return model('awaiting_approval', { from: 'submit', line: fill(TEXT.console.line.refused, { kinds: kindList(list, 'console') }),
+    tone: 'warn', invalid: true, override: true, kinds: list });
+}
+
+function webOff(app) {
+  return app === 'pocket'
+    ? model('failed', { from: 'submit', line: TEXT.pocket.line.notAvailable, tone: 'warn' })
+    : model('failed', { from: 'submit', line: TEXT.console.line.webOff, tone: 'warn',
+      primary: act('console', 'web-on', { href: WEB_ON_HREF }) });
+}
+
+const statusOk = (s) => typeof s === 'number' && Number.isInteger(s) && s >= 0 && s <= 599;
+
+// console.js errorText (and the privacy refusal that submitResearch reads from a 400 first)
+function consoleError(status, message) {
+  if (!statusOk(status)) return unknown('submit', TEXT.both.unknownSubmit);
+  const L = TEXT.console.line;
+  const said = clean(message);
+  const failed = (line, tone = 'danger') => model('failed', { from: 'submit', line, tone });
+  const found = status === 400 ? PRIVATE_DATA.exec(str(message)) : null;
+  if (found) return refusal(found[1].split(',').map((k) => k.trim()).filter(Boolean), 'console');
+  if (status === 409 && WEB_OFF.test(str(message))) return webOff('console');
+  if (status === 409 && ALLOWANCE.test(str(message))) return failed(L.allowance, 'warn');
+  if (status === 507) {
+    return model('paused', { from: 'submit', line: fill(L.writesPaused, { reason: clean(str(message).replace(WRITES_PAUSED, '')) }), tone: 'warn' });
+  }
+  if (status === 0) return model('offline', { from: 'submit', word: TEXT.word.stopped, line: said || L.offline, tone: 'warn' });
+  return failed(fill(L.http, { message: said, status }).trim(), status >= 500 ? 'danger' : 'warn');
+}
+
+// research-ui.mjs fail(): the code first, then the status; the message ("Spark returned N") is never shown
+function pocketError(status, code) {
+  if (!statusOk(status)) return unknown('submit', TEXT.both.unknownSubmit);
+  const L = TEXT.pocket.line;
+  const failed = (line, state = 'failed', extra = {}) => model(state, { from: 'submit', line, tone: status >= 500 ? 'danger' : 'warn', ...extra });
+  if (code === 'not_paired') return failed('');     // the pairing was dropped here; the page already says why (fail())
+  if (status === 404) return webOff('pocket');
+  if (code === 'unverified') return failed(L.unverified);
+  if (code === 'no_pin') return failed(L.noPin);
+  const node = lookup(TEXT.pocket.node, code);
+  if (node) return failed(node);
+  if (code === 'daily_budget') return failed(L.dailyBudget);
+  if (code === 'owned') return failed(L.owned);
+  if (code === 'not_continuable') return failed(L.notContinuable);
+  if (status === 429) return failed(L.hourly);
+  if (code === 'private_data') return failed(L.refusedBySpark, 'drafted', { invalid: true });
+  if (status === 507) return failed(L.paused, 'paused', { tone: 'warn' });
+  if (status === 400) return failed(L.rejected);
+  if (status === 403) return failed(L.pairing);
+  if (status === 0) return failed(L.unreachable, 'offline', { word: TEXT.word.stopped });
+  return failed(fill(L.status, { status }));
+}
+
+function tooLong(chars, bytes, limit, app) {
+  const whole = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+  if (!whole(limit)) return unknown('submit', TEXT.both.unknownSubmit);
+  const over = (whole(chars) && chars > limit) || (whole(bytes) && bytes > limit);
+  if (!over) return unknown('submit', TEXT.both.unknownSubmit);
+  const L = TEXT[app].line;
+  const line = app === 'pocket' ? L.shorten
+    : whole(chars) && chars > limit ? fill(L.tooLongChars, { chars, limit }) : fill(L.tooLongBytes, { over: bytes - limit });
+  return model('drafted', { from: 'submit', line, tone: 'danger', invalid: true });
+}
+
+// ---- Pocket's outbox ---------------------------------------------------------------------------------------------
+// entries: the rows research-ui.mjs keeps (outbox.mjs entry(): {id, created, keep, outbox: {objective, state, note,
+// spark, tries, mode?}}); online: navigator.onLine (false: offline); draining: research-ui.mjs `draining`; heldBy:
+// research-ui.mjs `heldBy` ('network' | 'spark' | null); sent, gone: drain()'s counts of its last round.
+export function fromOutbox(entries, online, options = {}) {
+  try {
+    return outboxModel(entries, online, options);
+  } catch {
+    return unknown('outbox');
+  }
+}
+
+function outboxModel(entries, online, options) {
+  if (!Array.isArray(entries)) return unknown('outbox');
+  const L = TEXT.pocket.line;
+  const count = (v) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0);
+  const heldBy = own(options, 'heldBy');
+  const rows = entries.map((r) => own(r, 'outbox'))
+    .filter((q) => typeof own(q, 'objective') === 'string' && ['waiting', 'refused'].includes(own(q, 'state')));
+  if (entries.length && !rows.length) return unknown('outbox');
+  const refused = rows.filter((q) => own(q, 'state') === 'refused');
+  const waiting = rows.filter((q) => own(q, 'state') === 'waiting');
+  if (own(options, 'draining') === true && waiting.length) return model('submitted', { from: 'outbox', line: L.draining });
+  if (refused.length) {
+    return model('failed', { from: 'outbox', line: clean(own(refused[0], 'note')) || L.refusedNote, tone: 'warn',
+      primary: act('pocket', 'edit'), secondary: act('pocket', 'remove') });
+  }
+  if (waiting.length) {
+    // drawOutbox: "Waiting to send", with the latest try's note (laterNote)
+    const note = clean(own(waiting.at(-1), 'note'));
+    const line = note ? fill(TEXT.both.join, { a: L.waiting, b: note }) : L.waiting;
+    const send = act('pocket', 'send-now');
+    if (heldBy === 'spark') return model('paused', { from: 'outbox', line, tone: 'warn', primary: send });
+    const off = online === false || heldBy === 'network';
+    return model('offline', { from: 'outbox', word: off ? TEXT.word.offline : TEXT.word.waiting, line, tone: off ? 'warn' : 'normal',
+      primary: send });
+  }
+  const sent = count(own(options, 'sent'));
+  const gone = count(own(options, 'gone'));
+  const said = [sent === 1 ? L.sentOne : sent ? fill(L.sentMany, { n: sent }) : '',
+    gone === 1 ? L.goneOne : gone ? fill(L.goneMany, { n: gone }) : ''].filter(Boolean);
+  return model('empty', { from: 'outbox', line: said.length === 2 ? fill(L.both, { a: said[0], b: said[1] }) : said[0] ?? '' });
+}
+
+// ---- the draft ---------------------------------------------------------------------------------------------------
+// limits: LIMITS.console or LIMITS.pocket; app: whose count; mode: the kind of research chosen under More (Pocket
+// sends it in the body, research-ui.mjs body(), so it counts; the console counts as askCount does, with 'technical').
+export function fromDraft(text, limits, options = {}) {
+  try {
+    return draftModel(text, limits, appOf(options), own(options, 'mode'));
+  } catch {
+    return unknown('draft');
+  }
+}
+
+function draftModel(text, limits, app, mode) {
+  const whole = (v) => typeof v === 'number' && Number.isInteger(v) && v > 0;
+  const chars = own(limits, 'chars'), bytes = own(limits, 'bytes'), reserve = own(limits, 'reserve') ?? 0;
+  if (typeof text !== 'string' || !whole(chars) || !whole(bytes) || !Number.isInteger(reserve) || reserve < 0 || reserve >= bytes) {
+    return model('unknown', { from: 'draft', line: TEXT.both.unknown, tone: 'warn', text: false, invalid: true });
+  }
+  const n = [...text].length;
+  const hasText = text.trim() !== '';
+  // the body each app counts today: askCount {objective: text, mode: 'technical'}; Pocket's body() {objective, mode?}
+  const body = app === 'pocket'
+    ? (typeof mode === 'string' && mode ? { objective: text.trim(), mode } : { objective: text.trim() })
+    : { objective: text, mode: 'technical' };
+  const size = new TextEncoder().encode(JSON.stringify(body)).length;
+  const room = bytes - reserve;
+  const overChars = n > chars, overBytes = size > room;
+  const over = overChars || overBytes;
+  let line = hasText ? TEXT.word.drafted : '';
+  let counted;
+  if (app === 'pocket') {
+    const plain = fill(TEXT.pocket.line.count, { chars: n, limit: chars, bytes: size, byteLimit: bytes });
+    counted = overBytes ? fill(TEXT.pocket.line.countOver, { count: plain }) : plain;
+    if (over) line = TEXT.pocket.line.shorten;
+  } else {
+    const L = TEXT.console.line;
+    if (overChars) line = fill(L.tooLongChars, { chars: n, limit: chars });
+    else if (overBytes) line = fill(L.tooLongBytes, { over: size - room });
+    counted = over ? line : n ? fill(L.count, { chars: n, limit: chars }) : '';
+  }
+  const count = { chars: n, bytes: size, over, text: counted };
+  if (!hasText) return model('empty', { from: 'draft', line, count, text: false });
+  return model('drafted', { from: 'draft', line, tone: over ? 'danger' : 'normal', invalid: over, count, text: true });
+}
