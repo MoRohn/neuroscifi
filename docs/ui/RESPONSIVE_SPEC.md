@@ -739,6 +739,18 @@ hidden from assistive technology) in a 44 px tall drag area, and a close button 
 heading row. It opens at its content's height, at most 85svh; longer content scrolls inside it with
 `overscroll-behavior: contain`.
 
+The entity's panel always ends inside the screen, with its last row (Close) in reach, whatever the text size:
+
+- in the header it is as tall as the screen under the header allows and scrolls inside itself;
+- under the large figure (Presence, Voice) the page brings it into view when it opens and stops 8 px clear of the
+  screen's end;
+- beside a Workspace page the entity's host is sticky, so the page cannot scroll the panel: the panel takes the room
+  between its top and the screen's end (`presence.mjs` measures it when the panel opens, when the window changes and
+  when the page scrolls)
+  and scrolls inside itself. On a phone held sideways that room is about 130 px of a 390 px screen: usable, not
+  comfortable. Giving it the phone's bottom sheet there, as the table says for a phone, is open work for the
+  validation pass.
+
 ### 5.2 Opening and closing
 
 | Surface | Opens | Closes |
