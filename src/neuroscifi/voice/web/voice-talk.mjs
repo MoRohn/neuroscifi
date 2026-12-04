@@ -1,5 +1,8 @@
 // The compact microphone control for the ask box's voice slot (package 5C; docs/ui/PRESENCE_ARCHITECTURE.md §7.1,
-// §7.3; docs/ui/RESPONSIVE_SPEC.md §3.5, §6.7-§6.9, §7.2, §7.3). One 44 px button that shows the voice panel's own
+// §7.3; docs/ui/RESPONSIVE_SPEC.md §3.5, §6.7-§6.9, §7.2, §7.3): the owner's "microphone icon for switching to/from
+// voice mode" (2026-12-04). It is always in the ask box (the ask box never swaps it for Send); a tap while voice mode is
+// off switches to it by the rule below, a tap while the microphone is live switches from it. One 44 px button that
+// shows the voice panel's own
 // microphone and drives it: it holds no microphone, lease, session or stream of its own. It follows this page's panel
 // (voice-ui.mjs watchPanel; the console mounts the panel on the first visit to #voice) and reads the panel's client
 // (voice-client.mjs) again on each of the client's "state" events, so the panel, the compact control and a second
@@ -18,8 +21,9 @@
 //                 not made disabled, so it keeps focus); never while a capture is live (it can always be stopped)
 //   mountTalk throws what onLive throws at mount, and then leaves nothing mounted
 //
-// What a tap does, by state (each state read from the client, never guessed). Owner decision O31 (default b, not yet
-// answered): the microphone starts in place only where the reply will be heard.
+// What a tap does, by state (each state read from the client, never guessed). Owner decision O31, answered by the
+// owner's words of 2026-12-04 (ASK-SIMPLE in OWNER_DECISIONS.md): the microphone starts in place only where the reply
+// will be heard.
 //   off          start in place only when ALL hold: consent given in this page and this session (the consent dialog's
 //                "Allow microphone", or a capture already started here from the panel), a session open, speech
 //                recognition up, mode "voice_text", speech output up and not muted, the guided voice check not
@@ -55,8 +59,11 @@ export const TALK_TEXT = Object.freeze({
 });
 
 const SVG = "http://www.w3.org/2000/svg";
+// The two states the owner's microphone icon switches between are told apart by shape, not by colour alone (ASK-A D4):
+// off is the microphone, live adds a sound mark either side (and the filled disc of voice.css); unavailable is crossed.
 const GLYPH = {
-  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",   // ask.mjs's Talk
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+  live: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M2 8v5M22 8v5",
   off: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16",
 };
 let made = 0;
@@ -125,7 +132,7 @@ export function mountTalk(parent, { app = "console", onOpenVoice, onLive } = {})
     else button.removeAttribute("aria-disabled");
     const base = shown.state === "live" ? TALK_TEXT.live : shown.state === "asking" ? TALK_TEXT.asking : TALK_TEXT.talk;
     name.textContent = shown.speaking && shown.state !== "asking" ? `${base} · ${TALK_TEXT.speaking}` : base;
-    path.setAttribute("d", shown.state === "unavailable" ? GLYPH.off : GLYPH.mic);
+    path.setAttribute("d", shown.state === "unavailable" ? GLYPH.off : shown.state === "live" ? GLYPH.live : GLYPH.mic);
     const said = shown.reason ? (shown.reason === "insecure" ? TALK_TEXT.reason.insecure[words] : TALK_TEXT.reason[shown.reason]) : "";
     why.textContent = said;
     if (said && shown.state !== "live" && shown.state !== "asking") button.setAttribute("aria-describedby", whyId);

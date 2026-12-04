@@ -255,18 +255,18 @@ def console_research(browser, tmp, raw):
         page.goto(r.url)
         console_go(page, "research", "Research")
         tcr.enable_web(page)
-        tcr.ask(page, tcr.QUESTION, "fact_verification")
+        tcr.ask(page, tcr.CLAIM)
         tcr.finish(page)
         # The owner accepts the knowledge item the run proposed (else the entity waits for that answer, which
         # outranks reading), then asks the next question, whose page reads are slow.
         accept_questions(page)
         tcr.go(page, "research", "Research")
         slow_down(r.web, PYTHON, SLOW_READ)
-        tcr.ask(page, PYTHON_Q, "auto")
+        tcr.ask(page, PYTHON_Q)
         expect(page.locator("#report .stages li.current")).to_contain_text("Reading", timeout=60_000)
         row = page.locator("#taskList tbody tr", has_text="Zephyr")
         row.get_by_role("button", name=re.compile("^Open research task")).click()
-        expect(page.locator("#report .question")).to_have_text(tcr.QUESTION)
+        expect(page.locator("#report .question")).to_have_text(tcr.CLAIM)
         expect(page.locator("html[data-inflight='0']")).to_have_count(1)
         if os.environ.get("NSF_SHOTS_DEBUG"):
             page.screenshot(path=str(raw / "console-research-full.png"), full_page=True)

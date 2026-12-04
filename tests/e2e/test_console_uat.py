@@ -324,7 +324,9 @@ def test_privacy_refusal_is_plain_and_has_an_owner_override(uat, new_page):
 
 def test_queued_task_without_worker_says_so(uat, new_page):
     objective = "How deep is Lake Orrin in winter?"
-    task(uat, objective, created=time.time() - 120)
+    # the task as the automatic choice made it (ASK-SIMPLE: the console sends mode "auto"; for this question the
+    # research service chooses a quick lookup), so asking it again is the same task
+    task(uat, objective, created=time.time() - 120, mode="quick_lookup")
     page = new_page(1280, 900)
     page.goto(uat.url)
     go(page, "research")
@@ -336,7 +338,6 @@ def test_queued_task_without_worker_says_so(uat, new_page):
     expect(page.locator("#taskList .stalled")).to_contain_text("no worker yet")
     # U-09/S-14: the same question again is the same task, said plainly
     page.locator("#askObjective").fill(objective)
-    page.locator("#askMode").select_option("fact_verification")
     page.locator("#askBtn").click()
     expect(page.locator("#askStatus")).to_contain_text("Already running — opened the existing task")
     db = uat.db()
@@ -394,28 +395,30 @@ def test_web_turned_off_elsewhere_and_writes_paused(uat, new_page):
     page = new_page(1280, 900)
     page.goto(uat.url)
     go(page, "research")
+    page.locator("#askObjective").fill("How deep is Lake Orrin in winter?")
     expect(page.locator("#askBtn")).to_be_enabled()
     db = uat.db()
     wstate.set_config(db, {"enabled": False}, time.time())
     db.close()
-    page.locator("#askObjective").fill("How deep is Lake Orrin in winter?")
     page.locator("#askBtn").click()
     expect(page.locator("#askStatus")).to_have_text(re.compile("^Web access is off for this individual, so nothing was sent"))
     assert "`" not in page.locator("#askStatus").inner_text() and "HTTP" not in page.locator("#askStatus").inner_text()
     expect(page.locator("#webOff")).to_be_visible()
-    expect(page.locator("#webEnable")).to_be_focused()
+    # the ask box's line offers the switch; the focus stays in the field (ASK-A: Send answers web-off itself)
+    expect(page.locator("#askForm").get_by_role("link", name="Turn on web access")).to_be_visible()
+    expect(page.locator("#askObjective")).to_be_focused()
     # U-30: disabled buttons say why, and Add monitor is off with web access
-    expect(page.locator("#askBtn")).to_be_disabled()
     expect(page.locator("#monitorBtn")).to_be_disabled()
-    for button in ("#askBtn", "#monitorBtn"):
-        why = page.locator(button).get_attribute("aria-describedby").split()[-1]
-        expect(page.locator(f"#{why}")).to_have_text("Turn on web access first.")
+    why = page.locator("#monitorBtn").get_attribute("aria-describedby").split()[-1]
+    expect(page.locator(f"#{why}")).to_have_text("Turn on web access first.")
     page.locator("#webEnable").click()
-    expect(page.locator("#askBtn")).to_be_enabled()
     expect(page.locator("#monitorBtn")).to_be_enabled()
+    page.locator("#askBtn").click()                 # what the owner can then do: the same question is accepted
+    expect(page.locator("#askStatus")).to_contain_text("Research queued")
     # U-07: 507 refreshes the header and says what to do
     limit_rows(uat.path, 0)   # writes paused: an empty journal is already full
     expect(page.locator("#writes")).to_have_text("allowed")   # limit 0: even an empty journal is full
+    page.locator("#askObjective").fill("How deep is Lake Orrin in summer?")
     page.locator("#askBtn").click()
     expect(page.locator("#askStatus")).to_contain_text("Writes are paused by regulation (")
     expect(page.locator("#askStatus")).to_contain_text("Free disk space, forget evidence or raise the limit")
@@ -509,14 +512,10 @@ def test_report_links_to_knowledge_and_questions_have_shortcuts(research, new_pa
     page.goto(research.url)
     go(page, "research")
     enable_web(page)
-    expect(page.locator("#askMode option[value='fact_verification']")).to_have_text("Check a claim")   # U-21
-    expect(page.locator("label[for='askMode']")).to_have_text("Kind of research")
-    labels = page.locator("#askMode option").all_inner_texts()   # the map shared with Pocket
-    assert labels[0] == "Choose for me" and "Technical (packages, releases, advisories)" in labels, labels
-    assert {"Compare options", "Continuous investigation", "What changed", "Fill a knowledge gap"} <= set(labels), labels
-    assert not {"Fact verification", "Comparison of two things"} & set(labels), labels
+    # U-21 as the owner's words of 2026-12-04 have it (ASK-SIMPLE): the ask form has no kind of research
+    expect(page.locator("#askMode")).to_have_count(0)
+    expect(page.locator("#askForm")).not_to_contain_text("Kind of research")
     page.locator("#askObjective").fill(QUESTION)
-    page.locator("#askMode").select_option("fact_verification")
     page.locator("#askBtn").click()
     finish(page)
     link = page.locator("#reviewLink a")
@@ -648,7 +647,8 @@ def test_wording_and_dialog_focus(uat, new_page):
     page.locator("#taskStatus").select_option("")
     # C-13: over 2000 characters is refused with a reason instead of being cut off; 2000 CJK characters fit
     page.locator("#askObjective").fill("x" * 2001)
-    page.locator("#askBtn").click()
+    expect(page.locator("#askBtn")).to_be_disabled()                  # over the limit Send cannot be pressed
+    page.locator("#askObjective").press("Enter")
     expect(page.locator("#askCount")).to_contain_text("2001 characters: the limit is 2000")
     expect(page.locator("#askObjective")).to_have_value("x" * 2001)
     cjk = ("ヴァルネル川の長さは何キロメートルですか" * 100)[:2000]
@@ -687,7 +687,6 @@ def test_axe_every_view(research, new_page, size):
     go(page, "research")
     enable_web(page)
     page.locator("#askObjective").fill(QUESTION)
-    page.locator("#askMode").select_option("fact_verification")
     page.locator("#askBtn").click()
     finish(page)
     page.locator("#monTopic").fill("Zephyr compiler releases")
@@ -745,7 +744,6 @@ def test_knowledge_review_keeps_keyboard_focus(research, new_page):
     go(page, "research")
     enable_web(page)
     page.locator("#askObjective").fill(QUESTION)
-    page.locator("#askMode").select_option("fact_verification")
     page.locator("#askBtn").click()
     finish(page)
     page.locator("#reviewLink a").click()

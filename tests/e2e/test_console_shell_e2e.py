@@ -130,10 +130,12 @@ def test_the_idle_presence_page_holds_the_entity_the_composer_and_the_header(con
     landed(page)
     expect(page.locator("#attention")).to_be_hidden()                   # nothing to say: the chip is not shown
     seen = page.evaluate(VISIBLE)
-    assert sorted(seen["controls"]) == sorted(["#emblem", "#menuBtn", "button.pc-toggle", "#homeQuestion", "#homeSend"]), seen
+    # the ask box at rest: the field, the microphone and Send, always (ASK-A D1, D4; fix round 1 R1: Send dimmed)
+    assert sorted(seen["controls"]) == sorted(["#emblem", "#menuBtn", "button.pc-toggle", "#askObjective",
+                                               "button.nsfv-talk", "#askBtn"]), seen
     assert sorted(seen["landmarks"]) == sorted(["header header.shell-header", "main #main", "section #home"]), seen
     hero = page.locator("#stageHero .nsf-presence svg.pc-svg").bounding_box()
-    ask = page.locator("#homeAsk").bounding_box()
+    ask = page.locator("#askForm").bounding_box()
     assert hero["width"] >= 200 and hero["y"] + hero["height"] <= ask["y"], (hero, ask)   # the entity above the composer
     assert abs((hero["x"] + hero["width"] / 2) - 720) <= 2, hero                         # centred
     # review item 3: the menu button stays at the header's right end while the chip is hidden
@@ -229,31 +231,33 @@ def test_the_brain_icon_returns_to_presence_from_every_page(console, new_page): 
     assert page.problems == [], page.problems
 
 
-def test_the_composer_sends_the_question_to_research_and_privacy_says_why_in_the_same_words(research, new_page):
+def test_the_composer_sends_the_question_where_you_are_and_privacy_says_why_in_the_same_words(research, new_page):
     page = new_page(1280, 900)
     page.goto(research.url)
     landed(page)
     sentence = page.locator("#askHelp").text_content().strip()
     assert "search providers" in sentence and "personal details" in sentence, sentence
-    # the composer is minimal: a field and Send, with no privacy sentence on the page or the research form
+    # the ask box is minimal (ASK-A D1): the field, the microphone and Send (dimmed while empty: fix round 1 R1) at
+    # rest, no privacy sentence anywhere near it
     expect(page.locator("#home")).not_to_contain_text(sentence)
-    expect(page.locator("#homeAsk").locator("input, button, textarea, select")).to_have_count(2)
-    expect(page.locator("#homeQuestion")).to_have_accessible_name("Your question")
+    expect(page.locator("#askBar")).not_to_contain_text(sentence)
+    expect(page.locator("#askForm").locator("input:visible, button:visible, textarea:visible, select:visible")).to_have_count(3)
+    expect(page.locator("#askObjective")).to_have_accessible_name("Question or objective")
     nav.go(page, "research")
     expect(page.locator("#research")).not_to_contain_text(sentence)
     enable_web(page)
     page.locator("#emblem").click()
     landed(page)
     question = "How long is the Varnel River?"
-    page.locator("#homeQuestion").fill(question)
-    page.locator("#homeQuestion").press("Enter")
-    expect(page.locator("html[data-view='research']")).to_have_count(1)
+    page.locator("#askObjective").fill(question)
+    page.locator("#askObjective").press("Enter")
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)  # it runs where you are
+    expect(page.locator("#askObjective")).to_have_value("")             # sent: the field is cleared
+    nav.go(page, "research")
     expect(page.locator("#report .question")).to_have_text(question)
     expect(page.locator("#taskList tbody tr", has_text="Varnel")).to_have_count(1)
     finish(page)
-    nav.go(page, "presence")
-    expect(page.locator("#homeQuestion")).to_have_value("")             # sent: the field is cleared
     # Privacy and web holds the sentence, in the same words, two actions from the menu button
     page.locator("#menuBtn").click()                                    # 1
     page.locator("#menu [data-dest='privacy']").click()                 # 2
@@ -285,17 +289,13 @@ def test_send_from_a_fresh_tab_asks_once_without_visiting_research_first(researc
     page.goto(research.url)
     landed(page)
     question = "Where does the okapi live?"                 # the slow pages: the reading stage lasts about 6 s
-    page.locator("#homeQuestion").fill(question)
-    page.locator("#homeSend").click()
-    expect(page.locator("html[data-view='research']")).to_have_count(1)
-    expect(page.locator("#askStatus")).to_contain_text("Research queued")
-    expect(page.locator("#report .question")).to_have_text(question)
-    assert [json.loads(b)["objective"] for b in posts] == [question], posts
-    expect(page.locator("#homeSend")).to_be_enabled()
-    # back on Presence, no further page change: the count shows the task, then goes when it ends
-    page.locator("#emblem").click()
-    landed(page)
     page.evaluate("() => { window.__routes = 0; addEventListener('hashchange', () => { window.__routes += 1; }); }")
+    page.locator("#askObjective").fill(question)
+    page.locator("#askBtn").click()
+    expect(page.locator("#askStatus")).to_contain_text("Research queued")
+    assert [json.loads(b) for b in posts] == [{"objective": question, "mode": "auto"}], posts
+    expect(page.locator("#askObjective")).to_have_value("")
+    # on Presence, no page change: the count shows the task, then goes when it ends
     expect(page.locator("#activeCount")).to_have_text("1 active")
     # the line under the entity is hidden while it would repeat the word ("Reading sources")
     expect(page.locator("#stageHero .pc-word")).to_have_text("Reading sources", timeout=30_000)
@@ -304,6 +304,8 @@ def test_send_from_a_fresh_tab_asks_once_without_visiting_research_first(researc
     assert page.evaluate("window.__routes") == 0
     expect(page.locator("#presenceLine")).to_be_hidden()           # at rest: the word says it all
     assert len(posts) == 1, posts
+    nav.go(page, "research")
+    expect(page.locator("#report .question")).to_have_text(question)
     assert page.problems == [], page.problems
 
 
@@ -313,51 +315,50 @@ def test_send_with_web_access_off_says_todays_sentence_and_keeps_the_question(co
     page.goto(console.url)
     landed(page)
     question = "How long is the Varnel River?"
-    page.locator("#homeQuestion").fill(question)
-    page.locator("#homeQuestion").press("Enter")
-    expect(page.locator("html[data-view='research']")).to_have_count(1)
-    # console.js's WEB_OFF_TEXT, the words a refused submit says today
+    page.locator("#askObjective").fill(question)
+    page.locator("#askObjective").press("Enter")
+    # console.js's WEB_OFF_TEXT, the words a refused submit says today, on the ask box's line, where you are
     expect(page.locator("#askStatus")).to_have_text("Web access is off for this individual, so nothing was sent. "
                                                     "Turn it on with “Turn on web access” to research.")
-    expect(page.locator("#webEnable")).to_be_focused()               # showWebOff, as for a refused submit
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)
     expect(page.locator("#askObjective")).to_have_value(question)
-    page.locator("#emblem").click()
-    landed(page)
-    expect(page.locator("#homeQuestion")).to_have_value(question)
-    expect(page.locator("#homeSend")).to_be_enabled()
+    expect(page.locator("#askBtn")).to_be_enabled()
+    # its link opens Research at the switch (showWebOff), the question kept
+    page.locator("#askForm").get_by_role("link", name="Turn on web access").click()
+    expect(page.locator("html[data-view='research']")).to_have_count(1)
+    expect(page.locator("#webEnable")).to_be_focused()
+    expect(page.locator("#askObjective")).to_have_value(question)
     assert posts == [], posts
     assert page.problems == [], page.problems
 
 
-def test_a_question_over_the_limit_is_said_in_words_and_the_focus_lands_in_the_research_field(research, new_page):
-    """Fix round item 3: the route runs first, then the focus goes to Research's field with the limit said in words
-    (nothing is cut off, nothing is sent), and the earlier "Research queued" line is cleared."""
+def test_a_question_over_the_limit_is_said_in_words_and_the_focus_stays_in_the_field(research, new_page):
+    """Fix round item 3, as ASK-A has it: the limit is said in words (nothing is cut off, nothing is sent) where you
+    are, the focus stays in the field, and the earlier "Research queued" line is cleared."""
     web_on(research)
     page = new_page(1280, 900)
     posts = sent(page)
     page.goto(research.url)
     landed(page)
-    page.locator("#homeQuestion").fill("How long is the Varnel River?")
-    page.locator("#homeSend").click()
+    page.locator("#askObjective").fill("How long is the Varnel River?")
+    page.locator("#askBtn").click()
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
-    page.locator("#emblem").click()
-    landed(page)
     long = "x" * 2001
-    expect(page.locator("#homeQuestion")).not_to_have_attribute("maxlength", re.compile(".*"))
-    page.locator("#homeQuestion").fill(long)
-    page.locator("#homeSend").click()
-    expect(page.locator("html[data-view='research']")).to_have_count(1)
+    expect(page.locator("#askObjective")).not_to_have_attribute("maxlength", re.compile(".*"))
+    page.locator("#askObjective").fill(long)
+    expect(page.locator("#askBtn")).to_be_disabled()                  # over the limit Send cannot be pressed
+    page.locator("#askObjective").press("Enter")                      # and Enter sends nothing
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)
     expect(page.locator("#askCount")).to_have_text("2001 characters: the limit is 2000. Shorten the question; "
                                                    "nothing is cut off for you.")
     expect(page.locator("#askObjective")).to_be_focused()
     expect(page.locator("#askStatus")).to_have_text("")
     assert page.locator("#askObjective").input_value() == long
     page.wait_for_timeout(300)
-    expect(page.locator("#askObjective")).to_be_focused()            # no later route moves it
+    expect(page.locator("#askObjective")).to_be_focused()            # nothing later moves it
     assert len(posts) == 1, posts
-    page.locator("#emblem").click()
-    landed(page)
-    assert page.locator("#homeQuestion").input_value() == long
+    nav.go(page, "research")                                          # the same box on Research: the draft is kept
+    assert page.locator("#askObjective").input_value() == long
     assert page.problems == [], page.problems
 
 
@@ -377,31 +378,39 @@ def test_send_is_usable_again_after_the_server_stopped_during_a_send(research, n
         else:
             route.continue_()
     page.route("**/api/**", server)
-    page.locator("#homeQuestion").fill("How long is the Varnel River?")
-    page.locator("#homeSend").click()
+    page.locator("#askObjective").fill("How long is the Varnel River?")
+    page.locator("#askBtn").click()
     expect(page.locator("#offline")).to_be_visible()
     expect(page.locator("#askStatus")).to_contain_text("Server stopped")
-    expect(page.locator("#homeSend")).to_be_disabled()                # offline: nothing that changes anything works
+    expect(page.locator("#askBtn")).to_be_disabled()                  # offline: nothing that changes anything works
     page.unroute("**/api/**")
+    nav.go(page, "research")
     page.locator("#refreshResearch").click()                         # Refresh is how the owner retries
     expect(page.locator("#offline")).to_be_hidden()
     page.locator("#emblem").click()
     landed(page)
-    expect(page.locator("#homeSend")).to_be_enabled()
-    expect(page.locator("#homeQuestion")).to_have_value("How long is the Varnel River?")
+    expect(page.locator("#askBtn")).to_be_enabled()
+    expect(page.locator("#askObjective")).to_have_value("How long is the Varnel River?")
     page.problems.clear()                                            # the aborted request is the point of the test
-    page.locator("#homeSend").click()
+    page.locator("#askBtn").click()
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
     assert page.problems == [], page.problems
 
 
 def test_an_empty_composer_goes_nowhere(console, new_page):  # noqa: F811
     page = new_page(1280, 900)
+    posts = sent(page)
     page.goto(console.url)
     landed(page)
-    page.locator("#homeSend").click()
+    expect(page.locator("#askBtn")).to_have_attribute("aria-disabled", "true")   # dimmed with an empty field (R1)
+    page.locator("#askObjective").press("Enter")
+    expect(page.locator("#askStatus")).to_have_text("Write a question or objective first.")
+    page.locator("#askObjective").fill("")
+    page.locator("#askBtn").click(force=True)                         # a tap on the dimmed Send says the same
+    expect(page.locator("#askStatus")).to_have_text("Write a question or objective first.")
     expect(page.locator("html[data-view='presence']")).to_have_count(1)
-    expect(page.locator("#homeQuestion")).to_be_focused()
+    expect(page.locator("#askObjective")).to_be_focused()
+    assert posts == [], posts
     assert page.problems == [], page.problems
 
 
@@ -470,12 +479,16 @@ def test_presence_puts_the_block_and_the_composer_where_the_spec_says(console, n
     assert abs(entity["width"] - want["entity"]) <= 2, (entity, want)
     assert abs(entity["y"] + entity["height"] / 2 - want["centre"]) <= 2, (entity, want)
     assert abs(entity["x"] + entity["width"] / 2 - w / 2) <= 2, entity
-    composer = page.locator("#homeAsk").bounding_box()
+    composer = page.locator("#askForm .ask-bar").bounding_box()       # the pill (ASK-A fix round 1: on its dock)
     assert abs(composer["y"] - want["top"]) <= 2 and abs(composer["height"] - want["height"]) <= 0.5, (composer, want)
     assert abs(composer["width"] - want["width"]) <= 1 and abs(composer["x"] + composer["width"] / 2 - w / 2) <= 1, composer
-    assert page.locator("#homeAsk").evaluate("f => getComputedStyle(f).position") == "fixed"
-    for control in ("#homeQuestion", "#homeSend"):
+    assert page.locator("#askForm").evaluate("f => getComputedStyle(f).position") == "fixed"
+    dock = page.locator("#askForm").bounding_box()                     # the dock: the screen's width, to its bottom
+    assert dock["x"] == 0 and abs(dock["width"] - w) <= 0.5 and abs(dock["y"] + dock["height"] - h) <= 0.5, dock
+    page.locator("#askObjective").fill("q")
+    for control in ("#askForm .ask-field-wrap", "#askForm button.nsfv-talk", "#askBtn"):
         assert page.locator(control).bounding_box()["height"] >= 43.5, control
+    page.locator("#askObjective").fill("")
     word = page.locator("#stageHero .pc-word").bounding_box()
     assert word["y"] + word["height"] <= composer["y"] and word["y"] >= entity["y"] + entity["height"], (word, composer)
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight + 1"), "Presence fits without scrolling"
@@ -492,16 +505,16 @@ def test_the_composer_s_focus_ring_goes_round_the_whole_pill(console, new_page):
     page = new_page(1440, 900)
     page.goto(console.url)
     landed(page)
-    page.locator("#homeQuestion").focus()
+    page.locator("#askObjective").focus()
     page.keyboard.press("Shift+Tab")
     page.keyboard.press("Tab")
-    ring = page.locator("#homeAsk").evaluate("f => [getComputedStyle(f).outlineStyle, getComputedStyle(f).outlineWidth]")
+    ring = page.locator("#askForm .ask-bar").evaluate("f => [getComputedStyle(f).outlineStyle, getComputedStyle(f).outlineWidth]")
     assert ring == ["solid", "3px"], ring
     # one pill (§3.5): the field inside draws no box of its own, at rest or focused
-    inner = page.locator("#homeQuestion").evaluate("i => [getComputedStyle(i).borderTopStyle, getComputedStyle(i).outlineStyle, getComputedStyle(i).backgroundColor]")
+    inner = page.locator("#askObjective").evaluate("i => [getComputedStyle(i).borderTopStyle, getComputedStyle(i).outlineStyle, getComputedStyle(i).backgroundColor]")
     assert inner == ["none", "none", "rgba(0, 0, 0, 0)"], inner
-    page.locator("#homeQuestion").blur()
-    inner = page.locator("#homeQuestion").evaluate("i => [getComputedStyle(i).borderTopStyle, getComputedStyle(i).backgroundColor]")
+    page.locator("#askObjective").blur()
+    inner = page.locator("#askObjective").evaluate("i => [getComputedStyle(i).borderTopStyle, getComputedStyle(i).backgroundColor]")
     assert inner == ["none", "rgba(0, 0, 0, 0)"], inner
     assert page.problems == [], page.problems
 
@@ -947,10 +960,10 @@ def test_the_single_key_switch_turns_off_slash_question_mark_and_g_p_but_not_ctr
     expect(page.locator("#menu")).to_be_visible()
     page.keyboard.press("Escape")
     menu_closed(page)
-    page.locator("#homeQuestion").focus()                               # never while typing in a field
+    page.locator("#askObjective").focus()                               # never while typing in a field
     page.keyboard.press("/")
     expect(page.locator("#menu")).to_be_hidden()
-    expect(page.locator("#homeQuestion")).to_have_value("/")
+    expect(page.locator("#askObjective")).to_have_value("/")
     assert page.problems == [], page.problems
 
 
@@ -1009,7 +1022,7 @@ def test_a_line_that_wraps_moves_nothing_above_it(console, new_page, size, name,
         l.textContent = t; l.hidden = false;
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         const box = (e) => { const r = e.getBoundingClientRect(); return { y: r.top, height: r.height }; };
-        return [box(l), box(document.getElementById('homeAsk')), parseFloat(getComputedStyle(l).lineHeight),
+        return [box(l), box(document.getElementById('askForm')), parseFloat(getComputedStyle(l).lineHeight),
                 getComputedStyle(l).webkitLineClamp, l.scrollHeight > l.clientHeight + 1, l.textContent]; }""", text)
     assert words == text, words                                         # the whole sentence stays its text
     if h > w:                                                           # upright: it wraps (the long ones at least)
@@ -1160,11 +1173,13 @@ def test_send_while_the_address_is_already_research_does_not_wait_for_a_route_th
     page.goto(research.url)
     landed(page)
     nav.go(page, "research")
-    page.evaluate("""q => { document.getElementById('homeQuestion').value = q;
-        document.getElementById('homeAsk').requestSubmit(); }""", "How long is the Varnel River?")
+    page.evaluate("""q => { const f = document.getElementById('askObjective'); f.value = q;
+        f.dispatchEvent(new Event('input', { bubbles: true }));
+        document.getElementById('askForm').requestSubmit(); }""", "How long is the Varnel River?")
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
     assert [json.loads(b)["objective"] for b in posts] == ["How long is the Varnel River?"], posts
-    expect(page.locator("#homeSend")).to_be_enabled()
+    page.locator("#askObjective").fill("And the Orrin?")
+    expect(page.locator("#askBtn")).to_be_enabled()
     assert page.evaluate("location.hash") == "#research"
     assert page.problems == [], page.problems
 

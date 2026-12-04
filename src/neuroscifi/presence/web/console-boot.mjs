@@ -84,7 +84,9 @@ channel.onState = (state) => {
 // The line under the entity on Presence (owner decision O3): shown only when it adds to the word, and never reaching
 // the composer (presence/web/line.mjs, the one rule of both apps).
 export { addsNothing } from './line.mjs';
-lineUnder(presence, $('presenceLine'), $('homeAsk'));
+// the ask box grows with its text and its state line: the line under the entity is measured again when it does
+const fitLine = lineUnder(presence, $('presenceLine'), $('askForm'));
+if ($('askForm')) new ResizeObserver(() => fitLine()).observe($('askForm'));
 
 // The entity's panel opens under the figure (RESPONSIVE_SPEC §5.1). Under the large figure it can end below the fold:
 // the page brings it into view when it opens (the composer and the header are kept clear by scroll-padding), at

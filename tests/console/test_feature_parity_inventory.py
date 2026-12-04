@@ -80,6 +80,51 @@ PRESENCE_NAV = "PRESENCE-NAV"
 # the link Sense gets no entry, which would open the same page as Field session (the directive's "Avoid redundant
 # navigation mechanisms that perform the same function.").
 PRESENCE_NAV_POCKET = "PRESENCE-NAV-POCKET"
+# The owner's words of 2026-12-04 (package ASK-A): the ask box much more simplified in all versions and the "kind of
+# research" selector removed. In the console the selector askMode goes; the form's other ids are built by the one shared
+# ask box (presence/web/ask.mjs), so they leave the page's markup. Pocket's #researchmode is pending package ASK-B.
+ASK_SIMPLE = "ASK-SIMPLE"
+ASK_SIMPLE_ROWS = ("console.research.ask", "console.disclose.ask-anyway", "console.recover.ask-empty",
+                   "console.recover.ask-private", "console.recover.ask-bytes")
+ASK_SIMPLE_BUILT = ("askForm", "askObjective", "askCount", "askStatus", "askBtn", "askDisclose", "askDiscloseRow")
+# The owner's own words of 2026-12-04, whole: ASK-SIMPLE is confirmed by its heading in OWNER_DECISIONS.md (as O27
+# is), and these words must be in that file and in the decision's summary, word for word (white space collapsed).
+ASK_SIMPLE_WORDS = ("As you continue the work on PRESENCE for all device UIs, make sure the ask box is much more "
+                    "simplied in all versions, include a microphone icon for switching to/from voice mode. And make it "
+                    "all less clunky and the 'kind of research' selector should be removed and the model/system should "
+                    "automate and select automatically.")
+OWNER_WORDS = {ASK_SIMPLE: ASK_SIMPLE_WORDS}
+ASK_FORM = "console.research.ask"
+# What each ASK-SIMPLE approval lets in, exactly (fix round 1, B3): an approval of a whole sentence, a focus, a control
+# the component builds or the live region excuses the change only while the row holds this new value; any other value
+# is a change nobody approved. The controls the component builds stay the row's scripted controls, and ask:say stays
+# with its match.
+ASK_SIMPLE_NOW = {
+    (ASK_FORM, "capability"): "Ask a research question of up to 2000 characters, from Presence or Research, in one field with the microphone and Send; the kind of research is chosen automatically. Details that look private are held back unless, after the refusal, you tick the box to send them anyway and confirm.",
+    ("console.disclose.ask-anyway", "words"): "Your question contains {kinds}. If you continue, the question is sent as written to search providers and to the sites they return, which may log it. This is recorded as your authorisation for this question only.",
+    ("console.recover.ask-private", "words"): "Nothing was sent. Your question contains {kinds}. Remove personal details such as e-mail addresses, phone numbers or names you marked private, or tick “Send these details to search providers anyway”.",
+    ("console.recover.ask-bytes", "words"): "Too long by {over} bytes. Shorten the question.",
+    **{(rid, "focus"): {"role": "textbox", "name": "Question or objective"} for rid in ASK_SIMPLE_ROWS[2:]},
+}
+ASK_SIMPLE_SCRIPTED = {("textbox", "Question or objective"), ("button", "Start research"),
+                       ("checkbox", "Send these details to search providers anyway"), ("button", "Talk"),
+                       ("button", "Microphone on")}
+# The three rows ASK-A's fix round 2 added (M1), pinned (fix round 3, N7 i): new rows are compared with no baseline, so
+# without this a row could go, or its words change together with the code, and the gate would pass. A pin, not an
+# approval: changing one of these values is a change to this list too, where a reviewer sees it.
+ASK_A_NEW_ROWS = {
+    "console.recover.ask-private-edited": {
+        "words": "Nothing was sent. The question you sent contains {kinds}, and you have changed it since. Send it again when it is ready.",
+        "focus_after": {"role": "textbox", "name": "Question or objective"}},
+    "console.recover.ask-private-named": {
+        "words": "Nothing was sent. The question “{question}” contains {kinds}. Tick “Send these details to search providers anyway” to send it as written, or ask it again in your own words without them.",
+        "focus_after": {"role": "button", "name": "Research this on the web now"}},
+    "console.disclose.ask-anyway-named": {
+        "words": "The question “{question}” contains {kinds}. If you continue, it is sent as written to search providers and to the sites they return, which may log it. This is recorded as your authorisation for this question only.",
+        "focus_after": None},
+}
+ASK_SIMPLE_SAY = {"region": "ask:say", "in": "src/neuroscifi/presence/web/ask.mjs",
+                  "match": "'ask-vh ask-say', { id: idOf('say'), role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }"}
 FIRST_DAY = datetime.date(2026, 12, 2)     # no owner decision about the redesign predates the project
 # ... except the directive itself, which founded the project: only a decision quoting it may carry its day.
 DIRECTIVE_DAY = datetime.date(2026, 11, 30)
@@ -100,11 +145,15 @@ OWNER_DECISIONS_PINNED = {
     "O27": "e9c2edffd245e3edfa3043c8bbae0ce97b6f870f1b28ef4feee1228202afde2b",
     "PRESENCE-NAV": "2c573c39f1895601eac078ee6b5bf28ad115cf90a2054951e841d48f9bf99dc1",
     "PRESENCE-NAV-POCKET": "e5ef21f88ff92abf8b9c6de7b9ec7da2a8a2138f76f6d05367860ea527c74e57",
+    "ASK-SIMPLE": "a679ec3edcdbead28d25b91196f510ced6b164947775c786b03187f9d56bcd37",
 }
 # A decision narrower than a row: the only items its approvals may name. PRESENCE-NAV lets the sidebar list itself go,
 # never the counts openCount and activeCount, which are controls of the same row. PRESENCE-NAV-POCKET lets only the two
-# link ids and the one link Sense go from Pocket's page, never another link's name or the row.
-DECISION_ITEMS = {PRESENCE_NAV: {"nav"}, PRESENCE_NAV_POCKET: {"navresearch", "navvoice", "Sense"}}
+# link ids and the one link Sense go from Pocket's page, never another link's name or the row. ASK-SIMPLE lets the
+# selector askMode go and the seven ids the shared ask box builds leave the markup; its whole-field approvals
+# (capability, words, focus) name no item (None).
+DECISION_ITEMS = {PRESENCE_NAV: {"nav"}, PRESENCE_NAV_POCKET: {"navresearch", "navvoice", "Sense"},
+                  ASK_SIMPLE: {None, "askMode", *ASK_SIMPLE_BUILT}}
 NEW_DECISION = ("a new or changed owner decision: it must be an answer the owner really gave; update the pinned list "
                 "in this test in the same commit")
 # When each disclosure shows, as it did at dc64085 (`shows_at_dc64085` in feature-parity.pages.json), pinned here.
@@ -474,12 +523,34 @@ def approval_problems(inventory, baseline):
                                 "count.")
             if decision["id"] in DECISION_ITEMS and item not in DECISION_ITEMS[decision["id"]]:
                 problems.append(f"{what}: decision {decision['id']} may excuse only "
-                                f"{', '.join(sorted(DECISION_ITEMS[decision['id']]))}, not {item!r}, so the approval "
-                                "does not count.")
+                                f"{', '.join(sorted(map(str, DECISION_ITEMS[decision['id']])))}, not {item!r}, so the "
+                                "approval does not count.")
+            if decision["id"] == ASK_SIMPLE and not ask_simple_holds(inventory, entry):
+                problems.append(f"{what}: decision {ASK_SIMPLE} lets in only the new value this test pins "
+                                "(ASK_SIMPLE_NOW, ASK_SIMPLE_SCRIPTED, ASK_SIMPLE_SAY); the row holds another, so the "
+                                "approval does not count.")
         if not real_day(entry["approved_by_owner_on"], entry["decision"]):
             problems.append(f"{what}: approved_by_owner_on is not a real date (YYYY-MM-DD) from "
                             f"{first_day(entry['decision'])} to today, so the approval does not count.")
     return problems
+
+
+def ask_simple_holds(inventory, entry):
+    """Whether the row holds the exact new value an ASK-SIMPLE approval lets in (B3 of fix round 1)."""
+    row = next((r for r in inventory.get("destinations", []) if isinstance(r, dict) and r.get("id") == entry["row"]), None)
+    field = entry["field"]
+    if row is None:            # the row is gone: that is judged on its own (a removal needs its own approval)
+        return True
+    if field in ("capability", "words"):
+        return row.get(field) == ASK_SIMPLE_NOW.get((entry["row"], field), object())
+    if field == "focus":
+        return row.get("focus_after") == ASK_SIMPLE_NOW.get((entry["row"], field), object())
+    if field == "control":     # askMode goes; every other item is a control the component builds
+        return entry["item"] == "askMode" or ASK_SIMPLE_SCRIPTED <= scripted_pairs(row)
+    if field == "announce":
+        return any({k: a.get(k) for k in ASK_SIMPLE_SAY} == ASK_SIMPLE_SAY for a in row.get("announces", [])
+                   if isinstance(a, dict))
+    return False
 
 
 def excused(inventory, baseline):
@@ -867,6 +938,14 @@ def test_owner_decisions_are_recorded():
             elif not re.search(rf"^(?:#+\s+|\|\s*|[-*]\s+)?(?:\*\*)?{re.escape(str(x.get('id')))}\b",
                                listed.read_text(), re.M):
                 problems.append(f"{x.get('id')}: no heading or list id in .omc/handoffs/presence/OWNER_DECISIONS.md")
+            elif x.get("id") in OWNER_WORDS and " ".join(OWNER_WORDS[x["id"]].split()) not in " ".join(
+                    listed.read_text().split()):
+                problems.append(f"{x.get('id')}: the owner's words are not in .omc/handoffs/presence/OWNER_DECISIONS.md, "
+                                "word for word")
+    for x in decisions:
+        if isinstance(x, dict) and x.get("id") in OWNER_WORDS and f'"{OWNER_WORDS[x["id"]]}"' not in " ".join(
+                str(x.get("summary")).split()):
+            problems.append(f"{x.get('id')}: the summary does not quote the owner's words whole, word for word")
     assert not problems, "\n".join(problems)
 
 
@@ -1034,7 +1113,7 @@ def test_gate_catches_a_removed_row():
     ("privacy", [], "privacy tags changed"),
 ])
 def test_gate_catches_a_changed_row(field, value, words):
-    rid = "console.research.ask"
+    rid = "console.research.monitors"
     gate_says(tampered(lambda i: row_of(i, rid).__setitem__(field, value)), rid, words)
 
 
@@ -1059,7 +1138,7 @@ def test_gate_catches_a_changed_limit():
 
 
 def test_gate_catches_a_control_moved_into_structure():
-    rid, control = "console.research.ask", "askBtn"
+    rid, control = "console.research.monitors", "monitorBtn"
 
     def move(i):
         row_of(i, rid)["controls"].remove(control)
@@ -1086,10 +1165,10 @@ def test_gate_catches_a_lost_address():
 
 
 def test_gate_catches_a_lost_live_region():
-    rid = "console.research.ask"
+    rid = "console.research.monitors"
     gate_says(tampered(lambda i: row_of(i, rid).__setitem__(
-        "announces", [a for a in row_of(i, rid)["announces"] if a["region"] != "askStatus"])),
-        rid, "the live region askStatus")
+        "announces", [a for a in row_of(i, rid)["announces"] if a["region"] != "monitorStatus"])),
+        rid, "the live region monitorStatus")
 
 
 def test_gate_catches_a_disclosure_hidden_as_structure():
@@ -1138,11 +1217,11 @@ def test_a_limit_matched_by_another_number_on_its_line_is_refused(monkeypatch):
 
 
 def test_an_unrecorded_live_region_is_refused(monkeypatch):
-    rid = "console.research.ask"
+    rid = "console.research.monitors"
     inventory = tampered(lambda i: row_of(i, rid).__setitem__(
-        "announces", [a for a in row_of(i, rid)["announces"] if a["region"] != "askStatus"]))
+        "announces", [a for a in row_of(i, rid)["announces"] if a["region"] != "monitorStatus"]))
     monkeypatch.setattr(sys.modules[__name__], "ROWS", inventory["destinations"])
-    with pytest.raises(AssertionError, match='a live region no row records: <p id="askStatus"'):
+    with pytest.raises(AssertionError, match='a live region no row records: <p id="monitorStatus"'):
         test_every_live_region_is_in_some_row()
 
 
@@ -1183,7 +1262,7 @@ def test_an_incomplete_approval_is_refused(entry, words):
 
 
 def test_an_approval_of_one_control_excuses_that_control_only(decided):
-    rid, approved, other, moved = "console.research.ask", "askBtn", "askObjective", "askMode"
+    rid, approved, other, moved = "console.research.monitors", "monitorBtn", "monTopic", "monMode"
 
     def change(i):
         decided(i)
@@ -1468,6 +1547,150 @@ def test_gate_presence_nav_pocket_keeps_the_first_day(entry):
     inventory = tampered(swap)
     assert any("not a real date" in p for p in approval_problems(inventory, BASELINE))
     gate_says(inventory, POCKET_NAV_ROW, "the control navvoice is gone from the row")
+
+
+# ---- ASK-SIMPLE: the owner's simpler ask box, without the kind of research ------------------------------------------
+def ask_simple_ok(row, field, item=None, day="2026-12-04"):
+    return approval(row, field, item, decision=ASK_SIMPLE, day=day)
+
+
+def test_the_ask_box_decision_is_scoped_to_the_selector_and_the_ids_the_box_builds():
+    """ASK-SIMPLE quotes the owner's words of 2026-12-04 whole and may excuse, on the console's ask form and its four
+    sentences only: the selector askMode leaving, the seven ids the shared ask box builds leaving the page's markup,
+    the live region askStatus (now the box's ask:say), the capability sentence without the kind of research, and the
+    three recoveries' focus and the three sentences' filled-in parts. Pocket's #researchmode is named as pending ASK-B
+    and is not excused (the cases below)."""
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == ASK_SIMPLE)
+    assert x["date"] == "2026-12-04", x["date"]
+    assert set(x["fields"]) == {"capability", "control", "words", "focus", "announce"}, x["fields"]
+    assert sorted(x["rows"]) == sorted(ASK_SIMPLE_ROWS), x["rows"]
+    assert DECISION_ITEMS[ASK_SIMPLE] == {None, "askMode", *ASK_SIMPLE_BUILT}
+    assert f'"{ASK_SIMPLE_WORDS}"' in x["summary"], "the summary quotes the owner's words whole, word for word"
+    assert "#researchmode" in x["summary"] and "pending package ASK-B" in x["summary"]
+    assert sorted((e["row"], e["field"], str(e["item"])) for e in INVENTORY["owner_approved_changes"]
+                  if e["decision"] == ASK_SIMPLE) == sorted(
+        [(ASK_FORM, "control", i) for i in ("askMode", *ASK_SIMPLE_BUILT)] + [(ASK_FORM, "capability", "None"),
+                                                                             (ASK_FORM, "announce", "askStatus")]
+        + [(r, "focus", "None") for r in ASK_SIMPLE_ROWS[2:]]
+        + [(r, "words", "None") for r in ("console.disclose.ask-anyway", *ASK_SIMPLE_ROWS[3:])])
+
+
+def test_the_ask_box_lets_only_its_own_items_go():
+    for rid in ASK_SIMPLE_ROWS:
+        gate_passes(INVENTORY, rid)
+
+
+@pytest.mark.parametrize("field, item, words", [
+    ("control", "askMode", "the control askMode is gone"),
+    ("control", "askObjective", "the control askObjective is gone"),
+    ("capability", None, "capability sentence changed"),
+    ("announce", "askStatus", "the live region askStatus"),
+])
+def test_gate_catches_the_ask_form_changing_without_the_decision(field, item, words):
+    inventory = tampered(lambda i: i.__setitem__("owner_approved_changes", [
+        e for e in i["owner_approved_changes"]
+        if not (e["decision"] == ASK_SIMPLE and e["row"] == ASK_FORM and e["field"] == field and e["item"] == item)]))
+    gate_says(inventory, ASK_FORM, words)
+
+
+def test_gate_catches_recovery_words_changing_without_the_decision():
+    rid = "console.recover.ask-bytes"
+    inventory = tampered(lambda i: i.__setitem__("owner_approved_changes", [
+        e for e in i["owner_approved_changes"] if not (e["decision"] == ASK_SIMPLE and e["row"] == rid
+                                                       and e["field"] == "words")]))
+    gate_says(inventory, rid, "words a person is told changed")
+
+
+def test_the_ask_box_decision_does_not_excuse_another_control_of_the_form():
+    """askHistory is still on the page: the decision does not let it go."""
+    inventory = tampered(lambda i: (row_of(i, ASK_FORM)["controls"].remove("askHistory"),
+                                    i["owner_approved_changes"].append(ask_simple_ok(ASK_FORM, "control", "askHistory"))))
+    refused(inventory, "may excuse only")
+    gate_says(inventory, ASK_FORM, "the control askHistory is gone")
+
+
+def test_the_ask_box_decision_does_not_reach_pocket_s_selector():
+    """Pocket's kind selector is pending ASK-B: the decision does not cover pocket.research.ask."""
+    rid = "pocket.research.ask"
+    inventory = tampered(lambda i: (row_of(i, rid)["controls"].remove("researchmode"),
+                                    i["owner_approved_changes"].append(ask_simple_ok(rid, "control", "askMode"))))
+    refused(inventory, f"does not cover {rid}")
+    gate_says(inventory, rid, "the control researchmode is gone")
+
+
+@pytest.mark.parametrize("field, change, refused_words, words", [
+    ("value", lambda i: row_of(i, "console.limit.question-chars").__setitem__("value", 4000),
+     "does not cover console.limit.question-chars", "the limit changed from 2000"),
+    ("removed", lambda i: i["destinations"].remove(row_of(i, ASK_FORM)), "may excuse only", "the row is gone"),
+    ("privacy", lambda i: row_of(i, ASK_FORM).__setitem__("privacy", []), "may excuse only", "privacy tags changed"),
+])
+def test_the_ask_box_decision_does_not_excuse_a_limit_a_removal_or_privacy(field, change, refused_words, words):
+    row = "console.limit.question-chars" if field == "value" else ASK_FORM
+
+    def tamper(i):
+        change(i)
+        i["owner_approved_changes"].append(ask_simple_ok(row, field))
+    inventory = tampered(tamper)
+    refused(inventory, refused_words)
+    gate_says(inventory, row, words)
+
+
+def say_region_gone(i):
+    row = row_of(i, ASK_FORM)
+    row["announces"] = [a for a in row["announces"] if a["region"] != "ask:say"]
+
+
+def recoveries_focus_nowhere(i):
+    for rid in ASK_SIMPLE_ROWS[2:]:
+        row_of(i, rid)["focus_after"] = None
+
+
+# The six changes the code review made with the approvals in place, none of which the gate reported (fix round 1, B3).
+@pytest.mark.parametrize("change, rid, words", [
+    (lambda i: row_of(i, "console.disclose.ask-anyway").__setitem__(
+        "words", "Your question contains {kinds}. If you continue, the question is sent."),
+     "console.disclose.ask-anyway", "words a person is told changed"),
+    (lambda i: row_of(i, "console.recover.ask-private").__setitem__("words", "Nothing was sent."),
+     "console.recover.ask-private", "words a person is told changed"),
+    (lambda i: row_of(i, ASK_FORM).__setitem__("capability", "Ask anything."), ASK_FORM, "capability sentence changed"),
+    (recoveries_focus_nowhere, "console.recover.ask-bytes", "where focus goes after the failure changed"),
+    (lambda i: row_of(i, ASK_FORM).__setitem__("scripted", []), ASK_FORM, "the control askObjective is gone"),
+    (say_region_gone, ASK_FORM, "the live region askStatus"),
+], ids=["send-anyway-words", "private-words", "capability", "focus", "scripted-controls", "ask-say"])
+def test_each_change_the_approvals_did_not_bound_now_fails(change, rid, words):
+    """Each ASK-SIMPLE approval excuses only the exact new value pinned above (ASK_SIMPLE_NOW, ASK_SIMPLE_SCRIPTED,
+    ASK_SIMPLE_SAY): another value is refused, and the gate reports the change."""
+    inventory = tampered(change)
+    refused(inventory, f"decision {ASK_SIMPLE} lets in only the new value")
+    gate_says(inventory, rid, words)
+
+
+def test_the_ask_box_approvals_hold_the_values_pinned_here():
+    """The committed inventory holds exactly the pinned new values, so every ASK-SIMPLE approval counts."""
+    for e in INVENTORY["owner_approved_changes"]:
+        if e["decision"] == ASK_SIMPLE:
+            assert ask_simple_holds(INVENTORY, e), e
+
+
+def test_presence_s_ask_box_records_the_component_s_controls():
+    """console.home.ask is the same component on Presence: its row records the controls the component builds (the
+    field, Start research, the "send anyway" box, the microphone), pinned as on Research, so Presence's box is
+    guarded too (fix round 1, B3). This assertion is the guard: the row's baseline at the branch point recorded no
+    controls, so the comparison with it reports nothing when one of these goes (fix round 2, S3a)."""
+    home = row_of(INVENTORY, "console.home.ask")
+    assert scripted_pairs(home) == ASK_SIMPLE_SCRIPTED == scripted_pairs(row_of(INVENTORY, ASK_FORM)), home["scripted"]
+
+
+@pytest.mark.parametrize("rid", sorted(ASK_A_NEW_ROWS))
+def test_the_three_rows_of_ask_a_fix_round_2_hold_their_pinned_words(rid):
+    """Each of the three rows is in the inventory with the pinned words and focus, and its words are in the file it
+    cites (ask-state.mjs, word for word): removing a row, or changing its words with the code, fails here."""
+    row = next((r for r in INVENTORY["destinations"] if r["id"] == rid), None)
+    pin = ASK_A_NEW_ROWS[rid]
+    assert row is not None, f"{rid} is gone from the inventory"
+    assert row.get("words") == pin["words"], (rid, row.get("words"))
+    assert row.get("focus_after") == pin["focus_after"], (rid, row.get("focus_after"))
+    assert pin["words"] in (ROOT / row["current"]["file"]).read_text(), (rid, row["current"]["file"])
 
 
 # ---- the name-only rule -------------------------------------------------------------------------------------------

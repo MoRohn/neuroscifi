@@ -853,36 +853,63 @@ the tokens of section 4.4. Tokens only, no literal colours (the palette rule, se
 
 ### 7.1 What a person sees
 
-One rounded field (its placeholder is owner decision O4: by default it says what the field really does, "Ask a
-question to research…"), and around it two button slots (RESPONSIVE_SPEC §3.5):
-- on the left, **More** (a disclosure with the kind of research and, after a privacy refusal, the "send these
-  details anyway" box; on Pocket also Dictate, owner decision O18);
-- on the right, **Talk** (opens the voice page) while the field is empty and **Send** while it holds text, one at a
-  time (the other is `hidden`). Talk is also always in the menu (Voice).
-- The console's **attach** button (only while upload is on, see below) is a third slot beside More where the
-  composer is wide enough (RESPONSIVE_SPEC §1.4, §3.5); narrower, it is inside More.
+ASK-A, from the owner's words of 2026-12-04: "make sure the ask box is much more simplied in all versions, include a
+microphone icon for switching to/from voice mode. And make it all less clunky and the 'kind of research' selector
+should be removed and the model/system should automate and select automatically".
 
-Below it, one short line with the request's state.
-It is on `#presence` and, for a follow-up, on `#research` (`ask: true` in the table); nowhere else.
+One rounded field, the pill (its placeholder is owner decision O4: by default it says what the field really does,
+"Ask a question to research…"), and, inside it on the right, the **microphone** (the switch to and from voice mode,
+5C's control below) and **Send**, in that order, always, at fixed places (RESPONSIVE_SPEC §3.5; ASK-A fix round 1, R1:
+nothing in the row moves when text comes or goes; while the field is empty Send is its arrow alone, in the muted ink
+without its disc (fix round 2, S1), and `aria-disabled`, and a
+tap on it says what Enter says). Nothing else at rest: no visible label (the field's accessible name stays each app's
+label: the console's "Question or objective", Pocket's "Question for your Spark"), no count, no hint, no line and no
+space kept for any of them.
+- There is **no kind of research**: every question is sent as the automatic choice (`mode: 'auto'`, what "Choose for
+  me" sent; `console/server.py` treats it as none and the research service chooses). Owner decision `ASK-SIMPLE`.
+- **More** (`+`, on the left) exists only where the page gives it content: Pocket's Dictate (owner decision O18). The
+  console has none.
+- **Attach** is not built in the console's ask box: uploads stay on the Artifacts page (`#artifacts`). The component
+  keeps an attach slot (only when a page passes `slots.attach: true`); no page does.
+- **Above** the pill (R2: the pill never moves), joined to it as one opaque surface, only while it is true: the count
+  (from 80 % of a limit), **one state line** (today's sentence for a real state, with the actions it offers), and,
+  after the console's privacy refusal and while that refusal is open, the box "Send these details to search providers
+  anyway". It grows upward and, when the room above is short, scrolls inside itself, its actions with it.
+- **Nothing else moves** (fix rounds 1 and 2; RESPONSIVE_SPEC §3.5 has the measurements): the entity's place on
+  Presence is computed from the pill at rest, never from the box's height, and the field's growth stops at the bottom
+  of the entity's word (R3). A state may take the room up to 8 px under the header, lying over the entity (opaque) for
+  as long as it shows; the entity itself never moves (M3). What of the state scrolls ends at the pill's real top edge,
+  whatever the field's height (M2). The box stands on a dock, a band of the page's background fixed at the bottom of
+  the screen (on Research the pill is the content column's width and the dock reaches past it to the screen's edges,
+  or to the entity's column beside the work, with a 1 px edge on top, so nothing of the page shows beside it and the
+  entity is never covered; R4, fix round 3 N5), and the pill is at the same place wherever the page is scrolled, the
+  page's end and its footer scrolling clear above the dock by 8 px, and staying clear when the dock grows while the
+  page is at its end (M4; fix round 3, N2 and N3); on the Voice page "Type instead", with its words, stands on a dock
+  like it, fixed at the bottom of the screen in the first screen (R5; fix round 3, N7 k), no taller than the button
+  with 8 px above and below (S2). Empty, the field is one line whatever the font: its placeholder never wraps and is
+  cut with an ellipsis (fix round 3, N1).
 
-It is **the existing forms, moved**, not a new form: the console's research form keeps every id (`askForm`,
-`askObjective`, `askCount`, `askDiscloseRow`, `askDisclose`, `askMode`, `askBtn`, `askStatus`;
-`console/web/index.html:141-149`; `askObjective` and `askBtn` are used 20 and 21 times in e2e), and Pocket's keeps
-its ids (`researchform`, `objective`, `objectivecount`, `dictate`, `researchmode`, `researchsubmit`,
-`researchsubmithint`; `pocket/web/index.html:11`). The two help lines that carry the privacy sentence, `askHelp`
-and `researchhelp`, keep their ids and go to the settings pages (below). The form moves out of the
-research section into a shell-level `<div id="askBar">` that CSS places under the hero or under the work. New ids:
-`askBar`, `askAttach` (console), `askVoice` (both), `askMore` (the disclosure).
+It is on `#presence` and, for a follow-up, on `#research` (`ask: true` in the table); nowhere else. It is one element
+on both pages, so a draft goes along, in memory only.
+
+It is mounted once into a shell-level `<div id="askBar">` (the last child of `#main`, `display: contents`, shown on
+the two pages that have it) and keeps the ids of the console's research form that tests, the shell and scripts use
+(`askForm`, `askObjective`, `askCount`, `askDiscloseRow`, `askDisclose`, `askBtn`, `askStatus`); `askMode` is gone
+with the selector, and so are Presence's `homeAsk`, `homeQuestion` and `homeSend`. Pocket keeps its ids (`researchform`,
+`objective`, `objectivecount`, `dictate`, `researchsubmit`, `researchsubmithint`; `pocket/web/index.html:11`) until
+ASK-B; `researchmode` goes there. The two help lines that carry the privacy sentence, `askHelp` and `researchhelp`,
+keep their ids and are on the settings pages (below).
 
 **What stays behind in `#research`.** `askHistory` (`index.html:150`), the table of a topic's stored versions and
 timeline that a `kind: 'history'` answer fills (`showHistory`, `console.js:3158-3161`), stays in the research
 section: it is a wide table, not a status line, and the `history` outcome opens `#research` (section 2.2). The web-off
-notice `#webOff` and its switch `#webEnable` stay where 5E puts them (`#privacy`).
+notice `#webOff` and its switch `#webEnable` are in `#research` at ASK-A's start (5E has not moved them to `#privacy`):
+"Turn on web access" opens `#research` and calls `showWebOff` there.
 
 **The privacy sentence is on the settings page, not in the composer.** Owner decision O27 (answered 2026-12-03):
 "This is not necessary in the always user facing UI. Add this to a settings page instead." The console's `askHelp`
 ("Up to 2000 characters. Do not include private names, e-mail addresses or other personal details: the question is
-sent to search providers.", `index.html:470`) and Pocket's `researchhelp` ("Your Spark researches the public web and
+sent to search providers.", `index.html:470` at db49f67) and Pocket's `researchhelp` ("Your Spark researches the public web and
 reports with sources. Pocket only sends the question.", `research-ui.mjs:140`) are disclosures (rows
 `console.disclose.ask` and `pocket.disclose.research`). Each element moves whole, with its id and its words
 unchanged, to its app's settings page: `askHelp` to System > Privacy and web (`#privacy`), `researchhelp` to
@@ -900,17 +927,12 @@ one approval of `capability` (today's capability sentences say "beside the quest
 where its `shows` changes, one of `shows`, each citing the decision `O27`, in the same commit. `O27` excuses only
 those two fields on those two rows: the words, the controls and the rows stay.
 
-**Attach: shown from a small read at load.** The console's `#presence` loader reads whether upload is on with the
-same request the artifacts page makes (`GET /api/artifacts?page=0`, `artifacts.mjs:135`, whose `upload` field,
-`console/artifacts.py:377`, sets `#uploadBox` and `#uploadOff` today, `artifacts.mjs:144-145`), once at load and again
-on each visit to `#presence`; no timer. While upload is on,
-the attach button is shown and dropping a file on the composer works (the existing upload; the page then opens
-`#artifacts`). While it is off, the attach button is absent, and "More" says in plain words how to keep a file
-anyway: "Upload from this page is off. To keep a file, use `nsf artifact add FILE`, or turn upload on with
-`nsf config --console-artifact-upload on`" (the words of `#uploadOff`, `index.html:287`). Reason for this choice
-over "always show attach": while upload is off, a visible attach button would be a control on the idle page that
-cannot do what it shows; the read is one existing request. Pocket has no attach (it shows no
-artifacts, ADR-079).
+**Attach: not built.** The console's ask box has no attach button: uploads stay on the Artifacts page (`#artifacts`,
+its upload box, or `nsf artifact add FILE` while upload is off, the words of `#uploadOff`). The plan that was here
+(the button shown from a read of `GET /api/artifacts?page=0` at load, and dropping a file on the composer) is not
+built: the owner's words of 2026-12-04 do not settle an attach icon (OWNER_DECISIONS.md, ASK-SIMPLE: "what it does NOT
+settle"), and wiring it needs `artifacts.mjs`'s upload, a later package. The component keeps the slot (`slots.attach`),
+which no page passes. Pocket has no attach (it shows no artifacts, ADR-079).
 
 Not to be confused with `presence/web/composer.mjs`, which composes the entity's drawings.
 
@@ -978,7 +1000,8 @@ export const LIMITS = Object.freeze({ console: { chars: 2000, bytes: 8192, reser
 `app` is `'console'` (the default) or `'pocket'`. `workerMissing` is a flag the page computes (the console's
 `workerMissing(t)` reads a clock, `console.js:1859-1868`; Pocket's is `workerRunning === false`); `workerDown` says the
 console's web status reports no worker alive (`queuedHint`'s first wording). The console's `LIMITS` carry its byte
-limit: 8192 bytes (`MAX_TEXT_BODY`), less the 200 that `askCount` keeps for the rest of the body.
+limit: 8192 bytes (`MAX_TEXT_BODY`), less the 200 that the console's `askCount` kept for the rest of the body
+(`console.js` at db49f67; the ask box counts now, `fromDraft`).
 
 `outcome` is one of:
 - `{ kind: 'sending' }`: the composer's own request in flight;
@@ -1008,64 +1031,95 @@ input always gives the same words.
 gives it an adapter:
 
 ```js
-export function mountAsk(root, { app, limits, onSubmit, confirm, onTalk, onMore, onAttach, onAction, modes, slots, ids });
-//   onSubmit({ text, mode, disclose }) -> Promise<outcome>   required: a missing one throws at mount
+export function mountAsk(root, { app, limits, onSubmit, confirm, onMore, onAttach, onAction, top, slots, ids });
+//   onSubmit({ text, disclose, ...extra }) -> Promise<outcome>   required: a missing one throws at mount
 //   confirm(action, { kinds, title, text, ok }) -> Promise<boolean>   the console's dialog before a disclosure;
 //            required on the console: a missing one throws at mount
-//   modes: [{ value, label }]   slots: { attach: true | false, voice: Node, more: Node }   ids: { form, field, ... }
-// -> { root, field, slots: { voice, more }, value, busy, focus(), clear(), setDraft(text), setModes(list),
-//      setAvailability({ send, reason, online }), setCapture(live), render(viewModel), dispose() }
+//   top() -> { field, state } (px; one number for both) or null   where the field's growth stops (R3) and where the
+//            state above the pill may rise to (M3); past it the state scrolls inside itself
+//   slots: { attach: true | false, voice: Node, more: Node }   ids: { form, field, ... }
+// -> { root, field, slots: { voice, more }, value, busy, focus(), clear(), setDraft(text), send(text, extra),
+//      fit(), setAvailability({ send, reason, online }), render(viewModel), dispose() }
 export const ANNOUNCE_GAP_MS = 1500;
 ```
 
-- **Root and ids.** The composer is one `<form class="ask-composer">` (the console's research card already carries the
-  class `ask`). `ids` names its parts: 5D passes all of `askForm`, `askObjective`, `askBtn`, `askCount`, `askStatus`,
-  `askMode`, `askDisclose` and `askDiscloseRow` (as `form`, `field`, `send`, `count`, `status`, `mode`, `disclose`,
-  `discloseRow`), so every id of today's form stays. The same id given to two parts throws, and so does an id
-  already in the document at mount: 5D removes today's form before mounting.
+- **Root and ids.** The composer is one `<form class="ask-composer">`. `ids` names its parts: ASK-A passes all of
+  `askForm`, `askObjective`, `askBtn`, `askCount`, `askStatus`, `askDisclose` and `askDiscloseRow` (as `form`,
+  `field`, `send`, `count`, `status`, `disclose`, `discloseRow`). The same id given to two parts throws, and so does
+  an id already in the document at mount.
+- **No kind of research** (owner decision `ASK-SIMPLE`). There is no `modes` option, no `setModes` and no `mode` in
+  what `onSubmit` gets: the page sends every question as the automatic choice.
 - **One path to the server.** Send, Enter and the disclosure all go through `onSubmit`, behind one busy guard: while a
-  submit is in flight Send and the disclosure box are disabled and nothing sends twice. The field is emptied only for
-  an accepted outcome, and only if it still holds the text that was sent. The composer invents no timeout: a submit
-  that never settles keeps "Working…" and `busy`; the page owns timeouts.
+  submit is in flight Send and the disclosure box are disabled and nothing sends twice. Enter, or a tap on the
+  dimmed Send, with an empty field sends nothing: the console says its empty sentence ("Write a question or objective
+  first."), Pocket says nothing ("Type a question to enable Submit." names a Submit that is not there). `send(text,
+  extra)` is the page's own question (the console's "Research this on the web now"): a Send of that text through the
+  same guard, `extra` (its `route`) given to `onSubmit`, the person's draft left in the field. The field is emptied only for an accepted outcome, and only if it still
+  holds the text that was sent. The composer invents no timeout: a submit that never settles keeps "Working…" and
+  `busy`; the page owns timeouts.
 - **The override.** After the console's privacy refusal the composer remembers the refused text. The box "Send these
-  details to search providers anyway" (inside More, opened for it) exists only while the field holds exactly that
-  text; any input removes it and every action the outcome offered, as `clearPrivacy` does today (`console.js:3120`).
-  Ticking it calls the page's `confirm` (today's `confirmAction` dialog with today's words, `disclosure(kinds)`), then
-  sends that same text once with `disclose: true`; declining unticks it. The console's `confirm` is required, so the
-  box the refusal sentence names always exists. Pocket has none. While the refusal is open (the field still holds the
-  refused text), `render()` of a task or outbox model (a poll) leaves the refusal's line, `aria-invalid` and the box
-  in place; input, a new Send, `clear()` and `setDraft()` close it.
-- **The count.** As today in each app: the console's (`askCount`, `aria-live="polite"`) shows whenever there is text,
-  and the "too long" sentences in its place; Pocket's is always shown, with characters and bytes, the bytes those of
-  the body `body()` builds with the chosen kind of research.
-- **`setAvailability({ send, reason, online })`.** The page disables Send with a reason: `'web-off'` (the console's
-  "Turn on web access first.") or `'unpaired'` (Pocket's "Pair with a research-enabled Spark to submit."), shown under
-  the line and named by Send's `aria-describedby`; Pocket's hint also says "Type a question to enable Submit.",
-  "Shorten the question to enable Submit." and, while `online` is false, "This device is offline. …".
-- **`setCapture(live)`.** While the page says a capture is live (5C's microphone), the voice slot stays shown even
-  when the field holds text, and Send shows beside it.
+  details to search providers anyway" (above the pill) shows while the refusal is open: while the field holds exactly
+  that text (the field is then marked `aria-invalid`), or, for the page's own question (`send()`'s: "Research this on
+  the web now"), until the next input; that line names the question quoted and cut to 90 characters ("Nothing was
+  sent. The question “…” contains …"; cut by character, never half of an emoji, and shown as plain text: its
+  backticks are not code), and the confirmation names it quoted and whole (`disclosure(kinds, question)`; the dialog
+  scrolls inside itself when it is very long; fix round 3, N7 c-e), so "anyway" never sends something the person
+  cannot see. A refusal of a question the person changed while it was in flight shows **no** box and does
+  not mark the field: "Nothing was sent. The question you sent contains {kinds}, and you have changed it since. Send
+  it again when it is ready." (fix round 2, M1: before it, ticking the box sent the old text, with the address the
+  person had just removed). Any input removes the box and every action the outcome offered, as `clearPrivacy` did
+  (`console.js:3120` before ASK-A). Ticking it calls the page's `confirm` (today's `confirmAction` dialog with
+  today's words: `disclosure(kinds)` for the field's own question, `disclosure(kinds, question)` for the page's own
+  question), then sends the refused text once with `disclose: true` (and its `extra`);
+  declining unticks it. The console's `confirm` is required, so the box the refusal sentence names always shows with
+  it. Pocket has none. While a Send is in flight or
+  the refusal is open, `render()` of a task or outbox model (a poll) changes nothing: the line is about the newest
+  question (fix round 1, B1); input, a new Send, `clear()` and `setDraft()` close the refusal.
+- **The count.** In today's words for each app, shown only from 80 % of a limit (characters or bytes; `count.near`
+  of `fromDraft`): the console's (`askCount`, `aria-live="polite"`) with the "too long" sentences in its place;
+  Pocket's with characters and bytes, the bytes those of the body `body()` builds (no kind of research any more).
+- **`setAvailability({ send, reason, online })`.** The page disables Send, with a reason shown on the one state line
+  while the field holds text: Pocket's `'unpaired'` ("Pair with a research-enabled Spark to submit."); Pocket's line
+  also says "Shorten the question to enable Submit." and, while `online` is false, "This device is offline. …". The
+  component also knows the console's `'web-off'` ("Turn on web access first."), but the console never passes it: its
+  ask box is disabled only while the server is stopped (`setOffline`, no reason: the banner says why), and web access
+  off is answered by Send itself, with the web-off line and its "Turn on web access". "Type a question to enable
+  Submit." is not shown: with an empty field Send is dimmed and says what Enter says.
+- **The microphone.** The voice slot is always shown when the page gives it, with Send after it; there is no
+  `setCapture`.
 - **Showing.** The line and its actions change at once; only the screen reader's announcement waits, at most one per
   `ANNOUNCE_GAP_MS`, the latest winning. Two live regions: `p.ask-say` (`role="status"`, `aria-live="polite"`,
-  `aria-atomic="true"`, visually hidden; id `ask-{n}-say`) says each status line; the console's count (`askCount`,
-  `aria-live="polite"`, no role) says the count and the "too long" sentences. The status line (`askStatus`) is not a
-  live region. The same words are said again after a new Send or an edit (each attempt is heard), never for a
-  repeated `render()` alone. A view model that is not one shows "Cannot tell what is happening with this question.".
-  Focus inside the composer when Send is pressed returns to the field after the outcome, unless the page has moved it
-  elsewhere.
+  `aria-atomic="true"`, visually hidden, outside the line so it is never hidden with it; id `ask-{n}-say`) says each
+  status line; the console's count (`askCount`, `aria-live="polite"`, no role) says the count and the "too long"
+  sentences. The status line (`askStatus`) is not a live region; Send's `aria-describedby` names it. The same words
+  are said again after a new Send or an edit (each attempt is heard), never for a repeated `render()` alone. A view
+  model that is not one shows "Cannot tell what is happening with this question.". Focus inside the composer when
+  Send is pressed returns to the field after the outcome, unless the page has moved it elsewhere. The composer writes
+  its real height, the dock included, to `--ask-h` on the root element, from which the page's scroll padding keeps
+  what it covers clear (WCAG 2.4.11); the hero's place never reads it (R3). With `top()` given, `fit()` caps the state
+  part at the room from the pill's real top edge up to `top().state` and the field's growth at the room under
+  `top().field`, the same with or without a state: a state never takes room from the field (fix round 3, N4). It
+  reads layout only when that room can change (fix round 2, M5): the box's size (from its `ResizeObserver`, in the
+  next frame), the state appearing or going, a resize, and the page's `ask.fit()` when its entity moves (a change of
+  page) or the entity's word changes size (it wraps as what the individual is doing changes; fix round 3, N7 h);
+  never per keystroke. A control of the state that takes the focus is scrolled fully into view inside it. The state
+  is read from its first line when its kind changes; a refresh of the same kind (the 2-second poll) leaves it where
+  the person scrolled it (fix round 3, N7 f).
 
-| Action | Console (`console/web/ask-console.mjs`, given a context object as `loadArtifacts` gives one, `console.js:3340-3345`) | Pocket (inside Pocket's own modules) |
+| Action | Console (`console/web/ask-console.mjs`, given a context object as `loadArtifacts` gives one, `console.js:3286-3287`) | Pocket (inside Pocket's own modules) |
 |---|---|---|
-| submit | `submitResearch(disclose)` (`console.js:3133-3173`), with its privacy refusal, clarification and disclosure flow unchanged; 5D makes it return the outcome object instead of only writing status text | the existing submit handler (`research-ui.mjs:893-924`), including the outbox when the Spark is out of reach |
-| cancel | `POST /api/web/tasks/{id}/cancel` as `taskActions` does (`console.js:1768-1786`) | `cancelTask` (`research-ui.mjs:787-791`) |
-| resume / retry | `resumeTask` (`console.js:1788-1800`) | `continueTask` (`research-ui.mjs:782-786`) |
-| updates | the research view's existing poll, **widened** (below): `schedulePoll` (`console.js:2204-2209`) and `poll` (`:2212`) | Pocket's existing poll (`research-ui.mjs:840-854`), unchanged: it has no view guard today and gets none |
-| attach | only while upload is on, read at load (section 7.1): the files go through the existing upload and the page opens `#artifacts`; while it is off, the button is absent and "More" says how to keep a file with `nsf artifact add FILE` (the words of `#uploadOff`, `index.html:287`) | absent: Pocket shows no artifacts (ADR-079 consequences) |
-| Talk | owner decision O31 (default b, not yet answered): goes to `#voice` (the panel mounts as today, `console.js:3439-3443`), except that once consent was given in this page visit and session, the voice slot's control (below) starts listening in place when the reply will be spoken: mode `voice_text`, speech output up and not muted | the same rule (O31); dictation into the field stays the `#dictate` button inside "More" (`research-ui.mjs:870-891`, on-device recognition only) |
-| open result | `#research` + `openTask(id)` (`console.js:1822`) | `#research` + `openTask(id)` (`research-ui.mjs:591`) |
+| submit | `POST /api/web/tasks` with `{ objective, mode: 'auto', authorization?, previous?, route? }` (`ask-console.mjs` `requestBody`), mapped by `outcomeOf` / `outcomeOfError`; web access off is answered without a request; an accepted task stays on the page it was sent from, a `history` answer opens `#research` | the existing submit handler (`research-ui.mjs:893-924`), including the outbox when the Spark is out of reach |
+| cancel | `POST /api/web/tasks/{id}/cancel` as `taskActions` does (`console.js:1771-1789`) | `cancelTask` (`research-ui.mjs:787-791`) |
+| resume / retry | `resumeTask` (`console.js:1791-1802`) | `continueTask` (`research-ui.mjs:782-786`) |
+| updates | the research view's existing poll, **widened** (below): `schedulePoll` (`console.js:2218-2222`) and `poll` (`:2224-2253`) | Pocket's existing poll (`research-ui.mjs:840-854`), unchanged: it has no view guard today and gets none |
+| attach | not built: the console's ask box has no attach; uploads stay on the Artifacts page (`#artifacts`), and the console has no "More" | absent: Pocket shows no artifacts (ADR-079 consequences) |
+| microphone | owner decision O31, answered by the owner's words of 2026-12-04 (ASK-SIMPLE in `OWNER_DECISIONS.md`: the icon switches to voice mode by this rule, and from it by the panel's own stop): goes to `#voice` (the panel mounts as today), except that once consent was given in this page visit and session, the voice slot's control (below) starts listening in place when the reply will be spoken: mode `voice_text`, speech output up and not muted | the same rule (O31); dictation into the field stays the `#dictate` button inside "More" (`research-ui.mjs:870-891`, on-device recognition only) |
+| open result | `#research` + `openTask(id)` (`console.js:1825`) | `#research` + `openTask(id)` (`research-ui.mjs:591`) |
 
-**The voice slot: the compact microphone control (5C, `voice/web/voice-talk.mjs`).** `mountTalk(parent, { app,
-onOpenVoice, onLive })` returns `{ node, button, state, live, setDisabled(on), dispose() }`; the page puts `node` in
-`slots.voice`, calls `ask.setCapture(live)` from `onLive` and `setDisabled(busy)` from the composer's busy state (busy
+**The voice slot: the compact microphone control (5C, `voice/web/voice-talk.mjs`).** The owner's "microphone icon for
+switching to/from voice mode" (ASK-A). `mountTalk(parent, { app, onOpenVoice, onLive })` returns `{ node, button,
+state, live, setDisabled(on), dispose() }`; the page puts `node` in `slots.voice` and calls `setDisabled(busy)` from
+the composer's busy state, and on lock `window.__nsfVoice?.client?.micOff()` with `setDisabled(true)` (busy
 sets `aria-disabled="true"` and the control ignores taps; it never sets `disabled`, so a focused button keeps focus,
 and never while a capture is live, which can always be stopped). `onLive` is called once at mount, then whenever the
 panel's capture becomes live or a live capture ends; a start that never went live calls nothing. If `onLive` throws at
@@ -1075,7 +1129,7 @@ mounts) and reads the panel's client on each of its `state` events. Its states, 
 **asking** (a start in flight, `client.starting`; an open consent dialog is not asking); **live** (the microphone on
 and a track still capturing); **speaking** (a reply plays, output not muted); **unavailable** (not a secure page, the
 browser blocked the microphone, speech recognition down, text-only mode; the reason in today's words is the button's
-description), which wins over asking. A tap, by owner decision O31 (default b, not yet answered): live stops it
+description), which wins over asking. A tap, by owner decision O31 (answered by the owner's words of 2026-12-04, see `OWNER_DECISIONS.md` under ASK-SIMPLE): live stops it
 through the panel's own stop (`client.micOff`); off or speaking starts it in place through the panel's own start path
 (`startMic`: consent check, lease, `getUserMedia`, the busy and hand-off notices) **only** when all hold: consent was
 given in this page visit and session (the dialog's "Allow microphone", or a capture started here from the panel;
@@ -1100,13 +1154,20 @@ or the device ended the capture."), so the switch, the indicator, `data-mic`, `n
 and the lease agree. While the voice check captures, `micOnNow` refuses. A panel mounted later first ends the earlier
 panel's capture, so no capture stays on unfollowed; a host whose `watchPanel` callback throws does not break the mount.
 No live region of its own: the shell's chip announces "Microphone on"; the control's name says its state ("Talk",
-"Microphone on", "Waiting for microphone permission", with " · reply playing" while a reply plays). `nsf:voice` and
-`nsf:capture` keep the shapes of commit 313c012; the client tells the views with `state` only.
+"Microphone on", "Waiting for microphone permission", with " · reply playing" while a reply plays), and its icon's
+shape too (live adds a sound mark either side of the microphone; unavailable is crossed), so off and live are not
+told apart by colour alone. `nsf:voice` and `nsf:capture` keep the shapes of commit 313c012; the client tells the
+views with `state` only. The way back: on the voice page, the button "Type instead" (the keyboard icon and its visible
+words) on a dock at the bottom of the screen, where the ask box stands on the other pages, in the first screen at
+every size (fix round 1, R5; before it, an unnamed icon 1291 px down the page at 390×844), stops the microphone through
+the panel's own stop first, then opens the page the person came from (Presence when that page has no ask box) with the
+focus in the ask field and the draft kept. A plain change of page starts or stops no
+capture.
 
-**Where the composer's live state comes from (ADR-098).** Today the console's poll runs only on the research view:
-`schedulePoll` returns unless `state.view === 'research'` (`console.js:2207`), and so does `poll` (`:2214`). A
-question sent from `#presence`, or a return to Presence with Esc while a task runs, would leave the composer's line
-frozen ("Working, step 2 of 4" after the task has finished). Two existing sources were compared:
+**Where the composer's live state comes from (ADR-098).** Before ASK-A the console's poll ran only on the research
+view: `schedulePoll` returned unless `state.view === 'research'` (`console.js:2207` at db49f67), and so did `poll`
+(`:2214` there). A question sent from `#presence`, or a return to Presence with Esc while a task runs, would have left
+the composer's line frozen ("Working, step 2 of 4" after the task has finished). Two existing sources were compared:
 - **The Presence channel's long-poll** (`presence/web/channel.mjs`) runs on every page, but it is not a record of a
   task. It carries at most eight activities (`activities: cands[:8]`, `presence/aggregator.py:576`). A finished task
   appears for only 8 seconds (`FINISHED_WINDOW`, `aggregator.py:49`). It has no cancelled state at all (only
@@ -1117,19 +1178,25 @@ frozen ("Working, step 2 of 4" after the task has finished). Two existing source
 
 **Chosen: the research poll, widened.** The guard becomes "on the research view, **or** the composer has a task it
 started that is not finished". Off the research view, the widened poll fetches only that one task (not the list),
-every `POLL_MS` (2 s, `console.js:1517`). It stops when the task is finished (completed, partial, failed or
-cancelled), while the page is hidden (`document.hidden`: this part of the poll obeys the directive's "no polling while
-hidden", §12), and while the server is offline (`state.offline`). It **resumes** when the reason ends, if the
-composer still has an unfinished task: on `visibilitychange` to visible (the console has no such listener today;
-Pocket's is `research-ui.mjs:938`) and inside `setOffline(false)` (`console.js:287`), when the console comes back
-online. Without this the chained timer would simply stop and the line would freeze again. No new endpoint and no new
-timer: the same `web.timer`. 5D's tests: `test_poll_stops_when_hidden` and `test_poll_resumes_when_shown` (and the
-same for offline and back). It is the same request the page already makes on the research view, for the one task the owner is
-waiting on. Pocket needs no change: its poll already runs whatever section is showing (`research-ui.mjs:836-839`:
+every `POLL_MS` (2 s, `console.js:1521`). It stops when the task is finished (completed, partial, failed or
+cancelled), when the server answers 404 for it (it is no longer followed: fix round 1, B6), when a new question is
+sent (from that moment the line is about the new question: B1), and while the page is hidden (`document.hidden`: this
+part of the poll obeys the directive's "no polling while hidden", §12). While the server seems stopped
+(`state.offline`) no task is read: the poll asks only the server's status (`GET /api/web/status`) every `POLL_MS`, so
+the page finds out by itself that the server is back (fix round 1, B2: before it, one aborted request could leave
+"Server stopped" and disabled controls until the owner moved); that first answer ends the stop (`request()` calls
+`setOffline(false)`, `console.js:273`) and the poll goes on. It **resumes** when the page is shown again, on
+`visibilitychange` to visible (the console had no such listener; Pocket's is `research-ui.mjs:938`). Without this the
+chained timer would simply stop and the line would freeze again. No new endpoint and no new timer: the same
+`web.timer`. The tests, in `tests/e2e/test_console_composer_e2e.py`: `test_poll_stops_when_hidden`,
+`test_poll_resumes_when_shown`, `test_b2_after_an_aborted_request_the_page_finds_the_server_back_by_itself` (offline
+and back), `test_b6_a_followed_task_that_is_gone_is_not_asked_for_again` and
+`test_b1_a_refresh_never_overwrites_the_line_about_a_newer_question`. It is the same request the page already makes on
+the research view, for the one task the owner is waiting on. Pocket needs no change: its poll already runs whatever section is showing (`research-ui.mjs:836-839`:
 paired, research allowed, page visible, a task active). The router does not add a view guard to it.
 
-**The limits that stay**: the console's 2000 characters (`index.html:470`) in a body of 8192 bytes less the 200 that
-`askCount` keeps (`console.js:20-21`, `:3209-3220`); Pocket's 300
+**The limits that stay**: the console's 2000 characters in a body of 8192 bytes less the 200 kept for the rest of the
+body (`LIMITS`, `presence/web/ask-state.mjs:24-30`, counted by `fromDraft`); Pocket's 300
 characters and 1024 bytes (`pocket/web/index.html:11`), 10 questions an hour per family (`research-ui.mjs:99`), at most
 10 waiting questions kept 7 days (`outbox.mjs:8`); the upload's size limit and 1 MiB chunks, the make's 60 s and 16 MiB
 (ADR-079). An unsafe or unclear request is answered by the existing clarification or refusal, never by choosing a path
@@ -1372,9 +1439,9 @@ contorted to reach the number. The direction:
 - Desktop and tablet: (a)+(b)+(c)+(d) toward 50 % lower under **both** counts, at each of their viewports.
 - Phone: (a)+(b)+(c)+(d) toward 50 % lower under count **(ii)**; count (i) is reported beside it with the reduction it
   reaches. Today's phone first screens hold only 8 to 13 such elements (console 11, 12, 13; Pocket paired 8, 10, 12;
-  Pocket unpaired 8, 13, 15 at 320, 390 and 430 px wide). The designed Presence home holds 7, or 8 with upload on: the
-  emblem and the menu button (a); the field, More, and Talk or Send, one at a time (b); the composer and the home
-  region (c); the attach button when upload is on (b). Its `h1` is visually hidden and counted in (g), not (d).
+  Pocket unpaired 8, 13, 15 at 320, 390 and 430 px wide). The designed Presence home holds 7: the emblem and the
+  menu button (a); the field, the microphone and Send, always (b; ASK-A fix round 1, R1: the row never changes); the
+  composer and the home region (c); no attach button (not built). Its `h1` is visually hidden and counted in (g), not (d).
 - Every class: (e) toward 50 % lower under both counts.
 
 Hard rules, whatever the reduction: (f) holds only the entity, the emblem and live warnings, and none of the

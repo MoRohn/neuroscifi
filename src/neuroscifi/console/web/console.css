@@ -62,7 +62,6 @@ main { outline: none; min-width: 0; }
 :root.shell-root { --home-word-gap: 12px; --home-line-gap: 4px; --home-line-font: min(var(--fs-line), 1.125rem); }
 :root.shell-root[data-device="tablet"] { --home-word-gap: 16px; --home-line-gap: 8px; --home-line-font: min(var(--fs-line), 1.375rem); }
 :root.shell-root[data-device="desktop"] { --home-word-gap: 16px; --home-line-gap: 8px; --home-line-font: min(var(--fs-line), 1.5rem); }
-:root.shell-root[data-view="presence"] { scroll-padding-block-end: calc(var(--composer-h) + var(--composer-gap-b) + 8px); }
 :root.shell-root[data-view="presence"] .shell-frame { padding-block-end: 0; }
 .view.home { display: grid; justify-items: center; text-align: center;
   grid-template-rows: 1fr auto calc(var(--home-line-gap) + var(--home-line-font) * 1.3) 1fr;
@@ -85,18 +84,36 @@ main { outline: none; min-width: 0; }
   #stageHero .pc-panel::after { content: ''; position: absolute; inset-block-start: 100%; inset-inline-start: 0;
     inline-size: 1px; block-size: calc(var(--composer-h) + var(--composer-gap-b) + 8px); }
 }
-.home-ask { position: fixed; inset-block-end: var(--composer-gap-b);
-  inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r)); margin-inline: auto;
-  max-inline-size: var(--composer-max); block-size: var(--composer-h); display: flex; align-items: center; gap: var(--sp-2);
-  padding: calc((var(--composer-h) - var(--control-h)) / 2 - 1px); border: 1px solid var(--line-strong);
-  border-radius: var(--composer-radius); background: var(--surface); }
-.home-ask:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-gap); }
-/* by the form's id: ui.css's field rule (input:not(…) × 4) would otherwise draw a second box inside the pill */
-#homeAsk input { flex: 1; min-width: 0; block-size: var(--control-h); min-block-size: var(--control-h); border: 0;
-  background: transparent; font-size: max(16px, var(--fs-md)); text-align: start; }
-.home-ask input:focus-visible { outline: none; }
-.home-ask button { flex: none; margin: 0; block-size: var(--control-h); min-block-size: var(--control-h);
-  border-radius: calc(var(--composer-radius) - 4px); }   /* beside the field, not under it (form > button) */
+/* The one ask box (presence/web/ask.mjs, placed by ask.css) on Presence and Research: #askBar is only its holder; the
+   box and the dock it stands on are fixed at the bottom of the screen (on Research the work column's width, console.js
+   placeDock). The hero's place on Presence is computed from the pill at rest (--composer-h above), never from the
+   box's real height (fix round 1, R3). Nothing focusable stays under it (WCAG 2.4.11): the scroll padding follows its
+   real height, the dock included (--ask-h, which the ask box writes), and on a Workspace page the page ends that far
+   and 8 px more below its footer, so the last card and the footer scroll clear above the dock by a real margin (fix
+   round 2, M4; fix round 3, N3: the footer's box ends 8 px above the dock's top, not inside a rounding). */
+#askBar:not([hidden]) { display: contents; }
+:root.shell-root:is([data-view="presence"], [data-view="research"]) {
+  scroll-padding-block-end: calc(var(--ask-h, calc(var(--composer-h) + var(--composer-gap-b))) + 8px); }
+:root.shell-root[data-mode="workspace"]:has(#askBar:not([hidden])) body {
+  box-sizing: border-box; padding-block-end: calc(var(--ask-h, calc(var(--composer-h) + var(--composer-gap-b))) + var(--sp-2)); }
+:root.shell-root[data-mode="workspace"]:has(#askBar:not([hidden])) .foot { padding-block-end: var(--sp-3); }
+/* "Type instead" on the Voice page (console.js typeInstead; R5): a dock like the ask box's, fixed at the bottom of the
+   screen across it, its end edge where the pill's icons end: at the same place wherever the page is scrolled (fix
+   round 3, N7 k, as M4 for Research). The page ends that far and 8 px more below its content (--voice-dock-h, which
+   console.js writes from the dock's real height), so its end scrolls clear above the dock. No taller than the
+   button with 8 px above (the 1 px edge included) and below, and the safe-area inset (fix round 2, S2) */
+.voice-dock { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: calc(var(--z-header) - 2);
+  padding-block: 7px calc(8px + var(--safe-b));
+  padding-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r));
+  border-block-start: 1px solid var(--line); background: var(--bg); }
+:root.shell-root[data-view="voice"] body {
+  box-sizing: border-box; padding-block-end: calc(var(--voice-dock-h, calc(var(--control-h) + 16px + var(--safe-b))) + var(--sp-2)); }
+#voice[hidden] ~ .voice-dock { display: none; }   /* only beside the Voice page (also not on the locked page) */
+.voice-dock-row { box-sizing: border-box; display: flex; justify-content: flex-end; max-inline-size: var(--composer-max);
+  margin-inline: auto; padding-inline: 8px; }
+#typeInstead { display: inline-flex; align-items: center; gap: var(--sp-2); margin: 0; min-block-size: var(--control-h); }
+:root.shell-root[data-view="voice"] {
+  scroll-padding-block-end: calc(var(--voice-dock-h, calc(var(--control-h) + 16px + var(--safe-b))) + 8px); }
 /* beside a Workspace page the entity stands at the frame's start edge (left, or right in right-to-left): its panel opens
    from there, not centred on it, and never wider than the space between the gutters */
 @media (min-width: 481px) {
@@ -330,6 +347,9 @@ label.switch input:disabled + .switchtrack { opacity: .45; }
 /* ---- dialog, footer ---- */
 dialog .buttons { justify-content: flex-end; }
 dialog h2 { margin-top: 0; }
+/* the confirmation names a refused question whole (fix round 3, N7 c): a long one breaks anywhere and the dialog
+   scrolls inside itself (a modal dialog's own max size and overflow) */
+#confirmText { overflow-wrap: anywhere; }
 .foot { font-size: var(--fs-xs); color: var(--ink-muted); text-align: center; padding: var(--sp-3) var(--gutter) calc(var(--safe-b) + 72px); }
 /* Presence holds the entity, its word and line, and the composer: the footer's note shows on every other page */
 :root.shell-root[data-mode="presence"] .foot { display: none; }

@@ -20,6 +20,9 @@ from test_console import focus_report, scan
 
 TOKEN = "e2e-research-token-" + "r" * 30
 QUESTION = "Was the Zephyr compiler version 4.2.0 released?"
+# The same, asked as a claim: since the kind of research is chosen automatically (ASK-SIMPLE), a question that asks
+# whether something is true is a claim check, with its verdict (webcortex/intent.py, the verification cue)
+CLAIM = "Is it true that the Zephyr compiler version 4.2.0 was released?"
 PWN = '&lt;img src=x onerror="window.__pwned=1"&gt;'
 NOW = time.time()
 
@@ -105,17 +108,15 @@ def go(page, view, label=None):
 
 def enable_web(page):
     expect(page.locator("#webOff")).to_be_visible()
-    expect(page.locator("#askBtn")).to_be_disabled()
     page.locator("#webEnable").click()
     expect(page.locator("#webOff")).to_be_hidden()
     expect(page.locator("#webSettingsStatus")).to_have_text("Web access is on. Research tasks may now contact the public web.")
-    expect(page.locator("#askBtn")).to_be_enabled()
     expect(page.locator("#askObjective")).to_be_focused()
 
 
-def ask(page, objective, mode):
+def ask(page, objective):
+    """The shared ask box (package ASK-A): the question and Send; the kind of research is chosen automatically."""
     page.locator("#askObjective").fill(objective)
-    page.locator("#askMode").select_option(mode)
     page.locator("#askBtn").click()
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
 
@@ -131,14 +132,17 @@ def test_research_journey(research, new_page):
     page.goto(research.url)
     go(page, "research")
     enable_web(page)
-    expect(page.locator("#askMode option")).to_have_count(10)
-    expect(page.locator("#askMode")).to_have_value("auto")
+    # the owner's words of 2026-12-04 (ASK-SIMPLE): no kind of research; the system chooses
+    expect(page.locator("#askMode")).to_have_count(0)
+    expect(page.locator("#askForm select")).to_have_count(0)
 
-    # submit; the stage the server reports is shown until the run reaches Completed
-    ask(page, QUESTION, "fact_verification")
+    # submit; the stage the server reports is shown until the run reaches Completed (a claim: a claim check)
+    claim = CLAIM
+    ask(page, claim)
     expect(page.locator("#taskList tbody tr")).to_have_count(1)
     expect(page.locator("#taskList tbody tr").first).to_contain_text("Owner console")
-    expect(page.locator("#report .question")).to_have_text(QUESTION)
+    expect(page.locator("#report .question")).to_have_text(claim)
+    expect(page.locator("#report")).to_contain_text("Check a claim")
     finish(page)
     expect(page.locator("#report .stages li.done")).to_have_count(5)
     expect(page.locator("#taskList tbody tr").first.locator(".badge")).to_have_text("Completed")
@@ -179,7 +183,7 @@ def test_research_journey(research, new_page):
     page.screenshot(path=str(SHOTS / "console-research-desktop.png"), full_page=True)
 
     # cancel a slow task while it is reading; the report says what was cancelled
-    ask(page, "Where does the okapi live?", "fact_verification")
+    ask(page, "Where does the okapi live?")
     expect(page.locator("#report .question")).to_have_text("Where does the okapi live?")
     expect(page.locator("#report .stages li.current")).to_contain_text("Reading", timeout=30_000)
     row = page.locator("#taskList tbody tr", has_text="okapi")
@@ -227,7 +231,9 @@ def test_research_journey(research, new_page):
     page.locator("#swEnabled").uncheck()
     expect(page.locator("#webSettingsStatus")).to_have_text("Web access is off.")
     expect(page.locator("#webOff")).to_be_visible()
-    expect(page.locator("#askBtn")).to_be_disabled()
+    page.locator("#askObjective").fill("Where does the okapi live?")    # with web access off nothing is sent
+    page.locator("#askBtn").click()
+    expect(page.locator("#askStatus")).to_have_text(re.compile("^Web access is off for this individual, so nothing was sent"))
     assert page.evaluate("window.__pwned") is None
     assert not page.problems, page.problems
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
@@ -237,7 +243,7 @@ def run_to_report(page, research):
     page.goto(research.url)
     go(page, "research")
     enable_web(page)
-    ask(page, QUESTION, "fact_verification")
+    ask(page, QUESTION)
     finish(page)
 
 
@@ -267,7 +273,7 @@ def test_accessibility_axe(research, new_page, size):
     go(page, "research")
     scan(page, found, "research-disabled")
     enable_web(page)
-    ask(page, QUESTION, "fact_verification")
+    ask(page, QUESTION)
     finish(page)
     page.locator("#report details.evidence summary").click()
     expect(page.locator("#report details.evidence .evsource").first).to_be_visible()
