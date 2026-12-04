@@ -745,11 +745,11 @@ The entity's panel always ends inside the screen, with its last row (Close) in r
 - under the large figure (Presence, Voice) the page brings it into view when it opens and stops 8 px clear of the
   screen's end;
 - beside a Workspace page the entity's host is sticky, so the page cannot scroll the panel: the panel takes the room
-  between its top and the screen's end (`presence.mjs` measures it when the panel opens, when the window changes and
-  when the page scrolls)
-  and scrolls inside itself. On a phone held sideways that room is about 130 px of a 390 px screen: usable, not
-  comfortable. Giving it the phone's bottom sheet there, as the table says for a phone, is open work for the
-  validation pass.
+  between its top and the screen's end and scrolls inside itself. `presence.mjs` measures that room when the panel
+  opens, and while it is open when the window changes, the page scrolls, the entity's word wraps onto another line,
+  or the host moves far enough to cut the panel at the screen's end. On a phone held sideways that room is about
+  130 px of a 390 px screen: usable, not comfortable. Giving it the phone's bottom sheet there, as the table says
+  for a phone, is open work for the validation pass.
 
 ### 5.2 Opening and closing
 

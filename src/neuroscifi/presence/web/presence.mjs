@@ -144,10 +144,19 @@ export class Presence {
         this.player.setVisible(!document.hidden, [...this.seen.values()].some(Boolean));
       });
       this.io.observe(this.svg);
+      // the open panel went partly off the screen because its host moved for another reason (a notice opened above
+      // it): measure again. Without this the panel stays cut at the screen's end until the next scroll, resize or
+      // change of the toggle's size
+      this.panelIo = new IntersectionObserver(() => this.fitPanel(), { threshold: 1 });
+      this.panelIo.observe(this.panel);
     }
     if ('ResizeObserver' in window) {
       this.ro = new ResizeObserver(() => { const s = sizeClass(this.svg.getBoundingClientRect().width); if (s !== this.size) { this.size = s; this.root.dataset.size = s; this.request(true); } });
       this.ro.observe(this.svg);
+      // the panel hangs under the toggle: a word that wraps onto another line, or back, moves the open panel and
+      // changes its room
+      this.toggleRo = new ResizeObserver(() => this.fitPanel());
+      this.toggleRo.observe(this.toggle);
     }
     onSystemReducedMotion(() => this.applyMotion());
     navigator.getBattery?.().then((b) => {
@@ -203,11 +212,14 @@ export class Presence {
   // The room from the open panel's top to the screen's end, as --pc-panel-room. A host the page cannot scroll (the
   // sticky one beside a Workspace page: console.css, Pocket's style.css) gives the panel that much and lets it scroll
   // inside itself, so its last row can be reached on a short screen or with large text. Measured when the panel
-  // opens, when the window changes and when the page scrolls (a sticky host moves until it sticks); the panel's top
-  // does not depend on its height there, so the measure never feeds itself. 4 px are kept clear of the screen's end,
-  // so that a part of a pixel in the panel's top is never a row cut at its bottom. The panel gets the room and no
-  // more, with one exception: under 44 px (one control's height, a window too short to be used) it keeps 44 px
-  // rather than vanish.
+  // opens, and while it is open when the window changes, the page scrolls (a sticky host moves until it sticks), the
+  // entity's word wraps onto another line (the toggle's size), or the host moves far enough to cut the panel at the
+  // screen's end (the observers in the constructor). A move that leaves the panel whole is not measured: the panel
+  // is then shorter than it could be until the next of these. The panel's top does not depend on its height there,
+  // so the measure never feeds itself; a rule that read --pc-panel-room where the top does (the phone's bottom
+  // sheet, theme.css) would. 4 px are kept clear of the screen's end, so that a part of a pixel in the panel's top
+  // is never a row cut at its bottom. The panel gets the room and no more, with one exception: under 44 px (one
+  // control's height, a window too short to be used) it keeps 44 px rather than vanish.
   fitPanel() {
     if (this.panel.hidden) return;
     const room = `${Math.max(44, Math.floor(innerHeight - this.panel.getBoundingClientRect().top) - 4)}px`;
@@ -382,7 +394,7 @@ export class Presence {
     removeEventListener('scroll', this.onScroll, { capture: true });
     removeEventListener('focus', this.onFocus);
     removeEventListener('blur', this.onBlur);
-    this.io?.disconnect(); this.ro?.disconnect();
+    this.io?.disconnect(); this.ro?.disconnect(); this.panelIo?.disconnect(); this.toggleRo?.disconnect();
     this.host.replaceChildren();
   }
 }
