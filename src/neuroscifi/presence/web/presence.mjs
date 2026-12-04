@@ -98,6 +98,8 @@ export class Presence {
 
     this.toggle.addEventListener('click', () => (this.expanded ? this.collapse(false) : this.expand()));
     this.root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.expanded) { e.preventDefault(); this.collapse(true); } });
+    this.onResize = () => this.fitPanel();
+    addEventListener('resize', this.onResize);
     this.onVoice = (e) => this.voice(e.detail ?? {});
     addEventListener('nsf:voice', this.onVoice);
     this.onInput = (e) => {
@@ -121,6 +123,7 @@ export class Presence {
       this.scrolls.set(el, y);
       this.rectAt = 0;
       if (dy) this.engine.kick(-Math.sign(dy) * Math.min(Math.abs(dy) * 3, 140));
+      if (el !== this.panel) this.fitPanel();      // a sticky host moves until it sticks: the open panel's room with it
     };
     addEventListener('scroll', this.onScroll, { passive: true, capture: true });
     this.onFocus = () => this.engine.focus(true);
@@ -194,6 +197,21 @@ export class Presence {
     if (this.root.dataset.place !== 'dock') this.stage.append(this.svg);
     this.controls.theme.value = themePref();
     this.renderPanel();
+    this.fitPanel();
+  }
+
+  // The room from the open panel's top to the screen's end, as --pc-panel-room. A host the page cannot scroll (the
+  // sticky one beside a Workspace page: console.css, Pocket's style.css) gives the panel that much and lets it scroll
+  // inside itself, so its last row can be reached on a short screen or with large text. Measured when the panel
+  // opens, when the window changes and when the page scrolls (a sticky host moves until it sticks); the panel's top
+  // does not depend on its height there, so the measure never feeds itself. 4 px are kept clear of the screen's end,
+  // so that a part of a pixel in the panel's top is never a row cut at its bottom. The panel gets the room and no
+  // more, with one exception: under 44 px (one control's height, a window too short to be used) it keeps 44 px
+  // rather than vanish.
+  fitPanel() {
+    if (this.panel.hidden) return;
+    const room = `${Math.max(44, Math.floor(innerHeight - this.panel.getBoundingClientRect().top) - 4)}px`;
+    if (this.panel.style.getPropertyValue('--pc-panel-room') !== room) this.panel.style.setProperty('--pc-panel-room', room);
   }
 
   collapse(focus) {
@@ -352,6 +370,7 @@ export class Presence {
     this.player.stop();
     this.announcer.dispose();
     clearTimeout(this.commitTimer);
+    removeEventListener('resize', this.onResize);
     removeEventListener('nsf:voice', this.onVoice);
     document.removeEventListener('input', this.onInput, true);
     document.removeEventListener('pointerdown', this.onInteract, true);

@@ -20,7 +20,7 @@ import types
 
 import pytest
 
-from neuroscifi.acceptance.mcs import seal
+from neuroscifi.acceptance.mcs import pinned, seal
 from neuroscifi.mcs import promotion
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "acceptance"))
@@ -226,7 +226,23 @@ def genuine_site(s, monkeypatch):
 
 @pytest.fixture
 def look_site(tmp_path, monkeypatch):
+    """The look tool's temporary site. The tool refuses to run from a shell that sets a loader or numpy variable
+    (pinned.one_numpy); its own tests run without them (tests/acceptance/conftest.py, which does not reach this
+    folder), and so does this site: a CI runner's LD_LIBRARY_PATH is not a fault of the code under test."""
+    for name in [k for k in os.environ if k in pinned.TOOL_VARIABLES or k.startswith(pinned.TOOL_PREFIXES)]:
+        monkeypatch.delenv(name)
     return look_tool.make_site(tmp_path, monkeypatch)
+
+
+def test_the_look_site_has_none_of_the_variables_the_look_tool_refuses(monkeypatch, request):
+    """What a GitHub runner's Python sets (LD_LIBRARY_PATH) and what a developer may (OMP_NUM_THREADS): gone once the
+    site is made, so the two tests below that run the tool for real are not refused by the shell they started in."""
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/opt/hostedtoolcache/Python/3.12.0/x64/lib")
+    monkeypatch.setenv("OMP_NUM_THREADS", "2")
+    with pytest.raises(seal.Refused, match=r"LD_LIBRARY_PATH.*OMP_NUM_THREADS.* set in this shell"):
+        pinned.one_numpy()
+    request.getfixturevalue("look_site")
+    assert not [k for k in os.environ if k in pinned.TOOL_VARIABLES or k.startswith(pinned.TOOL_PREFIXES)]
 
 
 def shaped(mine, real, where):
