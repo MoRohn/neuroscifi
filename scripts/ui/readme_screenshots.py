@@ -44,6 +44,7 @@ sys.path[:0] = [str(ROOT / "tests" / "e2e"), str(ROOT / "tests" / "inference")]
 
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 
+import nav  # noqa: E402
 import test_console_research as tcr  # noqa: E402
 import test_pocket_research_e2e as tpr  # noqa: E402
 from conftest import pair  # noqa: E402
@@ -485,7 +486,7 @@ def wait_activity(page, activity, timeout=60_000):
 
 
 def scroll_to(page, selector, margin=16, under=None):
-    """Scroll `selector` to `margin` px below the top, or below the sticky element `under` (Pocket's chip row)."""
+    """Scroll `selector` to `margin` px below the top, or below the sticky element `under` (Pocket's header)."""
     page.evaluate("""([sel, m, under]) => { const e = document.querySelector(sel);
         const u = under && document.querySelector(under); const off = u ? u.getBoundingClientRect().height : 0;
         window.scrollTo(0, e.getBoundingClientRect().top + scrollY - m - off); }""", [selector, margin, under])
@@ -525,6 +526,7 @@ def pocket(browser, tmp, raw):
         tablet.goto(s.url)
         pair(tablet, code)
         dismiss(tablet)
+        nav.go(tablet, "research")          # pairing is on Your Spark; the list is on Research (package 3C)
         expect(tablet.locator("#researchlist")).to_contain_text("Completed")
         tablet.get_by_role("button", name="Open: " + tpr.QUESTION).click()
         expect(tablet.locator(".rstage")).to_have_text("Completed")
@@ -547,7 +549,7 @@ def pocket(browser, tmp, raw):
                     path = raw / f"pocket-tablet-top-{theme}.png"
                     snap(page, path, path.stem)
                     shots[("tablet-top", theme)] = path
-                    scroll_to(page, "#researchview", 12, under="nav")
+                    scroll_to(page, "#researchview", 12, under="header")
                 else:
                     page.evaluate("window.scrollTo(0, 0)")
                 settle(page, 900)

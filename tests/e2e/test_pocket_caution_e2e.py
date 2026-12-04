@@ -5,6 +5,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import AXE, SHOTS, pair
 from neuroscifi.webcortex.providers.corpus import CorpusProvider
 from test_pocket_research_e2e import PAGES, QUESTION, Spark, ask
@@ -39,7 +40,9 @@ def test_pocket_cautions_where_pages_look_like_copies(spark, new_page, size):
     pair(page)
     ask(page)
     spark.work()
+    nav.show(page, "#refresh")             # on Your Spark (package 3C); the list is on Research
     page.locator("#refresh").click()
+    nav.go(page, "research")
     expect(page.locator("#researchlist")).to_contain_text("Completed")
     page.get_by_role("button", name="Open: " + QUESTION).click()
     caution = page.locator("#researchview .rcaution").first

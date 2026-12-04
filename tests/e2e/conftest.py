@@ -19,6 +19,7 @@ from _pytest.runner import runtestprotocol
 from playwright.sync_api import expect, sync_playwright
 
 from neuroscifi.pocket.server import Handler, Store, ThreadingHTTPServer
+import nav  # noqa: E402  (tests/e2e/nav.py: Pocket's pages are reached through its menu since package 3C)
 
 ROOT = Path(__file__).resolve().parents[2]
 SHOTS = ROOT / "test-results"
@@ -28,6 +29,10 @@ FAKE_MEDIA = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-str
 expect.set_options(timeout=10_000)
 
 ENGINES = ("chromium", "webkit")
+# The reason of every test that needs a notification permission granted (pytest.mark.chromium_only)
+NO_WEBKIT_NOTIFICATIONS = ("notification permission: this WebKit keeps Notification.permission at 'default' after "
+                           "grant_permissions(['notifications']), and requestPermission() does not grant it (run of "
+                           "2026-12-03)")
 RUNTIME = ROOT / "scripts" / "ui" / "webkit_runtime.sh"
 START = "scripts/ui/webkit_runtime.sh start"
 
@@ -140,19 +145,37 @@ NETWORK_CHANGED = f"Failed to load resource: {NETWORK_CHANGED_ERROR}"
 
 
 def only_the_network_changed(item, reports):
-    """True when the test failed in its call only because the host's network changed: the failure names
-    net::ERR_NETWORK_CHANGED, and every problem its pages recorded (new_page) is exactly that console line. Anything
-    else (another console error, a page error, a failure in setup or teardown) fails the test as before."""
+    """True when the test failed in its call and the only thing its pages recorded (new_page) is the host's network
+    changing: at least one problem, and every one exactly that console line. The failure itself need not name the
+    error: an aborted request leaves a page without what it asked for, and the test then fails on a wait (measured
+    2026-12-03: `#menu [data-dest='research']` never appeared, and the page had recorded this line four times and
+    nothing else). Anything else (another console error, a page error, nothing recorded at all, a failure in setup or
+    teardown) fails the test as before."""
     failed = [r for r in reports if r.failed]
-    if len(failed) != 1 or failed[0].when != "call" or NETWORK_CHANGED_ERROR not in str(failed[0].longrepr):
+    if len(failed) != 1 or failed[0].when != "call":
         return False
     problems = [p for page in getattr(item, "nsf_pages", []) for p in page.problems]
     return bool(problems) and all(p == NETWORK_CHANGED for p in problems)
 
 
+def name_page_problems(item, reports):
+    """A failed call lists what its pages recorded, so a failure that names no error shows its console errors, and
+    which requests the host's network change aborted."""
+    pages = getattr(item, "nsf_pages", [])
+    problems = [p for page in pages for p in page.problems]
+    aborted = [u for page in pages for u in getattr(page, "aborted", [])]
+    for report in reports:
+        if report.failed and report.when == "call":
+            if problems:
+                report.sections.append(("page problems", "\n".join(problems)))
+            if aborted:
+                report.sections.append(("requests aborted by a network change", "\n".join(aborted)))
+
+
 def pytest_runtest_protocol(item, nextitem):
-    """A test that uses new_page and failed only because the host's network changed runs once more; the first run
-    is reported as `rerun` and named in the run's summary. A second failure, for any reason, fails the test."""
+    """A test that uses new_page, failed in its call, and whose pages recorded nothing but the host's network changing runs once
+    more; the first run is reported as `rerun` and named in the run's summary. A second failure, for any reason,
+    fails the test."""
     if "new_page" not in getattr(item, "fixturenames", ()):
         return None
     item.ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
@@ -167,6 +190,7 @@ def pytest_runtest_protocol(item, nextitem):
         reports = runtestprotocol(item, nextitem=nextitem, log=False)
         item.config.nsf_network_changed.append(
             (item.nodeid, count, "failed" if any(r.failed for r in reports) else "passed"))
+    name_page_problems(item, reports)
     for report in reports:
         item.ihook.pytest_runtest_logreport(report=report)
     item.ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
@@ -330,13 +354,19 @@ def new_page(browser, request):
     In WebKit only, PushManager.getSubscription() resolves null (NO_PUSH_SUBSCRIPTION: a defect of Playwright's WebKit
     build; named at the end of every run that lists webkit).
 
+    `routed=True`: the test answers some requests itself with page.route. WebKit's page.route does not see the requests
+    of a page its service worker controls (the routing limit of commit cea7771, WEBKIT_RUNTIME.md), so in WebKit only
+    the page gets no service worker; Chromium keeps the worker-controlled page.
+
     The pages are also kept on the test's item (`nsf_pages`), for the one rerun after a host network change
-    (pytest_runtest_protocol above)."""
+    (pytest_runtest_protocol above). Every context the factory made is closed when the test ends."""
     contexts = []
     request.node.nsf_pages = pages = []
     webkit = browser.browser_type.name == "webkit"
 
-    def make(width=390, height=844, **options):
+    def make(width=390, height=844, routed=False, **options):
+        if routed and webkit:
+            options.setdefault("service_workers", "block")
         ctx = browser.new_context(viewport={"width": width, "height": height},
                                   permissions=["microphone", "camera"], **options)
         contexts.append(ctx)
@@ -348,6 +378,9 @@ def new_page(browser, request):
                                                        f"<{v['target']}>, line {v['line']}"))
         page = ctx.new_page()
         page.problems = []
+        page.aborted = []          # the requests the host's network change aborted: named when the test fails
+        page.on("requestfailed", lambda r: page.aborted.append(r.url) if NETWORK_CHANGED_ERROR in (
+            r.failure or "") else None)
         page.on("pageerror", lambda e: page.problems.append(str(e)))
         page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" and not (
             webkit and m.text == WEBKIT_STYLE_REFUSAL) else None)
@@ -361,6 +394,8 @@ def new_page(browser, request):
 
 
 def pair(page, code="test-only"):
+    if not page.locator("#code").is_visible():     # Pocket shows one page at a time (package 3C): pairing is on Your Spark
+        nav.go(page, "spark")
     page.locator("#code").fill(code)
     page.locator("#pairform button").click()
     expect(page.locator("#linkstate")).to_have_text("Paired with Spark")

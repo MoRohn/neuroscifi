@@ -17,6 +17,9 @@ CONSOLE_VIEWS = ("presence", "overview", "research", "autonomy", "knowledge", "v
 # the console views where the entity stands on a stage, and which (PRESENCE_ARCHITECTURE §4.2): the hero of Presence and
 # Voice, or beside a Workspace page; the other views hold it in the header. 4A adds the sizes of RESPONSIVE_SPEC §2.4.
 STAGED = {"presence": "hero", "research": "adjacent", "voice": "hero"}
+# Pocket since package 3C: every destination, one page at a time through its menu; the same hosts by the page's mode
+POCKET_VIEWS = tuple(e["id"] for e in nav.destinations() if e["app"] == "pocket")
+POCKET_STAGED = {"presence": "hero", "voice": "hero", "research": "adjacent", "field": "adjacent"}
 
 LAYOUT = r"""() => {
   const W = document.documentElement.clientWidth, out = {scroll: document.documentElement.scrollWidth - W, wide: [], small: []};
@@ -75,7 +78,7 @@ def tokens(page):
 # The stage and the question in one layout. Two separate reads (bounding_box twice) can straddle a scroll: a paired
 # Pocket is scrolled far down (the pairing card is last), and when a part above the viewport fills in, scroll
 # anchoring moves both boxes up between the reads, so the form can read as above the stage that precedes it.
-STAGE_AND_QUESTION = r"""() => ['[data-presence-dock]', '#researchform'].map(s => {
+STAGE_AND_QUESTION = r"""() => ['#stageHero', '#researchform'].map(s => {
   const r = document.querySelector(s).getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; })"""
 
 
@@ -95,7 +98,7 @@ def check(page, where, coarse, staged):
 
 
 def go(page, view):
-    """Open a console destination through the menu (tests/e2e/nav.py); measured once the menu has closed."""
+    """Open a destination through the menu (tests/e2e/nav.py); measured once the menu has closed."""
     nav.go(page, view)
     expect(page.locator("#menu")).to_be_hidden()
 
@@ -144,18 +147,20 @@ def test_pocket_matrix(spark, browser, theme):
     page.on("pageerror", lambda e: problems.append(str(e)))
     page.goto(spark.url)
     pair(page)
-    expect(page.locator("#researchform")).to_be_visible()
-    # the parts a pairing loads after the form, so every width is checked on the whole page: the Voice section,
-    # "What your Spark is doing" (after the question list) and this device's node status
-    expect(page.locator("#voice")).to_be_visible()
-    expect(page.locator("#researchnow")).to_be_visible()
+    # the parts a pairing loads, so every width is checked on whole pages: the Voice page, "What your Spark is doing"
+    # (after the question list on Research) and this device's node status (Your Spark)
+    expect(page.locator("#voice")).not_to_have_attribute("hidden", "")
+    expect(page.locator("#researchnow")).not_to_have_attribute("hidden", "")
     expect(page.locator("#nodebody")).not_to_have_text(re.compile("Checking with your Spark"))
     page.locator("#dismiss").click()
     for width, height in WIDTHS.items():
         page.set_viewport_size({"width": width, "height": height})
-        check(page, f"pocket {width} {theme}", True, True)
-        stage, form = page.evaluate(STAGE_AND_QUESTION)
-        assert stage["y"] + stage["height"] <= form["y"] + 1, (width, stage, form)   # the entity above the question
+        for view in POCKET_VIEWS:
+            go(page, view)
+            check(page, f"pocket {view} {width} {theme}", True, POCKET_STAGED.get(view))
+            if view == "presence":
+                stage, form = page.evaluate(STAGE_AND_QUESTION)
+                assert stage["y"] + stage["height"] <= form["y"] + 1, (width, stage, form)   # the entity above the question
     assert not problems, problems
     ctx.close()
 
@@ -193,6 +198,7 @@ def test_forced_colours_keep_states_legible(console, spark, new_page):
     phone = new_page(390, 844, forced_colors="active", has_touch=True, is_mobile=True)
     phone.goto(spark.url)
     expect(phone.locator(".nsf-presence svg.pc-svg")).to_be_visible()
+    nav.go(phone, "field")
     assert phone.locator("section#workspace").evaluate("e => getComputedStyle(e).borderTopStyle") == "solid"
     assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not page.problems and not phone.problems, (page.problems, phone.problems)

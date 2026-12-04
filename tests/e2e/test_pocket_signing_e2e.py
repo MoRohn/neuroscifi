@@ -116,7 +116,9 @@ def test_enrol_on_the_console_then_claim_and_hand_off_with_signatures(spark, new
     box.get_by_label("Hand off to (the name of another of your devices)").fill("tablet")
     box.get_by_role("button", name="Offer hand-off").click()
     expect(phone.locator("#researchmsg")).to_have_text("Offered to “tablet”. It moves when that device accepts, within 5 minutes.")
+    nav.show(tablet, "#refresh")           # on Your Spark (package 3C); the list is on Research
     tablet.locator("#refresh").click()
+    nav.go(tablet, "research")
     tablet.get_by_role("button", name="Open: " + QUESTION).click()
     tbox = tablet.locator("#researchview .rsession")
     expect(tbox.locator(".rowner")).to_have_text("◐Offered to this device")
@@ -158,7 +160,9 @@ def tamper(route, change):
 
 
 def test_a_tampered_reply_and_another_key_are_refused(spark, new_page, tmp_path):
-    page = new_page()
+    # page.route below: WebKit's routing does not see a worker-controlled page's requests, so in WebKit both pages get
+    # no service worker (conftest new_page routed=True; docs/presence-project/WEBKIT_RUNTIME.md, "Limits of this WebKit")
+    page = new_page(routed=True)
     page.goto(spark.url)
     pair(page)
     ask(page)
@@ -178,7 +182,7 @@ def test_a_tampered_reply_and_another_key_are_refused(spark, new_page, tmp_path)
 
     # A pairing whose pinned key is not the Spark's (a substituted pin): every research reply is refused.
     impostor = signing.SparkKey.load_or_create(tmp_path / "impostor.spark-key").pin()
-    other = new_page()
+    other = new_page(routed=True)
     other.route("**/api/pair", lambda r: tamper(r, lambda t: json.dumps({**json.loads(t), "spark": impostor})))
     other.goto(spark.url)
     spark.bridge.invite("second")

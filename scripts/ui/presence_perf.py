@@ -212,6 +212,8 @@ def open_view(page, view, servers, width, height):
         servers.pocket.bridge.invite("test-only")
         t0 = time.monotonic()
         pair(page)
+        import nav as menu
+        menu.go(page, "presence")            # pairing is on Your Spark; the paired home is Presence (package 3C)
         expect(page.locator("#researchform")).to_be_visible()
         extra["pair_ms"] = round((time.monotonic() - t0) * 1000, 1)
     if view == "console-research":

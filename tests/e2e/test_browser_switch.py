@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from conftest import PUSH_STUB_NOTICE, ROOT, harmless_in_webkit, listed_engines, webkit_endpoint, webkit_unreachable
+from conftest import (NETWORK_CHANGED, PUSH_STUB_NOTICE, ROOT, harmless_in_webkit, listed_engines, name_page_problems,
+                      webkit_endpoint, webkit_unreachable)
 
 HERE = Path(__file__).resolve().parent
 SAMPLE = '''
@@ -238,3 +239,39 @@ def test_smoke_a_page_opens_in_the_listed_engine(request, browser, new_page, tmp
     finally:
         server.shutdown()
         server.server_close()
+
+
+class _Report:
+    def __init__(self, when, failed, longrepr=""):
+        self.when, self.failed, self.longrepr, self.sections = when, failed, longrepr, []
+
+
+class _Item:
+    def __init__(self, *problems):
+        self.nsf_pages = [type("Page", (), {"problems": list(p)})() for p in problems]
+
+
+def _run(call_failed=True, setup_failed=False, teardown_failed=False):
+    return [_Report("setup", setup_failed), _Report("call", call_failed, "Locator expected to have count '1'"),
+            _Report("teardown", teardown_failed)]
+
+
+def test_a_failed_call_lists_what_its_pages_recorded_and_a_pass_lists_nothing():
+    failed, passed = _run(), _run(call_failed=False)
+    item = _Item([NETWORK_CHANGED], ["TypeError: x is undefined"])
+    name_page_problems(item, failed)
+    name_page_problems(item, passed)
+    assert [r.sections for r in failed] == [[], [("page problems", NETWORK_CHANGED + "\nTypeError: x is undefined")], []]
+    assert all(r.sections == [] for r in passed)
+    quiet = _run()
+    name_page_problems(_Item([]), quiet)
+    assert all(r.sections == [] for r in quiet)
+    late = _run(call_failed=False, teardown_failed=True)          # only a failed call is given the list
+    name_page_problems(item, late)
+    assert all(r.sections == [] for r in late)
+    lost = _Item([NETWORK_CHANGED])
+    lost.nsf_pages[0].aborted = ["http://127.0.0.1:1/presence/shell.mjs"]
+    named = _run()
+    name_page_problems(lost, named)
+    assert named[1].sections == [("page problems", NETWORK_CHANGED),
+                                 ("requests aborted by a network change", "http://127.0.0.1:1/presence/shell.mjs")]

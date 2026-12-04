@@ -212,10 +212,13 @@ def test_voice_check_in_pocket_on_a_fake_device(browser, tmp_path):
     page.on("pageerror", lambda e: problems.append(str(e)))
     try:
         page.goto(f"https://localhost:{srv.server_port}/")
+        nav.go(page, "spark")           # pairing is on Your Spark (Pocket shows one page at a time since package 3C)
         page.locator("#code").fill("invite-code")
         page.locator("#pairform button").click()
+        page.locator("#menuBtn").click()   # Voice's entry (#navvoice) is in Pocket's menu since package 3C
         expect(page.locator("#navvoice")).to_be_visible(timeout=15_000)
         page.locator("#navvoice").click()
+        expect(page.locator("html[data-view='voice']")).to_have_count(1)
         expect(page.locator("#voicemount .nsfv-health")).to_contain_text("Speech recognition: ready", timeout=15_000)
         ev = drive_check(page, tmp_path, "pocket")
         assert ev["principal"].startswith("Pocket device") and ev["device"]["screen"].startswith("390x")

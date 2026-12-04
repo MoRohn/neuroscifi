@@ -1,8 +1,10 @@
 """The one rerun after a host network change (conftest.py: pytest_runtest_protocol). Chromium aborts loopback requests
 with net::ERR_NETWORK_CHANGED when another container on this workstation adds or removes a network interface; a test
-whose only failure is that console line runs once more and is named in the run's summary. These tests prove that
-nothing else is excused: a real console error, a page error, net::ERR_CONNECTION_REFUSED and net::ERR_FAILED still
-fail at once, a second network change fails the test, and so does a failure that does not name the error.
+whose pages recorded that console line and nothing else runs once more and is named in the run's summary, whatever
+its failure says (an aborted request leaves a page without what it asked for, and the test fails on a wait that names
+no error). These tests prove that nothing else is excused: a real console error, a page error,
+net::ERR_CONNECTION_REFUSED and net::ERR_FAILED still fail at once, a failure whose pages recorded nothing fails at
+once, and a test that fails again on its second run fails, for a second network change or for any other reason.
 
 The cases run in one child pytest (this folder's conftest as its only plugin), in Chromium. The network change itself
 cannot be caused on demand, so the page logs Chromium's exact console line; the other errors are real."""
@@ -22,6 +24,8 @@ HERE = Path(__file__).resolve().parent
 SAMPLE = '''
 import os
 from pathlib import Path
+
+import pytest
 
 RUNS = Path(os.environ["NOISE_RUNS"])
 CLOSED = int(os.environ["NOISE_CLOSED_PORT"])
@@ -96,6 +100,29 @@ def test_changed_but_failing_for_another_reason(new_page):
     assert 1 == 2, "a different failure"
 
 
+def test_changed_and_waiting_in_vain_once(new_page):
+    first = attempt("in_vain_once") == 1
+    page_with(new_page, CHANGED if first else "")
+    assert not first, "the page never showed what it asked for"
+
+
+def test_failing_with_nothing_recorded(new_page):
+    attempt("nothing_recorded")
+    page_with(new_page, "")
+    assert 1 == 2, "a different failure"
+
+
+@pytest.fixture
+def breaks_afterwards():
+    yield
+    raise RuntimeError("the fixture broke after the test")
+
+
+def test_changed_and_broken_in_teardown(breaks_afterwards, new_page):
+    attempt("teardown")
+    page_with(new_page, CHANGED)
+
+
 def test_names_the_error_without_new_page():
     attempt("without_new_page")
     raise AssertionError("Failed to load resource: net::ERR_NETWORK_CHANGED")
@@ -143,14 +170,35 @@ def test_the_console_line_is_chromiums():
     assert NETWORK_CHANGED == "Failed to load resource: net::ERR_NETWORK_CHANGED"
 
 
+RERUNS = ("4 test(s) rerun after the host's network changed (net::ERR_NETWORK_CHANGED): "
+          "test_sample.py::test_changed_once[chromium] (1 aborted request(s); passed on rerun); "
+          "test_sample.py::test_changed_twice[chromium] (1 aborted request(s); failed on rerun); "
+          "test_sample.py::test_changed_but_failing_for_another_reason[chromium] (1 aborted request(s); failed on "
+          "rerun); "
+          "test_sample.py::test_changed_and_waiting_in_vain_once[chromium] (1 aborted request(s); passed on rerun)")
+
+
 def test_one_network_change_reruns_once_and_is_named(child):
     code, out, started = child
     assert started["changed_once"] == 2
     assert outcome(out, "test_changed_once") == "PASSED"
-    assert ("2 test(s) rerun after the host's network changed (net::ERR_NETWORK_CHANGED): "
-            "test_sample.py::test_changed_once[chromium] (1 aborted request(s); passed on rerun); "
-            "test_sample.py::test_changed_twice[chromium] (1 aborted request(s); failed on rerun)") in out
-    assert re.search(r"\b2 rerun\b", out), out
+    assert RERUNS in out, out
+    assert re.search(r"\b4 rerun\b", out), out
+
+
+def test_a_failure_that_names_no_error_reruns_once_when_its_pages_saw_only_the_network_change(child):
+    code, out, started = child
+    assert started["in_vain_once"] == 2
+    assert outcome(out, "test_changed_and_waiting_in_vain_once") == "PASSED"
+    assert started["another_reason"] == 2                  # it fails again on its second run: it fails
+    assert outcome(out, "test_changed_but_failing_for_another_reason") == "FAILED"
+    assert re.search(r"^FAILED test_sample\.py::test_changed_but_failing_for_another_reason\[chromium\] - "
+                     r"AssertionError: a different failure", out, re.M), out
+
+
+def test_a_failed_test_lists_what_its_pages_recorded(child):
+    code, out, started = child
+    assert re.search(r"-+ page problems -+\nFailed to load resource: net::ERR_NETWORK_CHANGED\nkaput\n", out), out
 
 
 def test_a_second_network_change_fails_the_test(child):
@@ -175,13 +223,20 @@ def test_any_other_error_fails_at_once(child, test, case, error):
 
 
 @pytest.mark.parametrize("test, case", [
-    ("test_changed_but_failing_for_another_reason", "another_reason"),
+    ("test_failing_with_nothing_recorded", "nothing_recorded"),
     ("test_names_the_error_without_new_page", "without_new_page"),
 ])
-def test_a_failure_that_is_not_only_the_network_change_is_not_rerun(child, test, case):
+def test_a_failure_without_a_recorded_network_change_is_not_rerun(child, test, case):
     code, out, started = child
     assert started[case] == 1, out
     assert re.search(rf"^FAILED test_sample\.py::{test}(\[chromium\])? - AssertionError: ", out, re.M), out
+
+
+def test_a_failure_after_the_call_is_not_rerun(child):
+    code, out, started = child
+    assert started["teardown"] == 1, out
+    assert re.search(r"^ERROR test_sample\.py::test_changed_and_broken_in_teardown\[chromium\] - RuntimeError: ", out,
+                     re.M), out
 
 
 def test_a_passing_test_runs_once(child):

@@ -1,0 +1,47 @@
+// The line under the entity on Presence (owner decision O3), one rule for the console (console-boot.mjs) and Pocket
+// (pocket-boot.mjs). Its words are the interpreter's description of the current activity (presence/web/interpreter.mjs):
+// the server's own detail for a task, or one of the interpreter's own sentences ("Connecting…", "Listening (microphone
+// on)", the state could not be read). The line is hidden at rest ("Ready; nothing is running", "Nothing is running;
+// conserving resources") and when it only says the word again (addsNothing below). Its row keeps one line's height
+// (RESPONSIVE_SPEC §2.3 gives the line one line); a sentence that wraps runs on below it, so nothing above the line
+// ever moves. The anticipative cue of O3 (b) ("Your research on … is ready", with Dismiss) is package 4A's.
+//
+// addsNothing(word, detail): the two are compared as sets of words, without case or punctuation and without "a",
+// "the", "research" and "task" (the word already stands for the research and its task). Equal sets add nothing:
+// "Reading sources" / "Reading sources", "Finished" / "Research finished". Anything more is shown: "Finished" /
+// "Research finished with a partial report", "Waiting for your answer" / "Waiting for your answer: 1 open question",
+// "A task failed" / "A research task failed: …".
+const FILLER = new Set(['a', 'the', 'research', 'task']);
+const wordsOf = (s) => [...new Set(String(s ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !FILLER.has(w)))].sort().join(' ');
+export const addsNothing = (word, detail) => !detail || wordsOf(detail) === wordsOf(word);
+
+/**
+ * Keep `line` (the page's #presenceLine) saying what the entity `presence` adds to its word, and never reaching
+ * `composer` (RESPONSIVE_SPEC §2.3): the line shows as many lines as fit between its top and the composer's, at least
+ * one (one on a phone held sideways), cut with an ellipsis (the page's CSS reads --line-fits). Measured whenever the
+ * line changes size (a new sentence) and when the window does. Returns fit(), for the page to call when the composer
+ * moves.
+ */
+export function lineUnder(presence, line, composer) {
+  const show = () => {
+    const intent = presence.intent;
+    const resting = intent && !intent.unknown && ['idle', 'resting'].includes(intent.activity);
+    const detail = intent?.detail && !resting && !addsNothing(intent.short, intent.detail) ? intent.detail : '';
+    if (line.textContent !== detail) line.textContent = detail;
+    line.hidden = !detail;
+  };
+  const fit = () => {
+    if (line.hidden || !composer) return;
+    const top = line.getBoundingClientRect().top, bottom = composer.getBoundingClientRect().top;
+    const height = parseFloat(getComputedStyle(line).lineHeight);
+    if (!height || !bottom) return;                 // not laid out (another page is open)
+    const fits = String(Math.max(1, Math.floor((bottom - top - 1) / height)));
+    if (line.style.getPropertyValue('--line-fits') !== fits) line.style.setProperty('--line-fits', fits);
+  };
+  new ResizeObserver(fit).observe(line);
+  addEventListener('resize', fit);
+  new MutationObserver(show).observe(presence.word, { childList: true, characterData: true, subtree: true });
+  new MutationObserver(show).observe(presence.root, { attributes: true, attributeFilter: ['data-concept', 'data-activity'] });
+  show();
+  return fit;
+}

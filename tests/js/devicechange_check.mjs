@@ -16,14 +16,15 @@ const markup=readFileSync(new URL("../../src/neuroscifi/pocket/web/index.html",i
 const nodes=new Map(), listeners={}, media={}, tracks=[], timeouts=new Map(), intervals=new Map();
 let devices=[], pendingGrant=null, grants=0, seq=0, now=0, nextPlay=null, level=.02;
 const lists=[];   // the next device-list reads: each answers when the check says so (or never), or fails
+const made=[];    // the elements mobile.js made: the light reader's <video> among them
 function element(){
-  return {focus(){},textContent:"",disabled:false,checked:false,hidden:false,dataset:{},kids:[],append(...c){this.kids.push(...c);},replaceChildren(){this.kids=[];},
+  return {focus(){},textContent:"",disabled:false,checked:false,hidden:false,dataset:{},kids:[],append(...c){this.kids.push(...c);},replaceChildren(){this.kids=[];},remove(){this.removed=true;},setAttribute(k,v){this[k]=v;},
     getContext(){return {drawImage(){},getImageData(){return {data:[45,45,45,255]};}};},
     play(){if(!nextPlay)return Promise.resolve();const p=nextPlay;nextPlay=null;return p;},pause(){}};
 }
 for(const m of markup.matchAll(/\bid="([^"]+)"/g)) nodes.set(m[1],element());
 const document={hidden:false,getElementById(id){assert(nodes.has(id),id);return nodes.get(id);},
-  createElement:element,createTextNode:s=>s,querySelectorAll:()=>[],addEventListener:(e,f)=>listeners[e]=f};
+  createElement:tag=>{const e=element();e.tag=tag;made.push(e);return e;},body:{append(...c){for(const e of c)e.attached=true;}},createTextNode:s=>s,querySelectorAll:()=>[],addEventListener:(e,f)=>listeners[e]=f};
 // A track bound to one device, as a browser gives it: its id and group are in getSettings().
 function stream(deviceId,kind="audio",groupId="g-"+deviceId){
   const track={kind,readyState:"live",stopped:false,deviceId,groupId,stop(){this.stopped=true;this.readyState="ended";},
@@ -42,8 +43,10 @@ const mediaDevices={
   enumerateDevices:()=>lists.length?lists.shift():Promise.resolve(devices.map(d=>({...d}))),
   getUserMedia:async(c)=>{grants++;return pendingGrant?await pendingGrant:stream("mic-A",c.video?"video":"audio");},
 };
-const window={isSecureContext:true,addEventListener:(e,f)=>listeners[e]=f};
-const ctx=vm.createContext({document,window,AudioContext,Float32Array,crypto:{randomUUID},performance:{now:()=>now},
+// a capture says when it starts and stops (`nsf:capture`, the shell's attention chip, package 3C)
+const captures=[];class CustomEvent{constructor(type,init){this.type=type;this.detail=init?.detail;}}
+const window={isSecureContext:true,addEventListener:(e,f)=>listeners[e]=f,dispatchEvent:e=>captures.push([e.type,{...e.detail}])};
+const ctx=vm.createContext({document,window,CustomEvent,AudioContext,Float32Array,crypto:{randomUUID},performance:{now:()=>now},
   navigator:{mediaDevices},
   setInterval:f=>(intervals.set(++seq,f),seq),clearInterval:id=>intervals.delete(id),
   setTimeout:(f,ms)=>(timeouts.set(++seq,{f,ms}),seq),clearTimeout:id=>timeouts.delete(id),
@@ -240,6 +243,12 @@ assert.equal(n("draft").textContent,"No observation waiting.","no frame is read 
 answer.resolve([]);await light;await settle();
 assert.equal(n("status").textContent,CHANGED);assert.equal(n("draft").textContent,"No observation waiting.");
 
+// Every light reader left the document with its capture, also those stopped by a device change, and the chip went
+// out for each: the camera's last two events are its "on" and "off".
+const videos=made.filter(e=>e.tag==="video");
+assert.equal(videos.length,3);assert(videos.every(v=>v.attached&&v.removed),"each reader was in the document, then removed");
+assert.deepEqual(captures.slice(-2).map(([,d])=>[d.source,d.kind,d.on]),[["sensing","camera",true],["sensing","camera",false]]);
+
 // Still waiting for permission: the request is not cancelled (WebKit announces a first grant's devices just before
 // the request resolves); the devices are noted after the grant, and a later change is judged against them.
 let grant;pendingGrant=new Promise(r=>grant=r);
@@ -267,4 +276,11 @@ assert.equal(n("status").textContent,"Checking local speech support");
 await change();
 assert.equal(n("status").textContent,CHANGED,"speech input stops on any device change");
 assert.equal(n("stop").disabled,true);
+// Every capture said "on" once and then "off" once, with the same source and kind, whatever ended it: Stop, a
+// reading, an ended or changed device, a list that could not be read or did not answer, speech on any change.
+assert(captures.length>=40,captures.length);
+for(let i=0;i<captures.length;i+=2){
+  assert.equal(captures[i][1].on,true,"capture "+i+" starts");
+  assert.deepEqual(captures[i+1]?.[1],{...captures[i][1],on:false},"capture "+i+" ends once, as it started");
+}
 console.log("Passed devicechange: the same set (WebKit's first grant) keeps sensing; added, removed, unnamed, switched or regrouped devices, an ended track, no id, no getSettings and an unreadable or silent list stop it; no reading while any check runs (overlapping checks, sound pattern, light); an old check spares a new capture; permission requests are not cancelled; speech stops on any change.");

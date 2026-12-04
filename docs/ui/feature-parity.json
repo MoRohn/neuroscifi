@@ -64,6 +64,18 @@
       "rows": [
         "console.nav"
       ]
+    },
+    {
+      "id": "PRESENCE-NAV-POCKET",
+      "date": "2026-11-30",
+      "summary": "The owner's Project PRESENCE directive of 2026-11-30 (.omc/handoffs/presence/DIRECTIVE.md, section 8, Simplified Navigation & Information Architecture), verbatim: \"Compact navigation menu.\" \"Searchable command palette.\" \"Avoid redundant navigation mechanisms that perform the same function.\" Pocket's row of section links (the nav named Sections) leaves the page, and the shell's menu, built from destinations.mjs, carries the same links; the two links that had ids, Research (#navresearch) and Voice (#navvoice), are built by the menu with the same ids, so they are no longer in the page's markup. The link Sense gets no menu entry: it would open the same page as Field session, which holds Sense (\"Avoid redundant navigation mechanisms that perform the same function.\"); its address #sensor still opens that page at Sense. So this may excuse only those three items leaving the row pocket.nav: the controls navresearch and navvoice and the link Sense; never another link, a route or a capability sentence",
+      "fields": [
+        "control",
+        "scripted"
+      ],
+      "rows": [
+        "pocket.nav"
+      ]
     }
   ],
   "pages": {
@@ -78,8 +90,8 @@
       "words": 2024
     },
     "src/neuroscifi/pocket/web/index.html": {
-      "words_sha256": "7e0a7f47b22eb2ce361594615305a41749c0c466d062bb18d9a34fdf4a0125ac",
-      "words": 673
+      "words_sha256": "17026bc1954be7c0fd933aa37045f983004052fbf378623132f27f5532d0402c",
+      "words": 732
     },
     "src/neuroscifi/pocket/web/setup.html": {
       "words_sha256": "d3b1a4968c9954656a31f296ee962fdebc0854c78371e8481f11e6c1b1bb820a",
@@ -187,6 +199,46 @@
       "item": "nav",
       "reason": "PRESENCE-NAV: the sidebar list #nav is gone from the console (package 3B); the menu builds the same links from destinations.mjs, each named as the sidebar named it, and the counts openCount and activeCount stay on the row.",
       "decision": "PRESENCE-NAV",
+      "approved_by_owner_on": "2026-11-30"
+    },
+    {
+      "row": "pocket.nav",
+      "field": "control",
+      "item": "navresearch",
+      "reason": "PRESENCE-NAV-POCKET: Pocket's row of section links is gone (package 3C); the menu builds the same links from destinations.mjs, each with the name it had, and #navresearch is now the id of the menu's Research entry, shown only when your Spark allows it, as the link was.",
+      "decision": "PRESENCE-NAV-POCKET",
+      "approved_by_owner_on": "2026-11-30"
+    },
+    {
+      "row": "pocket.nav",
+      "field": "control",
+      "item": "navvoice",
+      "reason": "PRESENCE-NAV-POCKET: Pocket's row of section links is gone (package 3C); the menu builds the same links from destinations.mjs, each with the name it had, and #navvoice is now the id of the menu's Voice entry, shown only when your Spark allows it, as the link was.",
+      "decision": "PRESENCE-NAV-POCKET",
+      "approved_by_owner_on": "2026-11-30"
+    },
+    {
+      "row": "pocket.disclose.research",
+      "field": "capability",
+      "item": null,
+      "reason": "O27: the sentence moved whole from above the question to Your Spark (package 3C); the capability now says where a person is told it.",
+      "decision": "O27",
+      "approved_by_owner_on": "2026-12-03"
+    },
+    {
+      "row": "pocket.disclose.research",
+      "field": "shows",
+      "item": null,
+      "reason": "O27: the sentence moved whole from above the question to Your Spark (package 3C); it shows while Your Spark is open instead of above the question.",
+      "decision": "O27",
+      "approved_by_owner_on": "2026-12-03"
+    },
+    {
+      "row": "pocket.nav",
+      "field": "scripted",
+      "item": "Sense",
+      "reason": "PRESENCE-NAV-POCKET: the link Sense has no menu entry (package 3C): it would open the same page as Field session, which holds Sense (directive section 8, \"Avoid redundant navigation mechanisms that perform the same function.\"); its address #sensor still opens the Field session at Sense with its heading focused, and a search for \"sense\" finds the Field session.",
+      "decision": "PRESENCE-NAV-POCKET",
       "approved_by_owner_on": "2026-11-30"
     }
   ],
@@ -4258,7 +4310,7 @@
       },
       "label": "Link state (header)",
       "capability": "See whether this device is paired with your Spark or working on its own ('Phone only').",
-      "note": "",
+      "note": "Since package 3C the words are read by screen readers in the header and are the attention chip's source: the chip shows them when something is wrong (offline, unreachable, the pairing refused) and goes to Your Spark. Whether this device is paired is seen on Your Spark and, before pairing, on Presence (the pair nudge).",
       "controls": [
         "linkstate"
       ],
@@ -4293,8 +4345,8 @@
         "line": 4
       },
       "label": "Brain icon (header)",
-      "capability": "Go back to the top of the page by choosing the brain icon in the header.",
-      "note": "A link named NeuroSciFi, top left; its description and tooltip say \"Back to the top\", and it moves the focus to the page's main area. In the redesign it returns to Presence (the address #presence, whose section is home: the id presence is already the header's presence host).",
+      "capability": "Go back to Presence, the start page, by choosing the brain icon in the header.",
+      "note": "A link named NeuroSciFi, top left; its description and tooltip say \"Back to Presence\". It opens Presence (#presence, whose section is home; the id presence is the header's presence host) and is marked as the current page there (package 3C).",
       "controls": [
         "emblem"
       ],
@@ -4322,9 +4374,11 @@
       },
       "label": "The Presence figure",
       "capability": "Watch the Presence figure show what your Spark is doing; open it to read a status sentence and choose the theme and motion.",
-      "note": "Sits in the header and moves onto the stage above the research question. Its panel and settings are built by presence.mjs; Escape closes the panel.",
+      "note": "Its panel and settings are built by presence.mjs; Escape closes the panel. Its three hosts (package 3C, as in the console): large in the middle of Presence (stageHero; the Voice page has its own), beside a Workspace page (stageAdjacent: Research and the Field session), small in the header, centred on its width, elsewhere (presence). The same element moves; it is never made twice.",
       "controls": [
-        "presence"
+        "presence",
+        "stageHero",
+        "stageAdjacent"
       ],
       "api": [
         "POST /api/presence"
@@ -4387,13 +4441,43 @@
       ]
     },
     {
+      "id": "pocket.home",
+      "app": "pocket",
+      "kind": "destination",
+      "note": "Package 3C. The page heading (h-presence, the h1 \"Pocket\") is read by screen readers only. Owner decision O3, as in the console: one line under the figure (presenceLine), shown only when it adds to the word, hidden at rest; its row stays one line high and never reaches the composer. The composer is the research form (row pocket.research.ask), fixed at the bottom of Presence and Research.",
+      "controls": [
+        "home",
+        "h-presence",
+        "presenceLine"
+      ],
+      "scripted": [],
+      "api": [],
+      "auth": "none",
+      "privacy": [],
+      "cli_only": false,
+      "check": null,
+      "label": "Presence (start page)",
+      "current": {
+        "view": "presence",
+        "section": "home",
+        "file": "src/neuroscifi/pocket/web/index.html",
+        "line": 9
+      },
+      "capability": "Open Presence, the start page: the figure large in the middle of the screen, the word for what it is doing and, when it adds to the word, one line saying what is happening now.",
+      "target": {
+        "group": "Presence",
+        "mode": "presence",
+        "route": "#presence"
+      }
+    },
+    {
       "id": "pocket.pair-nudge",
       "app": "pocket",
       "current": {
         "view": null,
         "section": "pairnudge",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 7
+        "line": 10
       },
       "label": "Not paired yet",
       "capability": "Tells a device that is not paired how to pair, with a link to enter a code.",
@@ -4425,17 +4509,14 @@
       "app": "pocket",
       "current": {
         "view": null,
-        "section": "navresearch",
-        "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 8
+        "section": "menu",
+        "file": "src/neuroscifi/presence/web/shell.mjs",
+        "line": 451
       },
-      "label": "Section links",
+      "label": "Pages in the menu",
       "capability": "Jump to Research, Voice, Field session, Sense, Memory, Evening review or Your Spark on the page; Research and Voice appear only when your Spark allows them.",
-      "note": "The links scroll the one long page; there is no router. Research and Voice have ids; the other five links have none.",
-      "controls": [
-        "navresearch",
-        "navvoice"
-      ],
+      "note": "Since package 3C the row of section links is gone: every page is a link in the menu (row pocket.shell.menu), in four groups (Presence, Workspace, Mind, System), built by the shell from destinations.mjs, one page at a time, with the links' words of today (Memory, Spark: open decision O28 proposes \"Memory on this device\" and \"Your Spark\"). Research (#navresearch) and Voice (#navvoice) keep their ids on the menu's entries and show only when your Spark allows them. Sense has no entry of its own: it is on the Field session page, at #sensor, and would open the same page as Field session (decision PRESENCE-NAV-POCKET); its address #sensor still jumps to it (the page opens scrolled to Sense, its heading focused), and a search for \"sense\" in the menu finds Field session.",
+      "controls": [],
       "api": [],
       "auth": "none",
       "privacy": [],
@@ -4449,28 +4530,111 @@
       "scripted": [
         {
           "role": "link",
-          "name": "Field session",
-          "in": "src/neuroscifi/pocket/web/index.html"
+          "name": "Research",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
         },
         {
           "role": "link",
-          "name": "Sense",
-          "in": "src/neuroscifi/pocket/web/index.html"
+          "name": "Voice",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Field session",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
         },
         {
           "role": "link",
           "name": "Memory",
-          "in": "src/neuroscifi/pocket/web/index.html"
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
         },
         {
           "role": "link",
           "name": "Evening review",
-          "in": "src/neuroscifi/pocket/web/index.html"
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
         },
         {
           "role": "link",
           "name": "Spark",
-          "in": "src/neuroscifi/pocket/web/index.html"
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        }
+      ],
+      "check": null
+    },
+    {
+      "id": "pocket.shell.menu",
+      "app": "pocket",
+      "kind": "destination",
+      "current": {
+        "view": null,
+        "section": "menu",
+        "file": "src/neuroscifi/presence/web/shell.mjs",
+        "line": 466
+      },
+      "label": "Menu (shell)",
+      "capability": "Reach every destination from one menu on every page, and search it: typing narrows the list to the destinations that match, and a status line says how many match or that nothing matches.",
+      "note": "The shared shell's menu (PRESENCE_ARCHITECTURE section 6.2), mounted in Pocket by package 3C: a dialog opened by the menu button (menuBtn, top right), Ctrl+K or Cmd+K, or / (and g then p goes to Presence); a bottom sheet on phones, a side sheet on tablets. It lists only Pocket's pages, never an owner-only one. Its page links are row pocket.nav. Its status line (menuStatus) is recorded once, by console.shell.menu.",
+      "controls": [
+        "menuBtn"
+      ],
+      "api": [],
+      "auth": "none",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Presence",
+        "mode": "all",
+        "route": "*"
+      },
+      "scripted": [
+        {
+          "role": "searchbox",
+          "name": "Go to",
+          "in": "src/neuroscifi/presence/web/shell.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Close the menu",
+          "in": "src/neuroscifi/presence/web/shell.mjs"
+        }
+      ],
+      "check": null
+    },
+    {
+      "id": "pocket.shell.attention",
+      "app": "pocket",
+      "kind": "destination",
+      "current": {
+        "view": null,
+        "section": "attention",
+        "file": "src/neuroscifi/presence/web/shell.mjs",
+        "line": 409
+      },
+      "label": "Attention chip (shell)",
+      "capability": "See in the header, on every page, when something needs you (sensing or marking by voice with the microphone or camera, dictation, the link to your Spark when something is wrong, an observation waiting for review) and open the list of what needs you, each with its own action, among them Stop sensing; a screen reader is told in words when this changes.",
+      "note": "The shared shell's chip (PRESENCE_ARCHITECTURE sections 6.3 and 6.4), mounted in Pocket by package 3C. mobile.js and research-ui.mjs say when a capture starts and stops (nsf:capture); while one is on the chip shows on every page, and its Stop sensing is the Field session's own Stop (pocket-boot.mjs), so a change of page never stops, restarts or hides a capture. The link state's words (row pocket.header.link) light it when something is wrong; an observation waiting lights \"1 to review\". Its announcements (shellLive) are recorded once, by console.shell.attention.",
+      "controls": [
+        "attention"
+      ],
+      "api": [],
+      "auth": "none",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "System",
+        "mode": "all",
+        "route": "*"
+      },
+      "scripted": [
+        {
+          "role": "button",
+          "name": "Close the list",
+          "in": "src/neuroscifi/presence/web/shell.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Stop sensing",
+          "in": "src/neuroscifi/presence/web/pocket-boot.mjs"
         }
       ],
       "check": null
@@ -4482,7 +4646,7 @@
         "view": "research",
         "section": "research",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 10
+        "line": 15
       },
       "label": "Research",
       "capability": "Open phone research: ask your Spark a question, follow the answers, and see what it is doing.",
@@ -4518,14 +4682,14 @@
       "id": "pocket.research.ask",
       "app": "pocket",
       "current": {
-        "view": "research",
+        "view": "presence",
         "section": "researchform",
         "file": "src/neuroscifi/pocket/web/index.html",
         "line": 11
       },
       "label": "Question for your Spark",
       "capability": "Ask your Spark a question of up to 300 characters, typed or dictated on the device, and choose the kind of research or let the Spark choose.",
-      "note": "Dictation uses on-device speech recognition only.",
+      "note": "Dictation uses on-device speech recognition only. Since package 3C the form is the composer, fixed at the bottom of Presence and Research, with every id, sentence and behaviour it had; a question can be sent from Presence without opening Research first, and Research opens with it.",
       "controls": [
         "researchform",
         "objective",
@@ -4568,7 +4732,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 14
+        "line": 16
       },
       "label": "Waiting to send",
       "capability": "Keep questions written while your Spark is out of reach on this device and send them when it is back, or now on request.",
@@ -4614,7 +4778,7 @@
         "view": "research",
         "section": "researchtasks",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 15
+        "line": 17
       },
       "label": "Questions from your linked devices",
       "capability": "See the questions from your linked devices, updated every 10 seconds while Pocket is open; open, cancel or continue one.",
@@ -4663,10 +4827,10 @@
       "id": "pocket.research.notify",
       "app": "pocket",
       "current": {
-        "view": "research",
+        "view": "spark",
         "section": "researchnotify",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 16
+        "line": 43
       },
       "label": "Notify me when a question finishes",
       "capability": "Get a notice when a question finishes, only while Pocket is open and visible.",
@@ -4692,10 +4856,10 @@
       "id": "pocket.research.push",
       "app": "pocket",
       "current": {
-        "view": "research",
+        "view": "spark",
         "section": "pushbox",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 17
+        "line": 44
       },
       "label": "Push notices",
       "capability": "Get a notice even when Pocket is closed, without any question text being sent, and send a test notice.",
@@ -4740,7 +4904,7 @@
         "view": "research",
         "section": "researchnow",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 18
+        "line": 19
       },
       "label": "What your Spark is doing",
       "capability": "See what your Spark is doing now and, if the owner allows it, the owner's latest questions by reference.",
@@ -4770,10 +4934,10 @@
       "id": "pocket.research.node",
       "app": "pocket",
       "current": {
-        "view": "research",
+        "view": "spark",
         "section": "researchnode",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 19
+        "line": 46
       },
       "label": "This device as a research node",
       "capability": "Ask for this device to become a research node, showing its key fingerprint for the owner to approve on the console.",
@@ -5054,6 +5218,7 @@
       "note": "Works on the device without pairing; consulting or sharing episodes with linked devices needs pairing.",
       "controls": [
         "workspace",
+        "h-field",
         "goal",
         "useSound",
         "timer",
@@ -5142,13 +5307,14 @@
         "view": "localmem",
         "section": "localmem",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 28
+        "line": 35
       },
       "label": "Device memory",
       "capability": "Keep episodes on this device in a passphrase vault, protect the pairing in it for 24 hours, lock it, or erase it.",
       "note": "Without a vault, hiding the page clears field memory.",
       "controls": [
         "localmem",
+        "h-localmem",
         "vaultstatus",
         "offlinestate",
         "pass",
@@ -5185,7 +5351,7 @@
         "view": "sensor",
         "section": "sensor",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 32
+        "line": 28
       },
       "label": "Sense",
       "capability": "Check the sound level, the sound variation or the light once, or listen for five minutes and optionally share one sound level a minute; raw sound and images stay on the phone; stop at any time.",
@@ -5241,7 +5407,7 @@
         "view": null,
         "section": "mark",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 37
+        "line": 33
       },
       "label": "Mark an activity",
       "capability": "Mark what you are doing (focus, walk, rest, other) by tapping, or by saying it with on-device recognition.",
@@ -5298,7 +5464,7 @@
         "view": null,
         "section": "review",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 38
+        "line": 34
       },
       "label": "Review",
       "capability": "Review the observation that is waiting and share it with your Spark (optionally to learn your patterns) or discard it.",
@@ -5342,13 +5508,14 @@
         "view": "evening",
         "section": "evening",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 39
+        "line": 38
       },
       "label": "Evening review",
       "capability": "See when a sensor was last on and what waits for approval; review what you shared that changed a forecast, forget single items or this whole session, and stop or resume learning per pattern.",
       "note": "The forget and pattern buttons are built by mobile.js.",
       "controls": [
         "evening",
+        "h-evening",
         "lastactive",
         "waiting",
         "evenpair",
@@ -5418,13 +5585,14 @@
         "view": "spark",
         "section": "spark",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 41
+        "line": 40
       },
       "label": "Your Spark: pair",
       "capability": "Pair this device with your Spark using the one-use code it shows.",
       "note": "Needs only the code; sensing can be tried before pairing.",
       "controls": [
         "spark",
+        "h-spark",
         "pairhelp",
         "pairform",
         "code"
@@ -5457,7 +5625,7 @@
         "view": "spark",
         "section": "pushoptout",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 42
+        "line": 41
       },
       "label": "Turn off push on this device",
       "capability": "Turn off push notices left over from an earlier pairing, without pairing again or unlocking anything.",
@@ -5497,7 +5665,7 @@
         "view": "spark",
         "section": "paired",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 43
+        "line": 42
       },
       "label": "Your Spark: paired",
       "capability": "See your Spark's fingerprint, refresh your shared history and forecast, link another phone or tablet with a code, or forget this pairing (or all linked devices) and their records.",
@@ -5548,13 +5716,45 @@
       ]
     },
     {
+      "id": "pocket.appearance",
+      "app": "pocket",
+      "kind": "destination",
+      "note": "Package 3C, the console's switch and words (PRESENCE_ARCHITECTURE section 6.2; WCAG 2.1.4). On by default; kept in this browser under nsf.single-keys. Theme and motion stay in the figure's panel.",
+      "controls": [
+        "appearance",
+        "h-appearance",
+        "h-keys",
+        "singleKeys",
+        "singleKeysHelp"
+      ],
+      "scripted": [],
+      "api": [],
+      "auth": "none",
+      "privacy": [],
+      "cli_only": false,
+      "check": null,
+      "label": "Single-key shortcuts",
+      "current": {
+        "view": "appearance",
+        "section": "singleKeys",
+        "file": "src/neuroscifi/pocket/web/index.html",
+        "line": 47
+      },
+      "capability": "Turn the single-key shortcuts (/ opens the menu, ? opens Appearance, g then p goes to Presence) off or on, on Appearance (System); Ctrl+K or Cmd+K always opens the menu.",
+      "target": {
+        "group": "System",
+        "mode": "control",
+        "route": "#appearance"
+      }
+    },
+    {
       "id": "pocket.messages",
       "app": "pocket",
       "current": {
         "view": null,
         "section": "messagebar",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 44
+        "line": 48
       },
       "label": "Message bar",
       "capability": "Shows short messages and lets you dismiss them.",
@@ -7832,11 +8032,11 @@
         "view": "research",
         "section": null,
         "file": "src/neuroscifi/pocket/web/sw.js",
-        "line": 23
+        "line": 25
       },
       "label": "Tap a research notice",
       "capability": "Tap a research notice to bring Pocket forward, or to open it at Research when it was closed; a push notice only ever says 'Your Spark finished a research task'.",
-      "note": "An open Pocket also refreshes its list when a push arrives.",
+      "note": "An open Pocket also refreshes its list when a push arrives. Since package 3C a tap finds a Pocket window even before the service worker controls it, and that window opens Research.",
       "controls": [],
       "scripted": [
         {
@@ -7962,7 +8162,7 @@
         "view": "research",
         "section": "researchform",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 934
+        "line": 948
       },
       "label": "Share a link to Pocket",
       "capability": "Share a web link from another app to Pocket: it fills 'Summarize: <link>' as a research question for you to review and submit; nothing is sent until you do.",
@@ -8014,11 +8214,11 @@
         "view": "spark",
         "section": "spark",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 15
+        "line": 16
       },
       "label": "Pair from the second code",
       "capability": "Open the second code's link (#pair=…) and arrive with the pairing code filled in and the pairing card in view; one tap on Pair finishes.",
-      "note": "The code is removed from the address bar at once and works once, for 5 minutes.",
+      "note": "The code is removed from the address bar at once (the address becomes #spark) and works once, for 5 minutes. A #pair= link opened while Pocket is open goes to the same reader through the shell (package 3C).",
       "controls": [],
       "scripted": [],
       "api": [
@@ -8042,7 +8242,7 @@
         "view": null,
         "section": null,
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 51
+        "line": 52
       },
       "label": "Spark unreachable or offline",
       "capability": "Told when your Spark cannot be reached, when this device is offline or when the Spark refused the pairing; Pocket checks again by itself until the Spark answers and then brings Research and Voice back.",
@@ -8070,7 +8270,7 @@
         "view": "spark",
         "section": "pairhelp",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 82
+        "line": 85
       },
       "label": "Pairing no longer accepted",
       "capability": "Told when your Spark no longer accepts this pairing; Pocket forgets it here and in the vault and asks you to pair again.",
@@ -8096,7 +8296,7 @@
         "view": null,
         "section": null,
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 280
+        "line": 297
       },
       "label": "Spark storage paused",
       "capability": "Told when your Spark has paused new writes or new research because its storage needs attention; nothing is queued and nothing on the device is lost.",
@@ -8174,7 +8374,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 884
+        "line": 897
       },
       "label": "Personal details refused",
       "capability": "A question with an e-mail address, a login token, an API key, a device address or a file path is refused on the device before anything is sent, and the page names what it found.",
@@ -8200,7 +8400,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 806
+        "line": 814
       },
       "label": "Finished while you were away",
       "capability": "When you come back to Pocket, it lists which of your questions finished while you were away.",
@@ -8228,7 +8428,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 406
+        "line": 412
       },
       "label": "Save an answer for offline",
       "capability": "Save an answer in the encrypted device vault to read it offline for 24 hours.",
@@ -8260,7 +8460,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 397
+        "line": 403
       },
       "label": "Read an answer aloud",
       "capability": "Have the quoted answer read aloud with a voice that runs on this device, and stop it.",
@@ -8341,7 +8541,7 @@
         "view": "sensor",
         "section": "status",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 177
+        "line": 188
       },
       "label": "Why sensing stopped",
       "capability": "Told why sensing stopped or could not start: the input was interrupted or changed, the page went to the background, the permission was refused, or the page is not on trusted HTTPS.",
@@ -9902,14 +10102,14 @@
       "app": "pocket",
       "kind": "disclosure",
       "current": {
-        "view": "research",
+        "view": "spark",
         "section": "researchhelp",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 134
+        "line": 140
       },
       "label": "Pocket only sends the question",
-      "capability": "Told, above the question, that your Spark researches the public web and Pocket only sends the question.",
-      "note": "researchhelp also says what to do when research is off or the device is not paired.",
+      "capability": "Told, on Your Spark (System), that your Spark researches the public web and Pocket only sends the question.",
+      "note": "researchhelp also says what to do when research is off or the device is not paired. Owner decision O27: the sentence left the question (the composer on Presence holds no privacy sentence) and is shown, in the same words, at the end of Your Spark (package 3C).",
       "controls": [
         "researchhelp"
       ],
@@ -9921,26 +10121,26 @@
       ],
       "cli_only": false,
       "target": {
-        "group": "Presence",
-        "mode": "presence",
-        "route": "#presence"
+        "group": "System",
+        "mode": "control",
+        "route": "#spark"
       },
       "check": null,
       "words": "Your Spark researches the public web and reports with sources. Pocket only sends the question.",
       "beside": {
-        "id": "objective"
+        "id": "h-spark"
       },
-      "shows": "while your Spark has research on (otherwise the same line says what to do instead)"
+      "shows": "while Your Spark is open and your Spark has research on (otherwise the same line says what to do instead)"
     },
     {
       "id": "pocket.disclose.notify",
       "app": "pocket",
       "kind": "disclosure",
       "current": {
-        "view": "research",
+        "view": "spark",
         "section": "researchnotifyhelp",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 16
+        "line": 43
       },
       "label": "Notices use no push service",
       "capability": "Told, beside the switch, that these notices are off by default, work only while Pocket is open and use no push service.",
@@ -9970,10 +10170,10 @@
       "app": "pocket",
       "kind": "disclosure",
       "current": {
-        "view": "research",
+        "view": "spark",
         "section": "pushhelp",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 17
+        "line": 44
       },
       "label": "What the push service learns",
       "capability": "Told, beside the push switch, which company's service carries the notice and what it learns.",
@@ -10008,7 +10208,7 @@
         "view": "spark",
         "section": "pushoptout",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 42
+        "line": 41
       },
       "label": "Leftover push notices",
       "capability": "Told that this browser still receives push notices from an earlier pairing and can turn them off without pairing.",
@@ -10041,7 +10241,7 @@
         "view": "research",
         "section": "recentbox",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 18
+        "line": 19
       },
       "label": "The owner's questions by reference",
       "capability": "Told that the owner's latest questions are shown by reference only because the owner switched this on.",
@@ -10107,7 +10307,7 @@
         "view": "sensor",
         "section": "detail",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 33
+        "line": 29
       },
       "label": "Raw sound and images stay on the phone",
       "capability": "Told that raw sound and images stay on the phone and only an approved category can leave.",
@@ -10143,7 +10343,7 @@
         "view": "sensor",
         "section": "session",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 35
+        "line": 31
       },
       "label": "The listening session",
       "capability": "Told that the five-minute session keeps only the latest sound level, for review, and stops at any time.",
@@ -10176,7 +10376,7 @@
         "view": null,
         "section": "mark",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 37
+        "line": 33
       },
       "label": "Speaking an activity",
       "capability": "Told to speak in a private setting and that recognition runs on the device.",
@@ -10209,7 +10409,7 @@
         "view": "evening",
         "section": "evening",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 39
+        "line": 38
       },
       "label": "Sensor time stays here",
       "capability": "Told that the time a sensor was last on is kept in this tab only and never sent.",
@@ -10240,7 +10440,7 @@
         "view": "localmem",
         "section": "localmem",
         "file": "src/neuroscifi/pocket/web/index.html",
-        "line": 29
+        "line": 36
       },
       "label": "The device vault",
       "capability": "Told that the vault locks when you leave and that without it hiding the page clears field memory.",
@@ -10304,7 +10504,7 @@
         "view": "research",
         "section": "nodebody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 671
+        "line": 677
       },
       "label": "The node key never leaves",
       "capability": "Told what a research node may do and that its key never leaves this browser.",
@@ -10336,7 +10536,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 345
+        "line": 351
       },
       "label": "Model-written summary",
       "capability": "Told, on an answer, that a summary was written by the language model and how each sentence was checked.",
@@ -10367,7 +10567,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 444
+        "line": 450
       },
       "label": "Read aloud stays on the device",
       "capability": "Told that the answer is read with a voice on this device.",
@@ -10399,7 +10599,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 876
+        "line": 888
       },
       "label": "Dictation stays on the device",
       "capability": "Told, while dictating, that the microphone is on and dictation runs on this device.",
@@ -10432,7 +10632,7 @@
         "view": "spark",
         "section": null,
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 400
+        "line": 417
       },
       "label": "Forgetting this pairing",
       "capability": "Told, before forgetting this pairing, that its observations and learned counts are erased.",
@@ -10471,7 +10671,7 @@
         "view": "spark",
         "section": null,
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 399
+        "line": 416
       },
       "label": "Forgetting all linked devices",
       "capability": "Told, before forgetting all linked devices, that each loses access and its records.",
@@ -10510,7 +10710,7 @@
         "view": "spark",
         "section": null,
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 474
+        "line": 491
       },
       "label": "Linking another device",
       "capability": "Told, before linking another device, what it will be allowed to do, and to keep the code private.",
@@ -10547,7 +10747,7 @@
         "view": "research",
         "section": null,
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 241
+        "line": 247
       },
       "label": "Removing a waiting question",
       "capability": "Told, before removing a waiting question, that a copy that already reached your Spark stays there.",
@@ -11669,7 +11869,7 @@
       "app": "pocket",
       "kind": "limit",
       "current": {
-        "view": "research",
+        "view": "spark",
         "section": "pushstate",
         "file": "src/neuroscifi/pocket/push.py",
         "line": 60,
@@ -11700,7 +11900,7 @@
       "app": "pocket",
       "kind": "limit",
       "current": {
-        "view": "research",
+        "view": "spark",
         "section": "pushstate",
         "file": "src/neuroscifi/pocket/push.py",
         "line": 52,
@@ -11734,7 +11934,7 @@
         "view": "sensor",
         "section": "session",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 169,
+        "line": 180,
         "match": "timed ? 300000"
       },
       "label": "Listening session length",
@@ -11910,7 +12110,7 @@
         "view": "research",
         "section": "researchstage",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 830,
+        "line": 838,
         "match": "setTimeout(poll,3000)"
       },
       "label": "An open question refreshes while it runs",
@@ -11939,7 +12139,7 @@
         "view": null,
         "section": "linkstate",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 70,
+        "line": 73,
         "match": "Math.min(30000"
       },
       "label": "Pocket checks an unreachable Spark again",
@@ -12652,7 +12852,7 @@
         "view": "research",
         "section": "researchsubmithint",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 146
+        "line": 152
       },
       "label": "Offline: the question waits",
       "capability": "Told, beside Submit while the device is offline, that the question waits on the device and is sent later.",
@@ -12680,7 +12880,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 888
+        "line": 901
       },
       "label": "Question refused on the device for personal details",
       "capability": "Told, before anything is sent, which personal details the question holds; focus returns to the question field.",
@@ -12707,10 +12907,10 @@
       "app": "pocket",
       "kind": "recovery",
       "current": {
-        "view": "research",
+        "view": "spark",
         "section": "pushstate",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 530
+        "line": 536
       },
       "label": "Push changes per hour reached",
       "capability": "Told how many push changes the Spark accepts an hour and in how many minutes to try again.",
@@ -12738,7 +12938,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 210
+        "line": 216
       },
       "label": "Waiting question: reply not confirmed",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -12766,7 +12966,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 211
+        "line": 217
       },
       "label": "Waiting question: not paired",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -12794,7 +12994,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 213
+        "line": 219
       },
       "label": "Waiting question: daily budget used up",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -12822,7 +13022,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 214
+        "line": 220
       },
       "label": "Waiting question: hourly limit",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -12850,7 +13050,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 215
+        "line": 221
       },
       "label": "Waiting question: Spark storage paused",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -12878,7 +13078,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 216
+        "line": 222
       },
       "label": "Waiting question: research off",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -12906,7 +13106,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 217
+        "line": 223
       },
       "label": "Waiting question: pairing no longer accepted",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -12934,7 +13134,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 218
+        "line": 224
       },
       "label": "Waiting question: other error",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -12962,7 +13162,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 220
+        "line": 226
       },
       "label": "Waiting question refused for personal details",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -12990,7 +13190,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 221
+        "line": 227
       },
       "label": "Waiting question refused as written",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -13214,7 +13414,7 @@
         "view": "spark",
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 88
+        "line": 91
       },
       "label": "Pairing no longer accepted",
       "capability": "Told, when the Spark refuses this device's pairing, that it ended and to pair again; the pairing is forgotten here and the pairing form shows.",
@@ -13242,7 +13442,7 @@
         "view": "spark",
         "section": "pairhelp",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 86
+        "line": 89
       },
       "label": "Pairing no longer accepted (pairing form)",
       "capability": "Told, under the pairing form, where to get a new code.",
@@ -13270,7 +13470,7 @@
         "view": "spark",
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 365
+        "line": 382
       },
       "label": "Pairing: Spark unreachable",
       "capability": "Told what to check when pairing cannot reach the Spark.",
@@ -13298,7 +13498,7 @@
         "view": "spark",
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 366
+        "line": 383
       },
       "label": "Pairing: family full",
       "capability": "Told that the family already has 6 devices and how to make room.",
@@ -13326,7 +13526,7 @@
         "view": "spark",
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 367
+        "line": 384
       },
       "label": "Pairing: code not accepted",
       "capability": "Told that codes work once and for 5 minutes, and where to get a new one.",
@@ -13354,7 +13554,7 @@
         "view": "spark",
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 368
+        "line": 385
       },
       "label": "Pairing: other error",
       "capability": "Told the error number and to try again in a moment.",
@@ -13382,7 +13582,7 @@
         "view": "spark",
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 32
+        "line": 33
       },
       "label": "Spark unreachable",
       "capability": "Told, when sharing or history cannot reach the Spark, what to check.",
@@ -13410,7 +13610,7 @@
         "view": null,
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 280
+        "line": 297
       },
       "label": "Spark storage paused (writes)",
       "capability": "Told that the Spark paused new writes because of its storage; the rest of the sentence says what happened to this action.",
@@ -13438,7 +13638,7 @@
         "view": null,
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 31
+        "line": 32
       },
       "label": "Learning paused for a channel",
       "capability": "Told, when sharing a channel whose learning is paused, where to resume it or how to share anyway.",
@@ -13466,7 +13666,7 @@
         "view": "sensor",
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 232
+        "line": 248
       },
       "label": "Automatic sharing interrupted",
       "capability": "Told, when automatic sharing stops, to check history before restarting.",
@@ -13494,7 +13694,7 @@
         "view": "sensor",
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 218
+        "line": 234
       },
       "label": "Too few sound samples",
       "capability": "Told to try again when a sound reading had too few samples.",
@@ -13522,7 +13722,7 @@
         "view": null,
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 394
+        "line": 411
       },
       "label": "Sharing not confirmed",
       "capability": "Told to refresh history before retrying a share that was not confirmed.",
@@ -13550,7 +13750,7 @@
         "view": null,
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 394
+        "line": 411
       },
       "label": "Nothing shared, observation kept",
       "capability": "Told, when the Spark cannot be reached, that the observation is still waiting.",
@@ -13578,7 +13778,7 @@
         "view": "spark",
         "section": "message",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 283
+        "line": 300
       },
       "label": "Deletion not confirmed",
       "capability": "Told to refresh and retry a forget that was not confirmed.",

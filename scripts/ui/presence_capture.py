@@ -390,6 +390,7 @@ class Run:
 
     # ---- Pocket --------------------------------------------------------------------------------------------------
     def pocket(self, browser, bname, landing_only):
+        import nav
         import test_pocket_outbox_e2e as tpo
         from conftest import pair
         from playwright.sync_api import expect
@@ -401,16 +402,17 @@ class Run:
                 page.on("dialog", lambda d: d.accept())
                 page.goto(spark.url)
                 expect(page.locator(".nsf-presence svg.pc-svg").first).to_be_visible()
-                expect(page.locator("#pairform")).to_be_visible()
+                expect(page.locator("#pairnudge")).to_be_visible()    # Presence, before pairing (package 3C)
                 for w, h in group:
                     self.resize(page, w, h)
                     self.record(w, h, "pocket-unpaired", bname, theme, page)
                     self.snap(page, bname, f"pocket-unpaired-{w}x{h}-{theme}")
                 spark.bridge.invite("test-only")
                 pair(page)
+                expect(page.locator("#voice")).not_to_have_attribute("hidden", "")
+                expect(page.locator("#researchnow")).not_to_have_attribute("hidden", "")
+                nav.go(page, "presence")                             # the paired start page, with its composer
                 expect(page.locator("#researchform")).to_be_visible()
-                expect(page.locator("#voice")).to_be_visible()
-                expect(page.locator("#researchnow")).to_be_visible()
                 expect(page.locator("#nodebody")).not_to_have_text(re.compile("Checking with your Spark"))
                 rs.dismiss(page)
                 for w, h in group:
@@ -420,9 +422,11 @@ class Run:
                 if not landing_only:
                     try:
                         tpo.write_offline(page, spark, "How tall can an okapi grow?")
+                        if nav.current(page) != "research":
+                            nav.go(page, "research")
                         for w, h in group:
                             self.resize(page, w, h)
-                            rs.scroll_to(page, "#researchoutbox", 12, under="nav")
+                            rs.scroll_to(page, "#researchoutbox", 12, under="header")
                             page.wait_for_timeout(300)
                             self.snap(page, bname, f"pocket-outbox-{w}x{h}-{theme}")
                     finally:

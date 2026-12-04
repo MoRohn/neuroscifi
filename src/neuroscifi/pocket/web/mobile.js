@@ -10,15 +10,16 @@ let lost = 0;
 // The fragment never reaches a server. It is read once and removed from the address bar and this tab's history at
 // once (the browser's own history may still list the visited link; the code works once, for 5 minutes), and used only
 // when the person taps Pair, with "via": "invitation" so the Spark accepts only its own invitation from a link, never
-// a linked device's handoff code (a link cannot put this device into someone else's family).
+// a linked device's handoff code (a link cannot put this device into someone else's family). The address becomes
+// #spark, so the router (presence/pocket-boot.mjs) opens Your Spark; the code never reaches the router or the history.
 const INVITED = "This device was invited to pair with your Spark. Tap Pair to finish.";
-let invited = (() => {
-  const hash = globalThis.location?.hash ?? "";
-  if (!/^#pair=/.test(hash)) return null;
+function readInvite(hash) {   // undefined: no invitation in this address; null: one that holds no valid code
+  if (!/^#pair=/.test(hash)) return undefined;
   const m = /^#pair=([A-Za-z0-9_-]{16,64})$/.exec(hash);
-  globalThis.history?.replaceState?.(null, "", location.pathname + location.search);
+  globalThis.history?.replaceState?.(null, "", location.pathname + location.search + "#spark");
   return m ? m[1] : null;
-})();
+}
+let invited = readInvite(globalThis.location?.hash ?? "") ?? null;
 // The Spark's signing key as pinned at pairing (ADR-042 draft): kept with the credential, in tab memory or the vault.
 // research-ui.mjs checks every research reply against it before showing anything as from your Spark.
 let spark = null;
@@ -53,6 +54,8 @@ function linkText() {
   el("linkstate").textContent = !key ? (refused ? "Not paired · pair again" : "Phone only") + (offline ? " · offline" : "")
     : offline ? "Paired · this device is offline" : reach === "checking" ? "Checking your Spark…"
     : reach === "down" ? "Paired · Spark unreachable" : "Paired with Spark";
+  // the attention chip shows these words while they say something is wrong (presence/pocket-boot.mjs, row 6)
+  el("linkstate").dataset.ok = offline || (!key && refused) || (key && reach === "down") ? "no" : "yes";
 }
 // Paired but unreachable (a bridge restart, a dropped request): check again with backoff (1 s doubling to 30 s) until
 // the Spark answers, then reload state so the header, Research and Voice come back without a reload (R2-01). A reload
@@ -114,6 +117,7 @@ async function api(route, data) {
 function review(item) {
   draft = item;
   el("draft").textContent = item ? item.channel + " · " + item.value : "No observation waiting.";
+  el("draft").dataset.waiting = item ? "yes" : "no";   // the attention chip's "1 to review" (row 7)
   el("learn").checked = false;
   el("waiting").textContent = item ? item.channel + " · " + item.value : "nothing";
   buttons();
@@ -136,6 +140,12 @@ function sensorTime() {
 // Tells the Research panel whether this pairing may research (the bridge says so in `state` only when enabled).
 function pairing(research, push = false) { document.dispatchEvent?.(new CustomEvent("pocketpair", {detail:{paired:!!key, research, push}})); }
 function item(channel, value) { return {id:crypto.randomUUID(), channel, value}; }
+// Every live capture is said on window as `nsf:capture` (PRESENCE_ARCHITECTURE §6.3): the shell's attention chip shows
+// it on every page, with "Stop sensing" (#stop). Said once when the input is live and once when it stops.
+function capture(run, source, kind) {
+  run.capture = {source, kind};
+  window.dispatchEvent(new CustomEvent("nsf:capture", {detail:{source, kind, on:true}}));
+}
 function stop(reason = "Sensors off") {
   generation++;
   const old = selected;
@@ -146,7 +156,8 @@ function stop(reason = "Sensors off") {
     if (old.rec) { old.rec.onresult = old.rec.onend = old.rec.onerror = null; try { old.rec.abort(); } catch {} }
     if (old.stream) old.stream.getTracks().forEach(track => track.stop());
     if (old.ctx) old.ctx.close().catch(()=>{});
-    if (old.video) { old.video.pause(); old.video.srcObject = null; }
+    if (old.video) { old.video.pause(); old.video.srcObject = null; old.video.remove(); }
+    if (old.capture) window.dispatchEvent(new CustomEvent("nsf:capture", {detail:{...old.capture, on:false}}));
   }
   el("auto").checked = false;
   if (el("sensor").dataset.live === "yes") lastActive = Date.now();
@@ -177,10 +188,15 @@ async function acquire(kind, timed = false, survey = false) {
       track.onended = track.onmute = ()=>{if (serial === generation) stop("Input interrupted");};
     });
     el("sensor").dataset.live = "yes"; sensorTime();
+    capture(run, "sensing", kind === "sound" ? "microphone" : "camera");
     if (kind === "light") {
       el("status").textContent = "Camera active · measuring light";
+      // In the document, or WebKit never starts the stream (play() waits forever); it shows nothing, takes no focus and
+      // no room, is not announced (style.css .frame-reader), and leaves with the capture (stop()).
       const v = document.createElement("video");
       run.video = v; v.muted = true; v.playsInline = true; v.srcObject = stream;
+      v.className = "frame-reader"; v.tabIndex = -1; v.setAttribute("aria-hidden", "true"); v.disablePictureInPicture = true;
+      document.body.append(v);
       await v.play();
       while (run.checks) await run.checking;   // a frame is read only once every device-change check is over
       if (serial !== generation) return;
@@ -272,6 +288,7 @@ async function spokenActivity() {
     };
     rec.onerror=rec.onend=()=>{if (serial===generation) stop();};
     el("sensor").dataset.live="yes"; sensorTime();
+    capture(run, "mark-voice", "microphone");
     el("status").textContent="Microphone active · listening for one activity";
     rec.start();
   } catch {if(serial===generation){stop();statusText("Local speech unavailable. Tap an activity instead.");}}
@@ -496,11 +513,30 @@ window.pocketSetPair=(token,pin=null)=>{
    e=>{if(e.revoked)return false;el("pairhelp").textContent="Your Spark did not answer, so this pairing is not confirmed yet. Use Refresh history when it is reachable.";return null;});
 };
 // The invitation (see INVITED): fill the code, bring the pairing card into view and wait for a tap.
-if (invited && !key) {
+function invite() {
+  if (!invited || key) return;
   el("code").value = invited;
   el("pairhelp").textContent = INVITED;
   el("spark").classList?.add("invited");
   el("spark").scrollIntoView?.({block: "center"});
   el("pairform").querySelector?.("button")?.focus?.({preventScroll: true});
 }
+invite();
+// A #pair= link opened while Pocket is already open (a hashchange): the same reader, through the shell's intercept.
+window.pocketInvite = hash => {
+  const code = readInvite(hash);
+  if (code === undefined) return false;
+  invited = code; invite(); buttons();
+  return true;
+};
 buttons();
+// Should presence/pocket-boot.mjs not run (it or one of its imports failed to load), the shell never mounts and no
+// page is ever chosen: once the page's scripts have run, Pocket is the long page of before PRESENCE again (shell.css
+// and the one-page rules of style.css apply under shell-root only), so pairing, forgetting it and Stop sensing stay
+// reachable, and the message bar says what can help (the console's words, console.js SHELL_MISSING_TEXT).
+document.addEventListener?.("DOMContentLoaded", () => {
+  const root = document.documentElement;
+  if (!root || root.hasAttribute("data-view")) return;
+  root.classList.remove("shell-root");
+  statusText("This page did not load completely. Reload it.");
+}, {once: true});

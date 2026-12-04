@@ -48,11 +48,13 @@ end of the run; a test marked `webkit_only("reason")` is left out of the Chromiu
 (`PushManager.getSubscription()`), and Pocket asks on every load. In WebKit runs the `new_page` fixture therefore
 makes that call answer "no subscription", and every run that lists WebKit says so at the end. The canary
 `tests/e2e/test_webkit_limits.py` fails when a Playwright release fixes the build, and says to remove the stub.
-A test that routes Pocket's requests opens its page with service workers blocked, because WebKit's routing does not
-see a worker-controlled page's requests. WebKit's first microphone grant fires `devicechange` for the devices it reveals;
+A test that routes Pocket's requests opens its page with `new_page(routed=True)`, which blocks service workers in
+WebKit only, because WebKit's routing does not see a worker-controlled page's requests. The container allows 4096
+tasks: each open WebKit page costs about 40, and at the former 1024 a run failed at about the thirteenth open page. WebKit's first microphone grant fires `devicechange` for the devices it reveals;
 Pocket goes on sensing when the devices are the same ones it noted at the grant, so the sound tests pass in WebKit.
-A `<video>` outside the page does not start playing a camera stream within 8 s there, so Pocket's light measurement
-does not finish and `test_prototype_journey` fails in WebKit. Details and the per-test results:
+A `<video>` outside the page does not start playing a camera stream within 8 s there; Pocket's light measurement
+therefore attaches its video to the page, invisible, for the length of the measurement (since package 3C), and
+`test_pocket.py` passes 13 of 13 in WebKit. Details and the per-test results:
 `docs/presence-project/WEBKIT_RUNTIME.md`, "Limits of this WebKit".
 
 ## How CI runs

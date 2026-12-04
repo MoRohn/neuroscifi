@@ -374,10 +374,12 @@ def test_small_screens_console_and_pocket(idle_spark, bridge, new_page, width):
             expect(root).to_have_attribute("data-place", "dock")
             expect(root).to_have_attribute("data-size", "expanded")
             assert box["width"] > 140 and box["y"] >= 0 and box["y"] + box["height"] <= 740, (width, box)
-        else:                       # Pocket: the entity is the hero on its interaction stage (docs/ui/DESIGN_SYSTEM.md)
+        else:                       # Pocket opens on Presence too (package 3C): the entity is the page's hero
+            expect(page.locator("#stageHero .nsf-presence")).to_have_count(1)
             expect(root).to_have_attribute("data-place", "dock")
             expect(root).to_have_attribute("data-size", "expanded")
             assert 140 < box["width"] <= 0.5 * width + 30, (width, box)
+            assert box["y"] >= 0 and box["y"] + box["height"] <= 740, (width, box)
         page.locator(".pc-toggle").click()
         panel = page.locator(".pc-panel").bounding_box()
         assert panel["x"] >= 0 and panel["x"] + panel["width"] <= width + 0.5, (url, width, panel)
@@ -559,6 +561,7 @@ def test_pocket_presence_shows_own_family_task(bridge, new_page, tmp_path):
     page.locator(".pc-toggle").click()
     expect(page.locator(".pc-status")).not_to_contain_text("another family")
     page.keyboard.press("Escape")
+    nav.go(page, "presence")                   # the composer is on Presence (package 3C); pairing is on Your Spark
     page.locator("#objective").fill("What is the Zephyr compiler?")
     page.locator("#researchsubmit").click()
     expect(root).to_have_attribute("data-activity", "waiting", timeout=15_000)
@@ -638,6 +641,9 @@ def test_console_research_and_voice_views_stage_the_presence_as_the_hero(idle_sp
 
 
 def test_pocket_navigation_shows_the_small_indicator(bridge, new_page, tmp_path):
+    """The small indicator in Pocket's Research entry: since package 3C the entry is in the shell's menu (owner
+    decision O9 (a): the indicator goes into shell.slot('research')), so the same assertions are made with the menu
+    open."""
     instance = tmp_path / "individual.sqlite"
     with closing(store.create(instance, time.time())) as db:
         state.set_config(db, {"enabled": True, "pocket_research": True}, time.time())
@@ -645,12 +651,12 @@ def test_pocket_navigation_shows_the_small_indicator(bridge, new_page, tmp_path)
     page = new_page(390, 844)
     page.goto(bridge.url)
     pair(page)
+    page.locator("#menuBtn").click()
     expect(page.locator("#navresearch")).to_be_visible(timeout=15_000)
-    page.evaluate("scrollTo(0, 0)")   # pairing scrolled down; off screen the frame loop is paused (by design)
     ind = page.locator("#navresearch svg.pc-ind")
     expect(ind).to_have_count(1)
     expect(ind).to_have_attribute("aria-hidden", "true")
-    expect(page.locator("#navresearch")).to_have_accessible_name("Research")
+    expect(page.locator("#navresearch")).to_have_accessible_name(re.compile("^Research"))
     box = ind.bounding_box()
     assert box["width"] <= 24 and box["height"] <= 24, box
     expect(page.locator(".nsf-presence")).to_have_attribute("data-concept", "present", timeout=15_000)
@@ -669,7 +675,7 @@ def test_pocket_navigation_shows_the_small_indicator(bridge, new_page, tmp_path)
     assert main == mirror
     SHOTS.mkdir(exist_ok=True)
     page.locator("header").screenshot(path=str(SHOTS / "presence-pocket-header.png"))
-    page.locator("nav").screenshot(path=str(SHOTS / "presence-pocket-nav.png"))
+    page.locator("#menu").screenshot(path=str(SHOTS / "presence-pocket-nav.png"))
     s = stats(page)
     assert s["maxConcurrentLoops"] <= 1 and s["paths"] == 14, s
     assert page.problems == []
@@ -686,8 +692,8 @@ def test_presence_axe(idle_spark, bridge, new_page, theme):
         expect(page.locator(".nsf-presence")).to_be_visible()
         page.locator(".pc-toggle").click()
         page.get_by_label("Theme").select_option(theme)
-        # Pocket's nav links fade their background (style.css `nav a`) while the text colour changes at once: measured
-        # mid-fade, light text sits on a still-light background. Contrast is read once the fades have arrived.
+        # A link or entry that fades its background while the text colour changes at once, measured mid-fade, puts
+        # light text on a still-light background. Contrast is read once the fades have arrived.
         page.wait_for_function("""() => !document.getAnimations().some(a => a instanceof CSSTransition
             && a.playState === 'running' && /color/.test(a.transitionProperty))""", timeout=5000)
         page.add_script_tag(path=str(AXE))

@@ -157,8 +157,10 @@ const consoleNav = [...consoleHtml.matchAll(/<span id="([^"]+)" class="count"/g)
 eq(consoleNav.sort(), ['activeCount', 'openCount'], 'the console page holds two counts');
 for (const id of consoleNav) ok(tableIds('console').has(id), `console count #${id} is a table entry's count`);
 eq([...tableIds('console')].sort(), ['activeCount', 'openCount'], 'every count of the table is in the page');
-const pocketNav = navIds(pocketHtml, '<nav aria-label="Sections"');
-eq(pocketNav.sort(), ['navresearch', 'navvoice'], 'Pocket nav ids read');
+// Pocket's "Sections" links are gone since package 3C: the menu built by shell.mjs carries #navresearch and #navvoice
+const pocketNav = pocketHtml.includes('<nav aria-label="Sections"') ? navIds(pocketHtml, '<nav aria-label="Sections"') : [];
+eq(pocketNav, [], 'Pocket has no navigation row since package 3C');
+for (const id of ['navresearch', 'navvoice']) ok(tableIds('pocket').has(id), `Pocket menu entry #${id} is a table entry's navId`);
 for (const id of pocketNav) ok(tableIds('pocket').has(id), `Pocket nav #${id} is a table entry's navId`);
 for (const f of ['pocket/web/research-ui.mjs', 'pocket/web/mobile.js', 'voice/web/pocket-voice.mjs', 'console/web/console.js']) {
   const text = read(`src/neuroscifi/${f}`);
@@ -169,7 +171,8 @@ for (const f of ['pocket/web/research-ui.mjs', 'pocket/web/mobile.js', 'voice/we
     ok(tableIds(app).has(m[1]), `${f} addresses #${m[1]} of today's navigation: a table entry carries it`);
   }
 }
-ok(/\$\("navresearch"\)/.test(read('src/neuroscifi/pocket/web/research-ui.mjs')), 'research-ui.mjs addresses #navresearch today');
+// since package 3C research-ui.mjs no longer shows or hides a link: it feeds capabilities.research to the shell's menu
+ok(!/\$\("navresearch"\)/.test(read('src/neuroscifi/pocket/web/research-ui.mjs')), 'research-ui.mjs no longer addresses #navresearch');
 
 // ---- the parity JSON: every routed target resolves for its app, with its group and mode (§5.2) --------------------
 function parity() {
@@ -265,6 +268,13 @@ eq(D.search('overview', 'console')[0].id, 'overview', '"overview" finds Overview
 // the four pages keep today's names until the owner decides otherwise (open decision O28); search still finds the
 // words a rename would have given them
 eq(['Overview', 'Teach & beliefs', 'Memory log', 'Add a phone'], ['overview', 'teach', 'memory', 'phones'].map((id) => D.byId('console', id).label), "today's four names");
+// Pocket's two pages keep the words of today's links too (O28 also proposes "Memory on this device" and "Your Spark");
+// search finds them by either; Sense has no entry (PRESENCE-NAV-POCKET), a search for it finds the Field session
+eq(['Memory', 'Spark'], ['localmem', 'spark'].map((id) => D.byId('pocket', id).label), "Pocket's today's names");
+for (const [q, id] of [['memory on this device', 'localmem'], ['your spark', 'spark'], ['sense', 'field'], ['notify', 'spark']]) {
+  eq(D.search(q, 'pocket')[0]?.id, id, `"${q}" finds pocket.${id} first`);
+}
+ok(!D.forApp('pocket').some((e) => e.label === 'Sense'), 'no Pocket entry is named Sense');
 for (const [q, id] of [['status', 'overview'], ['devices', 'phones'], ['pairing', 'phones'], ['memory', 'memory'], ['teach and', 'teach']]) {
   ok(D.search(q, 'console').some((e) => e.id === id), `"${q}" still finds console.${id}`);
 }

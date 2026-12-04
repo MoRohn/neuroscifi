@@ -83,10 +83,12 @@ cmd_start() {
 
     # --network host: the pages under test are served on the host's 127.0.0.1, and the server must bind the host's
     # loopback only (--host 127.0.0.1). No ports published, no mounts, no docker socket, not privileged.
+    # --pids-limit 4096: each open WebKit context (page) costs about 40 tasks (threads and processes); at 1024 the
+    # server stopped answering at about 12 open contexts, whatever the page (measured 2026-12-03: tasks 505 -> 1022).
     docker create --rm --init \
         --name "$NAME" --label "${LABEL_KEY}=${LABEL_VALUE}" \
         --network host \
-        --memory 6g --memory-swap 6g --cpus 4 --pids-limit 1024 --shm-size 512m \
+        --memory 6g --memory-swap 6g --cpus 4 --pids-limit 4096 --shm-size 512m \
         --cap-drop ALL --security-opt no-new-privileges \
         --user pwuser --workdir /home/pwuser \
         "$IMAGE" \

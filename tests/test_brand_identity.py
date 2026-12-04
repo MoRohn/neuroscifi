@@ -60,7 +60,7 @@ NOT_WEB = {
 }
 PAGES = {"console": SRC / "console/web/index.html", "pocket": SRC / "pocket/web/index.html",
          "setup": SRC / "pocket/web/setup.html", "gallery": SRC / "presence/web/gallery.html"}
-APP_PAGES = {"console": ("#presence", "Back to Presence"), "pocket": ("#main", "Back to the top")}
+APP_PAGES = {"console": ("#presence", "Back to Presence"), "pocket": ("#presence", "Back to Presence")}   # Pocket: 3C
 FULL = re.compile(r"\bneuro[ -]?sci[ -]?fi", re.I)
 SHORT = re.compile(r"\bneuro ?sf\b", re.I)
 VISIBLE_ATTRS = ("title", "alt", "aria-label", "aria-description", "placeholder", "content", "label", "value")

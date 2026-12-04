@@ -75,10 +75,15 @@ PRIVACY_SENTENCE_ROWS = ("console.disclose.ask", "pocket.disclose.research")
 # The owner's Project PRESENCE directive (2026-11-30, .omc/handoffs/presence/DIRECTIVE.md), section 8 and the
 # Presence-mode lists: no permanent sidebar, one compact menu. It excuses the console's sidebar list leaving console.nav.
 PRESENCE_NAV = "PRESENCE-NAV"
+# The same directive for Pocket (package 3C): its row of section links leaves; the menu carries the same links, and the
+# two that had ids (Research #navresearch, Voice #navvoice) keep them on the menu's entries, outside the page's markup;
+# the link Sense gets no entry, which would open the same page as Field session (the directive's "Avoid redundant
+# navigation mechanisms that perform the same function.").
+PRESENCE_NAV_POCKET = "PRESENCE-NAV-POCKET"
 FIRST_DAY = datetime.date(2026, 12, 2)     # no owner decision about the redesign predates the project
 # ... except the directive itself, which founded the project: only a decision quoting it may carry its day.
 DIRECTIVE_DAY = datetime.date(2026, 11, 30)
-DIRECTIVE_DECISIONS = {PRESENCE_NAV}
+DIRECTIVE_DECISIONS = {PRESENCE_NAV, PRESENCE_NAV_POCKET}
 APPROVAL_KEYS = {"row", "field", "item", "reason", "decision", "approved_by_owner_on"}
 APPROVABLE = {"capability", "words", "value", "control", "scripted", "api", "auth", "privacy", "removed", "focus",
               "announce", "structural", "shows"}
@@ -94,10 +99,12 @@ OWNER_DECISIONS_PINNED = {
     "IDENTITY-2026-12-02": "a9fe091cbb2009b4ee08887e9920d312edad50a27d0de7970bd86195fb8894db",
     "O27": "e9c2edffd245e3edfa3043c8bbae0ce97b6f870f1b28ef4feee1228202afde2b",
     "PRESENCE-NAV": "2c573c39f1895601eac078ee6b5bf28ad115cf90a2054951e841d48f9bf99dc1",
+    "PRESENCE-NAV-POCKET": "e5ef21f88ff92abf8b9c6de7b9ec7da2a8a2138f76f6d05367860ea527c74e57",
 }
 # A decision narrower than a row: the only items its approvals may name. PRESENCE-NAV lets the sidebar list itself go,
-# never the counts openCount and activeCount, which are controls of the same row.
-DECISION_ITEMS = {PRESENCE_NAV: {"nav"}}
+# never the counts openCount and activeCount, which are controls of the same row. PRESENCE-NAV-POCKET lets only the two
+# link ids and the one link Sense go from Pocket's page, never another link's name or the row.
+DECISION_ITEMS = {PRESENCE_NAV: {"nav"}, PRESENCE_NAV_POCKET: {"navresearch", "navvoice", "Sense"}}
 NEW_DECISION = ("a new or changed owner decision: it must be an answer the owner really gave; update the pinned list "
                 "in this test in the same commit")
 # When each disclosure shows, as it did at dc64085 (`shows_at_dc64085` in feature-parity.pages.json), pinned here.
@@ -1341,10 +1348,15 @@ def test_gate_presence_nav_does_not_excuse_a_removal():
 
 
 def test_gate_presence_nav_does_not_reach_another_row():
-    """The same kind of control on Pocket's navigation (package 3C's) is not excused by it."""
+    """The same kind of control on Pocket's navigation (package 3C's) is not excused by it: Pocket's own decision is
+    swapped for the console's here."""
     rid = "pocket.nav"
-    inventory = tampered(lambda i: (row_of(i, rid)["controls"].remove("navvoice"),
-                                    i["owner_approved_changes"].append(nav_ok(rid, "control", "navvoice"))))
+
+    def swap(i):
+        i["owner_approved_changes"] = [e for e in i["owner_approved_changes"] if not (
+            e["decision"] == PRESENCE_NAV_POCKET and e["item"] == "navvoice")]
+        i["owner_approved_changes"].append(nav_ok(rid, "control", "navvoice"))
+    inventory = tampered(swap)
     problems = approval_problems(inventory, BASELINE)
     assert any(f"does not cover {rid}" in p for p in problems) and any("may excuse only nav" in p for p in problems)
     gate_says(inventory, rid, "the control navvoice is gone")
@@ -1360,6 +1372,102 @@ def test_gate_presence_nav_keeps_the_first_day(entry):
     inventory = tampered(swap)
     assert any("not a real date" in p for p in approval_problems(inventory, BASELINE))
     gate_says(inventory, NAV_ROW, "the control nav is gone from the row")
+
+
+# ---- PRESENCE-NAV-POCKET: Pocket's row of section links goes; the menu carries the same links -----------------------
+POCKET_NAV_ROW = "pocket.nav"
+POCKET_NAV_SENTENCES = DIRECTIVE_SENTENCES[1:]
+POCKET_NAV_ITEMS = ("navresearch", "navvoice")
+POCKET_NAV_LINKS = ("Sense",)
+
+
+def pocket_nav_ok(row, field, item=None, day="2026-11-30"):
+    return approval(row, field, item, decision=PRESENCE_NAV_POCKET, day=day)
+
+
+def test_the_pocket_links_decision_is_scoped_to_the_two_controls_and_sense():
+    """PRESENCE-NAV-POCKET quotes three of the directive's sentences and may excuse three things: the controls
+    navresearch and navvoice leaving pocket.nav (they are the menu's entries now, outside the page's markup), and the
+    link Sense, which has no entry because it would open the same page as Field session. Never another link, an
+    address, the capability sentence or the row (the cases below)."""
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == PRESENCE_NAV_POCKET)
+    assert x["date"] == DIRECTIVE_DAY.isoformat(), x["date"]
+    assert x["fields"] == ["control", "scripted"] and x["rows"] == [POCKET_NAV_ROW], (x["fields"], x["rows"])
+    assert DECISION_ITEMS[PRESENCE_NAV_POCKET] == set(POCKET_NAV_ITEMS) | set(POCKET_NAV_LINKS)
+    assert all(f'"{s}"' in x["summary"] for s in POCKET_NAV_SENTENCES), "the summary quotes the directive verbatim"
+    assert "The link Sense gets no menu entry" in x["summary"], "the summary names the one link it excuses"
+    assert sorted((e["row"], e["field"], e["item"]) for e in INVENTORY["owner_approved_changes"]
+                  if e["decision"] == PRESENCE_NAV_POCKET) == sorted(
+        [(POCKET_NAV_ROW, "control", i) for i in POCKET_NAV_ITEMS] + [(POCKET_NAV_ROW, "scripted", i) for i in POCKET_NAV_LINKS])
+
+
+@pytest.mark.parametrize("item", POCKET_NAV_ITEMS)
+def test_gate_catches_a_pocket_link_id_leaving_without_the_decision(item):
+    inventory = tampered(lambda i: i.__setitem__("owner_approved_changes", [
+        e for e in i["owner_approved_changes"] if not (e["decision"] == PRESENCE_NAV_POCKET and e["item"] == item)]))
+    gate_says(inventory, POCKET_NAV_ROW, f"the control {item} is gone from the row")
+
+
+def test_gate_catches_sense_leaving_without_the_decision():
+    inventory = tampered(lambda i: i.__setitem__("owner_approved_changes", [
+        e for e in i["owner_approved_changes"] if not (e["decision"] == PRESENCE_NAV_POCKET and e["item"] == "Sense")]))
+    gate_says(inventory, POCKET_NAV_ROW, "the link 'Sense' that the page builds is gone")
+
+
+def test_gate_presence_nav_pocket_lets_only_the_two_ids_and_sense_go():
+    gate_passes(INVENTORY, POCKET_NAV_ROW)
+
+
+@pytest.mark.parametrize("field, item, change, refused, words", [
+    ("scripted", "Evening review",
+     lambda r: r.__setitem__("scripted", [s for s in r["scripted"] if s["name"] != "Evening review"]),
+     "may excuse only Sense, navresearch, navvoice, not 'Evening review'", "the link 'Evening review' that the page builds is gone"),
+    ("scripted", "Research",
+     lambda r: r.__setitem__("scripted", [s for s in r["scripted"] if s["name"] != "Research"]),
+     "may excuse only Sense, navresearch, navvoice, not 'Research'", None),
+    ("capability", None, lambda r: r.__setitem__("capability", "Open the menu."),
+     "may excuse only control, scripted, not capability", "capability sentence changed"),
+])
+def test_gate_presence_nav_pocket_does_not_excuse_a_link_or_the_capability(field, item, change, refused, words):
+    def tamper(i):
+        change(row_of(i, POCKET_NAV_ROW))
+        i["owner_approved_changes"].append(pocket_nav_ok(POCKET_NAV_ROW, field, item))
+    inventory = tampered(tamper)
+    assert any(refused in p for p in approval_problems(inventory, BASELINE)), approval_problems(inventory, BASELINE)
+    if words:
+        gate_says(inventory, POCKET_NAV_ROW, words)
+
+
+def test_gate_presence_nav_pocket_does_not_excuse_another_control():
+    """Only the two link ids: a control of another row (the Field session's Predict) is not excused."""
+    rid = "pocket.field"
+    inventory = tampered(lambda i: (row_of(i, rid)["controls"].remove("predict"),
+                                    i["owner_approved_changes"].append(pocket_nav_ok(rid, "control", "predict"))))
+    problems = approval_problems(inventory, BASELINE)
+    assert any(f"does not cover {rid}" in p for p in problems), problems
+    gate_says(inventory, rid, "the control predict is gone")
+
+
+def test_gate_presence_nav_pocket_does_not_excuse_a_removal():
+    def drop(i):
+        i["destinations"].remove(row_of(i, POCKET_NAV_ROW))
+        i["owner_approved_changes"].append(pocket_nav_ok(POCKET_NAV_ROW, "removed"))
+    inventory = tampered(drop)
+    assert any("not removed" in p for p in approval_problems(inventory, BASELINE))
+    gate_says(inventory, POCKET_NAV_ROW, "the row is gone")
+
+
+@pytest.mark.parametrize("entry", [pocket_nav_ok(POCKET_NAV_ROW, "control", "navvoice", day="2026-11-29"),
+                                   approval(POCKET_NAV_ROW, "control", "navvoice", day="2026-11-30")])
+def test_gate_presence_nav_pocket_keeps_the_first_day(entry):
+    """Only a decision quoting the directive may carry the directive's day; nothing may predate it."""
+    def swap(i):
+        i["owner_approved_changes"] = [e for e in i["owner_approved_changes"] if not (
+            e["decision"] == PRESENCE_NAV_POCKET and e["item"] == "navvoice")]
+        i["owner_approved_changes"].append(entry)
+    inventory = tampered(swap)
+    assert any("not a real date" in p for p in approval_problems(inventory, BASELINE))
+    gate_says(inventory, POCKET_NAV_ROW, "the control navvoice is gone from the row")
 
 
 # ---- the name-only rule -------------------------------------------------------------------------------------------

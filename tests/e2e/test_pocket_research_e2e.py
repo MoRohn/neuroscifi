@@ -10,7 +10,8 @@ import time
 import pytest
 from playwright.sync_api import expect
 
-from conftest import AXE, SHOTS, Bridge, paced, pair
+import nav
+from conftest import AXE, NO_WEBKIT_NOTIFICATIONS, SHOTS, Bridge, paced, pair
 from neuroscifi.instance import store
 from neuroscifi.webcortex import orchestrator, scheduler, state
 from neuroscifi.webcortex.fixtureweb import FixtureWeb
@@ -99,7 +100,7 @@ def posts(page):
 
 
 def ask(page, text=QUESTION):
-    expect(page.locator("#research")).to_be_visible()
+    nav.go(page, "research")         # its menu entry shows once the Spark allows research (package 3C)
     page.locator("#objective").fill(text)
     expect(page.locator("#objectivecount")).to_have_text(
         f"{len(text)} / 300 characters · {len(json.dumps({'objective': text}, ensure_ascii=False, separators=(',', ':')).encode())} / 1024 bytes")
@@ -108,7 +109,15 @@ def ask(page, text=QUESTION):
     expect(page.locator("#researchview h3")).to_have_text(text)
 
 
+def refresh(page):
+    """Refresh history (on Your Spark since package 3C), then back to Research, where the list and reports are."""
+    nav.show(page, "#refresh")
+    page.locator("#refresh").click()
+    nav.go(page, "research")
+
+
 def unlock(page):
+    nav.show(page, "#pass")
     page.locator("summary", has_text="Keep episodes on this device").click()
     page.locator("#pass").fill(PASS)
     page.locator("#unlock").click()
@@ -123,7 +132,7 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
     expect(page.locator("#offlinestate")).to_have_text("Offline shell ready")
     assert not sent, "nothing leaves before pairing"
     pair(page)
-    expect(page.locator("#navresearch")).to_be_visible()
+    nav.go(page, "research")         # its menu entry shows once the Spark allows research (package 3C)
     expect(page.locator("#dictate")).to_be_hidden()   # Chromium here has no on-device recognition gate
     expect(page.locator("#researchsubmit")).to_be_disabled()
     page.evaluate("""() => { window.stages = []; new MutationObserver(() => { const s = document.querySelector('.rstage');
@@ -152,6 +161,7 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
     expect(page.locator("#researchmsg")).to_contain_text("Open your device vault first")
     assert page.evaluate("Object.keys(localStorage)") == []
     unlock(page)
+    nav.go(page, "research")         # the vault is on Memory; the report on Research
     page.get_by_role("button", name="Save for offline").click()
     expect(page.locator("#researchmsg")).to_have_text("Saved in your encrypted vault for 24 hours.")
     expect(page.locator("#researchsaved li")).to_have_count(1)
@@ -169,13 +179,18 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
     page.reload()
     expect(page.locator("#research")).to_be_hidden()
     unlock(page)
+    nav.go(page, "research")         # allowed again: a saved copy is on this device
     expect(page.locator("#research")).to_be_visible()
     expect(page.locator("#researchform")).to_be_hidden()
     page.get_by_role("button", name="View saved: " + QUESTION).click()
     expect(page.locator(".rstage")).to_have_text("Saved copy · Completed")
     expect(page.locator("#researchview blockquote").first).to_contain_text("4.2.0")
     expect(page.locator(".rsources li")).to_have_count(3)
+    nav.show(page, "#lock")
     page.locator("#lock").click()
+    expect(page.locator("#research")).to_be_hidden()
+    page.evaluate("location.hash = '#research'")     # locked again: Research is no longer open to this device
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)
     expect(page.locator("#research")).to_be_hidden()
     page.context.set_offline(False)
     assert not page.problems, page.problems
@@ -193,6 +208,7 @@ def test_tablet_continues_phone_research_and_polling_stops_when_hidden(spark, ne
     sent = posts(tablet)
     tablet.goto(spark.url)
     pair(tablet, code)
+    nav.go(tablet, "research")
     expect(tablet.locator("#researchlist li")).to_have_count(1)
     expect(tablet.locator("#researchlist")).to_contain_text(QUESTION)
     expect(tablet.locator("#researchlist")).to_contain_text("Queued")
@@ -214,7 +230,7 @@ def test_tablet_continues_phone_research_and_polling_stops_when_hidden(spark, ne
     tablet.get_by_role("button", name="Open: " + QUESTION).click()
     tablet.get_by_role("button", name="Cancel research").click()
     expect(tablet.locator(".rstage")).to_have_text("Cancelled")
-    phone.locator("#refresh").click()
+    refresh(phone)
     expect(phone.locator("#researchlist")).to_contain_text("Cancelled")
     # An unrelated pairing sees nothing; the owner (console/CLI) sees the task.
     spark.bridge.invite("other-code")
@@ -240,6 +256,7 @@ def test_a_linked_devices_question_appears_without_pressing_anything(spark, new_
     sent = posts(tablet)
     tablet.goto(spark.url)
     pair(tablet, code)
+    nav.go(tablet, "research")
     expect(tablet.locator("#researchlist")).to_contain_text("No questions from your devices yet.")
     expect(tablet.locator("#researchtasks").get_by_role("button", name="Refresh questions")).to_be_visible()
     ask(phone)
@@ -286,6 +303,7 @@ def test_dictation_fills_the_field_and_never_submits(spark, new_page):
     sent = posts(page)
     page.goto(spark.url)
     pair(page)
+    nav.go(page, "presence")         # the composer, with its Dictate button, is on Presence and Research (3C)
     expect(page.locator("#dictate")).to_be_visible()
     page.locator("#dictate").click()
     expect(page.locator("#objective")).to_have_value("Zephyr compiler release notes")
@@ -301,11 +319,12 @@ def test_research_layout_and_accessibility(spark, new_page, size):
     pair(page)
     ask(page)
     spark.work()
-    page.locator("#refresh").click()
+    refresh(page)
     expect(page.locator("#researchlist")).to_contain_text("Completed")
     page.get_by_role("button", name="Open: " + QUESTION).click()
     expect(page.locator(".rsources li")).to_have_count(3)
     unlock(page)
+    nav.go(page, "research")
     page.get_by_role("button", name="Save for offline").click()
     expect(page.locator("#researchsaved li")).to_have_count(1)
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
@@ -336,18 +355,21 @@ def test_shared_link_prefills_the_question_and_never_submits(spark, new_page):
     sent = posts(page)
     page.goto(spark.url + "?share_url=https://example.org/a&share_text=x")
     expect(page).to_have_url(spark.url)   # the shared link leaves the address bar and history at once
+    expect(page.locator("#researchmsg")).to_be_visible()    # on Presence, in the composer (package 3C)
+    nav.go(page, "research")
     expect(page.locator("#research")).to_be_visible()
     expect(page.locator("#researchform")).to_be_hidden()
     expect(page.locator("#researchhelp")).to_contain_text("Pair with a research-enabled Spark")
     expect(page.locator("#researchmsg")).to_have_text("Shared link ready. Review the question, then submit it yourself.")
     assert not sent, "nothing leaves before pairing"
     pair(page)
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)   # the question waits in the composer
     expect(page.locator("#researchform")).to_be_visible()
     expect(page.locator("#objective")).to_have_value("Summarize: https://example.org/a")
     expect(page.locator("#objective")).to_be_focused()
     expect(page.locator("#researchsubmit")).to_be_enabled()
     SHOTS.mkdir(exist_ok=True)
-    page.locator("#research").screenshot(path=str(SHOTS / "pocket-research-share.png"))
+    page.screenshot(path=str(SHOTS / "pocket-research-share.png"))
     page.wait_for_timeout(500)
     assert not [r for r, _ in sent if r == "research_submit"], "a shared link is never submitted for the owner"
     # Android puts the link in the text; anything but an http(s) link, or one too long, prefills nothing.
@@ -371,7 +393,7 @@ def test_claim_verdict_confidence_and_read_aloud(spark, new_page):
     pair(page)
     ask(page, CLAIM)
     spark.work()
-    page.locator("#refresh").click()
+    refresh(page)
     expect(page.locator("#researchlist")).to_contain_text("Completed")
     page.get_by_role("button", name="Open: " + CLAIM).click()
     expect(page.locator(".rverdict")).to_have_text(re.compile(r"^Supported · \d{1,3}% confidence$"))
@@ -424,7 +446,7 @@ def test_model_written_answer_with_its_label_and_rules_note(spark, new_page):
                                      "claim-state guard, 0 rejected")
         db.execute("UPDATE web_tasks SET result=? WHERE id=?", (json.dumps(result), task_id))
         db.commit()
-    page.locator("#refresh").click()
+    refresh(page)
     expect(page.locator("#researchlist")).to_contain_text("Completed")
     page.get_by_role("button", name="Open: " + QUESTION).click()
     expect(page.locator("#rmodellabel")).to_contain_text("Model-written summary")
@@ -451,6 +473,7 @@ NOTIFY = """(() => {
         : ask.call(Notification); }; })()"""
 
 
+@pytest.mark.chromium_only(NO_WEBKIT_NOTIFICATIONS)
 def test_notifications_are_opt_in_and_only_from_the_open_page(spark, new_page):
     page = new_page()
     page.context.grant_permissions(["notifications"], origin=spark.url.rstrip("/"))
@@ -458,6 +481,7 @@ def test_notifications_are_opt_in_and_only_from_the_open_page(spark, new_page):
     page.goto(spark.url)
     expect(page.locator("#offlinestate")).to_have_text("Offline shell ready")
     pair(page)
+    nav.go(page, "spark")                                       # the notices are on Your Spark, its settings page
     expect(page.locator("#notifyswitch")).not_to_be_checked()   # off by default
     page.locator("#notifyswitch").check()
     expect(page.locator("#researchmsg")).to_have_text("Notifications on for this visit while Pocket stays open.")
@@ -480,6 +504,7 @@ def test_notifications_are_opt_in_and_only_from_the_open_page(spark, new_page):
     other.goto(spark.url)
     pair(other, "other-code")
     assert other.evaluate("window.asked") == 0, "never prompted on load or pairing"
+    nav.go(other, "spark")
     other.locator("#notifyswitch").click()
     expect(other.locator("#researchmsg")).to_have_text("Notifications are blocked for this site in your browser settings.")
     expect(other.locator("#notifyswitch")).not_to_be_checked()

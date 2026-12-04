@@ -9,6 +9,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import AXE, pair
 from test_pocket_research_e2e import PASS, QUESTION, Spark, posts, unlock
 from neuroscifi.pocket import server as bridge
@@ -49,6 +50,8 @@ def offline_noise(problems):
 
 
 def write_offline(page, spark, text=QUESTION):
+    if nav.current(page) != "research":
+        nav.go(page, "research")    # the waiting questions are listed on Research (package 3C: one page at a time)
     offline(page, spark, True)
     page.locator("#objective").fill(text)
     expect(page.locator("#researchsubmithint")).to_have_text(
@@ -109,6 +112,7 @@ def test_a_lost_reply_is_asked_again_and_queues_one_task(spark, new_page):
         route.fetch()          # the request reaches the Spark and is queued there ...
         route.abort()          # ... and the reply is lost on the way back
     page.route("**/api/research_submit", lose_reply)
+    nav.go(page, "research")
     page.locator("#objective").fill(QUESTION)
     page.clock.pause_at(page.evaluate("Date.now()") / 1000 + 1)   # seconds: one second ahead of the page
     page.locator("#researchsubmit").click()
@@ -134,6 +138,7 @@ def test_a_waiting_question_survives_a_reload_in_the_vault_and_is_sent_once(spar
     expect(page.locator("#offlinestate")).to_have_text("Offline shell ready")
     pair(page)
     unlock(page)
+    nav.show(page, "#rememberpair")
     page.locator("#rememberpair").click()
     expect(page.locator("#fieldmsg")).to_have_text("Pairing protected by this vault for 24 hours.")
     write_offline(page, spark)
@@ -142,14 +147,17 @@ def test_a_waiting_question_survives_a_reload_in_the_vault_and_is_sent_once(spar
     assert "Zephyr" not in vault and "request" not in vault, "the waiting question is encrypted"
     page.reload()                                    # still offline: the shell comes from the service worker
     expect(page.locator("#research")).to_be_hidden()
+    nav.show(page, "#pass")
     page.locator("summary", has_text="Keep episodes on this device").click()
     page.locator("#pass").fill(PASS)
     page.locator("#unlock").click()
     expect(page.locator("#outboxlist li")).to_have_count(1)
     expect(page.locator("#outboxlist li")).to_contain_text(QUESTION)
+    nav.go(page, "research")                         # Research is open to this device again: the question waits
     expect(page.locator("#research")).to_be_visible()
     assert tasks(spark) == []
     offline(page, spark, False)
+    nav.show(page, "#refresh")
     page.locator("#refresh").click()                 # the vault's pairing is checked with the Spark
     expect(page.locator("#researchmsg")).to_have_text("Sent a waiting question to your Spark.", timeout=15_000)
     expect(page.locator("#researchoutbox")).to_be_hidden()
