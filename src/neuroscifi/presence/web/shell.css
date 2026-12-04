@@ -168,6 +168,9 @@ html.shell-modal { overflow: hidden; }
   position: relative; display: flex; justify-content: center; align-items: center;
   min-block-size: var(--entity-hero); margin-block-start: 8px;
 }
+/* its panel opens under it and the page brings it into view (the boot modules): it stops 8 px clear of the screen's
+   end, never flush against it, where a page that scrolls by whole pixels would cut a part of a pixel off */
+:root.shell-root [data-stage="hero"] .pc-panel { scroll-margin-block-end: 8px; }
 
 /* Workspace: the adjacent host is a band (phone upright), a strip (tablet upright) or a column (sideways, desktop),
    by the tokens of section 2; sticky under the header, never in it */

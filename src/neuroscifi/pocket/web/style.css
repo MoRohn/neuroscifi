@@ -32,10 +32,13 @@ header > [data-stage="compact"] { position: absolute; inset-block: var(--safe-t)
 main { min-width: 0; }
 :root.shell-root:not([data-mode="presence"]) main { max-inline-size: var(--page-max); margin-inline: auto; padding-block-start: var(--sp-4); }
 :root.shell-root[data-mode="workspace"] main { margin-inline: 0; }
-/* beside a Workspace page the entity stands at the frame's start edge: its panel opens from there, inside the gutters */
+/* beside a Workspace page the entity stands at the frame's start edge: its panel opens from there, inside the gutters.
+   Its host is sticky, so the page cannot scroll the panel's end into view: the panel takes the room that is left down
+   to the screen's end (presence.mjs measures --pc-panel-room as it opens) and scrolls inside itself */
 @media (min-width: 481px) {
   .stage-adjacent .pc-panel { left: auto; right: auto; inset-inline-start: 0; inset-inline-end: auto; transform: none;
-    max-inline-size: calc(100vw - 2 * var(--gutter)); }
+    max-inline-size: calc(100vw - 2 * var(--gutter));
+    max-block-size: var(--pc-panel-room, none); overflow: auto; overscroll-behavior: contain; }
 }
 
 /* ---- Presence: the entity, its word and one line, and the composer (RESPONSIVE_SPEC §2.3, §2.4, §3.1, §3.5) ----

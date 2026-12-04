@@ -570,6 +570,75 @@ def test_the_entity_s_panel_opens_inside_the_screen_with_every_row_reachable(con
     assert page.problems == [], page.problems
 
 
+# Text sizes that give the panel a height with a part of a pixel, and one a person with weak sight might set: CI's
+# fonts made the panel a few pixels taller than this host's and found both faults below.
+ROOMS = [(size, dest, scale) for size, dest in (((1440, 900), "research"), ((1280, 720), "questions"),
+                                                ((844, 390), "artifacts"), ((1440, 900), "voice"),
+                                                ((1440, 900), "presence"))
+         for scale in (100, 107.1, 135)]
+
+
+@pytest.mark.parametrize("size,dest,scale", ROOMS, ids=[f"{d}-{w}x{h}-{s}%" for (w, h), d, s in ROOMS])
+def test_the_entity_s_panel_ends_inside_the_screen_whatever_the_text_size(console, new_page, size, dest, scale):  # noqa: F811
+    """Beside a Workspace page the entity's host is sticky, so the page cannot scroll the panel's end into view: the
+    panel takes the room under the figure and scrolls inside itself (presence.mjs fitPanel, console.css). Under the
+    large figure the page scrolls by whole pixels: the panel stops clear of the screen's end, not a part of a pixel
+    past it. In both, the last row (Close) is reached and works, and the panel follows a window that changes."""
+    w, h = size
+    page = new_page(w, h, reduced_motion="reduce")
+    page.goto(console.url)
+    landed(page)
+    page.evaluate("s => { document.documentElement.style.fontSize = s + '%'; }", scale)
+    if dest != "presence":
+        nav.go(page, dest)
+    page.locator(".nsf-presence .pc-toggle").click()
+    panel = page.locator(".pc-panel")
+    expect(panel).to_be_visible()
+    inside = """() => { const r = document.querySelector('.pc-panel').getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight; }"""
+    page.wait_for_function(inside)
+    if dest in ("research", "questions", "artifacts"):
+        tall = panel.evaluate("p => [p.scrollHeight, p.clientHeight, getComputedStyle(p).overflowY]")
+        assert tall[2] == "auto", tall
+        # here it cannot be shown whole, by more than 120 px on this host (532 px of panel for 352 px of room at
+        # 1280x720, 650 for 525 at 135 %): no font makes up that much, so the scrolling itself is asserted
+        if h < 800 or scale > 130:
+            assert tall[0] > tall[1] + 1, tall
+        if h >= 700:                                                    # a phone held sideways has no 60 px to give
+            page.set_viewport_size({"width": w, "height": h - 60})     # the window changes while it is open
+            page.wait_for_function(inside)
+            # the panel hangs under the entity and its word: a longer word wraps onto more lines while the panel is
+            # open and pushes it down (CI's second run: the state arrived after the panel had opened). The page's
+            # own state may write its word back at any moment, so the long word is set again until it is still
+            # there two frames later with the panel moved
+            moved = page.evaluate("""async (y) => {
+                const word = document.querySelector('.nsf-presence .pc-word'), panel = document.querySelector('.pc-panel');
+                const long = 'Waiting for your answer: three open questions are waiting here';
+                for (let tries = 0; tries < 40; tries += 1) {
+                    word.textContent = long;
+                    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                    if (word.textContent === long && panel.getBoundingClientRect().top > y + 8) return true;
+                }
+                return false; }""", panel.bounding_box()["y"])
+            assert moved, "the long word never held, or the panel did not move down with it"
+            page.wait_for_function(inside)
+            # and its host can move for a reason of the page's own (a notice opening above it): the move is read in
+            # the task that makes it, whatever the word does next
+            moved = page.evaluate("""() => { const panel = document.querySelector('.pc-panel');
+                const y = panel.getBoundingClientRect().top;
+                document.getElementById('stageAdjacent').style.paddingBlockStart = '56px';
+                return panel.getBoundingClientRect().top - y; }""")
+            assert moved > 8, moved
+            page.wait_for_function(inside)
+    close = panel.locator(".pc-close")
+    close.scroll_into_view_if_needed()
+    box = close.bounding_box()
+    assert box["y"] >= 0 and box["y"] + box["height"] <= page.viewport_size["height"], box
+    close.click()
+    expect(panel).to_be_hidden()
+    assert page.problems == [], page.problems
+
+
 # ---- the entity: one element, and its word opens its panel --------------------------------------------------------
 
 def test_the_entity_is_one_element_across_ten_route_changes(console, new_page):  # noqa: F811
@@ -1016,11 +1085,16 @@ def test_a_line_that_wraps_moves_nothing_above_it(console, new_page, size, name,
     landed(page)
     before = [page.locator(s).bounding_box() for s in ("#stageHero svg.pc-svg", "#stageHero .pc-word")]
     # the sentence is set by hand, then read once the line has been fitted (its size observer runs before the next
-    # paint), all in one task: the page's own state would put its own sentence back at its next change
+    # paint), all in one task: the page's own state puts its own sentence back at its next change. On a slow machine
+    # that change can fall inside the two frames (CI read an empty line), so the sentence is set again until it is
+    # still there when the frames are over; what is measured is then measured in that same task.
     line, composer, height, clamp, cut, words = page.evaluate("""async t => {
         const l = document.getElementById('presenceLine');
-        l.textContent = t; l.hidden = false;
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        for (let tries = 0; tries < 40; tries += 1) {
+            l.textContent = t; l.hidden = false;
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            if (l.textContent === t && !l.hidden) break;
+        }
         const box = (e) => { const r = e.getBoundingClientRect(); return { y: r.top, height: r.height }; };
         return [box(l), box(document.getElementById('askForm')), parseFloat(getComputedStyle(l).lineHeight),
                 getComputedStyle(l).webkitLineClamp, l.scrollHeight > l.clientHeight + 1, l.textContent]; }""", text)
