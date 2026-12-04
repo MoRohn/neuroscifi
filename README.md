@@ -8,8 +8,8 @@
 ![Version](https://img.shields.io/badge/version-0.7.0-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-13582%20passed-3A3437)
-![Browser](https://img.shields.io/badge/browser%20e2e-469%20passed-3A3437)
+![Tests](https://img.shields.io/badge/tests-13607%20passed-3A3437)
+![Browser](https://img.shields.io/badge/browser%20e2e-565%20passed-3A3437)
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
 
@@ -84,9 +84,9 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 <td width="62%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-research-dark.png">
-  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the Presence entity in a column on the left, reading sources; beside it a finished report with its stages, a model-written answer, citations and claim states">
+  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the Presence entity in a column on the left, reading sources; beside it a finished report with its stages, a model-written answer, citations and claim states; at the bottom the ask box, and above it the state of the next question (Reading) with Open and Cancel">
 </picture>
-<br><b>Owner console · Research.</b> The entity stays beside the work. The report shows the model-written answer with citations, each claim's verification state, the knowledge gaps and the quoted evidence.
+<br><b>Owner console · Research.</b> The entity stays beside the work. The report shows the model-written answer with citations, each claim's verification state, the knowledge gaps and the quoted evidence. The ask box stays at the bottom, with the state of the question just asked above it.
 </td>
 <td width="38%" valign="top">
 <picture>
@@ -100,9 +100,9 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/voice-dark.png">
-  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, lower part: the Start voice check button, the field for a typed question, and a transcript in which a typed question gets a template reply and then a model-written, cited answer">
+  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, lower part: the Start voice check button, the field for a typed question, a transcript in which a typed question gets a template reply and then a model-written, cited answer, and at the bottom the button Type instead">
 </picture>
-<br><b>Voice.</b> Speak or type; the same research path answers, and every reply says how it was made.
+<br><b>Voice.</b> Speak or type; the same research path answers, and every reply says how it was made. <b>Type instead</b> returns to the ask box.
 </td>
 <td valign="top">
 <picture>
@@ -835,8 +835,8 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **13582 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 20 JavaScript checks pass. On the reference host the tests are run folder by folder; CI runs them as 13 jobs side by side |
-| Browser end-to-end (`tests/e2e`) | **469 passed** in Chromium, in 30 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in five runs of its file and passed in the other four; the cause is not known |
+| Quality gate (`bash scripts/check.sh`) | **13607 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 22 JavaScript checks pass. On the reference host the tests are run folder by folder; CI runs them as 13 jobs side by side |
+| Browser end-to-end (`tests/e2e`) | **565 passed** in Chromium, in 31 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file) and has passed in every run since; the cause is not known |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |
