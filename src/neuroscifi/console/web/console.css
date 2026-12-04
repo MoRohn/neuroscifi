@@ -353,7 +353,7 @@ dialog .buttons { justify-content: flex-end; }
 dialog h2 { margin-top: 0; }
 /* the confirmation names a refused question whole (fix round 3, N7 c): a long one breaks anywhere and the dialog
    scrolls inside itself (a modal dialog's own max size and overflow) */
-#confirmText { overflow-wrap: anywhere; }
+#confirmText { overflow-wrap: anywhere; max-block-size: 50svh; overflow: auto; overscroll-behavior: contain; }   /* a very long question scrolls here: the title and the buttons stay in view */
 .foot { font-size: var(--fs-xs); color: var(--ink-muted); text-align: center; padding: var(--sp-3) var(--gutter) calc(var(--safe-b) + 72px); }
 /* Presence holds the entity, its word and line, and the composer: the footer's note shows on every other page */
 :root.shell-root[data-mode="presence"] .foot { display: none; }

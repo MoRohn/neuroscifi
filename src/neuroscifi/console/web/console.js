@@ -3156,7 +3156,7 @@ function mountAskBox() {
   }).observe($('askForm'), { box: 'border-box' });
   // the field's room under the entity's word follows the word's box: it wraps to a second line as what the individual
   // is doing changes, with nothing else changing (fix round 3, N7 h); onRoute watches the word of each page's host
-  askWords = new ResizeObserver(() => askBox?.ask.fit());
+  askWords = new ResizeObserver(() => requestAnimationFrame(() => askBox?.ask.fit()));   // the frame after: a size written inside the callback raises "ResizeObserver loop"
 }
 let askWords = null;
 

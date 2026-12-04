@@ -1034,6 +1034,42 @@ def test_m4_the_pill_is_at_the_same_place_wherever_research_is_scrolled(console,
 ERRORS = "(() => { window.__errors = []; addEventListener('error', (e) => window.__errors.push(String(e.message))); })()"
 
 
+
+@pytest.mark.parametrize("size", [(390, 844), (844, 390)], ids=["phone", "sideways"])
+def test_a_very_long_question_scrolls_inside_the_confirmation_with_its_title_and_buttons_in_view(research, new_page, size):
+    """The confirmation of "send these details anyway" shows the whole question when it names one (fix round 3, N7 c).
+    A question can be 2000 characters: the text scrolls inside itself, and the dialog's title, Cancel and Confirm stay
+    on the screen. Before the rule on #confirmText the whole dialog scrolled and opened at its buttons, with the title
+    and the start of the question above the visible part (found by the fourth code review)."""
+    web_on(research)
+    page = new_page(*size, reduced_motion="reduce")
+    page.goto(research.url)
+    landed(page)
+    page.locator("#askObjective").fill("What did jane.doe@example.org publish about okapis?")
+    page.locator("#askBtn").click()
+    box = page.get_by_label("Send these details to search providers anyway")
+    expect(box).to_be_visible()
+    box.check()
+    expect(page.locator("#confirmDialog")).to_be_visible()
+    page.evaluate("""() => { document.getElementById('confirmText').textContent =
+        'The question \u201c' + 'okapi '.repeat(330) + 'jane.doe@example.org\u201d contains an e-mail address.'; }""")
+    page.wait_for_timeout(200)
+    m = page.evaluate("""() => { const r = (id) => { const b = document.getElementById(id).getBoundingClientRect();
+        return [b.top, b.bottom]; }; const t = document.getElementById('confirmText');
+        return { h: innerHeight, title: r('confirmTitle'), text: r('confirmText'), ok: r('confirmOk'),
+                 cancel: r('confirmCancel'), dialog: r('confirmDialog'), inner: [t.scrollHeight, t.clientHeight],
+                 outer: [document.getElementById('confirmDialog').scrollHeight,
+                         document.getElementById('confirmDialog').clientHeight] }; }""")
+    assert m["inner"][0] > m["inner"][1] + 100, ("the text scrolls inside itself", m)
+    assert m["outer"][0] <= m["outer"][1] + 1, ("the dialog itself does not scroll", m)
+    for part in ("title", "ok", "cancel", "dialog"):
+        assert m[part][0] >= 0 and m[part][1] <= m["h"], (part, "is on the screen", m)
+    assert m["title"][1] <= m["text"][0] and m["text"][1] <= m["ok"][0], ("title, then text, then buttons", m)
+    page.locator("#confirmCancel").click()
+    expect(page.locator("#confirmDialog")).to_be_hidden()
+    expect(box).not_to_be_checked()
+
+
 def test_s3_no_error_while_the_box_grows_refuses_resizes_and_says_a_state(research, new_page):
     """S3 (d). fit() writes sizes on the form a ResizeObserver watches: through six lines typed, a refusal, a resize and
     a state there is no console error, no page error and no error event ("ResizeObserver loop …" included)."""
@@ -1233,8 +1269,11 @@ def test_n7h_the_field_s_room_follows_the_entity_s_word_when_it_wraps(console, n
     else changed, the field kept the old room. With eight lines typed, the word made two lines (its bottom 8 px lower):
     the field's top stays 8 px under the word's new bottom. Measured before the fix at 844x390, where the word caps the
     field: the field's top stayed at 273.7, 4 px under the new bottom (269.7) instead of 8. At 390x844 six lines cap
-    the field below the word: the same rule holds there with room to spare."""
+    the field below the word: the same rule holds there with room to spare. The room is recomputed in the frame after
+    the word's observer fires, not inside it: a size written inside a ResizeObserver's callback raises the error event
+    "ResizeObserver loop completed with undelivered notifications", which only a listener for `error` sees."""
     page = new_page(*size, reduced_motion="reduce")
+    page.add_init_script(ERRORS)
     page.goto(console.url)
     landed(page)
     page.locator("#askObjective").fill("\n".join(f"line {n}" for n in range(1, 9)))
@@ -1251,4 +1290,5 @@ def test_n7h_the_field_s_room_follows_the_entity_s_word_when_it_wraps(console, n
           f"{pill[1]:.1f}, field top {top:.1f}")
     assert wrapped[1] + wrapped[3] > word[1] + word[3] + 4, ("the word's bottom moves down", word, wrapped)
     assert top >= wrapped[1] + wrapped[3] + 8 - 0.5 and pill[1] >= wrapped[1] + wrapped[3] - 0.5, (top, pill, wrapped)
+    assert page.evaluate("window.__errors") == [], page.evaluate("window.__errors")
     assert page.problems == [], page.problems
