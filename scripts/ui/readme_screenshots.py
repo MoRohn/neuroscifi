@@ -13,7 +13,7 @@ No shared service on the host is contacted. In the still images the entity's sta
 whatever the presence endpoint reports for the seeded work (a slow FixtureWeb page read keeps a research task in
 "Reading"). Contexts emulate reduced motion, so the entity is drawn in each state's static key pose (deterministic
 captures); the one exception is the entity clip (`--only entity`), recorded with motion on from the presence gallery's
-live harness, which sets one synthetic state per composition, all of them in a shuffled order, through the production
+live harness, which sets one synthetic state per composition a state can draw, in a shuffled order, through the production
 interpreter, planner, motion engine and renderer; ffmpeg encodes it as a looping animated WebP. Before each
 capture the console's instance id, Pocket's hand-off code and key fingerprints are masked (text only), and a capture
 whose visible text shows a host path, the host name, a loopback address, an e-mail address or a long hex id fails.
@@ -304,12 +304,41 @@ body > header, #gcontent > :not(.gharness), .gharness > :not(#live) { display: n
 #live .pc-word { display: none; }
 #reelName { margin: 0; font: 600 15px/1.3 system-ui, sans-serif; letter-spacing: .01em; color: var(--pc-panel-muted); }
 """
-REEL_SHOW_JS = """(name) => {
+REEL_SHOW_JS = """([name, how]) => {
   let cap = document.getElementById('reelName');
   if (!cap) { cap = document.createElement('p'); cap.id = 'reelName'; document.getElementById('live').append(cap); }
   cap.textContent = name;
-  window.__presenceGallery.set('idle', { concept: name });
+  const g = window.__presenceGallery;
+  g.presence.local.connection = how.connection ?? 'ok';
+  if (how.connection) g.presence.request(); else g.set(how.activity, how.opts ?? {});
 }"""
+
+
+def reel_states(names):
+    """{composition: the synthetic state that draws it}, for every composition a state can draw. The interpreter
+    draws a composition for an activity (its ACTIVITY_CONCEPT table), for one of the four concepts the server may
+    set, for background work nobody waits on ("exploring") and for a lost connection ("disconnected"); it honours
+    no other concept, so a composition that none of these reaches (today: "working", a body only composed scenes
+    use) cannot be shown through the harness and is left out of the clip."""
+    text = (ROOT / "src" / "neuroscifi" / "presence" / "web" / "interpreter.mjs").read_text()
+    table = re.search(r"ACTIVITY_CONCEPT = Object\.freeze\(\{(.*?)\}\)", text, re.S).group(1)
+    server = re.findall(r"'([^']+)'", re.search(r"SERVER_CONCEPTS = Object\.freeze\(\[(.*?)\]\)", text).group(1))
+    by_activity = {}
+    for activity, concept in re.findall(r"(\w+): '([^']+)'", table):
+        by_activity.setdefault(concept, activity)
+    states = {}
+    for name in names:
+        if name in by_activity:
+            states[name] = {"activity": by_activity[name]}
+        elif name == "asking":
+            states[name] = {"activity": "waiting", "opts": {"concept": "asking", "priority": "user_critical"}}
+        elif name in server:
+            states[name] = {"activity": "reasoning", "opts": {"concept": name}}
+        elif name == "exploring":
+            states[name] = {"activity": "searching", "opts": {"priority": "background"}}
+        elif name == "disconnected":
+            states[name] = {"connection": "disconnected"}
+    return states
 
 
 def reel_order(names):
@@ -321,8 +350,9 @@ def reel_order(names):
 
 
 def entity_clip(browser, tmp, raw, theme):
-    """The presence gallery's live harness with motion ON: the one figure morphs through every canonical and system
-    composition (the names the gallery page itself lists) in the order of reel_order, each named under it. The states
+    """The presence gallery's live harness with motion ON: the one figure morphs through every composition a state
+    can draw (reel_states, from the names the gallery page itself lists) in the order of reel_order, each named under
+    it. The states
     are synthetic, set through the harness; the interpreter, planner, motion engine and renderer are the production
     ones. The clip starts and ends on the same composition, so it loops without a jump. Frames come from Chromium's
     screencast as they are painted, each with its real timestamp; the stage region is cropped out at encoding."""
@@ -341,12 +371,18 @@ def entity_clip(browser, tmp, raw, theme):
         names = page.locator("#aLight figure").evaluate_all("fs => fs.map(f => f.dataset.concept)")
         if len(names) < 20 or len(set(names)) != len(names):
             raise RuntimeError(f"the gallery lists {len(names)} compositions; expected every canonical and system one")
-        order = reel_order(names)
+        states = reel_states(names)
+        left_out = [n for n in names if n not in states]
+        if len(states) < 20:
+            raise RuntimeError(f"only {len(states)} compositions can be drawn through a state: {sorted(states)}")
+        print(f"entity clip ({theme}): {len(states)} of {len(names)} compositions; no state draws: "
+              f"{', '.join(left_out) or 'none'}")
+        order = reel_order(list(states))
         # a constructed style sheet: the page keeps its Content Security Policy (no inline style)
         page.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); "
                       "document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }",
                       REEL_CSS % {"bg": PAGE_BG[theme], "size": REEL_SIZE})
-        page.evaluate(REEL_SHOW_JS, order[0])
+        page.evaluate(REEL_SHOW_JS, [order[0], states[order[0]]])
         page.wait_for_timeout(2500)                          # the first composition, settled, before recording
         leak_check(page, f"entity-{theme}")
         fig = page.locator("#live .pc-svg").bounding_box()
@@ -366,7 +402,7 @@ def entity_clip(browser, tmp, raw, theme):
                                           "maxWidth": w * 2, "maxHeight": h * 2})
         shown = []
         for name in order[1:] + order[:1]:                   # back to the first one: the loop closes where it began
-            page.evaluate(REEL_SHOW_JS, name)
+            page.evaluate(REEL_SHOW_JS, [name, states[name]])
             page.wait_for_timeout(int(REEL_DWELL * 1000))
             shown.append(page.evaluate("window.__nsfPresence.scene()"))
         cdp.send("Page.stopScreencast")
@@ -534,6 +570,8 @@ def pocket(browser, tmp, raw):
         slow_down(s.web, NUMPY, SLOW_READ)
         tpr.ask(phone, NUMPY_Q)
         expect(phone.locator(".rstage")).to_contain_text("Reading", timeout=60_000)
+        wait_activity(phone, "reading", 30_000)
+        nav.go(phone, "presence")           # the phone is shown on Presence: the entity large above the ask box
         wait_activity(phone, "reading", 30_000)
         if os.environ.get("NSF_SHOTS_DEBUG"):
             phone.screenshot(path=str(raw / "pocket-phone-full.png"), full_page=True)
