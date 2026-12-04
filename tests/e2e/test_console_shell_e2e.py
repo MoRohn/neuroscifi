@@ -594,6 +594,29 @@ def test_the_entity_s_panel_ends_inside_the_screen_whatever_the_text_size(consol
         if h >= 700:                                                    # a phone held sideways has no 60 px to give
             page.set_viewport_size({"width": w, "height": h - 60})     # the window changes while it is open
             page.wait_for_function(inside)
+            # the panel hangs under the entity and its word: a longer word wraps onto more lines while the panel is
+            # open and pushes it down (CI's second run: the state arrived after the panel had opened). The page's
+            # own state may write its word back at any moment, so the long word is set again until it is still
+            # there two frames later with the panel moved
+            moved = page.evaluate("""async (y) => {
+                const word = document.querySelector('.nsf-presence .pc-word'), panel = document.querySelector('.pc-panel');
+                const long = 'Waiting for your answer: three open questions are waiting here';
+                for (let tries = 0; tries < 40; tries += 1) {
+                    word.textContent = long;
+                    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                    if (word.textContent === long && panel.getBoundingClientRect().top > y + 8) return true;
+                }
+                return false; }""", panel.bounding_box()["y"])
+            assert moved, "the long word never held, or the panel did not move down with it"
+            page.wait_for_function(inside)
+            # and its host can move for a reason of the page's own (a notice opening above it): the move is read in
+            # the task that makes it, whatever the word does next
+            moved = page.evaluate("""() => { const panel = document.querySelector('.pc-panel');
+                const y = panel.getBoundingClientRect().top;
+                document.getElementById('stageAdjacent').style.paddingBlockStart = '56px';
+                return panel.getBoundingClientRect().top - y; }""")
+            assert moved > 8, moved
+            page.wait_for_function(inside)
     close = panel.locator(".pc-close")
     close.scroll_into_view_if_needed()
     box = close.bounding_box()
