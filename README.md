@@ -19,10 +19,10 @@
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
-  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone. Each header shows only the brain emblem and a menu button. On the console the Presence entity sits beside a cited research report; on the tablet it sits in a band above one; on the phone it stands large above the ask box. On all three it is reading sources.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/first-open-dark.png">
+  <img src="docs/assets/screenshots/first-open-light.png" width="100%" alt="NeuroSciFi as it first opens, before anything has been asked: a header with only the brain emblem and the menu button, the Presence entity resting in the middle of an otherwise empty page, and one ask box at the bottom with a microphone icon.">
 </picture>
-<br><sub>One individual, every device. The Presence entity is the centre of every view and shows what NeuroSciFi is really doing; everything else is one menu away.</sub>
+<br><sub>How NeuroSciFi opens: the entity, and one place to ask. Nothing has been asked yet, so nothing else is on the page. The entity shows what NeuroSciFi is really doing; everything else is one menu away.</sub>
 </div>
 
 ---
@@ -58,6 +58,14 @@ The **[34-page architecture brief](NeuroSciFi_Architecture.pdf)** (editable as [
 ## See it in action
 
 All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
+  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone. Each header shows only the brain emblem and a menu button. On the console the Presence entity sits beside a cited research report; on the tablet it sits in a band above one; on the phone it stands large above the ask box. On all three it is reading sources.">
+</picture>
+<br><sub><b>One individual, every device.</b> The same entity on the console, a tablet and a phone, here while a question is being read.</sub>
+</p>
 
 **One entity, one menu.** The console and Pocket share one shell. The header holds the brain emblem (it returns to Presence), the small entity on the pages where it is not in the page itself, a chip that lights up while something needs you or a microphone, camera or sensor is on, and the menu button. The menu is compact and searchable (`Ctrl K`, `⌘ K` or `/`) and lists every page under four groups: Presence, Workspace, Mind and System. There is no permanent sidebar. Every older address still opens the page that holds it.
 

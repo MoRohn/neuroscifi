@@ -6,6 +6,7 @@ colour scheme the app was given.
 
 | File (`.webp` / `.png`) | Viewport → image (px) | Caption |
 |---|---|---|
+| `first-open-light`, `first-open-dark` | 1440 × 900 → 1600 × 1000 | The image under the README's header: the console of an individual that has just been created, on the page it opens on. Nothing has been asked, so the page holds the entity at rest and the ask box, and nothing else. |
 | `hero-light`, `hero-dark` | composite → 1600 × 867 | The Presence entity on every device, each header with only the brain emblem and the menu button: the console's Research page (entity in its column), Pocket's Research on a tablet (entity in a band) and Pocket's Presence page on a phone (entity large above the ask box), all reading sources for a question one of them sent. |
 | `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console research report: a model-written answer with citations and claim states, the knowledge gaps and the quoted evidence; the entity beside it reads sources for the next question. |
 | `pocket-phone-light`, `pocket-phone-dark` | 390 × 844, touch → 780 × 1688 | Pocket on a paired phone, on its Presence page: the entity large above the ask box while the Spark reads sources for the phone's question. |
@@ -26,6 +27,9 @@ colour scheme the app was given.
 `scripts/ui/readme_screenshots.py` builds everything in one process, on 127.0.0.1 with free ports and a temporary
 directory, from the end-to-end test helpers in `tests/e2e`:
 
+- **First open**: the same console helper on an individual created a moment before, with no question asked. The script
+  sets nothing: it checks that the individual holds no research task and that the entity reports that there is
+  nothing to do (a waiting question or a fault would show as another state, and the capture would fail).
 - **Console**: `test_console_research.Research` (console, embedded research worker, offline `FixtureWeb` pages on
   `.example` hosts and a `CorpusProvider`). Its model endpoint is the local stand-in `tests/inference/fake_openai.py`,
   which answers deterministically from the evidence it is sent; its model id is `demo-model`, so the answer says
@@ -82,7 +86,7 @@ PYTHONPATH=src python scripts/ui/readme_screenshots.py            # writes into 
 PYTHONPATH=src python scripts/ui/readme_screenshots.py --out DIR --only console,voice --keep-raw RAWDIR
 ```
 
-`--only` takes any of `console`, `pocket`, `hero`, `voice`, `setup`, `entity` and `artifacts`. `hero` also
+`--only` takes any of `first`, `console`, `pocket`, `hero`, `voice`, `setup`, `entity` and `artifacts`. `hero` also
 captures `console` and `pocket`. A full run takes about nine minutes, five of them encoding the entity clip.
 
 Requirements:
