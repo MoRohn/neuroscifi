@@ -1035,39 +1035,69 @@ ERRORS = "(() => { window.__errors = []; addEventListener('error', (e) => window
 
 
 
-@pytest.mark.parametrize("size", [(390, 844), (844, 390)], ids=["phone", "sideways"])
-def test_a_very_long_question_scrolls_inside_the_confirmation_with_its_title_and_buttons_in_view(research, new_page, size):
+LONG_CONFIRM = """() => { const r = (id) => { const b = document.getElementById(id).getBoundingClientRect();
+    return [b.top, b.bottom]; }; const t = document.getElementById('confirmText'), d = document.getElementById('confirmDialog');
+    return { h: innerHeight, title: r('confirmTitle'), text: r('confirmText'), ok: r('confirmOk'), cancel: r('confirmCancel'),
+             dialog: r('confirmDialog'), inner: [t.scrollHeight, t.clientHeight, t.scrollTop],
+             outer: [d.scrollHeight, d.clientHeight], line: parseFloat(getComputedStyle(t).lineHeight),
+             focus: document.activeElement.id }; }"""
+
+
+@pytest.mark.parametrize("size, text_size", [((390, 844), None), ((844, 390), None), ((844, 390), "200%")],
+                         ids=["phone", "sideways", "sideways-200"])
+def test_a_very_long_question_scrolls_inside_the_confirmation_with_its_title_and_buttons_in_view(research, new_page, size,
+                                                                                                  text_size):
     """The confirmation of "send these details anyway" shows the whole question when it names one (fix round 3, N7 c).
-    A question can be 2000 characters: the text scrolls inside itself, and the dialog's title, Cancel and Confirm stay
-    on the screen. Before the rule on #confirmText the whole dialog scrolled and opened at its buttons, with the title
-    and the start of the question above the visible part (found by the fourth code review)."""
+    A question can be 2000 characters: the text scrolls inside its own paragraph, and the dialog's title, Cancel and
+    Confirm stay on the screen. Before the rule the whole dialog scrolled and opened at its buttons, with the title
+    and the start of the question above the visible part (found by the fourth code review). While it scrolls the
+    paragraph is a stop for the keyboard, and only then: the dialog's own Tab handling (U8) went from Cancel straight
+    to Confirm, so no key could scroll the question (the review of that fix, and this test before it). With the text
+    at 200 % on a phone held sideways the title and the buttons leave the question 90 px: it scrolls in that room (the
+    paragraph never gets less than one line, and no floor that would make a one-line confirmation taller)."""
     web_on(research)
     page = new_page(*size, reduced_motion="reduce")
     page.goto(research.url)
     landed(page)
+    if text_size:                                  # the browser's text size setting, as `refuse` does
+        page.evaluate("t => document.documentElement.style.setProperty('font-size', t)", text_size)
     page.locator("#askObjective").fill("What did jane.doe@example.org publish about okapis?")
     page.locator("#askBtn").click()
     box = page.get_by_label("Send these details to search providers anyway")
     expect(box).to_be_visible()
     box.check()
     expect(page.locator("#confirmDialog")).to_be_visible()
+    expect(page.locator("#confirmCancel")).to_be_focused()
+    page.wait_for_timeout(200)
+    fits = page.evaluate("() => { const t = document.getElementById('confirmText'); return t.scrollHeight <= t.clientHeight + 1; }")
+    assert fits or text_size, "the ordinary sentence fits at the normal text size"
+    assert (page.locator("#confirmText").get_attribute("tabindex") is None) == fits, "a text that fits is no stop (U8 as it was)"
     page.evaluate("""() => { document.getElementById('confirmText').textContent =
         'The question \u201c' + 'okapi '.repeat(330) + 'jane.doe@example.org\u201d contains an e-mail address.'; }""")
+    expect(page.locator("#confirmText")).to_have_attribute("tabindex", "0")
     page.wait_for_timeout(200)
-    m = page.evaluate("""() => { const r = (id) => { const b = document.getElementById(id).getBoundingClientRect();
-        return [b.top, b.bottom]; }; const t = document.getElementById('confirmText');
-        return { h: innerHeight, title: r('confirmTitle'), text: r('confirmText'), ok: r('confirmOk'),
-                 cancel: r('confirmCancel'), dialog: r('confirmDialog'), inner: [t.scrollHeight, t.clientHeight],
-                 outer: [document.getElementById('confirmDialog').scrollHeight,
-                         document.getElementById('confirmDialog').clientHeight] }; }""")
+    m = page.evaluate(LONG_CONFIRM)
+    print(f"long confirmation {size[0]}x{size[1]} {text_size or '100%'}: {m}")
     assert m["inner"][0] > m["inner"][1] + 100, ("the text scrolls inside itself", m)
     assert m["outer"][0] <= m["outer"][1] + 1, ("the dialog itself does not scroll", m)
     for part in ("title", "ok", "cancel", "dialog"):
         assert m[part][0] >= 0 and m[part][1] <= m["h"], (part, "is on the screen", m)
     assert m["title"][1] <= m["text"][0] and m["text"][1] <= m["ok"][0], ("title, then text, then buttons", m)
-    page.locator("#confirmCancel").click()
+    assert m["inner"][1] >= (1 if text_size else 3) * m["line"] - 1, ("lines of the question that show", m)
+    page.keyboard.press("Shift+Tab")               # from Cancel back to the text: it is the stop before it
+    expect(page.locator("#confirmText")).to_be_focused()
+    page.keyboard.press("End")
+    page.wait_for_timeout(200)
+    end = page.evaluate(LONG_CONFIRM)
+    assert end["inner"][2] > 100 and end["inner"][2] + end["inner"][1] >= end["inner"][0] - 1, ("the keyboard reaches "
+                                                                                                "the question's end", end)
+    assert end["title"] == m["title"] and end["ok"] == m["ok"], ("nothing else moved", m, end)
+    page.keyboard.press("Tab")
+    expect(page.locator("#confirmCancel")).to_be_focused()
+    page.keyboard.press("Enter")
     expect(page.locator("#confirmDialog")).to_be_hidden()
     expect(box).not_to_be_checked()
+    assert page.problems == [], page.problems
 
 
 def test_s3_no_error_while_the_box_grows_refuses_resizes_and_says_a_state(research, new_page):

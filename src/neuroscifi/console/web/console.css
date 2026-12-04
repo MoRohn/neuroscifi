@@ -351,9 +351,9 @@ label.switch input:disabled + .switchtrack { opacity: .45; }
 /* ---- dialog, footer ---- */
 dialog .buttons { justify-content: flex-end; }
 dialog h2 { margin-top: 0; }
-/* the confirmation names a refused question whole (fix round 3, N7 c): a long one breaks anywhere and the dialog
-   scrolls inside itself (a modal dialog's own max size and overflow) */
-#confirmText { overflow-wrap: anywhere; max-block-size: 50svh; overflow: auto; overscroll-behavior: contain; }   /* a very long question scrolls here: the title and the buttons stay in view */
+/* the confirmation names a refused question whole (fix round 3, N7 c): a long one breaks anywhere and scrolls inside its
+   own paragraph, which takes what the title and the buttons leave (never less than one line) and is then a stop for the keyboard */
+#confirmDialog[open] { display: flex; flex-direction: column; } #confirmDialog > h2 { margin-block-end: var(--sp-3); } #confirmText { flex: 0 1 auto; min-block-size: 1lh; margin-block: 0; overflow: auto; overflow-wrap: anywhere; overscroll-behavior: contain; }
 .foot { font-size: var(--fs-xs); color: var(--ink-muted); text-align: center; padding: var(--sp-3) var(--gutter) calc(var(--safe-b) + 72px); }
 /* Presence holds the entity, its word and line, and the composer: the footer's note shows on every other page */
 :root.shell-root[data-mode="presence"] .foot { display: none; }

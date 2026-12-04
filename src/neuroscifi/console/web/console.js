@@ -2842,7 +2842,7 @@ function syncControls() {
 // U8: Tab and Shift+Tab stay inside the open confirmation dialog.
 function trapFocus(ev) {
   if (ev.key !== 'Tab') return;
-  const items = [...ev.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), [href]')];
+  const items = [...ev.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), [href], [tabindex="0"]')];
   if (!items.length) return;
   const first = items[0], last = items.at(-1);
   if (ev.shiftKey && (document.activeElement === first || !ev.currentTarget.contains(document.activeElement))) { ev.preventDefault(); last.focus(); }
@@ -2853,7 +2853,7 @@ function wire() {
   $('phoneRetry').addEventListener('click', () => loadPhones());
   $('phoneAnother').addEventListener('click', () => loadPhones());
   $('phoneNew').addEventListener('click', () => loadPhones());
-  $('confirmDialog').addEventListener('keydown', trapFocus);
+  $('confirmDialog').addEventListener('keydown', trapFocus); new ResizeObserver(([e]) => (e.target.scrollHeight > e.target.clientHeight + 1 ? e.target.setAttribute('tabindex', '0') : e.target.removeAttribute('tabindex'))).observe($('confirmText'));   // the confirmation's text is a stop for the keyboard only while it scrolls: the keys can then scroll it
   $('memKind').replaceChildren(...MEMORY_KINDS.map((k) => option(k, k)));
   $('memKind').value = 'research';
   $('memKind').addEventListener('change', loadMemory);
