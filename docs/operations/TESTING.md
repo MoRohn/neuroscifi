@@ -61,9 +61,13 @@ therefore attaches its video to the page, invisible, for the length of the measu
 
 `.github/workflows/ci.yml`, on every push and pull request, Ubuntu with Python 3.12 and Node 22:
 
-1. `check`: installs `.[dev,research]` and runs `bash scripts/check.sh` (layers 1 to 4).
-2. `acceptance` (after `check`): `nsf acceptance --all --out acceptance.json`, uploaded as an artifact.
-3. `e2e` (after `check`): installs Chromium with Playwright and runs `scripts/e2e.sh`; screenshots uploaded as an artifact.
+1. `plan`: asks `scripts/ci_shards.py` for the test jobs. That script is the one list of them.
+2. `check`: ruff, the JavaScript checks and the reproduction (`bash scripts/check.sh` with `NSF_CHECK_NO_PYTEST=1`: layers 1, 3 and 4).
+3. `tests`: layer 2 as jobs side by side, one per line of `python scripts/ci_shards.py`. Each job is one pytest run, or one slice of a run chosen with `NSF_TEST_SLICE` (`tests/ci_slices.py`): `2/3` is every third test file starting at the second, `2/3:tests` every third test.
+4. `acceptance` (after `check`): `nsf acceptance --all --out acceptance.json`, uploaded as an artifact.
+5. `e2e` (after `check`): installs Chromium with Playwright and runs `scripts/e2e.sh`, in two slices by test file; screenshots uploaded as artifacts.
+
+Why the tests are split: on a runner they do not fit one job's 60 minutes (about 70 minutes on the reference host, about three times that on a runner; `tests/acceptance/test_mcs_final.py` alone needs about an hour there). `bash scripts/check.sh` is still the one command for a person, and it runs every test. `tests/test_ci_shards.py` fails when a test file is in no job or in two, and `tests/test_unique_test_names.py` when two test files share a name, which stops a one-command run at collection.
 
 CI does not run layer 7.
 

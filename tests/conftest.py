@@ -4,6 +4,7 @@ fixed, unpressured memory sample unless a test replaces it (tests/test_resources
 the live ones, so no test builds a keyed provider or spends a paid query unless it stores a key of its own. Pocket
 bridges started by tests put their `nsf pocket invite` control sockets under a per-session XDG_RUNTIME_DIR, never
 the owner's."""
+import os
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,23 @@ import pytest
 GIB = 1024 ** 3
 STEADY = {"total_bytes": 128 * GIB, "available_bytes": 64 * GIB, "swap_total_bytes": 0, "swap_free_bytes": 0,
           "psi": None}
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    """CI runs the suite as jobs side by side: NSF_TEST_SLICE names the part of this run that this job keeps
+    (tests/ci_slices.py). The rest is deselected and counted in the summary; a slice that keeps nothing fails."""
+    spec = os.environ.get("NSF_TEST_SLICE", "").strip()
+    if not spec:
+        return
+    import ci_slices
+    try:
+        kept, dropped = ci_slices.split(items, spec, lambda item: str(item.path))
+    except ValueError as error:
+        raise pytest.UsageError(str(error)) from None
+    if dropped:
+        config.hook.pytest_deselected(items=dropped)
+    items[:] = kept
 
 
 @pytest.fixture(autouse=True)

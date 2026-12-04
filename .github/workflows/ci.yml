@@ -5,10 +5,26 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
-    name: lint, tests, JS checks, numerical reproduction
+  # scripts/ci_shards.py is the one list of the test jobs: on a runner the gate's tests do not fit one job's hour,
+  # so they run side by side, and scripts/check.sh stays the one command for a person (tests/test_ci_shards.py).
+  plan:
+    name: plan the test jobs
     runs-on: ubuntu-latest
-    timeout-minutes: 60   # a test that leaves processes holding the log pipe must not hold a runner for 6 hours
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.plan.outputs.tests }}
+      e2e: ${{ steps.plan.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: |
+          echo "tests=$(python3 scripts/ci_shards.py tests)" >> "$GITHUB_OUTPUT"
+          echo "e2e=$(python3 scripts/ci_shards.py e2e)" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: lint, JS checks, numerical reproduction
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,6 +43,8 @@ jobs:
       - run: echo "NSF_CHROMIUM=$(.venv/bin/python -c 'from playwright.sync_api import sync_playwright as p; m = p().start(); print(m.chromium.executable_path); m.stop()')" >> "$GITHUB_ENV"
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # Chromium's sandbox needs user namespaces (Ubuntu 24.04 runners restrict them); NeuroSciFi never disables the sandbox
       - run: bash scripts/check.sh
+        env:
+          NSF_CHECK_NO_PYTEST: "1"   # the tests are the `tests` jobs below
       # Diagnostic only (Wave 3 lane P): the offline research benchmark's deterministic metrics on this runner, to be
       # compared leaf by leaf with docs/quality/evidence/offline_deterministic_aarch64.json (scripts/diff_deterministic.py).
       - run: .venv/bin/python scripts/bench_wave1.py offline --regime defaults --deterministic-out offline_deterministic.json --out offline_run.json
@@ -39,6 +57,36 @@ jobs:
           path: |
             offline_deterministic.json
             offline_run.json
+
+  tests:
+    name: tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60   # a test that leaves processes holding the log pipe must not hold a runner for 6 hours
+    needs: plan
+    strategy:
+      fail-fast: false    # every part reports, also when another one fails
+      matrix: ${{ fromJSON(needs.plan.outputs.tests) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0    # the default-path comparison's power check reads an earlier commit of this repository
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv .venv -p 3.12
+      - run: uv pip install -p .venv/bin/python -e '.[dev,research,web,web-extract,crypto]'
+      - run: .venv/bin/python -m playwright install --with-deps chromium
+      # the runner's /usr/bin/chromium is a snap shim whose cold start exceeds the render timeout
+      - run: echo "NSF_CHROMIUM=$(.venv/bin/python -c 'from playwright.sync_api import sync_playwright as p; m = p().start(); print(m.chromium.executable_path); m.stop()')" >> "$GITHUB_ENV"
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # Chromium's sandbox needs user namespaces (Ubuntu 24.04 runners restrict them); NeuroSciFi never disables the sandbox
+      - run: .venv/bin/python -m pytest -q $PYTEST_ARGS   # unquoted: several paths, and tests/test_*.py is a glob
+        env:
+          PYTEST_ARGS: ${{ matrix.args }}
+          NSF_TEST_SLICE: ${{ matrix.slice }}
 
   acceptance:
     name: simulated first-release milestones
@@ -58,10 +106,13 @@ jobs:
           path: acceptance.json
 
   e2e:
-    name: browser end-to-end and accessibility (Chromium + axe-core)
+    name: browser end-to-end and accessibility (Chromium + axe-core; ${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: check
+    needs: [plan, check]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.e2e) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -73,8 +124,10 @@ jobs:
       - run: .venv/bin/python -m playwright install --with-deps chromium
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # Chromium's sandbox needs user namespaces (Ubuntu 24.04 runners restrict them); NeuroSciFi never disables the sandbox
       - run: PATH="$PWD/.venv/bin:$PATH" bash scripts/e2e.sh
+        env:
+          NSF_TEST_SLICE: ${{ matrix.slice }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-${{ matrix.id }}
           path: test-results/
