@@ -2,7 +2,8 @@
 // motion engine continuity. Run by tests/presence/test_client_js.py.
 import assert from 'node:assert/strict';
 import * as g from '../../src/neuroscifi/presence/web/geometry.mjs';
-import { plan, nearest } from '../../src/neuroscifi/presence/web/planner.mjs';
+import { plan, planKey, nearest } from '../../src/neuroscifi/presence/web/planner.mjs';
+import { readFileSync } from 'node:fs';
 import { CANONICAL_NAMES, SYSTEM_NAMES } from '../../src/neuroscifi/presence/web/canonical.mjs';
 import { TEMPLATES, composeSpec } from '../../src/neuroscifi/presence/web/composer.mjs';
 import { validateSpec, validateScene, paletteContrastErrors } from '../../src/neuroscifi/presence/web/validator.mjs';
@@ -226,5 +227,24 @@ ok(Object.entries(ind.slots).every(([k, s]) => s.visible === ['body', 'eyeL', 'e
 const indObj = plan({ ...base, concept: 'listening' }, { size: 'indicator' });
 ok(Object.entries(indObj.slots).every(([k, s]) => s.visible === ['body', 'm0', 'm1'].includes(k)), 'indicator of an object doodle keeps its first marks');
 ok(SLOTS.length === 14, 'fixed slot pool');
+
+// ---- re-planning (presence.mjs commit): a new scene exactly when planKey changes
+const controller = readFileSync(new URL('../../src/neuroscifi/presence/web/presence.mjs', import.meta.url), 'utf8');
+ok(/const sig = planKey\(intent, this\.size, spec\);\s*if \(sig !== this\.sig \|\| this\.forceNext\)/.test(controller), 'the controller re-plans by planKey');
+const page = { sig: null, scene: null, plans: 0 };
+const commit = (server) => {   // presence.mjs commit(), without the DOM: interpret, key, plan only when the key changes
+  const intent = interpret(server, { connection: 'ok' }, 1000);
+  const sig = planKey(intent, 'normal', null);
+  if (sig !== page.sig) { page.sig = sig; page.scene = plan(intent, { size: 'normal' }); page.plans++; return true; }
+  return false;
+};
+const two = (partner) => ({ schema: 'nsf.presence.state/1', condition: ['busy'], interaction: [], intensity: 0.5, sources: {}, signals: {},
+  primary: { activity: 'searching', priority: 'foreground', since: 20, task_id: 'a' },
+  activities: [{ activity: 'searching', priority: 'foreground', since: 20, task_id: 'a' }, { activity: partner, priority: 'foreground', since: 10, task_id: 'b' }] });
+ok(commit(two('reasoning')) && page.scene.blend === 'research+reasoning', 'research beside reasoning: the thinking accent');
+ok(!commit(two('reasoning')) && page.plans === 1, 'nothing changes: no re-plan');
+ok(commit(two('consolidating')) && page.scene.blend === 'research+consolidation', 'the partner changes kind at the same priority: re-planned, the cube');
+ok(commit(two('generating')) && page.scene.blend === null, 'the blend ends: re-planned, no accent');
+ok(!commit(two('generating')) && page.plans === 3, 'and stays planned while nothing changes');
 
 console.log(`presence client checks passed: ${checks}`);

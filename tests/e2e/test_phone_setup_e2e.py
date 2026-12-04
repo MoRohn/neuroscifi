@@ -18,6 +18,7 @@ import time
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import AXE, SHOTS
 from neuroscifi.console.server import ConsoleServer
 from neuroscifi.instance import store
@@ -106,7 +107,7 @@ def problems(page):
 def test_add_a_phone_from_the_console_to_a_paired_phone(spark, new_page):
     desk = new_page(1280, 900)
     desk.goto(spark.console.url)
-    desk.locator("#nav a[data-view=phones]").click()
+    nav.go(desk, "phones")
     expect(desk.locator("#h-phones")).to_have_text("Add a phone or tablet")
     expect(desk.locator("#qrSetup svg.qr")).to_have_count(1)
     expect(desk.locator("#qrPair svg.qr")).to_have_count(1)
@@ -131,8 +132,9 @@ def test_add_a_phone_from_the_console_to_a_paired_phone(spark, new_page):
     page.goto(app + "#pair=" + desk.locator("#pairCode").inner_text().replace(" ", ""))
     # The page's first statement removes it (mobile.js). Wait for that instead of reading the address at one instant:
     # on a loaded runner `goto` can return a moment before the module has run. It must be gone within two seconds.
-    page.wait_for_function("() => !location.hash", timeout=2000)
-    assert "#" not in page.url, "the code is removed from the address bar at once"
+    # Since package 3C the address keeps a page, Your Spark (#spark), where the invitation is finished; never the code.
+    page.wait_for_function("() => location.hash === '#spark'", timeout=2000)
+    assert "pair=" not in page.url, "the code is removed from the address bar at once"
     expect(page.locator("#pairhelp")).to_have_text("This device was invited to pair with your Spark. Tap Pair to finish.")
     expect(page.locator("#spark")).to_have_class(re.compile("invited"))
     expect(page.locator("#pairnudge")).to_be_hidden()
@@ -151,6 +153,8 @@ def test_add_a_phone_from_the_console_to_a_paired_phone(spark, new_page):
     second = phone(new_page, ANDROID, trusted=True)
     second.goto(app)
     expect(second.locator("#pairnudge")).to_be_visible()                     # unpaired: where pairing starts
+    second.locator("#pairnudge a").click()                                   # the nudge's link opens Your Spark (3C)
+    expect(second.locator("html[data-view='spark']")).to_have_count(1)
     second.locator("#code").fill(code)
     second.locator("#pairform button").click()
     expect(second.locator("#linkstate")).to_have_text("Paired with Spark")
@@ -159,7 +163,7 @@ def test_add_a_phone_from_the_console_to_a_paired_phone(spark, new_page):
     assert desk.problems == [] and problems(page) == [] and problems(second) == []
 
 
-def test_the_setup_page_guides_an_iphone_until_it_trusts_the_spark(spark, new_page):
+def test_the_setup_page_guides_an_iphone_until_it_trusts_the_spark(spark, new_page, tmp_path):
     bridge.request_invitation(spark.pocket_db)                # what the console's Add a phone does
     untrusted = phone(new_page, IPHONE, trusted=False)
     untrusted.goto(f"http://127.0.0.1:{spark.setup_port}/")
@@ -176,7 +180,11 @@ def test_the_setup_page_guides_an_iphone_until_it_trusts_the_spark(spark, new_pa
     with untrusted.expect_download() as download:
         untrusted.locator("#download").click()
     assert download.value.suggested_filename == "neuroscifi-ca.crt"
-    assert Path(download.value.path()).read_bytes()[:1] == b"\x30"
+    # save_as, not path(): a remote browser (WebKit runs in a container, ADR-107) has no local path for the download;
+    # Playwright streams it here in both engines
+    saved = tmp_path / "neuroscifi-ca.crt"
+    download.value.save_as(saved)
+    assert saved.read_bytes()[:1] == b"\x30"
     trusted = phone(new_page, ANDROID, trusted=True, bypass_csp=True)   # bypass only so axe can be injected
     trusted.goto(f"http://127.0.0.1:{spark.setup_port}/")
     expect(trusted.locator("li[data-os=android]")).to_be_visible()
@@ -202,7 +210,7 @@ def test_console_add_a_phone_when_pocket_is_not_running(tmp_path, new_page):
     try:
         page = new_page(1280, 900, bypass_csp=True)                    # bypass only so axe can be injected
         page.goto(console.url)
-        page.locator("#nav a[data-view=phones]").click()
+        nav.go(page, "phones")
         expect(page.locator("#phoneStopped")).to_be_visible()
         expect(page.locator("#phoneStopped")).to_contain_text("nsf start")
         expect(page.locator("#phoneCodes")).to_be_hidden()

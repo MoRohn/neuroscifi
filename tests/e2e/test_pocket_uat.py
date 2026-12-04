@@ -6,6 +6,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import AXE, SHOTS, pair
 
 PASS = "correct horse battery"
@@ -24,12 +25,14 @@ def dialogs(page):
 
 
 def predict(page, goal="work"):
+    nav.show(page, "#goal")       # each control on its own page (package 3C): the Field session
     page.locator("#goal").select_option(goal)
     page.locator("#predict").click()
     expect(page.locator("#feedback")).to_be_visible()
 
 
 def unlock(page, passphrase=PASS, opened=True):
+    nav.show(page, "#pass")       # Device memory
     if not page.locator("#pass").is_visible():
         page.locator("summary", has_text="Keep episodes on this device").click()
     page.locator("#pass").fill(passphrase)
@@ -43,6 +46,7 @@ def page_y(page, selector):
 
 
 def share_tag(page, tag="walk", learn=True):
+    nav.show(page, "#mark")
     page.locator(f'[data-tag="{tag}"]').click()
     page.locator("#learn").set_checked(learn)
     page.locator("#save").click()
@@ -69,7 +73,7 @@ def test_double_tap_outcome_keeps_the_episode(bridge, new_page, outcome):
     box = button.bounding_box()
     button.scroll_into_view_if_needed()
     box = button.bounding_box()
-    memory_top = page_y(page, "#localmem")
+    below = page_y(page, "#sensor")             # the section after the outcome buttons on their page
     page.evaluate("""() => { window.clicked = []; document.addEventListener('click',
         e => window.clicked.push((e.target.textContent || '').trim()), true); }""")
     button.dblclick()
@@ -81,7 +85,7 @@ def test_double_tap_outcome_keeps_the_episode(bridge, new_page, outcome):
     under = page.evaluate("([x, y]) => document.elementFromPoint(x, y)?.textContent?.trim() || ''",
                           [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2])
     assert under not in ("Forget here", "Share episode"), under
-    assert abs(page_y(page, "#localmem") - memory_top) < 1, "layout below the outcome stays put"
+    assert abs(page_y(page, "#sensor") - below) < 1, "layout below the outcome stays put"
     assert not page.problems, page.problems
 
 
@@ -94,6 +98,7 @@ def test_forget_here_needs_confirmation(bridge, new_page):
     page.wait_for_timeout(800)
     page.evaluate("window.confirm = (m) => { window.lastConfirm = m; return window.nextConfirm; }")
     page.evaluate("window.nextConfirm = false")
+    nav.show(page, "#historyLocal")             # kept episodes are listed under Device memory
     page.get_by_role("button", name=re.compile("^Forget here")).click()
     expect(page.locator("#historyLocal li")).to_have_count(1)
     assert "cannot be undone" in page.evaluate("window.lastConfirm")
@@ -113,6 +118,7 @@ def test_forget_pairing_also_removes_the_vault_copy(bridge, new_page):
     page.locator("#rememberpair").click()
     expect(page.locator("#fieldmsg")).to_have_text("Pairing protected by this vault for 24 hours.")
     assert "auth" in json.loads(page.evaluate("localStorage.getItem('neuroscifi.field.v1')"))
+    nav.show(page, "#unpair")
     page.locator("#unpair").click()
     page.wait_for_load_state()
     expect(page.locator("#linkstate")).to_have_text("Phone only")
@@ -120,11 +126,14 @@ def test_forget_pairing_also_removes_the_vault_copy(bridge, new_page):
     unlock(page)
     expect(page.locator("#vaultstatus")).to_have_text("Vault unlocked")
     expect(page.locator("#linkstate")).to_have_text("Phone only")
+    nav.show(page, "#pairform")
     expect(page.locator("#pairform")).to_be_visible()
 
 
 def test_restored_credential_is_validated_before_paired(bridge, new_page):
-    page = new_page()
+    # page.route below: WebKit's routing does not see a worker-controlled page, so in WebKit the page gets no worker
+    # (conftest new_page routed=True; WEBKIT_RUNTIME.md, "Limits of this WebKit")
+    page = new_page(routed=True)
     page.goto(bridge.url)
     pair(page)
     unlock(page)
@@ -155,6 +164,7 @@ def test_restored_credential_is_validated_before_paired(bridge, new_page):
     unlock(page)
     expect(page.locator("#linkstate")).to_have_text("Not paired · pair again")
     expect(page.locator("#message")).to_have_text("Your Spark no longer accepts this pairing. Pair again.")
+    nav.show(page, "#pairform")
     expect(page.locator("#pairform")).to_be_visible()
     page.wait_for_function("() => !('auth' in JSON.parse(localStorage.getItem('neuroscifi.field.v1')))")
 
@@ -167,6 +177,7 @@ def test_revoked_pairing_is_explained(bridge, new_page, action):
     pair(page)
     erase_on_spark(bridge)
     if action == "share":
+        nav.show(page, "#mark")
         page.locator('[data-tag="rest"]').click()
         page.locator("#save").click()
     elif action == "refresh":
@@ -175,6 +186,7 @@ def test_revoked_pairing_is_explained(bridge, new_page, action):
         page.locator("#linkdevice").click()
     expect(page.locator("#message")).to_have_text("Your Spark no longer accepts this pairing. Pair again.")
     expect(page.locator("#linkstate")).to_have_text("Not paired · pair again")
+    nav.show(page, "#pairform")
     expect(page.locator("#pairform")).to_be_visible()
     expect(page.locator("#paired")).to_be_hidden()
     if action == "share":
@@ -188,6 +200,7 @@ def test_focus_after_keyboard_actions(bridge, new_page):
     page = new_page()
     page.goto(bridge.url)
     pair(page)
+    nav.show(page, "#mark")
     page.locator('[data-tag="walk"]').click()
     page.locator("#save").focus()
     page.keyboard.press("Enter")
@@ -223,6 +236,7 @@ def test_mute_double_click(bridge, new_page):
     page.goto(bridge.url)
     pair(page)
     share_tag(page, "walk", True)
+    nav.show(page, "#patterns")                 # Evening review
     page.get_by_role("button", name="Stop learning this pattern: activity").dblclick()
     expect(page.locator("#message")).to_have_text("Learning paused for activity. 1 observation no longer changes the forecast.")
     page.wait_for_timeout(300)
@@ -245,8 +259,11 @@ def test_goal_select_reverts_while_prediction_pending(bridge, new_page):
 
 # ---- Pocket UX 1, U-20: pairing failures say what went wrong -------------------------------------------------------
 def test_pairing_errors_are_distinct(bridge, new_page):
-    page = new_page()
+    # page.route below: WebKit's routing does not see a worker-controlled page, so in WebKit the page gets no worker
+    # (conftest new_page routed=True; WEBKIT_RUNTIME.md, "Limits of this WebKit")
+    page = new_page(routed=True)
     page.goto(bridge.url)
+    nav.go(page, "spark")
     page.locator("#code").fill("not-the-code")
     page.locator("#pairform button").click()
     expect(page.locator("#message")).to_have_text(
@@ -261,6 +278,7 @@ def test_pairing_errors_are_distinct(bridge, new_page):
     pair(page, "used-code")
     other = new_page()
     other.goto(bridge.url)
+    nav.go(other, "spark")
     other.locator("#code").fill("used-code")
     other.locator("#pairform button").click()
     expect(other.locator("#message")).to_contain_text("That code was not accepted.")
@@ -268,7 +286,9 @@ def test_pairing_errors_are_distinct(bridge, new_page):
 
 # ---- Pocket UX 2, U-19: the header shows when the Spark cannot be reached -----------------------------------------
 def test_reachability_in_the_header(bridge, new_page):
-    page = new_page()
+    # page.route below: WebKit's routing does not see a worker-controlled page, so in WebKit the page gets no worker
+    # (conftest new_page routed=True; WEBKIT_RUNTIME.md, "Limits of this WebKit")
+    page = new_page(routed=True)
     page.goto(bridge.url)
     pair(page)
     page.route("**/api/state", lambda route: route.abort())
@@ -301,6 +321,7 @@ def test_insufficient_evidence_is_explained(bridge, new_page):
 def test_image_errors_are_specific(bridge, new_page):
     page = new_page()
     page.goto(bridge.url)
+    nav.show(page, "#screenfile")
     page.locator("summary", has_text="Screen and device signals").click()
     page.locator("#screenfile").set_input_files(files=[{"name": "notes.txt", "mimeType": "text/plain", "buffer": b"x"}])
     expect(page.locator("#fieldmsg")).to_have_text(
@@ -314,6 +335,7 @@ def test_vault_hints(bridge, new_page):
     page = new_page()
     asked = dialogs(page)
     page.goto(bridge.url)
+    nav.show(page, "#wipe")
     page.locator("summary", has_text="Keep episodes on this device").click()
     page.locator("#wipe").click()
     expect(page.locator("#fieldmsg")).to_have_text("No local vault to erase.")
@@ -334,8 +356,10 @@ def test_double_tap_share_episode_and_link(bridge, new_page):
     pair(page)
     predict(page)
     page.get_by_role("button", name="Continued").click()
+    nav.show(page, "#historyLocal")
     page.get_by_role("button", name=re.compile("^Share episode")).dblclick()
     expect(page.locator("#fieldmsg")).to_contain_text("Spark received episode")
+    nav.show(page, "#linkdevice")
     page.locator("#linkdevice").dblclick()
     expect(page.locator("#handoff")).to_contain_text("Enter on your other device")
     page.wait_for_timeout(700)
@@ -345,18 +369,30 @@ def test_double_tap_share_episode_and_link(bridge, new_page):
 
 
 # ---- Pocket UX 11, 12, U-10, U-11, U-24: target sizes and layout ---------------------------------------------------
+# The pages an unpaired Pocket opens (destinations.mjs): Research and Voice need the Spark's leave
+PAGES = [e["id"] for e in nav.destinations() if e["app"] == "pocket" and not e["needs"]]
+
+
 @pytest.mark.parametrize("size", [(390, 844), (768, 1024), (1024, 768), (1280, 800)])
 def test_targets_and_labels(bridge, new_page, size):
     page = new_page(*size)
     page.goto(bridge.url)
     pair(page)
     page.locator("details").evaluate_all("els => els.forEach(e => e.open = true)")
-    for box in (c.bounding_box() for c in page.locator("input[type=checkbox]").all() if c.is_visible()):
-        assert box["width"] >= 24 and box["height"] >= 24, box
-    for box in (a.bounding_box() for a in page.locator("nav a").all() if a.is_visible()):
-        assert box["height"] >= 44, box
+    for dest in PAGES:                          # one page at a time since package 3C
+        nav.go(page, dest)
+        for box in (c.bounding_box() for c in page.locator("input[type=checkbox]").all() if c.is_visible()):
+            assert box["width"] >= 24 and box["height"] >= 24, (dest, box)
+    page.locator("#menuBtn").click()            # the page links are the menu's entries since package 3C
+    page.wait_for_function("() => !document.getAnimations().some(a => a.playState === 'running')")   # opened
+    links = [a.bounding_box() for a in page.locator("#menu a[href]").all() if a.is_visible()]
+    assert links and all(box["height"] >= 44 for box in links), links
+    page.keyboard.press("Escape")
+    expect(page.locator("#menu")).to_be_hidden()
+    nav.show(page, "#pass")
     label, field = page.locator('label[for="pass"]').bounding_box(), page.locator("#pass").bounding_box()
     assert label["y"] + label["height"] <= field["y"] + 1, "passphrase label sits above its field"
+    nav.show(page, "#refresh")
     refresh, link = page.locator("#refresh").bounding_box(), page.locator("#linkdevice").bounding_box()
     gap = link["x"] - (refresh["x"] + refresh["width"]) if abs(link["y"] - refresh["y"]) < 2 else link["y"] - (refresh["y"] + refresh["height"])
     assert gap >= 8, (refresh, link)
@@ -462,9 +498,14 @@ def test_axe_zero_violations(bridge, new_page, size):
     share_tag(page)
     predict(page)
     page.locator("details").evaluate_all("els => els.forEach(e => e.open = true)")
-    assert axe(page) == []
+    for dest in PAGES:                          # every page, one at a time since package 3C
+        nav.go(page, dest)
+        assert (dest, axe(page)) == (dest, [])
+    nav.go(page, "field")
     page.get_by_role("button", name="Continued").click()
     expect(page.locator("#historyLocal li")).to_have_count(1)
+    assert axe(page) == []
+    nav.go(page, "localmem")                    # the kept episode, listed under Device memory
     assert axe(page) == []
     SHOTS.mkdir(exist_ok=True)
     page.screenshot(path=str(SHOTS / f"pocket-uat-{size[0]}.png"), full_page=True)
@@ -483,6 +524,7 @@ def test_research_stage_is_one_persistent_live_region(research_spark, new_page):
     page = new_page()
     page.goto(research_spark.url)
     pair(page)
+    nav.go(page, "research")                    # pairing is on Your Spark; the composer is on Research
     page.locator("#objective").fill("What is the latest version of the Zephyr compiler?")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchstage")).to_contain_text("Queued")
@@ -495,9 +537,12 @@ def test_research_stage_is_one_persistent_live_region(research_spark, new_page):
 
 
 def test_research_writes_paused_is_explained(research_spark, new_page):
-    page = new_page()
+    # page.route below: WebKit's routing does not see a worker-controlled page, so in WebKit the page gets no worker
+    # (conftest new_page routed=True; WEBKIT_RUNTIME.md, "Limits of this WebKit")
+    page = new_page(routed=True)
     page.goto(research_spark.url)
     pair(page)
+    nav.go(page, "research")
     page.route("**/api/research_submit", lambda route: route.fulfill(
         status=507, content_type="application/json", body='{"error":"writes_paused"}'))
     page.locator("#objective").fill("Zephyr compiler release notes")
@@ -512,6 +557,7 @@ def test_research_counter_counts_bytes(research_spark, new_page):
     page = new_page()
     page.goto(research_spark.url)
     pair(page)
+    nav.go(page, "research")
     question = "量子" * 150
     page.locator("#objective").fill(question)
     size = len(json.dumps({"objective": question}, ensure_ascii=False, separators=(",", ":")).encode())
@@ -537,6 +583,7 @@ def test_share_episode_on_a_different_row_is_never_dropped(bridge, new_page):
         predict(page)
         page.get_by_role("button", name=outcome).click()
         page.wait_for_timeout(800)
+    nav.show(page, "#historyLocal")
     shares = page.get_by_role("button", name=re.compile("^Share episode"))
     expect(shares).to_have_count(2)
     shares.nth(0).click()
@@ -571,6 +618,7 @@ def test_revoked_pairing_clears_the_research_message(research_spark, new_page):
     page = new_page()
     page.goto(research_spark.url)
     pair(page)
+    nav.go(page, "research")                    # pairing is on Your Spark; the composer is on Research
     page.locator("#objective").fill("Zephyr compiler release notes")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
@@ -596,7 +644,9 @@ def test_expired_link_code_is_removed(bridge, new_page):
 
 def test_pocket_shows_copies_and_independent_sources(research_spark, new_page):
     """Parity with the console (U-18): "N copies, 1 independent source" when the report carries the fields."""
-    page = new_page()
+    # page.route below: WebKit's routing does not see a worker-controlled page, so in WebKit the page gets no worker
+    # (conftest new_page routed=True; WEBKIT_RUNTIME.md, "Limits of this WebKit")
+    page = new_page(routed=True)
 
     def patched(route):
         body = route.fetch().json()
@@ -608,6 +658,7 @@ def test_pocket_shows_copies_and_independent_sources(research_spark, new_page):
     page.route("**/api/research_get", patched)
     page.goto(research_spark.url)
     pair(page)
+    nav.go(page, "research")                    # pairing is on Your Spark; the composer is on Research
     page.locator("#objective").fill("What is the latest version of the Zephyr compiler?")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchstage")).to_contain_text("Queued")
@@ -632,6 +683,7 @@ def test_revocation_during_the_post_submit_refresh_leaves_no_stale_refusal(resea
         route.continue_()
 
     page.route("**/api/research_list", hold_list)
+    nav.go(page, "research")
     page.locator("#objective").fill("Zephyr compiler release notes")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
@@ -677,13 +729,16 @@ def test_restart_right_after_pairing_recovers_without_a_reload(research_spark, n
             route.abort()
     page.route("**/api/episodes", fail_first)
     page.route("**/api/voice_status", fail_first)
+    nav.go(page, "spark")
     page.locator("#code").fill("test-only")
     page.locator("#pairform button").click()
     expect(page.locator("#linkstate")).to_have_text("Paired · Spark unreachable")
+    page.locator("#menuBtn").click()            # Research's and Voice's entries are in the menu (package 3C)
     expect(page.locator("#navresearch")).to_be_hidden()
     expect(page.locator("#linkstate")).to_have_text("Paired with Spark", timeout=10_000)
     expect(page.locator("#navresearch")).to_be_visible()
-    expect(page.locator("#researchform")).to_be_visible()
     expect(page.locator("#navvoice")).to_be_visible()
+    page.locator("#navresearch").click()
+    expect(page.locator("#researchform")).to_be_visible()
     assert page.evaluate("() => window.pocketToken()"), "still paired: no reload, no new code"
     assert failed == ["episodes", "voice_status"], failed

@@ -38,6 +38,9 @@ results stay negative.
 | The rehearsal, the look, its replication | not run |
 | Waves 2-C, 3, 5, 6 and 7 (the source-relation track is withdrawn; background work, the console and Pocket surfaces, the later mechanisms) | not started |
 
+No freeze is possible yet: eight product lines import in ways the pinned-files rule refuses (the list is in
+KNOWN_LIMITATIONS 10.2), and two tests in `tests/acceptance/test_mcs_final.py` pin that list.
+
 With M1 not active an individual's beliefs, decisions and tables are as before: an independent twin run against
 the code before it (40 pairs, every setting of `mcs_plasticity`, individuals holding no MCS record) gave identical
 results, with no MCS record written. That run was made on the tree just before four last small changes (a hint's

@@ -12,12 +12,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import threading
 import time
+from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import expect
 
-from conftest import AXE, SHOTS, pair
+import nav
+from conftest import AXE, NO_WEBKIT_NOTIFICATIONS, SHOTS, pair
+from neuroscifi.instance import store
 from neuroscifi.pocket import server as bridge
+from neuroscifi.webcortex import state
 from test_pocket_research_e2e import QUESTION, Spark, ask
 from test_pocket_uat import unlock
 
@@ -115,6 +119,7 @@ def record_notifications(page):
     return worker
 
 
+@pytest.mark.chromium_only(NO_WEBKIT_NOTIFICATIONS)
 def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     spark, fake = pushing, pushing.fake
     endpoint = fake.origin + "/push/phone-1"
@@ -124,6 +129,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     page.goto(spark.url)
     expect(page.locator("#offlinestate")).to_have_text("Offline shell ready")
     pair(page)
+    nav.go(page, "spark")            # the push switch is with the notices on Your Spark, its settings page (3C)
     expect(page.locator("#pushbox")).to_be_visible()
     expect(page.locator("#pushhelp")).to_contain_text("Uses your browser vendor's push service; no question text is sent.")
     expect(page.locator("#pushhint")).to_be_hidden()
@@ -154,7 +160,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     deliver(page, spark)   # the push service hands it to the browser
     expect(page.locator("#researchmsg")).to_have_text("A push from your Spark arrived on this device.")
     wait(page, lambda: worker.evaluate("self.shown.length"))
-    assert worker.evaluate("self.shown") == [{"title": "NeuroSciFi Pocket", "body": "Your Spark finished a research task.",
+    assert worker.evaluate("self.shown") == [{"title": "Pocket", "body": "Your Spark finished a research task.",
                                               "tag": "pocket-push", "icon": "/icon-192.png"}]
 
     ask(page)
@@ -164,6 +170,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     assert all(QUESTION not in json.dumps(r["headers"]) + r["path"] for r in fake.requests), "no question text"
     expect(page.locator(".rstage")).to_have_text("Completed")
 
+    nav.go(page, "spark")
     page.locator("#pushswitch").uncheck()
     expect(page.locator("#researchmsg")).to_have_text("Push off. Your Spark no longer sends to this device, and this "
                                                       "browser dropped its push subscription.")
@@ -172,6 +179,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     assert not page.problems, page.problems
 
 
+@pytest.mark.chromium_only(NO_WEBKIT_NOTIFICATIONS)
 def test_unpairing_drops_the_subscription_on_the_spark_and_in_the_browser(pushing, new_page):
     spark = pushing
     page = new_page()
@@ -179,9 +187,11 @@ def test_unpairing_drops_the_subscription_on_the_spark_and_in_the_browser(pushin
     page.add_init_script(STUB.replace("ENDPOINT", json.dumps(spark.fake.origin + "/push/phone-2")))
     page.goto(spark.url)
     pair(page)
+    nav.go(page, "spark")
     page.locator("#pushswitch").check()
     expect(page.locator("#pushstate")).to_contain_text("subscribed on your Spark")
     assert len(stored(spark)) == 1
+    nav.show(page, "#unpair")
     page.locator("#unpair").click()   # Forget this pairing and its records (the dialog is accepted)
     expect(page.locator("#linkstate")).to_have_text("Phone only")
     assert stored(spark) == []
@@ -194,6 +204,7 @@ def hide(page, hidden):
         document.dispatchEvent(new Event('visibilitychange')); }""", hidden)
 
 
+@pytest.mark.chromium_only(NO_WEBKIT_NOTIFICATIONS)
 def test_leaving_pocket_keeps_push_and_revocation_drops_it(pushing, new_page):
     """Leaving Pocket locks the vault, which unpairs the tab (POC-07): the push subscription must survive that, since
     a closed Pocket is what push is for. A pairing the Spark erased drops it in the browser too."""
@@ -206,6 +217,7 @@ def test_leaving_pocket_keeps_push_and_revocation_drops_it(pushing, new_page):
     unlock(page)
     page.locator("#rememberpair").click()
     expect(page.locator("#fieldmsg")).to_have_text("Pairing protected by this vault for 24 hours.")
+    nav.go(page, "spark")
     page.locator("#pushswitch").check()
     expect(page.locator("#pushstate")).to_contain_text("subscribed on your Spark")
     hide(page, True)    # the vault locks and the tab forgets the pairing
@@ -248,12 +260,14 @@ def test_without_push_support_pocket_still_works_and_explains(pushing, new_page)
     spark.bridge.invite("other-code")
     other.goto(spark.url)
     pair(other, "other-code")
+    nav.go(other, "research")
     expect(other.locator("#researchform")).to_be_visible()
     expect(other.locator("#pushbox")).to_be_hidden()
     expect(other.locator("#pushhint")).to_be_hidden()
     assert not phone.problems and not desktop.problems and not other.problems
 
 
+@pytest.mark.chromium_only(NO_WEBKIT_NOTIFICATIONS)
 @pytest.mark.parametrize("size", [(390, 844), (820, 1180)])
 def test_push_controls_pass_axe(pushing, new_page, size):
     spark = pushing
@@ -262,10 +276,11 @@ def test_push_controls_pass_axe(pushing, new_page, size):
     page.add_init_script(STUB.replace("ENDPOINT", json.dumps(spark.fake.origin + "/push/axe")))
     page.goto(spark.url)
     pair(page)
+    nav.go(page, "spark")
     page.locator("#pushswitch").check()
     expect(page.locator("#pushstate")).to_contain_text("subscribed on your Spark")
-    page.locator("#researchtasks").scroll_into_view_if_needed()
-    page.locator("#researchtasks").screenshot(path=str(SHOTS / f"pocket-push-{size[0]}.png"))
+    page.locator("#pushbox").scroll_into_view_if_needed()
+    page.locator("#spark").screenshot(path=str(SHOTS / f"pocket-push-{size[0]}.png"))
     page.add_script_tag(path=str(AXE))
     found = page.evaluate("""axe.run(document,{resultTypes:['violations']}).then(r =>
         r.violations.map(v => ({id:v.id, impact:v.impact, nodes:v.nodes.map(n => n.target.join(' '))})))""")
@@ -288,9 +303,11 @@ def test_a_device_turns_push_off_without_the_vault_or_a_pairing(pushing, new_pag
     page = new_page()
     page.add_init_script(KEPT)
     page.goto(pushing.url)
+    nav.go(page, "spark")
     expect(page.locator("#pushoptout")).to_be_hidden()                  # no subscription: nothing to offer
     page.evaluate("sessionStorage.setItem('kept', '1')")
     page.reload()                                                         # reopened: not paired, no vault
+    nav.go(page, "spark")                                                 # the offer is on Your Spark
     expect(page.locator("#pushoptout")).to_be_visible()
     page.get_by_role("button", name="Turn off push on this device").click()
     expect(page.locator("#pushoptoutmsg")).to_contain_text("Push is off on this device.")
@@ -302,3 +319,30 @@ def test_a_device_turns_push_off_without_the_vault_or_a_pairing(pushing, new_pag
     expect(page.locator("#pushoptout")).to_be_hidden()
     assert not page.problems
 
+
+
+def test_the_push_box_leaves_with_research_when_the_spark_turns_research_off(pushing, new_page):
+    """As at HEAD, where the push box sat inside the research tasks: on Your Spark it shows only while the Spark allows
+    research, also after the Spark has refused research during the session (a 404 to a research request)."""
+    spark = pushing
+    page = new_page()
+    refused = []
+    page.on("response", lambda r: refused.append(r.url) if r.status == 404 else None)
+    page.goto(spark.url)
+    pair(page)
+    nav.go(page, "spark")
+    expect(page.locator("#pushbox")).to_be_visible()
+    with closing(store.connect(spark.instance)) as db:
+        state.set_config(db, {"enabled": True, "pocket_research": False, "min_domain_interval": 0.0}, time.time())
+    nav.go(page, "research")                       # its list is asked for again (every 10 s), and the Spark says 404
+    expect(page.locator("#researchmsg")).to_have_text("Research is not available from this Spark.", timeout=20_000)
+    nav.go(page, "spark")
+    expect(page.locator("#h-spark")).to_be_visible()
+    expect(page.locator("#pushbox")).to_be_hidden()
+    expect(page.locator("#pushhint")).to_be_hidden()
+    expect(page.locator("#researchnotify")).to_be_hidden()
+    # the only console lines are the browser's own reports of the Spark's 404s, and every 404 is a research request
+    # (the refusal this test asks for): a 404 for anything else, a module or an icon, fails here
+    assert refused and all(urlsplit(u).path.rsplit("/", 1)[-1].startswith("research_") for u in refused), refused
+    assert page.problems == ["Failed to load resource: the server responded with a status of 404 (Not Found)"] * len(
+        refused), (page.problems, refused)

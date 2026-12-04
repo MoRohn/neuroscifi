@@ -1,0 +1,35 @@
+{
+ "state": "reasoning",
+ "fixture": "reasoning_model",
+ "note": "planned from a real state the aggregator derived (tests/presence/fixtures/cognitive_states.json); not a drawing",
+ "intent": {
+  "activity": "reasoning",
+  "priority": "foreground",
+  "concept": "thinking",
+  "state": "reasoning",
+  "states": [
+   "reasoning"
+  ],
+  "blend": null,
+  "subtle": false,
+  "condition": [],
+  "others": [],
+  "short": "Reasoning",
+  "text": "Reasoning (step 4 of 4). “Was the Zephyr compiler version 4.2.0 released?”. The local model is writing an answer from the collected evidence."
+ },
+ "plan": {
+  "concept": "thinking",
+  "tier": "A",
+  "blend": null,
+  "breathe": false,
+  "slots": {
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[50,50]},
+   "eyeL": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[43.5,49]},
+   "eyeR": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[56.5,49]},
+   "m0": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["swing"],"centre":[50.5,52]},
+   "a0": {"tone":"blue","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[71,9]},
+   "a1": {"tone":"blue","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[79,14.5]},
+   "a2": {"tone":"blue","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[82,23.5]}
+  }
+ }
+}

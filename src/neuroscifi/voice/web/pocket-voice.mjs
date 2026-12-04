@@ -4,7 +4,6 @@
 import { mountPocket } from "./voice-ui.mjs";
 
 const section = document.getElementById("voice");
-const nav = document.getElementById("navvoice");
 let mounted = null;
 
 async function available() {
@@ -21,9 +20,12 @@ async function available() {
 }
 
 document.addEventListener("pocketpair", async (e) => {
-  if (!section || !nav) return;
+  if (!section) return;
   const on = e.detail.paired && await available();
-  section.hidden = nav.hidden = !on;
+  section.hidden = !on;
+  // the menu's Voice entry (#navvoice, built by the shell from destinations.mjs) follows the same answer
+  window.pocketCaps = { ...window.pocketCaps, voice: !!on };
+  document.dispatchEvent(new CustomEvent("pocketcaps"));
   if (!on) {
     if (mounted) { await mounted.client.stop().catch(() => {}); mounted.stop(); mounted = null; }
     return;

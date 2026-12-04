@@ -1,0 +1,41 @@
+{
+ "blend": "background-beside",
+ "fixture": "blend_background_beside",
+ "note": "planned from a real state the aggregator derived (tests/presence/fixtures/cognitive_states.json); not a drawing",
+ "intent": {
+  "activity": "searching",
+  "priority": "foreground",
+  "concept": "researching",
+  "state": "research",
+  "states": [
+   "research"
+  ],
+  "blend": null,
+  "subtle": false,
+  "condition": [
+   "busy"
+  ],
+  "others": [
+   "reading (background)"
+  ],
+  "short": "Searching for sources",
+  "text": "Searching for sources (step 1 of 4). “Was the Zephyr compiler version 4.2.0 released?”. Also: reading sources. Note: busy."
+ },
+ "plan": {
+  "concept": "researching",
+  "tier": "A",
+  "blend": null,
+  "breathe": false,
+  "slots": {
+   "ground": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,88]},
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[27.6,57.3]},
+   "eyeL": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[25.9,53]},
+   "eyeR": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[32.1,53]},
+   "m0": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["swing"],"centre":[63.8,39.6]},
+   "m1": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[55,66.5]},
+   "m2": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[66,66.5]},
+   "a0": {"tone":"yellow","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["twinkle"],"centre":[87,14]},
+   "a3": {"tone":"mint","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["orbit"],"centre":[18.9,20.9]}
+  }
+ }
+}

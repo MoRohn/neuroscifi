@@ -6,14 +6,14 @@ colour scheme the app was given.
 
 | File (`.webp` / `.png`) | Viewport → image (px) | Caption |
 |---|---|---|
-| `hero-light`, `hero-dark` | composite → 1600 × 867 | The Presence entity on every device: the console's research view, Pocket on a tablet and Pocket on a phone, all reading sources for a question one of them sent. |
+| `hero-light`, `hero-dark` | composite → 1600 × 867 | The Presence entity on every device, each header with only the brain emblem and the menu button: the console's Research page (entity in its column), Pocket's Research on a tablet (entity in a band) and Pocket's Presence page on a phone (entity large above the ask box), all reading sources for a question one of them sent. |
 | `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console research report: a model-written answer with citations and claim states, the knowledge gaps and the quoted evidence; the entity beside it reads sources for the next question. |
-| `pocket-phone-light`, `pocket-phone-dark` | 390 × 844, touch → 780 × 1688 | Pocket on a paired phone: the entity on its stage above the research form while the Spark reads sources for the phone's question. |
-| `pocket-tablet-light`, `pocket-tablet-dark` | 820 × 1180, touch → 1100 × 1583 | Pocket on a second device linked with the phone's hand-off code: the phone's question continued here, with its finished, cited report. |
-| `voice-light`, `voice-dark` | 1280 × 900 → 1600 × 1125 | Console Voice view: a text-only voice session with an answered research question and a second question in progress, and the Voice check panel open. |
-| `setup-console-light`, `setup-console-dark` | 1280 × 860 → 1280 × 860 | The console's Add a phone (ADR-043): code 1 (trust your Spark) and code 2 (pair this phone), waiting for the phone. |
+| `pocket-phone-light`, `pocket-phone-dark` | 390 × 844, touch → 780 × 1688 | Pocket on a paired phone, on its Presence page: the entity large above the ask box while the Spark reads sources for the phone's question. |
+| `pocket-tablet-light`, `pocket-tablet-dark` | 820 × 1180, touch → 1100 × 1583 | Pocket's Research page on a second device linked with the phone's hand-off code: the entity in a band under the header, the phone's question continued here with its finished, cited report, and the ask box over the lower part of the page. |
+| `voice-light`, `voice-dark` | 1280 × 900 → 1600 × 1125 | Console Voice page, scrolled to the Voice check: a text-only voice session with an answered research question and a second question in progress. |
+| `setup-console-light`, `setup-console-dark` | 1280 × 860 → 1280 × 860 | The console's Add a phone (ADR-043), with the small entity in the header: code 1 (trust your Spark) and code 2 (pair this phone), waiting for the phone. |
 | `setup-phone-light`, `setup-phone-dark` | 390 × 844, touch, iPhone user agent, full page → 640 px wide | The phone setup page that code 1 opens, with the iPhone steps, before the phone trusts the Spark. |
-| `entity-alive-light`, `entity-alive-dark` (`.webp`, animated) | 640 × 560, stage region → 480 px wide, 20 fps, about 37 s | The entity morphing through all 23 Presence Cortex compositions (18 canonical, 5 system) in a shuffled order, each named under it. It ends on the composition it began with, so the loop has no jump. |
+| `entity-alive-light`, `entity-alive-dark` (`.webp`, animated) | 640 × 560, stage region → 480 px wide, 20 fps, about 35 s | The entity morphing through the 22 Presence Cortex compositions that a state can draw, in a shuffled order, each named under it (the 23rd, "working", is a body that only composed scenes use: no state draws it, so the harness cannot show it). It ends on the composition it began with, so the loop has no jump. |
 | `omnimind-kept-light`, `omnimind-kept-dark` | 1440 × 1400 → 1600 × 1556 | OMNIMIND in the console's Made and kept view: five files the owner handed over (a table, a short report, a picture, a recording, a workbook), each with what it is, and two things NeuroSciFi made from them, each marked "Made by NeuroSciFi, not evidence". |
 | `omnimind-table-light`, `omnimind-table-dark` | 1440 × 1100 → 1600 × 1222 | A table the owner handed over, shown as it was read (12 months, 2 columns), what was made from it, how it relates to the report ("visitors-report.md describes this", labelled the system's claim, not evidence) and the technical detail in words: one line per column and the reader's notes. |
 | `omnimind-chart-light`, `omnimind-chart-dark` | 1440 × 1100 → 1600 × 1222 | A bar chart NeuroSciFi made from that table when asked to "compare visitors by month", labelled "Made by NeuroSciFi, not evidence" and checked afterwards by an independent reader of the file. |
@@ -33,7 +33,8 @@ directory, from the end-to-end test helpers in `tests/e2e`:
   whose page reads are slowed down. That task is still reading during the capture.
 - **Pocket**: `test_pocket_research_e2e.Spark` (bridge and instance with Pocket research on) with a running research
   worker and the same model stand-in. The phone pairs, asks a question and links the tablet with its hand-off code.
-  The tablet opens that question's report. The phone then asks a second question, which is read slowly.
+  The tablet opens that question's report. The phone then asks a second question, which is read slowly, and is
+  shown on its Presence page.
 - **Voice**: the same console setup with `test_voice_e2e._ScriptedEngines` (in-process engines that report ready; no
   speech service is used) and a **text-only** session: the questions are typed, so the transcript is genuine. The
   engines' "ready" health line comes from the scripted engines.
@@ -43,9 +44,11 @@ directory, from the end-to-end test helpers in `tests/e2e`:
   control socket, and a console pointed at it. The codes encode that scratch instance's addresses and a one-use code
   that expires with it.
 - **Entity clip**: the presence gallery (`/presence/gallery`, the console's development page) of the console setup,
-  motion ON. Its live harness sets one synthetic state per composition, for every name the gallery itself lists, in
-  an order shuffled once with a fixed seed (`REEL_SEED`; the same order in both themes and on every regeneration, as
-  a README cannot shuffle when it is viewed). Each is held 1.6 seconds, the morph into it included. The interpreter,
+  motion ON. Its live harness sets one synthetic state per composition: for each name the gallery lists, the state
+  the production interpreter draws it for (an activity, one of the four concepts the server may set, background
+  work nobody waits on, or a lost connection). A name no state draws is left out and printed by the script (today
+  "working"). The order is shuffled once with a fixed seed (`REEL_SEED`; the same order in both themes and on every
+  regeneration, as a README cannot shuffle when it is viewed). Each is held 1.6 seconds, the morph into it included. The interpreter,
   planner, motion engine and renderer are the production ones; the script checks after each step that the harness
   drew the composition it was asked for. The page is restyled for the capture with a constructed style sheet (its
   Content Security Policy stays in force): the figure at 300 px with its light, on the README page colour, and the

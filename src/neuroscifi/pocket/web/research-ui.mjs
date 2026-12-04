@@ -31,6 +31,9 @@ let tabOutbox=[], draining=false, outboxTimer=0, outboxTries=0, moving=false;
 // Why sending stopped: "network" (out of reach: any reply from the Spark is the moment to send again) or "spark"
 // (the Spark said not now: wait for the backoff, or for Send now).
 let heldBy=null;
+// Requests to the Spark that failed so far, counted by mobile.js for all of Pocket. A reply to a request sent before
+// the latest of them says nothing about reaching the Spark now: it neither marks it reachable nor sends what waits.
+const lost=()=>window.pocketLost?.()??0;
 const say=t=>{$("researchmsg").textContent=t;};
 const active=t=>!TERMINAL.includes(t.status);
 
@@ -61,10 +64,10 @@ async function call(route,data,retry=true){
   const text=JSON.stringify(data), bytes=new TextEncoder().encode(text), nonce=nodeKey.nonce(), path="/api/"+route;
   const headers={"Content-Type":"application/json",Authorization:"Bearer "+token,"X-NSF-Nonce":nonce};
   if(signs(route,data))Object.assign(headers,await nodeKey.signedHeaders(nodeInfo,path,bytes,nonce));
-  let response;
+  let response;const since=lost();
   try{response=await fetch(path,{method:"POST",headers,body:text,cache:"no-store",credentials:"omit"});}
   catch{if(window.pocketToken?.()===token)window.pocketReach?.(false);throw Object.assign(Error("Spark unreachable"),{status:0});}
-  if(window.pocketToken?.()===token){if(response.status===403)window.pocketRefused?.();else window.pocketReach?.(true);}
+  if(window.pocketToken?.()===token){if(response.status===403)window.pocketRefused?.();else if(since===lost())window.pocketReach?.(true);}
   const raw=new Uint8Array(await response.arrayBuffer().catch(()=>new ArrayBuffer(0)));
   const genuine=await nodeKey.verifySpark(pin,response.status,path,nonce,raw,response.headers.get("X-NSF-Spark-Signature")).catch(()=>false);
   let body={};
@@ -125,8 +128,14 @@ function stageText(t){
 }
 function layout(){
   const saved=vaultOpen()&&findings().length>0;
-  $("research").hidden=!(research||saved||sharing||allWaiting().length); $("navresearch").hidden=$("research").hidden;
+  const allowed=!!(research||saved||sharing||allWaiting().length);
+  // the menu's Research entry (shell.mjs, presence/pocket-boot.mjs) and the privacy sentence on Your Spark follow it
+  $("research").hidden=$("researchhelp").hidden=!allowed;
+  window.pocketCaps={...window.pocketCaps,research:allowed};document.dispatchEvent(new CustomEvent("pocketcaps"));
   $("researchform").hidden=!(research&&paired); $("researchtasks").hidden=!research;
+  // the notices about finished questions, on Your Spark (its settings page), are offered with research as before
+  $("researchnotify").hidden=$("researchnotifyhelp").hidden=!research||!notifiable();
+  if(!research)$("pushbox").hidden=$("pushhint").hidden=true;   // the push box too, also after a refusal (fail())
   $("researchsavedbox").hidden=!saved;$("researchnode").hidden=!(research&&paired);
   $("researchhelp").textContent=research?"Your Spark researches the public web and reports with sources. Pocket only sends the question.":
     sharing?"Pair with a research-enabled Spark to summarize the shared link. Nothing is sent before you submit.":
@@ -254,9 +263,11 @@ function scheduleOutbox(){
     outboxTimer=setTimeout(drain,outbox.backoff(outboxTries)*1000);
 }
 // Send what waits for this Spark, oldest first, one at a time; stop at the first reply that says "not now".
-async function drain(){
+// `asked`: the owner pressed Send now, which tries even while the device says it is offline.
+async function drain(asked){
   clearTimeout(outboxTimer);outboxTimer=0;
   if(draining||!paired||!research||document.hidden)return;
+  if(asked!==true&&navigator.onLine===false){scheduleOutbox();return;}   // offline: the online event sends; the timer keeps its turn
   const items=outbox.due(allWaiting(),window.pocketSpark?.());
   if(!items.length)return;
   draining=true;drawOutbox();
@@ -446,7 +457,7 @@ function finished(t){
   navigator.serviceWorker?.getRegistration?.().then(reg=>reg?.showNotification("Pocket research finished",
     {body:(LABEL[t.status]||"Finished")+". Open Pocket to read it.",tag:"pocket-research-"+t.id,icon:"/icon.svg"})).catch(()=>{});
 }
-$("researchnotify").hidden=$("researchnotifyhelp").hidden=!("Notification" in window&&"serviceWorker" in navigator);
+function notifiable(){return "Notification" in window&&"serviceWorker" in navigator;}
 $("notifyswitch").onchange=async e=>{
   const box=e.target;
   if(!box.checked){notify=false;say("Research notifications off.");return;}
@@ -467,8 +478,8 @@ const sameKey=(a,b)=>!!a&&a.byteLength===b.length&&new Uint8Array(a).every((x,i)
 async function browserSub(){return pushable()?(await navigator.serviceWorker.ready).pushManager.getSubscription():null;}
 function pushView(){
   const supported=pushable();
-  $("pushbox").hidden=!push||!supported;
-  $("pushhint").hidden=!push||supported;
+  $("pushbox").hidden=!push||!supported||!research;
+  $("pushhint").hidden=!push||supported||!research;
   $("pushhint").textContent=apple()&&!installed()
     ?"Notifications while Pocket is closed: on iPhone and iPad, add Pocket to your Home Screen (Share, then Add to Home Screen) and open it from there (iOS 16.4 or later). Everything else works here as it is."
     :"This browser cannot receive push notifications. Everything else in Pocket works; the switch above notifies you while Pocket is open.";
@@ -786,13 +797,16 @@ function update(t){
 }
 async function refresh(){
   if(!research||!paired)return;
-  const g=generation;
+  const g=generation, since=lost();
   try{
     const reply=await call("research_list",{});if(g!==generation)return;tasks=reply.tasks;
     workerRunning=typeof reply.worker_running==="boolean"?reply.worker_running:null;drawList();schedule();scheduleList();
-    if(!draining&&heldBy!=="spark")drain();   // the Spark answers: send what waits, unless it said "not now"
+    // the Spark answers: send what waits, unless it said "not now" or this list was asked for before a request failed
+    if(!draining&&heldBy!=="spark"&&since===lost())drain();
+    // a live region: written only when its words change, so a list refreshed every 10 seconds says them once
+    const worker=workerRunning===false?NO_WORKER+": questions wait as Queued until your owner starts one on the Spark.":"";
     $("researchworker").hidden=workerRunning!==false;
-    $("researchworker").textContent=workerRunning===false?NO_WORKER+": questions wait as Queued until your owner starts one on the Spark.":"";
+    if($("researchworker").textContent!==worker)$("researchworker").textContent=worker;
     if(!nodeInfo||nodeInfo.error||nodeInfo.pending==="attested")loadNode();
     loadNow(g);
     const left=away;away=null;
@@ -838,11 +852,15 @@ async function poll(){
   }
   schedule();
 }
+// The microphone of Dictate is said on window as `nsf:capture` (PRESENCE_ARCHITECTURE §6.3): the attention chip shows it.
+const dictating=on=>window.dispatchEvent(new CustomEvent("nsf:capture",{detail:{source:"dictation",kind:"microphone",on}}));
 function stopDictation(){
   const rec=dictation;dictation=null;
-  if(rec){clearTimeout(rec.deadline);rec.onresult=rec.onend=rec.onerror=null;try{rec.abort();}catch{}}
+  if(rec){clearTimeout(rec.deadline);rec.onresult=rec.onend=rec.onerror=null;try{rec.abort();}catch{}dictating(false);}
   buttons();
 }
+// The attention chip's own stop for dictation, from whichever page is open (presence/pocket-boot.mjs)
+document.addEventListener("pocketstopdictation",stopDictation);
 // Same gate as Speak an activity: secure context, on-device recognition, installed US English pack. No cloud.
 async function speechGate(){
   const Recognizer=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -868,6 +886,7 @@ $("dictate").onclick=async()=>{
   };
   rec.onerror=rec.onend=()=>{if(dictation===rec)stopDictation();};
   say("Microphone active · dictating on this device");
+  dictating(true);
   try{rec.start();}catch{stopDictation();say("Dictation unavailable. Type your question.");}
 };
 $("objective").oninput=()=>{const f=$("objective");f.removeAttribute("aria-invalid");f.setAttribute("aria-describedby","objectivecount");buttons();};$("researchmode").onchange=buttons;
@@ -903,7 +922,7 @@ $("researchform").onsubmit=async e=>{
   }
   finally{busy=false;buttons();}
 };
-$("outboxsend").onclick=()=>{outboxTries=0;heldBy=null;drain();};
+$("outboxsend").onclick=()=>{outboxTries=0;heldBy=null;drain(true);};
 document.addEventListener("pocketpair",e=>{
   const next=!!e.detail?.paired, allowed=next&&e.detail?.research===true, pushes=allowed&&e.detail?.push===true;
   if(next===paired&&allowed===research&&pushes===offered){refresh();return;}
@@ -911,7 +930,8 @@ document.addEventListener("pocketpair",e=>{
   generation++;clearTimeout(timer);clearTimeout(listTimer);paired=next;research=allowed;offered=pushes;tasks=[];away=null;pushTesting=false;nodeInfo=null;localKey=null;
   if(current&&!current.saved)close();
   drawList();layout();drawNode();refresh();loadPush();drawOptOut();drawOutbox();
-  if(sharing&&research&&paired&&$("objective").value)$("objective").focus();
+  // the shared question is in the composer: pocket-boot.mjs opens Presence, where it is, and focuses the field there
+  if(sharing&&research&&paired&&$("objective").value){document.dispatchEvent(new CustomEvent("pocketask"));$("objective").focus();}
 });
 drawOptOut();
 document.addEventListener("pocketvault",()=>{drawSaved();drawOutbox();moveIntoVault();});

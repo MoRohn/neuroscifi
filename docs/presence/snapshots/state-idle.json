@@ -1,0 +1,33 @@
+{
+ "state": "idle",
+ "fixture": "idle_resting",
+ "note": "planned from a real state the aggregator derived (tests/presence/fixtures/cognitive_states.json); not a drawing",
+ "intent": {
+  "activity": "resting",
+  "priority": "idle",
+  "concept": "resting",
+  "state": "idle",
+  "states": [
+   "idle"
+  ],
+  "blend": null,
+  "subtle": false,
+  "condition": [],
+  "others": [],
+  "short": "Resting",
+  "text": "Resting. Nothing is running; conserving resources."
+ },
+ "plan": {
+  "concept": "resting",
+  "tier": "A",
+  "blend": null,
+  "breathe": false,
+  "slots": {
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[51,60.4]},
+   "eyeL": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[44.3,63.9]},
+   "eyeR": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[56.7,63.9]},
+   "a0": {"tone":"purple","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["bob"],"centre":[68,38]},
+   "a1": {"tone":"purple","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["bob"],"centre":[80,25]}
+  }
+ }
+}

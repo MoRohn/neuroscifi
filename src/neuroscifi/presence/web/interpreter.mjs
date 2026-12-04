@@ -1,8 +1,10 @@
 // Semantic interpreter + arbitration (docs/presence/COGNITIVE_STATE_MAPPING.md).
 // Input: the backend state (presence/aggregator.py), local real signals (voice events with measured RMS level,
-// typing in this page, connection health). Output: one intent — what to show and the words that describe it.
-// Nothing here invents activity: unknown -> 'present' with "connecting"; disconnected -> no activity claimed.
-import { RANK } from './contracts.mjs';
+// typing in this page, connection health) and the clock value the caller passes. Output: one intent — what to show
+// and the words that describe it. A pure function: no clock of its own, no randomness, no DOM.
+// Nothing here invents activity: unknown or malformed -> 'present' with "activity unknown"; disconnected -> no
+// activity claimed.
+import { RANK, ACTIVITIES, CONDITIONS, INTERACTIONS, SECONDARY, STATE_SCHEMA } from './contracts.mjs';
 
 export const VOICE_FRESH_MS = 8000;      // a voice event older than this (with no newer one) no longer drives motion
 export const INTERRUPT_MS = 1500;
@@ -54,6 +56,98 @@ function conditionNotes(condition, sources) {
 const SECONDARY_TEXT = { web_research: 'web research', background_investigation: 'background research', evidence_verification: 'evidence checks',
   knowledge_consolidation: 'knowledge consolidation', memory_retrieval: 'memory retrieval', audio_streaming: 'audio', tool_execution: 'tool execution', device_sync: 'device sync' };
 
+// The directive's cognitive states (§6.3), each tied to the real signals that mean it. The table in
+// docs/presence/COGNITIVE_STATE_MAPPING.md is checked against this list (tests/presence/cognitive_check.mjs).
+// `leads`: the rank classes its signals arrive with ('overrides': the connection; 'overlay': a condition mark);
+// `shows`: the compositions or overlay it may be drawn as. Unsupported states have no signal and are never returned.
+export const COGNITIVE_STATES = Object.freeze([
+  { key: 'idle', title: 'Idle equilibrium and presence', status: 'supported', leads: ['idle'], shows: ['present', 'resting'] },
+  { key: 'listening', title: 'Listening and sensory attention', status: 'partly', leads: ['communication'], shows: ['listening'] },
+  { key: 'reasoning', title: 'Reasoning and planning', status: 'supported', leads: ['communication', 'foreground', 'background'], shows: ['thinking', 'exploration', 'exploring'] },
+  { key: 'research', title: 'Research and evidence acquisition', status: 'supported', leads: ['foreground', 'background'], shows: ['researching', 'reading', 'evaluating evidence', 'exploring'] },
+  { key: 'data', title: 'Data exploration', status: 'partly', leads: ['foreground'], shows: ['computing'] },
+  { key: 'creativity', title: 'Creativity and imagination', status: 'supported', leads: ['background'], shows: ['ideation', 'experiment'] },
+  { key: 'artifact', title: 'Artifact construction', status: 'supported', leads: ['foreground'], shows: ['construction'] },
+  { key: 'speaking', title: 'Speaking and communication', status: 'supported', leads: ['communication', 'foreground', 'tool', 'background'], shows: ['responding', 'exploring'] },
+  { key: 'reflection', title: 'Reflection and metacognitive evaluation', status: 'unsupported', leads: [], shows: [] },
+  { key: 'learning', title: 'Learning and memory integration', status: 'partly', leads: ['background'], shows: ['discovery'] },
+  { key: 'consolidation', title: 'Consolidation and stabilization', status: 'partly', leads: ['foreground', 'background'], shows: ['construction', 'exploring'] },
+  { key: 'self_evaluation', title: 'Self-evaluation and improvement', status: 'unsupported', leads: [], shows: [] },
+  { key: 'uncertainty', title: 'Uncertainty', status: 'partly', leads: ['foreground', 'background'], shows: ['comparing', 'exploring'] },
+  { key: 'degraded', title: 'Degraded operation', status: 'supported', leads: ['overlay'], shows: ['overlay:degraded'] },
+  { key: 'owner', title: 'Required owner intervention', status: 'supported', leads: ['user_critical', 'overlay'], shows: ['asking', 'overlay:question'] },
+  { key: 'disconnection', title: 'Disconnection and recovery', status: 'supported', leads: ['overrides', 'foreground', 'background'], shows: ['disconnected', 'recovering'] },
+]);
+// executing, waiting (queued, a service loading, a cancel), a finished task and a failed task are real states the
+// entity already shows; none of them is one of the sixteen, so they map to no key.
+const ACTIVITY_STATE = Object.freeze({ idle: 'idle', resting: 'idle', listening: 'listening', interpreting: 'reasoning',
+  reasoning: 'reasoning', planning: 'reasoning', searching: 'research', reading: 'research', verifying: 'research',
+  analyzing: 'data', predicting: 'creativity', simulating: 'creativity', generating: 'speaking', responding: 'speaking',
+  learning: 'learning', consolidating: 'consolidation', comparing: 'uncertainty', recovering: 'disconnection' });
+function stateOf(c) {
+  if (c.concept === 'asking') return 'owner';
+  if (c.concept === 'error' || c.concept === 'achievement') return null;
+  if (c.activity === 'generating' && c.subsystem === 'artifacts') return 'artifact';
+  return Object.hasOwn(ACTIVITY_STATE, c.activity) ? ACTIVITY_STATE[c.activity] : null;
+}
+// Every key that holds for an intent, the leading one first: the drawn composition's, then the condition marks in
+// the planner's overlay order, then what the other running activities mean. Pure; never a key without a signal.
+export function cognitiveStates(intent) {
+  if (intent.concept === 'disconnected') return ['disconnection'];
+  if (intent.unknown) return [];
+  const cond = intent.condition ?? [];
+  const keys = [stateOf(intent), cond.includes('awaiting_permission') ? 'owner' : null,
+    cond.includes('network_degraded') || cond.includes('resource_constrained') ? 'degraded' : null,
+    cond.includes('recovering') ? 'disconnection' : null, ...(intent.others ?? []).map(stateOf)];
+  return [...new Set(keys.filter(Boolean))];
+}
+
+// Blends (directive §6.3 "controlled compositional blending"): drawn only while two activities really run at once,
+// both in the channel's state (intent.others). The leading activity keeps its composition; the partner adds one
+// accent mark from its own composition (canonical.mjs ACCENT). Never from timing, a previous state or a guess.
+// 'background-beside' is the existing orbit (planner.mjs withOverlays) and needs no accent here.
+// verifying is drawn by the magnifier template, which fills every slot an accent could take, so it leads no blend
+const RESEARCH = Object.freeze(['searching', 'reading', 'comparing']);
+export const BLENDS = Object.freeze([
+  { id: 'research+reasoning', leads: RESEARCH, partner: Object.freeze(['reasoning']), accent: 'thinking' },
+  { id: 'research+consolidation', leads: RESEARCH, partner: Object.freeze(['consolidating']), accent: 'construction' },
+]);
+// The blend of an intent, or null: the lead is the primary activity drawn as its own composition (not a background
+// activity drawn subtly, not a concept the server set), and the partner is the first other activity that may join it.
+export function blendOf(intent) {
+  if (!intent || intent.unknown || !Array.isArray(intent.others)) return null;
+  if (intent.concept !== ACTIVITY_CONCEPT[intent.activity]) return null;   // also excludes the subtle 'exploring'
+  for (const b of BLENDS) {
+    if (!b.leads.includes(intent.activity)) continue;
+    const partner = intent.others.find((o) => b.partner.includes(o?.activity));
+    if (partner) return { id: b.id, accent: b.accent, partner };
+  }
+  return null;
+}
+
+// The channel's state is untrusted input: anything not of the contract's shape is dropped, never drawn.
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const SERVER_CONCEPTS = Object.freeze(['asking', 'error', 'achievement', 'discovery']);   // aggregator.py: the only ones it sets
+const text = (v) => (typeof v === 'string' ? v : null);
+function candidate(c) {
+  if (!isObj(c) || !ACTIVITIES.includes(c.activity) || typeof c.priority !== 'string' || !Object.hasOwn(RANK, c.priority)) return null;
+  const step = isObj(c.step) && Number.isInteger(c.step.index) && Number.isInteger(c.step.of) ? { index: c.step.index, of: c.step.of } : null;
+  return { ...c, rank: RANK[c.priority], since: Number.isFinite(c.since) ? c.since : null,
+    concept: SERVER_CONCEPTS.includes(c.concept) ? c.concept : null, subsystem: text(c.subsystem), label: text(c.label),
+    detail: text(c.detail), step, secondary: Array.isArray(c.secondary) ? c.secondary.filter((s) => SECONDARY.includes(s)) : [],
+    audio: null };   // only this page's own voice report (voiceCandidates) drives motion by a measured level
+}
+const listOf = (v, allowed) => (Array.isArray(v) ? v.filter((x) => allowed.includes(x)) : []);
+// The server's state with only what the contract allows, or null when it cannot be read at all.
+export function readState(server) {
+  if (!isObj(server) || server.schema !== STATE_SCHEMA) return null;
+  const primary = candidate(server.primary);
+  return { ...server, primary, activities: Array.isArray(server.activities) ? server.activities.map(candidate).filter(Boolean) : [],
+    condition: listOf(server.condition, CONDITIONS), interaction: listOf(server.interaction, INTERACTIONS),
+    sources: isObj(server.sources) ? server.sources : {}, signals: isObj(server.signals) ? server.signals : {},
+    intensity: Number.isFinite(server.intensity) ? Math.max(0, Math.min(1, server.intensity)) : 0 };
+}
+
 const cand = (activity, priority, extra = {}) => ({ activity, priority, rank: RANK[priority], since: null, concept: null, secondary: [], detail: null, ...extra });
 
 export function voiceCandidates(voice, now) {
@@ -68,30 +162,39 @@ export function voiceCandidates(voice, now) {
   return out;
 }
 
-// Arbitration: highest rank first, then the most recent. Voice from this page (with a measured level) replaces
-// the backend's voice candidates, which carry no level.
+// Arbitration: highest rank first, then the most recent, then the contract's order of activities (contracts.mjs),
+// so the order is total: the same candidates in any order give the same list. Voice from this page (with a
+// measured level) replaces the backend's voice candidates, which carry no level.
 export function arbitrate(server, local, now) {
   let list = (server?.activities ?? []).map((c) => ({ ...c }));
   const voice = voiceCandidates(local.voice, now);
   if (local.voice) list = list.filter((c) => c.subsystem !== 'voice');
   list = list.concat(voice);
-  list.sort((a, b) => (b.rank - a.rank) || ((b.since ?? 0) - (a.since ?? 0)));
+  list.sort((a, b) => (b.rank - a.rank) || ((b.since ?? 0) - (a.since ?? 0))
+    || (ACTIVITIES.indexOf(a.activity) - ACTIVITIES.indexOf(b.activity)));
   return list;
 }
 
-export function interpret(server, local, now = Date.now()) {
+// `now` is the caller's clock value (milliseconds, as the voice and typing times); without one, no time-bound local
+// signal (typing, a recent interaction, an interruption) is claimed.
+export function interpret(server, local, now) {
+  local = isObj(local) ? { ...local, voice: isObj(local.voice) ? local.voice : null } : {};
   const conn = local.connection ?? 'connecting';
   if (conn === 'disconnected' || conn === 'locked') {
     return finish({ activity: 'waiting', concept: 'disconnected', priority: 'idle', condition: conn === 'locked' ? [] : ['disconnected'],
       interaction: [], secondary: [], intensity: 0, level: null, others: [],
       detail: conn === 'locked' ? 'Not signed in or not paired; activity unknown' : 'Connection lost; activity unknown' });
   }
-  if (!server) {
+  const read = readState(server);
+  const list = read ? arbitrate(read, local, now) : [];
+  if (!read || (!read.primary && !list.length)) {
     return finish({ activity: 'idle', concept: 'present', priority: 'idle', condition: [], interaction: [], secondary: [],
-      detail: 'Connecting…', intensity: 0, level: null, others: [], unknown: true });
+      detail: server ? 'Activity unknown; the state could not be read' : 'Connecting…', intensity: 0, level: null, others: [], unknown: true });
   }
-  const list = arbitrate(server, local, now);
-  let primary = list[0] ?? { ...server.primary };
+  server = read;
+  // this page's voice report replaces the hub's, also when the hub's was the server's only (primary) activity
+  let primary = list[0] ?? (local.voice && server.primary?.subsystem === 'voice'
+    ? cand('idle', 'idle', { subsystem: 'executive', detail: 'Ready; nothing is running' }) : { ...server.primary });
   const interaction = new Set(server.interaction ?? []);
   const voice = local.voice;
   if (voice) {
@@ -119,11 +222,20 @@ export function interpret(server, local, now = Date.now()) {
     intensity: server.intensity ?? 0, level, others, audio: primary.audio ?? null, since: primary.since ?? null });
 }
 
+// Activities that keep their own composition when shown subtly: a prediction or an imagined record just written is
+// always background work (aggregator.py), and drawing it as generic exploring would hide which one it was.
+const SUBTLE_KEEPS = Object.freeze(['predicting', 'simulating']);
+
 function finish(intent) {
   // Authorised background work nobody is waiting on is shown subtly: a calm exploring entity with an orbiting dot,
   // at half the motion energy, instead of the full foreground composition.
   intent.subtle = intent.priority === 'background' && !intent.concept && !['waiting', 'recovering'].includes(intent.activity);
-  intent.concept = intent.concept ?? (intent.subtle ? 'exploring' : ACTIVITY_CONCEPT[intent.activity]) ?? 'present';
+  // the console's Make (console/artifacts.py, subsystem 'artifacts') builds something: the construction composition
+  const own = intent.activity === 'generating' && intent.subsystem === 'artifacts' ? 'construction' : ACTIVITY_CONCEPT[intent.activity];
+  intent.concept = intent.concept ?? (intent.subtle && !SUBTLE_KEEPS.includes(intent.activity) ? 'exploring' : own) ?? 'present';
+  intent.states = cognitiveStates(intent);
+  intent.state = intent.states[0] ?? null;
+  intent.blend = blendOf(intent)?.id ?? null;
   const words = describe(intent);
   intent.text = words.text;
   intent.short = words.short;
@@ -135,6 +247,7 @@ function finish(intent) {
 export function describe(intent) {
   const base = intent.concept === 'disconnected' ? 'Not connected' : intent.concept === 'asking' ? 'Waiting for your answer'
     : intent.concept === 'error' ? 'A task failed' : intent.concept === 'achievement' ? 'Finished'
+    : intent.unknown ? 'Present'
     : ['idle', 'resting'].includes(intent.activity) && intent.sources?.background === 'quiet' ? 'Quiet'
     : ACTIVITY_TEXT[intent.activity] ?? 'Present';
   const parts = [base];

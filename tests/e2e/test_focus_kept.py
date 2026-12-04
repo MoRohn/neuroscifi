@@ -12,6 +12,7 @@ import time
 
 from playwright.sync_api import expect
 
+import nav
 from conftest import pair
 from neuroscifi.instance import store
 from neuroscifi.webcortex import orchestrator
@@ -100,9 +101,11 @@ def test_pocket_keeps_focus_on_a_kept_episode_while_the_field_view_is_painted(sp
     page = new_page(390, 844)
     page.clock.install()
     page.goto(spark.url)
+    nav.go(page, "field")            # one page at a time since package 3C: the prediction is on Field session
     page.locator("#goal").select_option("work")
     page.locator("#predict").click()
     page.get_by_role("button", name="Continued").click()
+    nav.go(page, "localmem")         # and the episodes this device keeps are on Memory
     expect(page.locator("#historyLocal")).to_contain_text("work → continued")
     forget = page.get_by_role("button", name="Forget here: work → continued")
     mark(forget)

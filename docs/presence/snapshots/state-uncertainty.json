@@ -1,0 +1,38 @@
+{
+ "state": "uncertainty",
+ "fixture": "comparing",
+ "note": "planned from a real state the aggregator derived (tests/presence/fixtures/cognitive_states.json); not a drawing",
+ "intent": {
+  "activity": "comparing",
+  "priority": "foreground",
+  "concept": "comparing",
+  "state": "uncertainty",
+  "states": [
+   "uncertainty"
+  ],
+  "blend": null,
+  "subtle": false,
+  "condition": [],
+  "others": [],
+  "short": "Comparing sources",
+  "text": "Comparing sources (step 3 of 4). “Was the Zephyr compiler version 4.2.0 released?”. Comparing sources that disagree (1 contradiction)."
+ },
+ "plan": {
+  "concept": "comparing",
+  "tier": "B",
+  "blend": null,
+  "breathe": false,
+  "slots": {
+   "ground": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,90]},
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[25,69.6]},
+   "eyeL": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[27.4,67.6]},
+   "eyeR": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[33.6,67.6]},
+   "m0": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["swing"],"centre":[70,30]},
+   "m1": {"tone":"ink","width":"fine","fill":false,"dash":false,"closed":false,"visible":true,"anims":["swing"],"centre":[70,48]},
+   "m2": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[54,38]},
+   "m3": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[86,38]},
+   "m4": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[70,71.8]},
+   "a0": {"tone":"blue","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[70,30]}
+  }
+ }
+}

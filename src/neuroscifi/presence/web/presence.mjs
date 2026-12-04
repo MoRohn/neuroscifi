@@ -3,7 +3,7 @@
 // Pocket (console-boot.mjs, pocket-boot.mjs); the gallery uses the same planner, engine and renderer.
 import { DEFAULT_PREFS, PREFS_KEY, MOTION_PREFS, INTENSITY_PREFS, SIZES, sizeClass } from './contracts.mjs';
 import { interpret, INTERRUPT_MS } from './interpreter.mjs';
-import { plan } from './planner.mjs';
+import { plan, planKey } from './planner.mjs';
 import { MotionEngine } from './motion.mjs';
 import { Renderer, Player, createSvg } from './renderer.mjs';
 import { Announcer, reducedMotion, onSystemReducedMotion } from './a11y.mjs';
@@ -288,7 +288,7 @@ export class Presence {
     const v = this.local.voice;
     this.engine.level = intent.audio && v && v.mode !== 'text_only' && !(intent.audio === 'output' && v.output_muted) ? v.level : null;
     const spec = this.prefs.modelDoodles && this.allowModel ? this.specs.get(intent.concept)?.spec ?? null : null;
-    const sig = JSON.stringify([intent.concept, this.size, intent.condition, intent.subtle, intent.others.map((o) => o.priority), !!spec]);
+    const sig = planKey(intent, this.size, spec);
     if (sig !== this.sig || this.forceNext) {
       this.forceNext = false;
       this.sig = sig;
@@ -374,6 +374,6 @@ export function expose(presence) {
     stats: () => presence.stats(),
     frames: () => ({ intervals: presence.player.stats.intervals.slice(), scriptMs: presence.player.stats.scriptMs.slice() }),
     intent: () => JSON.parse(JSON.stringify(presence.intent)),
-    scene: () => ({ concept: presence.scene?.concept, tier: presence.scene?.tier, fallbackReason: presence.scene?.fallbackReason ?? null }),
+    scene: () => ({ concept: presence.scene?.concept, tier: presence.scene?.tier, fallbackReason: presence.scene?.fallbackReason ?? null, blend: presence.scene?.blend ?? null }),
   };
 }

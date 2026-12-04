@@ -346,6 +346,15 @@ def test_wake_word_before_a_command():
     assert commands.parse("NeuroSciFi.").kind == "unclear"
 
 
+@pytest.mark.parametrize("text", ["neuros fire in bursts when stimulated", "Neuros, what are they made of",
+                                  "Neuro, something else entirely", "Neuro, so far what do we know",
+                                  "Neuro's F score on the benchmark", "neuros f-statistics in fMRI studies",
+                                  "Neuro sfx libraries for games", "neuro s fibers in the cortex"])
+def test_ordinary_speech_that_begins_like_the_address_is_kept_whole(text):
+    """O23: only the address itself ("NeuroSF", "neuro s f", "neuro sf", "NeuroSciFi" ...) is taken off a request."""
+    assert commands._WAKE.sub("", text, count=1) == text
+
+
 def test_research_keeps_the_instruction_in_the_conversation(db):
     r = handle(db, "NeuroSciFi, research the Zephyr compiler history and summarize its importance.")
     assert orchestrator.get(db, r.task_id)["objective"] == "the Zephyr compiler history"

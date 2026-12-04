@@ -37,7 +37,7 @@ CONVERSATION_RESEARCH_WINDOW = 600.0
 MAX_SPOKEN_SENTENCES = 2
 HISTORY_ITEMS = 5
 MAX_SPOKEN_WORDS = 70
-LABEL_TEMPLATE = "NeuroSciFi template reply (no model involved)"
+LABEL_TEMPLATE = "Template reply (no model involved)"
 LABEL_EXTRACTIVE = "Extractive summary (quoted evidence); advanced reasoning unavailable"
 # A model answer's label says what the transcript shows (T4-02): every sentence passed the citation guard, and a
 # sentence that rests on a claim independent sources do not support carries a mark (STATE_MARKS) after its citations.
@@ -507,7 +507,7 @@ class Bridge:
                                         family=None if principal.owner else principal.family)
         lines = self_description.short(record)
         return Reply("self_status", speech=spoken(lines, limit=3, words=MAX_SPOKEN_WORDS), text="\n".join(lines),
-                     label="NeuroSciFi status from its own records (no model involved)")
+                     label="Status from its own records (no model involved)")
 
     def _stop_speaking(self, db, principal, ctx, _):
         task = self._last_task(db, ctx, principal)

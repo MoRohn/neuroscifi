@@ -204,6 +204,13 @@ class PocketPlainHTTP(unittest.TestCase):
         html = self.fetch("GET", "/")[1]
         self.assertIn(b'id="mark"', html)
         self.assertIn(b'rel="manifest"', html)
+        # each shortcut names a section of the page, which the shell opens on its own page (the Field session, at that
+        # section: presence/web/destinations.mjs, package 3C), and the shell that reads the address is served
+        for shortcut in manifest["shortcuts"]:
+            self.assertIn(f'id="{shortcut["url"].split("#")[1]}"'.encode(), html)
+        self.assertIn(b'src="/presence/pocket-boot.mjs"', html)
+        for path in ("/presence/shell.mjs", "/presence/destinations.mjs", "/presence/shell.css"):
+            self.assertEqual(self.fetch("GET", path)[0], 200, path)
 
     def test_mute_routes(self):
         self.assertEqual(self.fetch("POST", "/api/mute", {"channel": "sound"})[0], 403)

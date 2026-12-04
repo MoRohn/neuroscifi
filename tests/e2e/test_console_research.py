@@ -15,6 +15,7 @@ from neuroscifi.instance import store
 from neuroscifi.webcortex import state
 from neuroscifi.webcortex.fixtureweb import FixtureWeb
 from neuroscifi.webcortex.providers.corpus import CorpusProvider
+import nav
 from test_console import focus_report, scan
 
 TOKEN = "e2e-research-token-" + "r" * 30
@@ -95,11 +96,11 @@ def research(tmp_path):
     r.close()
 
 
-def go(page, view, name):
-    page.locator("#nav").get_by_role("link", name=re.compile("^" + name)).click()
-    expect(page.locator(f"#{view}")).to_be_visible()
-    expect(page.locator(f"html[data-view='{view}'][data-inflight='0']")).to_have_count(1)
-    expect(page.locator(f"#{view} [aria-busy='true']")).to_have_count(0)
+def go(page, view, label=None):
+    """Open a destination through the menu (tests/e2e/nav.py) and wait until it has settled. `label` is the old
+    navigation link's words, which the menu no longer needs; scripts/ui (readme_screenshots.py, presence_capture.py,
+    presence_perf.py) still pass it."""
+    nav.go(page, view)
 
 
 def enable_web(page):
@@ -128,7 +129,7 @@ def test_research_journey(research, new_page):
     SHOTS.mkdir(exist_ok=True)
     page = new_page(1280, 900)
     page.goto(research.url)
-    go(page, "research", "Research")
+    go(page, "research")
     enable_web(page)
     expect(page.locator("#askMode option")).to_have_count(10)
     expect(page.locator("#askMode")).to_have_value("auto")
@@ -198,7 +199,7 @@ def test_research_journey(research, new_page):
     page.locator("#taskText").fill("")
 
     # knowledge: the provisional item from the first run is accepted by the owner
-    go(page, "knowledge", "Knowledge")
+    go(page, "knowledge")
     card = page.locator("#knowledgeList article[data-knowledge]", has_text="4.2.0").first
     expect(card.locator(".badge").first).to_have_text("Provisional")
     expect(card).to_contain_text("Sources")
@@ -212,7 +213,7 @@ def test_research_journey(research, new_page):
     page.screenshot(path=str(SHOTS / "console-knowledge-desktop.png"), full_page=True)
 
     # monitors and settings live in the Research view
-    go(page, "research", "Research")
+    go(page, "research")
     page.locator("#monTopic").fill("Zephyr compiler releases")
     page.locator("#monitorBtn").click()
     expect(page.locator("#monitorStatus")).to_contain_text("Monitoring")
@@ -234,7 +235,7 @@ def test_research_journey(research, new_page):
 
 def run_to_report(page, research):
     page.goto(research.url)
-    go(page, "research", "Research")
+    go(page, "research")
     enable_web(page)
     ask(page, QUESTION, "fact_verification")
     finish(page)
@@ -249,7 +250,7 @@ def test_phone_layout(research, new_page):
     for box in (b.bounding_box() for b in controls.all() if b.is_visible()):
         assert box["height"] >= 43.5, box
     page.screenshot(path=str(SHOTS / "console-research-phone.png"), full_page=True)
-    go(page, "knowledge", "Knowledge")
+    go(page, "knowledge")
     expect(page.locator("#knowledgeList article[data-knowledge]").first).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.screenshot(path=str(SHOTS / "console-knowledge-phone.png"), full_page=True)
@@ -260,10 +261,10 @@ def test_phone_layout(research, new_page):
 def test_accessibility_axe(research, new_page, size):
     page = new_page(*size, bypass_csp=True)  # only so axe can be injected; the CSP is enforced in the other tests
     page.goto(research.url)
-    expect(page.locator("#h-overview")).to_be_visible()
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)   # the console opens on Presence
     page.add_script_tag(path=str(AXE))
     found = {}
-    go(page, "research", "Research")
+    go(page, "research")
     scan(page, found, "research-disabled")
     enable_web(page)
     ask(page, QUESTION, "fact_verification")
@@ -275,7 +276,7 @@ def test_accessibility_axe(research, new_page, size):
     expect(page.locator("#monitorList tbody tr")).to_have_count(1)
     expect(page.locator("html[data-inflight='0']")).to_have_count(1)
     scan(page, found, "research-report")
-    go(page, "knowledge", "Knowledge")
+    go(page, "knowledge")
     expect(page.locator("#knowledgeList article[data-knowledge]").first).to_be_visible()
     scan(page, found, "knowledge")
     page.locator("#knowledgeList").get_by_role("button", name=re.compile("^Forget")).first.click()
@@ -294,7 +295,7 @@ def test_keyboard_reaches_every_enabled_button(research, new_page, view, name):
     page = new_page(1280, 900)
     run_to_report(page, research)
     if view == "knowledge":
-        go(page, view, name)
+        go(page, view)
         expect(page.locator("#knowledgeList article[data-knowledge]").first).to_be_visible()
     page.locator("details").evaluate_all("els => els.forEach(e => e.open = true)")
     expect(page.locator("html[data-inflight='0']")).to_have_count(1)

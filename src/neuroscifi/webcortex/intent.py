@@ -131,7 +131,7 @@ disagrees contradict contradicts conflicting sources source two compare comparin
 differences better best evidence knowledge related regarding affect affects affecting use uses used using we our
 things anything something stuff mine changed changes since diff whats define definition meaning
 """.split())
-SELF_NAMES = ("NeuroSciFi", "Neuro SciFi", "Neuro-SciFi")
+SELF_NAMES = ("NeuroSciFi", "Neuro SciFi", "Neuro-SciFi", "NeuroSF", "Neuro SF", "Neuro-SF", "Neuro S F")
 _SELF_PHRASES = (r"our", r"my", r"(?:this|the) individual", r"(?:this|the) instance", r"this system")
 _WE_USE = re.compile(r"(?<!\w)(?:the\s+)?(?:[A-Za-z][\w-]*\s+){1,2}(?:that\s+|which\s+)?(?:we|i)\s+(?:use|run|"
                      r"depend on|rely on|maintain|built|build|ship|deploy)(?!\w)", re.I)

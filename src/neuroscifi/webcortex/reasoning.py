@@ -3152,7 +3152,7 @@ def rule_gaps(report: dict) -> list[str]:
 
 # ---- apply ------------------------------------------------------------------------------------------------------
 
-NOTE_LEAD = "NeuroSciFi note: "
+NOTE_LEAD = "NeuroSF note: "
 
 
 # F6 (security review): the note's statement is web-derived for an autonomous task (curiosity proposes a target
@@ -3179,7 +3179,7 @@ def _plain_clause(statement: str) -> bool:
 def verdict_note(report: dict, asked: str = "owner") -> dict | None:
     """D-R5-3: when the verdict says the checked statement was not evaluated (a judgement such as "recommended") or
     is not established by the evidence (insufficient), a labelled system note says so, whatever the model wrote or
-    the guard kept: {"text": "NeuroSciFi note: whether numpy 2.5.5 is recommended is a judgement the evidence does not
+    the guard kept: {"text": "NeuroSF note: whether numpy 2.5.5 is recommended is a judgement the evidence does not
     establish.", "by": "rules"}. Built only from the verdict's statement and its ADR-035 state; None otherwise.
     F6: the statement must be one plain clause (_plain_clause). `asked`: "owner" (the owner asked: the statement
     derives from the question), "confirmed" (an autonomous proposal the owner authorised: the statement may come
@@ -3377,7 +3377,7 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
         named = sum(1 for g in gaps if g["by"] == "model")
         why = ("the self-critique pass removed every sentence that passed the citation and claim checks" if removed
                else ABSTAINED.format(gaps=f"; it named {named} gap(s)" if named else "") if abstained
-               else "every model sentence failed NeuroSciFi's citation and claim checks")
+               else "every model sentence failed the citation and claim checks")
         return _degraded(report, "rejected", why, unanswered=unanswered(question),
                          rejected=rejected, gaps=merged[:2 * MAX_GAPS], critique=critique, usage=usage,
                          **({"abstained": True} if abstained else {}))

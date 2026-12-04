@@ -6,7 +6,7 @@ from pathlib import Path as _Path
 
 WEB = _Path(__file__).resolve().parent / "web"
 WEB_MODULES = ("voice-client.mjs", "capture-worklet.mjs", "voice-ui.mjs", "voice.css", "pocket-voice.mjs", "vad.mjs",
-               "voice-check.mjs")
+               "voice-check.mjs", "voice-talk.mjs")
 
 
 def assets() -> dict:

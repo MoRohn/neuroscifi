@@ -13,6 +13,7 @@ recorded activity record and a recorded beacon; tests/conftest.py fails any test
 are a fake harness. The thresholds file gives n_M = n_S = 40, and most tests patch draws.look_sizes so that (40, 40)
 is a smaller set (SMALL) that still passes the real leak audit; one runs at the registered sizes.
 tests/acceptance/test_mcs_seal.py imports the site from here."""
+from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime, timezone
 import copy
@@ -2052,6 +2053,40 @@ def _product_imports(root, package: str) -> set:
 
 NO_SESSION = "has no src/neuroscifi/mcs/session.py, the module part \\(a\\) is derived from .*: commit it, then rehearse"
 
+# Why no freeze is possible at HEAD today (docs/mcs/KNOWN_LIMITATIONS.md 10.2, "No freeze is possible today"): product
+# files in the import closure of neuroscifi.mcs.session import in ways the static walk (pinned.closure) refuses, so
+# the derivation of part (a) is refused naming each site as "file:line: what". The pin is each site as
+# (file, what it does), once per site: a new site (even one more of the same kind in the same file), a site gone, or a
+# site whose kind changed fails derived_at, while an unrelated edit that only moves a site to another line does not.
+# The line at HEAD on 2026-12-03 is in the comment, for the reader; derived_at's failure names the lines it found.
+# Two blind spots: a site swapped for another of the same kind in the same file, and two same-kind calls on one line
+# (pinned.closure's refusal itself names that line once).
+# Once every site is fixed, the one edit is: BLOCKED_AT_HEAD = () and the two documents (UPDATE); the HEAD tests then
+# check the derived list itself.
+BLOCKED_AT_HEAD = (
+    ("src/neuroscifi/archive.py", "imports neuroscifi.vendor_tufazip.arithmetic_coder through the namespace package "
+                                  "neuroscifi.vendor_tufazip (a directory with no __init__.py), which part (a) refuses"),
+    # :18
+    ("src/neuroscifi/artifacts/adapters/__init__.py", "calls find_spec with a name that is not a literal"),       # :57
+    ("src/neuroscifi/artifacts/adapters/__init__.py", "imports importlib.metadata.entry_points, which imports a "
+                                                      "module named by a string"),                                # :112
+    ("src/neuroscifi/artifacts/adapters/__init__.py", "reaches importlib.metadata.entry_points, which imports a "
+                                                      "module named by a string"),                                # :113
+    ("src/neuroscifi/artifacts/adapters/_b1.py", "calls import_module with a name that is not a literal"),        # :16
+    ("src/neuroscifi/artifacts/adapters/_b2.py", "calls import_module with a name that is not a literal"),        # :27
+    ("src/neuroscifi/artifacts/make/__init__.py", "calls find_spec with a name that is not a literal"),           # :34
+    ("src/neuroscifi/instance/cli.py", "calls import_module with a name that is not a literal"),                 # :425
+)
+# pinned.closure's refusal, whole: the sites are "file:line: what", joined by "; ".
+UNFOLLOWABLE = ("the freeze imports by a name that is not a literal \\(or in a way the static walk cannot follow\\) in "
+                "the closure of neuroscifi\\.mcs\\.session, so its pinned files cannot be derived \\(the critic's "
+                "ruling Q31\\): (.*)\\. Make each import a literal import statement of a product module, then freeze "
+                "again\\.")
+UPDATE = ("Update BLOCKED_AT_HEAD in tests/acceptance/test_mcs_final.py to the sites the refusal names (to () once it "
+          "names none: the HEAD tests then check the derived list), and with it the two documents that state it: "
+          "docs/mcs/KNOWN_LIMITATIONS.md 10.2 (No freeze is possible today) and docs/mcs/README.md (State at the "
+          "merge).")
+
 
 def test_only_the_drivers_function_bodies_may_import_the_product(tmp_path):
     """The exception is as narrow as it is stated: a planted second file with driver_b.py's import is found; so is
@@ -2103,14 +2138,32 @@ def test_the_measurement_package_loads_only_the_registered_product_modules_when_
         "neuroscifi.mcs.registry": "src/neuroscifi/mcs/registry.py"}
 
 
-def test_the_measurement_package_reaches_the_product_only_through_the_pinned_registry_and_one_way():
+def test_the_measurement_package_reaches_the_product_only_through_the_pinned_registry_and_one_way(product_repo):
     """The coordinator's note: the one import from measurement code into the product package is
     thresholds.py's `from ...mcs import registry` (the grid and the variants), beside the driver's imports inside its
     function bodies (DRIVER, pass 10); registry.py is a pinned product file;
-    and no module of src/neuroscifi/mcs imports the measurement package (the boundary is one-way)."""
+    and no module of src/neuroscifi/mcs imports the measurement package (the boundary is one-way).
+
+    "registry.py is a pinned product file" is checked on the list derived at HEAD once there is one. Today there is
+    none: the derivation of part (a) at HEAD is refused (the documented limitation "No freeze is possible today",
+    docs/mcs/KNOWN_LIMITATIONS.md 10.2), and the test asserts that state with exactly the pinned sites
+    (BLOCKED_AT_HEAD). Once the product lines are fixed, the one edit is to empty BLOCKED_AT_HEAD and update the two
+    documents (UPDATE); this test then asserts the "derived" state and that the list holds
+    src/neuroscifi/mcs/registry.py with its blob's hash at HEAD. Asserted in both states: a derivation that succeeds
+    must hold registry.py (pinned.REQUIRED, refused otherwise), and on the stand-ins, whose closure is clean, the
+    derived list holds registry.py with its blob's hash."""
     found = _product_imports(final.SOURCE / final.HARNESS_NAME, PACKAGE)
     assert found == REGISTERED
-    derived_at(final.SOURCE, git(final.SOURCE, "rev-parse", "HEAD"))   # registry.py pinned once the session is there
+    registry, head = "src/neuroscifi/mcs/registry.py", git(final.SOURCE, "rev-parse", "HEAD")
+    state, files = derived_at(final.SOURCE, head, BLOCKED_AT_HEAD)
+    expected = "blocked" if BLOCKED_AT_HEAD else "derived"
+    assert state == expected, f"HEAD is in the state {state!r}, not {expected!r}. {UPDATE}"
+    if state == "derived":
+        assert files[registry] == hashlib.sha256(subprocess.run(["git", "show", f"{head}:{registry}"], cwd=final.SOURCE,
+                                                                check=True, capture_output=True).stdout).hexdigest()
+    assert registry in pinned.REQUIRED
+    state, files = derived_at(product_repo.repo, product_repo())
+    assert state == "derived" and files[registry] == hashlib.sha256(STAND_INS[registry].encode()).hexdigest()
     import ast
     back = []
     for path in sorted((final.SOURCE / "src/neuroscifi/mcs").rglob("*.py")):
@@ -2442,38 +2495,119 @@ def test_part_b_is_what_the_m1_arm_reported_importing_and_empty_when_none_ran(pr
         )).hexdigest()}
 
 
-def derived_at(repo, commit):
-    """Part (a) at `commit` of `repo`, asserted by the one thing that depends on the commit: with no
-    src/neuroscifi/mcs/session.py in its tree the derivation is refused with NO_SESSION (returns None); with it, the
-    list holds the package roots, the session, the mechanism and the registry, is sorted, lies under src/neuroscifi/
-    outside acceptance/, and each file's hash is its blob's at the commit."""
+def unfollowable(refusal: str) -> list | None:
+    """[(file, line, what)] of each site pinned.closure's refusal names (UNFOLLOWABLE), in its order; None when the
+    refusal is another one."""
+    import re
+    whole = re.fullmatch(UNFOLLOWABLE, refusal, re.S)
+    if whole is None:
+        return None
+    sites = [re.fullmatch(r"(src/[^:]+\.py):(\d+): (.+)", s, re.S) for s in re.split(r"; (?=src/)", whole[1])]
+    assert all(sites), f"a site of the refusal is not 'file:line: what': {refusal}"
+    return [(m[1], int(m[2]), m[3]) for m in sites]
+
+
+def derived_at(repo, commit, blocked=()):
+    """Part (a) at `commit` of `repo`, asserted in the one of three states the commit's tree is in, and returned as
+    (state, what):
+      - ("no session", None): no src/neuroscifi/mcs/session.py in the tree; the derivation is refused with NO_SESSION
+        (with `blocked` naming sites, this fails: the pin expects the session).
+      - ("blocked", [(file, line, what)]): the session is there and files of its closure import in ways the static
+        walk refuses; the derivation is refused naming each site (UNFOLLOWABLE), and the sites, as (file, what)
+        once per site, are exactly `blocked` (the lines are only reported); any other refusal is raised unchanged.
+      - ("derived", files): `blocked` is empty and the derivation gives the list: it holds the package roots, the
+        session, the mechanism and the registry, is sorted, lies under src/neuroscifi/ outside acceptance/, and each
+        file's hash is its blob's at the commit.
+    A refusal for sites other than `blocked`, a derivation that succeeds while `blocked` names sites, or a missing
+    session while `blocked` names sites, fails with UPDATE: the one edit is the pin (emptied once no site is left)
+    and the two documents."""
     if subprocess.run(["git", "cat-file", "-e", f"{commit}:src/neuroscifi/mcs/session.py"], cwd=repo).returncode:
         with pytest.raises(seal.Refused, match=NO_SESSION):
             pinned.loaded(repo, commit)
-        return None
-    files = pinned.loaded(repo, commit)
+        assert not blocked, (f"{commit[:12]} has no src/neuroscifi/mcs/session.py, but {len(blocked)} sites of its "
+                             f"closure are pinned. {UPDATE}")
+        return "no session", None
+    try:
+        files = pinned.loaded(repo, commit)
+    except seal.Refused as refusal:
+        sites = unfollowable(str(refusal))
+        if sites is None:
+            raise
+        found, expected = Counter((f, what) for f, _, what in sites), Counter(blocked)
+        lines = {}
+        for f, n, what in sites:
+            lines.setdefault((f, what), []).append(n)
+        differ = [f"{f}: {what}: found {found[f, what]} (lines {lines.get((f, what), [])}), pinned {expected[f, what]}"
+                  for f, what in sorted(set(found) | set(expected)) if found[f, what] != expected[f, what]]
+        assert found == expected, (f"the imports the static walk refuses at {commit[:12]} are not the pinned ones: "
+                                   f"{'; '.join(differ)}. {UPDATE}")
+        return "blocked", sites
+    assert not blocked, (f"the derivation at {commit[:12]} now succeeds, but {len(blocked)} sites are pinned as "
+                         f"blocking it. {UPDATE}")
     assert {"src/neuroscifi/__init__.py", "src/neuroscifi/mcs/__init__.py", "src/neuroscifi/mcs/session.py",
             "src/neuroscifi/mcs/registry.py", "src/neuroscifi/mcs/plasticity.py"} <= set(files)
     assert list(files) == sorted(files) and all(r.startswith("src/neuroscifi/") and "/acceptance/" not in r
                                                 for r in files)
     assert files == {r: hashlib.sha256(subprocess.run(["git", "show", f"{commit}:{r}"], cwd=repo, check=True,
                                                       capture_output=True).stdout).hexdigest() for r in files}
-    return files
+    return "derived", files
 
 
-def test_the_derivation_at_a_commit_is_checked_in_both_states_of_its_tree(product_repo):
-    """derived_at, which the two tests at HEAD use, exercised on both states: the session committed (the stand-ins:
-    part (a) as by hand) and not committed (refused, NO_SESSION)."""
-    assert derived_at(product_repo.repo, product_repo()) == PRODUCT
-    assert derived_at(product_repo.repo, product_repo({"src/neuroscifi/mcs/session.py": None})) is None
+def test_the_derivation_at_a_commit_is_checked_in_each_of_the_three_states_of_its_tree(product_repo):
+    """derived_at, which the two tests at HEAD use, exercised on its three states with the stand-ins: the session
+    committed with a clean closure (part (a) as by hand), committed with an import the walk cannot follow (refused,
+    the site exactly as pinned), and not committed (refused, NO_SESSION). The pin is exact: one site more of the same
+    kind in the same file, a pinned site that is not found, a site of another kind, a pin left in place once the
+    derivation succeeds, and a pin on a tree with no session each fail, telling the reader what to update (UPDATE)."""
+    repo, dynamic = product_repo.repo, "import importlib\ndef f(n):\n    return importlib.import_module(n)\n"
+    call = (SESSION, "calls import_module with a name that is not a literal")
+    assert derived_at(repo, product_repo()) == ("derived", PRODUCT)
+    assert derived_at(repo, product_repo({SESSION: None})) == ("no session", None)
+    once = product_repo({SESSION: STAND_INS[SESSION] + dynamic})
+    assert derived_at(repo, once, (call,)) == ("blocked", [(SESSION, 5, call[1])])
+    twice = product_repo({SESSION: STAND_INS[SESSION] + dynamic + "def g(n):\n    return importlib.import_module(n)\n"})
+    assert derived_at(repo, twice, (call, call))[0] == "blocked"
+    for commit, pin in ((twice, (call,)), (once, (call, call)), (once, ()),
+                        (once, ((SESSION, "calls find_spec with a name that is not a literal"),)),
+                        (product_repo(), (call,)), (product_repo({SESSION: None}), (call,))):
+        with pytest.raises(AssertionError, match="Update BLOCKED_AT_HEAD in tests/acceptance/test_mcs_final.py to the "
+                                                 "sites the refusal names \\(to \\(\\) once it names none"):
+            derived_at(repo, commit, pin)
+    with pytest.raises(AssertionError, match=f"{SESSION}: {call[1]}: found 2 \\(lines \\[5, 7\\]\\), pinned 1"):
+        derived_at(repo, twice, (call,))
 
 
-def test_at_head_today_part_a_is_derived_from_the_checkout_and_part_b_is_empty():
-    """At HEAD of this checkout (no M1 arm exists): the rule is the derivation, never a number. Until the session
-    (pinned.ENTRY) is committed, the derivation at HEAD is refused, and says why; once it is, it gives the list
-    (derived_at)."""
+def test_derived_at_raises_another_refusal_unchanged_and_fails_on_sites_it_cannot_read(product_repo, monkeypatch):
+    """A refusal that is not the static walk's list of sites (here: a session that is not Python) is raised as it is,
+    whatever the pin; a refusal of the walk whose sites are not "file:line: what" fails loudly, never as a match."""
+    broken = product_repo({SESSION: "def (:\n"})
+    for pin in ((), ((SESSION, "calls import_module with a name that is not a literal"),)):
+        with pytest.raises(seal.Refused, match="src/neuroscifi/mcs/session.py at the freeze cannot be read as Python"):
+            derived_at(product_repo.repo, broken, pin)
+    commit = product_repo()
+    unreadable = UNFOLLOWABLE.replace("\\", "").replace("(.*)", "src/neuroscifi/mcs/session.py with no line")
+    assert unreadable != UNFOLLOWABLE and "(.*)" not in unreadable
+
+    def refuse(src, entry=None):
+        raise seal.Refused(unreadable)
+    monkeypatch.setattr(pinned, "closure", refuse)
+    with pytest.raises(AssertionError, match="a site of the refusal is not 'file:line: what'"):
+        derived_at(product_repo.repo, commit, ())
+
+
+def test_at_head_today_part_a_is_refused_for_exactly_the_pinned_imports_and_part_b_is_empty():
+    """At HEAD of this checkout (no M1 arm exists): the rule is the derivation, never a number. HEAD today is in the
+    blocked state, and this test says so: the session (pinned.ENTRY) is committed, but product files in its import
+    closure import in ways the static walk refuses, so the derivation of part (a) is refused. That is the documented
+    limitation "No freeze is possible today" (docs/mcs/KNOWN_LIMITATIONS.md 10.2); the refusal must name exactly the
+    sites pinned in BLOCKED_AT_HEAD (derived_at). A site in a new file, one more or one fewer of a kind in a file, a
+    changed kind, a derivation that succeeds, or a HEAD without the session fails here, saying what to update
+    (UPDATE). Once every site is fixed, the one edit is to empty BLOCKED_AT_HEAD and update the two documents: this
+    test then asserts the "derived" state, with derived_at's checks of the list. Part (b) is empty: no M1 arm ran."""
     head = git(final.SOURCE, "rev-parse", "HEAD")
-    derived_at(final.SOURCE, head)
+    state, _ = derived_at(final.SOURCE, head, BLOCKED_AT_HEAD)
+    expected = "blocked" if BLOCKED_AT_HEAD else "derived"
+    assert state == expected, f"HEAD is in the state {state!r}, not {expected!r}. {UPDATE}"
     assert pinned.reported(final.SOURCE, head, {}, final.SOURCE) == {}
 
 

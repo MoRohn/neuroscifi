@@ -72,3 +72,17 @@ def test_an_audio_chunk_whose_upload_failed_is_sent_once_more_with_the_same_sequ
     got = json.loads(out.stdout.strip().splitlines()[-1])
     assert got["sent"] == ["0", "1", "1", "2", "3", "3", "4", "5"]
     assert got["retries"] == 2 and len(got["notices"]) == 2        # chunk 3 failed twice, chunk 4 was refused
+
+
+TALK_CHECK = Path(__file__).resolve().parents[1] / "js" / "voice_talk_check.mjs"
+
+
+def test_the_compact_microphone_control_drives_the_panel_and_never_starts_on_first_use():
+    """Package 5C: tests/js/voice_talk_check.mjs runs the real panel and client in a fake DOM: every state from its
+    signal, first use goes to the voice page without getUserMedia, one tap stops a live capture, live turns false on
+    every way a capture ends, two controls never open two captures, dispose removes every listener."""
+    node = shutil.which("node")
+    assert node, "node runs the voice talk check"
+    out = subprocess.run([node, "--max-old-space-size=512", str(TALK_CHECK)], capture_output=True, text=True,
+                         timeout=120)
+    assert out.returncode == 0 and "voice talk check ok" in out.stdout, out.stdout + out.stderr

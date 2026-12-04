@@ -248,10 +248,12 @@ class WhisperASR(HttpEngine):
 # "techcrunch dot com", not dropped or run together) and the names and terms in PHONEMES, which are given to misaki
 # as inline phonemes ("[agentic](/Aʤˈɛntɪk/)"), so they are spoken even by a server whose fallback failed to load
 # (UAT T2-01: the RC1 container dropped every unknown word: "This is NeuroSciFi." -> "This is"). Phonemes are
-# misaki's American set; each was checked by a Kokoro -> Whisper round trip. Markup already in the text is removed
-# first, so only this table can set a pronunciation.
+# misaki's American set; each was checked by a Kokoro -> Whisper round trip, except "neurosf" (below). Markup already
+# in the text is removed first, so only this table can set a pronunciation. "neurosf", the short name NeuroSF, is said
+# as its letters ("neuro S F": the owner's answer O23): the "neuro" of "neuroscifi" and misaki's own names of the
+# letters S and F. "neurosf" has not been through the round trip: the speech servers were not run for it.
 LEXICON = {"vllm": "V L L M"}
-PHONEMES = {"neuroscifi": "nˈʊɹOsˌIfˌI", "agentic": "Aʤˈɛntɪk", "kubernetes": "kˌubəɹnˈɛtiz",
+PHONEMES = {"neuroscifi": "nˈʊɹOsˌIfˌI", "neurosf": "nˈʊɹO ˌɛs ˈɛf", "agentic": "Aʤˈɛntɪk", "kubernetes": "kˌubəɹnˈɛtiz",
             "pytorch": "pˈI tˈɔɹʧ", "searxng": "sˈɜɹʧ ˌɛn ʤˈi", "qwen": "ʧwˈɛn", "ycombinator": "wˈI kˈɑmbənˌAɾəɹ",
             "techcrunch": "tˈɛkkɹˌʌnʧ", "github": "ɡˈɪthˌʌb", "arxiv": "ˈɑɹkˌIv"}
 _URL = re.compile(r"\bhttps?://([^/\s]+)\S*", re.IGNORECASE)

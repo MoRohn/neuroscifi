@@ -63,3 +63,37 @@
 .nsfv-vcheck-prompt:empty,.nsfv-vcheck-out:empty,.nsfv-vcheck-status:empty{display:none}
 .nsfv-vcheck-row,.nsfv-vcheck-ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .nsfv-vcheck-verdict{font-weight:700}
+/* The compact microphone control (voice-talk.mjs) in the ask box's voice slot (RESPONSIVE_SPEC §3.5, §6.7-§6.9, §7.2,
+   §7.3): a 44 px target with a 36 px disc. Each state differs in shape and fill, never in hue: off a plain disc;
+   asking a dashed ring; speaking a dotted ring; live a filled (inverted) disc inside a solid ring; unavailable the
+   microphone struck through. */
+.nsfv-talk-wrap{display:inline-flex}
+.nsfv-talk{box-sizing:border-box;display:inline-grid;place-items:center;inline-size:var(--control-h,44px);block-size:var(--control-h,44px);min-block-size:var(--control-h,44px);padding:0;margin:0;border:0;border-radius:50%;background:transparent;color:var(--ink-muted,#555);font:inherit;cursor:pointer;transition:scale var(--dur-1,.12s) var(--ease-out,ease-out)}
+.nsfv-talk-disc{box-sizing:border-box;display:grid;place-items:center;inline-size:36px;block-size:36px;border:2px solid transparent;border-radius:50%}
+.nsfv-talk-glyph{inline-size:20px;block-size:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nsfv-talk:focus{outline:none}
+.nsfv-talk:focus-visible{outline:var(--focus-w,3px) solid var(--focus,#1D191B);outline-offset:var(--focus-gap,2px)}
+.nsfv-talk:active{scale:.96}
+@media (hover:hover){.nsfv-talk:hover .nsfv-talk-disc{background:var(--surface-sunken,#e9e6e7);color:var(--ink,#101010)}}
+.nsfv-talk[data-state="asking"] .nsfv-talk-disc{border:2px dashed currentColor}
+.nsfv-talk[data-state="speaking"] .nsfv-talk-disc{border:2px dotted currentColor}
+.nsfv-talk[data-state="live"]{color:var(--on-primary,#fff)}
+.nsfv-talk[data-state="live"] .nsfv-talk-disc,
+.nsfv-talk[data-state="live"]:hover .nsfv-talk-disc{background:var(--primary,#1D191B);color:var(--on-primary,#fff);border:2px solid var(--surface,#fff);box-shadow:0 0 0 2px var(--primary,#1D191B)}
+/* Busy: the disc dims, not the button, so the focus ring keeps its full contrast. The shared button:hover
+   background (ui.css) must not paint the whole 44 px target. */
+.nsfv-talk[aria-disabled="true"]{cursor:not-allowed;color:var(--ink-muted,#555)}
+.nsfv-talk[aria-disabled="true"] .nsfv-talk-disc{opacity:.55}
+button.nsfv-talk:hover:not(:disabled){background:transparent}
+.nsfv-talk[aria-disabled="true"]:active{scale:none}
+.nsfv-talk[aria-disabled="true"]:hover .nsfv-talk-disc{background:transparent;color:inherit}
+@media (prefers-reduced-motion:reduce){.nsfv-talk{transition:none}.nsfv-talk:active{scale:none}}
+@media (forced-colors:active){
+  .nsfv-talk .nsfv-talk-disc{border:1px solid ButtonText}
+  .nsfv-talk[data-state="asking"] .nsfv-talk-disc{border:2px dashed ButtonText}
+  .nsfv-talk[data-state="speaking"] .nsfv-talk-disc{border:2px dotted ButtonText}
+  .nsfv-talk[data-state="live"] .nsfv-talk-disc{forced-color-adjust:none;background:Highlight;color:HighlightText;border:3px solid ButtonText}
+  .nsfv-talk:focus-visible{outline-color:Highlight}
+  .nsfv-talk[aria-disabled="true"]{color:GrayText}
+  .nsfv-talk[aria-disabled="true"] .nsfv-talk-disc{border-color:GrayText;opacity:1}
+}

@@ -9,11 +9,8 @@ and a thin highlight offset towards the upper left) in gray-matter tones.
 Outputs (all written from the geometry below; tests/test_brand_wordmark.py checks they are current):
   docs/assets/brand/neuroscifi-wordmark-dark.svg    standalone wordmark for dark backgrounds
   docs/assets/brand/neuroscifi-wordmark-light.svg   standalone wordmark for light backgrounds
-  docs/assets/brand/neuroscifi-banner.svg           the wordmark block between the nsf-wordmark markers, and the
-                                                    tagline and subtitle offsets (the brain icon is not touched)
-  src/neuroscifi/console/web/index.html             inline header wordmark between the nsf-wordmark markers
-  src/neuroscifi/pocket/web/index.html              the same
-  src/neuroscifi/presence/web/theme.css             the header wordmark's light and dark tokens
+The banner's wordmark block (banner_block) is placed by scripts/brand/build_brand.py, which writes the banner and the
+logos. The application headers show only the brain emblem (written by build_brand.py), never the wordmark.
 
 Usage:  python scripts/brand/build_wordmark.py           write every output
         python scripts/brand/build_wordmark.py --check   exit 1 when an output is not what the geometry produces
@@ -29,8 +26,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BRAND = ROOT / "docs" / "assets" / "brand"
 BANNER = BRAND / "neuroscifi-banner.svg"
-HTML_PAGES = (ROOT / "src/neuroscifi/console/web/index.html", ROOT / "src/neuroscifi/pocket/web/index.html")
-THEME_CSS = ROOT / "src/neuroscifi/presence/web/theme.css"
 NAME = "NeuroSciFi"
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -48,7 +43,7 @@ class Cut:
 
 
 DISPLAY = Cut("display", caps=11.0, nest=8.5, dot=11.0)   # banner and standalone files
-SMALL = Cut("small", caps=11.5, nest=9.0, dot=11.5)        # app headers, 24 to 32 px tall
+SMALL = Cut("small", caps=11.5, nest=9.0, dot=11.5)        # small sizes, 24 to 32 px tall
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Path utilities
@@ -192,22 +187,23 @@ ORDER = "NEUROSF"
 POSITIONS = {"N": 0, "E": 76, "U": 132, "R": 200, "O": 266, "S": 326, "F": 418}
 
 
-def layout():
-    """Placed centre lines: (caps, nest, dots) path data in wordmark coordinates (x from 0, cap top at y=0)."""
+def layout(nested=True):
+    """Placed centre lines: (caps, nest, dots) path data in wordmark coordinates (x from 0, cap top at y=0).
+    nested=False leaves out the small c and i (the abbreviated NeuroSF: the same capitals, the S and F alone)."""
     caps, nest, dots = [], [], []
     for ch in ORDER:
         g, x = GLYPHS[ch], POSITIONS[ch]
         caps.append(emit(parse(g["caps"]), x))
-        if g["nest"]:
+        if g["nest"] and nested:
             nest.append(emit(parse(g["nest"]), x))
-        for cx, cy in g["dots"]:
+        for cx, cy in g["dots"] if nested else ():
             dots.append(f"M{fmt(cx + x)} {fmt(cy - 0.01)}V{fmt(cy + 0.01)}")
     return "".join(caps), "".join(nest), "".join(dots)
 
 
-def bounds(cut):
+def bounds(cut, nested=True):
     """Outline bounds (x0, y0, x1, y1) of the whole wordmark for a cut."""
-    caps, nest, dots = layout()
+    caps, nest, dots = layout(nested)
     xs, ys = [], []
     for d, w in ((caps, cut.caps), (nest, cut.nest), (dots, cut.dot)):
         for x, y in sample(parse(d)):
@@ -286,32 +282,30 @@ def _gradient(gid, stops, box, attrs):
     return out + "</linearGradient>"
 
 
-def wordmark_body(cut, pid, colours=None, css=False):
+def wordmark_body(cut, pid, colours, nested=True):
     """The <defs> and layered <use> elements of the wordmark, in wordmark units.
 
-    colours: a palette (attributes carry the hex values) or None with css=True (classes carry CSS custom properties).
-    pid: id prefix, unique per document."""
-    caps, nest, dots = layout()
-    x0, y0, x1, y1 = bounds(cut)
+    colours: a palette (attributes carry the hex values).
+    pid: id prefix, unique per document. nested=False: NeuroSF, the capitals without the small c and i."""
+    caps, nest, dots = layout(nested)
+    x0, y0, x1, y1 = bounds(cut, nested)
     box = (x0, y0, x1, y1)
-    defs = [f'<path id="{pid}-caps" d="{caps}"/>', f'<path id="{pid}-nest" d="{nest}"/>',
-            f'<path id="{pid}-dots" d="{dots}"/>']
+    defs = [f'<path id="{pid}-caps" d="{caps}"/>']
+    if nested:
+        defs += [f'<path id="{pid}-nest" d="{nest}"/>', f'<path id="{pid}-dots" d="{dots}"/>']
     grads = []
-    for key in ("rim", "body", "nest_rim", "nest_body"):
-        if css:
-            cls = "wm-" + key.replace("_", "-")
-            grads.append(_gradient(f"{pid}-{key}", (f"{cls}0", f"{cls}1"), box, lambda c: f'class="{c}"'))
-        else:
-            grads.append(_gradient(f"{pid}-{key}", colours[key], box, lambda c: f'stop-color="{c}"'))
+    for key in ("rim", "body", "nest_rim", "nest_body")[:4 if nested else 2]:
+        grads.append(_gradient(f"{pid}-{key}", colours[key], box, lambda c: f'stop-color="{c}"'))
     uses = []
-    for part, width, prefix in (("caps", cut.caps, ""), ("nest", cut.nest, "nest_"), ("dots", cut.dot, "nest_")):
+    for part, width, prefix in (("caps", cut.caps, ""), ("nest", cut.nest, "nest_"), ("dots", cut.dot, "nest_"))[
+            :3 if nested else 1]:
         for role, wf, of in LAYERS:
             key = prefix + role
             w = width * wf
             dx, dy = LIGHT[0] * width * of, LIGHT[1] * width * of
             tr = f' transform="translate({fmt(dx)} {fmt(dy)})"' if of else ""
             if role == "hi":
-                paint = f'class="wm-{key.replace("_", "-")}"' if css else f'stroke="{colours[key]}"'
+                paint = f'stroke="{colours[key]}"'
             else:
                 paint = f'stroke="url(#{pid}-{key})"'
             uses.append(f'<use href="#{pid}-{part}" {paint} stroke-width="{fmt(w)}"{tr}/>')
@@ -337,89 +331,25 @@ def standalone(variant):
 
 
 # Banner layout (1280 x 400; the icon is centred at 250,200). The wordmark's cap height in banner pixels and its
-# top-left; the tagline and subtitle keep their outlines and move by these offsets.
+# left edge; build_brand.py sets the cap top so the wordmark sits on the emblem's centre line.
 BANNER_CAP = 96.0
 BANNER_LEFT = 476.0
 BANNER_CAP_TOP = 146.0
-TAGLINE_DY = 1
-SUBTITLE_DY = 39
 
 
-def banner_block():
+def banner_block(cap_top=BANNER_CAP_TOP, variant="dark", pid="nsfwm"):
     k = BANNER_CAP / CAP
     x0 = bounds(DISPLAY)[0]
     tx = BANNER_LEFT - x0 * k
     return (f'<!-- nsf-wordmark:begin (generated by scripts/brand/build_wordmark.py; do not edit by hand) -->\n'
-            f'<g id="nsf-wordmark" transform="translate({fmt(tx)} {fmt(BANNER_CAP_TOP)}) scale({fmt(k)})">'
-            + wordmark_body(DISPLAY, "nsfwm", PALETTES["dark"]) + "</g>\n<!-- nsf-wordmark:end -->")
-
-
-def build_banner(text):
-    out, n = re.subn(r"<!-- nsf-wordmark:begin.*?<!-- nsf-wordmark:end -->", lambda m: banner_block(), text,
-                     flags=re.S)
-    if n != 1:
-        raise SystemExit("banner: the nsf-wordmark markers are missing")
-    for gid, dy in (("nsf-tagline", TAGLINE_DY), ("nsf-subtitle", SUBTITLE_DY)):
-        out, n = re.subn(rf'(<g id="{gid}" transform=")[^"]*(")', rf"\g<1>translate(0 {dy})\g<2>", out)
-        if n != 1:
-            raise SystemExit(f"banner: group {gid} is missing")
-    return out
-
-
-def html_block():
-    vx, vy, vw, vh = view_box(SMALL, 1)
-    return ('<!-- nsf-wordmark:begin (generated by scripts/brand/build_wordmark.py; do not edit by hand) -->'
-            f'<svg class="nsf-wm" viewBox="{vx} {vy} {vw} {vh}" role="img" aria-label="{NAME}" focusable="false">'
-            + wordmark_body(SMALL, "nsfwm", css=True) + "</svg><!-- nsf-wordmark:end -->")
-
-
-def build_html(text):
-    out, n = re.subn(r"<!-- nsf-wordmark:begin.*?<!-- nsf-wordmark:end -->", lambda m: html_block(), text, flags=re.S)
-    if n != 1:
-        raise SystemExit("html: the nsf-wordmark markers are missing")
-    return out
-
-
-def css_block():
-    def tokens(p):
-        vals = []
-        for key in ("rim", "body", "nest_rim", "nest_body"):
-            vals += [f"--wm-{key.replace('_', '-')}0:{p[key][0]}", f"--wm-{key.replace('_', '-')}1:{p[key][1]}"]
-        vals += [f"--wm-hi:{p['hi']}", f"--wm-nest-hi:{p['nest_hi']}"]
-        return ";".join(vals)
-
-    vx, vy, vw, vh = view_box(SMALL, 1)
-    rules = [f".nsf-wm{{{tokens(PALETTES['light'])}}}",
-             f'[data-theme="dark"] .nsf-wm{{{tokens(PALETTES["dark"])}}}',
-             # --wm-h: header height; --wm-descent: the share of it below the cap baseline (S, R, F and i descend)
-             f":root{{--wm-h:32px;--wm-descent:{(vy + vh - CAP) / vh:.4f}}}",
-             "@media (max-width:480px){:root{--wm-h:28px}}",
-             f".nsf-wm{{display:block;height:var(--wm-h);width:auto;aspect-ratio:{vw}/{vh};overflow:visible}}"]
-    for key in ("rim", "body", "nest_rim", "nest_body"):
-        css = key.replace("_", "-")
-        rules.append(f".nsf-wm .wm-{css}0{{stop-color:var(--wm-{css}0)}}.nsf-wm .wm-{css}1{{stop-color:var(--wm-{css}1)}}")
-    rules.append(".nsf-wm .wm-hi{stroke:var(--wm-hi)}.nsf-wm .wm-nest-hi{stroke:var(--wm-nest-hi)}")
-    return ("/* nsf-wordmark:begin (generated by scripts/brand/build_wordmark.py; do not edit by hand) */\n"
-            "/* ---- header wordmark: gray-matter tones, light by default, dark under data-theme=\"dark\" ---- */\n"
-            + "\n".join(rules) + "\n/* nsf-wordmark:end */")
-
-
-def build_css(text):
-    block = css_block()
-    if "/* nsf-wordmark:begin" not in text:
-        return text.rstrip("\n") + "\n\n" + block + "\n"
-    return re.sub(r"/\* nsf-wordmark:begin.*?/\* nsf-wordmark:end \*/", lambda m: block, text, flags=re.S)
+            f'<g id="nsf-wordmark" transform="translate({fmt(tx)} {fmt(cap_top)}) scale({fmt(k)})">'
+            + wordmark_body(DISPLAY, pid, PALETTES[variant]) + "</g>\n<!-- nsf-wordmark:end -->")
 
 
 def outputs():
     """Every generated file: path -> expected content."""
-    files = {BRAND / "neuroscifi-wordmark-dark.svg": standalone("dark"),
-             BRAND / "neuroscifi-wordmark-light.svg": standalone("light"),
-             BANNER: build_banner(BANNER.read_text()),
-             THEME_CSS: build_css(THEME_CSS.read_text())}
-    for page in HTML_PAGES:
-        files[page] = build_html(page.read_text())
-    return files
+    return {BRAND / "neuroscifi-wordmark-dark.svg": standalone("dark"),
+            BRAND / "neuroscifi-wordmark-light.svg": standalone("light")}
 
 
 def main(argv=None):

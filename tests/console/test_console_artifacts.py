@@ -148,7 +148,8 @@ def test_every_route_needs_the_session_token_and_sends_the_unchanged_headers(con
     assert status == 200 and data == WEEK
     assert headers["Content-Type"] == "application/octet-stream" and headers["Content-Length"] == str(len(WEEK))
     assert {k: headers[k] for k in EXPECTED_HEADERS} == EXPECTED_HEADERS
-    for asset in ("/artifacts.mjs", "/artifacts/explorable.mjs", "/artifacts/explorable.css", "/"):
+    for asset in ("/artifacts.mjs", "/artifacts/explorable.mjs", "/artifacts/explorable.css", "/workspace.mjs",
+                  "/workspace.css", "/"):
         status, headers, _ = client.call("GET", asset, token=None)
         assert status == 200, asset
         assert {k: headers[k] for k in EXPECTED_HEADERS} == EXPECTED_HEADERS

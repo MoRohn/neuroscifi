@@ -6,6 +6,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import pair
 from test_console_autonomy_e2e import AutoConsole, go
 from test_pocket_research_e2e import Spark
@@ -36,6 +37,7 @@ def test_pocket_320_has_no_horizontal_scroll_t4_01(spark, new_page):
     page = new_page(320, 640)
     page.goto(spark.url)
     pair(page)
+    nav.go(page, "research")                       # the composer and the report (package 3C)
     expect(page.locator("#researchform")).to_be_visible()
     widths = page.evaluate("() => ({doc: document.documentElement.scrollWidth, view: innerWidth, "
                            "select: document.getElementById('researchmode').getBoundingClientRect().width})")
@@ -47,6 +49,7 @@ def test_pocket_submit_hint_and_private_refusal_t4_04_t4_05(spark, new_page):
     page = new_page(390, 844)
     page.goto(spark.url)
     pair(page)
+    nav.go(page, "research")                       # the composer and the report (package 3C)
     expect(page.locator("#researchsubmit")).to_be_disabled()
     expect(page.locator("#researchsubmithint")).to_have_text("Type a question to enable Submit.")
     expect(page.locator("#researchsubmit")).to_have_attribute("aria-describedby", "researchsubmithint")
@@ -81,6 +84,7 @@ def test_pocket_queued_message_cleared_and_basis_wording_t4_04(spark, new_page):
     page = new_page(390, 844)
     page.goto(spark.url)
     pair(page)
+    nav.go(page, "research")                       # the composer and the report (package 3C)
     page.locator("#objective").fill("What is the latest version of the Zephyr compiler?")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
@@ -92,9 +96,12 @@ def test_pocket_queued_message_cleared_and_basis_wording_t4_04(spark, new_page):
 
 
 def test_pocket_insufficient_basis_says_why_t4_04(spark, new_page):
-    page = new_page(390, 844)
+    # page.route below; in WebKit it does not see the requests of a page that a service worker controls, so the worker
+    # is blocked (as in test_pocket.py). The service worker only serves the shell; the wording checked here is not its.
+    page = new_page(390, 844, service_workers="block")
     page.goto(spark.url)
     pair(page)
+    nav.go(page, "research")                       # the composer and the report (package 3C)
     page.route("**/api/research_evidence*", lambda r: spark.fulfill_signed(r,   # as the Spark signs it (ADR-042)
         {"subjects": 4, "evidence": [
             {"state": "insufficient", "statement": "A claim", "basis": None, "sources": 1, "domain": "one.example"},
@@ -122,12 +129,12 @@ def test_pocket_volume_slider_and_checkbox_targets_t4_07(spark, new_page):
     page = new_page(390, 844, has_touch=True, is_mobile=True)
     page.goto(spark.url)
     pair(page)
-    page.locator("#navvoice").evaluate("e => e.hidden = false")
-    page.evaluate("() => { const v = document.getElementById('voice'); v.hidden = false; }")
+    nav.go(page, "voice")                          # through the menu (package 3C); the Spark offers voice
     if page.locator("#nsfvVolume").count():
         box = page.locator("#nsfvVolume").bounding_box()
         assert box["height"] >= 24, box
     for sel in ("#withSpark",):
+        nav.show(page, sel)
         box = page.locator(sel).bounding_box()
         assert box["width"] >= 24 and box["height"] >= 24, (sel, box)
 
@@ -135,7 +142,7 @@ def test_pocket_volume_slider_and_checkbox_targets_t4_07(spark, new_page):
 def test_console_voice_panel_consent_dialog_indicator_and_targets_t4_07_t4_08(decided, new_page):
     page = new_page(1280, 900)
     page.goto(decided.url)
-    page.locator("#nav").get_by_role("link", name="Voice").click()
+    nav.go(page, "voice")
     expect(page.locator("#voice .nsfv")).to_be_visible()
     for sel in (".nsfv-check", ".nsfv-mode"):
         for box in [e.bounding_box() for e in page.locator(sel).all()]:
@@ -162,7 +169,7 @@ def test_console_voice_panel_consent_dialog_indicator_and_targets_t4_07_t4_08(de
         const c = window.__nsfVoice.client;
         c.speaking = true; c.dispatchEvent(new Event('state'));
     }""")
-    expect(page.locator(".nsfv-indicator")).to_have_text("Microphone off · NeuroSciFi speaking")
+    expect(page.locator(".nsfv-indicator")).to_have_text("Microphone off · NeuroSF speaking")
 
 
 def test_autonomy_dedupes_candidates_and_explains_chips_t4_08(owner, new_page):
@@ -208,7 +215,7 @@ def test_knowledge_empty_state_has_a_next_step_and_provisional_wording_t4_03_t4_
     try:
         page = new_page(1280, 900)
         page.goto(c.url)
-        page.locator("#nav").get_by_role("link", name=re.compile("^Knowledge")).click()
+        nav.go(page, "knowledge")
         expect(page.locator("#knowledgeList .empty")).to_contain_text("Next step")
         item = {"id": 7, "statement": "The Zephyr compiler is at 4.2.0", "status": "provisional", "version": 1,
                 "confidence": 0.6, "freshness_class": "volatile", "last_verified_at": 1_700_000_000,
@@ -239,7 +246,7 @@ def test_an_owner_assertion_is_labelled_by_its_provenance_not_as_verified_t1_18(
                                         "cortex in 1999.", when)["id"]
         page = new_page(1280, 900)
         page.goto(c.url)
-        page.locator("#nav").get_by_role("link", name=re.compile("^Knowledge")).click()
+        nav.go(page, "knowledge")
         page.locator("#kTopic").fill("predictive coding")
         page.keyboard.press("Enter")
         card = page.locator(f"[data-knowledge='{kid}']")
@@ -264,7 +271,7 @@ def test_changed_views_axe_clean(spark, owner, new_page, width, theme):
     page.goto(owner.url)
     page.add_script_tag(path=str(AXE))
     for view in ("Knowledge", "Autonomy", "Voice"):
-        page.locator("#nav").get_by_role("link", name=re.compile(f"^{view}")).click()
+        nav.go(page, view.lower())
         page.wait_for_timeout(400)
         if view == "Voice":
             page.evaluate("() => { window.__nsfVoice.ui.consent.hidden = false; }")
@@ -278,6 +285,7 @@ def test_changed_views_axe_clean(spark, owner, new_page, width, theme):
         assert page.evaluate(AXE_ALL) == [], view
     page.goto(spark.url)
     pair(page)
+    nav.go(page, "research")                       # the composer and the report (package 3C)
     page.add_script_tag(path=str(AXE))
     page.locator("#objective").fill("x@y.org")
     page.locator("#researchsubmit").click()

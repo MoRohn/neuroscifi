@@ -3,19 +3,23 @@ const el = id => document.getElementById(id);
 let key = "", draft = null, selected = null, generation = 0, sharing = false, lastActive = 0;
 let reach = "", refused = false, muting = false, pairingNow = false, messageTimer = 0;
 let probeTimer = 0, probeDelay = 0, restoring = false;
+// Requests to the Spark that failed, from any part of Pocket (reached(false)). A reply to a request sent before the
+// latest failure says nothing about reaching the Spark now (research-ui.mjs reads it through window.pocketLost).
+let lost = 0;
 // A pairing invitation from a QR code (ADR-043): https://<spark>/#pair=<code> from the Spark's "Add a phone" screen.
 // The fragment never reaches a server. It is read once and removed from the address bar and this tab's history at
 // once (the browser's own history may still list the visited link; the code works once, for 5 minutes), and used only
 // when the person taps Pair, with "via": "invitation" so the Spark accepts only its own invitation from a link, never
-// a linked device's handoff code (a link cannot put this device into someone else's family).
+// a linked device's handoff code (a link cannot put this device into someone else's family). The address becomes
+// #spark, so the router (presence/pocket-boot.mjs) opens Your Spark; the code never reaches the router or the history.
 const INVITED = "This device was invited to pair with your Spark. Tap Pair to finish.";
-let invited = (() => {
-  const hash = globalThis.location?.hash ?? "";
-  if (!/^#pair=/.test(hash)) return null;
+function readInvite(hash) {   // undefined: no invitation in this address; null: one that holds no valid code
+  if (!/^#pair=/.test(hash)) return undefined;
   const m = /^#pair=([A-Za-z0-9_-]{16,64})$/.exec(hash);
-  globalThis.history?.replaceState?.(null, "", location.pathname + location.search);
+  globalThis.history?.replaceState?.(null, "", location.pathname + location.search + "#spark");
   return m ? m[1] : null;
-})();
+}
+let invited = readInvite(globalThis.location?.hash ?? "") ?? null;
 // The Spark's signing key as pinned at pairing (ADR-042 draft): kept with the credential, in tab memory or the vault.
 // research-ui.mjs checks every research reply against it before showing anything as from your Spark.
 let spark = null;
@@ -50,11 +54,14 @@ function linkText() {
   el("linkstate").textContent = !key ? (refused ? "Not paired · pair again" : "Phone only") + (offline ? " · offline" : "")
     : offline ? "Paired · this device is offline" : reach === "checking" ? "Checking your Spark…"
     : reach === "down" ? "Paired · Spark unreachable" : "Paired with Spark";
+  // the attention chip shows these words while they say something is wrong (presence/pocket-boot.mjs, row 6)
+  el("linkstate").dataset.ok = offline || (!key && refused) || (key && reach === "down") ? "no" : "yes";
 }
 // Paired but unreachable (a bridge restart, a dropped request): check again with backoff (1 s doubling to 30 s) until
 // the Spark answers, then reload state so the header, Research and Voice come back without a reload (R2-01). A reload
 // still forgets a pairing kept only in tab memory (POC-07); one kept in the vault is restored and re-checked.
 function reached(ok) {
+  if (!ok) lost++;
   if (!key) return;
   const next = ok ? "ok" : "down", was = reach;
   if (reach !== next) { reach = next; linkText(); }
@@ -87,7 +94,7 @@ function revoked() {
 }
 
 async function api(route, data) {
-  const headers = {"Content-Type": "application/json"}, sent = key;
+  const headers = {"Content-Type": "application/json"}, sent = key, since = lost;
   if (key) headers.Authorization = "Bearer " + key;
   let response;
   try {
@@ -98,7 +105,7 @@ async function api(route, data) {
   }
   if (sent && sent === key) {
     if (response.status === 403 && route !== "pair") { revoked(); throw Object.assign(Error("Pairing refused"), {status: 403, revoked: true}); }
-    reached(true);
+    if (since === lost) reached(true);
   }
   if (!response.ok) {
     const body = await Promise.resolve(response.json?.()).catch(() => ({}));
@@ -110,6 +117,7 @@ async function api(route, data) {
 function review(item) {
   draft = item;
   el("draft").textContent = item ? item.channel + " · " + item.value : "No observation waiting.";
+  el("draft").dataset.waiting = item ? "yes" : "no";   // the attention chip's "1 to review" (row 7)
   el("learn").checked = false;
   el("waiting").textContent = item ? item.channel + " · " + item.value : "nothing";
   buttons();
@@ -132,6 +140,12 @@ function sensorTime() {
 // Tells the Research panel whether this pairing may research (the bridge says so in `state` only when enabled).
 function pairing(research, push = false) { document.dispatchEvent?.(new CustomEvent("pocketpair", {detail:{paired:!!key, research, push}})); }
 function item(channel, value) { return {id:crypto.randomUUID(), channel, value}; }
+// Every live capture is said on window as `nsf:capture` (PRESENCE_ARCHITECTURE §6.3): the shell's attention chip shows
+// it on every page, with "Stop sensing" (#stop). Said once when the input is live and once when it stops.
+function capture(run, source, kind) {
+  run.capture = {source, kind};
+  window.dispatchEvent(new CustomEvent("nsf:capture", {detail:{source, kind, on:true}}));
+}
 function stop(reason = "Sensors off") {
   generation++;
   const old = selected;
@@ -142,7 +156,8 @@ function stop(reason = "Sensors off") {
     if (old.rec) { old.rec.onresult = old.rec.onend = old.rec.onerror = null; try { old.rec.abort(); } catch {} }
     if (old.stream) old.stream.getTracks().forEach(track => track.stop());
     if (old.ctx) old.ctx.close().catch(()=>{});
-    if (old.video) { old.video.pause(); old.video.srcObject = null; }
+    if (old.video) { old.video.pause(); old.video.srcObject = null; old.video.remove(); }
+    if (old.capture) window.dispatchEvent(new CustomEvent("nsf:capture", {detail:{...old.capture, on:false}}));
   }
   el("auto").checked = false;
   if (el("sensor").dataset.live === "yes") lastActive = Date.now();
@@ -168,16 +183,22 @@ async function acquire(kind, timed = false, survey = false) {
       ? {audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false}
       : {audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:320},height:{ideal:240}}});
     if (serial !== generation || document.hidden) {stream.getTracks().forEach(t=>t.stop()); return;}
-    run.stream = stream;
+    run.stream = stream; run.inputs = noteInputs(stream);
     stream.getTracks().forEach(track=>{
       track.onended = track.onmute = ()=>{if (serial === generation) stop("Input interrupted");};
     });
     el("sensor").dataset.live = "yes"; sensorTime();
+    capture(run, "sensing", kind === "sound" ? "microphone" : "camera");
     if (kind === "light") {
       el("status").textContent = "Camera active · measuring light";
+      // In the document, or WebKit never starts the stream (play() waits forever); it shows nothing, takes no focus and
+      // no room, is not announced (style.css .frame-reader), and leaves with the capture (stop()).
       const v = document.createElement("video");
       run.video = v; v.muted = true; v.playsInline = true; v.srcObject = stream;
+      v.className = "frame-reader"; v.tabIndex = -1; v.setAttribute("aria-hidden", "true"); v.disablePictureInPicture = true;
+      document.body.append(v);
       await v.play();
+      while (run.checks) await run.checking;   // a frame is read only once every device-change check is over
       if (serial !== generation) return;
       const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1;
       const ctx = canvas.getContext("2d");
@@ -199,6 +220,8 @@ async function acquire(kind, timed = false, survey = false) {
     run.timer = setInterval(async ()=>{
       if (serial !== generation) return;
       if (document.hidden) { stop(); return; }
+      // while a device change is checked, readings are dropped (no draft, no share), as an immediate stop would
+      if (run.checks) { power=0; count=0; envelope.length=0; lastPreview=performance.now(); return; }
       analyser.getFloatTimeDomainData(buf);
       let samplePower=0;
       for(const v of buf) samplePower+=v*v;
@@ -265,6 +288,7 @@ async function spokenActivity() {
     };
     rec.onerror=rec.onend=()=>{if (serial===generation) stop();};
     el("sensor").dataset.live="yes"; sensorTime();
+    capture(run, "mark-voice", "microphone");
     el("status").textContent="Microphone active · listening for one activity";
     rec.start();
   } catch {if(serial===generation){stop();statusText("Local speech unavailable. Tap an activity instead.");}}
@@ -412,7 +436,53 @@ function privatePause() { stop(); review(null); el("handoff").textContent=""; }
 document.addEventListener("visibilitychange",()=>{if (document.hidden) privatePause();});
 window.addEventListener("pagehide",privatePause);
 
-navigator.mediaDevices?.addEventListener?.("devicechange",()=>{if(selected) stop("Input devices changed");});
+// A changed input (devicechange). Right after a grant Pocket notes each track's device (id and group) and then the
+// devices of the same kind. A change stops the capture with "Input devices changed" unless the devices of that kind
+// are still exactly the ones noted, each with the same group: a track that ended, a track with no device id or another
+// id or group, a device without an id, its device gone, a device of its kind added or moved to another group (the
+// phone may move the sound to it), or a list that cannot be read within a second all stop it. Speech recognition does
+// not say which input it uses, so any change stops it. A change while the permission request is still open does not
+// cancel it: Playwright's WebKit announces the devices that a first grant shows just before the request resolves, and
+// the devices are noted after the grant. While any check runs, no reading is kept.
+const INPUT_KIND = {audio:"audioinput", video:"videoinput"};
+function devicesNow() {
+  return Promise.race([Promise.resolve().then(()=>navigator.mediaDevices.enumerateDevices()).catch(()=>null),
+    new Promise(done=>setTimeout(()=>done(null),1000))]);
+}
+function inputOf(track) {
+  const settings = typeof track.getSettings === "function" ? track.getSettings() : null;
+  return settings ? {id:settings.deviceId || "", group:settings.groupId || ""} : null;
+}
+const sameDevices = (a, b) => a.length === b.length && a.every(x=>b.some(y=>y.id === x.id && y.group === x.group));
+async function noteInputs(stream) {
+  const noted = stream.getTracks().map(track=>({track, kind:INPUT_KIND[track.kind], input:inputOf(track)}));
+  const listed = await devicesNow();
+  for (const n of noted) n.devices = listed && listed.filter(d=>d.kind===n.kind).map(d=>({id:d.deviceId, group:d.groupId}));
+  return noted;
+}
+async function inputChanged(run) {
+  const noted = await run.inputs, listed = await devicesNow();
+  if (!listed) return true;
+  for (const n of noted) {
+    const now = inputOf(n.track), devices = listed.filter(d=>d.kind===n.kind).map(d=>({id:d.deviceId, group:d.groupId}));
+    if (n.track.readyState === "ended" || !now || !n.input || !now.id || now.id !== n.input.id || now.group !== n.input.group) return true;
+    if (!n.devices || devices.some(d=>!d.id) || !devices.some(d=>d.id === now.id && d.group === now.group)) return true;
+    if (!sameDevices(devices, n.devices)) return true;
+  }
+  return false;
+}
+navigator.mediaDevices?.addEventListener?.("devicechange",async()=>{
+  const run=selected;
+  if(!run) return;
+  if(run.origin==="speak") {stop("Input devices changed"); return;}
+  if(!run.stream) return;
+  const check=inputChanged(run).catch(()=>true);
+  run.checks=(run.checks||0)+1;
+  run.checking=Promise.all([run.checking,check]);   // settles once every check so far is over
+  const changed=await check;
+  run.checks--;
+  if(changed&&selected===run) stop("Input devices changed");
+});
 
 window.pocketBridge=api; window.pocketHistory=historyView; window.pocketSound=()=>["sound","dynamics"].includes(draft?.channel)?{[draft.channel]:[draft.value,"mic"]}:null;
 
@@ -428,7 +498,7 @@ el("linkdevice").onclick=()=>once("link", async()=>{
 
 window.pocketToken=()=>key;
 window.pocketSpark=()=>key?spark:null;
-window.pocketReach=reached; window.pocketRefused=revoked;
+window.pocketReach=reached; window.pocketRefused=revoked; window.pocketLost=()=>lost;
 // A credential restored from the vault is checked with the Spark before the header says "Paired" (P-02).
 window.pocketSetPair=(token,pin=null)=>{
  key=token; spark=key&&pin?.alg?pin:null; shared.clear(); refused=false; reach=key?"checking":""; stopProbing(); showPin();
@@ -443,11 +513,30 @@ window.pocketSetPair=(token,pin=null)=>{
    e=>{if(e.revoked)return false;el("pairhelp").textContent="Your Spark did not answer, so this pairing is not confirmed yet. Use Refresh history when it is reachable.";return null;});
 };
 // The invitation (see INVITED): fill the code, bring the pairing card into view and wait for a tap.
-if (invited && !key) {
+function invite() {
+  if (!invited || key) return;
   el("code").value = invited;
   el("pairhelp").textContent = INVITED;
   el("spark").classList?.add("invited");
   el("spark").scrollIntoView?.({block: "center"});
   el("pairform").querySelector?.("button")?.focus?.({preventScroll: true});
 }
+invite();
+// A #pair= link opened while Pocket is already open (a hashchange): the same reader, through the shell's intercept.
+window.pocketInvite = hash => {
+  const code = readInvite(hash);
+  if (code === undefined) return false;
+  invited = code; invite(); buttons();
+  return true;
+};
 buttons();
+// Should presence/pocket-boot.mjs not run (it or one of its imports failed to load), the shell never mounts and no
+// page is ever chosen: once the page's scripts have run, Pocket is the long page of before PRESENCE again (shell.css
+// and the one-page rules of style.css apply under shell-root only), so pairing, forgetting it and Stop sensing stay
+// reachable, and the message bar says what can help (the console's words, console.js SHELL_MISSING_TEXT).
+document.addEventListener?.("DOMContentLoaded", () => {
+  const root = document.documentElement;
+  if (!root || root.hasAttribute("data-view")) return;
+  root.classList.remove("shell-root");
+  statusText("This page did not load completely. Reload it.");
+}, {once: true});

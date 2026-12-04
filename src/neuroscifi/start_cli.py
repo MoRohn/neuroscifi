@@ -321,7 +321,7 @@ def _opener(url: str, near: Path) -> Path:
     with os.fdopen(fd, "w") as out:
         out.write('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
                   f'<meta http-equiv="refresh" content="0;url={html.escape(url, quote=True)}">'
-                  '<title>NeuroSciFi console</title>\n')
+                  '<title>NeuroSF &middot; Owner console</title>\n')
     return Path(name)
 
 

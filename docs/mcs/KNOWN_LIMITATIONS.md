@@ -269,6 +269,10 @@ Branch `mcs` was merged on the owner's instruction to land what was built. This 
 - **No freeze is possible today.** Eight product lines trip the pinned-files rule (an import by a name that is not
   a literal, or through a package without `__init__.py`): `archive.py:18`, `artifacts/adapters/__init__.py:57` and
   `:112-113`, `artifacts/adapters/_b1.py:16`, `_b2.py:27`, `artifacts/make/__init__.py:34`, `instance/cli.py:425`.
+  Two tests in `tests/acceptance/test_mcs_final.py` pin this list (`BLOCKED_AT_HEAD`: each file and what its line
+  does): a site in a new file, one more or one fewer of a kind in a file, or a changed kind fails them. Line numbers
+  are not compared, so a site that only moves, one site swapped for another of the same kind in the same file, or a
+  second call of the same kind on a line already pinned, does not. Update this list together with the pin.
   Three import tricks are neither refused nor disclosed, and four harmless constructs are refused.
 - **The harness cannot run a rehearsal.** The M1 arm itself and the arms XG, A1, A2, W and P2 are not built, nor
   are M1's conditions read from its own records; `controls.harness()` therefore refuses, and controls V1, V2 and

@@ -101,6 +101,12 @@ colour.
 | normal | ≤ 140 px | everything | (between compact and the stage while a window is resized) |
 | expanded | > 140 px | everything | the interaction stage (`--stage-size`, 132–272 px: console research and voice, Pocket) and the panel (168 px) |
 
+As redesigned on branch `presence`, not yet built (`docs/ui/RESPONSIVE_SPEC.md` §2): the "Where in the app" column
+changes. *expanded* is the hero in Presence mode (`--entity-hero`: 170–240 px on phones, 295–320 on tablets, 378–420
+on desktops at the eight test screens) and the Workspace column (`--entity-adjacent`: 197–240 px); *normal* is the
+Workspace strip on an upright tablet (112 px); *compact* is the header host in Control mode and in a phone's
+Workspace (`--entity-compact`: 40, 44 or 48 px). The size classes themselves do not change.
+
 A `ResizeObserver` picks the size class. Changing it re-plans the scene, and the removed slots shrink into a point
 instead of disappearing abruptly. Tier B element order is priority, so the compact level keeps the object that
 carries the metaphor (`gallery-tierB-32px-*.png` shows every Tier B scene at 32 px). The indicator's framing follows
@@ -110,6 +116,14 @@ the moving geometry with smoothing, so a state change never jumps.
 
 The presence is the hero of every interaction surface ([docs/ui/DESIGN_SYSTEM.md](../ui/DESIGN_SYSTEM.md), first
 principle).
+
+As redesigned on branch `presence`, not yet built: the placement below (header button on secondary views, a dock on
+the research and voice views, Pocket's first-column stage) is replaced by three hosts chosen by mode: *hero*
+(Presence mode, centred, the default page of both apps), *adjacent* (Workspace, beside or above the content) and
+*compact* (the header, Control mode, and Workspace on phones). The one element moves
+between hosts with a 240 ms animation and is never re-created (plan AD-1; `docs/ui/RESPONSIVE_SPEC.md` §2.4, §3,
+§6.6). The panel's theme and motion settings move to System › Appearance. The rest of this section describes what is
+built today.
 
 - **Console.** The presence button sits in the header (`#presence`, compact) on secondary views. While the research
   or voice view is open, `console-boot.mjs` moves the same element (button, panel and the one SVG) onto that view's

@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import AXE, SHOTS
 from neuroscifi.artifacts import produce, store as astore
 from neuroscifi.console import artifacts as view
@@ -107,9 +108,8 @@ def shot(page, name, locator=None):
 
 def go(page, console):
     page.goto(console.url)
-    expect(page.locator("#h-overview")).to_be_visible()
-    page.locator("#nav").get_by_role("link", name="Made and kept").click()
-    expect(page.locator("html[data-view='artifacts'][data-inflight='0']")).to_have_count(1)
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)   # the console opens on Presence
+    nav.go(page, "artifacts")
     expect(page.locator("#artifactList .art-item").first).to_be_visible()
 
 
@@ -143,7 +143,7 @@ def test_the_view_in_both_themes_and_at_phone_width_with_axe(console, new_page, 
     tag = f"{scheme}-{'phone' if width == 360 else 'wide'}"
     expect(page.locator("html")).to_have_attribute("data-theme", scheme)
     # the Presence entity is the view's centrepiece: it sits in this view's stage
-    expect(page.locator("#artifacts [data-presence-dock] .nsf-presence")).to_have_count(1)
+    expect(page.locator("#stageAdjacent .nsf-presence")).to_have_count(1)
     expect(page.locator("#artifactList .art-item")).to_have_count(9)   # 3 given, their 3 sources kept by make, 3 made
     made = page.locator(f"#artifactList .art-item[data-id='{console.ids['chart']}']")
     expect(made).to_contain_text("Made by NeuroSciFi, not evidence")
@@ -206,7 +206,7 @@ def test_under_the_real_policy_nothing_is_refused_and_no_markup_is_written(conso
     # the explorable runtime is unmounted when the owner leaves the view
     show(page, console, "model")
     expect(page.locator("#artifactPane .art-explorable input[type=range]").first).to_be_visible()
-    page.locator("#nav").get_by_role("link", name="Overview").click()
+    nav.go(page, "overview")   # leaving the page unmounts the explorable model
     expect(page.locator("#artifactPane .art-explorable input")).to_have_count(0)
 
 

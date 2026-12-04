@@ -1,0 +1,35 @@
+{
+ "state": "owner",
+ "fixture": "question_fresh",
+ "note": "planned from a real state the aggregator derived (tests/presence/fixtures/cognitive_states.json); not a drawing",
+ "intent": {
+  "activity": "waiting",
+  "priority": "user_critical",
+  "concept": "asking",
+  "state": "owner",
+  "states": [
+   "owner"
+  ],
+  "blend": null,
+  "subtle": false,
+  "condition": [
+   "awaiting_permission"
+  ],
+  "others": [],
+  "short": "Waiting for your answer",
+  "text": "Waiting for your answer. Waiting for your answer: 1 open question (1 about research). Note: questions are waiting for you."
+ },
+ "plan": {
+  "concept": "asking",
+  "tier": "A-system",
+  "blend": null,
+  "breathe": true,
+  "slots": {
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[48.3,49.2]},
+   "eyeL": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[55,45.5]},
+   "eyeR": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[62,45.5]},
+   "a0": {"tone":"pink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["bob"],"centre":[80.1,18.4]},
+   "a1": {"tone":"pink","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["bob"],"centre":[80,28.8]}
+  }
+ }
+}

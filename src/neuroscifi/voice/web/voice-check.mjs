@@ -5,7 +5,7 @@
 // Readings are uploaded only to be scored by this computer's speech recognition and are deleted there; the report
 // (numbers, transcripts of the displayed sentences, device and browser model) is saved on the NeuroSciFi host.
 // DOM through createElement/textContent only (strict CSP).
-import { CAPTURE } from "./voice-client.mjs";
+import { CAPTURE, sendCapture } from "./voice-client.mjs";
 import { VAD, createVad, vadStep } from "./vad.mjs";
 
 const FRAME = 320;                 // 20 ms at 16 kHz
@@ -56,8 +56,18 @@ export class VoiceCheck extends EventTarget {
     this.frames = 0;
   }
 
+  // the check's own capture, on or off: the shell's chip hears it ("nsf:capture", as before) and the session's client
+  // knows it, so neither the panel nor the compact control starts a second capture while it runs
+  _capture(on) {
+    sendCapture("voice-check", on);
+    if (this.client && typeof this.client === "object") {
+      this.client.checking = on;
+      if (typeof this.client.changed === "function") this.client.changed();
+    }
+  }
+
   async begin() {
-    if (this.client.micOn) await this.client.micOff("The voice session microphone is off during the voice check.");
+    if (this.client.micOn || this.client.starting) await this.client.micOff("The voice session microphone is off during the voice check.");
     this.client.stopSpeaking("stop");
     const r = await this.t.post("selftest", { action: "start", surface: this.surface });
     this.run = r.run;
@@ -78,14 +88,35 @@ export class VoiceCheck extends EventTarget {
     } catch (err) {
       return { granted: false, error: err.name || "error" };
     }
-    if (!this.client._workletLoaded) {
-      await ctx.audioWorklet.addModule(new URL("./capture-worklet.mjs", import.meta.url));
-      this.client._workletLoaded = true;
+    // the shell's chip (sendCapture in voice-client.mjs): on as soon as the microphone is live; off when the check
+    // stops it, when every track ends by itself, when the page is hidden or left (the tracks stop too), or when
+    // setting up the capture fails (the tracks stop and the error goes on)
+    const stream = this.stream;
+    this._capture(true);
+    try {
+      if (!this.client._workletLoaded) {
+        await ctx.audioWorklet.addModule(new URL("./capture-worklet.mjs", import.meta.url));
+        this.client._workletLoaded = true;
+      }
+      this.src = ctx.createMediaStreamSource(stream);
+      this.node = new AudioWorkletNode(ctx, "nsf-capture");
+      this.node.port.onmessage = (e) => this._frame(e.data);
+      this.src.connect(this.node);
+    } catch (err) {
+      for (const t of stream.getTracks()) t.stop();
+      try { this.src?.disconnect(); } catch { /* gone */ }
+      this.node = this.src = this.stream = null;
+      this._capture(false);
+      throw err;
     }
-    this.src = ctx.createMediaStreamSource(this.stream);
-    this.node = new AudioWorkletNode(ctx, "nsf-capture");
-    this.node.port.onmessage = (e) => this._frame(e.data);
-    this.src.connect(this.node);
+    const gone = () => { if (this.stream === stream && !this.liveTracks()) this._capture(false); };
+    for (const t of stream.getTracks()) t.addEventListener("ended", gone);
+    this._pagehide = () => {
+      if (this.stream !== stream) return;
+      for (const t of stream.getTracks()) t.stop();
+      this._capture(false);
+    };
+    window.addEventListener("pagehide", this._pagehide, { once: true });
     const track = this.stream.getAudioTracks()[0];
     const st = track && track.getSettings ? track.getSettings() : {};
     this.settings = st;
@@ -111,6 +142,9 @@ export class VoiceCheck extends EventTarget {
     if (this.src) { try { this.src.disconnect(); } catch { /* gone */ } }
     const tracks = this.stream ? this.stream.getTracks() : [];
     for (const t of tracks) t.stop();
+    if (tracks.length) this._capture(false);
+    if (this._pagehide) window.removeEventListener("pagehide", this._pagehide);
+    this._pagehide = null;
     const framesAt = this.frames;
     await new Promise((ok) => setTimeout(ok, MICOFF_GRACE_MS));
     const settled = this.frames;
@@ -278,9 +312,9 @@ const STEP_TEXT = {
         "(a red dot or microphone icon in the tab, the address bar or the phone's status bar)."],
   read: ["Read five sentences", "Read each sentence aloud at your normal distance and volume when it appears."],
   silence: ["Silence", "Stay quiet for five seconds. This measures the background noise."],
-  playback: ["Speaker", "NeuroSciFi says one sentence through your speaker or headphones."],
-  barge: ["Interrupt", "NeuroSciFi talks for about 20 seconds. After a few words, say \"stop\" clearly."],
-  echo: ["Echo", "NeuroSciFi talks again. Stay silent and let it finish: its own voice must not interrupt it."],
+  playback: ["Speaker", "NeuroSF says one sentence through your speaker or headphones."],
+  barge: ["Interrupt", "NeuroSF talks for about 20 seconds. After a few words, say \"stop\" clearly."],
+  echo: ["Echo", "NeuroSF talks again. Stay silent and let it finish: its own voice must not interrupt it."],
   micoff: ["Microphone off", "The check turns the microphone off and confirms that capture stopped."],
 };
 const ASK = {
@@ -439,7 +473,7 @@ export function mountVoiceCheck(root, transport, client, { surface }) {
       report.replaceChildren(
         h("p", { class: "nsfv-vcheck-verdict", text: `${v.passed} of ${v.ran} steps passed` +
                  (v.all_passed ? ". Voice works on this device." : ". See the failed steps above.") }),
-        h("p", { text: `Report saved on the NeuroSciFi computer as ${r.file}. No audio was kept.` }),
+        h("p", { text: `Report saved on the NeuroSF computer as ${r.file}. No audio was kept.` }),
         h("a", { href: URL.createObjectURL(blob), download: r.file, class: "nsfv-link", text: "Download the report" }));
       report.hidden = false;
       root.dataset.checkDone = "true";
@@ -467,7 +501,7 @@ export function mountVoiceCheck(root, transport, client, { surface }) {
   root.replaceChildren(h("details", { class: "nsfv-vcheck" }, h("summary", { text: "Voice check (microphone, speaker, interruptions)" }),
     h("p", { text: "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read " +
                    "five sentences; they go to this computer's speech recognition to be scored and are deleted " +
-                   "right after. Only the numbers are kept, in a report on the NeuroSciFi computer." }),
+                   "right after. Only the numbers are kept, in a report on the NeuroSF computer." }),
     start, status, list, report));
   root.__nsfCheck = check;
   return check;

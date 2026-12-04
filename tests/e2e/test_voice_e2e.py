@@ -24,6 +24,7 @@ import time
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import launch_chromium
 
 from neuroscifi.console.server import ConsoleServer
@@ -136,7 +137,7 @@ def launch(browser, tmp_path):
         page.on("request", lambda r: page.audio_posts.append(time.monotonic()) if r.url.endswith("/api/voice/audio")
                 else None)
         page.goto(console.url)
-        page.locator("#nav").get_by_role("link", name="Voice").click()
+        nav.go(page, "voice")
         expect(page.locator("#voice .nsfv")).to_be_visible()
         expect(page.locator(".nsfv-health")).to_contain_text("Speech recognition: ready", timeout=15_000)
         return page
@@ -397,10 +398,13 @@ def test_voice_pocket_https_capture_and_one_device_at_a_time(launch, browser, tm
                               ignore_https_errors=True).new_page()
         phone.goto(f"https://localhost:{srv.server_port}/")
         assert phone.evaluate("() => window.isSecureContext")
+        nav.go(phone, "spark")           # pairing is on Your Spark (Pocket shows one page at a time since package 3C)
         phone.locator("#code").fill("invite-code")
         phone.locator("#pairform button").click()
+        phone.locator("#menuBtn").click()   # Voice's entry (#navvoice) is in Pocket's menu since package 3C
         expect(phone.locator("#navvoice")).to_be_visible(timeout=15_000)
         phone.locator("#navvoice").click()
+        expect(phone.locator("html[data-view='voice']")).to_have_count(1)
         root = phone.locator("#voicemount")
         root.get_by_role("button", name="Start voice session").click()
         root.locator(".nsfv-modes input[value='voice_in_text_out']").check()
@@ -482,7 +486,7 @@ def test_voice_asr_failure_turns_the_microphone_off(browser, tmp_path):
     try:
         page = b.new_context(viewport={"width": 1280, "height": 900}, permissions=["microphone"]).new_page()
         page.goto(console.url)
-        page.locator("#nav").get_by_role("link", name="Voice").click()
+        nav.go(page, "voice")
         expect(page.locator(".nsfv-health")).to_contain_text("Speech recognition: ready", timeout=15_000)
         _ScriptedEngines.asr_down = True
         start_session(page, "voice_in_text_out")
@@ -530,15 +534,18 @@ def test_voice_pocket_asks_and_the_owner_hands_over_the_microphone(browser, tmp_
     try:
         page = b.new_context(viewport={"width": 1280, "height": 900}, permissions=["microphone"]).new_page()
         page.goto(console.url)
-        page.locator("#nav").get_by_role("link", name="Voice").click()
+        nav.go(page, "voice")
         expect(page.locator(".nsfv-health")).to_contain_text("Speech recognition: ready", timeout=15_000)
         start_session(page, "voice_in_text_out")
         phone = b.new_context(viewport={"width": 390, "height": 844}, permissions=["microphone"]).new_page()
         phone.goto(f"http://127.0.0.1:{srv.server_port}/")
+        nav.go(phone, "spark")           # pairing is on Your Spark (Pocket shows one page at a time since package 3C)
         phone.locator("#code").fill("invite-code")
         phone.locator("#pairform button").click()
+        phone.locator("#menuBtn").click()   # Voice's entry (#navvoice) is in Pocket's menu since package 3C
         expect(phone.locator("#navvoice")).to_be_visible(timeout=15_000)
         phone.locator("#navvoice").click()
+        expect(phone.locator("html[data-view='voice']")).to_have_count(1)
         root = phone.locator("#voicemount")
         root.get_by_role("button", name="Start voice session").click()
         root.locator(".nsfv-modes input[value='voice_in_text_out']").check()

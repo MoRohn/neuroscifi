@@ -101,13 +101,36 @@ export function importSvg(text) {
 
 let ctx = null;
 let wired = false;
-const view = { page: 0, list: null, chosen: new Set(), shown: null, mounted: null, audio: null, seq: 0, job: null, uploads: new Set() };
+const view = { page: 0, list: null, chosen: new Set(), shown: null, mounted: null, audio: null, sound: null, seq: 0, job: null, uploads: new Set(),
+  state: (s) => { document.documentElement.dataset.artifactAudio = s; } };
 const $ = (id) => document.getElementById(id);
+
+// The two provenance labels of a kept file, written once: this page's badges and the Workspace presenter
+// (workspace.mjs) both use them.
+export const MADE_WORDS = 'Made by NeuroSciFi, not evidence';
+export const GIVEN_WORDS = 'Given by you';
 
 async function raw(path, kind = 'text') {
   const response = await fetch(path, { cache: 'no-store', credentials: 'omit', headers: { Authorization: `Bearer ${ctx.token()}` } });
   if (!response.ok) throw new Error(`could not read it (HTTP ${response.status})`);
   return kind === 'text' ? response.text() : response.arrayBuffer();
+}
+
+// The viewer context of this page for one opened artifact: the page's helpers, the stored file read with the session
+// token, the short-lived picture address, the explorable runtime, and whether this opening is still the one shown.
+// The Workspace presenter passes its own (workspace.mjs): the same viewers, other fetchers.
+function pageViewer(ticket) {
+  return { ...ctx, content: (id, kind) => raw(`/api/artifacts/${id}/content`, kind),
+    image: (id) => ctx.api('POST', `/api/artifacts/${id}/image`, {}), explorable: () => loadExplorable(ctx.h),
+    current: () => ticket === view.seq, slot: view, ids: true };
+}
+
+// The explorable runtime and its stylesheet, first-party files (the stylesheet linked once per page).
+export async function loadExplorable(h) {
+  if (!document.querySelector('link[data-explorable]')) {
+    document.head.append(h('link', { rel: 'stylesheet', href: '/artifacts/explorable.css', 'data-explorable': '' }));
+  }
+  return import('/artifacts/explorable.mjs');
 }
 
 export async function show(c) {
@@ -152,7 +175,7 @@ async function loadList() {
 }
 
 function provenanceBadge(x) {
-  return x.made ? ctx.badge('Made by NeuroSciFi, not evidence', 'neutral') : ctx.badge('Given by you', 'info');
+  return x.made ? ctx.badge(MADE_WORDS, 'neutral') : ctx.badge(GIVEN_WORDS, 'info');
 }
 
 function item(x) {
@@ -201,48 +224,61 @@ async function open(id, { focus = true } = {}) {
   const body = h('div', { class: 'art-body' });
   fill(pane, h('div', { class: 'art-head' }, provenanceBadge(x), h('p', { class: 'art-what', text: `${cap(x.what)}.` })),
     body, details(x));
-  await render(x, body, ticket);
+  await draw(x, body, pageViewer(ticket));
   if (focus && ticket === view.seq) $('h-artifact').focus();
 }
 
-async function render(x, body, ticket) {
-  const { h } = ctx;
+// ---- the viewers: one per x.view, shared with the Workspace presenter (workspace.mjs) ----------------------------
+// Each draws into `body` through `v`, the viewer context: the page's helpers (h, rich, table, technical, kv, fmtBytes),
+// v.content(id, 'text'|'bytes') reads the stored file, v.image(id) mints the picture's short-lived address,
+// v.explorable() loads the explorable runtime, v.current() says whether this drawing is still wanted (after every
+// wait, a drawing no longer wanted stops), v.slot holds what must be stopped later (a model's mount, a sound, its
+// controls and slot.state, where the sound's state is said), and v.ids keeps this page's element ids. Nothing here
+// fetches on its own.
+
+export async function draw(x, body, v) {
+  const { h } = v;
   try {
-    if (x.view === 'held') body.append(h('p', { class: 'empty' }, ctx.rich(`${cap(x.held)}. Nothing of it is read or shown until you decide: \`nsf artifact forget ${x.id}\` removes it; \`nsf artifact release ${x.id}\` ends the hold if it does not name what you forgot.`)));
-    else if (x.view === 'svg') await showSvg(x, body);
-    else if (x.view === 'table' && x.sheet) body.append(ctx.h('p', { class: 'sub', text: x.sheet.sheets === 1 ? `Its only sheet, “${x.sheet.name}”:` : `The first of its ${x.sheet.sheets} sheets, “${x.sheet.name}”:` }), tableOf(x.table, x.sheet.name));
-    else if (x.view === 'table') body.append(tableOf(x.table, x.label));
-    else if (x.view === 'document') await showDocument(x, body, ticket);
-    else if (x.view === 'sound') body.append(soundBlock(x));
-    else if (x.view === 'explorable') await showExplorable(x, body);
-    else if (x.view === 'raster') await showRaster(x, body);
-    else body.append(h('p', { class: 'empty' }, ctx.rich(`${x.unread ? cap(x.unread) + '. ' : ''}This view cannot show it; what could be measured is listed below. To look at it elsewhere: \`${x.export}\`.`)));
+    if (x.view === 'held') body.append(h('p', { class: 'empty' }, v.rich(`${cap(x.held)}. Nothing of it is read or shown until you decide: \`nsf artifact forget ${x.id}\` removes it; \`nsf artifact release ${x.id}\` ends the hold if it does not name what you forgot.`)));
+    else if (x.view === 'svg') await showSvg(x, body, v);
+    else if (x.view === 'table' && x.sheet) body.append(v.h('p', { class: 'sub', text: x.sheet.sheets === 1 ? `Its only sheet, “${x.sheet.name}”:` : `The first of its ${x.sheet.sheets} sheets, “${x.sheet.name}”:` }), tableOf(x.table, x.sheet.name, v));
+    else if (x.view === 'table') body.append(tableOf(x.table, x.label, v));
+    else if (x.view === 'document') await showDocument(x, body, v);
+    else if (x.view === 'sound') body.append(soundBlock(x, v));
+    else if (x.view === 'explorable') await showExplorable(x, body, v);
+    else if (x.view === 'raster') await showRaster(x, body, v);
+    else body.append(cannotShow(x, v));
   } catch (error) {
     body.append(h('p', { class: 'msg error', text: `It could not be shown here: ${error.message ?? error}. To look at it elsewhere: ${x.export}` }));
   }
 }
 
-function droppedNote(dropped) {
-  if (!dropped.length) return null;
-  const words = dropped.map(([what, n]) => (n > 1 ? `${what} (${n} times)` : what)).join(', ');
-  return ctx.h('p', { class: 'sub warnline', text: `Left out for safety: ${words}.` });
+// What this view cannot draw: said so, with what the reader could not do and the command that writes it to a file.
+export function cannotShow(x, v) {
+  return v.h('p', { class: 'empty' }, v.rich(`${x.unread ? cap(x.unread) + '. ' : ''}This view cannot show it; what could be measured is listed below. To look at it elsewhere: \`${x.export}\`.`));
 }
 
-async function showSvg(x, body) {
-  const text = await raw(`/api/artifacts/${x.id}/content`);
+function droppedNote(dropped, v) {
+  if (!dropped.length) return null;
+  const words = dropped.map(([what, n]) => (n > 1 ? `${what} (${n} times)` : what)).join(', ');
+  return v.h('p', { class: 'sub warnline', text: `Left out for safety: ${words}.` });
+}
+
+async function showSvg(x, body, v) {
+  const text = await v.content(x.id, 'text');
   const { node, dropped } = importSvg(text);
   if (!node) throw new Error('it is not a picture this view can read');
-  body.append(ctx.h('figure', { class: 'art-figure' }, node));
-  const left = droppedNote(dropped);
+  body.append(v.h('figure', { class: 'art-figure' }, node));
+  const left = droppedNote(dropped, v);
   if (left) body.append(left);
 }
 
-function tableOf(t, caption) {
-  const { h } = ctx;
+function tableOf(t, caption, v) {
+  const { h } = v;
   const headers = t.columns.map((c) => ({ label: c.unit ? `${c.name} (${c.unit})` : c.name, num: c.kind === 'number' || c.kind === 'integer' }));
-  const rows = t.rows.map((r) => r.map((v) => (v === null ? '—' : typeof v === 'number' ? fmtValue(v) : v)));
+  const rows = t.rows.map((r) => r.map((cell) => (cell === null ? '—' : typeof cell === 'number' ? fmtValue(cell) : cell)));
   const more = t.n_rows > t.rows.length || t.n_columns > t.columns.length;
-  return h('div', { class: 'art-table' }, ctx.table(t.title ?? caption, headers, rows),
+  return h('div', { class: 'art-table' }, v.table(t.title ?? caption, headers, rows),
     more ? h('p', { class: 'sub', text: `Showing ${t.rows.length} of ${t.n_rows} rows${t.n_columns > t.columns.length ? ` and ${t.columns.length} of ${t.n_columns} columns` : ''}.` }) : null);
 }
 
@@ -250,8 +286,8 @@ function fmtValue(v) {
   return Number.isInteger(v) ? String(v) : String(+v.toPrecision(8));
 }
 
-async function showDocument(x, body, ticket) {
-  const { h } = ctx;
+async function showDocument(x, body, v) {
+  const { h } = v;
   const doc = x.document;
   const out = h('div', { class: 'art-doc' });
   let list = null;
@@ -261,7 +297,7 @@ async function showDocument(x, body, ticket) {
     if (b.kind === 'heading') out.append(h(`h${Math.min(6, 2 + Math.max(1, b.level))}`, { text: b.text }));
     else if (b.kind === 'list_item') { if (!list) { list = h('ul'); out.append(list); } list.append(h('li', { text: b.text })); }
     else if (b.kind === 'code') out.append(h('pre', {}, h('code', { text: b.text })));
-    else if (b.kind === 'table' && b.table) out.append(tableOf(b.table, b.text || 'Table'));
+    else if (b.kind === 'table' && b.table) out.append(tableOf(b.table, b.text || 'Table', v));
     else if (b.kind === 'figure') {
       const fig = h('figure', { class: 'art-figure', 'data-figure': b.figure }, h('figcaption', { text: b.text || `Figure ${b.figure + 1}` }));
       figures.push(fig);
@@ -274,79 +310,88 @@ async function showDocument(x, body, ticket) {
   // A document NeuroSciFi made embeds its figures as SVG pictures, in order: each is read from the stored file and
   // rebuilt through the same allow-list as a picture of its own. A given document's figures are named only.
   if (!figures.length || !x.made || x.media_type !== 'text/html') return;
-  const html = new DOMParser().parseFromString(unstyled(await raw(`/api/artifacts/${x.id}/content`)).text, 'text/html');
-  if (ticket !== view.seq) return;
+  const html = new DOMParser().parseFromString(unstyled(await v.content(x.id, 'text')).text, 'text/html');
+  if (!v.current()) return;
   const svgs = [...html.querySelectorAll('svg')].filter((s) => !s.parentElement?.closest('svg'));
   figures.forEach((fig, i) => {
     if (!svgs[i]) return;
     const { node, dropped } = importSvg(new XMLSerializer().serializeToString(svgs[i]));
     if (node) fig.prepend(node);
-    const left = droppedNote(dropped);
+    const left = droppedNote(dropped, v);
     if (left) fig.append(left);
   });
 }
 
-function soundBlock(x) {
-  const { h } = ctx;
+// The player keeps its own controls in v.slot.sound (this page also gives them their ids, which the page's tests
+// use). On this page a Stop press passes the click as `ended`, so the status says "Finished."; elsewhere Stop says
+// "Stopped.".
+function soundBlock(x, v) {
+  const { h } = v;
   const s = x.sound;
   const words = `${cap(x.what)}: ${s.channels === 1 ? 'one channel' : `${s.channels} channels`}, ${Math.round(s.rate_hz).toLocaleString('en')} samples per second.`;
   const guide = x.made_notes.find((n) => /pitch|listen/i.test(n));
-  const play = h('button', { type: 'button', class: 'primary', id: 'artPlay', onclick: () => playSound(x) , text: 'Play' });
-  const stop = h('button', { type: 'button', id: 'artStop', disabled: true, onclick: stopSound, text: 'Stop' });
+  const play = h('button', { type: 'button', class: 'primary', id: 'artPlay', onclick: () => playSound(x, v) , text: 'Play' });
+  const stop = h('button', { type: 'button', id: 'artStop', disabled: true, onclick: (ended) => stopSound(v.ids ? ended : false, v.slot), text: 'Stop' });
+  const status = h('p', { id: 'artSoundStatus', class: 'msg', role: 'status' });
+  if (!v.ids) for (const el of [play, stop, status]) el.removeAttribute('id');
+  v.slot.sound = { play, stop, status };
   return h('div', { class: 'art-sound' }, h('p', { text: words }), guide ? h('p', { class: 'sub', text: guide }) : null,
-    h('div', { class: 'buttons' }, play, stop), h('p', { id: 'artSoundStatus', class: 'msg', role: 'status' }));
+    h('div', { class: 'buttons' }, play, stop), status);
 }
 
-async function playSound(x) {
-  stopSound();
-  const status = $('artSoundStatus');
+async function playSound(x, v) {
+  const slot = v.slot;
+  stopSound(false, slot);
+  const { play, stop, status } = slot.sound;
   try {
-    const bytes = await raw(`/api/artifacts/${x.id}/content`, 'bytes');
+    const bytes = await v.content(x.id, 'bytes');
+    if (!v.current()) return;
     const Ctx = window.AudioContext ?? window.webkitAudioContext;
     const audio = new Ctx();
     const buffer = await audio.decodeAudioData(bytes);
+    if (!v.current()) { audio.close().catch(() => {}); return; }
     const source = audio.createBufferSource();
     source.buffer = buffer;
     source.connect(audio.destination);
-    source.onended = () => { if (view.audio?.source === source) stopSound(true); };
-    view.audio = { audio, source };
+    source.onended = () => { if (slot.audio?.source === source) stopSound(true, slot); };
+    slot.audio = { audio, source };
     source.start();
-    document.documentElement.dataset.artifactAudio = 'playing';
-    $('artPlay').disabled = true;
-    $('artStop').disabled = false;
+    slot.state('playing');
+    play.disabled = true;
+    stop.disabled = false;
     status.textContent = `Playing (${buffer.duration.toFixed(1)} seconds).`;
   } catch (error) {
     status.textContent = `It could not be played here: ${error.message ?? error}.`;
   }
 }
 
-function stopSound(ended = false) {
-  const a = view.audio;
-  view.audio = null;
+export function stopSound(ended = false, slot = view) {
+  const a = slot.audio;
+  slot.audio = null;
   if (a) {
     try { a.source.onended = null; a.source.stop(); } catch { /* it had ended */ }
     a.audio.close().catch(() => {});
-    document.documentElement.dataset.artifactAudio = 'stopped';
-    const status = $('artSoundStatus');
-    if (status) status.textContent = ended ? 'Finished.' : 'Stopped.';
+    slot.state('stopped');
+    if (slot.sound) slot.sound.status.textContent = ended ? 'Finished.' : 'Stopped.';
   }
-  if ($('artPlay')) $('artPlay').disabled = false;
-  if ($('artStop')) $('artStop').disabled = true;
+  if (slot.sound) {
+    slot.sound.play.disabled = false;
+    slot.sound.stop.disabled = true;
+  }
 }
 
-async function showExplorable(x, body) {
-  if (!document.querySelector('link[data-explorable]')) {
-    document.head.append(ctx.h('link', { rel: 'stylesheet', href: '/artifacts/explorable.css', 'data-explorable': '' }));
-  }
-  const runtime = await import('/artifacts/explorable.mjs');
-  const slot = ctx.h('div', { class: 'art-explorable' });
+async function showExplorable(x, body, v) {
+  const runtime = await v.explorable();
+  if (!v.current()) return;
+  const slot = v.h('div', { class: 'art-explorable' });
   body.append(slot);
-  view.mounted = runtime.mount(slot, x.spec);
+  v.slot.mounted = runtime.mount(slot, x.spec);
 }
 
-async function showRaster(x, body) {
-  const { h } = ctx;
-  const minted = await ctx.api('POST', `/api/artifacts/${x.id}/image`, {});
+async function showRaster(x, body, v) {
+  const { h } = v;
+  const minted = await v.image(x.id);
+  if (!v.current()) return;
   const size = x.raster?.width ? `${x.raster.width} × ${x.raster.height} pixels` : '';
   const img = h('img', { src: minted.url, alt: `${x.label}: ${x.what}`, width: x.raster?.width, height: x.raster?.height, class: 'art-raster' });
   body.append(h('figure', { class: 'art-figure' }, img, h('figcaption', { class: 'sub', text: `${size}${size ? '. ' : ''}Shown from an address that works for two minutes, in this console only.` })));
@@ -380,23 +425,30 @@ function details(x) {
     parts.push(h('details', { class: 'tech art-why' }, h('summary', { text: 'Why it has this form' }),
       h('ul', { class: 'reasons' }, x.why.map((line) => h('li', { class: line.startsWith('  ') ? 'indent' : null, text: line.trim() })))));
   }
-  const columns = (x.facts ?? []).filter((f) => f.name === 'column' && f.value && typeof f.value === 'object');
-  const facts = (x.facts ?? []).filter((f) => !columns.includes(f))
-    .map((f) => [f.name.replaceAll('_', ' '), `${typeof f.value === 'object' ? JSON.stringify(f.value) : f.value} (${f.how})`]);
-  // a note is "Not recovered" only when `nsf artifact show` labels it so (note_kinds); the rest say what was read
-  const notes = x.notes.map((n, i) => ((x.note_kinds ?? [])[i] === 'read' ? n : `Not recovered: ${n}`));
-  if (facts.length || columns.length || notes.length) {
-    parts.push(ctx.technical(facts.length ? ctx.kv(facts) : null,
-      columns.length ? h('div', { class: 'art-columns' }, h('p', { class: 'sub', text: 'Columns, as the reader measured them (smallest, largest and mean of the numbers; different values of text):' }),
-        h('ul', { class: 'reasons' }, columns.map((f) => h('li', { text: columnLine(f.value) })))) : null,
-      notes.length ? h('div', { class: 'art-notes' }, h('p', { class: 'sub', text: 'The reader’s notes:' }),
-        h('ul', { class: 'reasons' }, notes.map((n) => h('li', { text: n })))) : null,
-      h('p', { class: 'sub' }, ctx.rich(`Format ${x.format} (${x.media_type}), ${ctx.fmtBytes(x.size)}. To write it to a file: \`${x.export}\`.`))));
-  }
+  const facts = measured(x, ctx);
+  if (facts) parts.push(facts);
   if (x.feedback) parts.push(feedbackBlock(x));
   const forget = h('button', { type: 'button', class: 'danger', id: 'artForget', onclick: (ev) => forgetIt(x, ev.currentTarget), text: 'Forget' });
   parts.push(h('div', { class: 'buttons art-actions' }, forget));
   return h('div', { class: 'art-details' }, parts);
+}
+
+// What the reader measured (facts, columns, notes), its format and the command that writes it to a file, under
+// "Technical detail"; null when nothing was measured. `v` carries h, rich, technical, kv and fmtBytes.
+export function measured(x, v) {
+  const { h } = v;
+  const columns = (x.facts ?? []).filter((f) => f.name === 'column' && f.value && typeof f.value === 'object');
+  const facts = (x.facts ?? []).filter((f) => !columns.includes(f))
+    .map((f) => [f.name.replaceAll('_', ' '), `${typeof f.value === 'object' ? JSON.stringify(f.value) : f.value} (${f.how})`]);
+  // a note is "Not recovered" only when `nsf artifact show` labels it so (note_kinds); the rest say what was read
+  const notes = (x.notes ?? []).map((n, i) => ((x.note_kinds ?? [])[i] === 'read' ? n : `Not recovered: ${n}`));
+  if (!(facts.length || columns.length || notes.length)) return null;
+  return v.technical(facts.length ? v.kv(facts) : null,
+    columns.length ? h('div', { class: 'art-columns' }, h('p', { class: 'sub', text: 'Columns, as the reader measured them (smallest, largest and mean of the numbers; different values of text):' }),
+      h('ul', { class: 'reasons' }, columns.map((f) => h('li', { text: columnLine(f.value) })))) : null,
+    notes.length ? h('div', { class: 'art-notes' }, h('p', { class: 'sub', text: 'The reader’s notes:' }),
+      h('ul', { class: 'reasons' }, notes.map((n) => h('li', { text: n })))) : null,
+    h('p', { class: 'sub' }, v.rich(`Format ${x.format} (${x.media_type}), ${v.fmtBytes(x.size)}. To write it to a file: \`${x.export}\`.`)));
 }
 
 const KIND_WORDS = { number: 'numbers', integer: 'whole numbers', text: 'text', time: 'dates and times', boolean: 'yes or no' };

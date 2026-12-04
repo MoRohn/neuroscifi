@@ -1,0 +1,303 @@
+{
+ "options/emblem-options.png": {
+  "source": "aa2eb193996a9c09"
+ },
+ "options/emblem-options.svg": {
+  "source": "aa2eb193996a9c09"
+ },
+ "options/neurosf-preview.png": {
+  "height": 1028,
+  "source": "bd97803e4e990a2a",
+  "width": 1800
+ },
+ "options/raster/option-a-dark-24.png": {
+  "height": 24,
+  "source": "4907a522ee4af782",
+  "width": 24
+ },
+ "options/raster/option-a-dark-28.png": {
+  "height": 28,
+  "source": "4fe304c1d889d605",
+  "width": 28
+ },
+ "options/raster/option-a-dark-32.png": {
+  "height": 32,
+  "source": "18f0014a25ec5e89",
+  "width": 32
+ },
+ "options/raster/option-a-dark-36.png": {
+  "height": 36,
+  "source": "c6ff4832bd0cfc47",
+  "width": 36
+ },
+ "options/raster/option-a-dark-48.png": {
+  "height": 48,
+  "source": "6e823d22c561252b",
+  "width": 48
+ },
+ "options/raster/option-a-light-24.png": {
+  "height": 24,
+  "source": "0320dcd0859283a5",
+  "width": 24
+ },
+ "options/raster/option-a-light-28.png": {
+  "height": 28,
+  "source": "435760958784dede",
+  "width": 28
+ },
+ "options/raster/option-a-light-32.png": {
+  "height": 32,
+  "source": "b3043e2cc170ad99",
+  "width": 32
+ },
+ "options/raster/option-a-light-36.png": {
+  "height": 36,
+  "source": "21b3c953ad8a92d5",
+  "width": 36
+ },
+ "options/raster/option-a-light-48.png": {
+  "height": 48,
+  "source": "376aaa183c87d9a6",
+  "width": 48
+ },
+ "options/raster/option-a-light-as-given-32.png": {
+  "height": 32,
+  "source": "50710b2bb32641f8",
+  "width": 32
+ },
+ "options/raster/option-a2-dark-24.png": {
+  "height": 24,
+  "source": "a7e518623e6c8fef",
+  "width": 24
+ },
+ "options/raster/option-a2-dark-28.png": {
+  "height": 28,
+  "source": "7a2fb987d63bcddc",
+  "width": 28
+ },
+ "options/raster/option-a2-dark-32.png": {
+  "height": 32,
+  "source": "6c82e48077fbdad0",
+  "width": 32
+ },
+ "options/raster/option-a2-dark-36.png": {
+  "height": 36,
+  "source": "3a79872a9fa228fb",
+  "width": 36
+ },
+ "options/raster/option-a2-dark-48.png": {
+  "height": 48,
+  "source": "d5b0c3fa4333a2f7",
+  "width": 48
+ },
+ "options/raster/option-a2-light-24.png": {
+  "height": 24,
+  "source": "8149d81387f6b639",
+  "width": 24
+ },
+ "options/raster/option-a2-light-28.png": {
+  "height": 28,
+  "source": "61170ba15746b403",
+  "width": 28
+ },
+ "options/raster/option-a2-light-32.png": {
+  "height": 32,
+  "source": "38b943280dafea1d",
+  "width": 32
+ },
+ "options/raster/option-a2-light-36.png": {
+  "height": 36,
+  "source": "57045fb3812d1011",
+  "width": 36
+ },
+ "options/raster/option-a2-light-48.png": {
+  "height": 48,
+  "source": "c98b8b0bbe2001c2",
+  "width": 48
+ },
+ "options/raster/option-a2-light-as-given-32.png": {
+  "height": 32,
+  "source": "0afa9c9599d82b41",
+  "width": 32
+ },
+ "options/raster/option-b-dark-24.png": {
+  "height": 24,
+  "source": "344d0ff50bf42085",
+  "width": 24
+ },
+ "options/raster/option-b-dark-28.png": {
+  "height": 28,
+  "source": "419f37e84b381fed",
+  "width": 28
+ },
+ "options/raster/option-b-dark-32.png": {
+  "height": 32,
+  "source": "ecd973e998e3b54c",
+  "width": 32
+ },
+ "options/raster/option-b-dark-36.png": {
+  "height": 36,
+  "source": "788ae88e0c5ccddb",
+  "width": 36
+ },
+ "options/raster/option-b-dark-48.png": {
+  "height": 48,
+  "source": "ae159ddd7f882bc5",
+  "width": 48
+ },
+ "options/raster/option-b-light-24.png": {
+  "height": 24,
+  "source": "0877dbc551136abe",
+  "width": 24
+ },
+ "options/raster/option-b-light-28.png": {
+  "height": 28,
+  "source": "23cc08c939eb5c62",
+  "width": 28
+ },
+ "options/raster/option-b-light-32.png": {
+  "height": 32,
+  "source": "dc353596a5a6efb1",
+  "width": 32
+ },
+ "options/raster/option-b-light-36.png": {
+  "height": 36,
+  "source": "b0b6ef2acd43ac04",
+  "width": 36
+ },
+ "options/raster/option-b-light-48.png": {
+  "height": 48,
+  "source": "aaf67b145c56c448",
+  "width": 48
+ },
+ "options/raster/option-b-light-as-given-32.png": {
+  "height": 32,
+  "source": "40e45c5108e27d1e",
+  "width": 32
+ },
+ "options/raster/option-c-dark-24.png": {
+  "height": 24,
+  "source": "e8ed84841a88ddcb",
+  "width": 24
+ },
+ "options/raster/option-c-dark-28.png": {
+  "height": 28,
+  "source": "6265cbce47780cf0",
+  "width": 28
+ },
+ "options/raster/option-c-dark-32.png": {
+  "height": 32,
+  "source": "2ff5c7928f864701",
+  "width": 32
+ },
+ "options/raster/option-c-dark-36.png": {
+  "height": 36,
+  "source": "0cf8e2ed558db80a",
+  "width": 36
+ },
+ "options/raster/option-c-dark-48.png": {
+  "height": 48,
+  "source": "8e66ced3d99fbb5d",
+  "width": 48
+ },
+ "options/raster/option-c-light-24.png": {
+  "height": 24,
+  "source": "ca3d869d5ac52ff5",
+  "width": 24
+ },
+ "options/raster/option-c-light-28.png": {
+  "height": 28,
+  "source": "4255979d454e5159",
+  "width": 28
+ },
+ "options/raster/option-c-light-32.png": {
+  "height": 32,
+  "source": "fbc7df58e3d7db57",
+  "width": 32
+ },
+ "options/raster/option-c-light-36.png": {
+  "height": 36,
+  "source": "df55cd02d4d9e4da",
+  "width": 36
+ },
+ "options/raster/option-c-light-48.png": {
+  "height": 48,
+  "source": "ac3bcddd63b41331",
+  "width": 48
+ },
+ "options/raster/option-c-light-as-given-32.png": {
+  "height": 32,
+  "source": "0806462e4992ef22",
+  "width": 32
+ },
+ "raster/apple-touch-icon-180.png": {
+  "height": 180,
+  "source": "42f3dc6a69916ea4",
+  "width": 180
+ },
+ "raster/emblem-dark-1024.png": {
+  "height": 1024,
+  "source": "0ed5f143614526e2",
+  "width": 1024
+ },
+ "raster/emblem-light-1024.png": {
+  "height": 1024,
+  "source": "bbcc73e4c8ba5ed4",
+  "width": 1024
+ },
+ "raster/favicon-16.png": {
+  "height": 16,
+  "source": "b0c65a520f46d81f",
+  "width": 16
+ },
+ "raster/favicon-32.png": {
+  "height": 32,
+  "source": "38de6f10c57fb73b",
+  "width": 32
+ },
+ "raster/favicon-48.png": {
+  "height": 48,
+  "source": "0ac6c209fb37fe3c",
+  "width": 48
+ },
+ "raster/launch-dark-1080x1920.png": {
+  "height": 1920,
+  "source": "a5d7f7da8fa2f817",
+  "width": 1080
+ },
+ "raster/launch-light-1080x1920.png": {
+  "height": 1920,
+  "source": "edc0360fcaaa260e",
+  "width": 1080
+ },
+ "raster/neuroscifi-logo-dark-2048w.png": {
+  "height": 699,
+  "source": "759abc5a81ea1ecf",
+  "width": 2048
+ },
+ "raster/neuroscifi-logo-light-2048w.png": {
+  "height": 699,
+  "source": "08911d33d4f80007",
+  "width": 2048
+ },
+ "raster/pwa-192.png": {
+  "height": 192,
+  "source": "657724dc0b634b42",
+  "width": 192
+ },
+ "raster/pwa-512.png": {
+  "height": 512,
+  "source": "1350d94ec9c6267f",
+  "width": 512
+ },
+ "raster/pwa-maskable-512.png": {
+  "height": 512,
+  "source": "004d04570c45f28b",
+  "width": 512
+ },
+ "raster/social-preview-1280x640.png": {
+  "height": 640,
+  "source": "a907d59e5a65b252",
+  "width": 1280
+ }
+}

@@ -97,7 +97,7 @@ def test_a_technical_first_release_question_is_answered_about_the_software_sense
     assert not (cited(r) | related(r)) & (GAME_SIDE | {RUST_FILM.url}), r["findings"]
     assert r["findings"][0]["statement"] == "The first stable release, Rust 1.0, was published in May 2015."
     assert "2013" not in " ".join(f["statement"] for f in r["findings"])
-    assert s["note"] == ("NeuroSciFi note: this answer is about Rust, the programming language. Rust also names "
+    assert s["note"] == ("NeuroSF note: this answer is about Rust, the programming language. Rust also names "
                          f"{' and '.join(s['others'])}; those sources were read, not cited.")
     assert any(u.startswith("Rust also names") and "not cited" in u for u in r["uncertainties"]), r["uncertainties"]
     # every source was read: the other senses are listed as sources, but nothing cites them
@@ -311,15 +311,15 @@ def test_an_encyclopedia_query_for_a_named_sense_does_not_add_software():
 
 
 def test_the_reader_is_told_which_sense_was_answered_beside_a_verdict_note():
-    note = "NeuroSciFi note: this answer is about Rust, the programming language. Rust also names a video game; " \
+    note = "NeuroSF note: this answer is about Rust, the programming language. Rust also names a video game; " \
            "those sources were read, not cited."
     report = {"sense": {"note": note}, "reasoning": {"status": "model"}}
     orchestrator._sense_note(report, "owner")
     assert report["reasoning"]["note"] == {"text": note, "by": "rules"}
-    report = {"sense": {"note": note}, "reasoning": {"note": {"text": "NeuroSciFi note: the evidence read does not "
+    report = {"sense": {"note": note}, "reasoning": {"note": {"text": "NeuroSF note: the evidence read does not "
                                                                        "establish whether X.", "by": "rules"}}}
     orchestrator._sense_note(report, "confirmed")
-    assert report["reasoning"]["note"]["text"] == ("NeuroSciFi note: the evidence read does not establish whether "
+    assert report["reasoning"]["note"]["text"] == ("NeuroSF note: the evidence read does not establish whether "
                                                    "X. This answer is about Rust, the programming language. Rust "
                                                    "also names a video game; those sources were read, not cited.")
     report = {"sense": {"note": note}, "reasoning": {"status": "model"}}

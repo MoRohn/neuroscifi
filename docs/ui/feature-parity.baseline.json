@@ -1,0 +1,7113 @@
+{
+ "about": "Frozen record of docs/ui/feature-parity.json as it describes the product at commit dc64085 ('frozen_from'), the code Project PRESENCE starts from. Written by baseline_from() in tests/console/test_feature_parity_inventory.py; never regenerated to make a test pass. 'digest' seals this file's content and is pinned in that test, so a new baseline shows in review.",
+ "frozen_from": "dc64085",
+ "rows": [
+  {
+   "id": "console.header.instance",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "67a6f292e6779b4cf81a76ec2285aedabbaab4de624c031066d90c78d1c8f95d",
+   "controls": [
+    "instanceId",
+    "stateVersion",
+    "writes",
+    "writesWhy"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/inventory"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.presence",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "602a3bf2e3f7719b90e3f556a916f20943179605a483d35b872010675f82b8f4",
+   "controls": [
+    "presence"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Close"
+    ],
+    [
+     "button",
+     "Presence"
+    ],
+    [
+     "checkbox",
+     "Let the local model propose doodles for new concepts (validated; off by default)"
+    ],
+    [
+     "combobox",
+     "Motion"
+    ],
+    [
+     "combobox",
+     "Motion intensity"
+    ],
+    [
+     "combobox",
+     "Theme"
+    ],
+    [
+     "key",
+     "Escape"
+    ]
+   ],
+   "api": [
+    "GET /api/presence",
+    "POST /api/presence/scene"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "presence:alert",
+    "presence:live"
+   ]
+  },
+  {
+   "id": "console.nav",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "e4a245b207c67d40a5a9446f842d7c0ee594a414036158a6d7c70347dcd48cd1",
+   "controls": [
+    "activeCount",
+    "nav",
+    "openCount"
+   ],
+   "scripted": [
+    [
+     "link",
+     "Add a phone"
+    ],
+    [
+     "link",
+     "Autonomy"
+    ],
+    [
+     "link",
+     "Checkpoints"
+    ],
+    [
+     "link",
+     "Evidence"
+    ],
+    [
+     "link",
+     "Graphs"
+    ],
+    [
+     "link",
+     "Knowledge"
+    ],
+    [
+     "link",
+     "Made and kept"
+    ],
+    [
+     "link",
+     "Memory log"
+    ],
+    [
+     "link",
+     "Overview"
+    ],
+    [
+     "link",
+     "Questions {open}"
+    ],
+    [
+     "link",
+     "Research {running}"
+    ],
+    [
+     "link",
+     "Teach & beliefs"
+    ],
+    [
+     "link",
+     "Voice"
+    ]
+   ],
+   "api": [
+    "GET /api/inventory",
+    "GET /api/web/status"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.locked",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "0bc2bcfe25f1eb30d9ee271f33df66a5d0feaea1c55e0b9f1dda80226053c496",
+   "controls": [
+    "locked"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.status-messages",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "b52a49872b9ab3af017096bafb0a1796cb34037e83e814ba9b77406766e23026",
+   "controls": [
+    "announce",
+    "offline"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "announce",
+    "offline"
+   ]
+  },
+  {
+   "id": "console.confirm",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "65900021ed65d2abde44edc0a56bdbb500d968326d1324208474867951d36277",
+   "controls": [
+    "confirmCancel",
+    "confirmDialog",
+    "confirmOk",
+    "confirmText"
+   ],
+   "scripted": [
+    [
+     "key",
+     "Escape"
+    ],
+    [
+     "key",
+     "Tab"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.overview",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "eb919f4ccb30ad7289b9c4a2597660e1044cb0dec60373f37b7b4e879ef270aa",
+   "controls": [
+    "overview",
+    "overviewStatus",
+    "refreshOverview"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/inventory"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "overview:setting-problems",
+    "overview:warnings",
+    "overviewStatus"
+   ]
+  },
+  {
+   "id": "console.overview.now",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "c0d4fe02ad5f48c1d71ccf39ded56e939de8f7e795af018d2d6ce485cc559f15",
+   "controls": [
+    "recent",
+    "selfdesc"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/self"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.overview.resources",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "8eeae2dfb0e2c77c5a3394984f2eecc8963b1d94fe7dd2fa36882a6f8f69199a",
+   "controls": [
+    "resources"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Measure GPU, containers and the model server"
+    ]
+   ],
+   "api": [
+    "GET /api/resources"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.overview.imagined",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "3c1e3da79ce5c87eb672d2f3fa096d6891cd35f85342c62d6a11122b429eb452",
+   "controls": [
+    "imagined"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/imagined"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.overview.birth",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "c48d731259695c826e27603023843e71d7729541b0f2816029887471d6795739",
+   "controls": [
+    "birth"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/inventory"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.overview.regulation",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "19e89a45451cac10da8be0de5949af0aee9363dc1c0413383c8128a4d00ace92",
+   "controls": [
+    "regulation"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/inventory"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.overview.inventory",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "73e0f4809dd0dcf17540972362ba7ee0baa8dd34695e0852fdb54a6c614b2c59",
+   "controls": [
+    "inventory"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/inventory"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.overview.development",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "b1239a0e0ffb2182e396a1a7849c1428e41764ad92bd3d1692b1ce02ebbc2d79",
+   "controls": [
+    "development"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/inventory"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.teach",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "f9af223121cdce5adf60f44be0966954e38c0e7e8a997090b0b14cccd009a3f0",
+   "controls": [
+    "refreshTeach",
+    "teach"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/epochs"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.teach.epoch",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "2f1ed783643e8e4093fa87ca6b07f5c259e71123f0090f47d59508c8d6c061a9",
+   "controls": [
+    "epochContext",
+    "epochForm",
+    "epochName",
+    "epochNote",
+    "epochSelect",
+    "epochStart",
+    "epochStatus",
+    "epochSummary"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/epochs",
+    "POST /api/epochs"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "epochStatus"
+   ]
+  },
+  {
+   "id": "console.teach.observe",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "7bdab2202c5e3d29a0332b69f4607ef27f5a56fcddee7585032ca47edd2aa087",
+   "controls": [
+    "actionGroup",
+    "bitGroup",
+    "newId",
+    "obsChannel",
+    "obsId",
+    "obsMemoryOnly",
+    "obsRoot",
+    "obsRootLabel",
+    "obsSample",
+    "observeBtn",
+    "observeForm",
+    "observeStatus",
+    "rootList"
+   ],
+   "scripted": [
+    [
+     "radio",
+     "0 · observed as {meaning}"
+    ],
+    [
+     "radio",
+     "0 · {meaning}"
+    ],
+    [
+     "radio",
+     "1 · observed as {meaning}"
+    ],
+    [
+     "radio",
+     "1 · {meaning}"
+    ]
+   ],
+   "api": [
+    "POST /api/observe"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "observeStatus"
+   ]
+  },
+  {
+   "id": "console.teach.match",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "1108ffc3ee34fa538e7322462ca744094ce199bd499044c5ac5f001ea01349d8",
+   "controls": [
+    "matchCard",
+    "matchPanel"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/epochs/{epoch}/match"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.teach.beliefs",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "10da9d0cb9594a191d57683c027abff80bae8cbca65e6647bd038ead650db88b",
+   "controls": [
+    "beliefs"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/epochs/{epoch}/beliefs"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.teach.change",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "3d58814c5ef7274b02393312c018f74ea237bae80c91281f7c46693b389374e4",
+   "controls": [
+    "change"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/epochs/{epoch}/beliefs"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.teach.decision",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "1ebaa8b6b06ec19f4f8f08df0dad163627b21ce5266855af82b604ba69dc2056",
+   "controls": [
+    "decision",
+    "decisionStatus",
+    "recordDecision"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/epochs/{epoch}/decision",
+    "POST /api/epochs/{epoch}/decide"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "decisionStatus"
+   ]
+  },
+  {
+   "id": "console.teach.explain",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "4a2b59f07b77a09ce340c10f0dceb283445037e71674358e1ff5d743a9062084",
+   "controls": [
+    "explain"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/epochs/{epoch}/beliefs",
+    "GET /api/epochs/{epoch}/evidence",
+    "GET /api/epochs/{epoch}/explain"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.teach.revisions",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "f9a5a33fdaa41c8dbda00b8cd80f9743e8fb9b922a8a326ee386af885f70a58e",
+   "controls": [
+    "revisions"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/epochs/{epoch}/beliefs"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.evidence",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "bd05c09f0d91f7073d3ec5defa1525c85b9be9021c01651900977f0985d193fd",
+   "controls": [
+    "evidence",
+    "evidenceStatus"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/epochs"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "evidenceStatus"
+   ]
+  },
+  {
+   "id": "console.evidence.journal",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "1bf3e02168dcd6b05be49b1acf610b827a02186d9ee6979320325f5855a5707a",
+   "controls": [
+    "evApply",
+    "evChannel",
+    "evEpoch",
+    "evFilter",
+    "evRoot",
+    "evidenceTable"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Forget evidence {id}"
+    ],
+    [
+     "button",
+     "Promote evidence {id}"
+    ]
+   ],
+   "api": [
+    "GET /api/epochs/{epoch}/evidence",
+    "POST /api/forget",
+    "POST /api/promote"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.evidence.forget-epoch",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "8c4607e530e443bfecc41e38bdf6e56beb8f8140e8f4f54f9ebec6ae4d217778",
+   "controls": [
+    "forgetEpoch"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/forget"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.evidence.forget-partner",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "cc39f23d35830b22383c9dc12298a63a3017b6f8bfb8b440d22c76f2822d9e0b",
+   "controls": [
+    "forgetPartner",
+    "forgetPartnerForm",
+    "partnerList",
+    "partnerRoot"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/forget"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.evidence.forget-camera",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "2566b520272166edeb3a4f34ed76949fa5b22f49b7e5d1ac15a0704755f125cc",
+   "controls": [
+    "cameraList",
+    "cameraRoot",
+    "forgetCamera",
+    "forgetCameraForm"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/forget"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.questions",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "e130ed748f05c39ff964ecae38e59e00c3afad2ed68e8cbfad4105e518a695a4",
+   "controls": [
+    "pendingList",
+    "questionStatus",
+    "questions",
+    "refreshQuestions",
+    "showResolved"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Accept (question {id})"
+    ],
+    [
+     "button",
+     "Approve (question {id})"
+    ],
+    [
+     "button",
+     "Continue there (question {id})"
+    ],
+    [
+     "button",
+     "Decline (question {id})"
+    ],
+    [
+     "button",
+     "No, nothing changed (question {id})"
+    ],
+    [
+     "button",
+     "No, this is new (question {id})"
+    ],
+    [
+     "button",
+     "Reject (question {id})"
+    ],
+    [
+     "button",
+     "Resolve question {id}"
+    ],
+    [
+     "button",
+     "Yes, it changed — relearn only that (question {id})"
+    ],
+    [
+     "button",
+     "{value} holds (question {id})"
+    ],
+    [
+     "textbox",
+     "Your answer to question {id}"
+    ]
+   ],
+   "api": [
+    "GET /api/pending",
+    "POST /api/pending/{id}/resolve"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "questionStatus",
+    "questions:item-status"
+   ]
+  },
+  {
+   "id": "console.research",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "d34a48acacc0b884a405794ed31dceb161ba59e069884fceaa2d627779be2b47",
+   "controls": [
+    "refreshResearch",
+    "research",
+    "researchLive"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/web/status"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "researchLive"
+   ]
+  },
+  {
+   "id": "console.research.web-off",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "980d46b38836a3bff8c519ac4ff7fe6063d78a582e59278cb31b1dab22b602f6",
+   "controls": [
+    "webEnable",
+    "webOff",
+    "webOffStatus"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/web/config"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [
+    "webOffStatus"
+   ]
+  },
+  {
+   "id": "console.research.ask",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "ba00f781263f98a712bbdad30f89f076823c0e2045d35aa4f60b589610aed4fa",
+   "controls": [
+    "askBtn",
+    "askCount",
+    "askDisclose",
+    "askDiscloseRow",
+    "askForm",
+    "askHistory",
+    "askMode",
+    "askObjective",
+    "askStatus"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/web/tasks"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write",
+    "network"
+   ],
+   "announces": [
+    "askCount",
+    "askStatus"
+   ]
+  },
+  {
+   "id": "console.research.report",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "ba5d290f820324d57eabb24545fe66e80d34d4ebc7b06c0d3d66e5a84317ed9c",
+   "controls": [
+    "report",
+    "reportCard",
+    "reportStatus"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Resume from checkpoint"
+    ],
+    [
+     "button",
+     "Run again as a new task"
+    ],
+    [
+     "disclosure",
+     "Budget and usage"
+    ],
+    [
+     "disclosure",
+     "Evidence: claims per source"
+    ],
+    [
+     "link",
+     "source {n}"
+    ]
+   ],
+   "api": [
+    "GET /api/web/tasks/{id}",
+    "GET /api/web/tasks/{id}/evidence"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "reportStatus"
+   ]
+  },
+  {
+   "id": "console.research.web-settings",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "0dd9cd2bcd022564b0c2ca70ba10bce1d7aaf2cf2ce92d6c4e8308a841696966",
+   "controls": [
+    "swAutonomous",
+    "swBrowser",
+    "swEnabled",
+    "swPocket",
+    "swPocketRecent",
+    "webSettings",
+    "webSettingsStatus",
+    "webSummary",
+    "webSwitches"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/web/status",
+    "POST /api/web/config"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [
+    "webSettingsStatus"
+   ]
+  },
+  {
+   "id": "console.research.history",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "0db40b4fd33e39ba98bbb65a7b5d9c4ca7d98d2ed6a442f4533b47d0ae5f0417",
+   "controls": [
+    "taskFilter",
+    "taskList",
+    "taskStatus",
+    "taskStatusMsg",
+    "taskText"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Cancel research task: {question}"
+    ],
+    [
+     "button",
+     "Open research task: {question}"
+    ],
+    [
+     "button",
+     "Resume research task: {question}"
+    ],
+    [
+     "button",
+     "Run again research task: {question}"
+    ]
+   ],
+   "api": [
+    "GET /api/web/tasks",
+    "POST /api/web/tasks/{id}/cancel",
+    "POST /api/web/tasks/{id}/resume"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [
+    "taskStatusMsg"
+   ]
+  },
+  {
+   "id": "console.research.monitors",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "6469e878d1a83ffd5bab50dd6d2a0b42416a977a8cc85568f279c2ba801f4587",
+   "controls": [
+    "monHours",
+    "monMode",
+    "monTopic",
+    "monitorBtn",
+    "monitorForm",
+    "monitorList",
+    "monitorStatus"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Pause monitor: {topic}"
+    ],
+    [
+     "button",
+     "Resume monitor: {topic}"
+    ],
+    [
+     "button",
+     "Stop monitor: {topic}"
+    ]
+   ],
+   "api": [
+    "GET /api/web/monitors",
+    "POST /api/web/monitors",
+    "POST /api/web/monitors/{id}/pause",
+    "POST /api/web/monitors/{id}/resume",
+    "POST /api/web/monitors/{id}/stop"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [
+    "monitorStatus"
+   ]
+  },
+  {
+   "id": "console.research.providers",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "20381aba91500c92edf52cdaf5364948309f9a3f5e726866e61a9bf2fbdcc72a",
+   "controls": [
+    "providerTable"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/web/status"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.research.llm",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "672afc263b40f8f5207102b45cb5c50153b335c6a70b5e217c03b911f6b1ab0d",
+   "controls": [
+    "llmStatus"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/llm/status"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.research.curiosity",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "e1e4142aab84a4b9728467278eed99e26b4b8430a374e5c03f9fb4400ee4e5cf",
+   "controls": [
+    "curiosityList"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/web/status"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.autonomy",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "32b44c34c0d8f32d76edf56dc32ed51164dba6d076000a745a64cbbbce142c9d",
+   "controls": [
+    "autoLive",
+    "autonomy",
+    "refreshAutonomy"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/web/autonomy"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "autoLive"
+   ]
+  },
+  {
+   "id": "console.autonomy.switch",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "2b4aa2a9580e56bbbd863a61fd74afdb09e47649b0d0eacc6110143281ce0d88",
+   "controls": [
+    "autoState",
+    "autoSwitch",
+    "autoSwitchStatus",
+    "autoSwitchWord"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/web/autonomy",
+    "POST /api/web/autonomy"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [
+    "autoSwitchStatus"
+   ]
+  },
+  {
+   "id": "console.autonomy.limits",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "e07034cbf8e66bc3ee51c17111fbc69af6400ed5d4f8b45c1c9dd200941e32f5",
+   "controls": [
+    "autoLimits",
+    "autoLimitsStatus",
+    "autoReset",
+    "autoSave",
+    "lim-autonomous-concurrent",
+    "lim-autonomous-pages",
+    "lim-autonomous-searches",
+    "lim-autonomous-seconds",
+    "lim-autonomous-spend_usd",
+    "lim-min_gain",
+    "lim-user-pages",
+    "lim-user-searches",
+    "lim-user-seconds",
+    "lim-user-spend_usd"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/web/autonomy"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "autoLimitsStatus"
+   ]
+  },
+  {
+   "id": "console.autonomy.budgets",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "6e56bb1a14b84795c2b8f20739748c564486cadb5f3b1a85df95f2c0ed7f98c7",
+   "controls": [
+    "autoBudgets"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/web/autonomy"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.autonomy.candidates",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "7ae3a1175949dde747fc26371e21f13dfd6ec685c22284d464bbfdec5908761d",
+   "controls": [
+    "autoCandidates"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/web/autonomy"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.autonomy.decisions",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "b6e579182eabb4627f97ee5f003f2d05bde201d25c4acd51eaa813e5b242c2e6",
+   "controls": [
+    "autoDecisions"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/web/autonomy"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.autonomy.nodes",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "dbdd80332702b60e8fcf88d68520d0c7ed2fe8ce24fcbe6f3a400ae74773496c",
+   "controls": [
+    "autoNodes",
+    "autoNodesStatus"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Fingerprints match: enrol {fingerprint}"
+    ],
+    [
+     "button",
+     "Reject {fingerprint}"
+    ],
+    [
+     "button",
+     "Revoke {label}"
+    ],
+    [
+     "textbox",
+     "Name of the node (what your devices hand research to)"
+    ]
+   ],
+   "api": [
+    "GET /api/web/nodes",
+    "POST /api/web/nodes"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "autoNodesStatus"
+   ]
+  },
+  {
+   "id": "console.knowledge",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "14311962edb9166c16ed6f004cd71316ee3b1263815ccd3afd49d1a440b763a0",
+   "controls": [
+    "kSearch",
+    "kSearchBtn",
+    "kStatus",
+    "kTopic",
+    "knowledge",
+    "knowledgeList",
+    "knowledgeStatus",
+    "refreshKnowledge"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Accept: {statement}"
+    ],
+    [
+     "button",
+     "Archive: {statement}"
+    ],
+    [
+     "button",
+     "Forget: {statement}"
+    ],
+    [
+     "button",
+     "Refresh: {statement}"
+    ],
+    [
+     "button",
+     "Reject: {statement}"
+    ],
+    [
+     "disclosure",
+     "Version history ({n})"
+    ]
+   ],
+   "api": [
+    "GET /api/web/knowledge",
+    "POST /api/web/knowledge/{id}/archive",
+    "POST /api/web/knowledge/{id}/forget",
+    "POST /api/web/knowledge/{id}/refresh",
+    "POST /api/web/knowledge/{id}/reject",
+    "POST /api/web/knowledge/{id}/review"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget",
+    "memory-write",
+    "network"
+   ],
+   "announces": [
+    "knowledge:item-status",
+    "knowledgeStatus"
+   ]
+  },
+  {
+   "id": "console.artifacts",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "71c4e73b82f690cd635ffa81c6cc6752e6da2aaa89cca471079ad5a75e6ba13d",
+   "controls": [
+    "artifacts",
+    "refreshArtifacts"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/artifacts"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.artifacts.make",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "b55f1fab032d4fe6f90c4eabd4c831d513ae0d70108e65603773a9488a60d852",
+   "controls": [
+    "makeBtn",
+    "makeChosen",
+    "makeForm",
+    "makeRequest",
+    "makeStatus"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/artifacts/jobs/{job}",
+    "POST /api/artifacts/make"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "makeStatus"
+   ]
+  },
+  {
+   "id": "console.artifacts.upload",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "95ce36c5a1c48b92ea4f047b7cbd91d4dc591c55d9065eee7056d7b488d3e558",
+   "controls": [
+    "uploadBox",
+    "uploadFile",
+    "uploadPick",
+    "uploadStatus"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/artifacts/uploads",
+    "POST /api/artifacts/uploads/{upload}/cancel",
+    "POST /api/artifacts/uploads/{upload}/chunk",
+    "POST /api/artifacts/uploads/{upload}/finish"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "uploadStatus"
+   ]
+  },
+  {
+   "id": "console.artifacts.shown",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "1e4c4789a04313869b653bc3b795e125096c6419e9a34eb160d5f7b75f0a17d1",
+   "controls": [
+    "artifactCard",
+    "artifactPane",
+    "artifactStatus"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Forget"
+    ],
+    [
+     "button",
+     "Keep"
+    ],
+    [
+     "button",
+     "Not useful"
+    ],
+    [
+     "button",
+     "Play"
+    ],
+    [
+     "button",
+     "Record"
+    ],
+    [
+     "button",
+     "Stop"
+    ],
+    [
+     "button",
+     "{made from or made into}"
+    ],
+    [
+     "combobox",
+     "The form you wanted"
+    ],
+    [
+     "disclosure",
+     "Why it has this form"
+    ]
+   ],
+   "api": [
+    "GET /api/artifacts/{artifact}",
+    "GET /api/artifacts/{artifact}/content",
+    "POST /api/artifacts/{artifact}/feedback",
+    "POST /api/artifacts/{artifact}/forget",
+    "POST /api/artifacts/{artifact}/image"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget",
+    "memory-write"
+   ],
+   "announces": [
+    "artSoundStatus",
+    "artifactStatus",
+    "artifacts:feedback-status"
+   ]
+  },
+  {
+   "id": "console.artifacts.kept",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "4c2b0d2e193158e3789d7eb162c3a9af9397d30b3312e50ca36f572f36867dad",
+   "controls": [
+    "artNext",
+    "artPager",
+    "artPrev",
+    "artifactCounts",
+    "artifactList"
+   ],
+   "scripted": [
+    [
+     "button",
+     "{label}"
+    ],
+    [
+     "checkbox",
+     "Use {label} to make something"
+    ]
+   ],
+   "api": [
+    "GET /api/artifacts"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.graphs",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "8ddafc91d786bc61b1a5f12013e4fc9983b8f1e342678571cbd7f3944db0a73f",
+   "controls": [
+    "graphs",
+    "refreshGraphs"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/datasets",
+    "GET /api/graphs"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.graphs.simulate",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "f5b937d62a8df1fd455bb79f549b298b33f970fc405e3440615ca6e30fbbf938",
+   "controls": [
+    "simBtn",
+    "simContext",
+    "simForm",
+    "simSeed",
+    "simStatus",
+    "simWorld"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/datasets/simulate"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "simStatus"
+   ]
+  },
+  {
+   "id": "console.graphs.learn",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "faa1c1a15a2c219c7a9e577ef37e79035804870f4a18dc44da8291284011629a",
+   "controls": [
+    "learnBtn",
+    "learnContext",
+    "learnForm",
+    "learnStatus",
+    "learnTrain",
+    "learnValidation"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/graphs/learn"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "learnStatus"
+   ]
+  },
+  {
+   "id": "console.graphs.datasets",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "2b56235466d04568e419243d4aad6375c06440d90a69a3ef9adf2018de23fe3c",
+   "controls": [
+    "datasetTable"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Forget dataset {id}"
+    ]
+   ],
+   "api": [
+    "GET /api/datasets",
+    "POST /api/forget"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.graphs.revisions",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "7b708f4d650e9e98411dc391106dfba3f030508ea3e7deb0ce3f1a68f18677cd",
+   "controls": [
+    "revisionGroups"
+   ],
+   "scripted": [
+    [
+     "button",
+     "View revision {id}"
+    ]
+   ],
+   "api": [
+    "GET /api/graphs"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.graphs.detail",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "329319615ca812f3fb360b4a01ae2a26620ea3fedcd38f8c960f2fac57a4e6e0",
+   "controls": [
+    "gEvaluate",
+    "gPromote",
+    "gReject",
+    "gRejectForm",
+    "gRejectReason",
+    "graphActions",
+    "graphDecision",
+    "graphDetail",
+    "graphDetailCard",
+    "graphEvaluation",
+    "graphMatrix",
+    "graphStatus"
+   ],
+   "scripted": [
+    [
+     "disclosure",
+     "Decision record"
+    ],
+    [
+     "disclosure",
+     "Edge list ({n})"
+    ]
+   ],
+   "api": [
+    "GET /api/graphs/{id}",
+    "POST /api/graphs/{id}/evaluate",
+    "POST /api/graphs/{id}/promote",
+    "POST /api/graphs/{id}/reject"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "graphStatus"
+   ]
+  },
+  {
+   "id": "console.graphs.functional-map",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "ec0da4b35f9a36d6d463e9fbc84515eea30a3eb4f608ca3dc2be8c37adbfc05c",
+   "controls": [
+    "fmapBtn",
+    "fmapDataset",
+    "fmapForm",
+    "fmapLags",
+    "fmapResult",
+    "fmapStatus",
+    "fmapTop"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/graphs/coactivation"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "fmapStatus"
+   ]
+  },
+  {
+   "id": "console.graphs.recall",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "f39d01ec875491837b9a1ee0c829a81526dc901268da2d52e7c81be75e9487f8",
+   "controls": [
+    "recallBtn",
+    "recallContexts",
+    "recallDataset",
+    "recallForm",
+    "recallResult",
+    "recallStatus"
+   ],
+   "scripted": [
+    [
+     "checkbox",
+     "{context}"
+    ]
+   ],
+   "api": [
+    "POST /api/recall"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "recallStatus"
+   ]
+  },
+  {
+   "id": "console.checkpoints",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "d07e6728e02b8289d5865c571a82ed47516589fa0cbe43cc74bda24584ff6e79",
+   "controls": [
+    "checkpoints",
+    "refreshCheckpoints"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/checkpoints"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.checkpoints.create",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "38c4386091fcd77dca092019fec1e025dbfc4c5a767a46aa3eea44344fe64b47",
+   "controls": [
+    "ckCreate",
+    "ckForm",
+    "ckPolicy",
+    "ckStatus"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/checkpoints"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "ckStatus"
+   ]
+  },
+  {
+   "id": "console.checkpoints.retention",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "4a61a5f7eea26e5fca28694b33fc9f1e1f1a9e4df266381c3b6e1b5341c5ede2",
+   "controls": [
+    "ckKeep",
+    "ckKeepForm",
+    "ckKeepStatus",
+    "ckPrune",
+    "ckRebuild",
+    "ckRebuildPolicy"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/checkpoints/prune",
+    "POST /api/checkpoints/rebuild"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [
+    "ckKeepStatus"
+   ]
+  },
+  {
+   "id": "console.checkpoints.registry",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "bec2d24129abea00a7b8663f3c144de1278ce4424fc3b3c4160894cb534db514",
+   "controls": [
+    "ckTable"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Verify checkpoint {id}"
+    ]
+   ],
+   "api": [
+    "GET /api/checkpoints",
+    "POST /api/checkpoints/{id}/verify"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.memory",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "0d96a94a60000525a57fe9a04f12074a4adca91f93a3d086cb7dc2fb650256d7",
+   "controls": [
+    "memory",
+    "refreshMemory"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/memory"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.memory.deletions",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "b9c038388c15042e8ef0697cc841b3a7b578b8681575e3ea19ac4b0ddcb7c368",
+   "controls": [
+    "deletionLog"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/memory"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.memory.decisions",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "bb96a149514bd28f9e8f8403134eb31d31887c411e56fcbd03fadfa2f3c48916",
+   "controls": [
+    "decisionLog"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/memory"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.memory.browse",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "aec72214762c32403e0ba542beb3bc1114e5f38a633d937d7ce426d2c72e49fb",
+   "controls": [
+    "memKind",
+    "memoryBrowse",
+    "memoryStatus"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Forget consolidated reading {id}"
+    ],
+    [
+     "disclosure",
+     "Show record"
+    ]
+   ],
+   "api": [
+    "GET /api/memory",
+    "POST /api/forget"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [
+    "memoryStatus"
+   ]
+  },
+  {
+   "id": "console.voice",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "f5feb618b84750d17e3819e060d3d27929e4bc144b33a479844e5bf587fd09cb",
+   "controls": [
+    "voice",
+    "voiceMount"
+   ],
+   "scripted": [
+    [
+     "button",
+     "End voice session"
+    ],
+    [
+     "button",
+     "Send"
+    ],
+    [
+     "button",
+     "Start voice session"
+    ],
+    [
+     "link",
+     "{source title}"
+    ],
+    [
+     "textbox",
+     "Message"
+    ]
+   ],
+   "api": [
+    "GET /api/voice/events",
+    "GET /api/voice/speech",
+    "GET /api/voice/status",
+    "POST /api/voice/audio",
+    "POST /api/voice/client",
+    "POST /api/voice/forget",
+    "POST /api/voice/interrupt",
+    "POST /api/voice/session",
+    "POST /api/voice/text"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget",
+    "memory-write",
+    "network"
+   ],
+   "announces": [
+    "voice:notice"
+   ]
+  },
+  {
+   "id": "console.phones",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "33c0bd27d88e73fbbdf08cbed80c8f989a28c3ca6cc85a8b5761a2c59e352063",
+   "controls": [
+    "caCheck",
+    "pairExpiry",
+    "phoneAnother",
+    "phoneCodes",
+    "phoneDone",
+    "phoneNew",
+    "phoneRetry",
+    "phoneStatus",
+    "phoneStopped",
+    "phones",
+    "qrPair",
+    "qrSetup",
+    "qrSetupCard",
+    "setupClosed"
+   ],
+   "scripted": [
+    [
+     "disclosure",
+     "Check it is really your Spark (optional)"
+    ]
+   ],
+   "api": [
+    "GET /api/phones/invite",
+    "POST /api/phones/invite"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "phoneStatus"
+   ]
+  },
+  {
+   "id": "console.phones.manual",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "24320cafee36fde8aaab973f245f40310cd498620c6727a4eb8186ec0025d032",
+   "controls": [
+    "appUrl",
+    "caPrint",
+    "pairCode",
+    "setupUrl"
+   ],
+   "scripted": [
+    [
+     "disclosure",
+     "Adding a tablet or a second phone to the same family?"
+    ],
+    [
+     "disclosure",
+     "Can't scan the codes?"
+    ]
+   ],
+   "api": [
+    "POST /api/phones/invite"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.graph-rollback",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "2e6db1decdc2110138ea464c9bfb32e9bf382994002f650e69da22824211ce9a",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.checkpoint-restore",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "877103e75ea37a457751fd4d04b24d56406c5353ee950925e0e62d201db1e094",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.memory-json",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "3442ff6c19f89a9e4c207735e2ecd2f30467b6fbdd61d8c6aae14345748109d0",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.curiosity-propose",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "4bd6fcc6835c4ed57310022bcfa4a4fd09806f3f14043bd965bb5a981e066993",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.artifact-upload-switch",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "864ae05fd2df7361d5a8bf2255255ae34329ae2729d3154635d0ee0dbd2d7d2a",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.artifact-tools",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "58261f65fa2dfc978dfda6288b6ab84baf2e1e02e4dfc0208ed308bd2712c364",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.quiet",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "f6b789564558a1570aaba79a58c5daa85b3b98a9db6b32c0c090147c4121c18f",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.forget-research",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "e0d277553667de968de76a1aa87d18326180d592908e26f40b21cc18962aaa00",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.pocket-pairings",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "c444176f5661ed04ada3070893732ad8f0f1d48600676b420194ff49959c04ea",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.mcs",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "ba7df6d076a75746f75ad34e543cad6fa012ece61ca856efa9495b0fb3bb8018",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.imagine",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "d36f3bec2a467bf5e145e28107eb57a1316d44ef69df410c90345676b338249c",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.knowledge-evolution",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "e72f553623dd015481d7b377a9e5913c1e391f38537282a29b2fa1daf36f1b84",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.web-sources",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "4c642f443917fb91732b235c8ada909a81adc7b3ac3a7da338fbca6c5cff83e8",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.llm",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "95116df7ee0393e0069c6be808eea84104c207025b4ebf085910f9539ddc8074",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.voice-maintenance",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "58048e71929436227bdccc341e498c1e39939413efa4c8539c133e3d637faadb",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.graph-advanced",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "318cc6a3605115050f429b503464a6bf0212f271b8c1314c47b0336c1bafa668",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.checkpoint-rewrite",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "60406207e16b7b0d63fb8821c3b56b99aefd38f02ba53bc17e5c193194acb90b",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.epoch-extras",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "da7d5967085deba7589341006a2d7ad14590acaddce6e4371d2ff6260f4626e3",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "cli.setup-and-running",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "3e984d3fc978ff8f37cba8144d97efb1a80eef6bbd624aa9996ab674707811f5",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.header.link",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "edc71538410c1110bfdcd2b7202c475063365302e42f8a0819293f136dd429e4",
+   "controls": [
+    "linkstate"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [
+    "linkstate"
+   ]
+  },
+  {
+   "id": "pocket.presence",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "cfa1dc9188bd24d45d94ad0b4e0a5e0ba1bc9b8f105288f45ce60b5ce5c217d4",
+   "controls": [
+    "presence"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Close"
+    ],
+    [
+     "button",
+     "Presence"
+    ],
+    [
+     "combobox",
+     "Motion"
+    ],
+    [
+     "combobox",
+     "Motion intensity"
+    ],
+    [
+     "combobox",
+     "Theme"
+    ],
+    [
+     "key",
+     "Escape"
+    ]
+   ],
+   "api": [
+    "POST /api/presence"
+   ],
+   "auth": "family",
+   "privacy": [],
+   "announces": [
+    "presence:alert",
+    "presence:live"
+   ]
+  },
+  {
+   "id": "pocket.pair-nudge",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "2131b33ad9628af44272e5e17b6d2ee7e6f1e4d9609673d4b95e7306db5d35f8",
+   "controls": [
+    "pairnudge"
+   ],
+   "scripted": [
+    [
+     "link",
+     "Enter it under Your Spark"
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.nav",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "90308e6624eef20339563444d7fa3dbf23959774f909a9fa2c63ded7df0be9d5",
+   "controls": [
+    "navresearch",
+    "navvoice"
+   ],
+   "scripted": [
+    [
+     "link",
+     "Evening review"
+    ],
+    [
+     "link",
+     "Field session"
+    ],
+    [
+     "link",
+     "Memory"
+    ],
+    [
+     "link",
+     "Sense"
+    ],
+    [
+     "link",
+     "Spark"
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.research",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "2a3cfa8da148ae00902313b5815a274dd1ffb4ed00a009b8df0898d72cc1a348",
+   "controls": [
+    "research",
+    "researchmsg"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/research_list"
+   ],
+   "auth": "family",
+   "privacy": [],
+   "announces": [
+    "researchmsg"
+   ]
+  },
+  {
+   "id": "pocket.research.ask",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "051dfe93a72912db7a923d00053fada26c1f60b23c36e3d15d9aa38049ea8ab3",
+   "controls": [
+    "dictate",
+    "objective",
+    "objectivecount",
+    "researchform",
+    "researchmode",
+    "researchsubmit",
+    "researchsubmithint"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/research_submit"
+   ],
+   "auth": "family",
+   "privacy": [
+    "mic",
+    "network"
+   ],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.outbox",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "34d8c8f6a5d481bba57f9c0a1d6c98d3da76c2496c12b4e41eaf2c3c983d7dd8",
+   "controls": [
+    "outboxhelp",
+    "outboxlist",
+    "outboxsend",
+    "researchoutbox"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Edit waiting question: {question}"
+    ],
+    [
+     "button",
+     "Remove waiting question: {question}"
+    ]
+   ],
+   "api": [
+    "POST /api/research_submit"
+   ],
+   "auth": "family",
+   "privacy": [
+    "network"
+   ],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.tasks",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "8bb86291f131e84db8fc387117f2547743c85a6c4fc1e76dd24e93156688df82",
+   "controls": [
+    "researchlist",
+    "researchrefresh",
+    "researchtasks",
+    "researchworker"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Open: {question}"
+    ]
+   ],
+   "api": [
+    "POST /api/research_cancel",
+    "POST /api/research_continue",
+    "POST /api/research_get",
+    "POST /api/research_list"
+   ],
+   "auth": "family",
+   "privacy": [
+    "network"
+   ],
+   "announces": [
+    "researchworker"
+   ]
+  },
+  {
+   "id": "pocket.research.notify",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "d55df5abe4342fb6db47c95c3c85a1f298f2393d96f9e1201a25611a258423b4",
+   "controls": [
+    "notifyswitch",
+    "researchnotify"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.push",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "47e2b717486d0e9d5c2c970f08feed2d1187293bd2da12e1e2c50b72207bd31e",
+   "controls": [
+    "pushbox",
+    "pushhint",
+    "pushlabel",
+    "pushstate",
+    "pushswitch",
+    "pushtest"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/push"
+   ],
+   "auth": "family",
+   "privacy": [
+    "push"
+   ],
+   "announces": [
+    "pushstate"
+   ]
+  },
+  {
+   "id": "pocket.research.now",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "b9ffe42b31cd8e92c03fadd7ed0557fb4cb7203978297ac02a6050118565b9cf",
+   "controls": [
+    "nowtext",
+    "recentbox",
+    "recentlist",
+    "researchnow"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/self_status"
+   ],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.node",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "2476d7b56f8342f7364e42da2a71d3b05c5d2a732bbb460e6b37ee9c27f6271f",
+   "controls": [
+    "nodebody",
+    "researchnode"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Ask to enrol this device"
+    ],
+    [
+     "button",
+     "Check again"
+    ],
+    [
+     "button",
+     "Enrol this device again"
+    ]
+   ],
+   "api": [
+    "POST /api/node_enrol"
+   ],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.view",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "95e353ac95967896d3f1cc9f6db9b8c13acf6474f63afe2ae73e6a4fc00c644c",
+   "controls": [
+    "researchbody",
+    "researchq",
+    "researchstage",
+    "researchview"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Accept hand-off"
+    ],
+    [
+     "button",
+     "Cancel research"
+    ],
+    [
+     "button",
+     "Close"
+    ],
+    [
+     "button",
+     "Continue research"
+    ],
+    [
+     "button",
+     "Offer hand-off"
+    ],
+    [
+     "button",
+     "Release"
+    ],
+    [
+     "button",
+     "Review evidence"
+    ],
+    [
+     "button",
+     "Take ownership"
+    ],
+    [
+     "link",
+     "Source {n}"
+    ],
+    [
+     "link",
+     "{source title}"
+    ],
+    [
+     "textbox",
+     "Hand off to (the name of another of your devices)"
+    ]
+   ],
+   "api": [
+    "POST /api/research_evidence",
+    "POST /api/research_get",
+    "POST /api/research_session"
+   ],
+   "auth": "family",
+   "privacy": [],
+   "announces": [
+    "researchstage"
+   ]
+  },
+  {
+   "id": "pocket.research.saved",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "02eb968522860debcab82f73653d557acda04b9bfd6d3e2e0f67f835b75fd7ff",
+   "controls": [
+    "researchsaved",
+    "researchsavedbox"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Forget saved copy"
+    ],
+    [
+     "button",
+     "Forget saved: {question}"
+    ],
+    [
+     "button",
+     "View saved: {question}"
+    ]
+   ],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.voice",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "3dab0e9c49bb5a322dbd02c62653fd8d316d15902d3aa196a2e33b4a173f4abb",
+   "controls": [
+    "voice",
+    "voicemount"
+   ],
+   "scripted": [
+    [
+     "button",
+     "End voice session"
+    ],
+    [
+     "button",
+     "Send"
+    ],
+    [
+     "button",
+     "Start voice session"
+    ],
+    [
+     "link",
+     "{source title}"
+    ],
+    [
+     "textbox",
+     "Message"
+    ]
+   ],
+   "api": [
+    "POST /api/voice_audio",
+    "POST /api/voice_client",
+    "POST /api/voice_events",
+    "POST /api/voice_forget",
+    "POST /api/voice_interrupt",
+    "POST /api/voice_session",
+    "POST /api/voice_speech",
+    "POST /api/voice_status",
+    "POST /api/voice_text"
+   ],
+   "auth": "family",
+   "privacy": [
+    "memory-write",
+    "network"
+   ],
+   "announces": [
+    "voice:notice"
+   ]
+  },
+  {
+   "id": "pocket.field",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "eb391b8c3fe5c0e4ded5ba2041a6406e4ceb29ca85d73d05b2c7a34ce697d7e9",
+   "controls": [
+    "featurelist",
+    "feedback",
+    "fieldmsg",
+    "goal",
+    "guess",
+    "keepweek",
+    "locallearn",
+    "nativefile",
+    "predict",
+    "reason",
+    "resetfield",
+    "screenfile",
+    "timer",
+    "useSound",
+    "why",
+    "withSpark",
+    "workspace"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Continued"
+    ],
+    [
+     "button",
+     "Paused"
+    ],
+    [
+     "button",
+     "Switched tasks"
+    ],
+    [
+     "disclosure",
+     "Screen and device signals"
+    ],
+    [
+     "disclosure",
+     "Why this estimate?"
+    ]
+   ],
+   "api": [
+    "POST /api/episode",
+    "POST /api/episodes"
+   ],
+   "auth": "none",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "featurelist",
+    "fieldmsg",
+    "guess"
+   ]
+  },
+  {
+   "id": "pocket.device-memory",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "ab2beb45644cc12550946d1c3249713f76cd61733ae1c618fe02575982f893a7",
+   "controls": [
+    "localmem",
+    "lock",
+    "offlinestate",
+    "pass",
+    "rememberpair",
+    "unlock",
+    "vaultstatus",
+    "wipe"
+   ],
+   "scripted": [
+    [
+     "disclosure",
+     "Keep episodes on this device"
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "forget"
+   ],
+   "announces": []
+  },
+  {
+   "id": "pocket.sense",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "4f264e3ceec16a7100340f47421e2a7c48b8c2066c91804c07c966d71081d8e6",
+   "controls": [
+    "auto",
+    "light",
+    "listen",
+    "sensor",
+    "session",
+    "sound",
+    "status",
+    "stop",
+    "survey"
+   ],
+   "scripted": [
+    [
+     "disclosure",
+     "Five-minute listening session"
+    ]
+   ],
+   "api": [
+    "POST /api/save"
+   ],
+   "auth": "none",
+   "privacy": [
+    "camera",
+    "mic",
+    "sensing"
+   ],
+   "announces": [
+    "status"
+   ]
+  },
+  {
+   "id": "pocket.mark",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "6d04765c86135a3acccdc404f55d9acfff3b163fdc85d6aaadd6a6d29ee0fbc9",
+   "controls": [
+    "mark",
+    "speak"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Focus"
+    ],
+    [
+     "button",
+     "Other"
+    ],
+    [
+     "button",
+     "Rest"
+    ],
+    [
+     "button",
+     "Walk"
+    ],
+    [
+     "disclosure",
+     "Speak an activity"
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "mic"
+   ],
+   "announces": []
+  },
+  {
+   "id": "pocket.review",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "1a0d81db7ee5d85ab3410b0b15833a8fb588e26ddb1f087a63461649c6904486",
+   "controls": [
+    "draft",
+    "drop",
+    "learn",
+    "review",
+    "save"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/save"
+   ],
+   "auth": "family",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [
+    "draft"
+   ]
+  },
+  {
+   "id": "pocket.evening",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "6f76ad87015a799541941eaa63b4e7cce4bb53284a4ebb11d318393be2997361",
+   "controls": [
+    "changed",
+    "evenbridge",
+    "evening",
+    "evenpair",
+    "forgetsession",
+    "lastactive",
+    "patterns",
+    "sessionprogress",
+    "waiting"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Forget this: {channel} · {value}"
+    ],
+    [
+     "button",
+     "Resume learning: {channel}"
+    ],
+    [
+     "button",
+     "Stop learning this pattern: {channel}"
+    ]
+   ],
+   "api": [
+    "POST /api/forget",
+    "POST /api/forget_episode",
+    "POST /api/mute",
+    "POST /api/state",
+    "POST /api/unmute"
+   ],
+   "auth": "family",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [
+    "sessionprogress"
+   ]
+  },
+  {
+   "id": "pocket.spark.pair",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "04dad2624b4b99ea533a4dbe4024ff247991a1ad6b319db03ca598f2f54dd40d",
+   "controls": [
+    "code",
+    "pairform",
+    "pairhelp",
+    "spark"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Pair"
+    ]
+   ],
+   "api": [
+    "POST /api/pair"
+   ],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.spark.push-optout",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "d0cdb4ee6c67c9b6c77dc97233a8b3eeb2c23ded0594b8d6fb8359ee6df577f0",
+   "controls": [
+    "pushoptout",
+    "pushoptoutbtn",
+    "pushoptoutmsg"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "push"
+   ],
+   "announces": [
+    "pushoptoutmsg"
+   ]
+  },
+  {
+   "id": "pocket.spark.paired",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "0d3895fac30728288fb8c51d0174f3dd200319d115c9cb84d836abb4e723b160",
+   "controls": [
+    "forecast",
+    "handoff",
+    "history",
+    "linkdevice",
+    "paired",
+    "refresh",
+    "sparkprint",
+    "unpair",
+    "unpairall"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Forget {channel} · {value}"
+    ]
+   ],
+   "api": [
+    "POST /api/episodes",
+    "POST /api/link",
+    "POST /api/state",
+    "POST /api/unpair"
+   ],
+   "auth": "family",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [
+    "handoff"
+   ]
+  },
+  {
+   "id": "pocket.messages",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "3fc7e1ce04293db26f425add30032e8ff0079f383473931372f5f798c77c9449",
+   "controls": [
+    "dismiss",
+    "message",
+    "messagebar"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [
+    "message"
+   ]
+  },
+  {
+   "id": "setup.steps",
+   "app": "setup",
+   "kind": "destination",
+   "capability_sha256": "a8af587f4ed09725a2ad5f1b480c0cd4b80d65d636c239c6d185443f5f8da975",
+   "controls": [
+    "download",
+    "step-download",
+    "steps"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /neuroscifi-ca.crt",
+    "GET /setup.json"
+   ],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "setup.closed",
+   "app": "setup",
+   "kind": "destination",
+   "capability_sha256": "76bf7c96dcbfa56495e66b03f3b9c2e3ec8b1184fd501ef276ed00d5625161b1",
+   "controls": [
+    "closed"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /setup.json"
+   ],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "setup.trust-check",
+   "app": "setup",
+   "kind": "destination",
+   "capability_sha256": "b1e674b087a8c6c5fd431c4f08e95b62053a6da66911bc5f6470b4b925f1bbec",
+   "controls": [
+    "next",
+    "step-check",
+    "trust"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /icon.svg"
+   ],
+   "auth": "none",
+   "privacy": [],
+   "announces": [
+    "trust"
+   ]
+  },
+  {
+   "id": "setup.verify",
+   "app": "setup",
+   "kind": "destination",
+   "capability_sha256": "1671bd312c9bd8d8ad9fe608ef05377b6d76bc24483eb83ef6f5fc7615453434",
+   "controls": [],
+   "scripted": [
+    [
+     "disclosure",
+     "Check it is really your Spark"
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "gallery.page",
+   "app": "gallery",
+   "kind": "destination",
+   "capability_sha256": "83a532f87dddd01287f79cbca277986c52d123fc8550532828974fc578a7b76b",
+   "controls": [
+    "gTheme",
+    "gcontent",
+    "glocked",
+    "gmain"
+   ],
+   "scripted": [],
+   "api": [
+    "GET /api/presence"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "gallery.canonical",
+   "app": "gallery",
+   "kind": "destination",
+   "capability_sha256": "2fe520e1fbde377cfdef8c69d22cf25e205a6ee809ae1682afd62da819ba0453",
+   "controls": [
+    "aDark",
+    "aLight"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "gallery.procedural",
+   "app": "gallery",
+   "kind": "destination",
+   "capability_sha256": "aaf94ce20a424d6d6ec193dc2a842c5219830e4a3a6760088cd183efd8688542",
+   "controls": [
+    "bDark",
+    "bLight",
+    "sDark",
+    "sLight",
+    "tDark",
+    "tLight"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "gallery.model-proposed",
+   "app": "gallery",
+   "kind": "destination",
+   "capability_sha256": "bdaa7c4ae79a44d47720c7966993c35ff87f7f81b4a2c161473f4f9b3d8f787a",
+   "controls": [
+    "cAsk",
+    "cConcept",
+    "cDark",
+    "cForm",
+    "cLight",
+    "cResult"
+   ],
+   "scripted": [],
+   "api": [
+    "POST /api/presence/scene"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "cResult"
+   ]
+  },
+  {
+   "id": "gallery.live",
+   "app": "gallery",
+   "kind": "destination",
+   "capability_sha256": "6256f25c3c06d69b93ddd8c68ed9bd3d2e9d8546b9f0c01f7fa418466ee3e21c",
+   "controls": [
+    "live",
+    "liveBtns",
+    "liveStats"
+   ],
+   "scripted": [
+    [
+     "button",
+     "{activity}"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "liveStats"
+   ]
+  },
+  {
+   "id": "console.skip-link",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "482732cf0bff91c0df354fd1e0f7d1343995a5b7ef9d754c283ec0696604efab",
+   "controls": [],
+   "scripted": [
+    [
+     "link",
+     "Skip to content"
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.token-unlock",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "65b39bcceb4e950440eaceaebf5964d151529e8156e7e55f292c12918f6bc63d",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.theme.no-flash",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "cf72b655e7a2968556f53cf47467d3cce706ffa8d497c3a49966f7e5e8644f4a",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.theme.tabs",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "67c6950daac4c98f7aeb20670e18dcbd1a89118fb8b5cae6889eb81e076e346d",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.theme.no-flash",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "cf72b655e7a2968556f53cf47467d3cce706ffa8d497c3a49966f7e5e8644f4a",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.theme.tabs",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "67c6950daac4c98f7aeb20670e18dcbd1a89118fb8b5cae6889eb81e076e346d",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.overview.recent-open",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "522764a2d9ebe56923b3f0f353c0b2d86cb9e169b69dc35e99fea4a26974a686",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Open: {question}"
+    ]
+   ],
+   "api": [
+    "GET /api/web/tasks/{id}"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.research.ask.dedupe",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "d7d28c30a6156f4fc560c67d320164f61243804c83ccb37c4d0631562debf2db",
+   "controls": [],
+   "scripted": [],
+   "api": [
+    "POST /api/web/tasks",
+    "POST /api/web/tasks/{id}/resume"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.research.ask.followup",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "24605e63e5a1f3d48e3911c88e1e9d94b64de868f90fd64471f76fb45ee9c793",
+   "controls": [],
+   "scripted": [],
+   "api": [
+    "POST /api/web/tasks"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.research.ask.history",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "4d7d086f5aaaa587544fbbcd68c2d526c255e4620422d4bd3afa85146b0dad47",
+   "controls": [],
+   "scripted": [],
+   "api": [
+    "POST /api/web/tasks"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.research.ask.web-now",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "a5cadad767e05c76a91e4df5ee828866a5233c7e25f6cf789c5d54e2baf2fcd2",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Research this on the web now"
+    ]
+   ],
+   "api": [
+    "POST /api/web/tasks"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.research.private-refusal",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "ec8efa4a6bd80462937a2ec398acb57adaece94b3679beedeed30f390d3d93b2",
+   "controls": [],
+   "scripted": [],
+   "api": [
+    "POST /api/web/tasks"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.research.report.knowledge-link",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "a0465baae00e62a80a9ab5bebe5ba02005674020e2de0c125c64906b85918d3d",
+   "controls": [],
+   "scripted": [
+    [
+     "link",
+     "review it under Knowledge"
+    ],
+    [
+     "link",
+     "review them under Knowledge"
+    ]
+   ],
+   "api": [
+    "GET /api/web/knowledge"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.autonomy.decision-task",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "d4209ba77f91d5e7063e7af3c78d41d0fbb085428ff57d10d1379fbd33b2468e",
+   "controls": [],
+   "scripted": [
+    [
+     "link",
+     "Open its task under Research"
+    ]
+   ],
+   "api": [
+    "GET /api/web/tasks/{id}"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.autonomy.web-off",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "e04ebcfe17ffb90162e51a7d24903cdac8cb5c9133005bed38ba01a3f1d48b93",
+   "controls": [],
+   "scripted": [
+    [
+     "link",
+     "Research → Web settings"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.autonomy.no-decision",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "1a24894d818b29c4ec2b54c9fcf427a7a877a8c273299c42811195678d66b40e",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.artifacts.explorable",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "04f747382aacc4bc02151b154f7bb7fe1873d4e310fb99ca9bb2d029ecd24aa0",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Back to the starting values"
+    ],
+    [
+     "button",
+     "First step"
+    ],
+    [
+     "button",
+     "Last step"
+    ],
+    [
+     "button",
+     "Next step"
+    ],
+    [
+     "button",
+     "Play the steps"
+    ],
+    [
+     "button",
+     "Previous step"
+    ],
+    [
+     "button",
+     "Reset view"
+    ],
+    [
+     "button",
+     "Tilt down"
+    ],
+    [
+     "button",
+     "Tilt up"
+    ],
+    [
+     "button",
+     "Turn left"
+    ],
+    [
+     "button",
+     "Turn right"
+    ],
+    [
+     "checkbox",
+     "Edges only"
+    ],
+    [
+     "slider",
+     "Step"
+    ],
+    [
+     "slider",
+     "{value name}"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "explorable:error",
+    "explorable:model-status",
+    "explorable:steps-status",
+    "explorable:values-status"
+   ]
+  },
+  {
+   "id": "console.artifacts.explorable.keys",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "25bb0ce636002e16b9d1284abf463573614d40849034a81c99af8635b5f77c87",
+   "controls": [],
+   "scripted": [
+    [
+     "key",
+     "ArrowDown"
+    ],
+    [
+     "key",
+     "ArrowLeft"
+    ],
+    [
+     "key",
+     "ArrowRight"
+    ],
+    [
+     "key",
+     "ArrowUp"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.voice.microphone",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "2b035624eb814fe1537536e769829cb4fd5affd657297bc376b57c0178419cf8",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Allow microphone"
+    ],
+    [
+     "button",
+     "Not now"
+    ],
+    [
+     "button",
+     "Turn microphone off"
+    ],
+    [
+     "button",
+     "Turn microphone on"
+    ],
+    [
+     "dialog",
+     "Microphone consent"
+    ],
+    [
+     "key",
+     "Escape"
+    ]
+   ],
+   "api": [
+    "POST /api/voice/capture",
+    "POST /api/voice/consent"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [
+    "voice:indicator"
+   ]
+  },
+  {
+   "id": "console.voice.mode",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "ba5c64ac96a2a3752f1078c7e0d2611fe8e6cd9a761aa0f282c592efc5461eef",
+   "controls": [],
+   "scripted": [
+    [
+     "radio",
+     "Text only"
+    ],
+    [
+     "radio",
+     "Voice and text"
+    ],
+    [
+     "radio",
+     "Voice in, text out"
+    ]
+   ],
+   "api": [
+    "POST /api/voice/mode"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.voice.output",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "9bc670429a8f78c09a961129322d70112f4b07b320b4fcfa62de30eb21a5089e",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Mute speech"
+    ],
+    [
+     "button",
+     "Unmute speech"
+    ],
+    [
+     "combobox",
+     "Voice"
+    ],
+    [
+     "slider",
+     "Volume"
+    ]
+   ],
+   "api": [
+    "POST /api/voice/settings"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.voice.input-device",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "6f23df4ed4a94c4fbea2d68d709dc86de13638e67a12269c54dc2afa0afc0f4e",
+   "controls": [],
+   "scripted": [
+    [
+     "combobox",
+     "Input device"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "mic"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.voice.confirm",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "3c39868d88b3eb607e8f0f34570003caba371604b4cbcddbb8227f72ad35d990",
+   "controls": [],
+   "scripted": [
+    [
+     "alertdialog",
+     "Confirmation needed"
+    ],
+    [
+     "button",
+     "Cancel"
+    ],
+    [
+     "button",
+     "Confirm"
+    ]
+   ],
+   "api": [
+    "POST /api/voice/capture",
+    "POST /api/voice/confirm"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.voice.handoff",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "834df004ac6870be254461885dcf969c09ffa8d1544398f53b93fb098e4ca4c0",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Move the microphone here"
+    ]
+   ],
+   "api": [
+    "POST /api/voice/capture"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "mic"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.voice.transcript",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "43566061aa6e0db918e08d4025b592c8a02f6f3e0bf7c78613b1da6dda96efa8",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Search"
+    ],
+    [
+     "checkbox",
+     "Show transcript"
+    ],
+    [
+     "disclosure",
+     "Search transcripts"
+    ],
+    [
+     "searchbox",
+     "Search text"
+    ]
+   ],
+   "api": [
+    "GET /api/voice/transcripts",
+    "POST /api/voice/settings"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [
+    "voice:transcript"
+   ]
+  },
+  {
+   "id": "console.voice.correct",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "46f65f9a1e95d507526c65feca674551024972756cf42f62b0248d59bcd30b66",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Correct"
+    ],
+    [
+     "button",
+     "Save correction"
+    ],
+    [
+     "textbox",
+     "Corrected text"
+    ]
+   ],
+   "api": [
+    "POST /api/voice/correct"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.voice.retain",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "d4de6c5cfb6e97c3b701f7f8d9c301cfe97d44bc6de9a05e9c12bcf7d645df0f",
+   "controls": [],
+   "scripted": [
+    [
+     "checkbox",
+     "Keep raw audio (off by default)"
+    ],
+    [
+     "spinbutton",
+     "Keep audio for (hours)"
+    ]
+   ],
+   "api": [
+    "POST /api/voice/settings"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write",
+    "mic"
+   ],
+   "announces": []
+  },
+  {
+   "id": "console.voice.check",
+   "app": "console",
+   "kind": "destination",
+   "capability_sha256": "5cb217341feca0ef64a064bf992464e212803a6fbb0e2632570fb9847c478640",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "No"
+    ],
+    [
+     "button",
+     "Run: Echo"
+    ],
+    [
+     "button",
+     "Run: Interrupt"
+    ],
+    [
+     "button",
+     "Run: Microphone"
+    ],
+    [
+     "button",
+     "Run: Microphone off"
+    ],
+    [
+     "button",
+     "Run: Read five sentences"
+    ],
+    [
+     "button",
+     "Run: Silence"
+    ],
+    [
+     "button",
+     "Run: Speaker"
+    ],
+    [
+     "button",
+     "Skip echo"
+    ],
+    [
+     "button",
+     "Skip interrupt"
+    ],
+    [
+     "button",
+     "Skip microphone"
+    ],
+    [
+     "button",
+     "Skip microphone off"
+    ],
+    [
+     "button",
+     "Skip read five sentences"
+    ],
+    [
+     "button",
+     "Skip silence"
+    ],
+    [
+     "button",
+     "Skip speaker"
+    ],
+    [
+     "button",
+     "Start voice check"
+    ],
+    [
+     "button",
+     "Yes"
+    ],
+    [
+     "disclosure",
+     "Voice check (microphone, speaker, interruptions)"
+    ],
+    [
+     "link",
+     "Download the report"
+    ]
+   ],
+   "api": [
+    "GET /api/voice/selftest_speech",
+    "POST /api/voice/selftest",
+    "POST /api/voice/selftest_audio"
+   ],
+   "auth": "owner-loopback",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [
+    "voice-check:prompt",
+    "voice-check:status"
+   ]
+  },
+  {
+   "id": "pocket.voice.microphone",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "2b035624eb814fe1537536e769829cb4fd5affd657297bc376b57c0178419cf8",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Allow microphone"
+    ],
+    [
+     "button",
+     "Not now"
+    ],
+    [
+     "button",
+     "Turn microphone off"
+    ],
+    [
+     "button",
+     "Turn microphone on"
+    ],
+    [
+     "dialog",
+     "Microphone consent"
+    ],
+    [
+     "key",
+     "Escape"
+    ]
+   ],
+   "api": [
+    "POST /api/voice_capture",
+    "POST /api/voice_consent"
+   ],
+   "auth": "family",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [
+    "voice:indicator"
+   ]
+  },
+  {
+   "id": "pocket.voice.mode",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "ba5c64ac96a2a3752f1078c7e0d2611fe8e6cd9a761aa0f282c592efc5461eef",
+   "controls": [],
+   "scripted": [
+    [
+     "radio",
+     "Text only"
+    ],
+    [
+     "radio",
+     "Voice and text"
+    ],
+    [
+     "radio",
+     "Voice in, text out"
+    ]
+   ],
+   "api": [
+    "POST /api/voice_mode"
+   ],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.voice.output",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "9bc670429a8f78c09a961129322d70112f4b07b320b4fcfa62de30eb21a5089e",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Mute speech"
+    ],
+    [
+     "button",
+     "Unmute speech"
+    ],
+    [
+     "combobox",
+     "Voice"
+    ],
+    [
+     "slider",
+     "Volume"
+    ]
+   ],
+   "api": [
+    "POST /api/voice_settings"
+   ],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.voice.input-device",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "6f23df4ed4a94c4fbea2d68d709dc86de13638e67a12269c54dc2afa0afc0f4e",
+   "controls": [],
+   "scripted": [
+    [
+     "combobox",
+     "Input device"
+    ]
+   ],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "mic"
+   ],
+   "announces": []
+  },
+  {
+   "id": "pocket.voice.confirm",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "3c39868d88b3eb607e8f0f34570003caba371604b4cbcddbb8227f72ad35d990",
+   "controls": [],
+   "scripted": [
+    [
+     "alertdialog",
+     "Confirmation needed"
+    ],
+    [
+     "button",
+     "Cancel"
+    ],
+    [
+     "button",
+     "Confirm"
+    ]
+   ],
+   "api": [
+    "POST /api/voice_capture",
+    "POST /api/voice_confirm"
+   ],
+   "auth": "family",
+   "privacy": [
+    "forget"
+   ],
+   "announces": []
+  },
+  {
+   "id": "pocket.voice.handoff",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "834df004ac6870be254461885dcf969c09ffa8d1544398f53b93fb098e4ca4c0",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Move the microphone here"
+    ]
+   ],
+   "api": [
+    "POST /api/voice_capture"
+   ],
+   "auth": "family",
+   "privacy": [
+    "mic"
+   ],
+   "announces": []
+  },
+  {
+   "id": "pocket.voice.transcript",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "43566061aa6e0db918e08d4025b592c8a02f6f3e0bf7c78613b1da6dda96efa8",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Search"
+    ],
+    [
+     "checkbox",
+     "Show transcript"
+    ],
+    [
+     "disclosure",
+     "Search transcripts"
+    ],
+    [
+     "searchbox",
+     "Search text"
+    ]
+   ],
+   "api": [
+    "POST /api/voice_settings",
+    "POST /api/voice_transcripts"
+   ],
+   "auth": "family",
+   "privacy": [],
+   "announces": [
+    "voice:transcript"
+   ]
+  },
+  {
+   "id": "pocket.voice.correct",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "46f65f9a1e95d507526c65feca674551024972756cf42f62b0248d59bcd30b66",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Correct"
+    ],
+    [
+     "button",
+     "Save correction"
+    ],
+    [
+     "textbox",
+     "Corrected text"
+    ]
+   ],
+   "api": [
+    "POST /api/voice_correct"
+   ],
+   "auth": "family",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": []
+  },
+  {
+   "id": "pocket.voice.check",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "5cb217341feca0ef64a064bf992464e212803a6fbb0e2632570fb9847c478640",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "No"
+    ],
+    [
+     "button",
+     "Run: Echo"
+    ],
+    [
+     "button",
+     "Run: Interrupt"
+    ],
+    [
+     "button",
+     "Run: Microphone"
+    ],
+    [
+     "button",
+     "Run: Microphone off"
+    ],
+    [
+     "button",
+     "Run: Read five sentences"
+    ],
+    [
+     "button",
+     "Run: Silence"
+    ],
+    [
+     "button",
+     "Run: Speaker"
+    ],
+    [
+     "button",
+     "Skip echo"
+    ],
+    [
+     "button",
+     "Skip interrupt"
+    ],
+    [
+     "button",
+     "Skip microphone"
+    ],
+    [
+     "button",
+     "Skip microphone off"
+    ],
+    [
+     "button",
+     "Skip read five sentences"
+    ],
+    [
+     "button",
+     "Skip silence"
+    ],
+    [
+     "button",
+     "Skip speaker"
+    ],
+    [
+     "button",
+     "Start voice check"
+    ],
+    [
+     "button",
+     "Yes"
+    ],
+    [
+     "disclosure",
+     "Voice check (microphone, speaker, interruptions)"
+    ],
+    [
+     "link",
+     "Download the report"
+    ]
+   ],
+   "api": [
+    "POST /api/voice_selftest",
+    "POST /api/voice_selftest_audio",
+    "POST /api/voice_selftest_speech"
+   ],
+   "auth": "family",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [
+    "voice-check:prompt",
+    "voice-check:status"
+   ]
+  },
+  {
+   "id": "pocket.skip-link",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "bed0592473fcb096db786f76a7099343086fb108388e5ec12cc72d68e6a68f52",
+   "controls": [],
+   "scripted": [
+    [
+     "link",
+     "Skip to content"
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.offline-shell",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "5dddb63a44c4fc37df01edb8430ce79fda6315148303fcc98f2d1ecb0e3b3dde",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.notification-open",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "187bc1098e0b77f0e07fcade1cd616fed68fb9a56678e08b7fe08bf1c8a0a2ec",
+   "controls": [],
+   "scripted": [
+    [
+     "notification",
+     "Your Spark finished a research task"
+    ]
+   ],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "push"
+   ],
+   "announces": []
+  },
+  {
+   "id": "pocket.shortcut.field",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "3d987162ebc9a8657b93dd5b5f4457c32838012170c8252d184d752767145f0b",
+   "controls": [],
+   "scripted": [
+    [
+     "shortcut",
+     "Ask / field session"
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.shortcut.mark",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "f3e4b67ab0a43672b178984520695c2989f038a21162bba574bef4ea97aff88c",
+   "controls": [],
+   "scripted": [
+    [
+     "shortcut",
+     "Mark an activity"
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.shortcut.sense",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "fd1a608e1cd680385f5979d245c7b8900eb2bcbb9d78e76350e001aff3f82be9",
+   "controls": [],
+   "scripted": [
+    [
+     "shortcut",
+     "Sense"
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.share-target",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "79b8c6558cc708df856bf0ad9ddfd06019e138c5c7aaa5d9f204721754158539",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.install",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "585237b4abc20f4fe4ec7434cdbddfdf0cd5ecf8a6798952a6b39f155bcac5cc",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.pair-invitation",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "968c5cda271c8178072b6d804094ce99249e9cb1f2c97e04bf746e8ae2682eba",
+   "controls": [],
+   "scripted": [],
+   "api": [
+    "POST /api/pair"
+   ],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.header.reach",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "fba09a07c82c4affa18ddb6fcd32a0aacba647034b19c17c5bfcdadd8c638cc5",
+   "controls": [],
+   "scripted": [],
+   "api": [
+    "POST /api/state"
+   ],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.spark.revoked",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "1d5db808c976f04b3d86fed3fd9dcad5916e331f145c05f09ff1531e052474f2",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.storage-paused",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "974a36ca8b2a70794073daa8985366a9b40fbd65d652f9bf68d2987ede3ce2ed",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.off",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "91cfbe3571f7c8f85448c7c52eb384bea6e87807de1e4ad0b0fe53c237725cc6",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.unverified",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "a943bb614b85799571064588c434c30f24244037312f837af8970e9d3876acd6",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.private-refusal",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "8669909447f3bbec85aefc2bdefd0b3a46aa1b88b68f56dc58e2e2c2c58073b2",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.away",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "75d94149aa65ccf0e44e6084962d7d4f062577a771166443c4bea47577bbc9c8",
+   "controls": [],
+   "scripted": [],
+   "api": [
+    "POST /api/research_list"
+   ],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.save-offline",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "80d6001bb9b5a727d450bc24f1b9ab67ae413fcd1e10f9c70380d7a06fb0949d",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Save for offline"
+    ]
+   ],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.research.read-aloud",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "c340af8ef7ab533f167d155a403f770ffef6bea136d82ce404705cfd91e28dd2",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Read aloud"
+    ],
+    [
+     "button",
+     "Stop reading"
+    ]
+   ],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "pocket.device-memory.episodes",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "6336d1c3b6c833ca28bb4b53e82214043e80d2d2ac20dd531286329fbbc25217",
+   "controls": [
+    "historyLocal"
+   ],
+   "scripted": [
+    [
+     "button",
+     "Forget here: {episode}"
+    ],
+    [
+     "button",
+     "Share episode: {episode}"
+    ]
+   ],
+   "api": [
+    "POST /api/episode"
+   ],
+   "auth": "none",
+   "privacy": [
+    "forget",
+    "memory-write"
+   ],
+   "announces": []
+  },
+  {
+   "id": "pocket.sense.stops",
+   "app": "pocket",
+   "kind": "destination",
+   "capability_sha256": "1ba550a6855c1a8ef9116a20120d5cd6766fb4d9606f08a413bb9fface29cfb6",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": []
+  },
+  {
+   "id": "console.disclose.ask",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "b9854590ad7f16927c39cf85353d505d32debffe385a2122f2f117c079bc45bc",
+   "controls": [
+    "askHelp"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [],
+   "words_sha256": "f56825c5e36e6ff9f1a10897c0503f88303024e7c36b770135ceeaa78711a3d2"
+  },
+  {
+   "id": "console.disclose.ask-anyway",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "61c96dcb9dde479a214d84bdf03067e5cc6572c75755249a96eb5f295c6afe4f",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Send anyway"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [],
+   "words_sha256": "14eb0638010b38ca6ec2f4d835d5afbecf29100a715e87c1bec673e96b952a34"
+  },
+  {
+   "id": "console.disclose.web-off",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "f490e55695b66aa9ebf462764d3c0e02201705611f7f65f82773f5879bb53c6c",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [],
+   "words_sha256": "83bb68d6d71b4c7614fa8a757326fac102c0585cd18a37e1c7db65d816f92669"
+  },
+  {
+   "id": "console.disclose.providers",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "c6f648630870b6f3a04e813c2b3b51c8ea52b7ed71578424caea70ddc27f826e",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "c9bf0fe8e602e98e239b2108043f60209be676d50b4e5f65ef2c1f85056ea675"
+  },
+  {
+   "id": "console.disclose.llm",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "e1e854d25859d2a49f94909c77417403ce06923acadac4631deb7f909186fdc1",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "733152daa6766dd84ce4bb16eeba0f9e21f9702af1d73b95c45bc7a6bcf7dc8b"
+  },
+  {
+   "id": "console.disclose.model-written",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "2aaaef63e091608865cac1b9d47f403baa831fa8396acd2742043d0b073f4842",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "9caa787818c6429f201a2419ac9a49511647aa949b039610d22bbb7767494add"
+  },
+  {
+   "id": "console.disclose.autonomy",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "34530d672f6797ca71c7fd3645afaa2009ece021a9cf90565d11d5dfe418b24e",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [],
+   "words_sha256": "4c50c987edda9b770ce4337292042fcbf58db64a2008ddf36a4b243b3e87262b"
+  },
+  {
+   "id": "console.disclose.autonomy-switch",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "d54477c0a3ec4d54f53129e8159378cd79c9b51d2ba6a4bd9d587c6c4e47aa8a",
+   "controls": [
+    "autoSwitchHelp"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [],
+   "words_sha256": "0b53c68d239154eb3b9c54e76b1d201fed9478552934a4bf3ed5a9ace0971faf"
+  },
+  {
+   "id": "console.disclose.autonomy-confirm",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "97fadcb871d199b863e0e6f797be3838595912038b5164999f0e89c719c2f3f9",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Switch on"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "network"
+   ],
+   "announces": [],
+   "words_sha256": "3f5e6f037f5fe0b4e08f9cfd8e65095387cee0d8f8c60af430c984d9bab10611"
+  },
+  {
+   "id": "console.disclose.min-gain",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "1aa961a96a0caafe1a72eb158e0138481169a6b891ddae3ea808ce8a57fb3896",
+   "controls": [
+    "lim-min_gain-help"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "a6606ebc475bdb0c9cfaa6b446a9c086a919c78377a5abfb8281bf1541127cd4"
+  },
+  {
+   "id": "console.disclose.nodes",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "afd881e2b82c869d9333f29a4947f1482ee2c225751ec8442288aa3c8d0ea83d",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "19c27c26f366d07a131b2c6bc29bdd4ea0e602975a886ddccb0fce0ec01ed0b1"
+  },
+  {
+   "id": "console.disclose.revoke-node",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "683c658c967eecf25174bd7d7e68cf70879befb8a15707ec595cd2deb15c740d",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Revoke"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "3bd9449d57de2f03ffba966fc1c5cfaa8ffa68eb892103ec867d37f128ad7833"
+  },
+  {
+   "id": "console.disclose.evidence",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "84e4b1a69ad6161754a18c27a0ab32102d0c68ca1a6dd0d5c5bde1f96d55f9c3",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "a425c9e552ba86d51be4c24f9af1a640baf175c03a40d40c41a9aeed470c7861"
+  },
+  {
+   "id": "console.disclose.forget-evidence",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "58d6ae835ead2443cb377868ad34e46367e6d18dc69d17bb31bc094db1aa019a",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Forget evidence"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "7b6859f47a295569c841fdf62ea67f4cf5b3b1829179deece825cfc3cee1326e"
+  },
+  {
+   "id": "console.disclose.promote-evidence",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "18e9ed2753c15c322695c006a0aa1fab15684bf2db80ec07eb9769ae1e4ae8a4",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Promote evidence"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [],
+   "words_sha256": "073c6356b2f1ad0cda67bc7d971cbf792eee5764aa941789f89a003e852016bf"
+  },
+  {
+   "id": "console.disclose.forget-epoch",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "65a4ba9d6b8cff363fdee25d64d4ea9897b6377b61338e7a41a00903cf666487",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Forget epoch"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "76b0f5efa4fa77cd962f2e34efad3d37bbcfd4bb3ab6750d06aec37379e5b501"
+  },
+  {
+   "id": "console.disclose.forget-partner",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "1057b85b854e60867823ea76263901b63fde911d92b3304a770d780697eeea62",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Forget partner"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "cf904c265c803db4eba7fba80156ceca94f960b29d48256c70d58c9d049fd031"
+  },
+  {
+   "id": "console.disclose.forget-camera",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "0556548c0b0d1e67cc44f0d94ff53f3698bd2476c8a69e0f010b44ee4987a70c",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Forget camera"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "5201a22ce0911436f5a85a57988877324cd0b87a612e5da0cae4df2fdad15b49"
+  },
+  {
+   "id": "console.disclose.forget-dataset",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "9ae0033454dd6c3fc8843d1b44c73737590e9b6ea6ee870fb7f374782824e986",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Forget dataset"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "64aa8851f70160c24f9bcddf4207b1c01e5216993aedfb86701e2b6af01f8756"
+  },
+  {
+   "id": "console.disclose.prune",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "4ab9299d93a5785fc57e4eb2b6d5692b33e4574a6f636dd4d7ba04cc7959339f",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Prune checkpoints"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "9de26826609b61779b87d3d69f2f55153a1d4afc01ee4594fc7e6a3668d6aa96"
+  },
+  {
+   "id": "console.disclose.rebuild",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "53810fa6e79bedfc2198b5bce547e60fbcddfaa3179ae22441bed5ef0f84fcb1",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Rebuild"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "b2dc46d88032a336c770df70603210e6b857ae17719ba3a24e34c44ba5a75b3a"
+  },
+  {
+   "id": "console.disclose.forget-reading",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "e28004c7ab01f8f41989341fefe084bf9eab960d8bdfc083553949840e3cede1",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Forget reading"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "b39c9025dee11e35b9d37c1ab21e07190a0b41efc4897cd34f4b31fe4f276cb3"
+  },
+  {
+   "id": "console.disclose.stop-monitor",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "f0ccb44908288fcb6d91b335adb7508374749fc6a685f3657c201aafc48e62ad",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Stop monitor"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "1daed01f7275335f213d437d12862fb8b57178b31f01b10db2e8bda3c50d9ae3"
+  },
+  {
+   "id": "console.disclose.forget-knowledge",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "b0e41a633a1800d80563335ff1d395b8bc2598891aa67a3954dddb2c296b6f9b",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Forget"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "67ef264c34732b49516397cd0afd777284d0fa361d7eafdd6593050e9ca146af"
+  },
+  {
+   "id": "console.disclose.questions",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "5d35e78bc60654fc6cfe10fdbcab05937def924184bc98f978ef3cea56b52a8c",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [],
+   "words_sha256": "fae38442421ed8535a9f2772fe8251218a64e7f92c6adbe3fc7d6ca90a4adb3c"
+  },
+  {
+   "id": "console.disclose.checkpoints",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "284add162ec72b2b45f8e5e872f18c51506a868151da66d878af8b9f29189de2",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "c628ddebf81a20e7edc6b0955be7d8c02d9b3d3b9f0cb14d2c0d628cc0283e96"
+  },
+  {
+   "id": "console.disclose.retention",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "7854e4ec057d7bdf9cc630c681561885ea61af2a1625a6c4c0281410947f663a",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "a3abadf25e453c0fa72469d08fc5cf3b431526d647be96185aea810de05e3012"
+  },
+  {
+   "id": "console.disclose.upload-off",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "2131dfb3121bca9ef1d516e0b968a3ba2877efdb01e8f30ea53eede32ab158b9",
+   "controls": [
+    "uploadOff"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "06c8897f3a11701ac4c54ce9143fa333d7e745b0d06021bf3fca713ac87f03c9"
+  },
+  {
+   "id": "console.disclose.upload-trust",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "e86f21734c5b4b3fd93b73e08201b7e27efa46c212a11920ef14bdb27fdccafc",
+   "controls": [
+    "uploadTrust"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [],
+   "words_sha256": "7bd363974ffd750a2b41054be68e5f9076004ea049a9a7b24ac9744c438d58bd"
+  },
+  {
+   "id": "console.disclose.made-not-evidence",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "e2e6180dd3ea32ca6d31de07b0a165a09f585c10a6160b5662f036923db90adb",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "b24c6fc9a2df8cc634b2d8f20583e17c9ed8c8853822030d3034b65587efff39"
+  },
+  {
+   "id": "console.disclose.forget-artifact",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "b7303b9028e75c5091dca2c441f2128ffa7a0be10ecd0bb6ef3923996ba0b49e",
+   "controls": [],
+   "scripted": [
+    [
+     "button",
+     "Forget"
+    ]
+   ],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "92a334450d1fa0365517fad0d04b12a2ffe054914013f5049206137976a641be"
+  },
+  {
+   "id": "console.disclose.flagged-artifact",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "1593e0f6b6984a67b6f1b5230fa37f4d81b3adf246b2bdc731824b1fcbe9f744",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "955e80b9fe4b07495e68f5956a3d0711fe06408cf706348a233c64b8265c3fcc"
+  },
+  {
+   "id": "console.disclose.locked",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "1205aa628e3ee08a052965619ee5c603313f8cef0561a9413ce571398a90b38c",
+   "controls": [
+    "lockedText"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "421f33158554dbfca13bbe6cf3fae37a7858344da150053c3befa7de68360fe0"
+  },
+  {
+   "id": "console.disclose.loopback",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "551d3793336efd6204d6d1d70bcc51070381035295274d374473b2b0b6df2a64",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "d6297486f6fee3780b514a7042f69f813ed09695a0d27a4ef242efe882f35d62"
+  },
+  {
+   "id": "console.disclose.voice",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "d89f2ec35dbbb8d7647ab3fad19268354b9aef37e54edf874288cc1bb63028fb",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [],
+   "words_sha256": "e3ee5a423f2065de0b3947050e78589bffd3f4272c436016124dbe844c40bc10"
+  },
+  {
+   "id": "console.disclose.phones",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "0ef23de52a53564574a84c18781cae7e8eef20cd1f4711d03b19fbccccb91617",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "c824f8e4b786146eaee747586256cb3d43d7b88ca96eb0c34538f039c96388c8"
+  },
+  {
+   "id": "console.disclose.phone-fingerprint",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "c4f150d03ef783c792636de0e9cff34855cba5f1f719bcd104c19a0de8dde2a7",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "786680ebd81d3d6d14dc79298e3d6e3887528ffd404801de94c074a087db27c2"
+  },
+  {
+   "id": "console.disclose.linked-share",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "8c710f34757599ba5aa205fabd6efd917553502bd50b126ef6b96f238737475c",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "04f89b30b529016f3677a0b9c8cabc4218395a6621f8f0bdf0d1b36b589c61cd"
+  },
+  {
+   "id": "console.disclose.voice-consent",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "f0d1095d2958994279b8e707057206e97d52dde09f77d2994f35bee0733f7eac",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "memory-write",
+    "mic"
+   ],
+   "announces": [],
+   "words_sha256": "eedc8c4c8e408dea93881a36f31d54c5f2c00cdaad5253b85bb54bc5a2f89829"
+  },
+  {
+   "id": "console.disclose.voice-check",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "e405654e68e5896cd43525bfb2b06429b5e3efcde624e31b26389f53c73053ff",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [],
+   "words_sha256": "85e07cebe7dd02a4ea6088e52510ed25e7805de22bfb528c501ef4002cdd6c8b"
+  },
+  {
+   "id": "console.disclose.voice-check-report",
+   "app": "console",
+   "kind": "disclosure",
+   "capability_sha256": "66d633730d0625f86ac520317348e84349c1dac15c18179a681cda4bbf7daea0",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "5ce94230f78771fc3690c8fb66f3842cfd8c3f608fbca0923c20eae757bf61c8"
+  },
+  {
+   "id": "pocket.disclose.voice-consent",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "f0d1095d2958994279b8e707057206e97d52dde09f77d2994f35bee0733f7eac",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "memory-write",
+    "mic"
+   ],
+   "announces": [],
+   "words_sha256": "eedc8c4c8e408dea93881a36f31d54c5f2c00cdaad5253b85bb54bc5a2f89829"
+  },
+  {
+   "id": "pocket.disclose.voice-check",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "e405654e68e5896cd43525bfb2b06429b5e3efcde624e31b26389f53c73053ff",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [],
+   "words_sha256": "85e07cebe7dd02a4ea6088e52510ed25e7805de22bfb528c501ef4002cdd6c8b"
+  },
+  {
+   "id": "pocket.disclose.voice-check-report",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "66d633730d0625f86ac520317348e84349c1dac15c18179a681cda4bbf7daea0",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "5ce94230f78771fc3690c8fb66f3842cfd8c3f608fbca0923c20eae757bf61c8"
+  },
+  {
+   "id": "pocket.disclose.research",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "47fcbf9368f442505dca434e6f5780ebb37d21d7863e9c7cc7e9191c0762ab3a",
+   "controls": [
+    "researchhelp"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "network"
+   ],
+   "announces": [],
+   "words_sha256": "d282b490d68f78b516f3d497051bc5c68a820213802baf0025205a68e1b85424"
+  },
+  {
+   "id": "pocket.disclose.notify",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "61814eed5a8f6aa644dceefffd583bc220b756327f5c5657a32dd3a438edc2fe",
+   "controls": [
+    "researchnotifyhelp"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "3b31d22ac6d57db98f13402866f31f6849ba39e41b703fca43dd1b511b6b30ff"
+  },
+  {
+   "id": "pocket.disclose.push",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "bafb5bca624bf39e89e17646237f528c7b5dda874395f874e7e6c961f86f097f",
+   "controls": [
+    "pushhelp"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "push"
+   ],
+   "announces": [],
+   "words_sha256": "555f08ea7a05c6e54193c0bf749571e9bd77da1e43a1e0c3f8ecc03c085fde53"
+  },
+  {
+   "id": "pocket.disclose.push-optout",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "c3dccdf922ac127e5850618e1d79b42fe6f80cd6c89c7054efceb0f5af46eef7",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "push"
+   ],
+   "announces": [],
+   "words_sha256": "7bdc129de349fa8e010b1c9901c2d81224fed7f2b89410bdae6c01fe76179435"
+  },
+  {
+   "id": "pocket.disclose.recent",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "adacce4d92a4514b557c7dd382076113d3a933160117f3d4511b7264e9c8a251",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "8d0e0f5ef35322095e8fdf169e4459704734c621159943a3b725b798b0967320"
+  },
+  {
+   "id": "pocket.disclose.voice",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "ee322a19b937c8d092be9447c72ff2b0b5a1a1495c027b9690f457515fbbc608",
+   "controls": [
+    "voicehelp"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [],
+   "words_sha256": "b1ca67bbccd3fe1913744f4c301b8b75a3b7f5fbdb8581317023e72008a61de3"
+  },
+  {
+   "id": "pocket.disclose.sense",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "d2c0e13c38ee0fdf4325342ac6e209d94c353fddceada56515fcba89d2e9b469",
+   "controls": [
+    "detail"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "camera",
+    "mic"
+   ],
+   "announces": [],
+   "words_sha256": "a0b936f984d941f783494e8089221d07e376fc541c72c08bb2b10bc11735f57a"
+  },
+  {
+   "id": "pocket.disclose.listen",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "8d946b641bad2da688637a7a395325ce1350532947214d42b58a2d9b1950139a",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [],
+   "words_sha256": "2c8091399223c2a0dbd4162531ddb275c3e3cf36977a0d8cb59d062a8dd6baa5"
+  },
+  {
+   "id": "pocket.disclose.speak",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "53abcbf09f27c5d4164af3a393a3d483d75a67ae19b5bded5e6f53d7c522c5c8",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [],
+   "words_sha256": "9557f3ab635100cba41308699f10c15d39cc248fb619344718256ede8e1af763"
+  },
+  {
+   "id": "pocket.disclose.evening",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "0059652ea9fdedc12225486c17a8d8919b59a31d08e64ccad1a10a7021a7333a",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "0c5364a039e8a4f2f4d621811c2c2feb374b4100ce3dab24540c90d1c3d5500d"
+  },
+  {
+   "id": "pocket.disclose.vault",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "72e8bffe4ba2c4b50823a8578e9a07e52e76486c11cc2939948af8b36e9575f6",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "35324d366db50540574a1f8b73318136d8c4a2a925d96e8b289e4b838bc4f29f"
+  },
+  {
+   "id": "pocket.disclose.screen-signals",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "4a959895784221741af423e3813f17af6b178247f715cb36cf74d402bff213d7",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "adb2c64c575170007bd7838c9ebc19299fd435d974f87d7fc65c5dd9f3db1757"
+  },
+  {
+   "id": "pocket.disclose.node-key",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "eeed65aae9152f16f7ac95d89cbed4407e8ef8a465dd905d0bb056895cae2b68",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "3feb63febf7a714d9b29aa3379e717adfdf72e7b2cedafcc8da7d9fc1023e874"
+  },
+  {
+   "id": "pocket.disclose.model-written",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "713c2d178fb4eeaf83aa1e8dd8287730886b1aa6e2f0fd77f0f5bef2180e3ba7",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "82a118a1c57cc05f15aa3abd3dd1ec8b6d1066acf2bbacd4c31fffc33f65615c"
+  },
+  {
+   "id": "pocket.disclose.read-aloud",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "61d0dd9c2f75f563c7b116ebe4a70a5aa402699f113a7c6519c0d5cf16ada6b1",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "9b564a35e141d3aaa4f48e3d1713e48fe038ea16fbf5e802d59809ec04c26e21"
+  },
+  {
+   "id": "pocket.disclose.dictate",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "0a86ee57c3fac65857c13b1ec64cc70d81c202303ae36f2b2a5b547661ca7d6c",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [],
+   "words_sha256": "6a0ceef59e8fa16f7c031fb905047b630844b96f159c0394270b1e2e3d9bcbdb"
+  },
+  {
+   "id": "pocket.disclose.unpair",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "a74f4a8c949dc79054c2ada1cc523d72a789cb7b74c6827fdf340df3cc234598",
+   "controls": [],
+   "scripted": [
+    [
+     "dialog",
+     "Erase this pairing, its observations, and its learned counts?"
+    ]
+   ],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "f34e25423ee52a27c46aad80e36001696a74e7c57510069eedb7a33a900d561d"
+  },
+  {
+   "id": "pocket.disclose.unpair-all",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "6709e426c635a6ddf83e0ddbdcdcfdbb2d38297c3cbbcb6fb60e1efc645f46bb",
+   "controls": [],
+   "scripted": [
+    [
+     "dialog",
+     "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark."
+    ]
+   ],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "9af60f298328742b8396f14f0d58b1382275211a43003ce3e9b84937407ba558"
+  },
+  {
+   "id": "pocket.disclose.link-device",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "9e3edd4da961ec722216b472719a08a9365b6133da09254802f5da478d6cb6f0",
+   "controls": [],
+   "scripted": [
+    [
+     "dialog",
+     "Allow your other device to read and forget shared field episodes? Keep this code private."
+    ]
+   ],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "940a03b0addf69373b9f26984a2c992be635aff140094356e0cd82b1f80b6cdc"
+  },
+  {
+   "id": "pocket.disclose.outbox-remove",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "8208d8bdf2496c2c134fcceea980f0a02d44af594b4de194d9b7f8db15690ba0",
+   "controls": [],
+   "scripted": [
+    [
+     "dialog",
+     "Remove this waiting question from this device? If an earlier try already reached your Spark, it stays there."
+    ]
+   ],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "3040ed14dad8f950797c65d6558be5845850e5fa0e107a39a806e55d30ca0549"
+  },
+  {
+   "id": "pocket.disclose.forget-episode",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "00504a3c84570549318a3683e26d23cbe1d0b64ded22846bd592a1e05e8ab344",
+   "controls": [],
+   "scripted": [
+    [
+     "dialog",
+     "Forget this episode (${name}) on this device? This cannot be undone."
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "3fdfce1fe1d14d375d824afb6a56d476148b7f9fd9c06804c987aff366dda7e0"
+  },
+  {
+   "id": "pocket.disclose.share-episode",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "7a38cfbb93f1a8f440ef5fcea1e185c434259ac6f562407a5cf17d7a3e39b600",
+   "controls": [],
+   "scripted": [
+    [
+     "dialog",
+     "Share these categories, outcome and learning choice with the paired Spark for up to 24 hours?"
+    ]
+   ],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "memory-write"
+   ],
+   "announces": [],
+   "words_sha256": "2cc168155e5936cbbfa41a24dbd2bfd6523a311657d84577e4f2ac0a8a6d2a56"
+  },
+  {
+   "id": "pocket.disclose.wipe",
+   "app": "pocket",
+   "kind": "disclosure",
+   "capability_sha256": "49dd71a16107fc92e5b6b5f2ffdb9d4beea50737e1970ef82a447e57e3ce3a53",
+   "controls": [],
+   "scripted": [
+    [
+     "dialog",
+     "Erase this browser's encrypted vault and session memory? Spark copies have separate controls."
+    ]
+   ],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "forget"
+   ],
+   "announces": [],
+   "words_sha256": "f1d552ec4bb61bf70d00d492b6a309c831d6dc0c624ef526945a5d68904008d2"
+  },
+  {
+   "id": "setup.disclose.private",
+   "app": "setup",
+   "kind": "disclosure",
+   "capability_sha256": "e612bad3fe34ffa3d2721122f4b6791ad02ec244a45e6eca6436c01fd14a87e2",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "ff9efbe69cf494ff537c405f2f6b3f144bd178b77e32fcaf9543d5b2d9ad8e84"
+  },
+  {
+   "id": "setup.disclose.certificate",
+   "app": "setup",
+   "kind": "disclosure",
+   "capability_sha256": "cc01f3690eb8f4284031503460f0ba85c8e925798f9e21c2ff77dca8700d593d",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "173211b4988c506ede7e5acacffcbdb12fbb08475a1e8a9ed3fa36584f4e9dd5"
+  },
+  {
+   "id": "setup.disclose.impostor",
+   "app": "setup",
+   "kind": "disclosure",
+   "capability_sha256": "8e12d899c5582067360a4743f9231238867802d0602539dad6f7d390416616dd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "fb3756bfd1a29b7e23c8e4c6abbe361f785793dd1e8dab44d473ea3204ae1c9e"
+  },
+  {
+   "id": "console.limit.question-chars",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "078ceda56dfe96fe6ce7d5e86c6b64dbb39ed0ce040cc5e93db19a146b706996",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 2000,
+   "unit": "characters"
+  },
+  {
+   "id": "console.limit.question-bytes",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "87ec1cda88dae5aa4a5692ae954ef3611da46e743ae8ac6d856d8e0ff628bb83",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 8192,
+   "unit": "bytes"
+  },
+  {
+   "id": "console.limit.monitor-hours",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "0dd312faa3d42e26e59e0681d8d93a6b0bae1718f7f2ee8d19111c8c4a988bbc",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 1,
+   "unit": "hours at least"
+  },
+  {
+   "id": "console.limit.make-seconds",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "d9c64e80ab2433d8a842562194f2eb4c4f3c58469c2e5668a34c0c27968eaf1e",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 60,
+   "unit": "seconds"
+  },
+  {
+   "id": "console.limit.make-bytes",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "bb9c6aeda0b0aa7ec37319eb0c1df13b9a0c013243fd13b7a0beaf7919b2879d",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 16,
+   "unit": "MiB"
+  },
+  {
+   "id": "console.limit.upload-bytes",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "166d59e73028436d0b86ea134ff7c1cc9b956281b58f2f3591d080ef1f960547",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 64,
+   "unit": "MiB"
+  },
+  {
+   "id": "console.limit.uploads-at-once",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "fd9c3ac636969f2c5b8666c6660cab55d496c83470cc1887fbe859abacd8a997",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 2,
+   "unit": "uploads"
+  },
+  {
+   "id": "console.limit.phone-code",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "41572f2c2e9f2b530d367cda0c09de2aca2b389ab13a7e8b8bf8f633ada305a1",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 300,
+   "unit": "seconds"
+  },
+  {
+   "id": "console.limit.code-renewals",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "f5cbaa23d5935f2571665fec633fa1e13b7c17e72c30ba990818c4eeb4db82d2",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 6,
+   "unit": "renewals"
+  },
+  {
+   "id": "console.limit.setup-window",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "f8c2c8a12ae14748114062586ab157170d557adb263a803b0af7a5873478f148",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 15,
+   "unit": "minutes"
+  },
+  {
+   "id": "console.limit.audio-hours",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "abf565e22703c34120ea86f19cec4276e8778ed8e500aae81605fdb6a4cbe667",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 168,
+   "unit": "hours at most"
+  },
+  {
+   "id": "console.limit.voice-text",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "2cfc6bb20b0b65244b5b5ffbcad15dd6b8d14f0ad4cb82384e99be615a71907a",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 2000,
+   "unit": "characters"
+  },
+  {
+   "id": "pocket.limit.voice-text",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "2cfc6bb20b0b65244b5b5ffbcad15dd6b8d14f0ad4cb82384e99be615a71907a",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 2000,
+   "unit": "characters"
+  },
+  {
+   "id": "pocket.limit.question-chars",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "d4e89e9d4bc29eca606b9b1184aff154b707717fb79fa4e75d4053b37f82107e",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 300,
+   "unit": "characters"
+  },
+  {
+   "id": "pocket.limit.question-bytes",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "fa7032a6782463e7f8e714a2467a644838cb70fcd9b23ee8334736843dea11eb",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 1024,
+   "unit": "bytes"
+  },
+  {
+   "id": "pocket.limit.questions-per-hour",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "1ba6c911302d7bb20c0b136094b091cb62066c50acface90924f7fc8e87f30de",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 10,
+   "unit": "questions per hour per family"
+  },
+  {
+   "id": "pocket.limit.refusals-per-hour",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "6f224f0cfae1fc9e021976ffde29873c29d9df587f9a6d14fecc52ebb478ee0e",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 20,
+   "unit": "refusals per hour per family"
+  },
+  {
+   "id": "pocket.limit.outbox-size",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "ceb76a8e5191717d0d467aed11c99f0674c81cb6ba180f2cb2b33e8791faa133",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 10,
+   "unit": "questions"
+  },
+  {
+   "id": "pocket.limit.outbox-days",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "26e9ad27ee32e5fb196858f6c65b77101158a249eb70cbf7b09850fab5bb4c75",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 7,
+   "unit": "days"
+  },
+  {
+   "id": "pocket.limit.list-refresh",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "5c68cd52b7bc9204768143f0cdfe1e2df0cd2ae32a35937c3a65a50b5925a5fa",
+   "controls": [
+    "researchlisthelp"
+   ],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 10000,
+   "unit": "milliseconds"
+  },
+  {
+   "id": "pocket.limit.saved-findings",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "1b95159a42e0e7e2bc9cc35f2294faa4542df717408f6c4559985df6e1b76ef2",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 8,
+   "unit": "answers"
+  },
+  {
+   "id": "pocket.limit.saved-size",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "610153dff34cf7f98c18b78d6278da99b1dad379d572b16cfcfe8340f19b8711",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 64000,
+   "unit": "characters"
+  },
+  {
+   "id": "pocket.limit.kept-hours",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "c303209068b01d2c65ad067ce9fb0f022688359eccb146796628b43b0a7914d7",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "value": 7,
+   "unit": "days at most"
+  },
+  {
+   "id": "pocket.limit.vault-items",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "a7e258ef17318eb3377117c857c93083ea2840b100aa4cd1474481df00d60529",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "value": 64,
+   "unit": "items"
+  },
+  {
+   "id": "pocket.limit.passphrase",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "912973ec3c0d47e3f7a10b75a7a5a405cf0164b759e67a37e04fadc4d5700dc1",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "value": 12,
+   "unit": "characters at least"
+  },
+  {
+   "id": "pocket.limit.screenshot",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "beee9e6961ebd1165ca973644f81bb190e543f68c59266912e289a09c56d2ca7",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "value": 8,
+   "unit": "MB"
+  },
+  {
+   "id": "pocket.limit.receipt",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "26a089f58bd5d4c5751c2a10500ae431b3ff5330284a95c478f12a4566dfe43d",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "value": 1024,
+   "unit": "bytes"
+  },
+  {
+   "id": "pocket.limit.family",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "6fb22f8069a8d62aa9576f7f1becd06293ecdd5ae1b1cdf779f644cbe719a364",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 6,
+   "unit": "devices"
+  },
+  {
+   "id": "pocket.limit.link-code",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "ab43c3ca8f2f1bed1d515449cd32ea3ab3009e731bdc1ef47217f696a2066a93",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 300,
+   "unit": "seconds"
+  },
+  {
+   "id": "pocket.limit.shared-hours",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "317a51917a80bdba3509e2c06f3757a0efa22e8364acd2c82d1ea3ed2d8adde4",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 86400,
+   "unit": "seconds"
+  },
+  {
+   "id": "pocket.limit.push-changes",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "f7e65210368ee65d6cfca3e7909cd29390789de1401f2faa4ac16af787974fd4",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "push"
+   ],
+   "announces": [],
+   "value": 5,
+   "unit": "per hour each"
+  },
+  {
+   "id": "pocket.limit.push-interval",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "75fff710e02c36e67f57407a1bd42e179908d36bb8a73d271d9fb03ef0bba164",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [
+    "push"
+   ],
+   "announces": [],
+   "value": 60,
+   "unit": "seconds"
+  },
+  {
+   "id": "pocket.limit.listen",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "0da987dd909fece8b4227a94bd1b6680a3d8c13112dff41671820823402395d4",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [
+    "mic"
+   ],
+   "announces": [],
+   "value": 300000,
+   "unit": "milliseconds"
+  },
+  {
+   "id": "console.limit.autonomy-refresh",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "ca2452d6759cd86f71f2c5e3549e5e7af248d602f27a6194f34d324d572552ff",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 15000,
+   "unit": "milliseconds"
+  },
+  {
+   "id": "console.limit.research-poll",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "32c544fa430db37933b0177f4957169b456c8b26f33de6e413bc55954a891a51",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 2000,
+   "unit": "milliseconds"
+  },
+  {
+   "id": "console.limit.phone-poll",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "82e38b6159d3dbb1df874de6a8de3a3bacabb4420904bd61b53c887829a02643",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 2000,
+   "unit": "milliseconds"
+  },
+  {
+   "id": "console.limit.voice-status",
+   "app": "console",
+   "kind": "limit",
+   "capability_sha256": "73c3f073c4d167f11882b8676a502213d87536ab94a2ca054c66a344f0ede9c3",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "value": 15000,
+   "unit": "milliseconds"
+  },
+  {
+   "id": "pocket.limit.voice-status",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "73c3f073c4d167f11882b8676a502213d87536ab94a2ca054c66a344f0ede9c3",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 15000,
+   "unit": "milliseconds"
+  },
+  {
+   "id": "pocket.limit.task-poll",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "bfbdce4cefe6e3f4a4d2412894430e8ca7994cfc35292b28c98f73210a1b573b",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 3000,
+   "unit": "milliseconds"
+  },
+  {
+   "id": "pocket.limit.reprobe",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "4372dc737c91edd44d9a0ccec41af6898bb6d617f8d85841916fa370aff4af71",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "value": 30000,
+   "unit": "milliseconds at most"
+  },
+  {
+   "id": "pocket.limit.outbox-retry",
+   "app": "pocket",
+   "kind": "limit",
+   "capability_sha256": "c34ca9016e8af40fd8f634c21047de0b4f394f816846fce11c979545ddc5380d",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "value": 600,
+   "unit": "seconds at most"
+  },
+  {
+   "id": "setup.limit.trust-check",
+   "app": "setup",
+   "kind": "limit",
+   "capability_sha256": "18a0177050cf4189c1ba132f2cbe2550a41f8366687837e81ec83b88a22f6555",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "value": 2500,
+   "unit": "milliseconds"
+  },
+  {
+   "id": "console.recover.web-off",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "4289a14c0316962615a1728bcd62816b6161ec764ec9aa910b7f8b0d2ef3c374",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "99d4e38a21e138b6840d62f645119695f0b49f0daea36c8a398f354c30063ab8",
+   "focus_after": {
+    "id": "webEnable"
+   }
+  },
+  {
+   "id": "console.recover.allowance",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "3989744e3c4c470ced1b3872e2e283a98c315aff51d290afd7582250cc433538",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "b681fb589d12eedc3540d9eeb6c06e42125ed93ed255afcddbae43400fc97556",
+   "focus_after": null
+  },
+  {
+   "id": "console.recover.writes-paused",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "2b503b3e92153afa37ebfbbd71c4b6c6d3a119c1ef9cc834fdf1f861fb24b83e",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "a9b0a7cc241182da899c4dbcbb941f6e888aacf0a3b6b3e15f582839d0591b3c",
+   "focus_after": null
+  },
+  {
+   "id": "console.recover.token-rejected",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "8b5da3e5e12402007166af8c64f6092912b64031a9a71a7b7d87a8d8f456e0d4",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "956f3a6a577e80b9ec35f1b6a23f1748b9d56f295cef7f216fe59d3d986b1bf0",
+   "focus_after": null
+  },
+  {
+   "id": "console.recover.offline",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "d9c2abb8b6e3f4e4905cf66ca9696887138ebe025ec7d57ca0561a8f57663b44",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "4f90c712b79f110e8c65cfd306602dd78753dad750694f72dcbed3a4919ed321",
+   "focus_after": null
+  },
+  {
+   "id": "console.recover.too-large",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "8e77a5cd65243b6eba17750befd752fbcb024200e9169ae80914d40da684876c",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "d0d15de13fb54261ad59775d41502e003f78c330e6ab58337c414bebed76bbda",
+   "focus_after": null
+  },
+  {
+   "id": "console.recover.ask-empty",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "96aa9f4820b911dd8e9170448d134e8ace29499a6c4888728b149bfeeae410f4",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "f264aa3e6b343f94dee0dfc4ee89a37f56dde46e429c68a37201b81c9cef34e8",
+   "focus_after": {
+    "id": "askObjective"
+   }
+  },
+  {
+   "id": "console.recover.ask-private",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "c659011072731e75c60747fed8586446b7d8b50365f00d22765a5f1d99a8dcbb",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "468139c9bec021e3efc82371255cc044392bef0b9fe1a09cc776b7d5c433db25",
+   "focus_after": {
+    "id": "askObjective"
+   }
+  },
+  {
+   "id": "console.recover.ask-bytes",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "0f0f040be60e77f784f4ad7df8b8a28b1d2c700890d9c43c22a2a591b6c1532e",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "6c19811cb2d85857dc3380d32fe2abaa686da4d11a15df570dcf0a175910c425",
+   "focus_after": {
+    "id": "askObjective"
+   }
+  },
+  {
+   "id": "console.recover.codes-expired",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "0b1af4f7ed304bf48f840680d0b0184e8265c23352f3c7f10b7f5ad60536fa2c",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "f7f4a94b8e0b1107df6ba04b94e189e9561e6e2cfb08f6d07073dd69f4c0789d",
+   "focus_after": null
+  },
+  {
+   "id": "console.recover.codes-replaced",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "4d3bcaa6f253689d161ac979b80adeb8793ae84c7a4e79fe2a2e11a7e8e01fd3",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "c0fd71c32385be744d113654bc63e11cf17d192c698b176c84c69b1323825fcc",
+   "focus_after": null
+  },
+  {
+   "id": "console.recover.asr-down",
+   "app": "console",
+   "kind": "recovery",
+   "capability_sha256": "e887d356c06d95e2c18481305e98f4399c4f9211c1fe3697afb48a6865d81763",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "owner-loopback",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "515094989d1db332101f36537f35623d2318f36e7ae34a3e678771abaf01d549",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.unverified",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "bd18b4936bed51ce52cfb9f702b3fc4cd26e2ef0ae1ebaaa2e97aad958b7a52c",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "2a459aa3f860d490005b4ccf1a077f6b54cdad7254ff0c337c4d1cc02ba4b44b",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.no-pin",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "744aff5266fdf24199b16ea51618163eb3d96545efd72f9eb26d98839b11e7c0",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "4a37c564943dee9d015d3c337988b46091ab6f1618c746237e6c0b1732985747",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.daily-budget",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "b95581dbdd0fe84f08a5c625558f1d5cda28f8bc856b4552011ece011bebc463",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "1ee1f7c11f14ea919d88cf173789c74c38d1ec8d0561580e1c57b479f4d141f7",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.owned",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "541ef369f5abb7a1c766083656c6474b9c793737d8a2d82388f7fb4f80be6172",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "722fab57aeabf32ae575f8bf9b5f0b943db041e9b5fb590d7e1f589d751b4df8",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.rate-limited",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "7b57c581b5c401b0ff84dadc688847732bb0181d7a20eb0ecbf53a2fffaf4ac6",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "eaa03b921b967d22754c0442bd28782f2e90732a77b4283d9ce0eb6e1b2194d9",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.private-spark",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "798ee0bbe2d7413cd2dd733b85be952dce16747e6f313eb88c5fbcfc76eb5b0a",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "746fa2fa47ceee0405b5091388d00bd9db181893648430ab4c6a9fc0a953b205",
+   "focus_after": {
+    "id": "objective"
+   }
+  },
+  {
+   "id": "pocket.recover.research-storage",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "25c139255b27dbd2a7c4a6409e5bde84a4c5e76f096de118fe9551b5c303024f",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "fadc2a0cfa77f80a50c3ddae9f333e848d34280e8efae584173054e5df564c09",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.rejected",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "00fdf5d30f142a6241cd7ab23582779c66db6ebeb748c9456634c848d5a26655",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "0770d250a7342e5db130a72f03782139b08aed885511027126bf14ccaec55696",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.unreachable-research",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "66cf0af4cd19ec500eba45e91498d5fdef727aae144df47146fd700cab7b61af",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "5b51f0cbdb874d0b88dca4f50e3d2531f3064eb592163f095f614bf14915b3de",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.try-again",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "2381b1771fe33ea60b19ec628f9cdf83cc5fb6a45e73f2df3bee7990d3e20343",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "3ead0a2de7394d7de7d003571f223d1cce9c1750d75c70e3a2527d74c1c3ac89",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.offline-wait",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "1fd2812f1cb351477bede919a4391d7b97113df3abde5860236cf01e0d2498b0",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "8b961574971712aacf6de79c2354580fd1b204158c8500d6ee118fec8ab7ceab",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.private-device",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "afa94ca173a667ab5e7150db9e2c92ed00a364b9ed99dcb6be0a0f01cbfec0e2",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "18bf45c9e9ff9ab9dee28258519b27be99d1a919b3df7175577d4997822d155a",
+   "focus_after": {
+    "id": "objective"
+   }
+  },
+  {
+   "id": "pocket.recover.push-limit",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "25baa087a3567abbe3e8a5332013d694e468e1519e1addfaa0c3f6dc73208cdf",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "8d6e278706a7f7a9a3c79be48efb9d3f319467167fdd34b25301d737c0bf2d51",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.later-unverified",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4e59d5c8606e4a68c2a7795463c58520c1dffefaa00005a5523f4bc9f19db0bd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "37080304e84e7dd30df6b8b10aa958baa6faea622b419619069c74d88fc99900",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.later-unpaired",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4e59d5c8606e4a68c2a7795463c58520c1dffefaa00005a5523f4bc9f19db0bd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "01f766f583beae8bddad5c1d77b1f3da8c93dbc66e4fe9c4ac5eafef5295a1d9",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.later-budget",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4e59d5c8606e4a68c2a7795463c58520c1dffefaa00005a5523f4bc9f19db0bd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "3182caba5c7069415cd444b4637b77c68311412fe23855d118d2e279d2da7cd9",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.later-rate",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4e59d5c8606e4a68c2a7795463c58520c1dffefaa00005a5523f4bc9f19db0bd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "1efa34abf166f79f802b005f8fc96b2d1ba0df6ef94404a34503b8d13fd25f38",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.later-storage",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4e59d5c8606e4a68c2a7795463c58520c1dffefaa00005a5523f4bc9f19db0bd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "db71b9dd71e20edb8bbf431c9aa56da2547089cc4429525faeb54b1a74b4e258",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.later-off",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4e59d5c8606e4a68c2a7795463c58520c1dffefaa00005a5523f4bc9f19db0bd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "39f76916222b48bdc5b210089df995dcfd577850f9b0aa8188a616ea52fd72cf",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.later-pairing",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4e59d5c8606e4a68c2a7795463c58520c1dffefaa00005a5523f4bc9f19db0bd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "ab219c766fbfac6267cf1c6da195ae2891caf25d35d7e18105ffab48888bfd40",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.later-error",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4e59d5c8606e4a68c2a7795463c58520c1dffefaa00005a5523f4bc9f19db0bd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "e86ba75230899f95bea32e56cdd6b0104f81983f47c5aef0820bfb177d4574ac",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.refused-private",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4e59d5c8606e4a68c2a7795463c58520c1dffefaa00005a5523f4bc9f19db0bd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "a53120df119f06798cc4d711fdcc98bc7a058707e97f6f8fc987cf471af87cec",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.refused-long",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4e59d5c8606e4a68c2a7795463c58520c1dffefaa00005a5523f4bc9f19db0bd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "7e77c48db6896c5f7e01d1ea3bc439c998f94a0a822a4f768b3e09ffa7999330",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.node-signature-required",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "48b1a6c39ce5b30cc3e4862d299de6d5cc40d3905cc079cbcfdc0b78b41679f5",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "f8af35d533130a08b80db8888ed55ef277fbf24b64a42578ddd3cf717a47a43f",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.node-signature-invalid",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "48b1a6c39ce5b30cc3e4862d299de6d5cc40d3905cc079cbcfdc0b78b41679f5",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "42b0b17235c7ee9d79504c5731857add1ee7f738ea0fc395cf5b7a944c939cc8",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.node-replayed",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "48b1a6c39ce5b30cc3e4862d299de6d5cc40d3905cc079cbcfdc0b78b41679f5",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "a8ee7a21f3e531782a4fee3374c806fbc0e0897d0e94daeca58a6056b54ae76f",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.node-clock",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "48b1a6c39ce5b30cc3e4862d299de6d5cc40d3905cc079cbcfdc0b78b41679f5",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "d24993f54e773ad6527c9ae1c4c6c706200f8366e04bf112cdb641a35b47ae9e",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.node-node-revoked",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "48b1a6c39ce5b30cc3e4862d299de6d5cc40d3905cc079cbcfdc0b78b41679f5",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "478cc10d93ddffe7f0b881eb814bdf813a715415f831828fb2b9b01e6c787319",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.node-unknown-node",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "48b1a6c39ce5b30cc3e4862d299de6d5cc40d3905cc079cbcfdc0b78b41679f5",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "f99320e00b9408339d9d8a3546cd3b5acda07d9db140b73f934bd8280d653c99",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.node-reenrol",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "48b1a6c39ce5b30cc3e4862d299de6d5cc40d3905cc079cbcfdc0b78b41679f5",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "8ff5b385ebeb32e3115288784195eb2ba0c633f0508ed54552b5a85c3434d3d2",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.pairing-ended",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "07fcd19ff1a7cb748ea8729656e16bc5249009e0ea7ec0896fb6f70f1a5b0d35",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "4dd6bed72bf63000dd107dcb80be8a57c0aa161245f9f1ae8204cdce5e5e99e8",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.pairing-ended-help",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "139fef1b34d1e15a1e3a8c49783dcb4027765ba5c803cb107d3eb6756287cabd",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "90d01fbea4aabfc7f6290d86114430d120636eb74b91a15396c6007b39a5b1d9",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.pair-unreachable",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "a8b9ebf6392686456e2d2d58ee7b7c0247ab57f80ec508a0cf55feaf7605d8c0",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "5990b6c2a945281ec274e24e0a91bb979469f45d3b82ae7fb6a0f0f04102fcc2",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.pair-family-full",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "e2e4c9551661adc568a382ca2d027623f88de1f2a99b7b671b3be1e68a5d76a5",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "3632660fa9134761e64176a542600e959c2ca4814f25989b32a729984c855eb6",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.pair-code",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "6b2ba681e51ca50fc384326328bd156b070193d3ad3112ea8ac4407bc6906461",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "ae0ab1d5d5829bf6eb8dc4c953390da8dd8d03121a33cc63bd29ebe5bb7bf2d8",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.pair-error",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "2381b1771fe33ea60b19ec628f9cdf83cc5fb6a45e73f2df3bee7990d3e20343",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "8ba703e4d8921f89542746d5dc7c0113e66c763b2697483f0006772d18cbc601",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.unreachable",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "6272ff66bf7cbbb0fca91b3661a456e0f25c39f436478765145416302f0b8492",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "e4f815383c23471a87b25ab9af86328dd3ec92e64124978ae3ddae47b59d2695",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.writes-storage",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "442cef6dbd043ce84cd3f47c3a3e719bad1d0ffea5f34267df49e3f6f811ed9b",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "5db102bc2158df19d7cd83835be1dc90b302d0afaff8dff0fce03624689345bd",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.learning-paused",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "fb8ae8b3656f7602b86f01da4ecc8417e57cd6632b8046e00435758727b37900",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "ffb28e9ff7d55ee4d6af8c9e3feccfd220366a76b2be5128eb761401e8743e8e",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.sync-interrupted",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "4ce42b6cc1dc4d9a951bb6255ae1dd5870fffb8e3bd1ea9ac781f87675a0c244",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "b439febac852f332c6711766c43f641bff0ee1ec6661e30e6eb357554d1a4c38",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.too-few-samples",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "0f96823440369eff7b632c4c8638b8dc7917a185d2e12b9c2233f9a9c8ebb8c0",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "31f2211e9485659807d1c190665ef86ee2de355b93a107c3100286e1b08e759b",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.share-unconfirmed",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "de0926ced3e9a16fc7d248a1ab9bf8566545944e1d7b919f311ab259dd7ad764",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "99be32c22c718ca0bc1d18b47dc2fbcaeb48b57cc14d8fd10a9caeaed3b52ce5",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.share-waiting",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "581817408306c7e0777fad2d6c61506c037d4844111c1edbcb99faf1588acb8f",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "eb5a54ae5bf59a7a756537217491a88612b8dc4ed9bcc55700b23a24c3fe9b84",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.forget-unconfirmed",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "241d0c27cc18331d21d3f7d0e5918265ea1e7dee9301d1077e7fa7ddd85b9248",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "3480cd315d545d82b2f730f66090fa7796aef3cf55eb2563816af5230b8c7bf4",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.episode-unreachable",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "649983deb44e01ff609488568b002f399a5cd316187971e67da6a62ebe859519",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "570fb2be5ec8469ce2241605f1fcf457ab61a1a7aa41fb729b3a518d51d3943b",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.episode-unconfirmed",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "9df99e923266a5730e57b51f0166fdc95c22482cc277a635b9d29eadaaa37085",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "738cde70d758e70dbfb6788f026663913e5dd3ee9ce24793a9d2603602b1c708",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.passphrase",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "b8b589dc9024dad65f328d0ec9e01bc0bbfd80a3612c7e43ce1cf2253628af87",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "76a08e1cc6addf44c98a42b2f1dcdce18f0c8a175ab187ccf93887c8301221b1",
+   "focus_after": null
+  },
+  {
+   "id": "pocket.recover.asr-down",
+   "app": "pocket",
+   "kind": "recovery",
+   "capability_sha256": "e887d356c06d95e2c18481305e98f4399c4f9211c1fe3697afb48a6865d81763",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "family",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "515094989d1db332101f36537f35623d2318f36e7ae34a3e678771abaf01d549",
+   "focus_after": null
+  },
+  {
+   "id": "setup.recover.not-trusted",
+   "app": "setup",
+   "kind": "recovery",
+   "capability_sha256": "7d1de13b2cc63ead4854305a515e597a7c71636300251bf033529f602351d7ae",
+   "controls": [],
+   "scripted": [],
+   "api": [],
+   "auth": "none",
+   "privacy": [],
+   "announces": [],
+   "words_sha256": "0701fb135fd6100acf2be4d0c6ad25e7b61ff8d06d21bfd1c9e516bda840e181",
+   "focus_after": null
+  }
+ ],
+ "structural_ids": {
+  "console": [
+   "confirmTitle",
+   "epochContextHelp",
+   "h-artifact",
+   "h-artifacts",
+   "h-ask",
+   "h-autobudget",
+   "h-autocand",
+   "h-autodec",
+   "h-autolimits",
+   "h-autonodes",
+   "h-autonomy",
+   "h-autoswitch",
+   "h-beliefs",
+   "h-birth",
+   "h-browse",
+   "h-change",
+   "h-checkpoints",
+   "h-ckcreate",
+   "h-ckkeep",
+   "h-cklist",
+   "h-cli",
+   "h-curiosity",
+   "h-datasets",
+   "h-decision",
+   "h-declog",
+   "h-dellog",
+   "h-dev",
+   "h-epoch",
+   "h-evidence",
+   "h-explain",
+   "h-fcamera",
+   "h-fepoch",
+   "h-fmap",
+   "h-fpartner",
+   "h-gdetail",
+   "h-graphs",
+   "h-imag",
+   "h-inv",
+   "h-journal",
+   "h-kept",
+   "h-knowledge",
+   "h-ksearch",
+   "h-learn",
+   "h-locked",
+   "h-make",
+   "h-match",
+   "h-memory",
+   "h-monitors",
+   "h-observe",
+   "h-overview",
+   "h-phones",
+   "h-providers",
+   "h-questions",
+   "h-reasoning",
+   "h-recall",
+   "h-recent",
+   "h-reg",
+   "h-report",
+   "h-res",
+   "h-research",
+   "h-revisions",
+   "h-revs",
+   "h-self",
+   "h-sim",
+   "h-tasks",
+   "h-teach",
+   "h-voice",
+   "h-weboff",
+   "h-websettings",
+   "main",
+   "makeHelp",
+   "nsfwm-body",
+   "nsfwm-caps",
+   "nsfwm-dots",
+   "nsfwm-nest",
+   "nsfwm-nest_body",
+   "nsfwm-nest_rim",
+   "nsfwm-rim"
+  ],
+  "pocket": [
+   "main",
+   "nodetitle",
+   "nowtitle",
+   "nsfwm-body",
+   "nsfwm-caps",
+   "nsfwm-dots",
+   "nsfwm-nest",
+   "nsfwm-nest_body",
+   "nsfwm-nest_rim",
+   "nsfwm-rim",
+   "researchtitle",
+   "reviewtitle",
+   "sensetitle",
+   "voicetitle"
+  ],
+  "setup": [
+   "main"
+  ],
+  "gallery": [
+   "h-a",
+   "h-b",
+   "h-c",
+   "h-l",
+   "h-s",
+   "h-t"
+  ]
+ },
+ "digest": "2e3ace9564432a6c490a73e56bbc994776930fb2fd3a5590c33092638c899a6d"
+}

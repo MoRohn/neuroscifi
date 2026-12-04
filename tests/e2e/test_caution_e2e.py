@@ -74,7 +74,7 @@ def test_the_console_cautions_where_pages_look_like_copies(research, new_page, s
     SHOTS.mkdir(exist_ok=True)
     page = new_page(*size, bypass_csp=size[0] > 400)      # axe is injected on the desktop run only
     page.goto(research.url)
-    go(page, "research", "Research")
+    go(page, "research")
     enable_web(page)
     ask(page, QUESTION, "fact_verification")
     finish(page)
@@ -90,7 +90,7 @@ def test_the_console_cautions_where_pages_look_like_copies(research, new_page, s
         scan(page, found, "research-caution")
     page.screenshot(path=str(SHOTS / f"console-caution-{'desktop' if size[0] > 400 else 'phone'}.png"),
                     full_page=True)
-    go(page, "knowledge", "Knowledge")
+    go(page, "knowledge")
     card = page.locator("#knowledgeList article[data-knowledge]", has_text="7.1.0").first
     expect(card.locator("[data-caution]")).to_contain_text("look like copies")
     if size[0] > 400:

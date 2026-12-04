@@ -9,6 +9,7 @@ import re
 
 from playwright.sync_api import expect
 
+import nav
 from conftest import pair
 from test_console_research import QUESTION as CONSOLE_QUESTION, Research, ask as console_ask, enable_web, finish, go
 from test_pocket_research_e2e import Spark, ask as pocket_ask
@@ -115,9 +116,18 @@ def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, n
     page.goto(spark.url)
     ax = AX(page)
     assert unnamed_controls(ax) == [] and silent_live_regions(page, ax) == []
-    # Focus starts at the skip link, then follows the reading order of the header, the sections and the pair form.
-    walk = focus_walk(page, ax, 80)
-    assert 10 < len(walk) < 80, len(walk)          # the cycle ends: focus is not trapped
+    nav.go(page, "spark")                          # pairing is on Your Spark (package 3C: one page at a time)
+    # The route focuses the page's heading, and a blur leaves Chromium's focus starting point there; so the walk starts
+    # one stop before the brain icon, which must be the skip link. Then it follows the reading order of the header, the
+    # page and the pair form.
+    page.locator("#emblem").focus()
+    page.keyboard.press("Shift+Tab")
+    walk = [ax.node("document.activeElement")] + focus_walk(page, ax, 80)
+    # the cycle ends: focus is not trapped. One page at a time since package 3C: Your Spark, unpaired, has the header's
+    # four stops and the pair form's two (before 3C the walk crossed every section of one long page, more than 10)
+    assert 6 <= len(walk) < 80, len(walk)
+    assert [s["name"] for s in walk[:2]] == ["Skip to content", "NeuroSciFi"], walk[:2]
+    assert [s["name"] for s in walk].index("Menu") < len(walk) - 2, walk
     assert walk[0]["role"] == "link" and walk[0]["name"] == "Skip to content"
     assert all(step and step["name"].strip() for step in walk), [s for s in walk if not (s and s["name"].strip())]
     roles = [(s["role"], s["name"]) for s in walk]
@@ -130,8 +140,11 @@ def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, n
     assert "Paired with Spark" in said(page, "#linkstate")
     assert ax.node("document.getElementById('linkstate')")["name"] in ("", "Paired with Spark")
     # Paired: the research form and its live regions.
+    page.locator("#menuBtn").click()               # Research's entry is in the menu since package 3C
     expect(page.locator("#navresearch")).to_be_visible()
     page.locator("#navresearch").click()
+    expect(page.locator("#menu")).to_be_hidden()   # closed: the page behind the menu is inert while it is open
+    expect(page.locator("html[data-view='research']")).to_have_count(1)
     assert unnamed_controls(ax) == []
     objective = ax.node("document.getElementById('objective')")
     assert objective["role"] == "textbox" and objective["name"]
@@ -166,12 +179,13 @@ def test_console_research_progress_is_announced_and_focus_follows_the_form(resea
     page = new_page(1280, 900)
     page.goto(research.url)
     ax = AX(page)
-    expect(page.locator("#h-overview")).to_be_visible()
+    expect(page.locator("html[data-view='presence']")).to_have_count(1)   # the console opens on Presence
     assert unnamed_controls(ax) == []
     walk = focus_walk(page, ax, 12)
     assert walk[0]["role"] == "link" and re.match("Skip", walk[0]["name"]), walk[0]
+    assert (walk[1]["role"], walk[1]["name"]) == ("link", "NeuroSciFi"), walk[1]   # then the brain icon (3B)
     assert all(step and step["name"].strip() for step in walk), walk
-    go(page, "research", "Research")
+    go(page, "research")
     enable_web(page)
     assert unnamed_controls(ax) == []
     # From the question field, Tab goes to the mode and then to the submit button (reading order).
@@ -202,7 +216,7 @@ def test_console_voice_state_is_a_polite_status(research, new_page):
     page = new_page(1280, 900)
     page.goto(research.url)
     ax = AX(page)
-    go(page, "voice", "Voice")
+    go(page, "voice")
     expect(page.locator(".nsfv-indicator")).to_be_attached()
     indicator = ax.node("document.querySelector('.nsfv-indicator')")
     assert indicator["role"] == "status"

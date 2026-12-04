@@ -17,12 +17,12 @@ from neuroscifi.console.server import ConsoleServer
 from neuroscifi.instance import checkpoints, datasets, evidence, executive, governance, graphs, store
 from neuroscifi.webcortex import knowledge, orchestrator, scheduler, services
 from neuroscifi.webcortex import state as wstate
+import nav
 from test_console_research import QUESTION, Research, enable_web, finish
 
 TOKEN = "e2e-uat-token-" + "u" * 30
-VIEWS = {"overview": "Overview", "teach": "Teach & beliefs", "evidence": "Evidence", "questions": "Questions",
-         "research": "Research", "knowledge": "Knowledge", "graphs": "Graphs", "checkpoints": "Checkpoints",
-         "memory": "Memory log"}
+VIEWS = ["overview", "teach", "evidence", "questions", "research", "knowledge", "graphs", "checkpoints",
+         "memory"]   # destination ids (presence/web/destinations.mjs holds their labels)
 DAY = 86400
 
 
@@ -57,9 +57,13 @@ def uat(tmp_path):
 
 
 def go(page, view):
-    page.locator("#nav").get_by_role("link", name=re.compile("^" + re.escape(VIEWS[view]))).click()
-    expect(page.locator(f"#{view}")).to_be_visible()
+    nav.go(page, view)
     settle(page, view)
+
+
+def landed(page):
+    """The console opens on Presence (PRESENCE_ARCHITECTURE §3.5)."""
+    expect(page.locator("html[data-view='presence'][data-mode='presence']")).to_have_count(1)
 
 
 def settle(page, view):
@@ -375,9 +379,10 @@ def test_server_stopped_shows_one_banner_and_disables_changes(uat, new_page):
     for control in ("#simBtn", "#learnBtn", "#datasetTable button.danger"):
         expect(page.locator(control).first).to_be_disabled()
     expect(page.locator("#refreshGraphs")).to_be_enabled()
-    go_nav = page.locator("#nav a[data-view='research']")
-    go_nav.click()
+    page.locator("#menuBtn").click()   # the menu still opens every page while the server is stopped
+    page.locator("#menu [data-dest='research']").click()
     expect(page.locator("#research")).to_be_visible()
+    expect(page.locator("#attention")).to_contain_text("Server stopped")   # chip row 1
     expect(page.locator("#askBtn")).to_be_disabled()
     expect(page.locator("#research .msg.error")).to_have_count(0)
     page.screenshot(path=str(SHOTS / "uat-server-stopped-1280.png"))
@@ -416,7 +421,9 @@ def test_web_turned_off_elsewhere_and_writes_paused(uat, new_page):
     expect(page.locator("#askStatus")).to_contain_text("Free disk space, forget evidence or raise the limit")
     expect(page.locator("#writes")).to_have_text("paused")
     expect(page.locator("#writesWhy")).not_to_be_empty()
-    page.locator("header.top").screenshot(path=str(SHOTS / "uat-header-paused-1280.png"))
+    # the header shows it on every page through the attention chip (row 5), which goes to Overview
+    expect(page.locator("#attention")).to_contain_text("Writes paused")
+    page.locator("header").screenshot(path=str(SHOTS / "uat-header-paused-1280.png"))
     assert not [p for p in page.problems if "409" not in p and "507" not in p], page.problems
 
 
@@ -427,27 +434,44 @@ def test_phone_header_navigation_and_counts(uat, new_page):
     limit_rows(uat.path, 0)   # writes paused: an empty journal is already full
     page = new_page(390, 844)
     page.goto(uat.url)
-    expect(page.locator("#h-overview")).to_be_visible()
+    landed(page)
+    expect(page.locator("#attention")).to_contain_text("Writes paused")   # chip row 5, on every page
+    go(page, "overview")
     expect(page.locator("#writes")).to_have_text("paused")
     dt = page.locator(".meta dt", has_text="Writes").bounding_box()
     assert dt["height"] < 30, "U-08: 'Writes' stays on one line"
-    tops = {round(b["y"]) for b in (li.bounding_box() for li in page.locator("#nav li").all())}
-    assert len(tops) == 1, "U-12: one scrollable row of navigation"
+    # U-12, re-specified (PRESENCE_ARCHITECTURE §3.5): at 390×844 the header is one row (emblem, chip, menu button);
+    # the menu opens as a bottom sheet holding the four group headings; the current page is marked inside it
+    row = [page.locator(s).bounding_box() for s in ("#emblem", "#attention", "#menuBtn")]
+    middles = [b["y"] + b["height"] / 2 for b in row]
+    assert max(middles) - min(middles) <= 2 and row[0]["x"] < row[1]["x"] < row[2]["x"], row
     assert page.locator("#h-overview").bounding_box()["y"] < 260, "U-12: the heading is near the top"
+    page.locator("#menuBtn").click()
+    sheet = page.locator("#menu")
+    expect(sheet).to_be_visible()
+    page.wait_for_function("""() => { const r = document.getElementById('menu').getBoundingClientRect();
+        return Math.abs(r.bottom - innerHeight) <= 1; }""")   # once the sheet has slid up
+    box = sheet.bounding_box()
+    assert abs(box["y"] + box["height"] - 844) <= 1 and box["x"] <= 1 and box["width"] >= 389, box
+    expect(page.locator("#menu .shell-group-title[id^='menuGroup']:visible")).to_have_count(4)
+    expect(page.locator("#menu a[aria-current='page']")).to_have_attribute("data-dest", "overview")
     page.screenshot(path=str(SHOTS / "uat-phone-nav-390.png"))
-    page.locator("#nav a[data-view='memory']").scroll_into_view_if_needed()
-    page.locator("#nav a[data-view='memory']").click()
+    page.locator("#menu [data-dest='memory']").click()
     settle(page, "memory")
-    current = page.locator("#nav a[aria-current='page']").bounding_box()
+    page.locator("#menuBtn").click()
+    current = page.locator("#menu a[aria-current='page']")
+    expect(current).to_have_attribute("data-dest", "memory")
+    current = current.bounding_box()
     assert current["x"] >= 0 and current["x"] + current["width"] <= 390, current
+    page.keyboard.press("Escape")
+    expect(sheet).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert "DM Sans" not in page.evaluate("getComputedStyle(document.documentElement).fontFamily")   # U-25
     # U-29: the Research count follows new tasks on any view
     expect(page.locator("#activeCount")).to_have_text("")
     limit_rows(uat.path, 100_000)
     task(uat, "How deep is Lake Orrin in winter?")
-    page.locator("#nav a[data-view='questions']").click()
-    settle(page, "questions")
+    go(page, "questions")
     expect(page.locator("#activeCount")).to_have_text("1 active")
 
 
@@ -488,7 +512,7 @@ def test_report_links_to_knowledge_and_questions_have_shortcuts(research, new_pa
     expect(page.locator("#askMode option[value='fact_verification']")).to_have_text("Check a claim")   # U-21
     expect(page.locator("label[for='askMode']")).to_have_text("Kind of research")
     labels = page.locator("#askMode option").all_inner_texts()   # the map shared with Pocket
-    assert labels[0] == "Let NeuroSciFi choose" and "Technical (packages, releases, advisories)" in labels, labels
+    assert labels[0] == "Choose for me" and "Technical (packages, releases, advisories)" in labels, labels
     assert {"Compare options", "Continuous investigation", "What changed", "Fill a knowledge gap"} <= set(labels), labels
     assert not {"Fact verification", "Comparison of two things"} & set(labels), labels
     page.locator("#askObjective").fill(QUESTION)
@@ -599,6 +623,8 @@ def test_wording_and_dialog_focus(uat, new_page):
     expect(locked.locator("code", has_text="nsf console")).to_be_visible()   # U-28 / U3
     assert "`" not in locked.inner_text()
     page.goto(uat.url)
+    landed(page)
+    go(page, "overview")
     expect(page.locator("#inventory")).to_contain_text("Web memory")   # C-11
     expect(page.locator("#inventory")).to_contain_text("research tasks")
     go(page, "teach")
@@ -656,7 +682,7 @@ def test_axe_every_view(research, new_page, size):
     seed(research.path)
     page = new_page(*size, bypass_csp=True)   # only so axe can be injected
     page.goto(research.url)
-    expect(page.locator("#h-overview")).to_be_visible()
+    landed(page)
     page.add_script_tag(path=str(AXE))
     go(page, "research")
     enable_web(page)
@@ -859,7 +885,7 @@ def test_curiosity_titles_are_plain_sentences_with_numbers_under_technical_detai
         db.close()
     page = new_page(1280, 900)
     page.goto(uat.url)
-    go(page, "research")
+    go(page, "growth")   # curiosity moved from Research to Growth (PRESENCE_ARCHITECTURE §3.2)
     item = page.locator("#curiosityList li")
     expect(item).to_have_count(1)
     title = item.locator("strong").inner_text()

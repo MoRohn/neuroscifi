@@ -110,8 +110,8 @@
 
 /* more contrast when the system asks for it: hairlines become real borders, secondary text darkens */
 @media (prefers-contrast: more) {
-  :root, [data-theme="light"] { --line: #8A8084; --ink-muted: #3E373A; --line-strong: #5F565A; --primary-line: #6E6569; --info: #3E373A; }
-  [data-theme="dark"] { --line: #8E8489; --ink-muted: #D9D0D3; --line-strong: #A89EA3; --primary-line: #8E8489; --info: #D9D0D3; }
+  :root, [data-theme="light"] { --line: #8A8084; --ink-muted: #3E373A; --line-strong: #5F565A; --primary-line: #6E6569; --info: #3E373A; --scrim: rgba(29, 25, 27, .6); }
+  [data-theme="dark"] { --line: #8E8489; --ink-muted: #D9D0D3; --line-strong: #A89EA3; --primary-line: #8E8489; --info: #D9D0D3; --scrim: rgba(0, 0, 0, .72); }
   a { text-decoration-thickness: 2px; }
 }
 
@@ -144,9 +144,12 @@ img, svg, video { max-width: 100%; }
 hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-5) 0; }
 
 /* skip link and visually hidden */
-.skip { position: absolute; left: -9999px; top: calc(var(--safe-t) + 8px); z-index: 50; padding: 10px 16px; border-radius: var(--r-sm);
-  background: var(--surface); color: var(--ink); font-weight: 650; border: 2px solid var(--focus); box-shadow: var(--shadow-2); }
-.skip:focus { left: calc(var(--safe-l) + 12px); }
+/* the skip link is clipped while it has no focus, never moved far off: a far offset widens a right-to-left page */
+.skip { position: absolute; inset-block-start: calc(var(--safe-t) + 8px); inset-inline-start: calc(max(var(--safe-l), var(--safe-r)) + 12px); z-index: 50; padding: 10px 16px;
+  border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font-weight: 650; border: 2px solid var(--focus);
+  box-shadow: var(--shadow-2); }
+.skip:not(:focus) { inline-size: 1px; block-size: 1px; padding: 0; border: 0; overflow: hidden; white-space: nowrap;
+  clip-path: inset(50%); }
 .vh { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap; }
 

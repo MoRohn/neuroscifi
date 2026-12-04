@@ -1,8 +1,10 @@
 # Presence Cortex — architecture
 
-The Presence Cortex is a small vector entity in the console and Pocket headers that shows what the individual is
-really doing. It is not a mascot, spinner or avatar. Every visible activity comes from persisted or in-process
-state. When nothing is running it shows idle or resting, and when the server cannot be reached it says that the
+The Presence Cortex is a vector entity that shows what the individual is really doing. Today it sits small in the
+console and Pocket headers and large on the interaction stages (console research and voice, Pocket's first column).
+As redesigned on branch `presence`, not yet built, it is the hero of every app's default Presence view and moves,
+without being re-created, between three hosts (hero, adjacent, compact) by mode (`docs/ui/RESPONSIVE_SPEC.md`).
+It is not a mascot, spinner or avatar. Every visible activity comes from persisted or in-process state. When nothing is running it shows idle or resting, and when the server cannot be reached it says that the
 activity is unknown.
 
 ## Pipeline (no new services)

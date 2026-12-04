@@ -9,6 +9,7 @@ import time
 import pytest
 from playwright.sync_api import expect
 
+import nav
 from conftest import AXE, SHOTS, pair
 from neuroscifi.instance import store
 from neuroscifi.webcortex import nodes
@@ -93,6 +94,7 @@ def test_handoff_between_two_devices_of_one_family_and_refused_across_families(s
     expect(phone.locator("#researchmsg")).to_have_text(
         "No other enrolled device of your family is called “stranger”. Use the name your owner gave it.")
     expect(box.locator(".rowner")).to_have_text("●This device")
+    nav.go(stranger, "research")
     expect(stranger.locator("#researchlist")).to_contain_text("No questions from your devices yet.")
     task_id = phone.evaluate("""() => fetch('/api/research_list', {method: 'POST', headers: {'Content-Type':
         'application/json', Authorization: 'Bearer ' + window.pocketToken()}, body: '{}'}).then(r => r.json())
@@ -108,7 +110,9 @@ def test_handoff_between_two_devices_of_one_family_and_refused_across_families(s
     box.get_by_role("button", name="Offer hand-off").click()
     expect(phone.locator("#researchmsg")).to_have_text("Offered to “tablet”. It moves when that device accepts, within 5 minutes.")
     expect(box.locator(".rsessionstate")).to_contain_text("Offered to “tablet”: waiting for it to accept")
+    nav.show(tablet, "#refresh")
     tablet.locator("#refresh").click()
+    nav.go(tablet, "research")
     tablet.get_by_role("button", name="Open: " + QUESTION).click()
     tbox = session(tablet)
     expect(tbox.locator(".rowner")).to_have_text("◐Offered to this device")
@@ -163,7 +167,9 @@ def test_evidence_review_and_session_axe(spark, new_page, size, theme):
     enrol(spark, page, "phone")
     ask(page)
     spark.work()
+    nav.show(page, "#refresh")
     page.locator("#refresh").click()
+    nav.go(page, "research")
     page.get_by_role("button", name="Open: " + QUESTION).first.click()
     expect(page.locator(".rstage")).to_have_text("Completed", timeout=30_000)
     page.get_by_role("button", name="Review evidence").click()

@@ -1,8 +1,11 @@
 // NeuroSciFi owner console. Vanilla ES module, no framework, CSP-compatible (no inline code or styles in markup).
 // The session token arrives in the URL fragment, is kept in this module only and removed from the address bar.
+// The header, the menu and the router are the shared shell's (presence/web/shell.mjs), mounted by
+// presence/web/console-boot.mjs, which hands this module's hooks to it (`intercept`, `onRoute`, `attach` below).
 
-const VIEWS = ['overview', 'teach', 'evidence', 'questions', 'research', 'autonomy', 'knowledge', 'artifacts', 'graphs',
-               'checkpoints', 'memory', 'voice', 'phones'];
+// Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
+const VIEWS = ['presence', 'overview', 'teach', 'evidence', 'questions', 'research', 'autonomy', 'knowledge', 'artifacts',
+               'graphs', 'checkpoints', 'memory', 'voice', 'phones', 'growth', 'privacy', 'appearance'];
 const CHANNEL_ROOT = { camera: 'Camera root', word: 'Partner (word root)', reference: 'Reference root' };
 const MAP_TEXT = { 0: 'as declared', 1: 'inverted', null: 'tied' };
 const CHECK_LABELS = {
@@ -21,7 +24,7 @@ const MEMORY_KINDS = ['evidence', 'consolidated', 'belief', 'graph', 'dataset', 
                       'research', 'claim', 'knowledge', 'source', 'monitor'];
 
 const state = { token: null, view: null, epoch: '', epochs: [], semantics: null, datasets: [], graphs: [],
-                selectedGraph: null, graph: null, seq: {}, busy: new Set(), offline: false };
+                selectedGraph: null, graph: null, seq: {}, busy: new Set(), offline: false, shell: null, ready: false };
 const $ = (id) => document.getElementById(id);
 
 class ApiError extends Error {
@@ -212,9 +215,32 @@ function newEventId() {
 
 // The number of requests in flight is exposed on <html data-inflight> so tests and styles can tell when the view settled.
 let inflight = 0;
+let settling = null;   // the place a route opened (an anchor), kept in view once that page's loads have settled
 function track(delta) {
   inflight += delta;
   document.documentElement.dataset.inflight = String(inflight);
+  // the last request's answer is drawn after this call returns: look once it has been drawn, before the next paint,
+  // and only if no other request began meanwhile
+  if (inflight === 0 && settling) requestAnimationFrame(keepInView);
+}
+// the lists above the place may have grown while they loaded; only while it still has the focus and the owner has not
+// moved on: a wheel, a touch, a key or a press after the route cancels it, so the page never jumps back
+const MOVED_ON = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+function settleOn(target) {
+  settling = target;
+  for (const type of MOVED_ON) {
+    if (target) addEventListener(type, movedOn, { capture: true, passive: true });
+    else removeEventListener(type, movedOn, { capture: true });
+  }
+}
+function movedOn() { settleOn(null); }
+function keepInView() {
+  if (inflight !== 0 || !settling) return;
+  const target = settling;
+  settleOn(null);
+  if (document.activeElement !== target) return;
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
 }
 
 async function api(method, path, body) {
@@ -264,6 +290,7 @@ function setOffline(on) {
   $('offline').hidden = !on;
   document.documentElement.dataset.offline = on ? '1' : '0';
   if (on) { $('writes').textContent = 'unknown'; $('writes').className = 'badge neutral'; $('writesWhy').textContent = ''; }
+  state.shell?.signals.server(on);
   syncControls();
   if (!on) refreshView();
 }
@@ -272,10 +299,11 @@ function applyOffline() {
   for (const el of document.querySelectorAll('#main :is(button, input, select, textarea)')) {
     if (el.dataset.keep !== undefined) continue;   // Refresh buttons stay usable: they are how the owner retries
     if (state.offline) {
-      if (el.dataset.offlineDisabled === undefined) el.dataset.offlineDisabled = el.disabled ? '1' : '0';
+      // a control disabled only by its own request in flight is not recorded as disabled: that request ends
+      if (el.dataset.offlineDisabled === undefined) el.dataset.offlineDisabled = el.disabled && !state.busy.has(el) ? '1' : '0';
       el.disabled = true;
     } else if (el.dataset.offlineDisabled !== undefined) {
-      el.disabled = el.dataset.offlineDisabled === '1';
+      el.disabled = state.busy.has(el) || el.dataset.offlineDisabled === '1';
       delete el.dataset.offlineDisabled;
     }
   }
@@ -364,14 +392,21 @@ async function loadHeader(measure = false) {
   const open = inv.memory.open_questions;
   $('openCount').textContent = open ? `${open} open` : '';
   if (inv.web) $('activeCount').textContent = inv.web.open_tasks ? `${inv.web.open_tasks} active` : '';
+  state.shell?.signals.writes(!inv.regulation.writes_allowed);
+  state.shell?.signals.questionCount(open);
+  // the waiting devices (chip row 8) have no other source outside Autonomy, whose own list sets the row; a failed read
+  // drops the old number rather than keep it lit
+  if (inv.web && state.view !== 'autonomy') {
+    api('GET', '/api/web/nodes').then((s) => state.shell?.signals.enrolment(s.pending.length))
+      .catch(() => state.shell?.signals.enrolment(0));
+  }
   renderSemantics();
   return inv;
 }
 
 async function loadOverview() {
-  const slots = ['birth', 'regulation', 'inventory', 'development'].map($);
+  const slots = ['birth', 'regulation', 'inventory'].map($);
   loadResources();
-  loadImagined();
   loadSelf();   // its own request: the header and these panels never wait for it or fail with it (review1 A1)
   const inv = await load('overview', slots, () => loadHeader(true));
   if (!inv) return;
@@ -417,10 +452,20 @@ async function loadOverview() {
     Object.entries(mem).map(([k, v]) => [k.replaceAll('_', ' '), v])),
     inv.web ? [h('h3', { text: 'Web memory' }), table('Web memory inventory', ['Record', { label: 'Count', num: true }],
       Object.entries(inv.web).map(([k, v]) => [WEB_INVENTORY[k] ?? k.replaceAll('_', ' '), v]))] : null);
-  const dev = Object.entries(inv.development);
+}
+
+// ---- Growth: development counters, what it imagined, curiosity (PRESENCE_ARCHITECTURE §3.2) ------------------------
+
+async function loadGrowth() {
+  loadImagined();
+  const r = await load('growth', ['development', 'curiosityList'].map($),
+    () => Promise.all([api('GET', '/api/inventory'), api('GET', '/api/web/status')]));
+  if (!r) return;
+  const dev = Object.entries(r[0].development);
   redraw($('development'), dev.length
     ? table('Development counters', ['Counter', { label: 'Value', num: true }], dev.map(([k, v]) => [k.replaceAll('_', ' '), v]))
     : empty('No development yet: record evidence or run a graph job.'));
+  renderWebStatus(r[1]);
 }
 
 // ---- self-description, resources, imagined records (ADR-053) ------------------------------------------------------
@@ -991,7 +1036,7 @@ async function resolveQuestion(q, input, button, status) {
 }
 
 // What an observation did to the beliefs (evidence.observe's belief_revision): a revision id, null when they kept
-// their reading, or {skipped: a sentence} when the MCS noise profiles could not be read and only the revision was
+// their reading, or {skipped: a sentence} when the stored noise profiles could not be read and only the revision was
 // skipped (the reading is stored). Plain text: say() puts it on the page as text, never as markup.
 function revisionNote(revision) {
   if (typeof revision?.skipped === 'string') return `; warning: ${revision.skipped.replace(/\.?$/, '.')}`;
@@ -1420,7 +1465,7 @@ function renderMemoryBrowse(kind, items) {
 // URL becomes a link only when it parses as http(s).
 
 // Canonical research wording, shared with Pocket (pocket/web, lane L4) — keep both in step:
-//   field label "Kind of research"; auto "Let NeuroSciFi choose" (Pocket: "Let your Spark choose");
+//   field label "Kind of research"; auto "Choose for me" (Pocket: "Let your Spark choose");
 //   quick_lookup "Quick lookup"; deep_research "Deep research"; fact_verification "Check a claim";
 //   comparative "Compare options"; scientific "Scientific literature"; technical "Technical (packages, releases,
 //   advisories)"; console-only: continuous "Continuous investigation"; change_detection "What changed";
@@ -1430,7 +1475,7 @@ function renderMemoryBrowse(kind, items) {
 //   Answer status: Corroborated / Single source / Contested / Insufficient evidence. Source badge: Live / From cache.
 //   Other badges are sentence case ("Provisional", "Paused").
 const MODE_LABELS = {
-  auto: 'Let NeuroSciFi choose', quick_lookup: 'Quick lookup', deep_research: 'Deep research',
+  auto: 'Choose for me', quick_lookup: 'Quick lookup', deep_research: 'Deep research',
   fact_verification: 'Check a claim', comparative: 'Compare options', scientific: 'Scientific literature',
   technical: 'Technical (packages, releases, advisories)', continuous: 'Continuous investigation',
   change_detection: 'What changed', gap_resolution: 'Fill a knowledge gap',
@@ -1530,7 +1575,7 @@ function rerender(slot, nodes) {
 }
 
 async function loadResearch() {
-  const result = await load('research', ['webSummary', 'taskList', 'monitorList', 'providerTable', 'curiosityList'].map($),
+  const result = await load('research', ['webSummary', 'taskList', 'monitorList', 'providerTable'].map($),
     () => Promise.all([api('GET', '/api/web/status'), loadTaskList(), api('GET', '/api/web/monitors')]));
   if (!result) return;
   const [status, , monitors] = result;
@@ -2335,6 +2380,7 @@ async function loadNodes(quiet = false) {
 }
 const fp = (text) => h('code', { class: 'fp', text });
 function renderNodes(s) {
+  state.shell?.signals.enrolment(s.pending.length);
   const sig = JSON.stringify(s);
   if (sig === nodesSig && $('autoNodes').querySelector(':scope > p.sub')) { $('autoNodes').removeAttribute('aria-busy'); return; }   // already shown
   nodesSig = sig;
@@ -2996,7 +3042,59 @@ function wire() {
 
   wireResearch();
   wireAutonomy();
-  window.addEventListener('hashchange', () => { if (!takeToken()) route(true); });
+  wireHome();
+  $('refreshGrowth').addEventListener('click', loadGrowth);
+}
+
+// ---- Presence: the minimal composer (PRESENCE_ARCHITECTURE §3.2, §7.1) -------------------------------------------
+// One field and Send. The question goes through the research form's own path (submitResearch with `asked`): it is
+// written into the research field first, so a refusal, a clarifying question or "send anyway" go on there.
+// The question goes to Research's own form and request: the same limit (reported in words, nothing cut off), the same
+// privacy refusal, the same web-access state, and the busy and offline handling every other control has (act()).
+function wireHome() {
+  $('homeAsk').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const field = $('homeQuestion');
+    const send = $('homeSend');
+    if (send.disabled || state.busy.has(send) || !state.shell) return;
+    const text = field.value.trim();
+    if (!text) { field.focus(); return; }
+    state.busy.add(send);
+    send.disabled = true;
+    try {
+      $('askObjective').value = text;
+      clearPrivacy();
+      const fits = askCount();
+      // a new address: the shell routes on its hashchange, whose listener runs before this one, so the page and its
+      // focus are in place. The address already #research: the shell routes at once and no hashchange comes.
+      const before = location.hash;
+      const routed = new Promise((done) => addEventListener('hashchange', done, { once: true }));
+      state.shell.go('research');
+      if (location.hash !== before) await routed;
+      if (!fits) { $('askStatus').textContent = ''; $('askObjective').focus(); return; }
+      if (!web.status) {
+        try { await loadWebStatus(); } catch (error) { say($('askStatus'), errorText(error), 'error'); reactTo(error); return; }
+      }
+      if (!web.status.config.enabled) {
+        say($('askStatus'), WEB_OFF_TEXT, 'error');
+        announce(WEB_OFF_TEXT, 'error', $('askStatus'));
+        showWebOff();
+        return;
+      }
+      syncControls();
+      await submitResearch(false, null, text);
+    } finally {
+      state.busy.delete(send);
+      send.disabled = false;
+      syncControls();
+    }
+    if (!$('askObjective').value) field.value = '';   // sent: the research form cleared its own field
+  });
+}
+
+// ---- Appearance: the single-key shortcuts switch (§6.2; WCAG 2.1.4) ------------------------------------------------
+function loadAppearance() {
+  if (state.shell) $('singleKeys').checked = state.shell.singleKeys.get();
 }
 
 // Privacy refusal (U-03, C-06): plain words naming what was found, the field marked invalid and focused, and an
@@ -3195,15 +3293,22 @@ function renderRecall(r) {
 
 function lock(text) {
   state.token = null;
-  dispatchEvent(new CustomEvent('nsf:session'));   // presence (presence/web/console-boot.mjs) stops polling
+  state.ready = false;
+  // presence (presence/web/console-boot.mjs) stops polling and the entity goes back to the header
+  dispatchEvent(new CustomEvent('nsf:session'));
   $('lockedText').replaceChildren(...rich(text));
-  for (const id of VIEWS) $(id).hidden = true;
-  $('nav').hidden = true;
-  $('locked').hidden = false;
+  for (const s of document.querySelectorAll('main > section.view')) s.hidden = s.id !== 'locked';
+  // the chip's rows from this console's reads go dark: they are no longer known, and their pages cannot open
+  state.shell?.signals.questions({ waiting: false });
+  state.shell?.signals.writes(false);
+  state.shell?.signals.enrolment(0);
+  state.shell?.lock();
 }
 
-function takeToken() {
-  const match = /^#token=([A-Za-z0-9_-]{16,128})$/.exec(location.hash);
+// A #token= address is taken, removed from the address (replaced, never a history entry of its own) and the console
+// starts; the shell drops any other #token= address it is not given back as taken.
+function takeToken(hash = location.hash) {
+  const match = /^#token=([A-Za-z0-9_-]{16,128})$/.exec(hash);
   if (!match) return false;
   state.token = match[1];
   history.replaceState(null, '', location.pathname + location.search);
@@ -3211,12 +3316,23 @@ function takeToken() {
   start();
   return true;
 }
+
+// A knowledge item or a graph has no page of its own yet: its address becomes the list's (replaced, no history entry),
+// so the page and the menu never show an item that nothing opens.
+function dropItem(hash) {
+  const match = /^#(knowledge|graphs)\/./.exec(hash);
+  if (!match) return false;
+  history.replaceState(history.state, '', `${location.pathname}${location.search}#${match[1]}`);
+  state.shell?.go(match[1], { replace: true });
+  return true;
+}
 // The presence element reads the session token through this getter (it never stores it).
 window.nsfConsoleToken = () => state.token;
 
 const LOADERS = { overview: loadOverview, teach: loadTeach, evidence: loadEvidence, questions: loadQuestions,
                   research: loadResearch, autonomy: loadAutonomy, knowledge: loadKnowledge, graphs: loadGraphs, checkpoints: loadCheckpoints,
-                  memory: loadMemory, voice: loadVoice, phones: () => loadPhones(), artifacts: loadArtifacts };
+                  memory: loadMemory, voice: loadVoice, phones: () => loadPhones(), artifacts: loadArtifacts, growth: loadGrowth,
+                  appearance: loadAppearance };
 
 // "Made and kept" (OMNIMIND lane U, ADR-079; console/web/artifacts.mjs): loaded on first visit, with this page's
 // helpers, so it requests, reports and confirms the way every other view does.
@@ -3328,37 +3444,21 @@ function loadVoice() {
 
 function refreshView() { if (state.token) LOADERS[state.view]?.(); }
 
-function route(moveFocus) {
-  if (!state.token) return;
-  const name = location.hash.slice(1);
-  const view = VIEWS.includes(name) ? name : 'overview';
+// The shell's `onRoute` (presence/web/shell.mjs): it has set data-mode, data-group and data-view on <html>, and moves the
+// focus to the heading itself when the route came from a link, the menu or code (never at load or on back/forward).
+// This shows the destination's sections, hides the others and runs the destination's loader once.
+function onRoute({ dest, anchor }) {
+  if (!state.token || !VIEWS.includes(dest.id)) return;
+  const view = dest.id;
+  settleOn(anchor ? $(anchor) : null);
   if (view !== 'artifacts') artifactView?.leave();   // an explorable model is unmounted, a sound stops
   state.view = view;
-  document.documentElement.dataset.view = view;
-  $('locked').hidden = true;
-  $('nav').hidden = false;
-  for (const id of VIEWS) $(id).hidden = id !== view;
-  for (const a of document.querySelectorAll('nav a')) {
-    if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  }
-  showCurrentNav();
-  if (moveFocus) $(`h-${view}`).focus();
+  for (const s of document.querySelectorAll('main > section.view')) s.hidden = !dest.sections.includes(s.id);
   schedulePoll();
   scheduleAutoPoll();
   refreshView();
-  if (view !== 'overview') loadHeader().catch(() => {});   // nav counts stay current on every view (U-29)
-}
-
-// U-12: below 1000px the navigation is one scrollable row; keep the current item in view without moving the page.
-function showCurrentNav() {
-  const list = $('nav').querySelector('ul');
-  const current = list.querySelector('a[aria-current="page"]');
-  if (!current || list.scrollWidth <= list.clientWidth) return;
-  const item = current.parentElement;
-  const left = item.offsetLeft - list.offsetLeft;
-  if (left < list.scrollLeft || left + item.offsetWidth > list.scrollLeft + list.clientWidth) {
-    list.scrollLeft = Math.max(0, left - (list.clientWidth - item.offsetWidth) / 2);
-  }
+  if (view !== 'overview') loadHeader().catch(() => {});   // the menu's counts and the chip stay current (U-29)
+  if (inflight === 0) settleOn(null);                      // nothing loads: the shell's own scroll stands
 }
 
 async function start() {
@@ -3368,10 +3468,41 @@ async function start() {
     if (state.token) lock(`The console could not load this individual: ${errorText(error)}`);
     return;
   }
-  route(false);
+  state.ready = true;
+  state.shell?.unlock();
+  // the address the token left bare names the page now open, as an unknown address does. Written once the console
+  // runs, not while the page loads: a #presence in the address at load would make the browser start the Tab order at
+  // the header's #presence host, past the skip link and the emblem.
+  if (state.shell && !location.hash) history.replaceState(history.state, '', `${location.pathname}${location.search}#presence`);
 }
+
+// Given to the shell by presence/web/console-boot.mjs, which mounts it. `intercept` is the shell's: called first with
+// every address, also on the locked page. `refresh` re-reads the header (the menu's counts and the chip) when the
+// Presence channel says the questions or tasks changed. The page is locked until the header has loaded with a token.
+export const consoleApp = Object.freeze({
+  intercept: (hash) => takeToken(hash) || dropItem(hash),
+  onRoute,
+  locked: () => !state.ready,
+  refresh() { if (state.ready) loadHeader().catch(() => {}); },
+  attach(shell) {
+    state.shell = shell;
+    $('singleKeys').addEventListener('change', (ev) => { shell.singleKeys.set(ev.currentTarget.checked); });
+    if (state.offline) shell.signals.server(true);
+  },
+});
 
 wire();
 syncControls();
 track(0);
-takeToken(); // without a token the locked notice stays visible and nothing is requested
+// The token is taken through consoleApp.intercept: by console-boot.mjs at load, then by the shell on a later address.
+// Should that module not run (one of its imports failed), the token is still taken here once the page's scripts have
+// run, so it never stays in the address or in history. Without one the locked notice stays visible and nothing is
+// requested. In that case only (the module never attached the shell) the locked notice says what can help: opening
+// the URL again would fail the same way, so its hint about the address and a new token is hidden too.
+const SHELL_MISSING_TEXT = 'This page did not load completely. Reload it.';
+addEventListener('DOMContentLoaded', () => {
+  if (!state.token) takeToken();
+  if (state.shell) return;
+  $('lockedText').textContent = SHELL_MISSING_TEXT;
+  document.querySelector('#locked .hint')?.setAttribute('hidden', '');
+}, { once: true });

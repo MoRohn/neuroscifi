@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/brand/neuroscifi-banner.svg" alt="NeuroSciFi — a developmental AI built around one artificial connectome" width="100%">
+<img src="docs/assets/brand/neuroscifi-banner.svg" alt="NeuroSciFi" width="100%">
 
 <br>
 
@@ -8,8 +8,8 @@
 ![Version](https://img.shields.io/badge/version-0.7.0-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-9506%20passed-3A3437)
-![Browser](https://img.shields.io/badge/browser%20e2e-238%20passed-3A3437)
+![Tests](https://img.shields.io/badge/tests-13551%20passed-3A3437)
+![Browser](https://img.shields.io/badge/browser%20e2e-454%20passed-3A3437)
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
 
@@ -20,9 +20,9 @@
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
-  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone: the Presence entity is reading sources on each device while a cited, guarded research report is shown beside it">
+  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone. Each header shows only the brain emblem and a menu button. On the console the Presence entity sits beside a cited research report; on the tablet it sits in a band above one; on the phone it stands large above the ask box. On all three it is reading sources.">
 </picture>
-<br><sub>One individual, every device: the Presence entity shows what NeuroSciFi is really doing while it researches, answers and listens.</sub>
+<br><sub>One individual, every device. The Presence entity is the centre of every view and shows what NeuroSciFi is really doing; everything else is one menu away.</sub>
 </div>
 
 ---
@@ -44,7 +44,7 @@ Web research enters memory only as dated, cited evidence that passes verificatio
 | 📈 **Knowledge evolution** | Versioned knowledge, hypotheses with testable predictions and calibration. A contradiction stated in other words is found and put to the owner, never decided. The owner accepts every knowledge item; model weights never change. |
 | 🤖 **Controlled autonomy** | On in the standard install: `nsf setup` turns it on with a recorded owner enable, under its own daily budget, and `nsf web autonomy disable` turns it off (`nsf setup --no-autonomy` leaves it off from the start). Research is chosen from stored records by expected information gain; how past forecasts fared only orders it. |
 | 🎙️ **Voice Cortex** | Whisper and Kokoro behind a bridge in which NeuroSciFi stays authoritative. Three modes, barge-in, one capturing device at a time, and a **Voice check** for your own hardware. |
-| ✳️ **Presence Cortex** | A minimal, abstract, physics-driven entity at the centre of every view. Its light, geometry and motion follow what the individual is really doing and its surroundings, never invented activity. |
+| ✳️ **Presence Cortex** | A minimal, abstract, physics-driven entity at the centre of every view: large on the Presence page, beside the work on a work page, small in the header elsewhere. It is one figure that is never rebuilt, and its light, geometry and motion follow what the individual is really doing and its surroundings, never invented activity. |
 | 📱 **Pocket** | A mobile-first web app over HTTPS with a private CA. Devices pair with one-use codes into families that share research; a question written while the Spark is out of reach waits on the device and is sent once when it is back; opt-in **push** sends an empty notification when research finishes. |
 | 🔏 **Signed research nodes** | The owner enrols a paired device after comparing key fingerprints. Nodes sign their requests and can hand off research sessions; Pocket checks the Spark's signature on every reply. |
 | ⚖️ **Resource scheduling** | One pressure level from memory and GPU data, audio first. Opt-in idle unloading of the model, speech, search and memory services (`nsf setup --idle` sets the suggested timeouts); a reload is refused if it would not fit, and never holds a call past its timeout. |
@@ -59,12 +59,14 @@ The **[34-page architecture brief](NeuroSciFi_Architecture.pdf)** (editable as [
 
 All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting.
 
+**One entity, one menu.** The console and Pocket share one shell. The header holds the brain emblem (it returns to Presence), the small entity on the pages where it is not in the page itself, a chip that lights up while something needs you or a microphone, camera or sensor is on, and the menu button. The menu is compact and searchable (`Ctrl K`, `⌘ K` or `/`) and lists every page under four groups: Presence, Workspace, Mind and System. There is no permanent sidebar. Every older address still opens the page that holds it.
+
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entity-alive-dark.webp">
-  <img src="docs/assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity morphing through all 23 of its compositions in a shuffled order, each named under it: present, thinking, working, responding, exploring, resting, reading, computing, researching, discovery, ideation, experiment, exploration, construction, execution, listening, growth, achievement, asking, error, waiting, recovering and disconnected">
+  <img src="docs/assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity morphing through 22 compositions in a shuffled order, each named under it: disconnected, responding, thinking, present, error, reading, experiment, execution, researching, waiting, exploring, construction, computing, recovering, growth, resting, ideation, asking, discovery, exploration, listening and achievement">
 </picture>
-<br><sub><b>The entity, alive.</b> One figure morphing through all 23 Presence Cortex compositions in a shuffled order, drawn by the production renderer. In use, its state is what NeuroSciFi is really doing; here the gallery's test harness sets it.</sub>
+<br><sub><b>The entity, alive.</b> One figure morphing through every composition a real state can draw (22 of its 23), in a shuffled order, drawn by the production interpreter and renderer. In use, its state is what NeuroSciFi is really doing; here the gallery's test harness sets it.</sub>
 </p>
 
 <table>
@@ -72,37 +74,39 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 <td width="62%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-research-dark.png">
-  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console research view: the Presence entity on its stage beside a report with a model-written answer, citations and claim states">
+  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the Presence entity in a column on the left, reading sources; beside it a finished report with its stages, a model-written answer, citations and claim states">
 </picture>
-<br><b>Owner console · Research.</b> The model-written answer with citations, each claim's verification state, knowledge gaps and the quoted evidence.
+<br><b>Owner console · Research.</b> The entity stays beside the work. The report shows the model-written answer with citations, each claim's verification state, the knowledge gaps and the quoted evidence.
 </td>
 <td width="38%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-phone-dark.png">
-  <img src="docs/assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone: the Presence entity above the research question">
+  <img src="docs/assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle with the words Reading sources, and the ask box Question for your Spark below it">
 </picture>
-<br><b>Pocket on a phone.</b> The entity sits above the question, in thumb reach, while the Spark reads.
+<br><b>Pocket on a phone · Presence.</b> The entity above the ask box, in thumb reach, while the Spark reads.
 </td>
 </tr>
 <tr>
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/voice-dark.png">
-  <img src="docs/assets/screenshots/voice-light.png" alt="Voice view: the Presence entity with a voice transcript and the Voice check panel">
+  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, lower part: the Start voice check button, the field for a typed question, and a transcript in which a typed question gets a template reply and then a model-written, cited answer">
 </picture>
-<br><b>Voice.</b> Speak or type; the same research path answers.
+<br><b>Voice.</b> Speak or type; the same research path answers, and every reply says how it was made.
 </td>
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-tablet-dark.png">
-  <img src="docs/assets/screenshots/pocket-tablet-light.png" alt="Pocket on a tablet continuing research started on the phone">
+  <img src="docs/assets/screenshots/pocket-tablet-light.png" alt="Pocket on a tablet, Research: the Presence entity in a band under the header, the finished cited report of a question the phone asked, and the ask box over the lower part of the page">
 </picture>
-<br><b>Pocket on a tablet.</b> A linked tablet continues the phone's research.
+<br><b>Pocket on a tablet · Research.</b> A linked tablet continues the phone's research, with the entity in a band above the report.
 </td>
 </tr>
 </table>
 
-The shared design system, the cross-device audit and a before/after gallery are in [docs/ui](docs/ui/DESIGN_SYSTEM.md).
+Still to come in this redesign: the entity gliding between its places (today it changes place at once), the shared ask box and its compact microphone button in both apps (Pocket's ask box is still its earlier form, which is why it sits over the page in the tablet image), and regrouped settings pages.
+
+The shell's architecture is in [docs/ui/PRESENCE_ARCHITECTURE.md](docs/ui/PRESENCE_ARCHITECTURE.md) and its sizes in [docs/ui/RESPONSIVE_SPEC.md](docs/ui/RESPONSIVE_SPEC.md); the shared design system, the cross-device audit and a before/after gallery are in [docs/ui](docs/ui/DESIGN_SYSTEM.md).
 
 ## Architecture
 
@@ -304,14 +308,14 @@ Ctrl-C stops the worker, the console and Pocket; paired devices stay paired. The
 
 ### Step 4: Add your phone (scan two codes)
 
-In the console, choose **Add a phone** (or run `nsf add-phone`). Then, on the phone:
+In the console, open the menu (top right, or `Ctrl K`) and choose **Add a phone** (or run `nsf add-phone`). Then, on the phone:
 
 <table>
 <tr>
 <td width="64%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/setup-console-dark.png">
-  <img src="docs/assets/screenshots/setup-console-light.png" alt="Console, Add a phone: code 1 Trust your Spark and code 2 Pair this phone, side by side, waiting for the phone">
+  <img src="docs/assets/screenshots/setup-console-light.png" alt="Console, Add a phone: the brain emblem, the small Presence entity and the menu button in the header; below, code 1 Trust your Spark and code 2 Pair this phone, side by side, waiting for the phone">
 </picture>
 <br><sub><b>Console · Add a phone.</b> Two codes; the page says by itself when the phone has paired.</sub>
 </td>
@@ -332,7 +336,7 @@ In the console, choose **Add a phone** (or run `nsf add-phone`). Then, on the ph
    The page says **This phone trusts your Spark** when it works.
 2. **Scan code 2.** Pocket opens with the pairing filled in. Tap **Pair**: the phone shows **Paired with Spark**, the console **Your phone is paired**.
 
-Optional: add Pocket to the home screen to open it like an app (on an iPhone that will use push, pair from that icon), and keep the pairing across tab closes with **Keep episodes on this device** → a passphrase of at least 12 characters → **Keep pairing in this vault for 24 hours**.
+Optional: add Pocket to the home screen to open it like an app (on an iPhone that will use push, pair from that icon), and keep the pairing across tab closes: menu → **Memory** → **Keep episodes on this device** → a passphrase of at least 12 characters → **Keep pairing in this vault for 24 hours**.
 
 <details>
 <summary><b>Why the certificate, what the codes contain, and if you can't scan</b></summary>
@@ -351,15 +355,15 @@ Every new device does code 1 once. Then:
 
 | To add | How |
 |---|---|
-| **Your own tablet** (same family: it sees, follows and cancels the same questions) | On the paired phone: Your Spark → **Link my phone or tablet**. Enter the code on the tablet under Your Spark → **Pair** (5 minutes) |
+| **Your own tablet** (same family: it sees, follows and cancels the same questions) | On the paired phone: menu → **Spark** → **Link my phone or tablet**. On the tablet: menu → **Spark**, enter the code → **Pair** (5 minutes) |
 | **Another person** (their own family: they see none of your questions) | Console → **Add a phone** again; they scan both codes |
 
 A family holds at most 6 devices. `nsf pocket list-pairings` shows them and `nsf pocket erase-pairing LABEL [--family]` removes one or a whole family.
 
 ### Step 6: Ask across devices
 
-1. **Phone:** **Research** → type a question → **Submit**. It goes from Queued through Discovering, Reading, Evaluating and Synthesizing to Completed.
-2. **Tablet:** the question appears within 10 seconds. **Open** follows it.
+1. **Phone:** on Presence (or menu → **Research**) type a question → **Submit**. It goes from Queued through Discovering, Reading, Evaluating and Synthesizing to Completed.
+2. **Tablet:** menu → **Research**: the question appears within 10 seconds. **Open** follows it.
 3. **The report:** the model-written answer first (with a model configured), each sentence with its [n] citations and claim states; then the extractive summary with quoted evidence and dated sources.
 
 Any device of the family can cancel, continue or review a question. If the phone loses its connection, the question waits under **Waiting to send** and goes out by itself, once, when the Spark can be reached again (or tap **Send now**). A family may submit 10 questions an hour. Pocket refuses questions that contain e-mail addresses, phone numbers, network addresses, file paths, secrets or names the owner marked private.
@@ -647,6 +651,8 @@ nsf graph migration undo --db FILE --owner-approved    # put the old rule and gr
 
 ## Pocket, the phone interface
 
+Pocket opens on **Presence**: the entity, and under it the ask box once the device is paired. The header shows the brain emblem, which returns to Presence, the small entity on the pages that do not show it themselves, and the menu button; the menu lists **Presence**; **Research**, when the paired Spark offers research or this device holds saved answers or questions waiting to send; **Voice**, when the paired Spark offers it; **Field session**, **Memory**, **Evening review**, **Spark** (pairing, linked devices, notices) and **Appearance**. While sensing, dictation or the voice microphone is on, a chip in the header says so on every page and opens a short list with that capture's own stop; changing page never starts or stops a capture.
+
 Run `nsf pocket serve`, open `http://localhost:8765` on that computer, and try a sound or light check. Sensors start off, and nothing leaves the device before pairing. The field workspace works offline, and its optional vault combines sound or device metrics with a goal, a prediction and later feedback. For phones and tablets, follow the [Quick start](#quick-start); the **[Pocket guide](mobile/README.md)** covers the native collectors, offline use and privacy controls.
 
 ## Web Cortex: governed web research
@@ -819,8 +825,8 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **9506 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs) |
-| Browser end-to-end (`tests/e2e`) | **238 passed**, 1 skipped (opt-in degraded-voice test). In the full run 235 passed at once and 3 Pocket and voice tests passed when run again: two had met a network change on the host, and one Pocket layout test is intermittent (on the commit before this one too) |
+| Quality gate (`bash scripts/check.sh`) | **13551 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 20 JavaScript checks pass. On the reference host the tests are run folder by folder |
+| Browser end-to-end (`tests/e2e`) | **454 passed** in Chromium, in 30 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in five runs of its file and passed in the other four; the cause is not known |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |

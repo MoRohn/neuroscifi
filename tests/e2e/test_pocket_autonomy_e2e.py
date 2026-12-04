@@ -5,6 +5,7 @@ import time
 
 from playwright.sync_api import expect
 
+import nav
 from conftest import pair
 from neuroscifi.instance import store
 from neuroscifi.webcortex import autonomy, orchestrator
@@ -31,7 +32,9 @@ def test_continue_review_evidence_and_budget_refusal(spark, new_page):
     expect(page.locator("#researchmsg")).to_have_text("Continued on your Spark.")
     expect(page.locator(".rstage")).to_contain_text("Queued")
     spark.work()
+    nav.show(page, "#refresh")             # on Your Spark (package 3C); the list is on Research
     page.locator("#refresh").click()
+    nav.go(page, "research")
     page.get_by_role("button", name="Open: " + QUESTION).first.click()
     expect(page.locator(".rstage")).to_have_text("Completed", timeout=30_000)
     page.get_by_role("button", name="Review evidence").click()

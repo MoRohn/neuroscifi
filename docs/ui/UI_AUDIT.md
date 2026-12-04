@@ -14,7 +14,7 @@ coarse pointers). Then the same in Firefox and WebKit. The result is the design 
 |---|---|---|
 | Chromium 153 (`/usr/bin/chromium`) | real, headless | the full matrix above; touch (`has_touch`, `is_mobile`) emulation for phones and tablets; `forced-colors: active`; the whole e2e suite and the new `test_ui_matrix.py` |
 | Firefox 157 (Playwright build) | real, headless | phone (390, touch), tablet (768) and desktop (1280, 1920) layouts of both apps, light and dark |
-| WebKit 27.2 (Playwright WPE build, the Safari engine) | real, headless, after supplying its missing Ubuntu libraries (ICU 74, libxml2, flite, libbacktrace) locally; Pocket with service workers blocked, because this build stalls the page while a worker installs (the same with the code before this work; Safari itself supports them) | the same as Firefox |
+| WebKit 27.2 (Playwright WPE build, the Safari engine) | real, headless, after supplying its missing Ubuntu libraries (ICU 74, libxml2, flite, libbacktrace) locally; Pocket with service workers blocked at the time. The stall was later traced (docs/presence-project/WEBKIT_RUNTIME.md, "Limits of this WebKit", 2026-12-03): the worker is not the cause; Pocket's call `(await navigator.serviceWorker.ready).pushManager.getSubscription()` replaces the page's process underneath Playwright in this build, so the suite now stubs that one call to `null` in WebKit and runs Pocket with its real worker. Whether Safari on a real device is affected is not known | the same as Firefox |
 
 Not available here: real iOS/Android devices, Windows High Contrast with real system palettes, macOS font
 rendering. Those conventions are implemented to their specifications (safe areas, theme-color,

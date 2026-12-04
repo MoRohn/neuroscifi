@@ -1,56 +1,143 @@
-/* Pocket layout on the shared design system (/presence/ui.css, docs/ui/DESIGN_SYSTEM.md): tokens only, no literal
-   colours. Phone first and one-handed: the presence entity stands on a stage above the questions, sections are cards,
-   navigation is a sticky row of chips, the message bar sits above the home indicator. Tablets get two columns. */
-:root { --page-max: 620px; }
-@media (min-width: 760px) { :root { --page-max: 1120px; } }
-/* a phone held sideways: keep the stage and the input on one screen */
-@media (max-height: 500px) and (orientation: landscape) { :root { --stage-size: 132px; } }
-html { scroll-padding-top: 76px; scroll-padding-bottom: 6rem; }
+/* Pocket layout on the design system (/presence/ui.css, docs/ui/DESIGN_SYSTEM.md) and the shared shell
+   (/presence/shell.css: the header, the menu, the attention chip, the three hosts of the entity; PRESENCE_ARCHITECTURE
+   §3.3, §4, §6). Tokens only, no literal colours. One destination at a time (presence/pocket-boot.mjs): Presence holds
+   the entity, its word and line, and the composer; every other page is cards in one column. */
+:root { --page-max: 720px; }
 body { overscroll-behavior-y: none; }
-header, main, footer { --edge: max(var(--gutter), calc((100% - var(--page-max)) / 2 + var(--gutter)));
-  padding-left: max(var(--edge), var(--safe-l)); padding-right: max(var(--edge), var(--safe-r)); }
-main { padding-bottom: var(--sp-8); }
 main:focus { outline: none; }
-footer { padding-top: var(--sp-2); padding-bottom: calc(var(--safe-b) + var(--sp-6)); font-size: var(--fs-xs); color: var(--ink-muted); text-align: center; }
+footer { padding: var(--sp-2) max(var(--gutter), var(--safe-r)) calc(var(--safe-b) + var(--sp-6)) max(var(--gutter), var(--safe-l));
+  font-size: var(--fs-xs); color: var(--ink-muted); text-align: center; }
+/* Presence holds the entity, its word and line, and the composer: the footer's note shows on every other page */
+:root.shell-root[data-view="presence"] footer { display: none; }
 
-/* ---- header: the brand slot (wordmark) and the pairing state ---- */
-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3);
-  min-height: 60px; padding-top: calc(var(--safe-t) + 10px); padding-bottom: 10px; background: var(--surface);
-  border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
-.brand { display: inline-flex; flex: none; color: var(--ink); font-weight: 750; letter-spacing: -.025em; font-size: 1.05rem; }
-header .presence-host { margin-left: auto; }
-header .presence-host:empty { display: none; }
-#linkstate { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px 4px 10px; border: 1px solid var(--line);
-  border-radius: var(--r-pill); background: var(--bg); color: var(--ink-muted); font-size: var(--fs-xs); font-weight: 650; white-space: nowrap; }
-#linkstate::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 2px solid currentColor; }
+/* ---- one destination at a time: the sections of the other pages are set aside (pocket-boot.mjs data-off); until the
+   router has run, only Presence shows ---- */
+:root.shell-root main > [data-off] { display: none !important; }   /* above any page's own display (section.home) */
+:root.shell-root:not([data-view]) main > section:not(#home) { display: none; }
 
-/* ---- page title and section navigation ---- */
-h1 { font-size: var(--fs-2xl); margin: var(--sp-6) 0 var(--sp-1); }
+/* ---- header (the shell's): the brain emblem, the compact host of the entity, the attention chip, the menu button.
+   The link state (#linkstate) is the chip's text source and stays visually hidden (.vh). ---- */
+.presence-host:empty { display: none; }
+/* the compact host is centred on the header's width (RESPONSIVE_SPEC §4), whatever the chip beside the menu holds */
+header > [data-stage="compact"] { position: absolute; inset-block: var(--safe-t) 0; inset-inline: 0; margin-inline: auto;
+  inline-size: max-content; display: flex; align-items: center; }
+/* its panel is anchored under the figure, centred on the page and inside it; phones keep the bottom sheet (theme.css) */
+@media (min-width: 481px) {
+  header > [data-stage="compact"] .pc-panel { left: 50%; right: auto; transform: translateX(-50%);
+    max-block-size: calc(100svh - var(--header-h) - var(--safe-t) - 16px); overflow: auto; overscroll-behavior: contain; }
+}
+
+/* ---- the frame: the adjacent host and the page (the shell lays them out together in Workspace) ---- */
+.shell-frame { padding: 0 max(var(--gutter), var(--safe-r)) var(--sp-8) max(var(--gutter), var(--safe-l)); }
+main { min-width: 0; }
+:root.shell-root:not([data-mode="presence"]) main { max-inline-size: var(--page-max); margin-inline: auto; padding-block-start: var(--sp-4); }
+:root.shell-root[data-mode="workspace"] main { margin-inline: 0; }
+/* beside a Workspace page the entity stands at the frame's start edge: its panel opens from there, inside the gutters */
+@media (min-width: 481px) {
+  .stage-adjacent .pc-panel { left: auto; right: auto; inset-inline-start: 0; inset-inline-end: auto; transform: none;
+    max-inline-size: calc(100vw - 2 * var(--gutter)); }
+}
+
+/* ---- Presence: the entity, its word and one line, and the composer (RESPONSIVE_SPEC §2.3, §2.4, §3.1, §3.5) ----
+   The entity, its word and the line are one block, centred between the header and the composer's top; the composer is
+   fixed above its bottom gap, 100 % − 2G wide up to 640 / 720 px. The line's row is one line high, whether it is
+   hidden, shown or wraps. Per class: entity → word 12 / 16 / 16, word → line 4 / 8 / 8, the line's text at most
+   18 / 22 / 24 px. --ask-h is the composer's height as laid out (pocket-boot.mjs). */
+:root.shell-root { --home-word-gap: 12px; --home-line-gap: 4px; --home-line-font: min(var(--fs-line), 1.125rem); }
+:root.shell-root[data-device="tablet"] { --home-word-gap: 16px; --home-line-gap: 8px; --home-line-font: min(var(--fs-line), 1.375rem); }
+:root.shell-root[data-device="desktop"] { --home-word-gap: 16px; --home-line-gap: 8px; --home-line-font: min(var(--fs-line), 1.5rem); }
+/* the pages that show the fixed composer keep a focused or scrolled-to element above it (WCAG 2.2 2.4.11; §7.2) */
+:root.shell-root:is([data-view="presence"], [data-view="research"]) {
+  scroll-padding-block-end: calc(var(--ask-h, var(--composer-h)) + var(--composer-gap-b) + 8px); }
+:root.shell-root[data-view="presence"] .shell-frame { padding-block-end: 0; }
+:root.shell-root section.home { display: grid; justify-items: center; text-align: center; margin: 0; border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+  grid-template-rows: 1fr auto calc(var(--home-line-gap) + var(--home-line-font) * 1.3) auto 1fr;
+  min-block-size: calc(100svh - var(--header-h) - var(--safe-t));
+  padding: 0 0 calc(var(--ask-h, var(--composer-h)) + var(--composer-gap-b)); }
+#stageHero { grid-row: 2; min-block-size: 0; margin: 0; padding: 0; }
+#stageHero .pc-toggle { gap: var(--home-word-gap); padding: 0; border-width: 0; }
+#stageHero .pc-word { font-size: var(--fs-state); line-height: 16px; font-variant-caps: all-small-caps; letter-spacing: .04em; }
+.presence-line { grid-row: 3; align-self: start; margin: var(--home-line-gap) 0 0; max-width: var(--measure);
+  font-size: var(--home-line-font); line-height: 1.3; color: var(--ink-muted);
+  /* as many lines as fit above the composer (pocket-boot.mjs measures --line-fits), the rest cut with an ellipsis;
+     the whole sentence stays its text for screen readers */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--line-fits, 3); overflow: hidden; }
+.presence-line[hidden] { display: none; }
+/* before pairing, one paragraph saying where pairing starts (ADR-043), under the line */
+.home .nudge { grid-row: 4; margin: var(--sp-3) 0 0; text-align: start; }
+@media (min-width: 481px) {
+  #stageHero .pc-panel::after { content: ''; position: absolute; inset-block-start: 100%; inset-inline-start: 0;
+    inline-size: 1px; block-size: calc(var(--ask-h, var(--composer-h)) + var(--composer-gap-b) + 8px); }
+}
+/* the composer: today's research form and its status line (package 5F replaces the form with the shared ask box) */
+:root.shell-root .pocket-ask { position: fixed; z-index: 6; inset-block-end: var(--composer-gap-b);
+  inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r)); margin-inline: auto;
+  max-inline-size: var(--composer-max); }
+/* As compact as today's research form allows, every word and control of it kept (package 5F's ask box brings §3.5's
+   52 / 56 px): the field's label with its counter first (one row where both fit), then the field with Dictate (when
+   this device can) and Submit on one row, then the kind of research with the hint under Submit; nothing reserved for
+   an empty hint or status line. */
+#researchform { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2);
+  padding: calc((var(--composer-h) - var(--control-h)) / 2 - 1px); border: 1px solid var(--line-strong);
+  border-radius: var(--composer-radius); background: var(--surface); box-shadow: var(--shadow-1); text-align: start; }
+#researchform:has(#objective:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-gap); }
+/* the rows end where the words above say: an empty full-width item closes the first row and another the second */
+#researchform::before, #researchform::after { content: ""; flex: 0 0 100%; block-size: 0; }
+#researchform::before { order: 1; }
+#researchform::after { order: 4; }
+#researchform > label[for="objective"] { order: 0; flex: 1 1 auto; margin: 2px 4px 0; }
+#objectivecount { order: 0; flex: 0 1 auto; margin: 2px 4px 0 auto; }
+/* the field grows with what is typed, to six lines and at most 40svh, then scrolls (§3.5) */
+#researchform #objective { order: 1; flex: 1 1 0; inline-size: auto; min-inline-size: 0; min-block-size: var(--control-h);
+  block-size: var(--control-h); max-block-size: min(40svh, calc(6lh + 20px)); margin: 0; padding-block: 10px;
+  border: 0; background: transparent; resize: none; font-size: max(16px, var(--fs-md)); }
+@supports (field-sizing: content) { #researchform #objective { field-sizing: content; block-size: auto; } }
+#researchform #objective:focus-visible { outline: none; }
+#researchform > .buttons { flex: none; margin: 0; flex-wrap: nowrap; }
+#researchform > .buttons:has(#dictate) { order: 2; }
+#researchform > .buttons:has(#dictate[hidden]) { display: none; }
+#researchform > .buttons:has(#researchsubmit) { order: 3; }
+#researchform > .buttons > button { flex: none; block-size: var(--control-h); border-radius: calc(var(--composer-radius) - 4px); }
+#researchform > label[for="researchmode"] { order: 5; flex: none; margin: 0 4px; font-size: var(--fs-sm); }
+#researchform #researchmode { order: 6; flex: 1 1 8rem; inline-size: auto; min-inline-size: 0; margin: 2px 0 0; }
+#researchsubmithint { order: 7; flex: 1 1 12rem; margin: 2px 4px 0; }
+#researchsubmithint:empty { display: none; }
+/* the composer's status line, and on Your Spark the outcome of its notices' switches (pocket-boot.mjs moves it) */
+#researchmsg { margin: var(--sp-1) 0 0; padding: var(--sp-1) var(--sp-3); border-radius: var(--r-md); background: var(--surface);
+  font-size: var(--fs-sm); box-shadow: var(--shadow-1); }
+/* empty, it takes no room but stays in the accessibility tree, so its first message is announced */
+#researchmsg:empty { margin: 0; padding: 0; box-shadow: none; }
+/* Research keeps the composer for the next question: its last rows scroll above it */
+:root.shell-root[data-view="research"] main { padding-block-end: calc(var(--ask-h, var(--composer-h)) + var(--composer-gap-b) + var(--sp-4)); }
+
+/* ---- the adjacent host (§2.6, §3.2): the entity's square inside the band with its word beside it (upright), or
+   inside the column with its word under it (held sideways, §2.4: 197 px at 1180×820, 96 px at 844×390); the band is
+   opaque and sticky under the header (shell.css), and what it holds never runs past it ---- */
+:root.shell-root #stageAdjacent { padding: 0; }
+:root.shell-root #stageAdjacent .pc-toggle { flex-direction: var(--adjacent-flow); padding: 0; }
+/* a focused or scrolled-to element is never under the band either (§7.2): upright, the band is under the header */
+:root.shell-root[data-mode="workspace"][data-orient="portrait"]:is([data-device="phone"], [data-device="tablet"]) {
+  scroll-padding-block-start: calc(var(--header-h) + var(--safe-t) + var(--adjacent-band-h) + 8px); }
+
+/* ---- the light measurement's frame reader (mobile.js acquire): in the document, so WebKit starts the camera stream,
+   and nothing a person sees, reaches or hears ---- */
+.frame-reader { position: fixed; inset-block-start: 0; inset-inline-start: 0; inline-size: 1px; block-size: 1px;
+  opacity: 0; pointer-events: none; }
+
+/* ---- page text ---- */
 .intro { color: var(--ink-muted); max-width: 54ch; margin: 0 0 var(--sp-4); }
 h2 { font-size: var(--fs-lg); margin: 0 0 var(--sp-3); }
+h2:focus { outline: none; }
 h3 { font-size: 1rem; margin: var(--sp-4) 0 var(--sp-1); }
 h4 { font-size: .95rem; margin: var(--sp-4) 0 var(--sp-1); }
 p { margin: var(--sp-2) 0 var(--sp-3); }
-nav { position: sticky; top: 0; z-index: 8; display: flex; gap: var(--sp-2); margin: 0 calc(-1 * var(--gutter)) var(--sp-2);
-  padding: var(--sp-2) var(--gutter); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
-  background: var(--bg); background: color-mix(in srgb, var(--bg) 90%, transparent);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sp-6)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sp-6)), transparent); }
-nav::-webkit-scrollbar { display: none; }
-nav a { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--line);
-  border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap;
-  box-shadow: var(--shadow-1); transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out); }
-nav a:hover { border-color: var(--line-strong); text-decoration: none; }
-nav a:active { background: var(--surface-muted); }
-nav a:last-child { margin-right: var(--sp-6); }
 
-/* ---- sections are cards; the stage above them has none (calm around the entity) ---- */
-.workspace > div { min-width: 0; }
+/* ---- sections are cards ---- */
 section { margin: 0 0 var(--sp-4); padding: var(--sp-5); background: var(--surface); border: 1px solid var(--line);
   border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
 section section { margin: var(--sp-3) 0; padding: var(--sp-4); background: var(--surface-muted); box-shadow: none; border-radius: var(--r-md); }
 section[hidden] { display: none !important; }
-.fieldcol > .presence-stage { margin: 0 0 var(--sp-2); }
 #sensor { background: var(--primary-soft); border-color: var(--primary-line); }
 .status { display: flex; align-items: center; gap: var(--sp-2); }
 .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-muted); }
@@ -83,6 +170,11 @@ small { display: block; color: var(--ink-muted); }
   margin: var(--sp-3) 0 0; padding: 6px 6px 6px var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--r-md);
   background: var(--surface); box-shadow: var(--shadow-2); }
 #message { margin: 0; flex: 1; }
+/* above the composer on the pages that have one; on Presence out of the page's flow, which fits the screen */
+:root.shell-root:is([data-view="presence"], [data-view="research"]) #messagebar {
+  bottom: calc(var(--ask-h, var(--composer-h)) + var(--composer-gap-b) + 8px); }
+:root.shell-root[data-view="presence"] #messagebar:not(:has(#message:empty)) { position: fixed; margin: 0 auto;
+  inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r)); max-inline-size: var(--composer-max); }
 #messagebar:has(#message:empty) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 #messagebar:has(#message:empty) #dismiss { visibility: hidden; }
 
@@ -158,28 +250,15 @@ blockquote small { font-family: var(--font-sans); font-size: var(--fs-sm); margi
 /* ADR-065: the caution where an answer rests on sources that cannot be shown independent (hue only for warn) */
 .rcaution { margin: var(--sp-1) 0 var(--sp-3); padding: var(--sp-1) var(--sp-3); border-left: 3px solid var(--warn); border-radius: 0 var(--r-sm) var(--r-sm) 0; color: var(--ink); background: var(--warn-soft); font-size: .92em; }
 
-/* ---- phones: full-width actions within thumb reach ---- */
+/* ---- phones: full-width actions within thumb reach (the composer keeps its buttons beside the field) ---- */
 @media (max-width: 559.98px) {
   section { padding: var(--sp-4); border-radius: var(--r-md); }
   .buttons > button { flex: 1 1 auto; }
-  #researchsubmit, #predict, #save { flex-basis: 100%; }
-  h1 { margin-top: var(--sp-5); }
-}
-/* ---- tablets and wider: two columns (questions and sessions | sensing and pairing) ---- */
-@media (min-width: 760px) {
-  .workspace { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--sp-6); align-items: start; }
-  .fieldcol, .sensorcol { align-self: start; }
-  h1 { margin-top: var(--sp-7); }
-  nav { margin-bottom: var(--sp-4); }
-}
-@media (min-width: 1100px) {
-  .workspace { gap: var(--sp-7); }
-  .fieldcol > .presence-stage { padding-top: var(--sp-6); padding-bottom: var(--sp-5); }
+  #predict, #save { flex-basis: 100%; }
 }
 
 @media (forced-colors: active) {
-  nav { -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; }
-  section, #researchview, #messagebar { border: 1px solid CanvasText; }
+  section, #researchview, #messagebar, #researchform { border: 1px solid CanvasText; }
   .dot, .rstage::before { forced-color-adjust: none; background: CanvasText; }
   #sensor[data-live="yes"] .dot { background: Highlight; }
 }
