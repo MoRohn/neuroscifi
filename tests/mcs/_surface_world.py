@@ -1,5 +1,5 @@
 """Staged individuals for the tests of MCS's registries and surfaces (tests/mcs/test_competence.py, test_status.py,
-test_cli.py): the states a new owner meets first, and one with enough outcomes for figures. Everything goes through
+test_cli_w1.py): the states a new owner meets first, and one with enough outcomes for figures. Everything goes through
 the product's own functions (evidence.observe, executive.decide, executive.resolve), except the Web Cortex's own
 settled predictions, which are rows as the ledger's tests write them.
 
