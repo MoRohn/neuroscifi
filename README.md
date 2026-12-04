@@ -69,6 +69,8 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 
 **One entity, one menu.** The console and Pocket share one shell. The header holds the brain emblem (it returns to Presence), the small entity on the pages where it is not in the page itself, a chip that lights up while something needs you or a microphone, camera or sensor is on, and the menu button. The menu is compact and searchable (`Ctrl K`, `⌘ K` or `/`) and lists every page under four groups: Presence, Workspace, Mind and System. There is no permanent sidebar. Every older address still opens the page that holds it.
 
+**One place to ask.** On the console, Presence and Research share one ask box: a field, a microphone icon and Send, always in the same places. There is no kind of research to choose: NeuroSciFi picks it from the question (a claim check when the wording asks whether something is true) and the line that says your question is queued names what it picked. The microphone icon switches to voice mode, and **Type instead** on the Voice page switches back with your draft kept; the microphone is never on before you tap. What happens to your question (queued, a question back to you, a refusal and what to do about it) opens above the box, so the box and the entity stay where they are.
+
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entity-alive-dark.webp">
@@ -112,7 +114,7 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 </tr>
 </table>
 
-Still to come in this redesign: the entity gliding between its places (today it changes place at once), the shared ask box and its compact microphone button in both apps (Pocket's ask box is still its earlier form, which is why it sits over the page in the tablet image), and regrouped settings pages.
+Still to come in this redesign: the entity gliding between its places (today it changes place at once), the same ask box in Pocket (Pocket's is still its earlier form, with its own "Kind of research" choice, which is why it sits over the page in the tablet image), and regrouped settings pages.
 
 The shell's architecture is in [docs/ui/PRESENCE_ARCHITECTURE.md](docs/ui/PRESENCE_ARCHITECTURE.md) and its sizes in [docs/ui/RESPONSIVE_SPEC.md](docs/ui/RESPONSIVE_SPEC.md); the shared design system, the cross-device audit and a before/after gallery are in [docs/ui](docs/ui/DESIGN_SYSTEM.md).
 
