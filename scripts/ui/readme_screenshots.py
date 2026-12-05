@@ -57,6 +57,9 @@ DEFAULT_OUT = ROOT / "docs" / "assets" / "screenshots"
 PAGE_BG = {"light": "#F6F4F3", "dark": "#121011"}
 THEMES = ("light", "dark")
 MODEL = "demo-model"        # the in-process stand-in's model id, shown in the "Written by ..." label
+# What the presence endpoint reports for an individual with nothing to do. A waiting question, a running task or a
+# fault would show as another activity, and the capture of the first page would then fail.
+FIRST_ACTIVITIES = ("idle", "resting")
 SLOW_READ = 12.0            # seconds per page read of the in-progress task (under the 15 s fetch deadline)
 
 # ---- seeded public web (fixture .example hosts) --------------------------------------------------------------------
@@ -255,18 +258,18 @@ def console_research(browser, tmp, raw):
         page.goto(r.url)
         console_go(page, "research", "Research")
         tcr.enable_web(page)
-        tcr.ask(page, tcr.QUESTION, "fact_verification")
+        tcr.ask(page, tcr.CLAIM)
         tcr.finish(page)
         # The owner accepts the knowledge item the run proposed (else the entity waits for that answer, which
         # outranks reading), then asks the next question, whose page reads are slow.
         accept_questions(page)
         tcr.go(page, "research", "Research")
         slow_down(r.web, PYTHON, SLOW_READ)
-        tcr.ask(page, PYTHON_Q, "auto")
+        tcr.ask(page, PYTHON_Q)
         expect(page.locator("#report .stages li.current")).to_contain_text("Reading", timeout=60_000)
         row = page.locator("#taskList tbody tr", has_text="Zephyr")
         row.get_by_role("button", name=re.compile("^Open research task")).click()
-        expect(page.locator("#report .question")).to_have_text(tcr.QUESTION)
+        expect(page.locator("#report .question")).to_have_text(tcr.CLAIM)
         expect(page.locator("html[data-inflight='0']")).to_have_count(1)
         if os.environ.get("NSF_SHOTS_DEBUG"):
             page.screenshot(path=str(raw / "console-research-full.png"), full_page=True)
@@ -285,6 +288,43 @@ def console_research(browser, tmp, raw):
     finally:
         r.close()
         model.stop()
+    return shots
+
+
+# ---- first open: before the first question ------------------------------------------------------------------------
+def first_open(browser, tmp, raw):
+    """The console of an individual that has just been created, as its first page shows it: nothing asked, nothing
+    answered, nothing waiting. The entity alone, and the ask box under it. Nothing is set by script: the capture
+    fails if the instance holds a research task, an open question or anything else the entity would show."""
+    folder = tmp / "first"
+    folder.mkdir()
+    r = research_console(folder)
+    shots = {}
+    try:
+        with closing(store.open_existing(r.path)) as db:
+            tasks = db.execute("SELECT count(*) FROM web_tasks").fetchone()[0]
+        if tasks:
+            raise SystemExit(f"first open: the new individual already holds {tasks} research task(s)")
+        ctx = context(browser, 1440, 900, "light")
+        page = ctx.new_page()
+        page.goto(r.url)
+        expect(page.locator("#h-presence")).to_be_visible()
+        expect(page.locator("html[data-inflight='0']")).to_have_count(1)
+        calm = page.locator("[data-presence-dock] .nsf-presence:is(" +
+                            ", ".join(f"[data-activity='{a}']" for a in FIRST_ACTIVITIES) + ")")
+        expect(calm).to_have_count(1, timeout=30_000)
+        for theme in THEMES:
+            page.emulate_media(color_scheme=theme)
+            mask(page, [["#instanceId", "demo"]])
+            page.evaluate("window.scrollTo(0, 0)")
+            settle(page, 900)
+            expect(calm).to_have_count(1)
+            path = raw / f"first-open-{theme}.png"
+            snap(page, path, path.stem)
+            shots[theme] = path
+        ctx.close()
+    finally:
+        r.close()
     return shots
 
 
@@ -890,7 +930,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--only", default="",
-                    help="comma-separated subset of console,pocket,hero,voice,entity,setup,artifacts (hero also "
+                    help="comma-separated subset of first,console,pocket,hero,voice,entity,setup,artifacts (hero also "
                          "captures console and pocket)")
     ap.add_argument("--keep-raw", type=Path, help="also keep the device-scale-2 PNG captures here")
     a = ap.parse_args()
@@ -905,6 +945,9 @@ def main():
             browser = chromium(pw)
             try:
                 caps = {}
+                if want("first"):
+                    for theme, path in first_open(browser, tmp, raw).items():
+                        written += encode(path, a.out, f"first-open-{theme}", 1600)
                 if want("console") or want("hero"):
                     for theme, path in console_research(browser, tmp, raw).items():
                         caps[("console", theme)] = path

@@ -8,8 +8,8 @@
 ![Version](https://img.shields.io/badge/version-0.7.0-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-13582%20passed-3A3437)
-![Browser](https://img.shields.io/badge/browser%20e2e-469%20passed-3A3437)
+![Tests](https://img.shields.io/badge/tests-13607%20passed-3A3437)
+![Browser](https://img.shields.io/badge/browser%20e2e-565%20passed-3A3437)
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
 
@@ -19,10 +19,10 @@
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
-  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone. Each header shows only the brain emblem and a menu button. On the console the Presence entity sits beside a cited research report; on the tablet it sits in a band above one; on the phone it stands large above the ask box. On all three it is reading sources.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/first-open-dark.png">
+  <img src="docs/assets/screenshots/first-open-light.png" width="100%" alt="NeuroSciFi as it first opens, before anything has been asked: a header with only the brain emblem and the menu button, the Presence entity resting in the middle of an otherwise empty page, and one ask box at the bottom with a microphone icon.">
 </picture>
-<br><sub>One individual, every device. The Presence entity is the centre of every view and shows what NeuroSciFi is really doing; everything else is one menu away.</sub>
+<br><sub>How NeuroSciFi opens: the entity, and one place to ask. Nothing has been asked yet, so nothing else is on the page. The entity shows what NeuroSciFi is really doing; everything else is one menu away.</sub>
 </div>
 
 ---
@@ -59,7 +59,17 @@ The **[34-page architecture brief](NeuroSciFi_Architecture.pdf)** (editable as [
 
 All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting.
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
+  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone. Each header shows only the brain emblem and a menu button. On the console the Presence entity sits beside a cited research report; on the tablet it sits in a band above one; on the phone it stands large above the ask box. On all three it is reading sources.">
+</picture>
+<br><sub><b>One individual, every device.</b> The same entity on the console, a tablet and a phone, here while a question is being read.</sub>
+</p>
+
 **One entity, one menu.** The console and Pocket share one shell. The header holds the brain emblem (it returns to Presence), the small entity on the pages where it is not in the page itself, a chip that lights up while something needs you or a microphone, camera or sensor is on, and the menu button. The menu is compact and searchable (`Ctrl K`, `⌘ K` or `/`) and lists every page under four groups: Presence, Workspace, Mind and System. There is no permanent sidebar. Every older address still opens the page that holds it.
+
+**One place to ask.** On the console, Presence and Research share one ask box: a field, a microphone icon and Send, always in the same places. There is no kind of research to choose: NeuroSciFi picks it from the question (a claim check when the wording asks whether something is true) and the line that says your question is queued names what it picked. The microphone icon switches to voice mode, and **Type instead** on the Voice page switches back with your draft kept; the microphone is never on before you tap. What happens to your question (queued, a question back to you, a refusal and what to do about it) opens above the box, so the box and the entity stay where they are.
 
 <p align="center">
 <picture>
@@ -74,9 +84,9 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 <td width="62%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-research-dark.png">
-  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the Presence entity in a column on the left, reading sources; beside it a finished report with its stages, a model-written answer, citations and claim states">
+  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the Presence entity in a column on the left, reading sources; beside it a finished report with its stages, a model-written answer, citations and claim states; at the bottom the ask box, and above it the state of the next question (Reading) with Open and Cancel">
 </picture>
-<br><b>Owner console · Research.</b> The entity stays beside the work. The report shows the model-written answer with citations, each claim's verification state, the knowledge gaps and the quoted evidence.
+<br><b>Owner console · Research.</b> The entity stays beside the work. The report shows the model-written answer with citations, each claim's verification state, the knowledge gaps and the quoted evidence. The ask box stays at the bottom, with the state of the question just asked above it.
 </td>
 <td width="38%" valign="top">
 <picture>
@@ -90,9 +100,9 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/voice-dark.png">
-  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, lower part: the Start voice check button, the field for a typed question, and a transcript in which a typed question gets a template reply and then a model-written, cited answer">
+  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, lower part: the Start voice check button, the field for a typed question, a transcript in which a typed question gets a template reply and then a model-written, cited answer, and at the bottom the button Type instead">
 </picture>
-<br><b>Voice.</b> Speak or type; the same research path answers, and every reply says how it was made.
+<br><b>Voice.</b> Speak or type; the same research path answers, and every reply says how it was made. <b>Type instead</b> returns to the ask box.
 </td>
 <td valign="top">
 <picture>
@@ -104,7 +114,7 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 </tr>
 </table>
 
-Still to come in this redesign: the entity gliding between its places (today it changes place at once), the shared ask box and its compact microphone button in both apps (Pocket's ask box is still its earlier form, which is why it sits over the page in the tablet image), and regrouped settings pages.
+Still to come in this redesign: the entity gliding between its places (today it changes place at once), the same ask box in Pocket (Pocket's is still its earlier form, with its own "Kind of research" choice, which is why it sits over the page in the tablet image), and regrouped settings pages.
 
 The shell's architecture is in [docs/ui/PRESENCE_ARCHITECTURE.md](docs/ui/PRESENCE_ARCHITECTURE.md) and its sizes in [docs/ui/RESPONSIVE_SPEC.md](docs/ui/RESPONSIVE_SPEC.md); the shared design system, the cross-device audit and a before/after gallery are in [docs/ui](docs/ui/DESIGN_SYSTEM.md).
 
@@ -825,8 +835,8 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **13582 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 20 JavaScript checks pass. On the reference host the tests are run folder by folder; CI runs them as 13 jobs side by side |
-| Browser end-to-end (`tests/e2e`) | **469 passed** in Chromium, in 30 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in five runs of its file and passed in the other four; the cause is not known |
+| Quality gate (`bash scripts/check.sh`) | **13607 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 22 JavaScript checks pass. On the reference host the tests are run folder by folder; CI runs them as 13 jobs side by side |
+| Browser end-to-end (`tests/e2e`) | **565 passed** in Chromium, in 31 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file) and has passed in every run since; the cause is not known |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |

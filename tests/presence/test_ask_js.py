@@ -1,9 +1,10 @@
 """Runs the composer's checks (tests/js/ask_check.mjs) under node: ask-state.mjs's four mappings against fixtures built
-from the real producers, each line compared with today's words (the node check reads console.js, the console's
-index.html, research-ui.mjs and Pocket's index.html at HEAD with `git show` and runs today's helpers on the same
-fixtures); ask.mjs in a fake DOM (one path to the server, the override after a privacy refusal, focus, the count, the
-hint, the announcement's rate, capture, ids, dispose); ask.css against RESPONSIVE_SPEC's numbers; and no privacy
-sentence in the composer (owner decision O27)."""
+from the real producers, each line compared with today's words (the node check reads the console's console.js and
+index.html as they were before ASK-A, and research-ui.mjs and Pocket's index.html, from the baseline stored in
+tests/js/ask_baseline.mjs, no git needed, and runs today's helpers on the same fixtures); ask.mjs in a fake DOM (at rest, the microphone and Send, one path to the
+server, the override after a privacy refusal, focus, the count from 80 %, the one state line, the announcement's
+rate, ids, its height, dispose); ask.css against RESPONSIVE_SPEC's numbers; no privacy sentence in the composer
+(owner decision O27); and no kind of research (the owner's words of 2026-12-04)."""
 from pathlib import Path
 import subprocess
 

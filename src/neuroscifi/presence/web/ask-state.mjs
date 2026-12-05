@@ -5,7 +5,7 @@
 //   fromSubmit(outcome, {app, workerMissing})          what one submit came back with (console.js submitResearch;
 //                                                      Pocket's research_submit and its outbox, research-ui.mjs:874-905)
 //   fromOutbox(entries, online, {...})                 Pocket's waiting questions (outbox.mjs rows)
-//   fromDraft(text, limits, {app, mode})               the field's text against the real limits
+//   fromDraft(text, limits, {app})                     the field's text against the real limits
 // Each returns a frozen view model; the same input always gives a deep-equal output. No next(), no record of a request,
 // no clock, no DOM, no network. Unknown or malformed input gives the honest "cannot tell" model, never a throw.
 //
@@ -22,7 +22,8 @@ export const TONES = Object.freeze(['normal', 'warn', 'danger']);
 export const ACTIONS = Object.freeze(['open', 'cancel', 'resume', 'run-again', 'continue', 'web-on', 'edit', 'remove',
   'send-now']);
 // The console's 2000 characters (webcortex MAX_OBJECTIVE) inside its 8192-byte body (console/server.py MAX_TEXT_BODY)
-// less the 200 bytes askCount keeps for the rest of the body (console.js); Pocket's 300 characters and 1024 bytes
+// less the 200 bytes the console's askCount kept for the rest of the body (console.js at db49f67; the ask box counts
+// now); Pocket's 300 characters and 1024 bytes
 // (research-ui.mjs MAX, MAX_BYTES; pocket/server.py).
 export const LIMITS = Object.freeze({
   console: Object.freeze({ chars: 2000, bytes: 8192, reserve: 200 }),
@@ -41,10 +42,10 @@ export const TEXT = Object.freeze({
     partial: 'Done, partly', waiting: 'Waiting to send', stopped: 'Offline',
   }),
   // both apps: the composer's own controls (RESPONSIVE_SPEC §3.5), the placeholder (owner decision O4) and the two
-  // sentences for input that says nothing true
+  // sentences for input that says nothing true. No "Kind of research": the owner's words of 2026-12-04 removed the
+  // selector, and every question is sent as the automatic choice.
   both: Object.freeze({
     placeholder: 'Ask a question to research…', more: 'More', talk: 'Talk', attach: 'Choose files',
-    mode: 'Kind of research',
     unknown: 'Cannot tell what is happening with this question.',
     unknownSubmit: 'Cannot tell whether the question was sent. It is still in the field.',
     join: '{a} · {b}', cut: '{a}…', listMore: '{a}, {b}', listTwo: '{a} and {b}',
@@ -57,7 +58,7 @@ export const TEXT = Object.freeze({
     task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
       synthesizing: 'Synthesizing', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled',
       proposed: 'Proposed (awaiting your approval)', memory: 'Answered from memory' }),
-    // console.js MODE_LABELS (modeLabel)
+    // console.js MODE_LABELS (modeLabel): the kind the server chose, named in the queued line
     mode: Object.freeze({ auto: 'Choose for me', quick_lookup: 'Quick lookup', deep_research: 'Deep research',
       fact_verification: 'Check a claim', comparative: 'Compare options', scientific: 'Scientific literature',
       technical: 'Technical (packages, releases, advisories)', continuous: 'Continuous investigation',
@@ -77,6 +78,8 @@ export const TEXT = Object.freeze({
       read: ' “{anaphor}” was read as {subject}, from your previous question.',
       history: 'Answered from what this individual has stored about “{topic}”: no web search was made.',
       refused: 'Nothing was sent. Your question contains {kinds}. Remove personal details such as e-mail addresses, phone numbers or names you marked private, or tick “Send these details to search providers anyway”.',
+      refusedEdited: 'Nothing was sent. The question you sent contains {kinds}, and you have changed it since. Send it again when it is ready.',
+      refusedOther: 'Nothing was sent. The question “{question}” contains {kinds}. Tick “Send these details to search providers anyway” to send it as written, or ask it again in your own words without them.',
       webOff: 'Web access is off for this individual, so nothing was sent. Turn it on with “Turn on web access” to research.',
       allowance: 'Today’s allowance for autonomous research is used up, so this proposal cannot start now. Approve it again tomorrow, or raise the daily allowance with `nsf web config`.',
       writesPaused: 'Writes are paused by regulation ({reason}), so nothing was saved. Free disk space, forget evidence or raise the limit, then try again.',
@@ -95,6 +98,7 @@ export const TEXT = Object.freeze({
       ended: 'This research ended: {reason}.',
       confirmTitle: 'Send private details to search providers?',
       confirmText: 'Your question contains {kinds}. If you continue, the question is sent as written to search providers and to the sites they return, which may log it. This is recorded as your authorisation for this question only.',
+      confirmTextOther: 'The question “{question}” contains {kinds}. If you continue, it is sent as written to search providers and to the sites they return, which may log it. This is recorded as your authorisation for this question only.',
       confirmOk: 'Send anyway',
     }),
     // why Send cannot be pressed (console.js syncControls: enable('askBtn', webOn, WEB_OFF_WHY))
@@ -204,8 +208,9 @@ export function clean(value) {
   const chars = [...text];
   return chars.length > FIELD_MAX ? fill(TEXT.both.cut, { a: chars.slice(0, FIELD_MAX).join('') }) : text;
 }
-// console.js short(): cut at n UTF-16 units, the last one an ellipsis
-const short = (text, n) => (text.length > n ? fill(TEXT.both.cut, { a: text.slice(0, n - 1) }) : text);
+// console.js short(), cut by code point as clean() cuts (never half of an emoji; fix round 3, N7 e): at most n
+// characters, the last one an ellipsis
+const short = (text, n) => { const chars = [...text]; return chars.length > n ? fill(TEXT.both.cut, { a: chars.slice(0, n - 1).join('') }) : text; };
 
 function deepFreeze(o) {
   for (const v of Object.values(o)) if (v && typeof v === 'object') deepFreeze(v);
@@ -216,14 +221,15 @@ const control = (shown, enabled) => ({ shown, enabled });
 const act = (app, action, extra = {}) => ({ action, label: TEXT[app].label[action], ...extra });
 
 // The one shape every mapping returns. `from` names the mapping; `line` is what the status line shows and announces;
-// `override` (with `kinds`) marks the console's privacy refusal that the owner may override. `controls`: from a task,
+// `override` (with `kinds`) marks the console's privacy refusal that the owner may override; `quote`, when not empty, is
+// the part of `line` that is the person's own question, shown as plain text. `controls`: from a task,
 // an outcome or the outbox, Send and Talk "may show" (the field's text picks one) and `enabled` is false only while a
 // submit is in flight; from a draft, they describe that draft's own text.
 function model(state, { from, word = TEXT.word[state], line = word, tone = 'normal', step = null, primary = null,
   secondary = null, accepted = false, invalid = false, override = false, kinds = [], count = null, busy = false,
-  text = null } = {}) {
+  text = null, quote = '' } = {}) {
   return deepFreeze({
-    from, state, word, line, tone, step, primary, secondary, accepted, invalid, override, kinds: [...kinds], count,
+    from, state, word, line, tone, step, primary, secondary, accepted, invalid, override, kinds: [...kinds], count, quote,
     controls: {
       send: control(text === null ? true : text, !busy && (text === null || (text && !invalid))),
       talk: control(text === null ? true : !text, !busy),
@@ -246,10 +252,15 @@ function kindList(kinds, app) {
 }
 
 // The console's confirmation before a disclosure (console.js wireResearch, askDisclose's change): the page's dialog
-// shows these words (confirmAction(title, text, okLabel)).
-export function disclosure(kinds) {
+// shows these words (confirmAction(title, text, okLabel)). `question`: a refused text the field does not hold (the
+// page's own question, ask.send): the words then name it, quoted and WHOLE (the line names it cut to 90 characters;
+// the dialog has the room and scrolls inside itself), so "anyway" never sends what the person cannot see (ASK-A fix
+// round 2, M1; fix round 3, N7 c). Control and direction-changing characters become spaces, as clean() makes them.
+export function disclosure(kinds, question = null) {
+  const said = typeof question === 'string' ? question.replace(CONTROL, ' ').trim() : '';
   return Object.freeze({ title: TEXT.console.line.confirmTitle, ok: TEXT.console.line.confirmOk,
-    text: fill(TEXT.console.line.confirmText, { kinds: kindList(kinds, 'console') }) });
+    text: said ? fill(TEXT.console.line.confirmTextOther, { kinds: kindList(kinds, 'console'), question: said })
+      : fill(TEXT.console.line.confirmText, { kinds: kindList(kinds, 'console') }) });
 }
 
 // ---- the task row ------------------------------------------------------------------------------------------------
@@ -328,7 +339,10 @@ function pocketLine(t, status, at, workerMissing) {
 //   {kind:'task', task}                       accepted: the task row (console), {id} or {id, replayed} (Pocket)
 //   {kind:'history', topic, ...}              answered from the stored record (console/server.py _web_submit)
 //   {kind:'clarify', clarify | text}          the server asks which subject a follow-up means
-//   {kind:'refused', kinds}                   the privacy screen found private data; nothing was sent
+//   {kind:'refused', kinds}                   the privacy screen found private data; nothing was sent. The console's
+//                                             ask box adds `question` (the refused text is the page's own, ask.send:
+//                                             the line names it) or `edited: true` (the person changed the field while
+//                                             it was in flight: no "send anyway", the field is not marked)
 //   {kind:'web-off'}                          409 "web access is disabled" (console) / 404 research off (Pocket)
 //   {kind:'error', status, message, code}     any other refusal: the console's in its own words (errorText), Pocket's
 //                                             by code and status (fail(); its transport message is never shown)
@@ -363,7 +377,7 @@ function submitModel(o, app, workerMissing) {
     if (!question) return unknown('submit', TEXT.both.unknownSubmit);
     return say('drafted', question, { tone: 'warn' });
   }
-  if (kind === 'refused') return refusal(own(o, 'kinds'), app);
+  if (kind === 'refused') return refusal(own(o, 'kinds'), app, own(o, 'question'), own(o, 'edited') === true);
   if (kind === 'web-off') return webOff(app);
   if (kind === 'error') {
     return app === 'pocket' ? pocketError(own(o, 'status'), own(o, 'code'))
@@ -411,7 +425,7 @@ function taskOutcome(task, app, workerMissing) {
     secondary: seen.secondary, accepted: true });
 }
 
-function refusal(kinds, app) {
+function refusal(kinds, app, question = null, edited = false) {
   if (app === 'pocket') {
     // Pocket's own check before sending (research-ui.mjs:878-883): no override, a draft to edit
     return model('drafted', { from: 'submit', line: fill(TEXT.pocket.line.refusedHere, { kinds: kindList(kinds, 'pocket') }),
@@ -421,7 +435,17 @@ function refusal(kinds, app) {
   // Every console refusal offers it: _web_submit refuses only a send without authorization (console/server.py:534-535),
   // and the console's composer always has the box (mountAsk requires its confirm).
   const list = (Array.isArray(kinds) ? kinds : []).filter((k) => typeof k === 'string').map(clean).filter(Boolean);
-  return model('awaiting_approval', { from: 'submit', line: fill(TEXT.console.line.refused, { kinds: kindList(list, 'console') }),
+  const said = kindList(list, 'console');
+  // the field was edited while the question was in flight: the refused text is gone from the screen, so there is no
+  // "send anyway" (it would send what the person removed) and the field, which holds other text, is not marked
+  if (edited) return model('drafted', { from: 'submit', line: fill(TEXT.console.line.refusedEdited, { kinds: said }), tone: 'warn' });
+  const asked = typeof question === 'string' ? short(clean(question), 90) : '';
+  if (asked) {
+    // quote: the person's own characters inside the line, shown as plain text (no `code` span; fix round 3, N7 d)
+    return model('awaiting_approval', { from: 'submit', line: fill(TEXT.console.line.refusedOther, { kinds: said, question: asked }),
+      tone: 'warn', override: true, kinds: list, quote: asked });
+  }
+  return model('awaiting_approval', { from: 'submit', line: fill(TEXT.console.line.refused, { kinds: said }),
     tone: 'warn', invalid: true, override: true, kinds: list });
 }
 
@@ -530,17 +554,19 @@ function outboxModel(entries, online, options) {
 }
 
 // ---- the draft ---------------------------------------------------------------------------------------------------
-// limits: LIMITS.console or LIMITS.pocket; app: whose count; mode: the kind of research chosen under More (Pocket
-// sends it in the body, research-ui.mjs body(), so it counts; the console counts as askCount does, with 'technical').
+// limits: LIMITS.console or LIMITS.pocket; app: whose count. Pocket's body is {objective} (no kind of research is chosen
+// any more, so none is sent); the console counts as its askCount did (console.js at db49f67), with 'technical'. count.near: the text has reached
+// NEAR of a limit (characters or bytes), from where the composer shows the count (ASK-A D5).
+export const NEAR = 0.8;
 export function fromDraft(text, limits, options = {}) {
   try {
-    return draftModel(text, limits, appOf(options), own(options, 'mode'));
+    return draftModel(text, limits, appOf(options));
   } catch {
     return unknown('draft');
   }
 }
 
-function draftModel(text, limits, app, mode) {
+function draftModel(text, limits, app) {
   const whole = (v) => typeof v === 'number' && Number.isInteger(v) && v > 0;
   const chars = own(limits, 'chars'), bytes = own(limits, 'bytes'), reserve = own(limits, 'reserve') ?? 0;
   if (typeof text !== 'string' || !whole(chars) || !whole(bytes) || !Number.isInteger(reserve) || reserve < 0 || reserve >= bytes) {
@@ -548,10 +574,8 @@ function draftModel(text, limits, app, mode) {
   }
   const n = [...text].length;
   const hasText = text.trim() !== '';
-  // the body each app counts today: askCount {objective: text, mode: 'technical'}; Pocket's body() {objective, mode?}
-  const body = app === 'pocket'
-    ? (typeof mode === 'string' && mode ? { objective: text.trim(), mode } : { objective: text.trim() })
-    : { objective: text, mode: 'technical' };
+  // the body each app counts: the console's {objective: text, mode: 'technical'} (askCount at db49f67); Pocket's body() {objective}
+  const body = app === 'pocket' ? { objective: text.trim() } : { objective: text, mode: 'technical' };
   const size = new TextEncoder().encode(JSON.stringify(body)).length;
   const room = bytes - reserve;
   const overChars = n > chars, overBytes = size > room;
@@ -568,7 +592,8 @@ function draftModel(text, limits, app, mode) {
     else if (overBytes) line = fill(L.tooLongBytes, { over: size - room });
     counted = over ? line : n ? fill(L.count, { chars: n, limit: chars }) : '';
   }
-  const count = { chars: n, bytes: size, over, text: counted };
+  const near = over || n >= NEAR * chars || size >= NEAR * room;
+  const count = { chars: n, bytes: size, over, near, text: counted };
   if (!hasText) return model('empty', { from: 'draft', line, count, text: false });
   return model('drafted', { from: 'draft', line, tone: over ? 'danger' : 'normal', invalid: over, count, text: true });
 }

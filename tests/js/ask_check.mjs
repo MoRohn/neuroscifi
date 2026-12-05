@@ -1,33 +1,44 @@
 // The composer's shared parts under node, no browser (package 5A; docs/ui/PRESENCE_ARCHITECTURE.md §7; ADR-098;
 // docs/ui/RESPONSIVE_SPEC.md §1.4, §3.4-§3.6, §6, §7).
 //   - ask-state.mjs's four mappings against fixtures built from the real producers (each names its file:line), and
-//     every line COMPARED with today's words: the console's console.js and index.html and Pocket's research-ui.mjs and
-//     index.html, all read at HEAD with `git show` (the console's two files are being changed by another lane; Pocket's
-//     two are not, and are read the same way for one rule). Today's helpers (errorText, kindList, askCount, fail,
-//     stageText, buttons, ...) are cut out of those files and run on the same fixture, and their sentence must equal
-//     the composer's.
+//     every line COMPARED with today's words: the console's console.js and index.html as they were before ASK-A
+//     replaced their research form with this ask box, and Pocket's research-ui.mjs and index.html, all four at commit
+//     db49f67, stored in ask_baseline.mjs (no git needed, and HEAD moving changes nothing). Today's helpers
+//     (errorText, kindList, askCount, fail, stageText, buttons, ...) are cut out of those files and run on the same
+//     fixture, and their sentence must equal the composer's.
 //   - every fixed sentence in TEXT is found in today's files, except the short list of new ones named below;
-//   - malformed input never throws; ask.mjs in a small fake DOM (sending, the override, focus, the count, the hint,
-//     the announcement's rate, capture, ids, dispose); ask.css against the specification; no privacy sentence (O27).
+//   - malformed input never throws; ask.mjs in a small fake DOM (at rest, the microphone and Send, sending, the
+//     override, focus, the count from 80 %, the one state line, the announcement's rate, ids, its height, dispose);
+//     ask.css against the specification; no privacy sentence (O27); no kind of research (owner's words, 2026-12-04).
 // Run by tests/presence/test_ask_js.py.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import * as BASE from './ask_baseline.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const read = (rel) => readFileSync(`${ROOT}${rel}`, 'utf8');
-const head = (rel) => execFileSync('git', ['show', `HEAD:${rel}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
+// a file as it was at the baseline commit (main at db49f67, before ASK-A), checked against its stored digest
+const before = (rel) => {
+  const f = BASE.FILES[rel];
+  assert.ok(f, `the baseline holds ${rel}`);
+  const text = gunzipSync(Buffer.from(f.gzip.join(''), 'base64')).toString('utf8');
+  assert.equal(createHash('sha256').update(text).digest('hex'), f.sha256, `${rel}: the stored baseline is whole`);
+  return text;
+};
 const A = await import('../../src/neuroscifi/presence/web/ask-state.mjs');
 const C = await import('../../src/neuroscifi/presence/web/ask.mjs');
 const ARCH = read('docs/ui/PRESENCE_ARCHITECTURE.md');
 const SPEC = read('docs/ui/RESPONSIVE_SPEC.md');
 const flat = (text) => text.replace(/\s+/g, ' ');
-// today's words
-const CJ = head('src/neuroscifi/console/web/console.js');
-const CH = head('src/neuroscifi/console/web/index.html');
-const PU = head('src/neuroscifi/pocket/web/research-ui.mjs');
-const PH = head('src/neuroscifi/pocket/web/index.html');
+// today's words (the console's research form and submitResearch are gone after ASK-A)
+assert.equal(BASE.COMMIT, 'db49f67', 'the stored baseline is main before ASK-A');
+const CJ = before('src/neuroscifi/console/web/console.js');
+const CH = before('src/neuroscifi/console/web/index.html');
+const PU = before('src/neuroscifi/pocket/web/research-ui.mjs');
+const PH = before('src/neuroscifi/pocket/web/index.html');
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks += 1; };
@@ -225,11 +236,15 @@ function consoleCount(text) {
   for (const o of api[1].split(',').map((x) => x.trim())) ok(ASK_SRC0.includes(`options.${o}`) || ASK_SRC0.includes(`'${o}'`), `mountAsk reads ${o}`);
   const methods = /-> \{([\s\S]*?dispose\(\)) \}/.exec(s73)[1];
   for (const [, m] of methods.matchAll(/(\w+)\(/g)) ok(ASK_SRC0.includes(`${m}(`), `the composer has ${m}()`);
-  for (const id of ['askForm', 'askObjective', 'askBtn', 'askCount', 'askStatus', 'askMode', 'askDisclose', 'askDiscloseRow']) {
-    ok(s73.includes(`\`${id}\``), `§7.3: 5D passes ${id}`);
-    ok(CH.includes(`id="${id}"`), `${id} is an id of today's form`);
+  const ADAPTER = read('src/neuroscifi/console/web/ask-console.mjs');
+  for (const id of ['askForm', 'askObjective', 'askBtn', 'askCount', 'askStatus', 'askDisclose', 'askDiscloseRow']) {
+    ok(s73.includes(`\`${id}\``), `§7.3: ASK-A passes ${id}`);
+    ok(CH.includes(`id="${id}"`), `${id} is an id of the form before`);
+    ok(ADAPTER.includes(`'${id}'`), `ask-console.mjs passes ${id}`);
   }
-  ok(/class="ask-composer"/.test(s73) && /`setAvailability\(\{ send, reason, online \}\)`/.test(s73) && /`setCapture\(live\)`/.test(s73), '§7.3: the root class, setAvailability, setCapture');
+  ok(CH.includes('id="askMode"') && !ADAPTER.includes('askMode') && !read('src/neuroscifi/console/web/index.html').includes('askMode'), 'askMode is gone with the selector');
+  ok(/class="ask-composer"/.test(s73) && /`setAvailability\(\{ send, reason, online \}\)`/.test(s73) && /there is no `setCapture`/.test(flat(s73)), '§7.3: the root class, setAvailability, no setCapture');
+  ok(/no `modes` option, no `setModes` and no `mode`/.test(flat(s73)) && !/options\.modes|setModes|setCapture|onTalk/.test(read('src/neuroscifi/presence/web/ask.mjs')), '§7.3 and ask.mjs: no kind of research, no setCapture, no Talk of its own');
   for (const said of [A.TEXT.both.unknown, A.TEXT.both.unknownSubmit, A.TEXT.word.drafted, consoleTaskLine({ status: 'completed', result: { memory: { answered_from_memory: true } } }),
     'Waiting to send · {note}']) ok(flat(s72).includes(`"${said}"`), `§7.2 lists "${said}" among the lines with no counterpart today`);
   ok(/says today's sentences/.test(s72) && /\*\*The override\.\*\*/.test(s73) && /\*\*The count\.\*\*/.test(s73), '§7.2-§7.3: the line rule, the override, the count');
@@ -471,16 +486,21 @@ eq(A.fromSubmit({ kind: 'error', status: 409, message: 'Web access is off becaus
   }
   const ptexts = ['', ' ', 'a', 'x'.repeat(300), '数'.repeat(300), '𝄞'.repeat(250), '𝄞'.repeat(252), '"q" \\', ' padded  '];
   for (const text of ptexts) {
-    for (const mode of ['', 'technical', 'fact_verification']) {
-      const today = pocketButtons(text, { mode });
-      const vm = A.fromDraft(text, A.LIMITS.pocket, { app: 'pocket', mode });
-      eq(vm.count.text, today.count, `Pocket count of ${JSON.stringify(text.slice(0, 12))} (${[...text].length}) with mode "${mode}"`);
-      eq(!(vm.state === 'drafted' && !vm.count.over), today.disabled, `Pocket: Submit as today for ${[...text].length} characters, mode "${mode}"`);
-    }
+    // today's body() with no kind of research chosen: what Pocket sends once the selector is gone (ASK-SIMPLE)
+    const today = pocketButtons(text, { mode: '' });
+    const vm = A.fromDraft(text, A.LIMITS.pocket, APP_P);
+    eq(vm.count.text, today.count, `Pocket count of ${JSON.stringify(text.slice(0, 12))} (${[...text].length})`);
+    eq(!(vm.state === 'drafted' && !vm.count.over), today.disabled, `Pocket: Submit as today for ${[...text].length} characters`);
   }
-  // the kind of research is part of the body Pocket counts (body()): 250 four-byte characters fit, with a mode they do not
-  ok(!A.fromDraft('𝄞'.repeat(252), A.LIMITS.pocket, APP_P).count.over && A.fromDraft('𝄞'.repeat(252), A.LIMITS.pocket, { app: 'pocket', mode: 'fact_verification' }).count.over,
-    'the mode is counted');
+  // no kind of research is counted: an old caller's mode option changes nothing
+  eq(A.fromDraft('𝄞'.repeat(252), A.LIMITS.pocket, { app: 'pocket', mode: 'fact_verification' }), A.fromDraft('𝄞'.repeat(252), A.LIMITS.pocket, APP_P),
+    'the mode is not counted');
+  // near: from 80 % of either limit, and always when over
+  const near = (text, limits, o) => A.fromDraft(text, limits, o).count.near;
+  eq([near('x'.repeat(1599), A.LIMITS.console), near('x'.repeat(1600), A.LIMITS.console), near('x'.repeat(2001), A.LIMITS.console)], [false, true, true], 'console: 80 % of 2000 characters');
+  ok(near('𝄞'.repeat(1590), A.LIMITS.console) && !near('𝄞'.repeat(1580), A.LIMITS.console), 'console: 80 % of the bytes, before the characters');
+  eq([near('x'.repeat(239), A.LIMITS.pocket, APP_P), near('x'.repeat(240), A.LIMITS.pocket, APP_P)], [false, true], 'Pocket: 80 % of 300 characters');
+  ok(near('𝄞'.repeat(205), A.LIMITS.pocket, APP_P) && !near('𝄞'.repeat(200), A.LIMITS.pocket, APP_P), 'Pocket: 80 % of 1024 bytes');
   const sending = A.fromSubmit({ kind: 'sending' });
   eq([sending.controls.send.enabled, sending.controls.more.enabled, sending.controls.attach.enabled], [false, false, false], 'in flight: nothing to press twice');
   for (const f of [...TASKS, ...SUBMITS.filter((s) => !s.name.endsWith('sending')), ...OUTBOXES]) ok(f.run().controls.send.enabled, `${f.name}: Send is not blocked by a request state`);
@@ -511,9 +531,11 @@ function inToday(template) {
 const COMPOSED = ['console.line.noWorker', 'console.line.workerDown', 'pocket.line.queuedNoWorker', 'pocket.line.queuedNoWorkerTask'];
 // the only words with no counterpart today, each for a reason (listed in the report): the composer's own controls
 // (RESPONSIVE_SPEC §3.5: More, Talk; attach is today's "choose files", capitalised as a button's name), the placeholder
-// (owner decision O4), the honest "cannot tell" for malformed input, and the joins
+// (owner decision O4), the honest "cannot tell" for malformed input, and the joins; and, by the lead's decision of fix
+// round 2 (M1), the refusal of a question the person changed while it was in flight, and the refusal and confirmation
+// that name the page's own question
 const NEW = ['both.placeholder', 'both.more', 'both.talk', 'both.attach', 'both.unknown', 'both.unknownSubmit', 'both.join', 'both.cut',
-  'both.listMore', 'both.listTwo'];
+  'both.listMore', 'both.listTwo', 'console.line.refusedEdited', 'console.line.refusedOther', 'console.line.confirmTextOther'];
 const LEAVES = [];
 (function walk(o, path) {
   for (const [k, v] of Object.entries(o)) {
@@ -528,7 +550,10 @@ for (const [path, text] of LEAVES) {
   ok(inToday(text), `${path} is today's: ${JSON.stringify(text)}`);
 }
 for (const path of [...NEW, ...COMPOSED]) ok(LEAVES.some(([p]) => p === path), `${path} is a sentence of TEXT`);
-ok(LEAVES.some(([p]) => p === 'both.mode') && CH.includes('>Kind of research</label>') && PH.includes('>Kind of research</label>'), '"Kind of research" in both apps today');
+ok(!LEAVES.some(([p]) => p === 'both.mode') && !LEAVES.some(([, v]) => /kind of research/i.test(v)) && CH.includes('>Kind of research</label>'),
+  '"Kind of research" was the console\'s label before ASK-A and is no word of the ask box (owner\'s words, 2026-12-04)');
+eq([...read('src/neuroscifi/console/web/index.html').matchAll(/<label for="(\w+)">Kind of research<\/label>/g)].map((x) => x[1]), ['monMode'],
+  'the console\'s only kind selector left is the Monitors form\'s (D2: an open point for the owner)');
 ok(CH.includes(`<label for="askObjective">${A.TEXT.console.label.field}</label>`) && PH.includes(`<label for="objective">${A.TEXT.pocket.label.field}</label>`), 'the field labels are today\'s');
 ok(CH.includes(`id="askBtn">${A.TEXT.console.label.send}</button>`) && PH.includes(`id="researchsubmit" class="primary" disabled aria-describedby="researchsubmithint">${A.TEXT.pocket.label.send}</button>`), 'Send says what today\'s button says');
 ok(CH.includes(`id="askDisclose"> ${A.TEXT.console.label.disclose}</label>`), 'the disclosure box says what today\'s says');
@@ -690,78 +715,85 @@ function shown(n) { for (let x = n; x && x.tagName; x = x.parentNode) if (x.hidd
 const tick = () => new Promise((r) => setImmediate(r));
 const key = (field, props) => field.dispatch('keydown', { key: 'Enter', shiftKey: false, isComposing: false, keyCode: 13, ...props });
 const type = (field, text) => { field.value = text; field.dispatch('input'); };
-const MODES = [{ value: 'auto', label: 'Choose for me' }, { value: 'technical', label: 'Technical (packages, releases, advisories)' }];
 function mount(options = {}) {
   const p = page();
-  const calls = { submit: [], talk: 0, more: [], attach: 0, action: [], confirm: [] };
+  const calls = { submit: [], more: [], attach: 0, action: [], confirm: [] };
   let answer = { kind: 'task', task: consoleTask() };
   let confirmAnswer = true;
+  const mic = new Node('button', p.doc);                       // the page's microphone (voice-talk.mjs's node)
   const ask = C.mountAsk(p.root, {
     app: 'console',
     onSubmit: (x) => { calls.submit.push(x); return typeof answer === 'function' ? answer(x) : Promise.resolve(answer); },
     confirm: (action, d) => { calls.confirm.push([action, d]); return typeof confirmAnswer === 'function' ? confirmAnswer() : Promise.resolve(confirmAnswer); },
-    onTalk: () => { calls.talk += 1; }, onMore: (open) => calls.more.push(open), onAttach: () => { calls.attach += 1; },
-    onAction: (action) => calls.action.push(action), modes: MODES, ...options,
+    onMore: (open) => calls.more.push(open), onAttach: () => { calls.attach += 1; },
+    onAction: (action) => calls.action.push(action), slots: { voice: mic }, ...options,
   });
-  const parts = { form: ask.root, field: ask.field, send: one(p.root, 'ask-send'), voice: one(p.root, 'ask-voice'),
-    status: one(p.root, 'ask-status'), say: one(p.root, 'ask-say'), count: one(p.root, 'ask-count'), why: one(p.root, 'ask-why'),
-    more: one(p.root, 'ask-more-btn'), panel: one(p.root, 'ask-more'), actions: one(p.root, 'ask-actions'), mode: one(p.root, 'ask-mode'),
-    box: byClass(p.root, 'ask-disclose')[0] ?? null, row: byClass(p.root, 'ask-disclose-row')[0] ?? null };
-  parts.mode.value = parts.mode.childNodes[0]?.getAttribute('value') ?? '';     // a browser's select shows its first option
+  const parts = { form: ask.root, field: ask.field, send: one(p.root, 'ask-send'), voice: byClass(p.root, 'ask-voice')[0] ?? null,
+    status: one(p.root, 'ask-status'), say: one(p.root, 'ask-say'), count: one(p.root, 'ask-count'), foot: one(p.root, 'ask-foot'),
+    actions: one(p.root, 'ask-actions'), more: byClass(p.root, 'ask-more-btn')[0] ?? null, panel: byClass(p.root, 'ask-more')[0] ?? null,
+    box: byClass(p.root, 'ask-disclose')[0] ?? null, row: byClass(p.root, 'ask-disclose-row')[0] ?? null, mic };
   return { ...p, ask, calls, parts, answer: (a) => { answer = a; }, confirmWith: (c) => { confirmAnswer = c; } };
 }
 const pressSend = (m) => { m.parts.send.focus(); m.parts.form.dispatch('submit'); };
 const allText = (root) => all(root).flatMap((n) => [...n.childNodes.filter((c) => c.text !== undefined).map((c) => c.text),
   ...[...n.attributes.values()]]).join('\n');
+// what a person sees under the pill: nothing at all, or the shown parts' words
+const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filter((n) => n.textContent).map((n) => n.textContent) : null);
 
 {
-  // the parts, the labels, the descriptions, the live region
+  // at rest: one field, the microphone, nothing else (ASK-A D1, D5): no visible label, no count, no line, no space
   const { root, parts, ask } = mount();
   const fieldLabel = one(root, 'ask-field-wrap');
   ok(fieldLabel.tagName === 'LABEL' && fieldLabel.contains(parts.field), 'the field is inside its label');
-  eq(fieldLabel.childNodes[0].textContent, 'Question or objective', 'the console\'s label is today\'s');
+  eq([fieldLabel.childNodes[0].textContent, fieldLabel.childNodes[0].getAttribute('class')], ['Question or objective', 'ask-vh'],
+    'the console\'s label is today\'s, the field\'s accessible name, not shown');
   eq(parts.field.tagName, 'TEXTAREA', 'a multi-line field');
   eq(parts.field.getAttribute('placeholder'), 'Ask a question to research…', 'the placeholder says what it does (O4)');
   eq(parts.field.getAttribute('aria-describedby'), parts.count.getAttribute('id'), 'the field is described by its count only');
   eq(parts.count.getAttribute('aria-live'), 'polite', 'the console\'s count is live, as askCount is today');
-  eq(parts.send.getAttribute('aria-describedby'), parts.why.getAttribute('id'), 'Send is described by why it cannot be pressed');
+  eq(parts.send.getAttribute('aria-describedby'), parts.status.getAttribute('id'), 'Send is described by the one state line');
   eq(one(parts.send, 'ask-vh').textContent, 'Start research', 'Send says what today\'s button says');
   eq([parts.say.getAttribute('role'), parts.say.getAttribute('aria-live'), parts.say.getAttribute('aria-atomic')], ['status', 'polite', 'true'], 'the announcement is a polite live region');
+  ok(parts.say.parentNode === parts.form && !parts.foot.contains(parts.say), 'the live region is outside the line, never hidden with it');
   eq([parts.status.getAttribute('role'), parts.status.getAttribute('aria-live')], [null, null], 'the visible line is not a second live region');
   eq(parts.form.getAttribute('class'), 'ask-composer', 'the root class');
   ok(byClass(root, 'ask-attach').length === 0 && byClass(root, 'ask-attach-more').length === 0, 'upload off: no attach anywhere');
+  ok(parts.more === null && parts.panel === null, 'no More without content for it (the console gives none)');
+  ok(!all(root).some((n) => n.tagName === 'SELECT') && byClass(root, 'ask-mode').length === 0, 'no kind of research anywhere');
+  ok(byClass(root, 'ask-why').length === 0 && byClass(root, 'ask-talk').length === 0, 'no "why" line and no Talk of the composer\'s own');
   for (const n of all(root)) for (const k of n.attributes.keys()) ok(k !== 'style' && !/^on/i.test(k), `${n.tagName}: no ${k}`);
-  ok(ask.slots.voice === parts.voice && ask.slots.more.parentNode === parts.panel, 'the voice slot and More\'s slot');
-  eq([parts.more.getAttribute('aria-expanded'), parts.more.getAttribute('aria-controls')], ['false', parts.panel.getAttribute('id')], 'More is a disclosure');
-  ok(parts.panel.contains(parts.mode) && parts.mode.childNodes.length === 2, 'the kind of research is inside More');
-  ok(parts.panel.contains(parts.row) && parts.row.hidden, 'the disclosure row is inside More, hidden');
+  ok(ask.slots.voice === parts.voice && parts.voice.contains(parts.mic) && ask.slots.more === null, 'the voice slot holds the page\'s microphone');
+  eq([under({ parts }), parts.count.textContent, parts.status.textContent], [null, '', ''], 'at rest: nothing under the field');
+  ok(parts.foot.contains(parts.row) && parts.row.hidden, 'the disclosure row is under the field, hidden');
+  const bare = mount({ slots: {} });
+  ok(bare.parts.voice === null && bare.ask.slots.voice === null, 'no voice slot without a microphone from the page');
   const p = mount({ app: 'pocket' });
   eq(one(p.root, 'ask-field-wrap').childNodes[0].textContent, 'Question for your Spark', 'Pocket\'s label is today\'s');
   eq([p.parts.field.getAttribute('maxlength'), p.parts.count.getAttribute('aria-live'), p.parts.box], ['300', null, null], 'Pocket: maxlength 300, its counter not live, no override');
   eq(one(p.parts.send, 'ask-vh').textContent, 'Submit', 'Pocket\'s Send says Submit');
+  eq(under(p), null, 'Pocket at rest: nothing under the field (no count, no "Type a question to enable Submit.")');
 }
 {
-  // exactly one of Talk and Send; the voice slot stays while a capture is live (setCapture, for 5C)
-  const { doc } = page();
-  const mic = new Node('button', doc);
-  const m = mount({ slots: { voice: mic } });
-  const one_of = () => [shown(m.parts.voice), shown(m.parts.send)];
-  eq(one_of(), [true, false], 'empty: the voice slot');
+  // R1 (fix round 1): the microphone and Send are always there, at fixed places; while the field is empty (or only
+  // spaces) Send is aria-disabled, not disabled: a tap does what Enter does
+  const m = mount();
+  const both = () => [shown(m.parts.voice), shown(m.parts.send), m.parts.send.getAttribute('aria-disabled'), m.parts.send.disabled];
+  eq(both(), [true, true, 'true', false], 'empty: the microphone and a dimmed Send');
   type(m.parts.field, 'Is numpy 2.5.5 recommended?');
-  eq(one_of(), [false, true], 'text: Send');
-  m.ask.setCapture(true);
-  eq(one_of(), [true, true], 'a live capture keeps the microphone beside Send');
-  ok(m.parts.voice.contains(mic) && byClass(m.root, 'ask-talk').length === 0, '5C\'s control in the slot');
-  m.ask.setCapture('yes');
-  eq(one_of(), [false, true], 'only an explicit true');
+  eq(both(), [true, true, null, false], 'text: Send usable');
   type(m.parts.field, '  \n ');
-  eq(one_of(), [true, false], 'only spaces: Talk');
+  eq(both(), [true, true, 'true', false], 'only spaces: dimmed again');
+  m.parts.form.dispatch('submit');
+  eq([m.calls.submit.length, m.parts.status.textContent], [0, A.TEXT.console.line.empty], 'a tap on the dimmed Send: the empty sentence, nothing sent');
+  const kids = m.parts.form.childNodes;
+  ok(kids.indexOf(m.parts.foot) >= 0 && kids.indexOf(m.parts.foot) < kids.indexOf(one(m.root, 'ask-bar')),
+    'R2: the state part stands above the pill, in reading and Tab order too');
+  ok(one(m.root, 'ask-slot-right').childNodes[0] === m.parts.voice && one(m.root, 'ask-slot-right').childNodes[1] === m.parts.send, 'the microphone, then Send, on the right');
 }
 {
-  // Enter sends; Shift+Enter adds a line; an input method's Enter never sends; onSubmit gets text, mode, disclose
+  // Enter sends; Shift+Enter adds a line; an input method's Enter never sends; onSubmit gets the text and disclose only
   const { parts, calls } = mount();
   type(parts.field, '  Is numpy 2.5.5 recommended? ');
-  parts.mode.value = 'technical';
   const shift = key(parts.field, { shiftKey: true });
   eq([calls.submit.length, shift.defaultPrevented], [0, false], 'Shift+Enter: a new line');
   parts.field.dispatch('compositionstart');
@@ -772,7 +804,26 @@ const allText = (root) => all(root).flatMap((n) => [...n.childNodes.filter((c) =
   eq(calls.submit.length, 0, 'an input method\'s Enter sends nothing');
   const sent = key(parts.field, {});
   eq([calls.submit.length, sent.defaultPrevented], [1, true], 'Enter sends once');
-  eq(calls.submit[0], { text: 'Is numpy 2.5.5 recommended?', mode: 'technical', disclose: false }, 'onSubmit({ text, mode, disclose }) (§7.3)');
+  eq(calls.submit[0], { text: 'Is numpy 2.5.5 recommended?', disclose: false }, 'onSubmit({ text, disclose }): no kind of research (§7.3)');
+}
+{
+  // Enter on an empty field: nothing is sent; the console says today's sentence (a real state: Enter was pressed),
+  // Pocket says nothing ("Type a question to enable Submit." names a Submit that is not there; D5)
+  const m = mount();
+  type(m.parts.field, '   ');
+  const ev = key(m.parts.field, {});
+  m.parts.form.dispatch('submit');
+  await tick();
+  eq([m.calls.submit.length, ev.defaultPrevented, under(m), m.parts.say.textContent], [0, true, [C_SENT.empty], C_SENT.empty], 'console, empty: nothing sent, today\'s words');
+  ok(m.doc.activeElement === m.parts.field, 'and the focus is in the field');
+  type(m.parts.field, 'q');
+  eq(under(m), null, 'gone as soon as there is text');
+  const p = mount({ app: 'pocket' });
+  key(p.parts.field, {});
+  p.parts.form.dispatch('submit');
+  await tick();
+  eq([p.calls.submit.length, under(p), p.parts.say.textContent], [0, null, ''], 'Pocket, empty: nothing sent, nothing said');
+  ok(!allText(p.root).includes(pocketButtons('').hint), '"Type a question to enable Submit." is not shown');
 }
 {
   // one submit at a time; the line and Send change at once; the field cleared only when accepted and unchanged
@@ -783,15 +834,18 @@ const allText = (root) => all(root).flatMap((n) => [...n.childNodes.filter((c) =
   key(m.parts.field, {});
   ok(m.ask.busy && m.parts.send.disabled, 'in flight: Send is disabled');
   eq(m.parts.status.textContent, 'Working…', 'the line says today\'s "Working…" at once');
+  eq(under(m), ['Working…'], 'one line under the field');
   key(m.parts.field, {});
   m.parts.form.dispatch('submit');
   m.ask.render(A.fromTask(consoleTask({ id: 'older', status: 'reading' })));   // a poll's line arrives during the flight
   ok(m.parts.send.disabled, 'still in flight: Send stays disabled');
+  eq(m.parts.status.textContent, A.TEXT.console.line.working, 'B1: a poll during the flight does not replace "Working…"');
   m.parts.form.dispatch('submit');
   eq(m.calls.submit.length, 1, 'nothing is sent twice');
   resolve({ kind: 'task', task: consoleTask() });
   await tick();
-  eq([m.ask.busy, m.ask.value, shown(m.parts.send), shown(m.parts.voice)], [false, '', false, true], 'accepted: the field is emptied, Talk is back');
+  eq([m.ask.busy, m.ask.value, shown(m.parts.send), m.parts.send.getAttribute('aria-disabled'), shown(m.parts.voice)], [false, '', true, 'true', true],
+    'accepted: the field is emptied, Send stays (dimmed), the microphone stays');
   eq(m.parts.status.textContent, C_SENT.queued(consoleTask()), 'the line is the outcome at once, not after the announcement\'s gap');
   type(m.parts.field, 'next');
   ok(!m.parts.send.disabled, 'Send works again');
@@ -834,14 +888,14 @@ for (const [name, outcome, line, app = 'console'] of [
   pressSend(m);
   await tick();
   eq(m.ask.value, 'Ask about the Zephyr compiler', `${name}: the field keeps the question`);
-  eq(m.parts.status.textContent, line, `${name}: today's line`);
+  eq([m.parts.status.textContent, under(m)], [line, [line]], `${name}: today's line, the one line under the field`);
   for (let i = 0; i < 5; i += 1) { m.win.advance(60_000); await tick(); }
   eq(m.calls.submit.length, 1, `${name}: onSubmit was called once, and nothing sent it again`);
   ok(!m.ask.busy && !m.parts.send.disabled, `${name}: Send works again`);
   ok(m.doc.activeElement === m.parts.field, `${name}: the focus is back in the field`);
 }
 {
-  // the console's `code` spans, as rich() draws them
+  // the console's `code` spans, as rich() draws them, in the line and in the announcement
   const m = mount();
   m.ask.render(A.fromSubmit({ kind: 'offline' }));
   eq(m.parts.status.childNodes.filter((c) => c.tagName === 'CODE').map((c) => c.textContent), ['nsf console'], 'backticks are a code span');
@@ -876,16 +930,17 @@ for (const [name, outcome, line, app = 'console'] of [
   ok(o.doc.activeElement === o.doc.body, 'focus that was not in the composer is not taken');
 }
 {
-  // H1, H2: the override. Today: a refusal shows the box (askDiscloseRow) unticked and focuses the field; any input
-  // hides and unticks it (clearPrivacy); ticking it asks confirmAction and then sends the same question disclosed.
+  // H1, H2: the override (D3). A refusal shows the box under the field, unticked, and focuses the field; any input
+  // hides and unticks it (clearPrivacy); ticking it asks the confirmation and then sends the same question disclosed.
   const m = mount();
   m.answer({ kind: 'refused', kinds: ['email'] });
   type(m.parts.field, 'Ask jo@example.org about the Zephyr compiler ');
   pressSend(m);
   await tick();
   eq(m.parts.status.textContent, C_SENT.refused(['email']), 'today\'s refusal sentence');
-  eq([shown(m.parts.row), m.parts.box.checked, m.parts.more.getAttribute('aria-expanded'), m.parts.field.getAttribute('aria-invalid')],
-    [true, false, 'true', 'true'], 'the box is shown, unticked, inside More (opened for it); the field is marked');
+  eq([shown(m.parts.row), m.parts.box.checked, m.parts.foot.contains(m.parts.row), m.parts.field.getAttribute('aria-invalid')],
+    [true, false, true, 'true'], 'the box is shown, unticked, under the field; the field is marked');
+  eq(one(m.parts.row, 'ask-check').textContent, ' Send these details to search providers anyway', 'the box\'s words are today\'s');
   ok(m.doc.activeElement === m.parts.field, 'focus in the field, as today');
   eq(byClass(m.root, 'ask-action').length, 0, 'no button in the line: the box is the override');
   m.answer({ kind: 'task', task: consoleTask() });
@@ -894,7 +949,7 @@ for (const [name, outcome, line, app = 'console'] of [
   await tick();
   eq(m.calls.confirm.length, 1, 'ticking it asks the page\'s confirmation');
   eq(m.calls.confirm[0], ['send-anyway', { kinds: ['email'], ...A.disclosure(['email']) }], 'with today\'s words');
-  eq(m.calls.submit.slice(1), [{ text: 'Ask jo@example.org about the Zephyr compiler', mode: 'auto', disclose: true }], 'one disclosed send of the refused text');
+  eq(m.calls.submit.slice(1), [{ text: 'Ask jo@example.org about the Zephyr compiler', disclose: true }], 'one disclosed send of the refused text');
   eq([m.ask.value, shown(m.parts.row), m.parts.box.checked], ['', false, false], 'accepted: cleared, the box gone');
 }
 {
@@ -1023,79 +1078,237 @@ for (const [name, outcome, line, app = 'console'] of [
   eq(m.parts.field.getAttribute('aria-invalid'), null, 'cleared by the next model');
 }
 {
-  // the count, as today: the console's whenever there is text, Pocket's always (characters and bytes, with the mode)
+  // the count, only from 80 % of a limit (D5), in today's words when it shows
+  eq(A.NEAR, 0.8, '80 %');
   const m = mount();
-  eq(m.parts.count.textContent, '', 'console, empty: no count');
-  type(m.parts.field, 'a');
-  eq(m.parts.count.textContent, consoleCount('a').text, 'console: from the first character');
+  for (const text of ['', 'a', 'x'.repeat(1599)]) {
+    type(m.parts.field, text);
+    eq([m.parts.count.textContent, under(m)], ['', null], `console, ${[...text].length} characters: no count, nothing under the field`);
+  }
+  for (const text of ['x'.repeat(1600), '𝄞'.repeat(1590)]) {   // 80 % of the characters; of the bytes (1590 < 1600 characters)
+    type(m.parts.field, text);
+    eq([m.parts.count.textContent, under(m)], [consoleCount(text).text, [consoleCount(text).text]], `console, ${[...text].length} characters: today's count`);
+  }
   type(m.parts.field, 'x'.repeat(2001));
   eq([m.parts.count.textContent, m.parts.count.getAttribute('data-over'), m.parts.send.disabled], [consoleCount('x'.repeat(2001)).text, 'true', true],
     'over: today\'s sentence in the count, Send disabled');
   key(m.parts.field, {});
   eq([m.calls.submit.length, m.doc.activeElement === m.parts.field], [0, true], 'nothing sent; focus in the field (askCount)');
-  type(m.parts.field, '');
-  m.parts.form.dispatch('submit');
-  eq([m.calls.submit.length, m.parts.status.textContent], [0, C_SENT.empty], 'empty: today\'s words, nothing sent');
-  const p = mount({ app: 'pocket', modes: [{ value: '', label: 'Let your Spark choose' }, { value: 'fact_verification', label: 'Check a claim' }] });
-  eq(p.parts.count.textContent, pocketButtons('').count, 'Pocket, empty: the count is shown');
-  type(p.parts.field, '𝄞'.repeat(252));
-  eq([p.parts.count.textContent, p.parts.send.disabled], [pocketButtons('𝄞'.repeat(252)).count, false], 'Pocket: it fits');
-  p.parts.mode.value = 'fact_verification';
-  p.parts.mode.dispatch('change');
-  const today = pocketButtons('𝄞'.repeat(252), { mode: 'fact_verification' });
-  eq([p.parts.count.textContent, p.parts.send.disabled, p.parts.why.textContent], [today.count, today.disabled, today.hint], 'Pocket: with the kind of research it does not, as today');
+  // the first words of the count, when nothing was under the field, are also said once by the announcing line (its
+  // own live region was out of the accessibility tree with the rest of the foot)
+  {
+    const f = mount();
+    const log = [];
+    const write = f.parts.say.replaceChildren.bind(f.parts.say);
+    f.parts.say.replaceChildren = (...kids) => { log.push(kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join('')); write(...kids); };
+    type(f.parts.field, 'x'.repeat(1599));
+    type(f.parts.field, 'x'.repeat(1600));
+    f.win.advance(1500);
+    type(f.parts.field, 'x'.repeat(1601));
+    f.win.advance(1500);
+    eq(log, [consoleCount('x'.repeat(1600)).text], 'the count\'s first words, once; later counts by its own region');
+    const q = mount({ app: 'pocket' });
+    q.ask.setDraft('x'.repeat(240));
+    q.win.advance(1500);
+    eq(q.parts.say.textContent, '', 'Pocket\'s count is not live: nothing said');
+  }
+  // one state line: an earlier outcome's line waits while the draft is over, and is back when it fits again
+  m.ask.render(A.fromTask({ id: 't1', objective: 'q', status: 'completed' }));
+  eq(under(m), [consoleCount('x'.repeat(2001)).text], 'over: the count is the one line, not the task\'s as well');
+  type(m.parts.field, 'x');
+  eq(under(m), [A.fromTask({ id: 't1', objective: 'q', status: 'completed' }).line], 'fits again: the task\'s line');
+  const p = mount({ app: 'pocket' });
+  for (const text of ['', 'a', 'x'.repeat(239), '𝄞'.repeat(200)]) {
+    p.ask.setDraft(text);
+    eq(p.parts.count.textContent, '', `Pocket, ${[...text].length} characters: no count`);
+  }
+  for (const text of ['x'.repeat(240), '𝄞'.repeat(205), '𝄞'.repeat(252)]) {
+    p.ask.setDraft(text);
+    eq([p.parts.count.textContent, p.parts.send.disabled], [pocketButtons(text).count, pocketButtons(text).disabled], `Pocket, ${[...text].length} characters: today's count`);
+  }
 }
 {
-  // setAvailability: the page disables Send with today's reason; Pocket's hint as buttons() writes it
+  // M1 (fix round 2): a refusal that arrives after the person edited the field shows NO box and does not mark the
+  // field: the box would send the old text, with what they removed. The line says nothing was sent and why, and
+  // tells them to tick nothing. Before this fix the box showed and ticking it sent 'Ask jo@example.org'.
   const m = mount();
-  type(m.parts.field, 'q');
+  let resolve;
+  m.answer(() => new Promise((r) => { resolve = r; }));
+  type(m.parts.field, 'Ask jo@example.org');
+  pressSend(m);
+  m.parts.field.value = 'Ask someone';   // edited while the question was in flight
+  resolve({ kind: 'refused', kinds: ['email'] });
+  await tick(); await tick();
+  const edited = A.TEXT.console.line.refusedEdited.replace('{kinds}', A.TEXT.console.kind.email);
+  eq([m.parts.field.getAttribute('aria-invalid'), shown(m.parts.row), m.parts.status.textContent], [null, false, edited],
+    'refused after an edit: no box, the edited field is not marked, the line says why nothing was sent');
+  ok(!/tick/i.test(m.parts.status.textContent) && !m.parts.status.textContent.includes('jo@example.org'), 'and asks to tick nothing');
+  m.answer({ kind: 'task', task: consoleTask() });
+  m.parts.box.checked = true;                    // even a forced tick of the hidden box
+  m.parts.box.dispatch('change');
+  await tick(); await tick(); await tick();
+  eq([m.calls.submit.length, m.calls.confirm.length, m.parts.box.checked, m.ask.value], [1, 0, false, 'Ask someone'],
+    'the old text can never be sent after an edit: no confirmation, no second request, the edit kept');
+  ok(!m.calls.submit.some((x) => x.disclose === true), 'nothing is ever sent with disclose after an edit');
+  m.ask.render(A.fromTask(consoleTask({ status: 'reading' })));
+  ok(!shown(m.parts.row), 'a poll does not bring the box back');
+  // the page's own question (ask.send: "Research this on the web now"): the box stays, and the line names the
+  // question that would be sent, quoted (shortened when long), and the confirmation names it whole (fix round 3, N7 c)
+  const q = 'What did jo@example.org write about the okapi and its long relations among the giraffes of the Congo basin?';
+  const r = mount();
+  r.answer({ kind: 'refused', kinds: ['email'] });
+  type(r.parts.field, 'my draft');
+  await r.ask.send(q, { route: 'research' });
+  await tick();
+  const said = q.slice(0, 89) + '…';
+  eq([shown(r.parts.row), r.parts.field.getAttribute('aria-invalid'), r.ask.value], [true, null, 'my draft'],
+    'the page\'s own question refused: the box shows, the draft is neither marked nor touched');
+  eq(r.parts.status.textContent, A.TEXT.console.line.refusedOther.replace('{question}', said).replace('{kinds}', A.TEXT.console.kind.email),
+    'its line names the question, quoted and shortened');
+  r.answer({ kind: 'task', task: consoleTask() });
+  r.parts.box.checked = true;
+  r.parts.box.dispatch('change');
+  await tick(); await tick(); await tick();
+  eq(r.calls.confirm.at(-1)[1].text, A.TEXT.console.line.confirmTextOther.replace('{question}', q).replace('{kinds}', A.TEXT.console.kind.email),
+    'the confirmation names it too, whole');
+  eq([r.calls.submit.at(-1), r.ask.value], [{ route: 'research', text: q, disclose: true }, 'my draft'],
+    'ticked and confirmed: that question is sent anyway, on its route; the draft stays');
+  type(r.parts.field, 'x');
+  ok(!shown(r.parts.row), 'any input closes it');
+  eq(A.disclosure(['email']).text, A.TEXT.console.line.confirmText.replace('{kinds}', A.TEXT.console.kind.email),
+    'the ordinary confirmation keeps its pinned words');
+  eq(A.fromSubmit({ kind: 'refused', kinds: ['email'] }).line, A.TEXT.console.line.refused.replace('{kinds}', A.TEXT.console.kind.email),
+    'and so does the ordinary refusal');
+  // ask.send(text, extra): the page's own question; extra goes to onSubmit; the draft stays
+  const g = mount();
+  type(g.parts.field, 'my draft');
+  await g.ask.send('predictive coding', { route: 'research' });
+  eq([g.calls.submit.at(-1), g.ask.value], [{ route: 'research', text: 'predictive coding', disclose: false }, 'my draft'], 'ask.send: extra given on, the draft kept');
+}
+{
+  // fix round 3 (.omc/handoffs/presence/FIXROUND3_ASK_A.md), N7 a, c-f
+  const email = A.TEXT.console.kind.email;
+  const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+  // (c) "Send anyway" never sends what the person cannot see: a 200-character question with the address near its end;
+  // the line is cut to 90 characters, the confirmation shows the whole question, the address included
+  const long = 'Please find out everything that was published about the okapi and its relatives in the forests of the Congo basin, '
+    + 'over the last ten years, and what the author who writes at the address jo@example.org wrote.';
+  eq([...long].length >= 200 && long.indexOf('jo@example.org') > 180, true, 'the long question: 200 characters, the address near its end');
+  const c = mount();
+  c.answer({ kind: 'refused', kinds: ['email'] });
+  await c.ask.send(long, { route: 'research' });
+  await tick();
+  ok(!c.parts.status.textContent.includes('jo@example.org'), 'the line names the question cut to 90 characters');
+  c.answer({ kind: 'task', task: consoleTask() });
+  c.parts.box.checked = true;
+  c.parts.box.dispatch('change');
+  await tick(); await tick(); await tick();
+  const confirmed = c.calls.confirm.at(-1)[1].text;
+  ok(confirmed.includes(`“${long}”`) && confirmed.includes('jo@example.org'), 'the confirmation shows the whole question, the address included');
+  eq(c.calls.submit.at(-1).text, long, 'and what is sent is exactly what the confirmation showed');
+  eq(A.disclosure(['email'], `ask\u202e${long}\u0007`).text, A.TEXT.console.line.confirmTextOther.replace('{question}', `ask ${long}`).replace('{kinds}', email),
+    'control and direction-changing characters become spaces in the confirmation too');
+  // (d) backticks in the quoted question are the person's characters: plain text in the line and in the announcement
+  const tick3 = 'What does `jo@example.org` say about `okapi`?';
+  const d = mount();
+  d.answer({ kind: 'refused', kinds: ['email'] });
+  await d.ask.send(tick3, { route: 'research' });
+  await tick();
+  d.win.advance(5000);
+  eq([all(d.parts.status).filter((n) => n.tagName === 'CODE').length, all(d.parts.say).filter((n) => n.tagName === 'CODE').length], [0, 0],
+    'no code span in the line or the announcement');
+  ok(d.parts.status.textContent.includes(`“${tick3}”`) && d.parts.say.textContent.includes(`“${tick3}”`), 'the backticks are shown as typed');
+  eq(A.fromSubmit({ kind: 'refused', kinds: ['email'], question: tick3 }).quote, tick3, 'the view model names the quoted part');
+  const e = mount();
+  e.ask.render(A.fromSubmit({ kind: 'offline' }));
+  eq(all(e.parts.status).filter((n) => n.tagName === 'CODE').length, 1, 'the console\'s own backticks stay code spans');
+  // (e) an emoji at UTF-16 positions 89-90 is never cut in half (cut by code point, as clean() cuts)
+  const emoji = 'a'.repeat(88) + '😀' + ' and more words after it, jo@example.org';
+  eq([emoji.charCodeAt(88) >= 0xd800 && emoji.charCodeAt(88) <= 0xdbff, emoji.charCodeAt(89) >= 0xdc00], [true, true], 'the emoji is at UTF-16 positions 89-90');
+  const cut = A.fromSubmit({ kind: 'refused', kinds: ['email'], question: emoji }).line;
+  ok(!lone.test(cut) && cut.includes('a'.repeat(88) + '😀…'), 'the line keeps the emoji whole, then the ellipsis');
+  ok(!lone.test(A.fromTask(consoleTask({ objective: emoji, status: 'queued' })).line), 'and so does any other shortened line');
+  // (f) a refresh of the same kind keeps where the person scrolled the state; a new kind starts from its first line
+  const f = mount();
+  const inner = one(f.root, 'ask-foot-in');
+  f.ask.render(A.fromTask(consoleTask({ status: 'reading' })));
+  inner.scrollTop = 40;
+  f.ask.render(A.fromTask(consoleTask({ status: 'reading' })));
+  eq(inner.scrollTop, 40, 'the 2-second refresh of the same state leaves it scrolled where it was');
+  f.ask.render(A.fromTask(consoleTask({ status: 'completed' })));
+  eq(inner.scrollTop, 0, 'a new kind of state is read from its first line');
+  // (a) the page's own question refused: the focus stays where it was (on "Research this on the web now"), as the
+  // row console.recover.ask-private-named records
+  const a = mount();
+  a.answer({ kind: 'refused', kinds: ['email'] });
+  const button = new Node('button', a.doc);
+  a.doc.body.append(button);
+  button.focus();
+  await a.ask.send('What did jo@example.org publish?', { route: 'research' });
+  await tick();
+  ok(a.doc.activeElement === button && shown(a.parts.row), 'the focus stays on the page\'s button; the box shows');
+}
+{
+  // setAvailability: the page disables Send with today's reason, on the one state line while there is text
+  const m = mount();
   m.ask.setAvailability({ send: false, reason: 'web-off' });
-  eq([m.parts.send.disabled, m.parts.why.textContent], [true, TODAY_C.WEB_OFF_WHY], 'console: web access off');
+  eq([m.parts.send.disabled, m.parts.send.getAttribute('aria-disabled'), under(m)], [false, 'true', null], 'console: no text: Send dimmed (a tap says the empty sentence), no reason shown');
+  type(m.parts.field, 'q');
+  eq([m.parts.send.disabled, m.parts.status.textContent, under(m)], [true, TODAY_C.WEB_OFF_WHY, [TODAY_C.WEB_OFF_WHY]], 'console: web access off, on the line');
   key(m.parts.field, {});
   eq(m.calls.submit.length, 0, 'and nothing is sent');
   m.ask.setAvailability({ send: true });
-  eq([m.parts.send.disabled, m.parts.why.textContent], [false, ''], 'back on');
+  eq([m.parts.send.disabled, under(m)], [false, null], 'back on');
+  m.ask.render(A.fromTask(consoleTask({ status: 'reading' })));
+  m.ask.setAvailability({ send: false, reason: 'web-off' });
+  eq(byClass(m.root, 'ask-status').length + byClass(m.root, 'ask-why').length, 1, 'one state line');
+  eq(m.parts.status.textContent, TODAY_C.WEB_OFF_WHY, 'the reason Send cannot be pressed comes first');
+  m.ask.setAvailability({ send: true });
+  eq(m.parts.status.textContent, A.fromTask(consoleTask({ status: 'reading' })).line, 'then the request\'s state');
   const p = mount({ app: 'pocket' });
-  for (const [text, avail, want] of [['', { send: true }, pocketButtons('')], ['q', { send: true }, pocketButtons('q')],
+  for (const [text, avail, want] of [['', { send: true }, { hint: '', disabled: true }], ['q', { send: true }, pocketButtons('q')],
+    ['', { send: false, reason: 'unpaired' }, { hint: '', disabled: true }],
     ['q', { send: false, reason: 'unpaired' }, pocketButtons('q', { paired: false })], ['q', { send: true, online: false }, pocketButtons('q', { online: false })],
     ['x'.repeat(300) + '𝄞', { send: true }, pocketButtons('x'.repeat(300) + '𝄞')]]) {
     p.ask.setDraft(text);
     p.ask.setAvailability(avail);
-    eq([p.parts.why.textContent, p.parts.send.disabled], [want.hint, want.disabled], `Pocket hint for ${JSON.stringify(text.slice(0, 5))} ${JSON.stringify(avail)}`);
+    // not usable: disabled, or (an empty field, R1) dimmed and aria-disabled
+    const unusable = p.parts.send.disabled || p.parts.send.getAttribute('aria-disabled') === 'true';
+    eq([p.parts.status.textContent, unusable], [want.hint, want.disabled], `Pocket line for ${JSON.stringify(text.slice(0, 5))} ${JSON.stringify(avail)}`);
   }
 }
 {
-  // attach only on an explicit true, in two places; Pocket has none; More opens and closes; Talk goes to the page
+  // attach only on an explicit true, its own icon at the left; More only with content, a disclosure
   const m = mount({ slots: { attach: true } });
   const slot = one(m.root, 'ask-attach');
-  const inMore = one(m.root, 'ask-attach-more');
-  ok(one(m.root, 'ask-slot-left').contains(slot) && m.parts.panel.contains(inMore), 'beside More, and inside More');
+  ok(one(m.root, 'ask-slot-left').contains(slot) && byClass(m.root, 'ask-attach-more').length === 0, 'at the left of the field, nowhere else');
   slot.dispatch('click');
-  inMore.dispatch('click');
-  eq(m.calls.attach, 2, 'both open the page\'s upload');
+  eq(m.calls.attach, 1, 'it opens the page\'s upload');
   eq(byClass(mount({ slots: { attach: 'yes' } }).root, 'ask-attach').length, 0, 'only an explicit true');
-  m.parts.more.dispatch('click');
-  eq([m.parts.more.getAttribute('aria-expanded'), m.parts.panel.hidden, m.calls.more], ['true', false, [true]], 'More opens');
-  m.parts.more.dispatch('click');
-  eq([m.parts.panel.hidden, m.calls.more], [true, [true, false]], 'and closes');
-  one(m.root, 'ask-talk').dispatch('click');
-  eq(m.calls.talk, 1, 'Talk goes to the page');
-  m.ask.setModes([{ value: 'quick_lookup', label: 'Quick lookup' }]);
-  eq(m.parts.mode.childNodes.map((o) => [o.getAttribute('value'), o.textContent]), [['quick_lookup', 'Quick lookup']], 'setModes replaces the kinds');
+  eq(byClass(mount().root, 'ask-slot-left').length, 0, 'nothing at the left without attach or More');
+  const dictate = new Node('button', m.doc);
+  const p = mount({ app: 'pocket', slots: { more: dictate } });
+  ok(p.parts.more && p.parts.panel.contains(dictate) && p.ask.slots.more === dictate, 'Pocket\'s Dictate inside More');
+  eq([p.parts.more.getAttribute('aria-expanded'), p.parts.more.getAttribute('aria-controls'), p.parts.panel.hidden], ['false', p.parts.panel.getAttribute('id'), true], 'More is a closed disclosure');
+  p.parts.more.dispatch('click');
+  eq([p.parts.more.getAttribute('aria-expanded'), p.parts.panel.hidden, p.calls.more], ['true', false, [true]], 'More opens');
+  p.parts.more.dispatch('click');
+  eq([p.parts.panel.hidden, p.calls.more], [true, [true, false]], 'and closes');
+  eq(byClass(mount({ slots: { more: 'Dictate' } }).root, 'ask-more-btn').length, 0, 'only a node is content');
 }
 {
-  // ids: 5D's ids land on their parts; the same id twice and a missing onSubmit are programming errors
-  const ids = { form: 'askForm', field: 'askObjective', send: 'askBtn', count: 'askCount', status: 'askStatus', mode: 'askMode', disclose: 'askDisclose', discloseRow: 'askDiscloseRow' };
+  // ids: the console's ids land on their parts; the same id twice and a missing onSubmit are programming errors
+  const ids = { form: 'askForm', field: 'askObjective', send: 'askBtn', count: 'askCount', status: 'askStatus', disclose: 'askDisclose', discloseRow: 'askDiscloseRow' };
   const m = mount({ ids });
-  eq([m.parts.form, m.parts.field, m.parts.send, m.parts.count, m.parts.status, m.parts.mode, m.parts.box, m.parts.row].map((n) => n.getAttribute('id')),
+  eq([m.parts.form, m.parts.field, m.parts.send, m.parts.count, m.parts.status, m.parts.box, m.parts.row].map((n) => n.getAttribute('id')),
     Object.values(ids), 'the given ids');
-  eq(m.parts.field.getAttribute('aria-describedby'), 'askCount', 'the field described by askCount');
+  eq([m.parts.field.getAttribute('aria-describedby'), m.parts.send.getAttribute('aria-describedby')], ['askCount', 'askStatus'], 'the field described by askCount, Send by askStatus');
   const { root } = page();
   const confirm = () => Promise.resolve(true);
   assert.throws(() => C.mountAsk(root, { onSubmit: () => null, confirm, ids: { field: 'askObjective', send: 'askObjective' } }), /the same id is given to two parts/, 'duplicate ids');
   assert.throws(() => C.mountAsk(root, { confirm }), /onSubmit must be a function/, 'no onSubmit');
   eq(root.childNodes.length, 0, 'nothing was built');
-  // N6: an id already in the document (a second composer, or today's form not yet removed) throws too
+  // N6: an id already in the document (a second composer, or an old form not yet removed) throws too
   const second = new Node('div', m.doc);
   m.doc.body.append(second);
   assert.throws(() => C.mountAsk(second, { onSubmit: () => null, confirm, ids: { field: 'askObjective' } }), /already in the page/, 'an id already in the page');
@@ -1152,7 +1365,7 @@ for (const [name, outcome, line, app = 'console'] of [
   const said = (m) => {
     const log = [];
     const write = m.parts.say.replaceChildren.bind(m.parts.say);
-    m.parts.say.replaceChildren = (...kids) => { log.push(kids.join('')); write(...kids); };
+    m.parts.say.replaceChildren = (...kids) => { log.push(kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join('')); write(...kids); };
     return log;
   };
   const m = mount();
@@ -1216,7 +1429,7 @@ for (const [name, outcome, line, app = 'console'] of [
   m.answer(() => new Promise((r) => { resolve = r; }));
   m.parts.form.dispatch('submit');
   m.ask.render(poll);
-  eq(open(), [poll.line, null, false], 'closed by a new Send: the poll shows while it is in flight');
+  eq(open(), [A.TEXT.console.line.working, null, false], 'closed by a new Send; while it is in flight the poll does not replace "Working…" (B1)');
   resolve({ kind: 'task', task: consoleTask() });
   await tick();
 }
@@ -1243,10 +1456,62 @@ for (const [name, outcome, line, app = 'console'] of [
   await tick();
   eq(n.ask.value, 'q', 'the field is not touched after dispose');
 }
+{
+  // its real height for the page (--ask-h, WCAG 2.4.11), written while mounted and removed at dispose
+  const p = page();
+  const props = new Map();
+  let observed = null, callback = null, disconnected = false;
+  p.doc.documentElement = { style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) } };
+  p.win.ResizeObserver = class { constructor(fn) { callback = fn; } observe(n) { observed = n; } disconnect() { disconnected = true; } };
+  const ask = C.mountAsk(p.root, { app: 'pocket', onSubmit: () => null });
+  ask.root.getBoundingClientRect = () => ({ height: 52 });
+  ok(observed === ask.root, 'the ask box watches its own size');
+  callback();
+  eq(props.get('--ask-h'), '52px', 'and writes it on the page\'s root');
+  ask.dispose();
+  ok(disconnected && !props.has('--ask-h'), 'gone with the ask box');
+}
+
+{
+  // M5 (fix round 2): fit() reads layout only when the room can change. Twenty keystrokes on one line read none (before
+  // this fix every sync() ran fit(): four computed styles and two rectangles per keystroke); the state appearing reads
+  // it, and the ResizeObserver's call waits for the next frame (no "ResizeObserver loop")
+  const p = page();
+  let reads = 0, frames = [];
+  p.doc.documentElement = { clientHeight: 844, style: { setProperty() {}, removeProperty() {} } };
+  p.win.getComputedStyle = () => { reads += 1; return { paddingBottom: '67px', minHeight: '52px', marginBottom: '-20px' }; };
+  p.win.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+  let observe = null;
+  p.win.ResizeObserver = class { constructor(fn) { observe = fn; } observe() {} disconnect() {} };
+  const style = () => { const m = new Map(); return { setProperty: (k, v) => m.set(k, v), removeProperty: (k) => m.delete(k), get: (k) => m.get(k) }; };
+  const ask = C.mountAsk(p.root, { app: 'console', onSubmit: () => null, confirm: async () => false, top: () => ({ field: 400, state: 64 }) });
+  const footNode = one(p.root, 'ask-foot');
+  for (const n of [ask.field, footNode, one(p.root, 'ask-bar'), ask.root]) {
+    n.getBoundingClientRect = () => { reads += 1; return { top: 724, height: n === footNode ? 120 : 52 }; };
+  }
+  ask.field.style = style();
+  footNode.style = style();
+  ask.fit();
+  ok(reads > 0 && footNode.style.get('max-block-size') === `${724 + 20 - 64}px`, 'fit() reads the room, and the state may rise to 8 px under the header');
+  reads = 0;
+  for (let i = 1; i <= 20; i += 1) { ask.field.value = 'q'.repeat(i); ask.field.dispatch('input'); }
+  eq(reads, 0, 'twenty keystrokes on one line: no layout read');
+  ask.render(A.fromSubmit({ kind: 'empty' }));
+  ok(reads > 0, 'the state appearing: the room is read again');
+  reads = 0;
+  observe();
+  eq([reads > 0, frames.length], [true, 1], 'the box\'s size changed: its height at once (one read), the room in the next frame');
+  reads = 0;
+  observe();
+  eq(frames.length, 1, 'one frame asked for, however many observations');
+  frames.shift()();
+  ok(reads > 0, 'and fitted in that frame');
+  ask.dispose();
+}
 
 // ---- 9. no privacy sentence anywhere in the composer (owner decision O27) --------------------------------------------
 {
-  const quoted = /\("(Up to 2000 characters\.[^"]+)", `index\.html:\d+`\)/.exec(flat(ARCH));
+  const quoted = /\("(Up to 2000 characters\.[^"]+)", `index\.html:\d+`(?: at [0-9a-f]+)?\)/.exec(flat(ARCH));
   const pocketSentence = /\("(Your Spark researches the public web[^"]+)", `research-ui\.mjs:\d+`\)/.exec(flat(ARCH));
   ok(quoted && pocketSentence, 'architecture §7.1 quotes the two sentences');
   const shingles = (s) => { const w = s.toLowerCase().match(/[a-z0-9]+/g) ?? []; return w.slice(0, -3).map((_, i) => w.slice(i, i + 4).join(' ')); };
@@ -1265,7 +1530,7 @@ for (const [name, outcome, line, app = 'console'] of [
   ok(STATE_SRC.includes(`confirmText: '${DIALOG}'`), 'the dialog\'s words are where the check expects them');
   ok(leak(quoted[1]).length > 5, 'the search would find the sentence');
   eq(all(m.root).filter((n) => n.getAttribute('aria-describedby')).map((n) => [n.getAttribute('class'), n.getAttribute('aria-describedby')]),
-    [['ask-field', m.parts.count.getAttribute('id')], ['ask-btn ask-send', m.parts.why.getAttribute('id')]], 'the field names its count, Send its reason; nothing names a privacy sentence');
+    [['ask-field', m.parts.count.getAttribute('id')], ['ask-btn ask-send', m.parts.status.getAttribute('id')]], 'the field names its count, Send the state line; nothing names a privacy sentence');
   ok(!/researchhelp|askHelp/.test(STATE_SRC + ASK_SRC + CSS), 'neither help line is named');
 }
 
@@ -1301,7 +1566,10 @@ for (const [name, outcome, line, app = 'console'] of [
     return decls(r);
   };
   eq(rule('.ask-composer [hidden]').display, 'none !important', 'the composer hides its own parts, whatever a page\'s rules say');
-  eq(rule('.ask-composer .ask-why:empty').display, 'none', 'no reason, no space');
+  for (const sel of ['.ask-composer .ask-status:empty', '.ask-composer .ask-actions:empty']) eq(rule(sel).display, 'none', `${sel}: nothing to say, no space`);
+  // the empty count takes no room but stays in the accessibility tree (a live region must be there before its words)
+  eq([rule('.ask-composer .ask-count:empty').display, rule('.ask-composer .ask-count:empty').position,
+    rule('.ask-composer .ask-count:empty')['clip-path']], [undefined, 'absolute', 'inset(50%)'], '.ask-count:empty: no room, still in the tree');
   const tokens = {};
   for (const name of ['--composer-h', '--composer-radius', '--composer-max', '--composer-gap-b']) {
     const m = new RegExp(`^\\| \`${name}\` \\| ([^|]+) \\| ([^|]+) \\| ([^|]+) \\|`, 'm').exec(SPEC);
@@ -1324,42 +1592,61 @@ for (const [name, outcome, line, app = 'console'] of [
     eq(`${m[3]}px`, tokens['--composer-radius'][i], `§3.5 and §6.4 agree on the ${cls} radius`);
     if (i) ok(m[1].includes(tokens['--composer-max'][i]), `§3.5's ${cls} width stops at ${tokens['--composer-max'][i]}`);
   }
+  // the dock (fix round 1, R4): the form is a band of the page's background at the bottom, the pill above its gap
   const root = rule('.ask-composer');
-  eq([root.container, root.position, root['inset-block-end']], ['composer / inline-size', 'fixed', 'var(--composer-gap-b)'], 'phone: fixed at the bottom, the container');
+  eq([root.container, root.position, root['inset-block-end'], root['inset-inline'], root['padding-block'], root.background],
+    ['composer / inline-size', 'fixed', '0', '0', '0 var(--composer-gap-b)', 'var(--bg)'], 'Presence: a dock fixed at the bottom, the screen\'s width, the page\'s background');
   ok(/\(`container: composer \/ inline-size`\)/.test(SPEC), '§1.4 names that container');
-  ok(/var\(--gutter\) \+ var\(--safe-l\)/.test(root['inset-inline']) && /var\(--safe-r\)/.test(root['inset-inline']), 'phone: 100% - 2G, plus the side insets');
-  eq(rule('.ask-composer', ['@media (min-width: 600px)'])['inline-size'], 'min(100% - 2 * var(--gutter), var(--composer-max))', 'tablet and desktop width');
-  const sideways = '@media (orientation: landscape) and (max-height: 499.98px) and (max-width: 999.98px)';
-  ok(SPEC.includes(sideways.replace('@media ', '')), 'the sideways query is §1.1\'s');
-  eq(rule('.ask-composer', [sideways]).position, 'fixed', 'a phone held sideways is a phone');
-  eq(rule('.ask-composer', ['@media (min-width: 600px)']).position, 'relative', 'tablet and desktop: under the entity');
-  eq(rule(':root.shell-root[data-mode="workspace"] .ask-composer', ['@media (min-width: 600px)']).position, 'sticky', 'Workspace: sticky');
+  ok(/var\(--gutter\) \+ var\(--safe-l\)/.test(root['padding-inline']) && /var\(--safe-r\)/.test(root['padding-inline']), 'phone: the pill 100% - 2G, plus the side insets');
+  const parts = rule('.ask-composer > :is(.ask-more, .ask-foot, .ask-bar)');
+  eq([parts['max-inline-size'], parts['margin-inline'], parts['inline-size']], ['var(--composer-max)', 'auto', '100%'], 'tablet and desktop: the pill and its state up to the token, centred');
+  ok(!rules.some((r) => r.selectors.includes('.ask-composer') && /position:\s*(relative|static)/.test(r.body)), 'Presence: fixed on every class (§3.5), never in the flow');
+  const work = rule(':root.shell-root[data-mode="workspace"] .ask-composer');
+  eq([work.position, work['inset-inline'], work['padding-inline'], work['border-block-start']],
+    [undefined, 'var(--ask-dock-start, 0px) var(--ask-dock-end, 0px)', 'var(--ask-dock-pad-start, 0px) var(--ask-dock-pad-end, 0px)', '1px solid var(--line)'],
+    'Workspace, every class (a phone held sideways too): fixed (fix round 2, M4: the pill at the same place wherever the page is scrolled), the dock past the work column and the pill the column\'s width as the page gives them (fix round 3, N5), a 1 px edge on top');
+  // fix round 3: N1 the empty field is one line, its placeholder cut with an ellipsis; N7 g the state over the
+  // entity's host by its own value
+  const oneLine = rule('.ask-composer .ask-field:placeholder-shown');
+  eq([oneLine['max-block-size'], oneLine['white-space'], oneLine['text-overflow'], oneLine.overflow, oneLine['min-inline-size']],
+    ['calc(1lh + 2 * var(--sp-2))', 'nowrap', 'ellipsis', 'hidden', '0'], 'N1: empty, the field is one line and never wraps its placeholder');
+  eq(rule(':root.shell-root[data-mode="workspace"] .ask-composer:has(> .ask-foot:not([hidden]))')['z-index'], 'var(--z-header)',
+    'N7 g: with a state, over the entity\'s host (--z-header - 1) by a higher value, not by document order');
+  ok(!rules.some((r) => r.selectors.some((x) => x.includes('.ask-composer')) && /position:\s*sticky/.test(r.body)), 'M4: never sticky, which the page\'s end pushed up');
   const gapB = /^\| composer \| bottom gap `([^`]+)`/m.exec(SPEC);
   ok(gapB && gapB[1] === tokens['--composer-gap-b'][0], '§3.4\'s bottom gap is the token');
   const bar = rule('.ask-composer .ask-bar');
   eq([bar['min-block-size'], bar['border-radius']], ['var(--composer-h)', 'var(--composer-radius)'], 'the pill: the height and radius tokens');
-  const slots = /two button slots of (\d+) px/.exec(flat(SPEC));
+  const slots = /Each is a (\d+) px slot \(drawn discs \d+\)/.exec(flat(SPEC));
   eq(`${slots[1]}px`, /--control-h:\s*(\d+px)/.exec(read('src/neuroscifi/presence/web/ui.css'))[1], 'slots are the 44 px control height');
   const btn = rule('.ask-composer .ask-btn');
   eq([btn['inline-size'], btn['block-size'], btn['min-block-size']], ['var(--control-h)', 'var(--control-h)', 'var(--control-h)'], '44 px targets');
   const disc = /voice and send (\d+) \(drawn discs (\d+)\)/.exec(flat(SPEC));
   eq(Number(disc[1]) - 2 * parseInt(btn.padding, 10), Number(disc[2]), 'the send disc is drawn at 36 inside 44');
-  const field = /\(padding\) = \*\*(\d+) px\*\*/.exec(SPEC);
-  eq(rule('.ask-composer .ask-field-wrap')['min-inline-size'], `${field[1]}px`, 'the field keeps 184 px');
+  const field = /\(padding\) = \*\*(\d+) px\*\*; with a third slot[^*]*\*\*(\d+) px\*\*/.exec(flat(SPEC));
+  eq([Number(field[1]), Number(field[2])], [288 - 2 * 44 - 16, 288 - 3 * 44 - 16], '§3.5: 184 px with two slots, 140 with three');
+  eq(rule('.ask-composer .ask-field-wrap')['min-inline-size'], `${field[2]}px`, 'the field\'s floor');
   const pad = /2 × (\d+) \(padding\)/.exec(SPEC);
   eq(parseInt(bar['padding-inline'], 10) + parseInt(bar.border, 10), Number(pad[1]), 'the pill\'s padding plus border is 8 px');
   eq(bar['padding-block'], 'calc((var(--composer-h) - var(--control-h) - 2px) / 2)', 'the slots fit the pill\'s height');
-  const narrow = /\| `composer` \(`container: composer \/ inline-size`\) \| the composer form \| `([^`]+)`/.exec(SPEC);
-  eq(rule('.ask-composer .ask-attach', [`@container composer ${narrow[1]}`]).display, 'none', 'below 360 px attach leaves the pill');
-  ok(rule('.ask-composer .ask-attach-more', [`@container composer ${narrow[1]}`]).display.startsWith('inline'), 'and appears inside More');
-  eq(rule('.ask-composer .ask-attach-more').display, 'none', 'from 360 px it is only in the pill');
+  ok(!rules.some((r) => r.context.some((c) => c.startsWith('@container'))) && !/ask-attach-more/.test(css), 'attach never moves behind More');
   const grow = /grows to (\d+) lines, at most (\d+svh)/.exec(SPEC);
   const fieldRule = rule('.ask-composer .ask-field');
   ok(fieldRule['max-block-size'].includes(`${grow[1]}lh`) && fieldRule['max-block-size'].includes(grow[2]), 'grows to 6 lines, at most 40svh');
   eq([fieldRule['font-size'], fieldRule['overflow-y']], ['var(--fs-md)', 'auto'], 'never under 16 px, then scrolls');
   const kb = rule(':root.shell-root[data-device="phone"][data-keyboard="open"] .ask-composer');
   const above = /the composer sits (\d+) px above the keyboard/.exec(flat(SPEC));
-  ok(kb['inset-block'].includes(`- ${above[1]}px`) && kb['inset-block'].includes('var(--vvh') && kb['inset-block'].includes('var(--vv-top'), 'keyboard open: 8 px above it');
+  ok(kb['inset-block'].includes('var(--vvh') && kb['inset-block'].includes('var(--vv-top') && kb['padding-block-end'] === `${above[1]}px` && kb.position === 'fixed',
+    'keyboard open: the dock ends at the keyboard, the pill 8 px above it');
+  // R2: the state stands on the pill, the pill's width, one opaque surface, its lower edge behind the pill's corners
+  const foot = rule('.ask-composer .ask-foot');
+  eq([foot['margin-block-end'], foot['border-block-end'], foot.background, foot.overflow, foot.padding], ['calc(-1 * var(--composer-radius))', '0', 'var(--surface)', 'hidden', '0 0 var(--composer-radius)'],
+    'R2: the state above the pill, joined to it, opaque; its lower edge behind the pill\'s corners holds no content (M2)');
+  const scroller = rule('.ask-composer .ask-foot-in');
+  eq([scroller['overflow-y'], scroller['min-block-size'], scroller.flex], ['auto', '0', '0 1 auto'], 'M2: what scrolls inside ends at the pill\'s real top edge');
+  const empty = rule('.ask-composer .ask-send[aria-disabled="true"]');
+  eq([empty['background-color'], empty.color, empty.opacity], ['transparent', 'var(--ink-muted)', '1'], 'S1: an empty field\'s Send is the arrow alone, in the muted ink');
+  ok(fieldRule['max-block-size'].includes('var(--ask-room'), 'R3: the field is further capped by the room the page leaves');
   ok(rule('.ask-composer .ask-bar:focus-within').outline.includes('var(--focus)'), 'the ring goes round the whole pill');
   eq(rule('.ask-composer .ask-btn', ['@media (prefers-reduced-motion: reduce)']).transition, 'none', 'reduced motion');
   ok(rule('.ask-composer .ask-bar', ['@media (forced-colors: active)']).border.includes('CanvasText'), 'forced colours: the pill has a real border');

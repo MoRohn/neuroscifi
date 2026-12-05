@@ -1,49 +1,67 @@
-/* The composer (ask.mjs; docs/ui/RESPONSIVE_SPEC.md §1.4, §3.4-§3.6, §6, §7; PRESENCE_ARCHITECTURE.md §7.1). Loaded after
+/* The ask box (ask.mjs; docs/ui/RESPONSIVE_SPEC.md §1.4, §3.4-§3.6, §6, §7; PRESENCE_ARCHITECTURE.md §7.1). Loaded after
    ui.css, theme.css and shell.css; its sizes are shell.css's composer tokens (--composer-h, --composer-radius,
    --composer-max, --composer-gap-b) and ui.css's (--control-h, --gutter, --safe-*), its colours the theme's tokens. No
    colour of any hue here (the palette rule scans this file). Logical properties throughout.
 
-   Every selector names an .ask-composer class, so linking this file changes nothing on a page until mountAsk builds a composer.
+   Every selector names an .ask-composer class, so linking this file changes nothing on a page until mountAsk builds one.
 
-   The pill: More (and attach) | the field | Talk or Send. Slots are 44 px targets (drawn discs 36, §7.3); the pill's
-   inline padding is 8 px (7 px plus its 1 px border), so at the narrowest composer, 288 px at 320 px wide, the field
-   keeps 288 - 2 x 44 - 2 x 8 = 184 px (§3.5). Attach is the third slot from 360 px of composer width; narrower, it is
-   inside More (the `composer` container, §1.4). The field grows to 6 lines, at most 40svh, then scrolls; it is never
-   smaller than 16 px text (iOS would zoom the page). Under the pill: the count, the state line, why Send cannot be pressed
-   and the line's actions; nothing else (owner decision O27: no privacy sentence, and no space kept for one). */
+   At rest (the owner's words of 2026-12-04: "much more simplied ... less clunky"): ONE rounded field of --composer-h
+   (the pill) holding the text field, the microphone and Send, always, at fixed places (fix round 1, R1: nothing in the
+   row moves; Send is dimmed while the field is empty). Slots are 44 px targets (drawn discs 36, §7.3); the pill's
+   inline padding is 8 px (7 px plus its 1 px border), so at the narrowest ask box, 288 px at 320 px wide, the field
+   keeps 288 - 2 x 44 - 2 x 8 = 184 px, and 140 px with a third slot (the console's attach while upload is on, or
+   Pocket's More). The field grows to 6 lines, at most 40svh and at most the room the page leaves (--ask-room, ask.mjs
+   fit()), then scrolls; it is never smaller than 16 px text (iOS would zoom the page). ABOVE the pill (R2: the pill
+   never moves), only while there is something to say, joined to it as one opaque surface: the count (from 80 % of a
+   limit), the one state line and its actions, the "send anyway" box after a privacy refusal; nothing else (owner
+   decision O27: no privacy sentence), and no space kept for any of them. The box stands on a dock (R4): a band of the
+   page's background at the bottom of the screen, across the page (with a 1 px edge on top in Workspace), so nothing
+   of the page shows around or through it. */
 
-/* ---- place: phone (the base), tablet and desktop, phones held sideways (the cascade of §1.1) --------------------- */
+/* ---- place (§3.5): the dock is the form itself, fixed at the bottom of the screen. In Presence it is the screen's
+   width, the page's background and no edge, the pill above its gap (100 % - 2G wide up to --composer-max): at rest it
+   looks as the pill alone. In Workspace the pill is the work column's width on every class, and the dock reaches past
+   the column to the screen's edges, or to the entity's column where it stands beside the work, so nothing of the page
+   (the cards' shadows) shows beside it (fix round 3, N5) and it never covers the entity (R4); the page gives the
+   dock's insets and the padding that keeps the pill on the column (--ask-dock-start/-end, --ask-dock-pad-start/-end).
+   It has a 1 px edge on top; the pill stands at the same place wherever the page is scrolled, and the page's end
+   scrolls clear above it (fix round 2, M4). ---------------------------------------------------------------------- */
 .ask-composer {
   container: composer / inline-size;
-  box-sizing: border-box; display: flex; flex-direction: column; gap: var(--sp-1);
-  position: fixed; z-index: calc(var(--z-header) - 1);
-  inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r));
-  inset-block-end: var(--composer-gap-b);
+  box-sizing: border-box; display: flex; flex-direction: column;
+  position: fixed; z-index: calc(var(--z-header) - 2);   /* under the entity's hosts and its panel, over the page */
+  inset-inline: 0; inset-block-end: 0;
+  padding-block: 0 var(--composer-gap-b);
+  padding-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r));
+  background: var(--bg);
 }
-@media (min-width: 600px) {
-  .ask-composer {
-    position: relative; z-index: auto; inset: auto;
-    inline-size: min(100% - 2 * var(--gutter), var(--composer-max)); max-inline-size: var(--composer-max);
-    margin-inline: auto; margin-block-end: var(--composer-gap-b);
-  }
-  :root.shell-root[data-mode="workspace"] .ask-composer { position: sticky; inset-block-end: var(--composer-gap-b); }
+.ask-composer > :is(.ask-more, .ask-foot, .ask-bar) {
+  box-sizing: border-box; inline-size: 100%; max-inline-size: var(--composer-max); margin-inline: auto;
 }
-@media (orientation: landscape) and (max-height: 499.98px) and (max-width: 999.98px) {
-  .ask-composer {
-    position: fixed; z-index: calc(var(--z-header) - 1); inline-size: auto; max-inline-size: none; margin: 0;
-    inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r));
-    inset-block: auto var(--composer-gap-b);
-  }
+:root.shell-root[data-mode="workspace"] .ask-composer {
+  inset-inline: var(--ask-dock-start, 0px) var(--ask-dock-end, 0px);
+  padding-block-start: var(--sp-2); padding-inline: var(--ask-dock-pad-start, 0px) var(--ask-dock-pad-end, 0px);
+  border-block-start: 1px solid var(--line);
 }
-/* the phone's on-screen keyboard (§3.6): 6B's script sets data-keyboard, --vvh and --vv-top; the composer sits 8 px
-   above the keyboard, at the bottom of the visible part of the page */
+/* a state may lie over the entity's band above the work (fix round 2, M3): over the entity's host while it shows, by a
+   higher value than the host's own (shell.css: --z-header - 1), never by document order (fix round 3, N7 g). Level
+   with the header, which it never meets: the state stops 8 px under the header (ask.mjs fit()), and the menu is a
+   dialog in the top layer. Under the host again while the entity's own panel is open (the panel opens from there) */
+:root.shell-root[data-mode="workspace"] .ask-composer:has(> .ask-foot:not([hidden])) { z-index: var(--z-header); }
+:root.shell-root[data-mode="workspace"]:has([data-stage="adjacent"] .pc-panel:not([hidden])) .ask-composer {
+  z-index: calc(var(--z-header) - 2);
+}
+/* the phone's on-screen keyboard (§3.6): 6B's script sets data-keyboard, --vvh and --vv-top; the dock ends at the
+   keyboard, the pill 8 px above it, at the bottom of the visible part of the page */
 :root.shell-root[data-device="phone"][data-keyboard="open"] .ask-composer {
-  inset-block: calc(var(--vv-top, 0px) + var(--vvh, 100svh) - 8px) auto;
-  translate: 0 -100%;
+  position: fixed; inset-inline: 0; inset-block: calc(var(--vv-top, 0px) + var(--vvh, 100svh)) auto;
+  translate: 0 -100%; margin-block-start: 0; padding-block-end: 8px;
+  padding-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r));
 }
 
 /* ---- the pill ------------------------------------------------------------------------------------------------------ */
 .ask-composer .ask-bar {
+  position: relative; z-index: 1;
   box-sizing: border-box; display: flex; align-items: flex-end;
   min-block-size: var(--composer-h);
   padding-block: calc((var(--composer-h) - var(--control-h) - 2px) / 2);
@@ -54,85 +72,106 @@
 .ask-composer .ask-bar:focus-within { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-gap); }
 .ask-composer .ask-bar:has(.ask-field[aria-invalid="true"]) { border-color: var(--danger); }
 .ask-composer .ask-slot { display: flex; flex: none; align-items: center; }
-.ask-composer .ask-field-wrap { display: flex; flex: 1 1 auto; min-inline-size: 184px; }
+.ask-composer .ask-field-wrap { display: flex; flex: 1 1 auto; min-inline-size: 140px; margin: 0; font-weight: 400; }
 .ask-composer .ask-field {
   box-sizing: border-box; flex: 1 1 auto; inline-size: 100%; min-block-size: var(--control-h);
-  max-block-size: min(calc(6lh + 2 * var(--sp-2)), 40svh);
+  max-block-size: min(calc(6lh + 2 * var(--sp-2)), 40svh, var(--ask-room, 40svh));
   margin: 0; padding-block: var(--sp-2); padding-inline: var(--sp-2);
   border: 0; border-radius: 0; background: transparent; color: inherit;
-  font-size: var(--fs-md); line-height: 1.5; resize: none; overflow-y: auto; field-sizing: content;
+  font: inherit; font-size: var(--fs-md); line-height: 1.5; resize: none; overflow-y: auto; field-sizing: content;
 }
 .ask-composer .ask-field:focus, .ask-composer .ask-field:focus-visible { outline: none; }
 .ask-composer .ask-field::placeholder { color: var(--ink-muted); opacity: 1; }
+/* empty, the field is ONE line, whatever the font (fix round 3, N1: a wider font wrapped the placeholder at 360 px and
+   the box at rest was two lines tall): the placeholder never wraps, it is cut with an ellipsis, and it never decides
+   the field's height or width */
+.ask-composer .ask-field:placeholder-shown {
+  min-inline-size: 0; max-block-size: calc(1lh + 2 * var(--sp-2)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ask-composer .ask-field:placeholder-shown::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- the slots' buttons: 44 px targets, the send disc drawn at 36 ---------------------------------------------------- */
 .ask-composer .ask-btn {
   box-sizing: border-box; display: inline-grid; place-items: center;
   inline-size: var(--control-h); block-size: var(--control-h); min-block-size: var(--control-h);
-  padding: 4px; border: 0; border-radius: 50%; background: transparent; background-clip: content-box;
+  margin: 0; padding: 4px; border: 0; border-radius: 50%; background: transparent; background-clip: content-box;
   color: var(--ink-muted);
   transition: scale var(--dur-1) var(--ease-out);
 }
-.ask-composer .ask-btn:active:not(:disabled) { scale: .96; transform: none; }
+.ask-composer .ask-btn:active:not(:disabled, [aria-disabled="true"]) { scale: .96; transform: none; }
 .ask-composer .ask-send { background-color: var(--primary); color: var(--on-primary); }
-.ask-composer .ask-btn:disabled { border: 0; background-color: transparent; color: var(--ink-muted); opacity: .55; }
+.ask-composer .ask-btn:is(:disabled, [aria-disabled="true"]) { border: 0; background-color: transparent; color: var(--ink-muted); opacity: .55; }
 .ask-composer .ask-send:disabled { background-color: var(--line-strong); color: var(--surface); }
+/* empty field (fix round 2, S1): the arrow alone, in the muted ink (6:1 and more on the pill), no disc; the disc, in the
+   ink, comes with text. Same place, same size, same 44 px target */
+.ask-composer .ask-send[aria-disabled="true"] { background-color: transparent; color: var(--ink-muted); opacity: 1; }
 @media (hover: hover) {
-  .ask-composer .ask-btn:hover:not(:disabled) { background-color: var(--surface-sunken); color: var(--ink); }
-  .ask-composer .ask-send:hover:not(:disabled) { background-color: var(--primary-hover); color: var(--on-primary); }
+  .ask-composer .ask-btn:hover:not(:disabled, [aria-disabled="true"]) { background-color: var(--surface-sunken); color: var(--ink); }
+  .ask-composer .ask-send:hover:not(:disabled, [aria-disabled="true"]) { background-color: var(--primary-hover); color: var(--on-primary); }
 }
 .ask-composer .ask-glyph { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; }
 .ask-composer .ask-voice { display: flex; align-items: center; }
 
-/* attach: the third slot from 360 px of composer width; narrower, the button inside More */
-.ask-composer .ask-attach-more { display: none; }
-@container composer (max-width: 359.98px) {
-  .ask-composer .ask-attach { display: none; }
-  .ask-composer .ask-attach-more { display: inline-flex; min-block-size: var(--control-h); }
-}
-
-/* ---- More, the count, the state line and the action it offers ------------------------------------------------------ */
+/* ---- More (Pocket's Dictate), and above the pill: the count, the state line, its actions, the override (R2) ------
+   The state part is the pill's width and stands on it: one opaque surface (--surface, the pill's own edge), its lower
+   edge behind the pill's rounded top corners. That lower edge holds no content: what scrolls (.ask-foot-in) ends at
+   the pill's real top edge, whatever the field's height (fix round 2, M2). It grows upward and, past the room the page
+   leaves (ask.mjs fit(): up to 8 px under the header, over the entity if it must, M3), scrolls inside itself with its
+   actions. */
 .ask-composer .ask-more {
-  display: flex; flex-direction: column; gap: var(--sp-2);
+  display: flex; flex-direction: column; gap: var(--sp-2); margin-block-end: var(--sp-1);
   padding: var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface);
 }
-.ask-composer .ask-mode-label { font-size: var(--fs-sm); color: var(--ink-muted); }
-.ask-composer .ask-mode { min-block-size: var(--control-h); font-size: var(--fs-md); }
-.ask-composer .ask-check { display: flex; align-items: center; gap: var(--sp-2); min-block-size: var(--control-h); }
-.ask-composer .ask-disclose { inline-size: 20px; block-size: 20px; margin: 0; }
-.ask-composer .ask-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); padding-inline: var(--sp-3); }
+.ask-composer .ask-foot {
+  position: relative; z-index: 0;
+  display: flex; flex-direction: column;
+  margin-block-end: calc(-1 * var(--composer-radius));
+  padding: 0 0 var(--composer-radius);
+  border: 1px solid var(--line-strong); border-block-end: 0;
+  border-start-start-radius: var(--composer-radius); border-start-end-radius: var(--composer-radius);
+  background: var(--surface); overflow: hidden;
+}
+.ask-composer .ask-foot-in {
+  display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3);
+  min-block-size: 0; padding: var(--sp-2) var(--sp-3);
+  overflow-y: auto; overscroll-behavior: contain;
+}
 .ask-composer .ask-count { margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); }
-.ask-composer .ask-count:empty { display: none; }
+/* empty, the count takes no room but stays in the accessibility tree: a live region must be there before its first
+   words, or they are not read out */
+.ask-composer .ask-count:empty { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 .ask-composer .ask-count[data-over="true"] { color: var(--danger); }
 .ask-composer .ask-status { flex: 1 1 20ch; margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); }
+.ask-composer .ask-status:empty { display: none; }
 .ask-composer .ask-status[data-tone="warn"] { color: var(--warn); }
 .ask-composer .ask-status[data-tone="danger"] { color: var(--danger); }
-.ask-composer .ask-why { flex: 1 1 100%; margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); }
-.ask-composer .ask-why:empty { display: none; }
 .ask-composer .ask-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .ask-composer .ask-actions:empty { display: none; }
-.ask-composer .ask-action { display: inline-flex; align-items: center; min-block-size: var(--control-h); }
+.ask-composer .ask-action { display: inline-flex; align-items: center; min-block-size: var(--control-h); margin: 0; }
+.ask-composer .ask-disclose-row { flex: 1 1 100%; }
+.ask-composer .ask-check { display: flex; align-items: center; gap: var(--sp-2); min-block-size: var(--control-h); margin: 0;
+  font-size: var(--fs-sm); font-weight: 500; }
+.ask-composer .ask-disclose { inline-size: 20px; block-size: 20px; margin: 0; }
 .ask-composer .ask-vh {
   position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
 }
 
-/* the composer hides its own parts (Send or Talk, More's panel, the disclosure row) without relying on a page rule */
+/* the ask box hides its own parts (More's panel, the state above the pill, the override) without relying on a page
+   rule */
 .ask-composer [hidden] { display: none !important; }
 
 /* ---- reduced motion, more contrast, forced colours (§6.7-§6.9) ------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {
   .ask-composer .ask-btn { transition: none; }
-  .ask-composer .ask-btn:active:not(:disabled) { scale: none; }
+  .ask-composer .ask-btn:active:not(:disabled, [aria-disabled="true"]) { scale: none; }
 }
 @media (prefers-contrast: more) {
-  .ask-composer .ask-status:not([data-tone="warn"]):not([data-tone="danger"]), .ask-composer .ask-count:not([data-over="true"]),
-  .ask-composer .ask-why, .ask-composer .ask-mode-label { color: var(--ink); }
+  .ask-composer .ask-status:not([data-tone="warn"]):not([data-tone="danger"]), .ask-composer .ask-count:not([data-over="true"]) { color: var(--ink); }
 }
 @media (forced-colors: active) {
   .ask-composer .ask-bar { border: 1px solid CanvasText; }
   .ask-composer .ask-bar:focus-within { outline-color: Highlight; }
-  .ask-composer .ask-send, .ask-composer .ask-talk { border: 1px solid ButtonText; }
-  .ask-composer .ask-more { border: 1px solid CanvasText; }
+  .ask-composer .ask-send { border: 1px solid ButtonText; }
+  .ask-composer .ask-more, .ask-composer .ask-foot { border: 1px solid CanvasText; }
 }

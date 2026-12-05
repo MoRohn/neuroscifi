@@ -188,25 +188,24 @@ def test_console_research_progress_is_announced_and_focus_follows_the_form(resea
     go(page, "research")
     enable_web(page)
     assert unnamed_controls(ax) == []
-    # From the question field, Tab goes to the mode and then to the submit button (reading order).
+    # From the question field, Tab goes to the microphone and then to Send (reading order; ASK-A: no kind of research)
+    page.locator("#askObjective").fill(CONSOLE_QUESTION)
     page.locator("#askObjective").focus()
     order = []
-    for _ in range(6):
+    for _ in range(3):
         order.append(ax.node("document.activeElement"))
         page.keyboard.press("Tab")
     names = [(s["role"], s["name"]) for s in order]
-    mode = next(i for i, (role, _) in enumerate(names) if role == "combobox")
-    submit = next(i for i, (role, name) in enumerate(names) if role == "button" and re.search("research", name, re.I))
-    assert names[0][0] == "textbox" and names[0][1] and 0 < mode < submit, names
+    assert names == [("textbox", "Question or objective"), ("button", "Talk"), ("button", "Start research")], names
     assert_live(ax.node("document.getElementById('researchLive')"))
-    status = ax.node("document.getElementById('askStatus')")
+    status = ax.node("document.querySelector('#askForm .ask-say')")   # the ask box's one announcing line
     assert status["role"] == "status"
     assert_live(status)
     watch(page, "#researchLive")
-    watch(page, "#askStatus")
-    console_ask(page, CONSOLE_QUESTION, "fact_verification")
+    watch(page, "#askForm .ask-say")
+    console_ask(page, CONSOLE_QUESTION)
     finish(page)
-    assert any("Research queued" in s for s in said(page, "#askStatus"))
+    assert any("Research queued" in s for s in said(page, "#askForm .ask-say"))
     announced = said(page, "#researchLive")
     assert announced and any(re.search("Completed|completed", s) for s in announced), announced
     assert unnamed_controls(ax) == [] and silent_live_regions(page, ax) == []

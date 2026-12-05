@@ -6,11 +6,12 @@ colour scheme the app was given.
 
 | File (`.webp` / `.png`) | Viewport → image (px) | Caption |
 |---|---|---|
+| `first-open-light`, `first-open-dark` | 1440 × 900 → 1600 × 1000 | The image under the README's header: the console of an individual that has just been created, on the page it opens on. Nothing has been asked, so the page holds the entity at rest and the ask box, and nothing else. |
 | `hero-light`, `hero-dark` | composite → 1600 × 867 | The Presence entity on every device, each header with only the brain emblem and the menu button: the console's Research page (entity in its column), Pocket's Research on a tablet (entity in a band) and Pocket's Presence page on a phone (entity large above the ask box), all reading sources for a question one of them sent. |
-| `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console research report: a model-written answer with citations and claim states, the knowledge gaps and the quoted evidence; the entity beside it reads sources for the next question. |
+| `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console research report: a model-written answer with citations and claim states, the knowledge gaps and the quoted evidence; the entity beside it reads sources for the next question, whose state (Reading, with Open and Cancel) stands above the ask box at the bottom. |
 | `pocket-phone-light`, `pocket-phone-dark` | 390 × 844, touch → 780 × 1688 | Pocket on a paired phone, on its Presence page: the entity large above the ask box while the Spark reads sources for the phone's question. |
 | `pocket-tablet-light`, `pocket-tablet-dark` | 820 × 1180, touch → 1100 × 1583 | Pocket's Research page on a second device linked with the phone's hand-off code: the entity in a band under the header, the phone's question continued here with its finished, cited report, and the ask box over the lower part of the page. |
-| `voice-light`, `voice-dark` | 1280 × 900 → 1600 × 1125 | Console Voice page, scrolled to the Voice check: a text-only voice session with an answered research question and a second question in progress. |
+| `voice-light`, `voice-dark` | 1280 × 900 → 1600 × 1125 | Console Voice page, scrolled to the Voice check: a text-only voice session with an answered research question and a second question in progress; "Type instead" at the bottom returns to the ask box. |
 | `setup-console-light`, `setup-console-dark` | 1280 × 860 → 1280 × 860 | The console's Add a phone (ADR-043), with the small entity in the header: code 1 (trust your Spark) and code 2 (pair this phone), waiting for the phone. |
 | `setup-phone-light`, `setup-phone-dark` | 390 × 844, touch, iPhone user agent, full page → 640 px wide | The phone setup page that code 1 opens, with the iPhone steps, before the phone trusts the Spark. |
 | `entity-alive-light`, `entity-alive-dark` (`.webp`, animated) | 640 × 560, stage region → 480 px wide, 20 fps, about 35 s | The entity morphing through the 22 Presence Cortex compositions that a state can draw, in a shuffled order, each named under it (the 23rd, "working", is a body that only composed scenes use: no state draws it, so the harness cannot show it). It ends on the composition it began with, so the loop has no jump. |
@@ -26,6 +27,9 @@ colour scheme the app was given.
 `scripts/ui/readme_screenshots.py` builds everything in one process, on 127.0.0.1 with free ports and a temporary
 directory, from the end-to-end test helpers in `tests/e2e`:
 
+- **First open**: the same console helper on an individual created a moment before, with no question asked. The script
+  sets nothing: it checks that the individual holds no research task and that the entity reports that there is
+  nothing to do (a waiting question or a fault would show as another state, and the capture would fail).
 - **Console**: `test_console_research.Research` (console, embedded research worker, offline `FixtureWeb` pages on
   `.example` hosts and a `CorpusProvider`). Its model endpoint is the local stand-in `tests/inference/fake_openai.py`,
   which answers deterministically from the evidence it is sent; its model id is `demo-model`, so the answer says
@@ -82,7 +86,7 @@ PYTHONPATH=src python scripts/ui/readme_screenshots.py            # writes into 
 PYTHONPATH=src python scripts/ui/readme_screenshots.py --out DIR --only console,voice --keep-raw RAWDIR
 ```
 
-`--only` takes any of `console`, `pocket`, `hero`, `voice`, `setup`, `entity` and `artifacts`. `hero` also
+`--only` takes any of `first`, `console`, `pocket`, `hero`, `voice`, `setup`, `entity` and `artifacts`. `hero` also
 captures `console` and `pocket`. A full run takes about nine minutes, five of them encoding the entity clip.
 
 Requirements:

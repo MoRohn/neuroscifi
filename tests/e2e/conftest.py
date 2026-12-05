@@ -5,7 +5,11 @@ default `chromium`; allowed `chromium` and `webkit`. Every test that uses the `b
 `new_page`) runs once per listed engine, and its id carries the engine's name (`test_x[chromium]`). Chromium launches
 on the host as it always did; WebKit connects to the server in Playwright's container (scripts/ui/webkit_runtime.sh)
 at `NSF_WEBKIT_WS`, or at the endpoint that script prints. A listed engine that cannot start fails the run with its
-reason: it is never skipped and never replaced by another engine."""
+reason: it is never skipped and never replaced by another engine.
+
+The font switch (opt-in, local): `NSF_E2E_FONT_ADJUST=<number>` (for example 0.56 or 0.60) draws every page a test
+opens with `font-size-adjust: <number>` on its root before its first paint, close to the CI runner's wider, taller
+fallback font; unset, nothing changes."""
 import os
 import socket
 import subprocess
@@ -16,7 +20,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from _pytest.runner import runtestprotocol
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, expect, sync_playwright
 
 from neuroscifi.pocket.server import Handler, Store, ThreadingHTTPServer
 import nav  # noqa: E402  (tests/e2e/nav.py: Pocket's pages are reached through its menu since package 3C)
@@ -78,6 +82,40 @@ def webkit_answers(endpoint, timeout=3.0):
         return f"{type(e).__name__}: {e}"
 
 
+def font_adjust_script(value):
+    """The init script that sets `font-size-adjust: value` on the page's root (CSSOM, so the pages' CSP allows it), or
+    None when value is unset or blank. Raises ValueError, with the message the run prints, for a value that is not a
+    positive number."""
+    if not (value or "").strip():
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        number = 0.0
+    if not 0 < number < 10:
+        raise ValueError(f"NSF_E2E_FONT_ADJUST={value!r} is not a positive number (for example 0.56).")
+    return ("(() => { const set = () => { const e = document.documentElement; if (!e) return false; "
+            f"e.style.fontSizeAdjust = '{number}'; return true; }}; if (!set()) new MutationObserver((m, o) => "
+            "{ if (set()) o.disconnect(); }).observe(document, { childList: true }); })()")
+
+
+def adjust_every_page(script):
+    """Every page opened through a context or a browser gets the init script before its first paint."""
+    context_page, browser_page = BrowserContext.new_page, Browser.new_page
+
+    def from_context(self, *a, **k):
+        page = context_page(self, *a, **k)
+        page.add_init_script(script)
+        return page
+
+    def from_browser(self, *a, **k):
+        page = browser_page(self, *a, **k)
+        page.add_init_script(script)
+        return page
+
+    BrowserContext.new_page, Browser.new_page = from_context, from_browser
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "chromium_only(reason): the test drives something only Chromium can fake or "
                                        "expose; with webkit listed its WebKit run is deselected and named, with the "
@@ -86,8 +124,11 @@ def pytest_configure(config):
                                        "Chromium run is deselected and named, with the reason, in the run's summary")
     try:
         config.nsf_engines = listed_engines(os.environ.get("NSF_E2E_BROWSERS"))
+        script = font_adjust_script(os.environ.get("NSF_E2E_FONT_ADJUST"))
     except ValueError as e:
         raise pytest.UsageError(str(e)) from None
+    if script:
+        adjust_every_page(script)
     config.nsf_engine_deselected = []
     config.nsf_network_changed = []
 

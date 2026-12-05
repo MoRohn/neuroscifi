@@ -245,7 +245,7 @@ class Run:
         page.goto(self.research.url)
         rs.console_go(page, "research", "Research")
         tcr.enable_web(page)
-        tcr.ask(page, tcr.QUESTION, "fact_verification")
+        tcr.ask(page, tcr.CLAIM)
         tcr.finish(page)
         rs.accept_questions(page)
         rs.console_go(page, "research", "Research")
@@ -331,11 +331,11 @@ class Run:
     def open_report(self, page):
         from playwright.sync_api import expect
         tcr = self.rs.tcr
-        if page.locator("#report .question").filter(has_text=tcr.QUESTION).count():
+        if page.locator("#report .question").filter(has_text=tcr.CLAIM).count():
             return
         row = page.locator("#taskList tbody tr", has_text="Zephyr")
         row.get_by_role("button", name=re.compile("^Open research task")).click()
-        expect(page.locator("#report .question")).to_have_text(tcr.QUESTION)
+        expect(page.locator("#report .question")).to_have_text(tcr.CLAIM)
         expect(page.locator("html[data-inflight='0']")).to_have_count(1)
 
     def console(self, browser, bname, landing_only):

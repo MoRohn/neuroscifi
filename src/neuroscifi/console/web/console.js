@@ -2,6 +2,8 @@
 // The session token arrives in the URL fragment, is kept in this module only and removed from the address bar.
 // The header, the menu and the router are the shared shell's (presence/web/shell.mjs), mounted by
 // presence/web/console-boot.mjs, which hands this module's hooks to it (`intercept`, `onRoute`, `attach` below).
+// The ask box on Presence and Research is the shared one (presence/web/ask.mjs), through its console adapter.
+import { mountConsoleAsk, pollFor } from './ask-console.mjs';
 
 // Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
 const VIEWS = ['presence', 'overview', 'teach', 'evidence', 'questions', 'research', 'autonomy', 'knowledge', 'artifacts',
@@ -24,7 +26,8 @@ const MEMORY_KINDS = ['evidence', 'consolidated', 'belief', 'graph', 'dataset', 
                       'research', 'claim', 'knowledge', 'source', 'monitor'];
 
 const state = { token: null, view: null, epoch: '', epochs: [], semantics: null, datasets: [], graphs: [],
-                selectedGraph: null, graph: null, seq: {}, busy: new Set(), offline: false, shell: null, ready: false };
+                selectedGraph: null, graph: null, seq: {}, busy: new Set(), offline: false, shell: null, ready: false,
+                cameFrom: null };
 const $ = (id) => document.getElementById(id);
 
 class ApiError extends Error {
@@ -293,6 +296,7 @@ function setOffline(on) {
   state.shell?.signals.server(on);
   syncControls();
   if (!on) refreshView();
+  schedulePoll();   // the research poll stops while the server is stopped and resumes when it answers again (§7.3)
 }
 
 function applyOffline() {
@@ -1517,7 +1521,7 @@ const TERMINAL = ['completed', 'partial', 'failed', 'cancelled'];
 const POLL_MS = 2000;
 const QUEUED_HINT_S = 30;   // a task queued this long with no worker gets the "is the worker running?" hint
 const web = { status: null, tasks: [], taskId: null, task: null, taskSig: '', listSig: '', seen: new Map(), timer: null, polling: false,
-              queuedSince: new Map(), privacy: null };
+              queuedSince: new Map(), previous: null };
 
 const modeLabel = (m) => MODE_LABELS[m] ?? m ?? '—';
 const short = (text, n = 70) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
@@ -1665,7 +1669,6 @@ async function loadWebStatus() {
 function renderWebStatus(s) {
   web.status = s;
   const c = s.config;
-  fillOptions($('askMode'), ['auto', ...s.modes], modeLabel);
   fillOptions($('monMode'), ['continuous', ...s.modes.filter((m) => m !== 'continuous')], modeLabel);
   $('webOff').hidden = c.enabled;
   for (const box of $('webSwitches').querySelectorAll('input[data-switch]')) {
@@ -2201,21 +2204,46 @@ function monitorActions(m) {
     m.status !== 'stopped' ? button('stop', 'Stop', 'danger') : null].filter(Boolean);
 }
 
+// The research poll (ADR-098, PRESENCE_ARCHITECTURE §7.3): on Research while a task is active, as before, and on any
+// page while a task the ask box started is unfinished (then only that task is read, so the ask box's line stays
+// true while the owner waits on Presence). Never while the page is hidden: it resumes when the page is shown again
+// (visibilitychange). While the server seems stopped only its status is asked, every POLL_MS: its first answer ends
+// the stop (request() -> setOffline(false)), and the poll goes on as before.
+function pollWhy() {
+  return pollFor({ token: state.token, view: state.view, hidden: document.hidden, offline: state.offline,
+    webOn: web.status?.config?.enabled || web.status?.active, active: web.tasks.some(isActive) || (web.task && isActive(web.task)),
+    asked: askBox?.following() });
+}
+
 function schedulePoll() {
   clearTimeout(web.timer);
   web.timer = null;
-  if (!state.token || state.view !== 'research') return;
-  const enabled = web.status?.config?.enabled || web.status?.active;
-  if (enabled && (web.tasks.some(isActive) || (web.task && isActive(web.task)))) web.timer = setTimeout(poll, POLL_MS);
+  if (pollWhy()) web.timer = setTimeout(poll, POLL_MS);
 }
 
 async function poll() {
   web.timer = null;
-  if (web.polling || !state.token || state.view !== 'research') return;
+  const why = pollWhy();
+  if (web.polling || !why) return;
   web.polling = true;
   try {
-    await Promise.all([loadTaskList(), web.taskId ? loadTask(web.taskId) : null]);
-    if (!web.tasks.some(isActive)) await loadWebStatus();
+    if (why === 'back') {
+      await api('GET', '/api/web/status');
+      return;
+    }
+    if (why === 'research') {
+      await Promise.all([loadTaskList(), web.taskId ? loadTask(web.taskId) : null]);
+      if (!web.tasks.some(isActive)) await loadWebStatus();
+    }
+    const asked = askBox?.following();
+    if (asked) {
+      try {
+        askBox.follow(await api('GET', `/api/web/tasks/${enc(asked)}`));
+      } catch (error) {
+        if (error?.status === 404) askBox.forget(asked);   // the server no longer has it: not asked for again
+        else throw error;
+      }
+    }
   } catch {
     // a failed poll is retried on the next tick; errors of explicit actions are reported where they happen
   } finally {
@@ -2801,7 +2829,8 @@ function syncControls() {
   $('ckRebuild').textContent = `Rebuild stale archives (keep ${$('ckKeep').value.trim() || 'N'})`;
   $('obsRootLabel').textContent = CHANNEL_ROOT[$('obsChannel').value];
   const webOn = !!web.status?.config?.enabled;
-  enable('askBtn', webOn, web.status ? WEB_OFF_WHY : '');
+  // the ask box's Send stays usable with web access off: a question then says so on its line, with "Turn on web access"
+  askBox?.setOffline(state.offline);
   enable('monitorBtn', webOn, web.status ? WEB_OFF_WHY : '');
   for (const b of document.querySelectorAll('#monitorList button')) {
     b.disabled = state.busy.has(b) || !webOn;
@@ -2813,7 +2842,7 @@ function syncControls() {
 // U8: Tab and Shift+Tab stay inside the open confirmation dialog.
 function trapFocus(ev) {
   if (ev.key !== 'Tab') return;
-  const items = [...ev.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), [href]')];
+  const items = [...ev.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), [href], [tabindex="0"]')];
   if (!items.length) return;
   const first = items[0], last = items.at(-1);
   if (ev.shiftKey && (document.activeElement === first || !ev.currentTarget.contains(document.activeElement))) { ev.preventDefault(); last.focus(); }
@@ -2824,7 +2853,7 @@ function wire() {
   $('phoneRetry').addEventListener('click', () => loadPhones());
   $('phoneAnother').addEventListener('click', () => loadPhones());
   $('phoneNew').addEventListener('click', () => loadPhones());
-  $('confirmDialog').addEventListener('keydown', trapFocus);
+  $('confirmDialog').addEventListener('keydown', trapFocus); new ResizeObserver(([e]) => (e.target.scrollHeight > e.target.clientHeight + 1 ? e.target.setAttribute('tabindex', '0') : e.target.removeAttribute('tabindex'))).observe($('confirmText'));   // the confirmation's text is a stop for the keyboard only while it scrolls: the keys can then scroll it
   $('memKind').replaceChildren(...MEMORY_KINDS.map((k) => option(k, k)));
   $('memKind').value = 'research';
   $('memKind').addEventListener('change', loadMemory);
@@ -3042,54 +3071,7 @@ function wire() {
 
   wireResearch();
   wireAutonomy();
-  wireHome();
   $('refreshGrowth').addEventListener('click', loadGrowth);
-}
-
-// ---- Presence: the minimal composer (PRESENCE_ARCHITECTURE §3.2, §7.1) -------------------------------------------
-// One field and Send. The question goes through the research form's own path (submitResearch with `asked`): it is
-// written into the research field first, so a refusal, a clarifying question or "send anyway" go on there.
-// The question goes to Research's own form and request: the same limit (reported in words, nothing cut off), the same
-// privacy refusal, the same web-access state, and the busy and offline handling every other control has (act()).
-function wireHome() {
-  $('homeAsk').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const field = $('homeQuestion');
-    const send = $('homeSend');
-    if (send.disabled || state.busy.has(send) || !state.shell) return;
-    const text = field.value.trim();
-    if (!text) { field.focus(); return; }
-    state.busy.add(send);
-    send.disabled = true;
-    try {
-      $('askObjective').value = text;
-      clearPrivacy();
-      const fits = askCount();
-      // a new address: the shell routes on its hashchange, whose listener runs before this one, so the page and its
-      // focus are in place. The address already #research: the shell routes at once and no hashchange comes.
-      const before = location.hash;
-      const routed = new Promise((done) => addEventListener('hashchange', done, { once: true }));
-      state.shell.go('research');
-      if (location.hash !== before) await routed;
-      if (!fits) { $('askStatus').textContent = ''; $('askObjective').focus(); return; }
-      if (!web.status) {
-        try { await loadWebStatus(); } catch (error) { say($('askStatus'), errorText(error), 'error'); reactTo(error); return; }
-      }
-      if (!web.status.config.enabled) {
-        say($('askStatus'), WEB_OFF_TEXT, 'error');
-        announce(WEB_OFF_TEXT, 'error', $('askStatus'));
-        showWebOff();
-        return;
-      }
-      syncControls();
-      await submitResearch(false, null, text);
-    } finally {
-      state.busy.delete(send);
-      send.disabled = false;
-      syncControls();
-    }
-    if (!$('askObjective').value) field.value = '';   // sent: the research form cleared its own field
-  });
 }
 
 // ---- Appearance: the single-key shortcuts switch (§6.2; WCAG 2.1.4) ------------------------------------------------
@@ -3097,89 +3079,119 @@ function loadAppearance() {
   if (state.shell) $('singleKeys').checked = state.shell.singleKeys.get();
 }
 
-// Privacy refusal (U-03, C-06): plain words naming what was found, the field marked invalid and focused, and an
-// explicit owner override that resends with authorization 'owner-approved-disclosure' after a confirmation.
-const PRIVATE_KINDS = { email: 'an e-mail address', phone: 'a phone number', api_key: 'an API key', jwt: 'a login token',
-  iban: 'a bank account number (IBAN)', credit_card: 'a card number', mac_address: 'a device (MAC) address',
-  ipv4: 'an IP address', ipv6: 'an IP address', file_path: 'a file path on this computer', private_term: 'a term you marked private',
-  evidence_root: 'a name from this individual’s own evidence', root: 'a name from this individual’s own evidence',
-  mixed_script: 'text that mixes alphabets (a look-alike trick)' };
+// ---- the ask box on Presence and Research (PRESENCE_ARCHITECTURE §7; ask-console.mjs) ------------------------------
+// One ask box for both pages, the shared component through the console's adapter. The owner's words of 2026-12-04:
+// "make sure the ask box is much more simplied in all versions, include a microphone icon for switching to/from voice
+// mode. And make it all less clunky and the 'kind of research' selector should be removed and the model/system should
+// automate and select automatically." Every question is sent as the automatic choice. The backend may answer without
+// queueing research: from the stored history ('history', T1-04; it opens Research, where the table is), by asking
+// which subject a follow-up means ('clarify', T1-10), or by refusing private data ('refused', T1-20; the owner's
+// override is the ask box's own, after this page's confirmation). web.previous is this page session's last question
+// (kept in memory only, never stored), sent so "Is that version secure?" is read about it. A task it started is
+// followed by the research poll on any page until it finishes.
+let askBox = null;
 
-function kindList(kinds) {
-  const words = [...new Set(kinds.map((k) => PRIVATE_KINDS[k] ?? `private data (${k.replaceAll('_', ' ')})`))];
-  if (!words.length) return 'private details';
-  return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+// Go to a page, and return once it is shown: the shell routes on its hashchange, whose listener runs before this
+// one, so the page and its focus are in place. The address already there: the shell routes at once and no hashchange
+// comes.
+async function goTo(id) {
+  const before = location.hash;
+  const routed = new Promise((done) => addEventListener('hashchange', done, { once: true }));
+  state.shell?.go(id);
+  if (location.hash !== before) await routed;
 }
 
-function privacyKinds(error) {
-  if (!(error instanceof ApiError) || error.status !== 400) return null;
-  const m = /private data \(([^)]*)\)/i.exec(error.message);
-  return m ? m[1].split(',').map((k) => k.trim()).filter(Boolean) : null;
-}
-
-function clearPrivacy() {
-  if (web.privacy === null) return;
-  web.privacy = null;
-  $('askObjective').removeAttribute('aria-invalid');
-  $('askDisclose').checked = false;
-  $('askDiscloseRow').hidden = true;
-}
-
-// U-09/S-14: the backend may answer an identical running question with the existing task (deduplicated).
-// The backend may also answer without queueing research (`kind`): from the stored history of the individual's own
-// understanding ('history', T1-04), by asking which subject a follow-up means ('clarify', T1-10), or by refusing
-// private data ('refused', a normal outcome rather than an HTTP error: T1-20). web.previous is this page session's
-// last question (kept in memory only, never stored), sent so "Is that version secure?" is read about it.
-async function submitResearch(disclose, route = null, asked = null) {
-  const objective = asked ?? $('askObjective').value.trim();
-  if (!objective) { say($('askStatus'), 'Write a question or objective first.', 'error'); $('askObjective').focus(); return; }
-  if (asked === null && !askCount()) { $('askObjective').focus(); return; }
-  const status = $('askStatus');
-  let refused = null, clarify = null;
-  await act($('askBtn'), status, async () => {
-    const body = { objective, mode: $('askMode').value || 'auto' };
-    if (disclose) body.authorization = 'owner-approved-disclosure';
-    if (web.previous) body.previous = web.previous;
-    if (route) body.route = route;
-    let t;
-    try {
-      t = await api('POST', '/api/web/tasks', body);
-    } catch (error) {
-      refused = privacyKinds(error);
-      if (refused) return null;
-      throw error;
-    }
-    if (t.kind === 'refused') { refused = t.kinds ?? []; return null; }
-    if (t.kind === 'clarify') { clarify = t.clarify; return null; }
-    $('askObjective').value = '';
-    clearPrivacy();
-    askCount();
-    web.previous = t.objective;
-    if (t.kind === 'history') {
-      showHistory(t);
-      return `Answered from what this individual has stored about “${short(t.topic, 60)}”: no web search was made.`;
-    }
-    showHistory(null);
-    web.taskId = t.id;
-    web.taskSig = '';
-    await refreshTasks();
-    const read = t.resolved_followup ? ` “${t.resolved_followup.anaphor}” was read as ${t.resolved_followup.subject}, from your previous question.` : '';
-    if (t.deduplicated || t.existing) return `Already running — opened the existing task. Its progress and report are under Report.${read}`;
-    return `Research queued (${modeLabel(t.mode)}): “${short(t.objective, 90)}”.${read} Its progress and report appear under Report.`;
+function mountAskBox() {
+  askBox = mountConsoleAsk($('askBar'), {
+    api,
+    confirmAction,
+    async webStatus() {
+      if (!web.status?.config?.enabled) await loadWebStatus();
+      return web.status;
+    },
+    webOff: syncControls,
+    // the ask box says what went wrong on its own line; the console's other reactions stay (a 409 for web access off
+    // shows the notice on Research without taking the focus there, a 507 re-reads the header)
+    after(error) {
+      if (isWebOff(error)) { if (web.status) web.status.config.enabled = false; $('webOff').hidden = false; syncControls(); return; }
+      reactTo(error);
+    },
+    async accepted(t) {
+      web.previous = t.objective ?? web.previous;
+      if (t.kind === 'history') {
+        showHistory(t);
+        await goTo('research');
+        return;
+      }
+      showHistory(null);
+      web.taskId = t.id;
+      web.taskSig = '';
+      if (state.view === 'research') await refreshTasks().catch(() => {});
+      else schedulePoll();
+    },
+    previous: () => web.previous,
+    go: goTo,
+    openTask,
+    showWebOff,
+    refresh() { if (state.view === 'research') refreshTasks().catch(() => {}); else schedulePoll(); },
+    taskOptions: (t) => ({ workerMissing: workerMissing(t), workerDown: web.status?.worker?.alive === false }),
+    top: askTop,
   });
-  if (clarify) {
-    say(status, clarify, 'error');
-    $('askObjective').focus();
-  }
-  if (refused) {
-    web.privacy = refused;
-    say(status, `Nothing was sent. Your question contains ${kindList(refused)}. Remove personal details such as e-mail addresses, ` +
-      'phone numbers or names you marked private, or tick “Send these details to search providers anyway”.', 'error');
-    $('askObjective').setAttribute('aria-invalid', 'true');
-    $('askDiscloseRow').hidden = false;
-    $('askDisclose').checked = false;
-    $('askObjective').focus();
-  }
+  // the dock's place on a Workspace page follows the work column (its size, and the window for its place)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(placeDock).observe($('main'));
+  addEventListener('resize', placeDock);
+  placeDock();
+  if (typeof ResizeObserver !== 'function') return;
+  // the page's end stays clear above the dock whenever the dock grows, whatever made it grow (fix round 3, N2): the
+  // body's end follows --ask-h, but a page scrolled to its end stayed where it was, its end now behind the taller dock
+  // (a state grows in steps: "Sending your question…", then the answer's line). The ask box's own observer, made
+  // first, has written --ask-h when this one runs, so the page is already that much longer.
+  let dockH = $('askForm').getBoundingClientRect().height;
+  new ResizeObserver(() => {
+    const now = $('askForm').getBoundingClientRect().height, grew = now - dockH;
+    const page = document.scrollingElement;
+    if (dockH > 0 && grew > 0 && document.documentElement.dataset.mode === 'workspace'
+      && page.scrollTop + innerHeight >= page.scrollHeight - grew - 1) page.scrollTop = page.scrollHeight;
+    dockH = now;
+  }).observe($('askForm'), { box: 'border-box' });
+  // the field's room under the entity's word follows the word's box: it wraps to a second line as what the individual
+  // is doing changes, with nothing else changing (fix round 3, N7 h); onRoute watches the word of each page's host
+  askWords = new ResizeObserver(() => requestAnimationFrame(() => askBox?.ask.fit()));   // the frame after: a size written inside the callback raises "ResizeObserver loop"
+}
+let askWords = null;
+
+// Where the ask box may rise to (ask.mjs top()). field: the field's growth stops 8 px under the entity (its figure,
+// word and button) when the entity stands over the box (the hero on Presence, the band of a phone held upright), else
+// under the header (fix round 1, R3). state: the state above the pill may take the room up to 8 px under the header,
+// lying over the entity if it must; the entity itself never moves (fix round 2, M3).
+function askTop() {
+  const head = document.querySelector('header.shell-header')?.getBoundingClientRect().bottom ?? 0;
+  const host = state.view === 'presence' ? $('stageHero') : $('stageAdjacent');
+  const form = $('askForm')?.getBoundingClientRect();
+  const parts = [...(host?.querySelectorAll('.pc-toggle, .pc-word') ?? [])].map((e) => e.getBoundingClientRect())
+    .filter((r) => r.height > 0 && (!form || (r.left < form.right && r.right > form.left)));
+  return { field: Math.max(head, ...parts.map((r) => r.bottom)) + 8, state: head + 8 };
+}
+
+// The ask box's dock on a Workspace page (fix round 2, M4): fixed at the bottom of the screen, so the pill stands at
+// the same place wherever the page is scrolled. The pill is the width of the work column (#main); the dock reaches
+// past it to the screen's edges, or to the entity's column where it stands beside the work, so nothing of the page
+// (the cards' shadows) shows beside it and it never covers the entity (fix round 3, N5). ask.css reads the insets and
+// the padding. The page's end scrolls clear above it (console.css, the body's end).
+function placeDock() {
+  const main = $('main')?.getBoundingClientRect();
+  if (!main || !main.width) return;
+  const root = document.documentElement;
+  const wide = root.clientWidth;
+  const rtl = getComputedStyle(root).direction === 'rtl';
+  const host = $('stageAdjacent')?.getBoundingClientRect();
+  const beside = host && host.width > 0 && (rtl ? host.left >= main.right - 0.5 : host.right <= main.left + 0.5);
+  const start = Math.max(0, rtl ? wide - main.right : main.left), end = Math.max(0, rtl ? main.left : wide - main.right);
+  const from = beside ? Math.max(0, Math.min(start, rtl ? wide - host.left : host.right)) : 0;
+  root.style.setProperty('--ask-dock-start', `${from}px`);
+  root.style.setProperty('--ask-dock-end', '0px');
+  root.style.setProperty('--ask-dock-pad-start', `${start - from}px`);
+  root.style.setProperty('--ask-dock-pad-end', `${end}px`);
 }
 
 // T1-04: "What has changed in your understanding of X?" answered from evolution.changes: the template summary, the
@@ -3201,22 +3213,8 @@ function showHistory(t) {
     events.length ? table('Timeline', ['Date', 'Event', 'Detail'], events.map((e) => [e.date ?? fmtTime(e.at), cap(String(e.kind).replaceAll('_', ' ')), e.text]), { showCaption: true })
       : null,
     h('button', { type: 'button', id: 'historyResearch', text: 'Research this on the web now',
-      onclick: () => submitResearch(false, 'research', t.research?.objective ?? t.objective) }));
+      onclick: () => askBox.research(t.research?.objective ?? t.objective) }));
   slot.hidden = false;
-}
-
-// C-13: the limit is in bytes (UTF-8), so CJK text runs out sooner than the character count suggests.
-function askCount() {
-  const text = $('askObjective').value;
-  const chars = [...text].length;
-  const bytes = new TextEncoder().encode(JSON.stringify({ objective: text, mode: 'technical' })).length;
-  const left = MAX_TEXT_BODY - 200 - bytes;
-  const el = $('askCount');
-  if (chars > 2000) { say(el, `${chars} characters: the limit is 2000. Shorten the question; nothing is cut off for you.`, 'error'); return false; }
-  if (left < 0) { say(el, `Too long by ${-left} bytes. Shorten the question.`, 'error'); return false; }
-  el.className = 'msg sub';
-  el.textContent = chars ? `${chars} of 2000 characters` : '';
-  return true;
 }
 
 const SWITCH_LABELS = { enabled: 'Web access', autonomous: 'Autonomous research', pocket_research: 'Pocket research',
@@ -3249,17 +3247,6 @@ function wireResearch() {
       });
     });
   }
-  $('askForm').addEventListener('submit', (ev) => { ev.preventDefault(); submitResearch(false); });
-  $('askObjective').addEventListener('input', () => { clearPrivacy(); askCount(); });
-  $('askDisclose').addEventListener('change', async (ev) => {
-    if (!ev.currentTarget.checked) return;
-    const kinds = web.privacy ?? [];
-    const ok = await confirmAction('Send private details to search providers?',
-      `Your question contains ${kindList(kinds)}. If you continue, the question is sent as written to search providers and to the sites they return, ` +
-      'which may log it. This is recorded as your authorisation for this question only.', 'Send anyway');
-    if (!ok) { ev.target.checked = false; ev.target.focus(); return; }
-    submitResearch(true);
-  });
   $('taskFilter').addEventListener('submit', (ev) => ev.preventDefault());
   $('taskStatus').addEventListener('change', () => loadTaskList().catch((error) => say($('taskStatusMsg'), errorText(error), 'error')));
   $('taskText').addEventListener('input', renderTaskList);
@@ -3294,6 +3281,8 @@ function renderRecall(r) {
 function lock(text) {
   state.token = null;
   state.ready = false;
+  $('askBar').hidden = true;
+  askBox?.lock();   // the microphone off and its control held until the console runs again
   // presence (presence/web/console-boot.mjs) stops polling and the entity goes back to the header
   dispatchEvent(new CustomEvent('nsf:session'));
   $('lockedText').replaceChildren(...rich(text));
@@ -3437,8 +3426,36 @@ function pollPhone() {
 }
 
 // Voice Cortex panel (src/neuroscifi/voice/web): loaded on first visit; it keeps its own session and event stream.
+// "Type instead" (the keyboard icon and its words, on a dock at the bottom of the page) is the way back from voice mode
+// to the ask box (ASK-A D4, fix round 1 R5): the panel's own stop turns the microphone off first, then the page the
+// owner came from opens (Presence when that page has no ask box) with the focus in the field. A plain change of page
+// starts or stops nothing.
+const KEYBOARD_PATH = 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10';
+function typeInstead(panel) {
+  if ($('typeInstead')) return;   // the panel is mounted once; every later visit returns the same one
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', '20'], ['height', '20'], ['aria-hidden', 'true'], ['focusable', 'false'],
+    ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) svg.setAttribute(k, v);
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', KEYBOARD_PATH);
+  svg.append(path);
+  // R5: on the dock at the bottom of the Voice page, with its words, in the first screen at every size
+  const dock = h('div', { id: 'voiceDock', class: 'voice-dock' }, h('div', { class: 'voice-dock-row' }));
+  $('main').append(dock);   // after the Voice page, fixed at the bottom of the screen (console.css shows it beside Voice only)
+  // the page's end clears the dock by its real height (console.css --voice-dock-h; fix round 3, N7 k)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => document.documentElement.style.setProperty(
+    '--voice-dock-h', `${dock.getBoundingClientRect().height}px`)).observe(dock, { box: 'border-box' });
+  dock.firstChild.append(h('button', { type: 'button', id: 'typeInstead', class: 'nsfv-btn', 'data-keep': true,
+    onclick: async () => {
+      const s = panel.client.snapshot();
+      if (s.micOn || s.starting) await panel.stopMic();
+      await goTo(['presence', 'research'].includes(state.cameFrom) ? state.cameFrom : 'presence');
+      $('askObjective')?.focus();
+    } }, svg, h('span', { text: 'Type instead' })));
+}
+
 function loadVoice() {
-  import('/voice/voice-ui.mjs').then((m) => m.mountConsole($('voiceMount'), state.token))
+  import('/voice/voice-ui.mjs').then((m) => typeInstead(m.mountConsole($('voiceMount'), state.token)))
     .catch((error) => { $('voiceMount').textContent = `The voice panel could not load: ${errorText(error)}`; });
 }
 
@@ -3447,13 +3464,19 @@ function refreshView() { if (state.token) LOADERS[state.view]?.(); }
 // The shell's `onRoute` (presence/web/shell.mjs): it has set data-mode, data-group and data-view on <html>, and moves the
 // focus to the heading itself when the route came from a link, the menu or code (never at load or on back/forward).
 // This shows the destination's sections, hides the others and runs the destination's loader once.
-function onRoute({ dest, anchor }) {
+function onRoute({ dest, anchor, from }) {
   if (!state.token || !VIEWS.includes(dest.id)) return;
   const view = dest.id;
   settleOn(anchor ? $(anchor) : null);
   if (view !== 'artifacts') artifactView?.leave();   // an explorable model is unmounted, a sound stops
+  if (from && from.id !== view) state.cameFrom = from.id;
   state.view = view;
   for (const s of document.querySelectorAll('main > section.view')) s.hidden = !dest.sections.includes(s.id);
+  // the one ask box, on the pages that have it (`ask: true`): the same element, so its draft goes along
+  $('askBar').hidden = !dest.ask;
+  placeDock();
+  for (const e of document.querySelectorAll('[data-stage] .pc-word, [data-stage] .pc-toggle')) askWords?.observe(e);
+  askBox?.ask.fit();   // the entity's place differs per page (R3, R4)
   schedulePoll();
   scheduleAutoPoll();
   refreshView();
@@ -3469,6 +3492,7 @@ async function start() {
     return;
   }
   state.ready = true;
+  askBox?.unlock();
   state.shell?.unlock();
   // the address the token left bare names the page now open, as an unknown address does. Written once the console
   // runs, not while the page loads: a #presence in the address at load would make the browser start the Tab order at
@@ -3492,8 +3516,11 @@ export const consoleApp = Object.freeze({
 });
 
 wire();
+mountAskBox();
 syncControls();
 track(0);
+// the research poll stops while the page is hidden and resumes when it is shown (ADR-098)
+document.addEventListener('visibilitychange', () => schedulePoll());
 // The token is taken through consoleApp.intercept: by console-boot.mjs at load, then by the shell on a later address.
 // Should that module not run (one of its imports failed), the token is still taken here once the page's scripts have
 // run, so it never stays in the address or in history. Without one the locked notice stays visible and nothing is

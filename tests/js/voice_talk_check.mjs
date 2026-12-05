@@ -270,6 +270,9 @@ P.mic.click();
 await settle();
 ok(!P.consent.hidden, "the panel's switch without consent: today's consent dialog");
 eq([A.talk.state, A.name()], ["off", T.TALK_TEXT.talk], "an open consent dialog is not 'asking': the control keeps its off name");
+// the icon's own shape (ASK-A D4: off and live told apart without colour alone): the first child at each level
+const glyph = (c) => { let n = c.talk.button; while (n.childNodes && n.childNodes.length) n = n.childNodes[0]; return n.getAttribute("d"); };
+const offGlyph = glyph(A);
 await refuses(B, P, "the consent dialog open");
 P.notNow().click();
 await settle();
@@ -284,6 +287,7 @@ eq([A.talk.state, B.talk.state, P.client.consentedHere], ["live", "live", true],
 eq([A.rec.live, B.rec.live], [[false, true], [false, true]], "the page hears live once per control");
 eq(A.name(), T.TALK_TEXT.live, "live: named Microphone on");
 eq(A.talk.button.getAttribute("data-state"), "live", "the live look (shape and fill, CSS)");
+ok(glyph(A) !== offGlyph && glyph(A).startsWith(offGlyph) && /M2 8v5M22 8v5$/.test(glyph(A)), "live: the microphone with a sound mark either side, not only another colour");
 eq(P.indicator.textContent, "● Microphone on — capturing", "the panel says the same");
 eq(captures, [{ source: "voice", kind: "microphone", on: true }], "nsf:capture on, once, as today");
 

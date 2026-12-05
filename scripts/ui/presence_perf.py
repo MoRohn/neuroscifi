@@ -175,7 +175,7 @@ def seed_report(browser, servers):
     page.goto(servers.console.url)
     tcr.go(page, "research", "Research")
     tcr.enable_web(page)
-    tcr.ask(page, tcr.QUESTION, "fact_verification")
+    tcr.ask(page, tcr.CLAIM)
     tcr.finish(page)
     tcr.go(page, "questions", "Questions")
     buttons = page.locator("#questions").get_by_role("button", name=re.compile("^Accept"))
@@ -222,7 +222,7 @@ def open_view(page, view, servers, width, height):
         tcr.go(page, "research", "Research")
         row = page.locator("#taskList tbody tr", has_text="Zephyr")
         row.get_by_role("button", name=re.compile("^Open research task")).click()
-        expect(page.locator("#report .question")).to_have_text(tcr.QUESTION)
+        expect(page.locator("#report .question")).to_have_text(tcr.CLAIM)
         expect(page.locator("html[data-inflight='0']")).to_have_count(1)
         extra["open_report_ms"] = round((time.monotonic() - t0) * 1000, 1)
     return nav, ms, extra

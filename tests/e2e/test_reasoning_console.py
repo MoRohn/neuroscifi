@@ -13,7 +13,7 @@ from playwright.sync_api import expect
 
 from neuroscifi.inference import config as iconfig
 from neuroscifi.instance import store
-from test_console_research import NOW, QUESTION, Research, ask, enable_web, finish, go
+from test_console_research import CLAIM, NOW, Research, ask, enable_web, finish, go
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "inference"))
 from fake_openai import FakeOpenAI  # noqa: E402
@@ -82,7 +82,7 @@ def run(page, research):
     page.goto(research.url)
     go(page, "research")
     enable_web(page)
-    ask(page, QUESTION, "fact_verification")
+    ask(page, CLAIM)   # a claim: the automatic choice is a claim check, with its verdict
     finish(page)
     return page.locator("#report")
 

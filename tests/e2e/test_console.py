@@ -88,7 +88,7 @@ def seeded(console):
 def landed(page):
     """The console opens on Presence (PRESENCE_ARCHITECTURE §3.5): the router's mark, the entity and the composer."""
     expect(page.locator("html[data-view='presence'][data-mode='presence']")).to_have_count(1)
-    expect(page.locator("#homeQuestion")).to_be_visible()
+    expect(page.locator("#askObjective")).to_be_visible()
 
 
 def record(page, channel, action, bit, root):

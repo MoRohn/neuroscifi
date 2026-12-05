@@ -109,7 +109,7 @@ test use these rules; no other document defines a class.
 | Coarse pointer (finger) | `(pointer: coarse)` | nothing extra: every control is already 44 px on every pointer (`ui.css:95`) |
 | Hover available | `(hover: hover)` | hover styles apply only here; `(hover: none)` keeps the resting look (`ui.css:273-277` today) |
 | Fine pointer and hover | `(hover: hover) and (pointer: fine)` | the menu button shows its shortcut in a tooltip ("Menu, Ctrl K" or "⌘ K" on Apple); the "?" shortcut sheet mentions the pointer |
-| Any fine pointer | `(any-pointer: fine)` | only the words "or drop a file here" next to the attach button. Dropping a file on the composer works on every class while artifact upload is on (6A); the attach button is always the way that works everywhere, so no capability depends on the pointer (`PRESENCE_ARCHITECTURE.md` §2.4 rule 2) |
+| Any fine pointer | `(any-pointer: fine)` | nothing today: the composer takes no dropped file (the attach button, while artifact upload is on, is the way that works everywhere; the Artifacts page has its own drop zone, `artifacts.mjs:666`), so no capability depends on the pointer (`PRESENCE_ARCHITECTURE.md` §2.4 rule 2) |
 | Pen (stylus) | `pointerType === 'pen'` in pointer events | see §1.5 |
 | Keyboard | cannot be detected | shortcuts (Ctrl/Cmd+K, `/`, `g p`, `?`) always work on every class |
 | On-screen keyboard | `visualViewport` (§3.6) | phone only: the entity shrinks so the composer stays visible |
@@ -137,7 +137,7 @@ window:
 | Container | Declared on | Breakpoints | What changes |
 |---|---|---|---|
 | `header` (`container: header / inline-size`) | the app header | `(max-width: 479.98px)` | the attention chip shows its icon and count only (its words move to its accessible name) |
-| `composer` (`container: composer / inline-size`) | the composer form | `(max-width: 359.98px)` | the attach button moves behind the "more options" disclosure, so the text field keeps at least 184 px |
+| `composer` (`container: composer / inline-size`) | the composer form | (no query since ASK-A) | the container stays named for its parts; nothing moves behind a "more options" disclosure (the console has none; owner's words of 2026-12-04, §3.5), so with a third slot the field keeps its 140 px floor |
 | `workspace` (`container: workspace / inline-size`) | the Workspace content column | `(min-width: 720px)`, `(min-width: 1100px)` | presenters (5B) choose one or two columns (comparison, gallery) |
 | table wrapper (exists) | `.tablewrap` (`console.css:109`) | `(max-width: 879.98px)` (`console.css:308`) | stacked labelled rows; kept as is |
 
@@ -545,22 +545,73 @@ Today's tokens `--safe-t/-r/-b/-l` (`ui.css:99-100`) are kept, and every page us
 
 | Class | Where | Width | Height | Radius |
 |---|---|---|---|---|
-| phone | bottom of the screen in Presence and Workspace (`position: fixed`) | `100% − 2G` (288 / 358 / 398 px) | 52 (grows to 6 lines, at most 40svh, then scrolls) | 20 |
-| tablet | beneath the entity block (Presence); bottom of the content (Workspace, sticky) | `min(100% − 2G, 640px)` | 56 | 18 |
-| desktop | beneath the entity block (Presence); bottom of the content column (Workspace, sticky) | `min(100% − 2G, 720px)` | 56 | 18 |
+| phone | on a dock fixed at the bottom of the screen: the screen's width in Presence, the content's width in Workspace (a phone held sideways too) | `100% − 2G` (288 / 358 / 398 px) | 52 (grows to 6 lines, at most 40svh, then scrolls) | 20 |
+| tablet | beneath the entity block, on a dock fixed at the bottom above its gap (Presence); the content's width, fixed at the bottom (Workspace) | `min(100% − 2G, 640px)` | 56 | 18 |
+| desktop | beneath the entity block, on a dock fixed at the bottom above its gap (Presence); the content column's width, fixed at the bottom (Workspace) | `min(100% − 2G, 720px)` | 56 | 18 |
 
-**Its controls and their slots.** The composer has two button slots of 44 px around the field, as drawn: on the
-left, **More** (`+`), which opens the kind of research, the "send anyway" box after a privacy refusal, and, on Pocket,
-Dictate (owner decision O18); on the right, **Talk** while the field is empty and **Send** while it holds text (one
-of the two at a time; the other is `hidden`, since Send has nothing to send and Talk is not offered mid-sentence).
-The console's **attach** button (only while upload is on) is a third slot next to More from 360 px of composer width
-(the `composer` container query, §1.4); narrower, it is inside More. At the narrowest composer (288 px at 320×568) the
-field keeps 288 − 2 × 44 − 2 × 8 (padding) = **184 px**. Talk is also always in the menu (Voice).
+**Its controls and their slots** (ASK-A, from the owner's words of 2026-12-04: "make sure the ask box is much more
+simplied in all versions, include a microphone icon for switching to/from voice mode. And make it all less clunky and
+the 'kind of research' selector should be removed and the model/system should automate and select automatically").
+At rest the composer is one rounded field (the pill) holding the text field and, on the right, the **microphone**
+(5C's `mountTalk`, the switch to and from voice mode) and **Send**, in that order, always, at fixed places and widths:
+nothing in the row moves when text comes or goes (ASK-A fix round 1, R1: before it, Send appearing slid the
+microphone 44 px, so a finger aimed at the microphone landed on Send). While the field is empty Send is its arrow
+alone, in the muted ink (6:1 and more on the pill, light and dark), without its disc, and `aria-disabled` (not
+`disabled`): a tap says what Enter says; the disc, in the ink, comes with text (fix round 2, S1: a grey disc read as
+a broken button). Each is a 44 px slot (drawn discs 36). There is no kind
+of research: every question is sent as the automatic choice. **More** (`+`, on the left) exists only where the page
+gives it content: Pocket's Dictate (owner decision O18); the console has none. **Attach** is not built in the
+console's ask box: uploads stay on the Artifacts page (`#artifacts`); the component keeps a slot for it at the left of
+the field, used by no page today. With the microphone and Send, the narrowest composer (288 px at 320×568) keeps the
+field 288 − 2 × 44 − 2 × 8 (padding) = **184 px**; with a third slot (Pocket's More) **140 px**, the field's floor.
+The microphone is also always in the menu (Voice).
 
-**What it holds, and nothing more.** The field, its button slots and the one state line under it. The privacy
-sentence is not in the composer and no space is kept for it: it is on the settings page of each app (the console's
-`#privacy`, Pocket's `#spark`; `PRESENCE_ARCHITECTURE.md` §7.1, owner decision O27), so the heights above are the
-composer's whole height on every class.
+**What it holds, and nothing more.** The field and its button slots at rest; nothing else, and no space kept for
+anything. **Above** the pill, only while it is true: the count (from 80 % of a limit, in today's words), one state
+line (today's sentence for a real state, with the actions it offers), and, after the console's privacy refusal and
+while that refusal is open, the box "Send these details to search providers anyway". No visible label (the field's
+accessible name is each app's label), no hint, no "why Send cannot be pressed" line. The privacy sentence is not in
+the composer and no space is kept for it: it is on the settings page of each app (the console's `#privacy`, Pocket's
+`#spark`; `PRESENCE_ARCHITECTURE.md` §7.1, owner decision O27), so the heights above are the pill's whole height at
+rest on every class.
+
+**Nothing moves because of it** (ASK-A fix round 1, measured before it at 390×844: the pill jumped up 125 px when a
+state showed, the entity moved 62 px, page text showed around the box on Research and its footer was hidden behind
+it; "Type instead" was 1291 px below the first screen):
+- **R2. The pill never moves.** The state (the line with its actions, the count, the "send anyway" box) opens above
+  the pill, the pill's width, joined to it as one opaque surface (`--surface`, the pill's own edge; its lower edge
+  behind the pill's rounded top corners, and that lower edge holds no content: what scrolls ends at the pill's real
+  top edge, whatever the field's height; fix round 2, M2, measured before it at 360×640: the "send anyway" box was
+  behind the pill). It grows upward, up to 8 px under the header, lying over the entity (opaque) if it must (M3:
+  before it, 57 px for a 127 px refusal at 844×390, and under the header on Research); only when it is taller than
+  that does it keep a `max-block-size` and scroll inside itself, from its first line, its actions with it, and a
+  control in it that takes the focus is brought fully into view. A state never takes room from the field (fix round
+  3, N4, measured before it at 360×640: a three-line question showed one and a half lines in a 52 px pill after the
+  privacy refusal): the field's height with a question is the same with and without a state.
+- **R3. The entity never moves or changes size because of the ask box.** The hero's place on Presence is computed
+  from the pill at rest (`--composer-h` and the bottom gap), never from the box's real height. The field's growth
+  while typing (6 lines / 40svh) stops at the bottom of the entity's word (the page gives the box that limit,
+  `top().field`, and `ask.mjs` `fit()` caps it by that room; the field then scrolls inside; the room is computed
+  again when the entity's word changes size). Empty, the field is one line whatever the font: its placeholder never
+  wraps and is cut with an ellipsis (fix round 3, N1: with a wider font the box at rest was 72 px at 360×640). A state
+  may lie over the entity (R2, M3); the entity stays where it is and as large. The line under the entity keeps its
+  own rule (`presence/web/line.mjs` clamps it above the composer).
+- **R4. The box stands on a dock.** A band of the page's background at the bottom of the screen, so nothing of the
+  page shows around or through it: in Presence it is fixed, the screen's width, with no edge (at rest it looks as the
+  pill alone); in Workspace it is fixed at the bottom of the screen on every class, the pill the content column's
+  width, the dock reaching past it to the screen's edges or to the entity's column beside the work (the console gives
+  its insets and padding; fix round 3, N5: before it the cards' shadows showed beside the dock), with a 1 px `--line`
+  edge on top, so it never overlaps the entity beside the page. The pill is at the same place wherever the page is
+  scrolled, its very end included (fix round 2, M4: a sticky dock was pushed up by the footer, the pill at 582 instead
+  of 724.5 at 390×844); the page ends the dock's height and 8 px below its footer, so its last card and the footer
+  scroll clear above the dock by a real margin (fix round 3, N3), and a page at its end stays at its end when the dock
+  grows (N2). Its real height, the dock included, is `--ask-h` (scroll padding, WCAG 2.4.11). While a state shows it
+  lies over the entity's band by its own z-index (`--z-header`), not by document order (N7 g).
+- **R5. "Type instead" is in the first screen.** On the Voice page it stands on a dock like it, fixed at the bottom of
+  the screen, at the same place wherever the page is scrolled (fix round 3, N7 k), the page's end clearing it (no
+  taller than the button with 8 px above and below, and the safe-area inset: fix round 2, S2), its end
+  edge where the pill's icons end, as a button with the keyboard icon and the visible words "Type
+  instead"; the page's own content scrolls clear of it. Its behaviour is unchanged (`PRESENCE_ARCHITECTURE.md` §7.3).
 
 From the concept: the composer's radius is a third of its height on desktop and tablet (rx 9 on a 27-unit box) and
 37.5 % on the phone (rx 6 on 16), hence 18 px and 20 px. The concept draws it at 80 % of the frame's width on all
@@ -1161,7 +1212,7 @@ session fails at once with an error that names O10. It is never skipped quietly.
 | The old hero assertions are re-specified, not deleted: `test_presence.py:361-385` and `:584-618`, `test_ui_matrix.py:84-87` with its `STAGED` tuple (`:17`), `test_console_artifacts_e2e.py:146` (each one's old and new check: `PRESENCE_ARCHITECTURE.md` §3.5) | those files (extend) | 4A |
 | The move's stacking: during a header ↔ hero move, no ancestor of either host has an animation, `opacity` below 1, a `transform`, a `filter` or `will-change` (`getComputedStyle` sampled at 25, 50 and 75 % of the move); the raised host keeps its `position` (a sticky band or column stays sticky: its box does not move while the page scrolls during the move); the figure is above the header at 50 % (`elementFromPoint` at its centre returns the figure) | `tests/e2e/test_entity_continuity.py` (new) | 4A |
 | Full screen keeps the host: expanding an item on `#research` at 320×568, 820×1180 and 1440×900 leaves the figure in the band, strip or column at its §2.4 size, hides the follow-up composer and the second pane, and the item's box grows; the header's compact host stays empty | `tests/e2e/test_workspace_presenter_e2e.py` (new) | 5D |
-| Composer slots: at 288 px of composer width only More and one of Talk or Send are shown, and the field is at least 184 px; with text, Send replaces Talk; from 360 px the console's attach button (upload on) is a third slot, below it attach is inside More | 5D's and 5F's e2e | 5D, 5F |
+| Composer slots (ASK-A, owner's words of 2026-12-04, fix round 1 R1): the field, the microphone and Send always, at fixed places (to the pixel at rest, typed and cleared; Send its arrow alone and `aria-disabled` while the field is empty); at 288 px of composer width the field is at least 184 px with those two, 140 px with a third (Pocket's More). The pill does not move when a state opens above it (R2), the entity does not move in any state (R3), the dock on Research hides nothing and the pill stays where it is at the page's end (R4, M4), a state is whole above the pill and under the header (M2, M3), "Type instead" is in the first screen (R5) | `tests/e2e/test_console_composer_e2e.py` (`test_r1_…` to `test_r5_…`, and the sizes test); `tests/js/ask_check.mjs` for the slots; ASK-B's for Pocket | ASK-A, ASK-B |
 | Sideways keyboard: at 844×390 with the visual viewport resized by 200 and 240 px, the composer (field and Send) is inside the visual viewport, the entity is 96 px and one scroll up, and nothing is in the header's compact host | `test_presence_touch_e2e.py` | 6B |
 | Composer text ≥ 16 px; radius 18/20; height 52/56; never hue | `tests/js/ask_check.mjs` (new, computed-style part in 5D's e2e) | 5A, 5D |
 | Keyboard open at 320×568 (visual viewport resized by 260 px): Presence: entity 164 ± 2, composer bottom inside the visual viewport, state word visible. Workspace (`#research`): entity 72 ± 2 in the band, content at least 104 − 2 px | `tests/e2e/test_presence_touch_e2e.py` (new) and a console e2e at 390×844; Chromium (WebKit: O10) | 6B |
