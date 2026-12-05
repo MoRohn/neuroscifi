@@ -140,7 +140,13 @@ providers.corpus.CorpusProvider(results)                    # offline/bench
 providers.build(config: WebConfig, fetcher: SafeFetcher, *, feeds=None, clock=time.time) -> list[SearchProvider]
 #   config.providers in order, then a FeedProvider when `feeds` lists any URL ('feeds' is in providers.KNOWN)
 
+kind_choice.choose(db, objective, known, now, *, timeout=None, origin=None, cfg=None, rules=None, family=None, private=False, already_open=False) -> dict | None
+#  The kind of research for a question submitted without one (orchestrator.prepare, ADR-109): the answer model chooses
+#  within 2.5 s (Pocket 1.5 s, spoken turns 0), the wording rules of intent.assess are the fallback; None when the
+#  `kind_choice` setting is off. Record: {mode, by: "model"|"rules", because, because_words, rules_mode, fallback?, fallback_words?}.
+
 intent.assess(question: str, *, now, known: list[dict] = ()) -> dict
+#  the fallback rules of kind_choice, and the two routing rules that stay local (continuous, dependency check)
 #  {"needs_web": bool, "reasons": [str], "mode": MODES, "freshness_class": FRESHNESS_CLASSES,
 #   "recency_window": seconds|None, "kinds": [QUERY_KINDS], "entities": [str], "urls": [str],
 #   "comparison": [str, str]|None, "claim": str|None, "packages": [..], "memory_items": [knowledge ids]}
@@ -194,6 +200,7 @@ services.build(db, db_path, *, fixture=None, providers=None, clock=time.time, sl
 state.get_feeds(db) -> [url] ; set_feeds / add_feed / remove_feed(db, ..., now)   # meta key webcortex.feeds, <= 50 URLs
 orchestrator.submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=None,
                     authorization=None, parent=None, proposed=False, context=None) -> dict   # task row; 'queued'
+#   mode=None: the kind of research is chosen by kind_choice.choose (ADR-109); a mode that is given is used as it is
 #   authorization applies to this task's own queries; refused for curiosity/refresh and unauthorised monitors;
 #   autonomous origins get request/byte budgets clamped to scheduler.autonomous_remaining
 orchestrator.run(db, task_id, services) -> dict    # executes stages, checkpoints after each, honours cancel

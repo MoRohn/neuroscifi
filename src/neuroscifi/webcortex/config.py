@@ -103,6 +103,10 @@ class WebConfig:
     # the answer to exactly what is asked (memory_gate.py). It can only send a question to the web. On by default;
     # without a configured model it does nothing.
     memory_check: bool = True
+    # A question that arrives without a kind of research: the answer model chooses the kind (kind_choice.py), within
+    # a few seconds and from fixed lists; the wording rules (intent.assess) choose whenever it cannot. On by default;
+    # without a configured model it does nothing. Off: `nsf web config --set kind_choice=false`.
+    kind_choice: bool = True
     daily_renders: int = 40
     # Owner opt-in (ADR-032), off by default: let the upstream open-webSearch scrapers send their built-in browser
     # User-Agent strings (a form of impersonation) instead of the honest USER_AGENT patched in by `npm run

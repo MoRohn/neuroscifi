@@ -1,0 +1,8747 @@
+{
+ "about": "Questions for measuring how the kind of research is chosen when a person gives none (scripts/bench_kind.py). 320 items: questions as people type them, each with what the individual already remembers about the topic (items = remembered things, stale = how many are old enough to doubt, disputed = how many another remembered thing contradicts, answers = one answers this question, asked_before = this question was researched and finished before); 31 pairs hold the same text with two memories. `kind` is the kind a careful person would want and `accept` every kind counted as right (two only where the readers found them equally good). How it was made, 2026-12-04, before the chooser's prompt existed: one writer wrote the questions from plain descriptions of the kinds, without the code or its wording rules; two readers on different models labelled every item independently, seeing only the question and the memory (first kinds equal on 276 of 320, Cohen's kappa 0.84); a third reader settled the other 44, choosing only between the two readers' kinds (`settled_by`: both / third). The readers' name `keep_watching` is the product's `continuous`. Whole subjects belong to one half: the development half is for tuning, the held-out half is looked at only to measure, and every look is recorded with the prompt's digest (docs/quality/evidence/kind_choice_*.json). Some questions ask what is current; the wanted KIND does not depend on the answer.",
+ "made": "2026-12-04",
+ "split_seed": 20261204,
+ "kinds": [
+  "quick_lookup",
+  "fact_verification",
+  "comparative",
+  "deep_research",
+  "scientific",
+  "technical",
+  "change_detection",
+  "continuous"
+ ],
+ "development_subjects": [
+  "architecture",
+  "biology",
+  "chemistry",
+  "cloud services",
+  "cooking",
+  "databases",
+  "economics",
+  "education",
+  "games",
+  "gardening",
+  "health",
+  "history",
+  "home repair",
+  "housing",
+  "linguistics",
+  "medicine",
+  "music",
+  "networking",
+  "personal finance",
+  "pets",
+  "politics and institutions",
+  "programming languages",
+  "small business",
+  "space flight",
+  "sport",
+  "taxes"
+ ],
+ "held_out_subjects": [
+  "agriculture",
+  "astronomy",
+  "careers",
+  "cars",
+  "climate",
+  "consumer electronics",
+  "energy",
+  "everyday law",
+  "film",
+  "geography",
+  "hardware",
+  "machine learning",
+  "materials",
+  "mathematics",
+  "nutrition",
+  "operating systems",
+  "parenting",
+  "philosophy",
+  "photography",
+  "physics",
+  "psychology",
+  "security and privacy",
+  "sleep",
+  "transport",
+  "travel",
+  "web frameworks"
+ ],
+ "items": [
+  {
+   "id": "q001",
+   "half": "development",
+   "subject": "architecture",
+   "pair": null,
+   "question": "does daylight in office buildings measurably improve how people sleep or work",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q002",
+   "half": "development",
+   "subject": "networking",
+   "pair": null,
+   "question": "how the undersea internet cable system works, who owns the cables, and what happens when one gets cut",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q003",
+   "half": "held_out",
+   "subject": "consumer electronics",
+   "pair": null,
+   "question": "which home assistant integrations handle ikea's matter over thread devices",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q004",
+   "half": "held_out",
+   "subject": "climate",
+   "pair": null,
+   "question": "I want a heads-up whenever the IPCC publishes a new report",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q005",
+   "half": "development",
+   "subject": "networking",
+   "pair": "p23",
+   "question": "wifi 7 or wifi 6e router for a 1 gig fiber line",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q006",
+   "half": "development",
+   "subject": "games",
+   "pair": null,
+   "question": "hollow knight silksong dlc — I want to hear the moment it's announced",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q007",
+   "half": "development",
+   "subject": "databases",
+   "pair": null,
+   "question": "default port for postgres",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q008",
+   "half": "held_out",
+   "subject": "film",
+   "pair": null,
+   "question": "the wilhelm scream is in every single star wars film",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q009",
+   "half": "development",
+   "subject": "sport",
+   "pair": null,
+   "question": "garmin forerunner 265 or coros pace 3 for marathon training",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q010",
+   "half": "held_out",
+   "subject": "web frameworks",
+   "pair": "p06",
+   "question": "svelte 5 runes ready for production?",
+   "memory": {
+    "items": 3,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q011",
+   "half": "development",
+   "subject": "politics and institutions",
+   "pair": null,
+   "question": "who's in the german cabinet now, any reshuffle since the spring",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q012",
+   "half": "development",
+   "subject": "history",
+   "pair": null,
+   "question": "napoleon was famously tiny, like five foot two",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q013",
+   "half": "held_out",
+   "subject": "web frameworks",
+   "pair": null,
+   "question": "tailwind v4 got rid of tailwind.config.js?? how do I migrate my theme",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q014",
+   "half": "development",
+   "subject": "chemistry",
+   "pair": null,
+   "question": "how lithium gets from the ground into a battery cell, the whole supply chain and its problems",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q015",
+   "half": "development",
+   "subject": "networking",
+   "pair": null,
+   "question": "openwrt on the gl.inet flint 2, is it supported upstream or only their fork",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q016",
+   "half": "held_out",
+   "subject": "transport",
+   "pair": null,
+   "question": "nyc congestion pricing — still running, and is the toll the same",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q017",
+   "half": "held_out",
+   "subject": "operating systems",
+   "pair": null,
+   "question": "how has windows 11's share moved since windows 10 support ended",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q018",
+   "half": "development",
+   "subject": "health",
+   "pair": null,
+   "question": "intermittent fasting for weight loss, any better than just eating less overall",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q019",
+   "half": "development",
+   "subject": "economics",
+   "pair": null,
+   "question": "what has changed in the ECB's expected rate path since the last meeting",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q020",
+   "half": "development",
+   "subject": "taxes",
+   "pair": "p21",
+   "question": "can I deduct my home office as a W-2 employee",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q021",
+   "half": "held_out",
+   "subject": "everyday law",
+   "pair": null,
+   "question": "how many days does a landlord in california have to return a security deposit",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q022",
+   "half": "held_out",
+   "subject": "energy",
+   "pair": null,
+   "question": "an EV produces more CO2 over its whole life than a petrol car once you count making the battery",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q023",
+   "half": "development",
+   "subject": "music",
+   "pair": null,
+   "question": "what key is clair de lune in",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q024",
+   "half": "development",
+   "subject": "history",
+   "pair": "p17",
+   "question": "what caused the fall of the western roman empire",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q025",
+   "half": "held_out",
+   "subject": "consumer electronics",
+   "pair": null,
+   "question": "how do i factory reset airpods pro",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q026",
+   "half": "held_out",
+   "subject": "nutrition",
+   "pair": null,
+   "question": "eggs and cholesterol: where's the evidence now on heart risk",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q027",
+   "half": "held_out",
+   "subject": "cars",
+   "pair": null,
+   "question": "buying a used EV: battery health, depreciation, charging, what to check before handing over money",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q028",
+   "half": "development",
+   "subject": "home repair",
+   "pair": "p05",
+   "question": "can I connect a water heater with PEX directly",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 2,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q029",
+   "half": "development",
+   "subject": "education",
+   "pair": "p22",
+   "question": "does homework help kids in primary school",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q030",
+   "half": "held_out",
+   "subject": "everyday law",
+   "pair": null,
+   "question": "if the police don't read you your rights the whole case gets thrown out",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q031",
+   "half": "development",
+   "subject": "chemistry",
+   "pair": null,
+   "question": "how are microplastics getting into human tissue and how much has actually been measured",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q032",
+   "half": "development",
+   "subject": "education",
+   "pair": null,
+   "question": "is the moodle 5 attendance plugin compatible with php 8.3",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q033",
+   "half": "held_out",
+   "subject": "parenting",
+   "pair": "p31",
+   "question": "when should kids start swimming lessons",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q034",
+   "half": "held_out",
+   "subject": "mathematics",
+   "pair": null,
+   "question": "how many digits of pi does NASA actually use for navigation",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q035",
+   "half": "development",
+   "subject": "personal finance",
+   "pair": "p03",
+   "question": "current I bond rate",
+   "memory": {
+    "items": 1,
+    "stale": 1,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup",
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q036",
+   "half": "held_out",
+   "subject": "machine learning",
+   "pair": null,
+   "question": "pytorch vs jax for research code in 2026",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q037",
+   "half": "held_out",
+   "subject": "physics",
+   "pair": "p29",
+   "question": "room temperature superconductor claims, anything real",
+   "memory": {
+    "items": 3,
+    "stale": 1,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q038",
+   "half": "held_out",
+   "subject": "hardware",
+   "pair": null,
+   "question": "does the rtx 5070 use the 12vhpwr connector or normal 8-pin",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q039",
+   "half": "development",
+   "subject": "biology",
+   "pair": null,
+   "question": "how do tardigrades survive being completely dried out",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q040",
+   "half": "development",
+   "subject": "health",
+   "pair": null,
+   "question": "measles cases around toronto, tell me as new ones get reported",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q041",
+   "half": "held_out",
+   "subject": "climate",
+   "pair": "p11",
+   "question": "how much has arctic sea ice declined",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q042",
+   "half": "development",
+   "subject": "housing",
+   "pair": null,
+   "question": "rent or buy in a city where homes cost about 25 times the annual rent",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative",
+     "quick_lookup"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q043",
+   "half": "held_out",
+   "subject": "astronomy",
+   "pair": "p04",
+   "question": "is betelgeuse about to go supernova",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "scientific"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q044",
+   "half": "development",
+   "subject": "databases",
+   "pair": null,
+   "question": "can postgres logical replication handle sequences yet or do I still sync them by hand",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q045",
+   "half": "held_out",
+   "subject": "nutrition",
+   "pair": null,
+   "question": "protein in 100g cooked lentils",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q046",
+   "half": "development",
+   "subject": "linguistics",
+   "pair": null,
+   "question": "inuit languages have like a hundred words for snow",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q047",
+   "half": "held_out",
+   "subject": "machine learning",
+   "pair": null,
+   "question": "deep dive on how retrieval augmented generation has evolved and what people consider best practice now",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q048",
+   "half": "development",
+   "subject": "games",
+   "pair": null,
+   "question": "did valve make the steam deck verified criteria stricter",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection",
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q049",
+   "half": "held_out",
+   "subject": "philosophy",
+   "pair": null,
+   "question": "stoicism or buddhism as a practical way to deal with anxiety, how do they differ",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q050",
+   "half": "held_out",
+   "subject": "web frameworks",
+   "pair": null,
+   "question": "breaking changes going from react 18 to 19 that will bite me",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q051",
+   "half": "development",
+   "subject": "sport",
+   "pair": null,
+   "question": "why are so many english football clubs in financial trouble, the economics behind it",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q052",
+   "half": "development",
+   "subject": "linguistics",
+   "pair": null,
+   "question": "spanish or portuguese for an english speaker who wants to work across south america",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q053",
+   "half": "development",
+   "subject": "housing",
+   "pair": null,
+   "question": "rents in lisbon, still climbing the way they were last year?",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q054",
+   "half": "held_out",
+   "subject": "psychology",
+   "pair": "p24",
+   "question": "is the marshmallow test still taken seriously",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 2,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q055",
+   "half": "development",
+   "subject": "pets",
+   "pair": "p15",
+   "question": "how often should an indoor cat see the vet",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 2,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q056",
+   "half": "development",
+   "subject": "cooking",
+   "pair": null,
+   "question": "cast iron or carbon steel pan, I mostly do eggs and stir fries",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q057",
+   "half": "development",
+   "subject": "health",
+   "pair": "p07",
+   "question": "does red light therapy do anything for skin",
+   "memory": {
+    "items": 3,
+    "stale": 0,
+    "disputed": 2,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q058",
+   "half": "held_out",
+   "subject": "parenting",
+   "pair": null,
+   "question": "does screen time before age 2 hurt language development",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q059",
+   "half": "held_out",
+   "subject": "careers",
+   "pair": null,
+   "question": "is the wage-weighted H-1B lottery actually in effect now or still just a proposal",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q060",
+   "half": "development",
+   "subject": "cloud services",
+   "pair": null,
+   "question": "aws lambda max timeout and memory right now",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q061",
+   "half": "held_out",
+   "subject": "psychology",
+   "pair": null,
+   "question": "how well does CBT for insomnia work compared to sleeping pills over the long run",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q062",
+   "half": "development",
+   "subject": "biology",
+   "pair": null,
+   "question": "how many chromosomes does a dog have",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q063",
+   "half": "development",
+   "subject": "linguistics",
+   "pair": null,
+   "question": "does being bilingual delay dementia",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q064",
+   "half": "held_out",
+   "subject": "everyday law",
+   "pair": "p12",
+   "question": "can my employer read my DMs on the work slack",
+   "memory": {
+    "items": 4,
+    "stale": 0,
+    "disputed": 2,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q065",
+   "half": "held_out",
+   "subject": "energy",
+   "pair": null,
+   "question": "ofgem price cap for january against the october one",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q066",
+   "half": "held_out",
+   "subject": "materials",
+   "pair": null,
+   "question": "the whole story of PFAS: where they're used, why they're hard to replace, how different countries regulate them",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q067",
+   "half": "held_out",
+   "subject": "materials",
+   "pair": null,
+   "question": "papers on perovskite solar cell stability — how long do they last in real outdoor tests now",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q068",
+   "half": "development",
+   "subject": "personal finance",
+   "pair": null,
+   "question": "paying my credit card off in full every month is apparently bad for my credit score??",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q069",
+   "half": "held_out",
+   "subject": "physics",
+   "pair": null,
+   "question": "where did the muon g-2 anomaly end up after the final fermilab result and the new lattice calculations",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q070",
+   "half": "held_out",
+   "subject": "nutrition",
+   "pair": null,
+   "question": "the new US dietary guidelines, out yet? how do they differ from the 2020 edition",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q071",
+   "half": "held_out",
+   "subject": "agriculture",
+   "pair": "p25",
+   "question": "glyphosate and cancer risk",
+   "memory": {
+    "items": 5,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q072",
+   "half": "held_out",
+   "subject": "travel",
+   "pair": "p08",
+   "question": "entry requirements for the UK as an EU citizen",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q073",
+   "half": "development",
+   "subject": "music",
+   "pair": null,
+   "question": "how streaming changed the way musicians earn money, with actual numbers",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q074",
+   "half": "development",
+   "subject": "health",
+   "pair": "p07",
+   "question": "does red light therapy do anything for skin",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q075",
+   "half": "development",
+   "subject": "medicine",
+   "pair": null,
+   "question": "how much of the weight do people regain after stopping semaglutide",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q076",
+   "half": "development",
+   "subject": "networking",
+   "pair": null,
+   "question": "wireguard on a ubiquiti dream machine pro, built in or do I need a container",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q077",
+   "half": "held_out",
+   "subject": "operating systems",
+   "pair": null,
+   "question": "fedora or ubuntu for a laptop that I just want to work",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q078",
+   "half": "held_out",
+   "subject": "materials",
+   "pair": null,
+   "question": "stainless steel can't rust",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q079",
+   "half": "development",
+   "subject": "cooking",
+   "pair": null,
+   "question": "searing a steak first seals the juices in",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q080",
+   "half": "development",
+   "subject": "economics",
+   "pair": "p09",
+   "question": "what's going on with egg prices",
+   "memory": {
+    "items": 4,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q081",
+   "half": "development",
+   "subject": "medicine",
+   "pair": null,
+   "question": "daily aspirin to prevent a first heart attack — is the guidance still what I read last year",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q082",
+   "half": "development",
+   "subject": "space flight",
+   "pair": null,
+   "question": "the apollo crews left mirrors on the moon that observatories still bounce lasers off",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q083",
+   "half": "development",
+   "subject": "cloud services",
+   "pair": null,
+   "question": "aws lambda compared with cloudflare workers for a low traffic json api",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q084",
+   "half": "held_out",
+   "subject": "energy",
+   "pair": null,
+   "question": "heat pump or a new gas boiler for a drafty 1930s semi, which works out better over 15 years",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q085",
+   "half": "development",
+   "subject": "databases",
+   "pair": "p14",
+   "question": "is duckdb a real option for production analytics",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q086",
+   "half": "development",
+   "subject": "space flight",
+   "pair": null,
+   "question": "is the artemis crewed moon landing still on the timeline nasa gave last year",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q087",
+   "half": "development",
+   "subject": "economics",
+   "pair": "p09",
+   "question": "what's going on with egg prices",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q088",
+   "half": "held_out",
+   "subject": "web frameworks",
+   "pair": "p06",
+   "question": "svelte 5 runes ready for production?",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q089",
+   "half": "held_out",
+   "subject": "cars",
+   "pair": null,
+   "question": "you need to idle a modern car for 5 minutes in winter before driving off",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q090",
+   "half": "held_out",
+   "subject": "psychology",
+   "pair": null,
+   "question": "is ego depletion real after the replication crisis",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q091",
+   "half": "held_out",
+   "subject": "astronomy",
+   "pair": null,
+   "question": "is the K2-18b biosignature thing holding up",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q092",
+   "half": "development",
+   "subject": "home repair",
+   "pair": "p05",
+   "question": "can I connect a water heater with PEX directly",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q093",
+   "half": "held_out",
+   "subject": "nutrition",
+   "pair": "p02",
+   "question": "how much caffeine is too much in a day",
+   "memory": {
+    "items": 3,
+    "stale": 0,
+    "disputed": 2,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q094",
+   "half": "development",
+   "subject": "sport",
+   "pair": null,
+   "question": "alert me when the wimbledon 2027 public ballot opens",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q095",
+   "half": "held_out",
+   "subject": "travel",
+   "pair": null,
+   "question": "Lisbon or Porto for four days in March with a toddler?",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q096",
+   "half": "development",
+   "subject": "databases",
+   "pair": "p14",
+   "question": "is duckdb a real option for production analytics",
+   "memory": {
+    "items": 3,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q097",
+   "half": "held_out",
+   "subject": "photography",
+   "pair": null,
+   "question": "lightroom classic support for fujifilm x-t50 raw files",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q098",
+   "half": "held_out",
+   "subject": "hardware",
+   "pair": null,
+   "question": "raspberry pi 5 booting from nvme, which hats work without fiddling",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q099",
+   "half": "development",
+   "subject": "networking",
+   "pair": null,
+   "question": "my brother says 5ghz wifi gets through walls better than 2.4ghz",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q100",
+   "half": "held_out",
+   "subject": "operating systems",
+   "pair": null,
+   "question": "from now on flag any kernel release that breaks the nvidia proprietary driver",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q101",
+   "half": "development",
+   "subject": "pets",
+   "pair": null,
+   "question": "bird flu in cats from raw pet food — anything new since the recalls",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q102",
+   "half": "development",
+   "subject": "games",
+   "pair": null,
+   "question": "how many racers in an online race in mario kart world",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q103",
+   "half": "development",
+   "subject": "networking",
+   "pair": null,
+   "question": "starlink residential price in australia, same as in july?",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q104",
+   "half": "held_out",
+   "subject": "travel",
+   "pair": null,
+   "question": "3 weeks overland from istanbul to tbilisi — routes, border crossings, safety, best season",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q105",
+   "half": "held_out",
+   "subject": "nutrition",
+   "pair": "p02",
+   "question": "how much caffeine is too much in a day",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q106",
+   "half": "held_out",
+   "subject": "physics",
+   "pair": null,
+   "question": "lightning never strikes the same place twice",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q107",
+   "half": "held_out",
+   "subject": "security and privacy",
+   "pair": null,
+   "question": "setting up passkeys in keycloak, which version do I need",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q108",
+   "half": "held_out",
+   "subject": "operating systems",
+   "pair": null,
+   "question": "will the fingerprint reader on a thinkpad x1 carbon gen 9 work on fedora 43",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q109",
+   "half": "held_out",
+   "subject": "photography",
+   "pair": null,
+   "question": "is a used full frame body better than a new aps-c one for the same money",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q110",
+   "half": "development",
+   "subject": "gardening",
+   "pair": null,
+   "question": "does companion planting like marigolds next to tomatoes really reduce pests",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q111",
+   "half": "held_out",
+   "subject": "security and privacy",
+   "pair": null,
+   "question": "1password, bitwarden or proton pass for a family of four with mixed iphone and android",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q112",
+   "half": "held_out",
+   "subject": "geography",
+   "pair": null,
+   "question": "how much further has thwaites glacier retreated since the 2024 measurements",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection",
+     "scientific"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q113",
+   "half": "held_out",
+   "subject": "materials",
+   "pair": null,
+   "question": "quartz or granite countertops for a kitchen where we cook every day",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q114",
+   "half": "development",
+   "subject": "medicine",
+   "pair": "p18",
+   "question": "statins and muscle pain",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q115",
+   "half": "development",
+   "subject": "gardening",
+   "pair": null,
+   "question": "when do I plant garlic in zone 6",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q116",
+   "half": "held_out",
+   "subject": "consumer electronics",
+   "pair": null,
+   "question": "is it safe to charge a 65W laptop with a 100W usb-c pd charger",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q117",
+   "half": "held_out",
+   "subject": "everyday law",
+   "pair": null,
+   "question": "how does small claims court work in ontario from start to finish? a contractor took a deposit and disappeared",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q118",
+   "half": "development",
+   "subject": "taxes",
+   "pair": null,
+   "question": "getting a raise can push you into a higher bracket so you take home less overall",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q119",
+   "half": "held_out",
+   "subject": "energy",
+   "pair": null,
+   "question": "how many birds do wind turbines kill compared with cats, buildings and cars",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q120",
+   "half": "development",
+   "subject": "networking",
+   "pair": "p23",
+   "question": "wifi 7 or wifi 6e router for a 1 gig fiber line",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection",
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q121",
+   "half": "development",
+   "subject": "medicine",
+   "pair": null,
+   "question": "keep me posted on whether donanemab gets approved in more european countries",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q122",
+   "half": "held_out",
+   "subject": "consumer electronics",
+   "pair": "p26",
+   "question": "best e-reader for borrowing library books",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q123",
+   "half": "development",
+   "subject": "small business",
+   "pair": null,
+   "question": "any updates on beneficial ownership reporting for small US companies under the corporate transparency act",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q124",
+   "half": "development",
+   "subject": "housing",
+   "pair": null,
+   "question": "what does escrow mean on my mortgage statement, briefly",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q125",
+   "half": "development",
+   "subject": "economics",
+   "pair": null,
+   "question": "send me the UK inflation figure every month when the ONS publishes it",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q126",
+   "half": "development",
+   "subject": "sport",
+   "pair": null,
+   "question": "how long is a marathon in miles exactly",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q127",
+   "half": "development",
+   "subject": "cloud services",
+   "pair": null,
+   "question": "aws free tier got overhauled? when I opened an account it was 12 months free on most things",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q128",
+   "half": "development",
+   "subject": "architecture",
+   "pair": null,
+   "question": "who designed the sydney opera house",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q129",
+   "half": "held_out",
+   "subject": "nutrition",
+   "pair": null,
+   "question": "do artificial sweeteners actually mess with your gut bacteria",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q130",
+   "half": "held_out",
+   "subject": "everyday law",
+   "pair": null,
+   "question": "keep an eye on the right to repair bill in new york as it moves through the legislature",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q131",
+   "half": "held_out",
+   "subject": "climate",
+   "pair": "p11",
+   "question": "how much has arctic sea ice declined",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q132",
+   "half": "held_out",
+   "subject": "sleep",
+   "pair": null,
+   "question": "magnesium for sleep, does it do anything or is it hype",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q133",
+   "half": "held_out",
+   "subject": "security and privacy",
+   "pair": null,
+   "question": "I do IT for a 40 person nonprofit with no budget. what should a realistic ransomware defence plan look like",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q134",
+   "half": "development",
+   "subject": "pets",
+   "pair": "p15",
+   "question": "how often should an indoor cat see the vet",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q135",
+   "half": "held_out",
+   "subject": "philosophy",
+   "pair": null,
+   "question": "give me a thorough overview of the free will debate: compatibilism, hard determinism, libertarian views and the main arguments",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q136",
+   "half": "held_out",
+   "subject": "web frameworks",
+   "pair": null,
+   "question": "did next.js flip its caching defaults again? last I knew fetch wasn't cached by default",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection",
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q137",
+   "half": "held_out",
+   "subject": "travel",
+   "pair": null,
+   "question": "you still can't take liquids over 100ml through airport security anywhere in europe",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q138",
+   "half": "development",
+   "subject": "politics and institutions",
+   "pair": "p27",
+   "question": "who is the UN secretary-general",
+   "memory": {
+    "items": 1,
+    "stale": 1,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q139",
+   "half": "development",
+   "subject": "programming languages",
+   "pair": null,
+   "question": "go or rust for a cli tool that a team of python devs will have to maintain",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q140",
+   "half": "development",
+   "subject": "economics",
+   "pair": null,
+   "question": "printing money always causes inflation, full stop",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q141",
+   "half": "held_out",
+   "subject": "philosophy",
+   "pair": null,
+   "question": "who came up with the trolley problem originally",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q142",
+   "half": "development",
+   "subject": "chemistry",
+   "pair": null,
+   "question": "quick one: boiling point of ethanol in celsius",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q143",
+   "half": "development",
+   "subject": "programming languages",
+   "pair": null,
+   "question": "compare python packaging today with how it was two years ago, is uv basically the standard now",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical",
+     "change_detection"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q144",
+   "half": "held_out",
+   "subject": "operating systems",
+   "pair": "p30",
+   "question": "can I put steamos on a normal desktop pc",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q145",
+   "half": "held_out",
+   "subject": "consumer electronics",
+   "pair": "p26",
+   "question": "best e-reader for borrowing library books",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "comparative"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q146",
+   "half": "held_out",
+   "subject": "security and privacy",
+   "pair": "p19",
+   "question": "is it safe to keep using lastpass",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q147",
+   "half": "held_out",
+   "subject": "travel",
+   "pair": null,
+   "question": "let me know if the japan rail pass price goes up again",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q148",
+   "half": "held_out",
+   "subject": "careers",
+   "pair": null,
+   "question": "bootcamp vs a CS masters for switching into software at 35",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q149",
+   "half": "development",
+   "subject": "small business",
+   "pair": null,
+   "question": "I want to open a small coffee roastery. everything I need to know about licensing, equipment, margins and finding wholesale customers",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q150",
+   "half": "held_out",
+   "subject": "film",
+   "pair": null,
+   "question": "oscar eligibility for streaming films — still the same theatrical run requirement",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q151",
+   "half": "development",
+   "subject": "history",
+   "pair": "p17",
+   "question": "what caused the fall of the western roman empire",
+   "memory": {
+    "items": 3,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q152",
+   "half": "held_out",
+   "subject": "psychology",
+   "pair": null,
+   "question": "whats the difference between a psychologist and a psychiatrist",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q153",
+   "half": "development",
+   "subject": "medicine",
+   "pair": null,
+   "question": "what do the randomized trials say about vitamin D supplements preventing fractures in older adults",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q154",
+   "half": "development",
+   "subject": "linguistics",
+   "pair": "p28",
+   "question": "is irregardless a real word",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q155",
+   "half": "development",
+   "subject": "medicine",
+   "pair": null,
+   "question": "my doctor wouldn't give me antibiotics for the flu but my friend says they would have cleared it up faster",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q156",
+   "half": "held_out",
+   "subject": "travel",
+   "pair": "p08",
+   "question": "entry requirements for the UK as an EU citizen",
+   "memory": {
+    "items": 2,
+    "stale": 2,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q157",
+   "half": "held_out",
+   "subject": "agriculture",
+   "pair": null,
+   "question": "no-till or conventional tillage on 200 acres of corn and soybeans in iowa",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q158",
+   "half": "development",
+   "subject": "pets",
+   "pair": null,
+   "question": "how much dark chocolate is dangerous for a 10 kg dog",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q159",
+   "half": "held_out",
+   "subject": "climate",
+   "pair": null,
+   "question": "after the us left the paris agreement, did any other countries follow",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q160",
+   "half": "held_out",
+   "subject": "psychology",
+   "pair": "p24",
+   "question": "is the marshmallow test still taken seriously",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q161",
+   "half": "development",
+   "subject": "cooking",
+   "pair": null,
+   "question": "does the anova precision cooker app still work without making an account",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q162",
+   "half": "held_out",
+   "subject": "geography",
+   "pair": null,
+   "question": "everest isn't really the tallest mountain, mauna kea is",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q163",
+   "half": "development",
+   "subject": "sport",
+   "pair": "p20",
+   "question": "who holds the women's marathon world record",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 2,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification",
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q164",
+   "half": "held_out",
+   "subject": "operating systems",
+   "pair": null,
+   "question": "windows 10 after end of support, do I still get defender updates without paying for ESU",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "technical"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q165",
+   "half": "development",
+   "subject": "gardening",
+   "pair": null,
+   "question": "planning a food forest on a quarter acre in a cold climate over five years",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q166",
+   "half": "development",
+   "subject": "history",
+   "pair": null,
+   "question": "einstein failed math as a kid",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q167",
+   "half": "development",
+   "subject": "biology",
+   "pair": null,
+   "question": "how did the eye evolve — the main stages and how we know",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "scientific",
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q168",
+   "half": "development",
+   "subject": "home repair",
+   "pair": null,
+   "question": "what size drill bit for a 6mm wall plug",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q169",
+   "half": "development",
+   "subject": "linguistics",
+   "pair": null,
+   "question": "how did english end up with such a weird spelling system",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q170",
+   "half": "held_out",
+   "subject": "consumer electronics",
+   "pair": null,
+   "question": "has the iphone 17 price in canada dropped at all since launch",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q171",
+   "half": "held_out",
+   "subject": "sleep",
+   "pair": null,
+   "question": "is sleeping under six hours harmful if I feel totally fine",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q172",
+   "half": "held_out",
+   "subject": "machine learning",
+   "pair": "p10",
+   "question": "best open-weight coding model right now",
+   "memory": {
+    "items": 3,
+    "stale": 3,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical",
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q173",
+   "half": "held_out",
+   "subject": "philosophy",
+   "pair": null,
+   "question": "fact check: descartes never wrote 'cogito ergo sum' in the meditations",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q174",
+   "half": "development",
+   "subject": "medicine",
+   "pair": "p18",
+   "question": "statins and muscle pain",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection",
+     "quick_lookup"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q175",
+   "half": "development",
+   "subject": "health",
+   "pair": null,
+   "question": "were the covid vaccine recommendations for healthy adults under 65 revised again this fall",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q176",
+   "half": "held_out",
+   "subject": "geography",
+   "pair": null,
+   "question": "how fast is the dead sea shrinking and what's driving it",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q177",
+   "half": "held_out",
+   "subject": "astronomy",
+   "pair": null,
+   "question": "you can see the great wall of china from the moon with the naked eye",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q178",
+   "half": "held_out",
+   "subject": "physics",
+   "pair": null,
+   "question": "speed of sound at sea level in m/s",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q179",
+   "half": "held_out",
+   "subject": "machine learning",
+   "pair": "p10",
+   "question": "best open-weight coding model right now",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q180",
+   "half": "development",
+   "subject": "history",
+   "pair": null,
+   "question": "what year did the berlin wall come down",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q181",
+   "half": "development",
+   "subject": "cooking",
+   "pair": null,
+   "question": "do scratched non-stick pans put a meaningful amount of PFAS into food",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q182",
+   "half": "development",
+   "subject": "home repair",
+   "pair": null,
+   "question": "will a shelly 1 relay work behind a uk light switch with no neutral wire",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q183",
+   "half": "held_out",
+   "subject": "everyday law",
+   "pair": null,
+   "question": "are the new renters' rights rules in england actually in force now, or still where they were when I looked in the summer",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q184",
+   "half": "held_out",
+   "subject": "astronomy",
+   "pair": "p04",
+   "question": "is betelgeuse about to go supernova",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q185",
+   "half": "held_out",
+   "subject": "machine learning",
+   "pair": null,
+   "question": "what does the research say on whether LLMs genuinely reason or just pattern match",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q186",
+   "half": "development",
+   "subject": "personal finance",
+   "pair": null,
+   "question": "we want to retire early to portugal around 50. walk me through visas, healthcare, taxes, cost of living, and what people regret",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q187",
+   "half": "held_out",
+   "subject": "mathematics",
+   "pair": null,
+   "question": "can sympy solve systems of polynomial inequalities, which function",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "quick_lookup",
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q188",
+   "half": "development",
+   "subject": "small business",
+   "pair": null,
+   "question": "llc or sole proprietorship for a one-person design studio in texas",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q189",
+   "half": "development",
+   "subject": "databases",
+   "pair": null,
+   "question": "mongodb 8 deprecated features list",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q190",
+   "half": "held_out",
+   "subject": "agriculture",
+   "pair": null,
+   "question": "why did so many vertical farming startups collapse and is anyone making it work",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q191",
+   "half": "development",
+   "subject": "music",
+   "pair": null,
+   "question": "ableton live 12 on an m4 mac — problems with older vst2 plugins",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q192",
+   "half": "development",
+   "subject": "housing",
+   "pair": null,
+   "question": "why is housing so expensive in vancouver — supply, foreign money, zoning, interest rates, all of it",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q193",
+   "half": "held_out",
+   "subject": "geography",
+   "pair": null,
+   "question": "why does africa have so few natural harbours and what did that mean for its trade historically",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q194",
+   "half": "held_out",
+   "subject": "parenting",
+   "pair": null,
+   "question": "playing mozart to my baby will raise her IQ, according to my mother in law",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q195",
+   "half": "development",
+   "subject": "education",
+   "pair": null,
+   "question": "how do finland's schools actually work and which parts of their success could transfer elsewhere",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q196",
+   "half": "held_out",
+   "subject": "nutrition",
+   "pair": null,
+   "question": "oat milk versus soy milk nutritionally",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q197",
+   "half": "held_out",
+   "subject": "operating systems",
+   "pair": null,
+   "question": "which intel macs can't install macos tahoe",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical",
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q198",
+   "half": "held_out",
+   "subject": "film",
+   "pair": null,
+   "question": "criterion channel vs mubi for someone who mostly watches old classics",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q199",
+   "half": "development",
+   "subject": "education",
+   "pair": null,
+   "question": "has the college board changed anything about the digital SAT since last year",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q200",
+   "half": "held_out",
+   "subject": "everyday law",
+   "pair": "p12",
+   "question": "can my employer read my DMs on the work slack",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q201",
+   "half": "development",
+   "subject": "politics and institutions",
+   "pair": null,
+   "question": "how many judges sit on the supreme court of canada",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q202",
+   "half": "development",
+   "subject": "gardening",
+   "pair": null,
+   "question": "warn me about frost nights for zone 7a this coming spring",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q203",
+   "half": "held_out",
+   "subject": "security and privacy",
+   "pair": null,
+   "question": "is the openssh regresshion fix in debian 12's openssh package",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q204",
+   "half": "held_out",
+   "subject": "careers",
+   "pair": null,
+   "question": "how much notice am I legally required to give when quitting a job in the UK",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q205",
+   "half": "held_out",
+   "subject": "parenting",
+   "pair": "p31",
+   "question": "when should kids start swimming lessons",
+   "memory": {
+    "items": 3,
+    "stale": 0,
+    "disputed": 2,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q206",
+   "half": "held_out",
+   "subject": "machine learning",
+   "pair": null,
+   "question": "does the latest version of hugging face transformers still support tensorflow",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q207",
+   "half": "development",
+   "subject": "cloud services",
+   "pair": null,
+   "question": "can I point opentofu at an existing terraform state file, any provider compatibility gotchas",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q208",
+   "half": "development",
+   "subject": "biology",
+   "pair": null,
+   "question": "how do octopus arms process information on their own, what have the experiments shown",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q209",
+   "half": "held_out",
+   "subject": "materials",
+   "pair": null,
+   "question": "lumber prices — warn me if they spike before our build in the spring",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q210",
+   "half": "development",
+   "subject": "architecture",
+   "pair": null,
+   "question": "how did brutalism rise and fall and why are people suddenly nostalgic for it",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q211",
+   "half": "held_out",
+   "subject": "cars",
+   "pair": null,
+   "question": "used prius or a used nissan leaf for a 30 mile round trip commute",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q212",
+   "half": "development",
+   "subject": "programming languages",
+   "pair": null,
+   "question": "follow the rust 2027 edition planning and summarize whenever something gets decided",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q213",
+   "half": "held_out",
+   "subject": "hardware",
+   "pair": null,
+   "question": "ryzen 9 9950x or core ultra 9 285k for compiling big C++ projects and a bit of gaming",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q214",
+   "half": "development",
+   "subject": "architecture",
+   "pair": null,
+   "question": "timber frame or concrete block for a small new-build house in the west of scotland",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q215",
+   "half": "held_out",
+   "subject": "photography",
+   "pair": null,
+   "question": "is google photos still 15GB free shared with gmail or did they cut it",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q216",
+   "half": "held_out",
+   "subject": "photography",
+   "pair": null,
+   "question": "what does f-stop actually mean, short answer please",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q217",
+   "half": "development",
+   "subject": "politics and institutions",
+   "pair": null,
+   "question": "how does the EU actually make a law, from the commission's proposal to it applying in each country",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q218",
+   "half": "held_out",
+   "subject": "travel",
+   "pair": null,
+   "question": "Do I need a visa for Japan with a Canadian passport if I'm only going for two weeks?",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q219",
+   "half": "held_out",
+   "subject": "psychology",
+   "pair": null,
+   "question": "we only use 10 percent of our brains",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q220",
+   "half": "development",
+   "subject": "taxes",
+   "pair": null,
+   "question": "did the IRS bump the 401k contribution limit again for next year",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q221",
+   "half": "development",
+   "subject": "linguistics",
+   "pair": "p28",
+   "question": "is irregardless a real word",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 2,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q222",
+   "half": "development",
+   "subject": "architecture",
+   "pair": null,
+   "question": "sagrada familia — still finishing in 2026 or pushed back again",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q223",
+   "half": "development",
+   "subject": "databases",
+   "pair": null,
+   "question": "postgres vs mysql for a new web app in 2026",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q224",
+   "half": "development",
+   "subject": "education",
+   "pair": "p22",
+   "question": "does homework help kids in primary school",
+   "memory": {
+    "items": 3,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q225",
+   "half": "development",
+   "subject": "programming languages",
+   "pair": "p01",
+   "question": "how's the rust in the linux kernel effort going",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup",
+    "technical"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical",
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q226",
+   "half": "development",
+   "subject": "pets",
+   "pair": null,
+   "question": "are grain-free dog foods linked to heart disease",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q227",
+   "half": "held_out",
+   "subject": "mathematics",
+   "pair": null,
+   "question": "tell me if anyone posts a proof of the riemann hypothesis that serious mathematicians take seriously",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q228",
+   "half": "development",
+   "subject": "personal finance",
+   "pair": null,
+   "question": "index funds at vanguard or fidelity for a complete beginner, does it even matter which",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q229",
+   "half": "held_out",
+   "subject": "energy",
+   "pair": null,
+   "question": "small modular reactors — who's building them, what they cost, how they get licensed, realistic timelines",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q230",
+   "half": "development",
+   "subject": "home repair",
+   "pair": null,
+   "question": "is it true WD-40 isn't actually a lubricant and you shouldn't use it on hinges",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q231",
+   "half": "held_out",
+   "subject": "agriculture",
+   "pair": null,
+   "question": "EU deforestation regulation got delayed again? I thought it applied from this december",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q232",
+   "half": "development",
+   "subject": "politics and institutions",
+   "pair": null,
+   "question": "the UK has no written constitution at all",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q233",
+   "half": "development",
+   "subject": "personal finance",
+   "pair": null,
+   "question": "have mortgage rates moved since october? I was quoted 6.4% back then",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q234",
+   "half": "held_out",
+   "subject": "web frameworks",
+   "pair": null,
+   "question": "next.js, remix or sveltekit for a small saas with auth and stripe billing",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q235",
+   "half": "development",
+   "subject": "taxes",
+   "pair": null,
+   "question": "2026 standard deduction married filing jointly",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q236",
+   "half": "held_out",
+   "subject": "security and privacy",
+   "pair": null,
+   "question": "incognito mode hides the sites I visit from my internet provider",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q237",
+   "half": "held_out",
+   "subject": "hardware",
+   "pair": null,
+   "question": "how did ARM go from phone chips to taking over laptops and servers",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q238",
+   "half": "development",
+   "subject": "housing",
+   "pair": null,
+   "question": "track 30-year fixed mortgage rates for me and say something if they dip under 6",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q239",
+   "half": "development",
+   "subject": "education",
+   "pair": null,
+   "question": "do learning styles even exist, like visual vs auditory learners",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q240",
+   "half": "held_out",
+   "subject": "philosophy",
+   "pair": null,
+   "question": "what have experimental philosophers found about whether moral intuitions differ across cultures",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q241",
+   "half": "held_out",
+   "subject": "agriculture",
+   "pair": null,
+   "question": "do neonicotinoids harm bee colonies at realistic field doses, not just in the lab",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q242",
+   "half": "held_out",
+   "subject": "security and privacy",
+   "pair": null,
+   "question": "chrome and third party cookies, did google reverse course again or are they staying",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q243",
+   "half": "development",
+   "subject": "small business",
+   "pair": null,
+   "question": "shopify admin graphql API rate limits",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q244",
+   "half": "development",
+   "subject": "databases",
+   "pair": null,
+   "question": "redis licensing — did they go back to an open source license, and is valkey still the safer bet",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q245",
+   "half": "development",
+   "subject": "pets",
+   "pair": null,
+   "question": "wet or dry food for a 14 year old cat with early kidney disease",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q246",
+   "half": "held_out",
+   "subject": "careers",
+   "pair": null,
+   "question": "ux research as a career right now: pay, demand, how people get in, where it's heading",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q247",
+   "half": "held_out",
+   "subject": "cars",
+   "pair": null,
+   "question": "recommended tire pressure 2019 honda civic",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q248",
+   "half": "development",
+   "subject": "economics",
+   "pair": null,
+   "question": "what happens to jobs when the minimum wage goes up, what does the empirical literature find",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q249",
+   "half": "development",
+   "subject": "health",
+   "pair": null,
+   "question": "cracking your knuckles gives you arthritis right?",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q250",
+   "half": "held_out",
+   "subject": "machine learning",
+   "pair": null,
+   "question": "how much vram do I need to run a 70b model at 4-bit with llama.cpp",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q251",
+   "half": "held_out",
+   "subject": "mathematics",
+   "pair": null,
+   "question": "is the bounded gap between primes still 246 or has anyone pushed it lower",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q252",
+   "half": "development",
+   "subject": "music",
+   "pair": null,
+   "question": "does learning an instrument make kids better at maths or school in general",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q253",
+   "half": "development",
+   "subject": "space flight",
+   "pair": null,
+   "question": "what happens to astronauts' bones and eyesight on six month ISS missions",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q254",
+   "half": "development",
+   "subject": "programming languages",
+   "pair": null,
+   "question": "free-threaded python, is it usable in production yet with numpy and pandas",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q255",
+   "half": "held_out",
+   "subject": "energy",
+   "pair": "p16",
+   "question": "are home batteries worth it on a time of use tariff",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research",
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "deep_research",
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q256",
+   "half": "development",
+   "subject": "databases",
+   "pair": null,
+   "question": "which sqlite version added jsonb",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "technical"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q257",
+   "half": "held_out",
+   "subject": "sleep",
+   "pair": null,
+   "question": "the average person swallows eight spiders a year while sleeping",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q258",
+   "half": "development",
+   "subject": "space flight",
+   "pair": null,
+   "question": "how long does it take a crew capsule to reach the ISS after launch nowadays",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q259",
+   "half": "development",
+   "subject": "chemistry",
+   "pair": null,
+   "question": "mixing bleach and vinegar when cleaning gives off a toxic gas",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q260",
+   "half": "held_out",
+   "subject": "parenting",
+   "pair": null,
+   "question": "raising a bilingual kid when only one parent speaks the second language — what works, common pitfalls, good resources",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q261",
+   "half": "development",
+   "subject": "taxes",
+   "pair": null,
+   "question": "should I itemize or take the standard deduction if I paid 9k mortgage interest and 4k state income tax",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q262",
+   "half": "held_out",
+   "subject": "transport",
+   "pair": null,
+   "question": "do 20 mph speed limits in cities actually cut deaths and serious injuries",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q263",
+   "half": "development",
+   "subject": "personal finance",
+   "pair": "p03",
+   "question": "current I bond rate",
+   "memory": {
+    "items": 1,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q264",
+   "half": "held_out",
+   "subject": "cars",
+   "pair": "p13",
+   "question": "winter range of a model y vs an ioniq 5",
+   "memory": {
+    "items": 2,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection",
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q265",
+   "half": "development",
+   "subject": "programming languages",
+   "pair": null,
+   "question": "rust async fn in traits is stable now? can I drop the async-trait crate",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q266",
+   "half": "held_out",
+   "subject": "film",
+   "pair": null,
+   "question": "how the old hollywood studio system worked in the 30s and 40s and why it broke up",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q267",
+   "half": "development",
+   "subject": "cooking",
+   "pair": null,
+   "question": "difference between kosher salt and table salt when a recipe just says salt",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q268",
+   "half": "development",
+   "subject": "education",
+   "pair": null,
+   "question": "montessori or the regular public kindergarten, what are the actual trade-offs",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q269",
+   "half": "held_out",
+   "subject": "astronomy",
+   "pair": null,
+   "question": "whenever a comet gets bright enough to see without binoculars from the northern hemisphere, tell me",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q270",
+   "half": "held_out",
+   "subject": "climate",
+   "pair": null,
+   "question": "how much is the AMOC slowing down and how confident are scientists about a collapse this century",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q271",
+   "half": "held_out",
+   "subject": "consumer electronics",
+   "pair": null,
+   "question": "watch for a price drop on the sony wh-1000xm6 below 300",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q272",
+   "half": "held_out",
+   "subject": "transport",
+   "pair": null,
+   "question": "how do european countries finance their high speed rail and why has california's project struggled so much",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q273",
+   "half": "held_out",
+   "subject": "astronomy",
+   "pair": null,
+   "question": "explain the hubble tension in depth: where the measurements stand and the competing explanations",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific",
+     "deep_research"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q274",
+   "half": "held_out",
+   "subject": "cars",
+   "pair": null,
+   "question": "US EV tax credit — gone for good now or did something replace it",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup",
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q275",
+   "half": "held_out",
+   "subject": "transport",
+   "pair": null,
+   "question": "ryanair carry-on weight limit",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q276",
+   "half": "held_out",
+   "subject": "nutrition",
+   "pair": null,
+   "question": "my mom keeps saying coffee dehydrates you so it doesn't count toward your water intake",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q277",
+   "half": "development",
+   "subject": "linguistics",
+   "pair": null,
+   "question": "plural of octopus? octopi sounds wrong",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q278",
+   "half": "held_out",
+   "subject": "mathematics",
+   "pair": null,
+   "question": "a guy on reddit is adamant that 1 is a prime number",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q279",
+   "half": "development",
+   "subject": "space flight",
+   "pair": null,
+   "question": "reusable rockets beyond spacex: who's trying, how far they've got, what's holding them back",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q280",
+   "half": "development",
+   "subject": "sport",
+   "pair": "p20",
+   "question": "who holds the women's marathon world record",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q281",
+   "half": "development",
+   "subject": "economics",
+   "pair": null,
+   "question": "how did japan end up with three decades of stagnation after 1990",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q282",
+   "half": "development",
+   "subject": "games",
+   "pair": null,
+   "question": "switch 2 compatibility with switch 1 cartridges, which games have problems",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q283",
+   "half": "development",
+   "subject": "games",
+   "pair": null,
+   "question": "steam deck oled or rog ally x for mostly indie games on long train rides",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q284",
+   "half": "development",
+   "subject": "health",
+   "pair": null,
+   "question": "my dad was just diagnosed with type 2 diabetes and I want to properly understand it: treatment options, diet, what to ask his doctors",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q285",
+   "half": "held_out",
+   "subject": "sleep",
+   "pair": null,
+   "question": "is there a study on how many hours of sleep teenagers need? like what's the recommended number",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q286",
+   "half": "held_out",
+   "subject": "consumer electronics",
+   "pair": null,
+   "question": "leaving my phone on the charger overnight is ruining the battery",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q287",
+   "half": "development",
+   "subject": "history",
+   "pair": null,
+   "question": "why did the late bronze age collapse happen, and how sure are historians about any of the explanations",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q288",
+   "half": "development",
+   "subject": "personal finance",
+   "pair": null,
+   "question": "just tell me what a roth conversion is in two sentences",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q289",
+   "half": "held_out",
+   "subject": "cars",
+   "pair": null,
+   "question": "recalls on a 2020 subaru outback, keep watching for new ones",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q290",
+   "half": "development",
+   "subject": "networking",
+   "pair": null,
+   "question": "mesh wifi or wired access points for a three storey house",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q291",
+   "half": "development",
+   "subject": "health",
+   "pair": null,
+   "question": "does creatine help people over 60 hold on to muscle",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q292",
+   "half": "development",
+   "subject": "sport",
+   "pair": null,
+   "question": "does static stretching before a run prevent injuries",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q293",
+   "half": "development",
+   "subject": "programming languages",
+   "pair": "p01",
+   "question": "how's the rust in the linux kernel effort going",
+   "memory": {
+    "items": 4,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q294",
+   "half": "held_out",
+   "subject": "astronomy",
+   "pair": null,
+   "question": "when's the next total solar eclipse I could see from spain",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q295",
+   "half": "development",
+   "subject": "economics",
+   "pair": null,
+   "question": "how do the danish and german systems of unemployment insurance differ in practice",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q296",
+   "half": "held_out",
+   "subject": "travel",
+   "pair": null,
+   "question": "ETIAS kept getting pushed back — is the start date still what they announced in the spring",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q297",
+   "half": "held_out",
+   "subject": "security and privacy",
+   "pair": "p19",
+   "question": "is it safe to keep using lastpass",
+   "memory": {
+    "items": 3,
+    "stale": 1,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "change_detection"
+    ]
+   }
+  },
+  {
+   "id": "q298",
+   "half": "development",
+   "subject": "politics and institutions",
+   "pair": null,
+   "question": "follow the EU AI Act deadlines and tell me before each one kicks in",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q299",
+   "half": "development",
+   "subject": "space flight",
+   "pair": null,
+   "question": "tell me when the next starship launch gets a date, and how it went afterwards",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  },
+  {
+   "id": "q300",
+   "half": "held_out",
+   "subject": "operating systems",
+   "pair": "p30",
+   "question": "can I put steamos on a normal desktop pc",
+   "memory": {
+    "items": 2,
+    "stale": 2,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical",
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q301",
+   "half": "development",
+   "subject": "programming languages",
+   "pair": null,
+   "question": "is the go port of the typescript compiler usable for real projects yet",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q302",
+   "half": "development",
+   "subject": "music",
+   "pair": null,
+   "question": "piano or guitar first, as an adult with zero musical background",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q303",
+   "half": "held_out",
+   "subject": "energy",
+   "pair": "p16",
+   "question": "are home batteries worth it on a time of use tariff",
+   "memory": {
+    "items": 5,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": true
+   },
+   "kind": "change_detection",
+   "accept": [
+    "change_detection"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "change_detection"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q304",
+   "half": "development",
+   "subject": "pets",
+   "pair": null,
+   "question": "saw a post saying grapes are only toxic to dogs and fine for cats",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q305",
+   "half": "development",
+   "subject": "taxes",
+   "pair": "p21",
+   "question": "can I deduct my home office as a W-2 employee",
+   "memory": {
+    "items": 1,
+    "stale": 1,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q306",
+   "half": "held_out",
+   "subject": "film",
+   "pair": null,
+   "question": "who did the music for dune part two",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q307",
+   "half": "held_out",
+   "subject": "web frameworks",
+   "pair": null,
+   "question": "does django 5.2 still support python 3.10",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q308",
+   "half": "held_out",
+   "subject": "agriculture",
+   "pair": "p25",
+   "question": "glyphosate and cancer risk",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q309",
+   "half": "development",
+   "subject": "gardening",
+   "pair": null,
+   "question": "raised beds or planting straight in the ground when the yard is heavy clay",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q310",
+   "half": "held_out",
+   "subject": "hardware",
+   "pair": null,
+   "question": "max ram on a b650 board with four ddr5 sticks and what speed is realistic",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "third",
+   "readers": {
+    "a": [
+     "technical",
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q311",
+   "half": "development",
+   "subject": "politics and institutions",
+   "pair": "p27",
+   "question": "who is the UN secretary-general",
+   "memory": {
+    "items": 1,
+    "stale": 0,
+    "disputed": 0,
+    "answers": true,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q312",
+   "half": "held_out",
+   "subject": "physics",
+   "pair": "p29",
+   "question": "room temperature superconductor claims, anything real",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "scientific",
+   "accept": [
+    "scientific"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "scientific"
+    ],
+    "b": [
+     "scientific"
+    ]
+   }
+  },
+  {
+   "id": "q313",
+   "half": "held_out",
+   "subject": "cars",
+   "pair": "p13",
+   "question": "winter range of a model y vs an ioniq 5",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q314",
+   "half": "development",
+   "subject": "gardening",
+   "pair": null,
+   "question": "coffee grounds acidify soil so they're perfect for blueberries",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q315",
+   "half": "held_out",
+   "subject": "transport",
+   "pair": null,
+   "question": "London to Edinburgh: train or plane if I count door to door time and cost",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "comparative",
+   "accept": [
+    "comparative"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "comparative"
+    ],
+    "b": [
+     "comparative"
+    ]
+   }
+  },
+  {
+   "id": "q316",
+   "half": "held_out",
+   "subject": "climate",
+   "pair": null,
+   "question": "what are coastal countries actually doing to adapt to sea level rise and is any of it working",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "deep_research",
+   "accept": [
+    "deep_research"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "deep_research"
+    ],
+    "b": [
+     "deep_research"
+    ]
+   }
+  },
+  {
+   "id": "q317",
+   "half": "held_out",
+   "subject": "climate",
+   "pair": null,
+   "question": "a coworker insists volcanoes put out more CO2 every year than all human activity",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "fact_verification",
+   "accept": [
+    "fact_verification"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "fact_verification"
+    ],
+    "b": [
+     "fact_verification"
+    ]
+   }
+  },
+  {
+   "id": "q318",
+   "half": "development",
+   "subject": "games",
+   "pair": null,
+   "question": "elden ring on linux through proton, does online play and the anticheat work",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "technical",
+   "accept": [
+    "technical"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "technical"
+    ],
+    "b": [
+     "technical"
+    ]
+   }
+  },
+  {
+   "id": "q319",
+   "half": "held_out",
+   "subject": "geography",
+   "pair": null,
+   "question": "is the capital of kazakhstan called astana or nur-sultan now",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "quick_lookup",
+   "accept": [
+    "quick_lookup"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "quick_lookup"
+    ],
+    "b": [
+     "quick_lookup"
+    ]
+   }
+  },
+  {
+   "id": "q320",
+   "half": "held_out",
+   "subject": "machine learning",
+   "pair": null,
+   "question": "if an open-weight model overtakes the closed ones on the main coding benchmarks, I want to hear about it",
+   "memory": {
+    "items": 0,
+    "stale": 0,
+    "disputed": 0,
+    "answers": false,
+    "asked_before": false
+   },
+   "kind": "continuous",
+   "accept": [
+    "continuous"
+   ],
+   "settled_by": "both",
+   "readers": {
+    "a": [
+     "continuous"
+    ],
+    "b": [
+     "continuous"
+    ]
+   }
+  }
+ ]
+}

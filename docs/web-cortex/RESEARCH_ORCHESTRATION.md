@@ -6,7 +6,13 @@ A research task is a row in `web_tasks`. Nothing runs without a task, a budget a
 
 ## 1. Modes
 
-`submit(db, objective, now, mode=None, ...)` picks the mode with `intent.assess` when none is given. A caller may pass any of the nine modes.
+`submit(db, objective, now, mode=None, ...)` chooses the mode when none is given (ADR-109, `kind_choice.py`). A caller may pass any of the nine modes; a mode that is passed is used as it is.
+
+**Who chooses.** With the `kind_choice` web setting on (the default), the individual's answer model chooses one of eight kinds (`gap_resolution` is not offered) and a reason code from fixed lists, in one structured call (purpose `research_kind`, at most 40 tokens), after the privacy screen and after every refusal that needs no kind. It is told the question and six values computed locally from what is remembered: `remembered`, `stale`, `disputed`, `answered`, `two_sides`, `asked_before`; no remembered text. Its answer is used only if it is exactly a kind and a reason code that fits that kind. The wait is at most 2.5 s from the start of the submission (Pocket: 1.5 s; a spoken turn, origin `voice` or `pocket-voice`: none). The fixed words for the reason code, never text the model wrote, are what a person reads.
+
+The wording rules below choose instead, with exactly the kind they always gave, when the model cannot: no model is set up (`no_model`), model reasoning is off (`reasoning_off`), too little time is left (`no_time`), the question holds private details the owner authorised for the web (`private`), the same question is already open as an automatically chosen task (`already_open`), the model is starting or unreachable (`starting`), it did not answer in time (`timeout`), the call failed (`error`), the answer was cut short (`cut_short`) or was not usable (`unusable`). Two routing rules are decided locally before any call: a request to keep watching is `continuous`, and a question about this system's own dependencies is a `technical` dependency check. With `kind_choice` off (`nsf web config --set kind_choice=false`) the rules decide and no choice is recorded. The choice is recorded as `choice` in the task's `submitted` event and in the task's JSON (API_CONTRACTS §8). A task of kind `continuous` is one research run; it creates no monitor.
+
+### The fallback rules (`intent.assess`)
 
 `assess` is deterministic and rule-based (no model, ADR-022). The first rule that matches wins:
 
@@ -21,7 +27,7 @@ A research task is a row in `web_tasks`. Nothing runs without a task, a budget a
 | 7 | `technical` | technical cue | library, release, version, CVE, npm, PyPI, changelog |
 | 8 | `quick_lookup` | none of the above | |
 
-`gap_resolution` is never chosen by `assess`; curiosity proposals use it (see MEMORY_INTEGRATION). Each decision stores a human-readable reason in `assessment["why"]` (`mode`, `recency_window`, `freshness_class`, `kinds`). Cue tables are English only: text in another script is searched as written, tagged with its language and noted in `assessment["notes"]`; nothing is translated.
+`gap_resolution` is never chosen by `assess` or by the model; curiosity proposals use it (see MEMORY_INTEGRATION). Each decision stores a human-readable reason in `assessment["why"]` (`mode`, `recency_window`, `freshness_class`, `kinds`). Cue tables are English only: text in another script is searched as written, tagged with its language and noted in `assessment["notes"]`; nothing is translated.
 
 `assess` also returns:
 

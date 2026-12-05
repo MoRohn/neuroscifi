@@ -1,0 +1,352 @@
+{
+ "about": "How the default of the web setting `kind_choice` was decided (the local model chooses the kind of research for a question that arrives without one; the wording rules are the fallback). The labelled set is src/neuroscifi/webcortex/bench/kind_questions.json; the measuring script is scripts/bench_kind.py; the raw runs are kind_choice_held_out_look1.json and kind_choice_development.json beside this file.",
+ "owner_words_2026-12-04": "No kind of research choice. Model/System needs a more autonomous and intelligence-based decision layer to handle this.",
+ "set_sha256": "925e1901bcc7d0cd41895a13abd423366fbce7d2061e25fc4ec4e1d841fa93e0",
+ "model": "qwen3-30b-a3b-instruct-2507-fp8",
+ "machine": "the reference DGX Spark, the model served locally",
+ "protocol": "The set was written and labelled before the first prompt existed. The prompt was tuned on the development half only, in two steps (below). The held-out half was run once, with the final prompt and schema; it has not been used to change anything. After this look, a change of the prompt or schema needs a new held-out half.",
+ "tuning_on_the_development_half": [
+  {
+   "step": "first prompt, written without the set",
+   "what": "one enum for the kind and one for the reason; 24 tokens; the model may not pick `continuous`",
+   "prompt_sha256": "d74e2b32533ca1b22efe71d43753d86568af38a65c1194f5e3903cfa4b65ad5f",
+   "kind_choice_py_sha256": "737a0b1462cd070be2d0535479fafeeb721228e4f260ae287888b6840cdcb99d",
+   "generated_at": "2026-12-05T03:46:57Z",
+   "development": {
+    "model": {
+     "items": 160,
+     "accuracy": 0.6188,
+     "accuracy_mean_over_kinds": 0.5799,
+     "accuracy_mean_over_kinds_without_continuous": 0.6342,
+     "accuracy_by_kind": {
+      "change_detection": 0.1111,
+      "comparative": 0.8125,
+      "continuous": 0.2,
+      "deep_research": 1.0,
+      "fact_verification": 0.95,
+      "quick_lookup": 0.566,
+      "scientific": 0.4286,
+      "technical": 0.5714
+     },
+     "fact_verification_recall": 0.95,
+     "fact_verification_precision": 0.5588,
+     "over_spending": 0.1562,
+     "under_spending": 0.1187,
+     "pairs": 15,
+     "pairs_both_right": 0.2667,
+     "fallbacks": {
+      "unusable": 31
+     },
+     "decided_by_model": 0.7937,
+     "model_path_ms": {
+      "asked": 158,
+      "p50": 628.0,
+      "p95": 707.075,
+      "max": 738.2
+     }
+    }
+   }
+  },
+  {
+   "step": "variant 2 (kept)",
+   "what": "one schema branch per kind, so the reason code always fits the kind; the model may pick `continuous`; the prompt names quick_lookup as the default and says how the memory facts matter; 40 tokens",
+   "prompt_sha256": "a731565c318dd0fa5843a057e0cb919907bff5e933ea99d25893e5571752a6e3",
+   "kind_choice_py_sha256": "9c6fb88f8fbdcbfbce56a4c597791b36b5ba23e76ce87abb271b724812897ec8",
+   "generated_at": "2026-12-05T03:52:42Z",
+   "development": {
+    "model": {
+     "items": 160,
+     "accuracy": 0.7937,
+     "accuracy_mean_over_kinds": 0.8429,
+     "accuracy_mean_over_kinds_without_continuous": 0.8204,
+     "accuracy_by_kind": {
+      "change_detection": 0.7778,
+      "comparative": 1.0,
+      "continuous": 1.0,
+      "deep_research": 1.0,
+      "fact_verification": 0.8,
+      "quick_lookup": 0.6415,
+      "scientific": 0.8095,
+      "technical": 0.7143
+     },
+     "fact_verification_recall": 0.8,
+     "fact_verification_precision": 0.9412,
+     "over_spending": 0.0813,
+     "under_spending": 0.0437,
+     "pairs": 15,
+     "pairs_both_right": 0.4667,
+     "fallbacks": {},
+     "decided_by_model": 0.9875,
+     "model_path_ms": {
+      "asked": 158,
+      "p50": 627.6,
+      "p95": 695.15,
+      "max": 747.5
+     }
+    }
+   }
+  },
+  {
+   "step": "variant 3 (rejected)",
+   "what": "variant 2 plus the sentence 'When a question could be either a quick_lookup or a larger kind, choose quick_lookup.'",
+   "prompt_sha256": "b9209ddc95f68be53277fecd8af55918728d8c8082e012985012323c8bbdef51",
+   "kind_choice_py_sha256": "434d87389f9fea39619452d455e465235ed7d86dd8c698d2668162750b7f2ac4",
+   "generated_at": "2026-12-05T03:54:57Z",
+   "development": {
+    "model": {
+     "items": 160,
+     "accuracy": 0.7562,
+     "accuracy_mean_over_kinds": 0.7931,
+     "accuracy_mean_over_kinds_without_continuous": 0.7636,
+     "accuracy_by_kind": {
+      "change_detection": 0.7778,
+      "comparative": 0.9375,
+      "continuous": 1.0,
+      "deep_research": 1.0,
+      "fact_verification": 0.75,
+      "quick_lookup": 0.6415,
+      "scientific": 0.8095,
+      "technical": 0.4286
+     },
+     "fact_verification_recall": 0.75,
+     "fact_verification_precision": 0.8333,
+     "over_spending": 0.0813,
+     "under_spending": 0.075,
+     "pairs": 15,
+     "pairs_both_right": 0.4,
+     "fallbacks": {},
+     "decided_by_model": 0.9875,
+     "model_path_ms": {
+      "asked": 158,
+      "p50": 622.5,
+      "p95": 694.31,
+      "max": 741.0
+     }
+    }
+   }
+  },
+  {
+   "step": "variant 2 as built into the product",
+   "what": "the same prompt and schema, in the reviewed code",
+   "prompt_sha256": "a731565c318dd0fa5843a057e0cb919907bff5e933ea99d25893e5571752a6e3",
+   "kind_choice_py_sha256": "2b3571c7db94a1e77b4f6ace7a80fc10bed631f22ec85c558993bf73b3a6bd50",
+   "generated_at": "2026-12-05T06:17:42Z",
+   "development": {
+    "model": {
+     "items": 160,
+     "accuracy": 0.7937,
+     "accuracy_mean_over_kinds": 0.8429,
+     "accuracy_mean_over_kinds_without_continuous": 0.8204,
+     "accuracy_by_kind": {
+      "change_detection": 0.7778,
+      "comparative": 1.0,
+      "continuous": 1.0,
+      "deep_research": 1.0,
+      "fact_verification": 0.8,
+      "quick_lookup": 0.6415,
+      "scientific": 0.8095,
+      "technical": 0.7143
+     },
+     "fact_verification_recall": 0.8,
+     "fact_verification_precision": 0.9412,
+     "over_spending": 0.0813,
+     "under_spending": 0.0437,
+     "pairs": 15,
+     "pairs_both_right": 0.4667,
+     "fallbacks": {},
+     "decided_by_model": 0.9875,
+     "model_path_ms": {
+      "asked": 158,
+      "p50": 595.85,
+      "p95": 682.51,
+      "max": 710.1
+     }
+    }
+   }
+  }
+ ],
+ "development_rules": {
+  "items": 160,
+  "accuracy": 0.3688,
+  "accuracy_mean_over_kinds": 0.2097,
+  "accuracy_mean_over_kinds_without_continuous": 0.2111,
+  "accuracy_by_kind": {
+   "change_detection": 0.1111,
+   "comparative": 0.125,
+   "continuous": 0.2,
+   "deep_research": 0.0,
+   "fact_verification": 0.05,
+   "quick_lookup": 0.9057,
+   "scientific": 0.1429,
+   "technical": 0.1429
+  },
+  "fact_verification_recall": 0.05,
+  "fact_verification_precision": 0.5,
+  "over_spending": 0.0375,
+  "under_spending": 0.525,
+  "pairs": 15,
+  "pairs_both_right": 0.2667
+ },
+ "held_out_look_1": {
+  "generated_at": "2026-12-05T06:19:31Z",
+  "prompt_sha256": "a731565c318dd0fa5843a057e0cb919907bff5e933ea99d25893e5571752a6e3",
+  "kind_choice_py_sha256": "2b3571c7db94a1e77b4f6ace7a80fc10bed631f22ec85c558993bf73b3a6bd50",
+  "rules": {
+   "items": 160,
+   "accuracy": 0.4,
+   "accuracy_mean_over_kinds": 0.2567,
+   "accuracy_mean_over_kinds_without_continuous": 0.2648,
+   "accuracy_by_kind": {
+    "change_detection": 0.0,
+    "comparative": 0.3333,
+    "continuous": 0.2,
+    "deep_research": 0.1765,
+    "fact_verification": 0.05,
+    "quick_lookup": 0.8846,
+    "scientific": 0.1364,
+    "technical": 0.2727
+   },
+   "fact_verification_recall": 0.05,
+   "fact_verification_precision": 0.3333,
+   "over_spending": 0.0563,
+   "under_spending": 0.4813,
+   "pairs": 16,
+   "pairs_both_right": 0.1875
+  },
+  "model": {
+   "items": 160,
+   "accuracy": 0.675,
+   "accuracy_mean_over_kinds": 0.7042,
+   "accuracy_mean_over_kinds_without_continuous": 0.6905,
+   "accuracy_by_kind": {
+    "change_detection": 0.2,
+    "comparative": 0.9444,
+    "continuous": 0.8,
+    "deep_research": 0.8824,
+    "fact_verification": 0.8,
+    "quick_lookup": 0.4615,
+    "scientific": 0.8182,
+    "technical": 0.7273
+   },
+   "fact_verification_recall": 0.8,
+   "fact_verification_precision": 0.8421,
+   "over_spending": 0.125,
+   "under_spending": 0.05,
+   "pairs": 16,
+   "pairs_both_right": 0.125,
+   "fallbacks": {},
+   "decided_by_model": 0.9875,
+   "model_path_ms": {
+    "asked": 158,
+    "p50": 625.85,
+    "p95": 690.775,
+    "max": 745.0
+   }
+  },
+  "mcnemar": {
+   "model_only_right": 68,
+   "rules_only_right": 24,
+   "p_one_sided": 2e-06
+  },
+  "answer_only_in_stale_memory": {
+   "count": 3,
+   "ids": [
+    "q156",
+    "q172",
+    "q300"
+   ]
+  }
+ },
+ "bar_set_before_any_measurement": [
+  {
+   "criterion": "accuracy averaged over the kinds at least 10 points above the rules, exact one-sided McNemar p < 0.05",
+   "rules": 0.2567,
+   "model": 0.7042,
+   "mcnemar": {
+    "model_only_right": 68,
+    "rules_only_right": 24,
+    "p_one_sided": 2e-06
+   },
+   "met": true
+  },
+  {
+   "criterion": "claim (fact_verification) recall no lower than the rules', precision at most 5 points lower",
+   "rules": {
+    "recall": 0.05,
+    "precision": 0.3333
+   },
+   "model": {
+    "recall": 0.8,
+    "precision": 0.8421
+   },
+   "met": true
+  },
+  {
+   "criterion": "over-spending at most 2 points above the rules'",
+   "rules": 0.0563,
+   "model": 0.125,
+   "met": false,
+   "note": "Missed. Under-spending is the other side of the same choice: rules 0.4813, model 0.05. The rules answer almost every question as a quick lookup, so they rarely over-spend and under-spend on about half of the questions."
+  },
+  {
+   "criterion": "p95 latency of the model's choice at most 2.5 s on this machine",
+   "model_ms": {
+    "asked": 158,
+    "p50": 625.85,
+    "p95": 690.775,
+    "max": 745.0
+   },
+   "met": true
+  },
+  {
+   "criterion": "every fallback gives exactly the rules' task",
+   "where": "tests/webcortex/test_kind_choice.py (one test per fallback code)",
+   "met": true
+  }
+ ],
+ "bar_met": false,
+ "decision": {
+  "default": true,
+  "by": "the lead of the work, 2026-12-05; the owner is told and can overrule (switch `kind_choice` off: the behaviour is then exactly the wording rules')",
+  "why": "Four of the five criteria are met and one is missed: the model over-spends more often than the rules. The owner asked for the model to decide. On the held-out half the model chooses a kind the readers accept for 67.5 % of the questions and the rules for 40.0 %; counting a choice that is too large and one that is too small together, the model mis-spends on 17.5 % of the questions and the rules on 53.8 %. Every kind's budget stays under the owner's ceiling and the daily allowances, which the choice cannot change.",
+  "known_weakness": "Questions about a current state ('is X still Y', 'any update on Z') with nothing remembered are often taken as `change_detection` where the readers wanted a quick lookup, and on the held-out half the model is right on fewer quick lookups than the rules (which answer nearly everything as one). Improving this needs a new held-out half."
+ },
+ "after_the_look": {
+  "what_changed": "After the held-out look the file kind_choice.py changed in comments, in one new fallback code (`ended_meanwhile`, used by the orchestrator when an open task ends before the insert) and in nothing the model sees; so its sha256 is no longer the one the two runs above carry. The prompt and schema digest, which is what the measurement depends on, is unchanged and is pinned by tests/webcortex/test_kind_choice.py.",
+  "kind_choice_py_sha256_committed": "942cc0b2a7a0a080571ecbcd7cd5d8b825c2ccd4f55a455cf69d2f798a37692e",
+  "prompt_sha256": "a731565c318dd0fa5843a057e0cb919907bff5e933ea99d25893e5571752a6e3",
+  "check": "The development half was run again with the committed file (kind_choice_development_committed.json): the same kind, reason and path for every one of the 160 questions as in kind_choice_development.json. The held-out half was not run again.",
+  "development_rows_that_differ": [],
+  "development_model": {
+   "items": 160,
+   "accuracy": 0.7937,
+   "accuracy_mean_over_kinds": 0.8429,
+   "accuracy_mean_over_kinds_without_continuous": 0.8204,
+   "accuracy_by_kind": {
+    "change_detection": 0.7778,
+    "comparative": 1.0,
+    "continuous": 1.0,
+    "deep_research": 1.0,
+    "fact_verification": 0.8,
+    "quick_lookup": 0.6415,
+    "scientific": 0.8095,
+    "technical": 0.7143
+   },
+   "fact_verification_recall": 0.8,
+   "fact_verification_precision": 0.9412,
+   "over_spending": 0.0813,
+   "under_spending": 0.0437,
+   "pairs": 15,
+   "pairs_both_right": 0.4667,
+   "fallbacks": {},
+   "decided_by_model": 0.9875,
+   "model_path_ms": {
+    "asked": 158,
+    "p50": 597.4,
+    "p95": 670.205,
+    "max": 719.8
+   }
+  },
+  "generated_at": "2026-12-05T07:02:18Z"
+ }
+}

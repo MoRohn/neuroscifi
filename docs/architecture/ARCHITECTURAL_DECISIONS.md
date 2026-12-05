@@ -78,7 +78,7 @@ block are constants, not settings. Consequence: a fresh individual behaves exact
 Since ADR-082 (2026-11-29): these defaults still hold for an individual made with `nsf init`; `nsf setup` turns
 autonomous research on as the owner's recorded enable, unless `--no-autonomy`.
 
-**ADR-022 No model in the loop: extractive synthesis and lexical ranking. R** (extended by ADR-036)
+**ADR-022 No model in the loop: extractive synthesis and lexical ranking. R** (extended by ADR-036, ADR-109)
 There is no language model, embedding encoder or reranker on the host or in the package (ADR-009 still holds).
 Inventing one would be a placeholder. Decision: query planning, claim extraction, contradiction detection and
 synthesis are deterministic and rule-based; ranking is BM25 plus recency and source independence. Every answer
@@ -8974,3 +8974,147 @@ Later Presence packages (3B, 3C, 5D, 5F) build on headers and words that already
 
 Revert 2D's commits: the identity source and the changed strings; no technical identifier was renamed, so nothing
 else depends on them.
+
+# ADR-109 The local model chooses the kind of research for a question that arrives without one; the wording rules are the fallback. R
+
+Status: built on branch `auto-kind`; not yet merged. Extends ADR-022 (its wording rules, `intent.assess`, stay as the
+fallback and as two routing rules) and ADR-036 (the local model is used for one more purpose). Code:
+`src/neuroscifi/webcortex/kind_choice.py`, `orchestrator.prepare`, `webcortex/cli.py`. Measurement:
+`scripts/bench_kind.py`, `src/neuroscifi/webcortex/bench/kind_questions.json` and
+`docs/quality/evidence/kind_choice_decisions.json` (the figures below are quoted from that file).
+
+## Context
+
+Until now a question submitted without a kind was given one by `intent.assess`: the first wording cue that matches
+wins, and with no cue the kind is a quick lookup (ADR-022, `docs/web-cortex/RESEARCH_ORCHESTRATION.md` §1). The
+owner said on 2026-12-04: "No kind of research choice. Model/System needs a more autonomous and intelligence-based
+decision layer to handle this." A person is therefore not asked to choose in the ask boxes, and the choice has to be
+made by the system. Other entry points still accept a kind (Decision 6). The wording rules are cheap and predictable but read cue words, not meaning. On the held-out half of the
+measurement they choose the right kind for 88.5 % of the quick lookups and for 5.0 % of the claim checks.
+
+## Decision
+
+1. When a question arrives without a kind and the `kind_choice` web setting is on, the individual's own answer model
+   chooses one of eight kinds (`quick_lookup`, `fact_verification`, `comparative`, `deep_research`, `scientific`,
+   `technical`, `change_detection`, `continuous`) and one reason code from a fixed list, in one structured call
+   (purpose `research_kind`, at most 40 tokens, temperature 0). The kind `gap_resolution` is never offered: it is the
+   worker's own. A reason code is accepted only if it fits the kind; an answer that is not exactly a kind and a
+   fitting reason is not used.
+2. The wording rules of `intent.assess` decide instead, with exactly the kind they gave before, whenever the model
+   cannot: no model is set up, model reasoning is off, too little time is left (under 0.5 s), the question holds
+   private details the owner authorised for the web, the same question is already open as an automatically chosen task,
+   the model is starting or cannot be reached, it does not answer in time, its answer is cut short, or its answer is
+   not usable. Each case has its own code and words in the record (`fallback`, `fallback_words`).
+3. Two rules stay local and are decided before any call, which is then not made: a request to keep watching is a
+   `continuous` task, and a question about this system's own dependencies is a `technical` dependency check (it reads
+   the project's inventory and the registries and is never searched as written).
+4. What the model is told: the question, after the privacy screen, and six values computed locally from what is
+   remembered about it: how many remembered items relate to it (`remembered`), how many of them may be out of date
+   (`stale`), how many are disputed (`disputed`), whether a current item states the answer (`answered`), whether two
+   sides are named (`two_sides`), and whether the same question was researched and finished before
+   (`asked_before`). No remembered statement, source, name or address is sent. What a person reads of the choice is
+   the kind and fixed words for the reason code, never text the model wrote.
+5. Time limit: a hard wall-clock limit of 2.5 s for the choice, counted from the start of the submission. Pocket's
+   submission gets 1.5 s, because it holds a lock while it waits and every Pocket submission queues behind it. A spoken
+   turn (`voice`, `pocket-voice`) gets 0 s: it is given the rules' kind at once, with `fallback` `no_time` in its record, because the spoken reply that the
+   research was queued would otherwise follow up to 2.5 s of silence. The call runs in a thread that is abandoned at
+   the limit, whatever the endpoint is doing.
+6. The choice is recorded with the task: `choice` in the `submitted` event and in the task's JSON (`mode`, `by`,
+   `because`, `because_words`, `rules_mode`, and `fallback` and `fallback_words` when the rules chose in place of the
+   model). `nsf web ask` prints how the kind was chosen. `nsf web ask --mode` is refused with "--mode is no longer
+   accepted: NeuroSciFi chooses the kind of research from the question. Run the same command without --mode." and
+   `nsf web monitor add --mode` with "--mode is no longer accepted: every new monitor is a continuous investigation.
+   Run the same command without --mode." (`cli.py` `ASK_MODE_REFUSED`, `MONITOR_MODE_REFUSED`; exit 2, nothing
+   queued). `nsf web ask --web` researches on the web a question that would otherwise be answered from the
+   individual's stored history. The command line is the only entry point that now refuses a kind. The MCP tool
+   `web_research` (`mode`, `mcp.py`), the console's research API (a `mode` other than `auto`, `console/server.py`), the
+   console's Monitors form and `orchestrator.submit(mode=...)` still accept one, and a kind that is given is used as
+   it is.
+7. The way back: `nsf web config --set kind_choice=false`. The wording rules then decide as before, no call is made
+   and no `choice` is recorded.
+
+## Alternatives rejected
+
+- **Rules at submission, the model refining the kind later (in the worker).** There would be no delay at
+  submission, but the kind shown to the person could change after the task was queued, and the requeue and the
+  duplicate check would have to cope with a kind that changes. Choosing before the task exists fixes the kind, the
+  budget and the duplicate key at insertion; the cost is the wait.
+- **Better rules only.** Deterministic, but it is not what the owner asked for ("an intelligence-based decision
+  layer"). The measurement shows how far the rules are from the readers' labels: on the held-out half they are right
+  for 5.0 % of the claim checks and 13.6 % of the questions about studies (`scientific`).
+
+## How it was measured
+
+Source: `docs/quality/evidence/kind_choice_decisions.json`, with the raw runs beside it
+(`kind_choice_development.json`, `kind_choice_held_out_look1.json`). Model: `qwen3-30b-a3b-instruct-2507-fp8`, served
+locally on the reference DGX Spark.
+
+The labelled set has 320 questions (`bench/kind_questions.json`), each with what the individual remembers about its
+topic; 31 pairs hold the same text with two different memories. It was written and labelled on 2026-12-04, before
+the prompt existed: one writer wrote the questions from plain descriptions of the kinds, without the code or the
+wording rules; two readers on different models labelled every item independently (first kinds equal on 276 of 320,
+Cohen's kappa 0.84), and a third reader settled the other 44, choosing only between the two readers' kinds. Whole
+subjects belong to one half: 160 questions are the development half, for tuning, and 160 the held-out half.
+
+The prompt was tuned on the development half only, in two steps. The first prompt was written without the set and
+chose the right kind for 61.9 % of the development questions; it had one list for the kinds and one for the reasons,
+the model could not pick `continuous`, and 31 of its answers were not usable. Variant 2, kept, has one
+schema branch per kind and names the quick lookup as the default: 79.4 % on the development half (the rules: 36.9 %).
+Variant 3 added a sentence to prefer the quick lookup and was rejected: 75.6 %. The held-out half was run once, with
+the final prompt and schema (look 1, 2026-12-05), and has not been used to change anything. After this look a change
+of the prompt or the schema needs a new held-out half.
+
+The bar was set before any measurement. On the held-out half:
+
+| Criterion | Rules | Model | Met |
+|---|---|---|---|
+| Accuracy averaged over the kinds at least 10 points above the rules, exact one-sided McNemar p < 0.05 | 25.7 % | 70.4 % (68 questions only the model got right, 24 only the rules; p = 2e-06) | yes |
+| Claim-check (`fact_verification`) recall no lower than the rules', precision at most 5 points lower | recall 5.0 %, precision 33.3 % | recall 80.0 %, precision 84.2 % | yes |
+| Over-spending at most 2 points above the rules' | 5.6 % | 12.5 % | **no** |
+| p95 latency of the model's choice at most 2.5 s on this machine | | 0.691 s (p50 0.626 s, max 0.745 s, 158 calls asked) | yes |
+| Every fallback gives exactly the rules' task | | one test per fallback code (`tests/webcortex/test_kind_choice.py`) | yes |
+
+Four of the five criteria are met and one is missed: the model over-spends more often than the rules, as 12.5 % of
+the questions against 5.6 %. Under-spending is the other side of the same choice: the rules under-spend on 48.1 % of
+the questions and the model on 5.0 %, because the rules answer almost every question as a quick lookup. Counted
+together, the model's choice is too large or too small on 17.5 % of the questions and the rules' on 53.8 %. The model
+chose a kind the readers accept for 67.5 % of the held-out questions and the rules for 40.0 %. The bar is not met
+(`bar_met: false`); the default was set on by the lead of the work on 2026-12-05 on that reading, the owner is told
+and can overrule it by switching `kind_choice` off. Every kind's budget stays under the owner's ceiling and the daily
+allowances, which the choice cannot change.
+
+Known weakness. Questions about a current state ("is X still Y", "any update on Z") with nothing remembered are
+often taken as `change_detection` where the readers wanted a quick lookup: held-out accuracy for `change_detection`
+is 20.0 %, and for `quick_lookup` 46.2 % against the rules' 88.5 %, so the model is right on fewer quick lookups than
+the rules, which answer nearly everything as one. Improving this needs a new held-out half. The set was written by
+one writer; the figures say nothing about questions written another way.
+
+## Consequences
+
+- A submission without a kind may wait up to 2.5 s (Pocket 1.5 s) before it is queued; one from a spoken turn does
+  not wait. Without a configured model, with reasoning off or with the switch off, it does not wait.
+- A kind chosen by the model sets the budget of that kind, so the same question can cost more (a thorough or
+  comparative kind) or less than under the rules. The budget stays inside the owner's ceiling, the daily allowances and,
+  for an autonomous or MCP task, the autonomous clamp, which is applied again to the chosen kind.
+- The limit bounds the wait, not the call. The caller is released at the limit; the abandoned call ends on its own:
+  almost at once when the model's name is configured (the gateway's request carries the same limit), after up to
+  about 15 s when the endpoint must first be asked for its model's name or its address is slow to resolve. Until then
+  it holds one connection and the idle policy's in-use mark (the model is not unloaded meanwhile), and its ledger row
+  is written late (`timeout`, or `ok` for an answer nobody reads). At Pocket's pace about ten such calls can be open
+  at once in that worst case. The very first ledger open of a process happens on the caller's side and can add to the
+  wait once.
+- A question the model calls `continuous` is one research run with that kind's budget: no monitor is created and no
+  later run follows, while its recorded reason reads "it asks to be kept informed". Without the wording cue that makes
+  the rules choose `continuous`, the worker assesses the question's own text again, so such a task can even be answered
+  from memory. A monitor is created only by the console's Monitors form, `nsf web monitor add` or the live benchmark.
+  Offering a monitor from the ask box is not built.
+- Two submissions of the same question whose kinds were both chosen automatically are one task, whichever two kinds
+  were chosen; an explicit kind never joins a task of another kind. A requeued task keeps its parent's kind and records no
+  choice of its own.
+- A person can see how a kind was chosen in the task's JSON and in the output of `nsf web ask`. Pages that show it
+  are not built yet.
+
+## Rollback
+
+`nsf web config --set kind_choice=false`. Nothing else depends on the setting; tasks already recorded keep their
+`choice`.

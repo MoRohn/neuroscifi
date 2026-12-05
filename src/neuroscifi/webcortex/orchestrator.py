@@ -407,6 +407,11 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
         if replayed is None and existing is None:
             if not prepared["proposed"] and is_autonomous(prepared["origin"]):
                 _within_task_count(db, now)
+            choice = prepared.get("choice") or {}
+            if choice.get("fallback") == "already_open":   # the open task prepare found has ended since (N5)
+                from .kind_choice import record
+                prepared["choice"] = record(choice["mode"], "rules", choice["because"], choice["rules_mode"],
+                                            "ended_meanwhile")
             task_id = insert(db, prepared, now)
             store.bump_state_version(db)
     if replayed is not None:
@@ -430,12 +435,17 @@ def by_request(db, family, request):
 def duplicate(db, prepared):
     """The id of a queued or running task (not a proposal) with the same objective, mode, origin, family and
     context as a prepared submission, else None: an identical request while one is in flight is answered by that
-    task (submit marks it `deduplicated: true`). Caller owns the transaction."""
-    rows = db.execute(f"SELECT id, checkpoint FROM web_tasks WHERE objective=? AND mode=? AND origin=? AND "
+    task (submit marks it `deduplicated: true`). Two submissions whose kinds were both chosen automatically (each
+    records a `choice`: by the model, a fallback or a fixed rule) match whatever the two kinds are; otherwise the
+    kinds must be equal, so an explicit kind never joins a task of another kind and a question without a kind never
+    joins an explicit task of another kind. Caller owns the transaction."""
+    rows = db.execute(f"SELECT id, checkpoint FROM web_tasks t WHERE objective=? AND (mode=? OR (? AND EXISTS ("
+                      "SELECT 1 FROM web_events e WHERE e.task_id=t.id AND e.kind='submitted' AND "
+                      "json_extract(e.detail,'$.choice') IS NOT NULL))) AND origin=? AND "
                       f"family IS ? AND status NOT IN ({','.join('?' * len(TERMINAL_STATES))}) AND "
                       "coalesce(stage,'')!='proposed' ORDER BY created_at, rowid",
-                      (prepared["objective"], prepared["mode"], prepared["origin"], prepared["family"],
-                       *TERMINAL_STATES)).fetchall()
+                      (prepared["objective"], prepared["mode"], bool(prepared.get("choice")), prepared["origin"],
+                       prepared["family"], *TERMINAL_STATES)).fetchall()
     wanted = (prepared["initial"] or {}).get("context")
     for task_id, checkpoint in rows:
         if (state.loads(checkpoint, None) or {}).get("context") == wanted:
@@ -445,7 +455,12 @@ def duplicate(db, prepared):
 
 def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
             parent=None, proposed=False, context=None) -> dict:
-    """Validate a submission (submit's checks, no write). Returns what insert() records."""
+    """Validate a submission (submit's checks, no write). Returns what insert() records. A given mode is used as it
+    is. Without one: with the `kind_choice` setting off, the wording rules' kind (intent.assess) and nothing else,
+    as before AUTO-KIND; with it on, the kind is chosen after the privacy screen and after every refusal that needs
+    no kind (kind_choice.choose: the local model within kind_choice.wait_for(origin) seconds of this call's start,
+    wall-clock, else the wording rules) and the choice is recorded as `choice`."""
+    started = time.monotonic()
     cfg = state.require_enabled(db)
     state.require_writable(db)
     context = _context(context)
@@ -472,10 +487,14 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
                               f"autonomous research or to a monitor the owner did not authorise (origin {origin})")
     if family is not None and (not isinstance(family, str) or not 0 < len(family) <= 64):
         raise ValidationError("family must be a digest string")
+    choice = rules = known = None
     if mode is None:
         from . import intent, knowledge
         known = knowledge.query(db, objective, now)["items"]
-        mode = intent.assess(objective, now=now, known=known)["mode"]
+        rules = intent.assess(objective, now=now, known=known)
+        mode = rules["mode"]
+        if not getattr(cfg, "kind_choice", True):
+            rules = None                # the switch off: the rules' kind, no choice recorded (as before AUTO-KIND)
     if mode not in MODES:
         raise ValidationError(f"mode must be one of {', '.join(MODES)}")
     chosen = _budget(cfg, mode, budget)
@@ -494,9 +513,23 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         initial["context"] = context
     if authorization == AUTHORIZED_DISCLOSURE:
         initial["authorization"] = AUTHORIZED_DISCLOSURE   # applies to this task's own queries (_Run.screened)
+    if rules is not None:     # every refusal above was decided with the rules' kind; none of them depends on the kind
+        from . import kind_choice
+        open_id = None if proposed else duplicate(db, {"objective": objective, "mode": None, "origin": origin,
+                                                       "family": family, "initial": initial, "choice": True})
+        choice = kind_choice.choose(db, objective, known, now, cfg=cfg, rules=rules, family=family,
+                                    private=bool(findings), already_open=open_id is not None,
+                                    timeout=kind_choice.wait_for(origin) - (time.monotonic() - started))
+        if choice["mode"] != mode:
+            mode, clamped = choice["mode"], None
+            chosen = _budget(cfg, mode, budget)
+            if is_autonomous(origin):
+                chosen, clamped = _clamp_autonomous(db, cfg, chosen, now)
+            elif origin == MCP_ORIGIN:
+                chosen, clamped = _clamp_autonomous(db, cfg, chosen, now, mcp=True)
     return {"objective": objective, "mode": mode, "proposed": bool(proposed), "origin": origin, "family": family,
             "parent": None if parent is None else str(parent), "budget": chosen, "initial": initial,
-            "clamped": clamped, "disclosure_authorized": bool(findings)}
+            "clamped": clamped, "disclosure_authorized": bool(findings), "choice": choice}
 
 
 def insert(db, prepared, now) -> str:
@@ -515,6 +548,8 @@ def insert(db, prepared, now) -> str:
         detail["clamped_to_daily_allowance"] = prepared["clamped"]
     if prepared.get("request") is not None:
         detail["request"] = prepared["request"]
+    if prepared.get("choice"):
+        detail["choice"] = prepared["choice"]
     state.log_event(db, task_id, "submitted", detail, now)
     return task_id
 
@@ -625,11 +660,18 @@ def _public(task) -> dict:
 
 
 def get(db, task_id, *, family=None) -> dict:
+    """The task's public shape and progress; `choice` (kind_choice's record) only when its kind was chosen
+    automatically."""
     task = state.task(db, task_id, family=family)
     out = _public(task)
-    out["progress"] = [{"kind": e["kind"], "stage": e["stage"], "at": e["at"]} for e in state.events(db, task_id)
+    events = state.events(db, task_id)
+    out["progress"] = [{"kind": e["kind"], "stage": e["stage"], "at": e["at"]} for e in events
                        if e["kind"] in ("submitted", "started", "stage", "resumed", "cancel_requested", "completed",
                                         "partial", "failed", "cancelled")]
+    choice = next((e["detail"].get("choice") for e in events if e["kind"] == "submitted"
+                   and isinstance(e["detail"], dict)), None)
+    if choice:
+        out["choice"] = choice
     return out
 
 
@@ -3157,6 +3199,8 @@ def requeue(db, task_id, now, *, origin=None, family=None) -> dict:
     extra = {"context": checkpoint["context"]} if checkpoint.get("context") else {}
     if checkpoint.get("authorization") == AUTHORIZED_DISCLOSURE:
         extra["authorization"] = AUTHORIZED_DISCLOSURE
+    # The parent's kind is given explicitly: the requeued task records no `choice` of its own (the parent's
+    # 'submitted' event keeps how its kind was chosen), so the duplicate check compares its kind (L9).
     prepared = prepare(db, task["objective"], now, mode=task["mode"], budget=task["budget"],
                        origin=origin or task["origin"], family=task["family"], parent=task_id, **extra)
     with store.write(db):

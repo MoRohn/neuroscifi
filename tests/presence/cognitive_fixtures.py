@@ -58,7 +58,9 @@ class Scene:
         self.m = m
         self.path = folder / "individual.sqlite"
         with closing(m["store"].create(self.path, NOW - 7200)) as db:
-            m["state"].set_config(db, {"enabled": True, "pocket_research": True}, NOW - 7200)
+            # The kind of research is not chosen by the model here (kind_choice off: the wording rules, as before
+            # AUTO-KIND): model_on() names an answer model that is never asked, and the kind call would reach it.
+            m["state"].set_config(db, {"enabled": True, "pocket_research": True, "kind_choice": False}, NOW - 7200)
         self.db = m["store"].connect(self.path)
 
     def submit(self, objective=Q, origin="console", at=NOW - 60):
@@ -81,6 +83,8 @@ class Scene:
                         (scope, NOW - ago))
 
     def model_on(self):
+        # an address only: nothing in a scenario sends it a request (tests/conftest.py no_real_service_ports fails
+        # any test that connects to 8811, the deployment's real model port)
         self.m["iconfig"].set_config(self.db, {"base_url": "http://127.0.0.1:8811/v1"}, NOW - 7200)
 
     def derive(self, **seams):

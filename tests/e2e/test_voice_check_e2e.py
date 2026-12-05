@@ -13,9 +13,14 @@ from pathlib import Path
 import struct
 
 from playwright.sync_api import expect
+import pytest
 
 import nav
 from test_voice_e2e import Console, engines, need_speech, record
+
+# The deployment's real speech services (18431, 18432), on purpose: the real-ports guard of tests/conftest.py is off
+# for this file.
+pytestmark = pytest.mark.live_services
 
 FAKE_MIC = """
 (() => {
