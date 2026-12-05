@@ -89,6 +89,21 @@ def _visible(path: str) -> str:
         return f"inaccessible ({errno.errorcode.get(exc.errno, exc.errno)})"
 
 
+READABLE = ("/proc/net/tcp", "/proc/net/tcp6", "/proc/self/net/tcp", "/proc/self/net/tcp6", "/proc/meminfo",
+            "/proc/pressure/memory", "/sys/fs/cgroup/memory.pressure", "/sys/devices/system/node/node0/meminfo")
+
+
+def _readable(paths) -> dict:
+    """{path: "readable" | "refused (<errno name>)"}: open each and read one line (the listener check needs a socket
+    table, the memory gate needs the memory files)."""
+    def first_line(path):
+        def attempt():
+            with open(path, encoding="ascii", errors="replace") as fh:
+                fh.readline()
+        return attempt
+    return {p: "readable" if (r := _try(first_line(p))) == "allowed" else r for p in paths}
+
+
 def _cgroup_limits() -> dict:
     rel = Path("/proc/self/cgroup").read_text().strip().split("::")[-1]
     base = Path("/sys/fs/cgroup") / rel.lstrip("/")
@@ -110,6 +125,7 @@ def probe(rw=(), allow=(), deny=()) -> dict:
     home = os.environ.get("HOME") or "/home"
     report["visible"] = {p: _visible(p) for p in ("/home", "/root", "/run/user", home, "/dev/nvme0n1", "/dev/sda",
                                                    "/dev/kmsg", "/proc/kcore")}
+    report["readable"] = _readable(READABLE)
     report["tmp_entries"] = len(list(Path("/tmp").iterdir()))
     report["kernel_tunable_write"] = _try(lambda: Path("/proc/sys/kernel/domainname").write_text("probe"))
     report["memory_write_execute"] = _try(_wx_mapping)

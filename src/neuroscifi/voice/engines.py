@@ -116,7 +116,8 @@ class HttpEngine:
 
     def stranger(self) -> str | None:
         """Why nothing may be sent to this engine's port, or None (resources.monitor.stranger: a process of another
-        account holds the loopback socket the connection would reach). Never a refusal when the check itself fails."""
+        account holds the loopback socket the connection would reach, or the socket tables cannot be read). Never a
+        refusal when the check's own code fails."""
         from ..inference import config as iconfig
         from ..resources import monitor
         try:

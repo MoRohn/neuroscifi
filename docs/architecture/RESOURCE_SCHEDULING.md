@@ -316,7 +316,10 @@ Rules of every reload, found in review and fixed on 2026-11-23:
     that see real uids (`nsf start` under one account, the CLI, the idle and wake units).
   - `NSF_LISTENER_CHECK=0` turns it off, for an owner who runs one of the services under another account on its
     usual port.
-  - Never a refusal: nothing listening, unreadable tables, any surprise while reading them.
+  - A refusal too: socket tables that cannot be read in full (`/proc/net/tcp` and `tcp6`, or the same under
+    `/proc/self/net`: no `tcp`, a `tcp6` that exists but cannot be read, or rows of which not one parses; a missing
+    `tcp6`, a kernel without IPv6, is not a refusal), because who would get the request is then unknown. Never a
+    refusal: nothing listening, or a failure of the check's own code (a table given to it in the wrong shape).
   - Not covered by any check: a process of the same account or of root, which can read the key file itself.
 
 Three consequences, each tested (`tests/test_resources_idle.py`, "the memory models"):

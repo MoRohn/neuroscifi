@@ -298,10 +298,13 @@ class Gateway:
         accept this connection (same address as the pinned ones, or a wildcard) is read from /proc/net/tcp
         (self.listeners: port -> [(address, uid)]): root (Docker's port proxy), this user and the owner of the key
         file are the service; a process of any other account is not, and is sent neither the key nor the request
-        (which may hold private memory). Never a refusal: any other endpoint on this computer (a server the owner
-        runs on its own port and account is used exactly as before), nothing listening, /proc unreadable, an
-        account that cannot be identified (uid 65534 under PrivateUsers=yes), NSF_LISTENER_CHECK=0. Not covered: a
-        process of this same account or of root, which can read the key file anyway."""
+        (which may hold private memory); nor is anything sent when this computer's list of listening sockets
+        cannot be read in full (/proc/net/tcp and tcp6, or the same under /proc/self/net: who would get it is
+        unknown). Never a refusal: any other endpoint on
+        this computer (a server the owner runs on its own port and account is used exactly as before), nothing
+        listening, an account that cannot be identified (uid 65534 under PrivateUsers=yes), NSF_LISTENER_CHECK=0,
+        a failure of the check's own code. Not covered: a process of this same account or of root, which can read
+        the key file anyway."""
         try:
             if self.locality()[0] != "loopback":
                 return None
