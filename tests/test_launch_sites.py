@@ -188,6 +188,12 @@ SITES = {
         (1, "request", "one long poll for synthesized audio, bounded by its wait"),
     ("neuroscifi.webcortex.browser:BrowserRenderer.render", "thread"):
         (1, "request", "one page render of a research task, with a deadline"),
+    ("neuroscifi.webcortex.kind_choice:choose", "thread"):
+        (1, "request", "the local model's choice of a submitted question's kind (kind_choice.WAIT, at most 2.5 s): the "
+                       "caller is released at the limit; the abandoned thread ends when the gateway's own request "
+                       "ends, which can be up to its 15 s when the model's name must be asked for, holding one "
+                       "socket and the idle policy's in-use mark meanwhile; its late ledger row is written, its "
+                       "answer never read"),
     ("neuroscifi.webcortex.net:SafeFetcher._await", "loop"):
         (1, "request", "waiting for one read-ahead fetch, bounded"),
     ("neuroscifi.webcortex.net:SafeFetcher.speculate", "thread"):

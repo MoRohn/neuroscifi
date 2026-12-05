@@ -996,6 +996,36 @@ def test_caution_detail(individual):
     assert_rolls_back(reference, on_, again)
 
 
+# ---- AUTO-KIND: the kind of research chosen by the answer model (webcortex/kind_choice.py) --------------------------
+
+def test_kind_choice(individual, monkeypatch):
+    """Off: a question submitted without a kind gets the wording rules' kind and budget (intent.assess, as before), no
+    choice is recorded, and the duplicate check compares the kind; on: the answer model's choice (a stand-in that
+    always answers a thorough look), recorded; off again: all of it as before, at the next submission. Each probe asks
+    a new question: an explicit thorough look first, then the same question twice without a kind."""
+    from types import SimpleNamespace
+    from neuroscifi.webcortex import kind_choice, orchestrator
+    db, _ = individual
+    model = SimpleNamespace(cfg=SimpleNamespace(configured=True, reasoning=True), chat=lambda *a, **k: SimpleNamespace(
+        text='{"kind": "deep_research", "because": "thorough"}'))
+    monkeypatch.setattr(kind_choice, "_gateway", lambda _db: model)
+    asked = []
+
+    def probe():
+        asked.append(f"How tall is the tower number {len(asked) + 1}?")
+        explicit = orchestrator.submit(db, asked[-1], T0, mode="deep_research", origin="console")
+        first = orchestrator.submit(db, asked[-1], T0 + 1, origin="console")
+        second = orchestrator.submit(db, asked[-1], T0 + 2, origin="console")
+        detail = next(e["detail"] for e in state.events(db, first["id"]) if e["kind"] == "submitted")
+        return (first["mode"], json.dumps(first["budget"], sort_keys=True), "choice" in first, sorted(detail),
+                first["id"] == explicit["id"], second["id"] == first["id"])
+    on, off = web_switch(db, "kind_choice")
+    reference, on_, again = cycle(on, off, probe)
+    assert reference[0] == "quick_lookup" and reference[4:] == (False, True) and reference[2] is False
+    assert on_[0] == "deep_research" and on_[4] is True      # the model's kind equals the open explicit one: joined
+    assert_rolls_back(reference, on_, again)
+
+
 # ---- MCS Wave 2: the three-state source relation (ARCHITECTURE section 10, ADR-088) -------------------------------------
 
 def test_independence_relation(individual):
@@ -1133,4 +1163,5 @@ SWITCHES = {
     "mcs_observe": test_mcs_observe,
     "mcs_plasticity": test_mcs_plasticity,
     "independence_relation": test_independence_relation,
+    "kind_choice": test_kind_choice,
 }

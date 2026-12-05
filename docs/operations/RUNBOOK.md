@@ -652,6 +652,7 @@ Each default below can be reverted on its own. None needs a database change beyo
 | vLLM processes up to 4096 tokens per step (`NSF_VLLM_BATCHED_TOKENS=4096`) | Put `NSF_VLLM_BATCHED_TOKENS=` (empty: vLLM's default) in the same file, then `deploy/vllm/run.sh start` | `deploy/vllm/run.sh print` no longer shows `--max-num-batched-tokens` |
 | Background research is sent with `priority` 10 (set by `nsf setup` for a vLLM endpoint) | `nsf llm config --set background_priority=0` | `nsf llm status`: `reasoning.background_priority` is null |
 | The answer model confirms a memory answer before it is given (`memory_check`) | `nsf web config --no-memory-check` | `nsf web config`: `config.memory_check` is false |
+| The answer model chooses the kind of research for a question that arrives without one (`kind_choice`, ADR-109) | `nsf web config --set kind_choice=false` (the wording rules choose, as before) | `nsf web config`: `config.kind_choice` is false; a new task has no `choice` |
 | The self-critique reads only sentences that say more than a word-for-word restatement of their cited claims, and makes no call when there is none | `nsf llm config --critique-restatements` (every accepted sentence is judged again, as in 0.7.0) | `nsf llm status`: `reasoning.critique_restatements` is true |
 | Semantic memory retrieval, once the owner or `nsf setup` enabled it | `nsf web memory config --disable` | `nsf web memory`: `effect` starts with "off" |
 | The memory model containers, once started | `deploy/memory/run.sh stop` | `deploy/memory/run.sh status`: "not running" |
@@ -660,6 +661,8 @@ Each default below can be reverted on its own. None needs a database change beyo
 | The memory step of `nsf setup` | `nsf setup --no-memory` skips it; what it set is undone with `nsf web memory config --disable` | `nsf web memory`: `effect` starts with "off"; a later `nsf setup` reports "kept as you set it" |
 | Idle unloading of the memory models, once the owner set a timeout | `nsf resources idle --set embed=off --set rerank=off` | `nsf resources idle`: both `timeout_s` null |
 | The memory units, once installed | `sudo systemctl disable --now neuroscifi-memory.service` (single) or `… neuroscifi-memory-embed.service neuroscifi-memory-rerank.service` (vllm) | `systemctl is-active` says inactive |
+
+`nsf web ask` takes no kind of research: `--mode` (and `nsf web monitor add --mode`) is refused with one sentence and nothing is queued, and the output says how the kind was chosen (`chosen`). A question about how this individual's own understanding changed is answered from the stored history; `nsf web ask --web` researches it on the web instead.
 
 Measurements behind the two vLLM settings and what each change costs: [COGNITIVE_INFERENCE §4 and §7](../architecture/COGNITIVE_INFERENCE.md#4-deployment-on-the-dgx-spark-measured-2026-11-21).
 

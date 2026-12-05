@@ -49,7 +49,8 @@ select = ["E9", "F"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 norecursedirs = ["e2e", "js"]
-markers = ["live: contacts the real internet; runs only with NSF_LIVE=1"]
+markers = ["live: contacts the real internet; runs only with NSF_LIVE=1",
+           "live_services: this test deliberately uses the deployment's running services; the real-ports guard is off for it"]
 # A thread that dies of an exception fails the test it ran in (a guard of tests/conftest.py reached from a thread,
 # such as nsf start's watcher, would otherwise only warn).
 filterwarnings = ["error::pytest.PytestUnhandledThreadExceptionWarning"]

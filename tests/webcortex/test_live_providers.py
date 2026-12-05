@@ -1,5 +1,5 @@
-"""Live end-to-end check of the keyed general provider (Brave Search API, ADR-034 amendment 1) through `nsf web ask`
-and `nsf web search`, on a temporary individual.
+"""Live end-to-end check of the keyed general provider (Brave Search API, ADR-034 amendment 1) through a research
+task's run (`nsf web resume`, what `nsf web ask` runs) and `nsf web search`, on a temporary individual.
 
 Runs only with NSF_LIVE=1 and a usable Brave key (`nsf web provider set-key brave --from-file PATH`):
 
@@ -57,6 +57,20 @@ def _task(path, task_id):
         db.close()
 
 
+def _quick_lookup(capsys, path, question):
+    """The question researched with quick_lookup's budget (3 planned queries), which this check counts on: `nsf web
+    ask` chooses the kind from the question, so the task is submitted with its kind here and run by `nsf web
+    resume`, the same run `nsf web ask` makes."""
+    import time
+    from neuroscifi.webcortex import orchestrator
+    db = store.connect(path)
+    try:
+        task = orchestrator.submit(db, question, time.time(), mode="quick_lookup", origin="cli")
+    finally:
+        db.close()
+    return nsf(capsys, "web", "resume", task["id"], "--db", path)
+
+
 def _check_answered_through_brave(path, out):
     assert out["status"] in ("completed", "partial"), out.get("error")
     task = _task(path, out["id"])
@@ -69,7 +83,7 @@ def _check_answered_through_brave(path, out):
 
 @pytest.mark.parametrize("question", GENERAL)
 def test_general_questions_are_discovered_through_brave(capsys, db, question):
-    code, out = nsf(capsys, "web", "ask", question, "--mode", "quick_lookup", "--db", db)
+    code, out = _quick_lookup(capsys, db, question)
     assert code == 0, out
     _check_answered_through_brave(db, out)
 
@@ -80,7 +94,7 @@ def test_news_is_searched_on_the_brave_news_endpoint(capsys, db):
     brave = [r for r in out["results"] if r["provider"] == "brave"]
     assert brave and all(r["engine"] == "news" for r in brave), out["attempts"]
     assert any(r["published_at"] for r in brave)                          # page_age dates the news results
-    code, out = nsf(capsys, "web", "ask", NEWS_ASK, "--mode", "quick_lookup", "--db", db)
+    code, out = _quick_lookup(capsys, db, NEWS_ASK)
     assert code == 0, out
     _check_answered_through_brave(db, out)
     code, status = nsf(capsys, "web", "provider", "status", "--db", db)

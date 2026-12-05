@@ -9,7 +9,14 @@
   {"sse": [bytes, ...]}                      these raw stream lines, then the connection closes
   {"drip": seconds, ...}                     the answer's body (or stream) written one byte per `seconds`;
                                              with "drip_headers": true the status line and headers too
-An empty queue answers {"content": "ok"}. Every request body is kept in `requests`.
+An empty queue answers {"content": "ok"}. Every request body except a kind request (below) is kept in `requests`;
+`all_requests` keeps every POST body, kind requests included, in arrival order.
+
+A request for the kind of research (response_format schema name `nsf_research_kind`, webcortex/kind_choice.py) is
+kept apart: it is answered from `kind_replies` (same shapes) and its body kept in `kind_requests`, never in
+`requests`, `paths` or `hosts`, and never from `replies`. With nothing scripted it is answered HTTP 400, which the
+gateway does not retry, so the kind falls back to the wording rules and a test that scripts nothing sees what it
+saw before the kind was chosen by the model.
 """
 from __future__ import annotations
 
@@ -42,10 +49,17 @@ class _Drip:
         pass
 
 
+def _kind_request(body) -> bool:
+    fmt = body.get("response_format") if isinstance(body, dict) else None
+    schema = fmt.get("json_schema") if isinstance(fmt, dict) else None
+    return isinstance(schema, dict) and schema.get("name") == "nsf_research_kind"
+
+
 class FakeOpenAI:
     def __init__(self, *, key="test-key", models=("fake-model",)):
         self.key, self.models = key, list(models)
         self.replies, self.requests, self.paths, self.hosts = [], [], [], []
+        self.kind_replies, self.kind_requests, self.all_requests = [], [], []
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -82,14 +96,22 @@ class FakeOpenAI:
                 self._json(404, {"error": "not found"})
 
             def do_POST(self):
-                fake.paths.append(("POST", self.path))
-                fake.hosts.append(self.headers.get("Host"))
                 length = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(length) or b"{}")
-                if not self._auth():
-                    return
-                fake.requests.append(body)
-                reply = fake.replies.pop(0) if fake.replies else {"content": "ok"}
+                fake.all_requests.append(body)
+                if _kind_request(body):
+                    if not self._auth():
+                        return
+                    fake.kind_requests.append(body)
+                    reply = fake.kind_replies.pop(0) if fake.kind_replies else \
+                        {"status": 400, "body": {"error": {"message": "no kind of research scripted"}}}
+                else:
+                    fake.paths.append(("POST", self.path))
+                    fake.hosts.append(self.headers.get("Host"))
+                    if not self._auth():
+                        return
+                    fake.requests.append(body)
+                    reply = fake.replies.pop(0) if fake.replies else {"content": "ok"}
                 if reply.get("delay"):
                     time.sleep(reply["delay"])
                 if "status" in reply:

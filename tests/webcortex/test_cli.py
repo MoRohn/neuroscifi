@@ -35,6 +35,17 @@ def offline(web, monkeypatch):
     return web
 
 
+def submitted(path, question, **kwargs):
+    """A task submitted with an explicit kind (the command line no longer takes one; orchestrator.submit does)."""
+    from neuroscifi.instance import store
+    from neuroscifi.webcortex import orchestrator
+    conn = store.connect(path)
+    try:
+        return orchestrator.submit(conn, question, T0, origin="cli", **kwargs)
+    finally:
+        conn.close()
+
+
 def enable(capsys, db, *extra):
     code, out = nsf(capsys, "web", "config", "--enable", "--set", "min_domain_interval=0", *extra, "--db", db)
     assert code == 0, out
@@ -145,8 +156,7 @@ def test_ask_inline_then_inspect_review_refresh_and_forget(capsys, db, offline):
 
 def test_queue_then_resume_and_worker(capsys, db, offline):
     enable(capsys, db)
-    code, queued = nsf(capsys, "web", "ask", QUESTION, "--queue", "--mode", "fact_verification",
-                       "--budget-json", '{"max_pages": 2}', "--db", db)
+    code, queued = nsf(capsys, "web", "ask", QUESTION, "--queue", "--budget-json", '{"max_pages": 2}', "--db", db)
     assert code == 0 and queued["status"] == "queued" and queued["budget"]["max_pages"] == 2
     code, resumed = nsf(capsys, "web", "resume", queued["id"], "--db", db)
     assert code == 0 and resumed["status"] in ("completed", "partial")
@@ -204,9 +214,9 @@ def test_search_and_fetch_offline(capsys, db, offline):
 
 def test_monitor_lifecycle_and_tick(capsys, db, offline):
     enable(capsys, db)
-    code, mon = nsf(capsys, "web", "monitor", "add", QUESTION, "--interval-hours", "6", "--mode", "fact_verification",
-                    "--db", db)
+    code, mon = nsf(capsys, "web", "monitor", "add", QUESTION, "--interval-hours", "6", "--db", db)
     assert code == 0 and mon["status"] == "active" and mon["interval_seconds"] == 6 * 3600
+    assert mon["mode"] == "continuous"
     assert nsf(capsys, "web", "monitor", "add", "x", "--interval-hours", "0.1", "--db", db)[0] == 2
     mid = str(mon["id"])
     assert [m["id"] for m in nsf(capsys, "web", "monitor", "list", "--db", db)[1]] == [mon["id"]]
@@ -308,7 +318,7 @@ def test_feeds_cache_and_requeue_commands(capsys, db, offline, tmp_path):
     assert nsf(capsys, "web", "feeds", "add", "ftp://x", "--db", db)[0] == 2
     assert nsf(capsys, "web", "feeds", "remove", "https://lab.example/rss", "--db", db)[1]["feeds"] == []
     assert nsf(capsys, "web", "cache", "stats", "--db", db)[1]["public_cache"]["exists"] is False
-    done = nsf(capsys, "web", "ask", QUESTION, "--mode", "quick_lookup", "--db", db)[1]
+    done = nsf(capsys, "web", "ask", QUESTION, "--db", db)[1]
     code, out = nsf(capsys, "web", "cache", "prune", "--db", db)
     assert code == 0 and out["pruned"]["removed_urls"] >= 0 and out["public_cache"]["exists"] is True
     code, out = nsf(capsys, "web", "requeue", done["id"], "--db", db)
@@ -376,7 +386,8 @@ def test_cli_refresh_is_the_owners_task_not_autonomous(capsys, db, offline):
     """A-P2-2: `nsf web refresh` works while the daily autonomous allowance is zero (origin 'refresh-owner:<id>',
     the owner's refresh of that item, C-08)."""
     enable(capsys, db, "--set", 'daily_autonomous={"tasks":0,"requests":0,"bytes":0}')
-    code, task = nsf(capsys, "web", "ask", QUESTION, "--mode", "fact_verification", "--db", db)
+    task = submitted(db, QUESTION, mode="fact_verification")       # a claim checked, so a provisional item exists
+    code, task = nsf(capsys, "web", "resume", task["id"], "--db", db)
     kid = task["result"]["consolidation"]["provisional"][0]
     code, out = nsf(capsys, "web", "refresh", str(kid), "--db", db)
     assert code == 0 and out["origin"] == f"refresh-owner:{kid}" and out["budget"]["max_requests"] > 0
@@ -451,6 +462,139 @@ def test_ask_answers_history_questions_from_memory_and_refuses_bare_follow_ups(c
     code, err = nsf(capsys, "web", "ask", "Is that version secure, stable and recommended?", "--queue", "--db", db)
     assert code == 2 and "Which version do you mean?" in err
     assert nsf(capsys, "web", "tasks", "--db", db)[1] == []
+
+
+def test_a_history_question_is_researched_on_the_web_with_web(capsys, db):
+    """--web is the way out of the stored-history answer (it was --mode before); the history answer says so."""
+    enable(capsys, db)
+    question = "What has changed in your understanding of predictive coding?"
+    code, out = nsf(capsys, "web", "ask", question, "--db", db)
+    assert code == 0 and out["kind"] == "history"
+    assert out["note"].endswith("(add --web to research the question on the web)")
+    code, task = nsf(capsys, "web", "ask", question, "--web", "--queue", "--db", db)
+    assert code == 0 and task["status"] == "queued" and task["objective"] == question and "kind" not in task
+
+
+# ---- AUTO-KIND package D: a person does not choose the kind of research ---------------------------------------------
+
+@pytest.mark.parametrize("value", ["quick_lookup", "fact_verification", "no-such-kind"])
+def test_ask_with_mode_is_refused_with_one_sentence_and_queues_nothing(capsys, db, value):
+    enable(capsys, db)
+    code = main(["web", "ask", QUESTION, "--queue", "--mode", value, "--db", db])
+    captured = capsys.readouterr()
+    assert code == 2 and captured.out == "" and captured.err == wcli.ASK_MODE_REFUSED + "\n"
+    assert wcli.ASK_MODE_REFUSED == ("--mode is no longer accepted: NeuroSciFi chooses the kind of research from the "
+                                     "question. Run the same command without --mode.")
+    assert nsf(capsys, "web", "tasks", "--db", db)[1] == []
+
+
+def test_monitor_add_with_mode_is_refused_and_saved_monitors_keep_their_kind(capsys, db):
+    from neuroscifi.instance import store
+    from neuroscifi.webcortex import scheduler
+    enable(capsys, db)
+    code = main(["web", "monitor", "add", QUESTION, "--interval-hours", "6", "--mode", "continuous", "--db", db])
+    captured = capsys.readouterr()
+    assert code == 2 and captured.out == "" and captured.err == wcli.MONITOR_MODE_REFUSED + "\n"
+    assert wcli.MONITOR_MODE_REFUSED == ("--mode is no longer accepted: every new monitor is a continuous "
+                                         "investigation. Run the same command without --mode.")
+    assert nsf(capsys, "web", "monitor", "list", "--db", db)[1] == []
+    conn = store.connect(db)
+    try:                                     # a monitor saved before, with another kind
+        old = scheduler.monitor_add(conn, "Zephyr releases", T0, interval=6 * 3600.0, mode="fact_verification",
+                                    authorized_by="owner")
+    finally:
+        conn.close()
+    code, new = nsf(capsys, "web", "monitor", "add", QUESTION, "--interval-hours", "6", "--db", db)
+    assert code == 0 and new["mode"] == "continuous"
+    listed = {m["id"]: m["mode"] for m in nsf(capsys, "web", "monitor", "list", "--db", db)[1]}
+    assert listed == {old["id"]: "fact_verification", new["id"]: "continuous"}
+
+
+def test_mode_is_hidden_from_help_and_web_is_shown(capsys):
+    for argv in (["web", "ask", "--help"], ["web", "monitor", "add", "--help"]):
+        with pytest.raises(SystemExit):
+            main(argv)
+        out = capsys.readouterr().out
+        assert "--mode" not in out
+    with pytest.raises(SystemExit):
+        main(["web", "ask", "--help"])
+    assert "--web" in capsys.readouterr().out
+
+
+def test_the_kind_names_are_the_consoles():
+    import re
+    from pathlib import Path
+    from neuroscifi.webcortex.types import MODES
+    console = (Path(wcli.__file__).parents[1] / "console" / "web" / "console.js").read_text(encoding="utf-8")
+    block = console[console.index("const MODE_LABELS = {"):]
+    block = block[:block.index("};")]
+    labels = dict(re.findall(r"(\w+): '([^']+)'", block))
+    assert set(wcli.KIND_NAMES) == set(MODES) and all(labels[k] == v for k, v in wcli.KIND_NAMES.items())
+
+
+def _kind_model(db_path, fake, tmp_path):
+    from neuroscifi.inference import config as iconfig
+    from neuroscifi.instance import store
+    key = tmp_path / "api_key"
+    key.write_text("test-key\n")
+    key.chmod(0o600)
+    conn = store.connect(db_path)
+    try:
+        iconfig.set_config(conn, {"base_url": fake.url, "model": "fake-model", "key_file": str(key)}, T0)
+    finally:
+        conn.close()
+
+
+@pytest.fixture
+def fake():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "inference"))
+    from fake_openai import FakeOpenAI
+    server = FakeOpenAI().start()
+    try:
+        yield server
+    finally:
+        server.stop()
+
+
+def test_a_queued_question_says_the_local_model_chose_its_kind(capsys, db, fake, tmp_path):
+    enable(capsys, db)
+    _kind_model(db, fake, tmp_path)
+    fake.kind_replies.append({"content": json.dumps({"kind": "fact_verification", "because": "asks_if_true"})})
+    code, task = nsf(capsys, "web", "ask", "Is the Eiffel Tower 330 metres tall?", "--queue", "--db", db)
+    assert code == 0 and task["mode"] == "fact_verification" and len(fake.kind_requests) == 1
+    assert task["chosen"] == ["Check a claim: it asks whether something is true", "Chosen by the local model."]
+
+
+def test_a_queued_question_says_the_wording_chose_its_kind_and_why_not_the_model(capsys, db):
+    enable(capsys, db)
+    code, task = nsf(capsys, "web", "ask", "How tall is the Eiffel Tower?", "--queue", "--db", db)
+    assert code == 0 and task["mode"] == "quick_lookup"
+    assert task["chosen"] == ["Quick lookup: a short answer should do",
+                              "Chosen from the wording; the local model was not used: no model is set up."]
+
+
+def test_a_queued_question_says_a_fixed_rule_chose_its_kind(capsys, db):
+    enable(capsys, db)
+    code, task = nsf(capsys, "web", "ask", "Keep me posted on Zephyr compiler releases", "--queue", "--db", db)
+    assert code == 0 and task["mode"] == "continuous"
+    assert task["chosen"] == ["Continuous investigation: it asks to be kept informed", "Chosen by a fixed rule."]
+
+
+def test_with_the_kind_choice_off_nothing_extra_is_printed(capsys, db, offline):
+    enable(capsys, db, "--set", "kind_choice=false")
+    code, task = nsf(capsys, "web", "ask", "How tall is the Eiffel Tower?", "--queue", "--db", db)
+    assert code == 0 and task["mode"] == "quick_lookup" and "chosen" not in task and "choice" not in task
+    code, done = nsf(capsys, "web", "ask", QUESTION, "--db", db)
+    assert code == 0 and "chosen" not in done
+
+
+def test_a_question_run_here_says_how_its_kind_was_chosen(capsys, db, offline):
+    enable(capsys, db)
+    code, done = nsf(capsys, "web", "ask", QUESTION, "--db", db)
+    assert code == 0 and done["status"] in ("completed", "partial")
+    assert done["chosen"][1].startswith("Chosen from the wording; the local model was not used: no model is set up")
 
 
 def test_news_rendering_is_on_by_default_and_the_owner_can_turn_it_off(capsys, db):

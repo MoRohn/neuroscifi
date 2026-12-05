@@ -31,8 +31,9 @@ from neuroscifi.inference.gateway import AUTHORIZED_DISCLOSURE, Gateway, Inferen
 from neuroscifi.inference.ledger import Ledger
 from neuroscifi.inference.tools import Tool, ToolRegistry, run_with_tools
 
-pytestmark = pytest.mark.skipif(os.environ.get("NSF_LIVE_REMOTE") != "1",
-                                reason="live remote-provider contract; set NSF_LIVE_REMOTE=1 and NSF_REMOTE_*")
+pytestmark = [pytest.mark.skipif(os.environ.get("NSF_LIVE_REMOTE") != "1",
+                                 reason="live remote-provider contract; set NSF_LIVE_REMOTE=1 and NSF_REMOTE_*"),
+              pytest.mark.live_services]     # NSF_REMOTE_UPSTREAM may be the deployment's model, 127.0.0.1:8811
 REHEARSAL_HOST = "inference.remote.test"
 SECRET_MARKER = "Zanzibar-quartz-7781"        # must never appear in the ledger
 

@@ -45,7 +45,8 @@ OFF_WEB = {"curiosity_learning_progress": False, "salience_record": False, "hypo
            "own_text_provenance": False,
            "allowance_division": "race",         # Wave 4 lane A (ADR-064)
            "caution_detail": False,             # Wave 4 fix (ADR-065): display only
-           "independence_relation": "groups"}   # MCS Wave 2 (ARCHITECTURE 10): sources counted as today
+           "independence_relation": "groups",   # MCS Wave 2 (ARCHITECTURE 10): sources counted as today
+           "kind_choice": False}                # AUTO-KIND: a question without a kind gets the wording rules' kind
 WAVE0_DIGEST = "68731d7235cbae9fca289124ea59bed99c1aa5b578ecaf8784d2e3df54cdf9d5"
 WAVE0_DIGEST_MACHINE = "aarch64"         # platform.machine() of the host the digest was recorded on
 
