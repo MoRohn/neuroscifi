@@ -31,7 +31,7 @@
 
 NeuroSciFi is a local-first, evidence-grounded cognitive architecture built around **one developing artificial connectome**. One individual lives in one SQLite file, and it is the single cognitive authority across text, voice and paired devices: a typed question, a spoken question and a question from a phone take the same path. Predictions guide action, and feedback can change a belief, a skill or the wiring itself.
 
-Web research enters memory only as dated, cited evidence that passes verification and the owner's review. A local language model may write the answer from that evidence, and a deterministic **guard** checks every sentence's citations, numbers and claim states before it is shown. The core needs no pretrained model, no GPU service and no cloud service. The standard install adds four services beside it, the search engine, the local model, memory by meaning and voice; they run in Docker on the same host and listen on loopback only, and `nsf setup --core` leaves them out.
+Web research enters memory only as dated, cited evidence that passes verification and the owner's review. A local language model may write the answer from that evidence, and a deterministic **guard** checks every sentence's citations, numbers and claim states before it is shown. The core needs no pretrained model, no GPU service and no cloud service. The standard install adds four services beside it, the search engine, the local model, memory by meaning and voice; they run in Docker on the same host (the computer that runs NeuroSciFi, called *the host* or *your machine* below; [Requirements](#requirements) names the machines) and listen on loopback only, and `nsf setup --core` leaves them out.
 
 | Capability | What it does |
 |---|---|
@@ -45,8 +45,8 @@ Web research enters memory only as dated, cited evidence that passes verificatio
 | 🤖 **Controlled autonomy** | On in the standard install: `nsf setup` turns it on with a recorded owner enable, under its own daily budget, and `nsf web autonomy disable` turns it off (`nsf setup --no-autonomy` leaves it off from the start). Research is chosen from stored records by expected information gain; how past forecasts fared only orders it. |
 | 🎙️ **Voice Cortex** | Whisper and Kokoro behind a bridge in which NeuroSciFi stays authoritative. Three modes, barge-in, one capturing device at a time, and a **Voice check** for your own hardware. |
 | ✳️ **Presence Cortex** | A minimal, abstract, physics-driven entity at the centre of every view: large on the Presence page, beside the work on a work page, small in the header elsewhere. It is one figure that is never rebuilt, and its light, geometry and motion follow what the individual is really doing and its surroundings, never invented activity. |
-| 📱 **Pocket** | A mobile-first web app over HTTPS with a private CA. Devices pair with one-use codes into families that share research; a question written while the Spark is out of reach waits on the device and is sent once when it is back; opt-in **push** sends an empty notification when research finishes. |
-| 🔏 **Signed research nodes** | The owner enrols a paired device after comparing key fingerprints. Nodes sign their requests and can hand off research sessions; Pocket checks the Spark's signature on every reply. |
+| 📱 **Pocket** | A mobile-first web app over HTTPS with a private CA. Devices pair with one-use codes into families that share research; a question written while the host is out of reach waits on the device and is sent once when it is back; opt-in **push** sends an empty notification when research finishes. |
+| 🔏 **Signed research nodes** | The owner enrols a paired device after comparing key fingerprints. Nodes sign their requests and can hand off research sessions; Pocket checks the host's signature on every reply. |
 | ⚖️ **Resource scheduling** | One pressure level from memory and GPU data, audio first. Opt-in idle unloading of the model, speech, search and memory services (`nsf setup --idle` sets the suggested timeouts); a reload is refused if it would not fit, and never holds a call past its timeout. |
 | 🧾 **Governed forgetting** | `nsf forget` cascades through every derived record, in-memory indexes included, and a checkpoint restore replays every forget, so forgotten records do not come back. |
 | 📂 **Files in, results out** | Project OMNIMIND: hand over a file and NeuroSciFi says what it is and what it could read, in a guarded child process with hard limits. Ask for a result and it decides the form (a chart, a diagram, a document, a table, a sound, a solid or words), makes it, has an independent reader check the bytes, and keeps it marked "made by the system, not evidence". On in the standard install: the commands work in any individual, and `nsf setup` turns on handing files over from the console page ([below](#files-in-results-out-project-omnimind)). |
@@ -57,7 +57,7 @@ The **[34-page architecture brief](NeuroSciFi_Architecture.pdf)** (editable as [
 
 ## See it in action
 
-All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting.
+All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting. The interface calls the host "your Spark" today, whichever machine it is (the menu entry **Spark**, "Paired with Spark"); this README quotes its words as it shows them.
 
 <p align="center">
 <picture>
@@ -125,25 +125,33 @@ The shell's architecture is in [docs/ui/PRESENCE_ARCHITECTURE.md](docs/ui/PRESEN
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture/neuroscifi-architecture-dark.svg">
   <img src="docs/assets/architecture/neuroscifi-architecture-light.svg" width="100%"
-       alt="NeuroSciFi architecture: clients, the DGX Spark with the orchestrator, Web Cortex, inference gateway, the individual and loopback services, and the external services that receive only screened queries, page fetches and empty pushes">
+       alt="NeuroSciFi architecture: clients, one host with the orchestrator, Web Cortex, inference gateway, the individual and loopback services, and the external services that receive only screened queries, page fetches and empty pushes">
 </picture>
 
-One host, the DGX Spark, holds the individual and every service. The numbers follow the diagram's legend:
+One host holds the individual and every service. The picture's top corner names the machine this was tested on, an NVIDIA DGX Spark ([Requirements](#requirements)). The numbers follow the diagram's legend:
 
 1. **A question from any client.** The console, the CLI, MCP, Pocket, voice and the autonomy loop reach one orchestrator, with one privacy screen, web switch and set of budgets.
 2. **Screened queries leave the host.** Only privacy-screened queries and page fetches go out. No private data leaves.
 3. **Verified evidence only.** Web Cortex runs intent, discovery, safe fetch, extraction, claims, verification, word sense and synthesis; only verified evidence reaches the inference gateway.
 4. **The local model writes, the guard checks.** Model, speech, memory and search services listen on 127.0.0.1 only. The model runs after verification and cannot change a claim's state.
-5. **A cited reply** goes to the console, voice or Pocket. A closed Pocket gets an empty push, then fetches the Spark-signed reply.
+5. **A cited reply** goes to the console, voice or Pocket. A closed Pocket gets an empty push, then fetches the reply the host signed.
 6. **Owner review, then knowledge.** Knowledge candidates and autonomous findings arrive as owner questions; nothing is promoted on its own.
 
 Full design: [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and [Architectural decisions](docs/architecture/ARCHITECTURAL_DECISIONS.md).
 
 ## Requirements
 
-The reference host is an **NVIDIA DGX Spark GB10** (aarch64, Blackwell sm_121, 121.9 GiB unified memory). It runs the standard install: NeuroSciFi and its four [included services](#included-services). A computer that cannot run them runs the core install.
+NeuroSciFi is one product meant for more than one machine: the same individual, the same features and the same interface, each machine using its own acceleration. It is built, measured and tested on an NVIDIA DGX Spark. The Apple Mac Studio is being added as the second reference machine, in the same codebase, and other compatible machines can be added the same way.
 
-**The standard install** (`nsf setup`) needs:
+<!-- The Mac Studio row states a fact as of 2026-12-05: the work has started, no macOS code is in the tree, nothing has run on a Mac Studio. Re-check it before any release. When the macOS code is in the tree, the lead changes the row by hand to: built for it; not yet verified on a real Mac Studio; no guarantee. -->
+
+| Machine | Today | What it runs |
+|---|---|---|
+| **NVIDIA DGX Spark** (GB10, Linux aarch64, Blackwell sm_121, 121.9 GiB unified memory) | **Supported.** The reference machine: NeuroSciFi is built, measured and tested on it, and every measurement in this README was made on it. | The standard install: NeuroSciFi and its four [included services](#included-services) |
+| **Apple Mac Studio** (Apple Silicon) | **Being built; not yet run on one.** The second reference machine; the work is under way in this repository. Nothing has been verified on a real Mac Studio yet, so nothing in this README is a guarantee for it, and its requirements are not measured. | The same standard install is the aim; today, nothing |
+| **Any other computer** | Not a reference machine | The core install (Linux, Python 3.12), when it cannot run the four services (below) |
+
+**The standard install** (`nsf setup`) needs, on the DGX Spark (every figure measured there):
 
 | For | You need |
 |---|---|
@@ -175,13 +183,13 @@ For either install:
 | `crypto` | cryptography 50.0.2 | Pocket: the private CA, signed research replies, node keys, push |
 | `research` | SciPy 1.17.0 | The human-data and statistical analyses |
 | `dev` | pytest, ruff, Playwright | The test suite and browser end-to-end tests |
-| `gpu` | CuPy 14.2.0 for CUDA 13 | `profile_device --device cuda` |
+| `gpu` | CuPy 14.2.0 for CUDA 13 | `profile_device --device cuda` (NVIDIA GPUs only) |
 
 </details>
 
 ## Quick start
 
-**At the end:** NeuroSciFi running on your Spark, your phone and tablet paired with it, and a question asked on one continuing on the other. About ten minutes of your time; the first time, setup also downloads the services (about 75 GB, roughly an hour at 200 Mbit/s, and it tells you before it starts). You need the [standard install's host](#requirements) (or any Linux host with Python 3.12 for the core install), `uv`, and a phone on the same Wi-Fi or LAN.
+**At the end:** NeuroSciFi running on your machine, your phone and tablet paired with it, and a question asked on one continuing on the other. About ten minutes of your time; the first time, setup also downloads the services (about 75 GB on a DGX Spark, roughly an hour at 200 Mbit/s, and it tells you before it starts). You need a [machine for the standard install](#requirements), today a DGX Spark (or any Linux host with Python 3.12 for the core install), `uv`, and a phone on the same Wi-Fi or LAN.
 
 ### Step 1: Install
 
@@ -197,13 +205,13 @@ uv venv .venv -p 3.12 && uv pip install -e '.[web,crypto]'   # add dev for the t
 nsf setup
 ```
 
-Run it on the Spark while it is on the network your phone will use. It asks at most three things:
+Run it on your machine while it is on the network your phone will use. It asks at most three things:
 
 1. **Where to keep your individual**, the one file that holds everything NeuroSciFi learns and remembers. Press Enter for the usual place, or type another; for real use, choose a folder on an encrypted disk (`nsf doctor --db PATH` checks). It is asked only when nothing names the file yet.
 2. **Whether to go ahead.** First a screen says what setup will do for each part, how much it will download, how much memory they hold and how much setup needs now, and about how long it takes. Enter means yes. Nothing is downloaded without this yes.
 3. **A Brave Search API key**, only when none is stored. Paste it (it is not shown), or press Enter to skip.
 
-Then it does each step and says how it went. This is a real run on the reference host, with the weights already on disk, so nothing was downloaded (measured on the reference host, 2026-11-29). On a host that has nothing yet, the plan screen lists what will be downloaded, about 75 GB, and asks first.
+Then it does each step and says how it went. This is a real run on the DGX Spark, with the weights already on disk, so nothing was downloaded (measured on the DGX Spark, 2026-11-29). On a host that has nothing yet, the plan screen lists what will be downloaded, about 75 GB on a DGX Spark, and asks first.
 
 ```text
 $ nsf setup
@@ -258,7 +266,7 @@ NeuroSciFi is set up. Next:
   2. Add a phone:  in the console choose "Add a phone" (or run: nsf add-phone) and scan its two codes
 ```
 
-On a terminal, each service shows one line while it is checked and started, updated in place; the three lines above are the last state each one leaves; the search engine has no files to check and leaves none. Measured on the reference host, 2026-11-29: this run took 31 seconds, with the weights on disk and three of the four services already running; a second `nsf setup --yes` took under a second and changed nothing; `nsf start` then reported all four services ready, and Ctrl-C left them running; a research question asked through that individual completed in 15 s, with the answer written by the local model.
+On a terminal, each service shows one line while it is checked and started, updated in place; the three lines above are the last state each one leaves; the search engine has no files to check and leaves none. Measured on the DGX Spark, 2026-11-29: this run took 31 seconds, with the weights on disk and three of the four services already running; a second `nsf setup --yes` took under a second and changed nothing; `nsf start` then reported all four services ready, and Ctrl-C left them running; a research question asked through that individual completed in 15 s, with the answer written by the local model.
 
 Each step says `done`, `already done`, `skipped` or `needs attention`, and the command is safe to run again: it never restarts a service that runs and answers, and never fetches again what is already there. **Needs attention** means that part is not working yet. The line says why in plain words and names the one command that fixes it; NeuroSciFi starts and works without that part (**Troubleshooting**, at the end of the quick start, lists each reason).
 
@@ -269,7 +277,7 @@ In order: creates the individual (never overwrites one); turns on web access and
 
 **Bringing a service up.** One that runs and answers is left alone ("already done"); a stopped one is started; one whose weights or image are missing gets them (after your yes), then starts; one left unloaded by idle unloading stays so until it is used. One that cannot run here (no Docker, Docker not usable by your account, no NVIDIA GPU, not enough free memory or disk) or does not answer needs attention, with the reason. One service failing never stops the others or the rest of setup. A service whose deploy settings cannot be read for certain (a line in a deploy `.env` override that uses a shell substitution, for example) shows as "not installed (missing a setting it can read)", names the line, and nothing is fetched or started for it until the line is written plainly, as `NAME=value`. The exception is memory by meaning when its containers already run: it shows "ready" with the same note, and is not started, stopped or fetched until the line is fixed.
 
-**Weights already on disk are checked once.** Before it starts a service, setup checks the sha256 of every weights file that it did not download itself against the pinned catalog, once: the result is remembered under `${XDG_STATE_HOME:-~/.local/state}/neuroscifi/weights-verified.json` and a file that has not changed since is not read again (a replaced file is checked again, and a stamp or weights folder that others could have written is not believed). A file that does not match makes that service "needs attention" and it is not started. On the reference host the 35.6 GB check took under a minute (measured, 2026-11-29). `nsf services verify` runs the same check on demand.
+**Weights already on disk are checked once.** Before it starts a service, setup checks the sha256 of every weights file that it did not download itself against the pinned catalog, once: the result is remembered under `${XDG_STATE_HOME:-~/.local/state}/neuroscifi/weights-verified.json` and a file that has not changed since is not read again (a replaced file is checked again, and a stamp or weights folder that others could have written is not believed). A file that does not match makes that service "needs attention" and it is not started. On the DGX Spark the 35.6 GB check took under a minute (measured, 2026-11-29). `nsf services verify` runs the same check on demand.
 
 **Downloads need your yes.** Whatever comes from the internet (model weights from huggingface.co, container images) is fetched only after the plan screen's yes, or with `--yes`. A run without a terminal and without `--yes` (a script, CI) fetches nothing: that part needs attention, with its size and the command `nsf setup --yes` (`nsf services fetch NAME --yes` when there is no setup record, as on a system install). To download and nothing else, use `nsf services fetch` (below). Container images are pulled only when pinned by digest, and only by `docker pull` (what `nsf setup` and `nsf services fetch` run): `deploy/vllm/run.sh`, `deploy/memory/run.sh` and `nsf web searxng start` run their image with `--pull=never` and, when it is missing, stop with the exact `docker pull …` line (or `nsf services fetch NAME`). `deploy/voice/run.sh start` and `foreground` pass `--pull=never` too. Only `deploy/voice/run.sh build` pulls its base image, once, when it is absent: that is the path `nsf setup` and `nsf services fetch` take after your yes, and by hand it is your own command. The plan screen counts an image that several services run once. The weights are pinned per Hugging Face revision in a catalog in the package (`src/neuroscifi/stack/catalog.json`); every file is checked against its size and sha256 before it is used, a file that does not match is deleted, and an interrupted download resumes on the next run, also after Ctrl-C (one plain line, exit code 130; Ctrl-C ends an image download or the voice image build, while a start that has begun runs to its end). The downloader uses HTTPS to huggingface.co only, no token and no telemetry.
 
@@ -304,7 +312,7 @@ Exit code 0: everything included is done. 3: NeuroSciFi is set up and can be sta
 | Model weights | `~/.local/share/neuroscifi/models`, one folder per model |
 | What setup chose (0600) | `~/.config/neuroscifi/setup.json` |
 
-The CA vouches only for the names and addresses it was created for. If the Spark gets a new LAN address, `nsf setup` keeps the CA and warns, with the command for a new one.
+The CA vouches only for the names and addresses it was created for. If your machine gets a new LAN address, `nsf setup` keeps the CA and warns, with the command for a new one.
 
 </details>
 
@@ -353,7 +361,7 @@ Optional: add Pocket to the home screen to open it like an app (on an iPhone tha
 <details>
 <summary><b>Why the certificate, what the codes contain, and if you can't scan</b></summary>
 
-- **Why:** Pocket talks to your Spark over HTTPS with your own certificate authority, so no outside service is involved. A phone must be told once to trust it; code 1 does that. The certificate is public data and vouches only for your Spark's names and addresses.
+- **Why:** Pocket talks to your machine over HTTPS with your own certificate authority, so no outside service is involved. A phone must be told once to trust it; code 1 does that. The certificate is public data and vouches only for your machine's names and addresses.
 - **Code 1** opens a plain-HTTP page that offers only that certificate, for 15 minutes. **Code 2** is Pocket's HTTPS address with a one-use pairing code (5 minutes) in the part of the link a browser never sends; Pocket removes it at once.
 - **Use a home network you trust.** Plain HTTP cannot prove where the certificate came from. To check, compare the fingerprint under **Check it is really your Spark** with the installed certificate on the phone. On a shared network, copy `neuroscifi-ca.crt` over a channel you trust and scan only code 2 ([TLS for Pocket](docs/operations/TLS.md)).
 - **Can't scan:** "Can't scan the codes?" in the console lists both addresses and the code to type.
@@ -449,7 +457,7 @@ nsf web autonomy enable                       # research on its own, recorded as
 | After a reload, Pocket shows "Not paired" | The pairing lived in tab memory: pair again and keep it in the vault |
 | The console tab shows no session after a reload | Open the URL in the URL file again |
 | `Address already in use` | Stop the other process, or `nsf setup --port N` |
-| No test push; the bridge prints `answered 410` | The push service had not finished registering (up to about 20 s); the Spark retries. On iOS, use the Home Screen app |
+| No test push; the bridge prints `answered 410` | The push service had not finished registering (up to about 20 s); the host retries. On iOS, use the Home Screen app |
 | A node's session action answers `reenrol` | Enrol the node again from its Research panel |
 | Brave: `"key": "missing"`, `"insecure"`, `off` or `rate_limited` | Store the key as the worker's user; `chmod 600` it; raise `daily_provider_queries.brave` from 0; or wait for the next UTC day |
 
@@ -457,7 +465,7 @@ nsf web autonomy enable                       # research on its own, recorded as
 
 ## Included services
 
-The search engine, the local model, memory by meaning and voice are part of the standard install. `nsf setup` downloads, starts and checks them (`nsf services fetch` downloads and nothing else), `nsf start` starts any that is not running, and `nsf services` shows and controls them. When one is missing or down, NeuroSciFi says so and degrades with a label, as before: discovery falls back to open-webSearch and the structured APIs, answers to the extractive summary, memory to its word ranking, and voice to text. A host that cannot run them uses the core install (`nsf setup --core`).
+The search engine, the local model, memory by meaning and voice are part of the standard install. `nsf setup` downloads, starts and checks them (`nsf services fetch` downloads and nothing else), `nsf start` starts any that is not running, and `nsf services` shows and controls them. When one is missing or down, NeuroSciFi says so and degrades with a label, as before: discovery falls back to open-webSearch and the structured APIs, answers to the extractive summary, memory to its word ranking, and voice to text. A host that cannot run them uses the core install (`nsf setup --core`). The services as this section describes them, their container images (the model, memory and voice images are built on vLLM for NVIDIA GPUs), their commands and every figure, are those of the DGX Spark, where they were built and measured.
 
 ```sh
 nsf services                     # one line per service: what it is now and what it gives NeuroSciFi
@@ -469,7 +477,7 @@ nsf services restart [NAME...]   # stop, then start
 nsf services wait [NAME...]      # wait until each answers (--timeout S)
 ```
 
-On the reference host, with the memory models stopped:
+On the DGX Spark, with the memory models stopped:
 
 ```text
   search  ready. The search engine: research looks things up on the web through your own search engine.
@@ -529,7 +537,7 @@ nsf llm status --probe                                       # ready + a one-wor
 nsf web ask "When was Python first released?"                # generated_by: model:qwen3-...
 ```
 
-The run script refuses a non-loopback bind and an image without a digest; its key lives in `~/.config/neuroscifi/inference/api_key` (0600). The server schedules by priority, so the owner's question is served before background research (first token 1.13 s instead of 1.72 s beside four background requests; [evidence](docs/quality/evidence/accel_vllm_flags.json)). The self-check pass reads only sentences in which the model wrote something of its own: on the benchmark, 10 critique calls instead of 45 and a mean task of 2.7 s instead of 4.2 s ([evidence](docs/quality/evidence/accel_decisions_pipeline_final.json); `nsf llm config --critique-restatements` restores the full pass). Endpoints off this host are refused unless you pass `--remote-allowed`. Details and every switch: [Cognitive inference](docs/architecture/COGNITIVE_INFERENCE.md); why vLLM: [NVIDIA assessment](docs/acceleration/NVIDIA_ASSESSMENT.md).
+The run script refuses a non-loopback bind and an image without a digest; its key lives in `~/.config/neuroscifi/inference/api_key` (0600). The server schedules by priority, so the owner's question is served before background research (measured on the DGX Spark: first token 1.13 s instead of 1.72 s beside four background requests; [evidence](docs/quality/evidence/accel_vllm_flags.json)). The self-check pass reads only sentences in which the model wrote something of its own: on the benchmark, 10 critique calls instead of 45 and a mean task of 2.7 s instead of 4.2 s ([evidence](docs/quality/evidence/accel_decisions_pipeline_final.json); `nsf llm config --critique-restatements` restores the full pass). Endpoints off this host are refused unless you pass `--remote-allowed`. Details and every switch: [Cognitive inference](docs/architecture/COGNITIVE_INFERENCE.md); why vLLM: [NVIDIA assessment](docs/acceleration/NVIDIA_ASSESSMENT.md).
 
 ### Memory by meaning (embedding model and reranker)
 
@@ -543,7 +551,7 @@ nsf web memory                                               # the switch, healt
 nsf web memory config --disable                              # back to the word ranking
 ```
 
-By default one process serves both models (about 4.3 GiB, ready in about 10 s, a lookup in about 0.1 s); `NSF_MEMORY_SERVER=vllm` in `deploy/memory/memory.env` restores two vLLM servers ([evidence](docs/quality/evidence/open_items_memory_server.json)). The process that holds the models and their key has no network at all; a small forwarder publishes its two ports on this computer (`NSF_MEMORY_EGRESS=bridge` goes back to one networked container; [evidence](docs/quality/evidence/remaining_memory_server.json)). No vector is written to disk, memory text never leaves the host without the owner's authorisation, and any failure falls back to the word ranking with the reason. Details: [Memory integration](docs/web-cortex/MEMORY_INTEGRATION.md).
+By default one process serves both models (measured on the DGX Spark: about 4.3 GiB, ready in about 10 s, a lookup in about 0.1 s); `NSF_MEMORY_SERVER=vllm` in `deploy/memory/memory.env` restores two vLLM servers ([evidence](docs/quality/evidence/open_items_memory_server.json)). The process that holds the models and their key has no network at all; a small forwarder publishes its two ports on this computer (`NSF_MEMORY_EGRESS=bridge` goes back to one networked container; [evidence](docs/quality/evidence/remaining_memory_server.json)). No vector is written to disk, memory text never leaves the host without the owner's authorisation, and any failure falls back to the word ranking with the reason. Details: [Memory integration](docs/web-cortex/MEMORY_INTEGRATION.md).
 
 ### Voice (Whisper ASR and Kokoro TTS)
 
@@ -756,7 +764,7 @@ Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.
 |---|---|
 | **Loopback by default** | The console listens on 127.0.0.1 with a one-time session token and Host and Origin checks. SearXNG (8888), vLLM (8811), ASR (18431), TTS (18432) and the memory server (18441, 18442) are published on 127.0.0.1 only; the run scripts refuse any other bind. Containers run read-only, without capabilities, from digest-pinned images; keys are generated outside git (0600). The run scripts send a key only to their own container's port; the services do not yet check who holds the answer model's port while it is stopped ([open item](docs/acceleration/ENGINEERING_PLAN.md)). |
 | **On by the owner's recorded choice, off in one command** | `nsf setup` turns on web access, Pocket research, autonomy, upload of files from the console and remembering which results you keep, each recorded with who and when. Each turns off in one command (`nsf web config --disable`, `nsf web config --no-pocket-research`, `nsf web autonomy disable`, `nsf config --console-artifact-upload off`, `nsf config --form-learning off`; `nsf setup --no-autonomy` and `--without files` leave them off from the start), and a later `nsf setup` keeps off what you turned off. Push, JavaScript rendering, remote inference, idle unloading and audio retention stay off unless you ask (`--push`, `--idle`). An individual made without `nsf setup` starts with all of them off. News rendering for a person's news question is on with web access (`--no-news-render`). |
-| **Paired devices are checked both ways** | HTTPS from a private CA limited to its names; each device pins the Spark's key and refuses any reply without a valid signature; a node signs its requests with a key the owner enrolled. |
+| **Paired devices are checked both ways** | HTTPS from a private CA limited to its names; each device pins the host's key and refuses any reply without a valid signature; a node signs its requests with a key the owner enrolled. |
 | **Consent before capture** | The microphone needs recorded consent per device, a visible indicator and the single capture lease; the server refuses audio otherwise. |
 | **No raw audio by default** | Audio stays in memory per utterance (at most 30 s); retention is an owner setting with a 1–168 h TTL. |
 | **Evidence over generation** | Model text never changes a claim's state or becomes knowledge; web text never edits a belief, graph or weight. Sensitive voice commands need a same-session confirmation within 60 s. |
@@ -769,10 +777,10 @@ Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.
 | Search queries, after the privacy screen and local-context stripping | SearXNG's upstream engines, Brave with a key, the structured APIs | Web access on |
 | Page fetches with an honest User-Agent, robots.txt respected | The sites read | Web access on |
 | A news page's own sub-requests, rendered in the Chromium sandbox | That news site and the hosts it loads | A person's news question, one page per task |
-| An **empty** push (the service learns the device's push address, the Spark's public IP and VAPID key, and the time) | The device browser's push service only, over pinned HTTPS | Push turned on |
+| An **empty** push (the service learns the device's push address, the host's public IP and VAPID key, and the time) | The device browser's push service only, over pinned HTTPS | Push turned on |
 | Model prompts, privacy-screened; private memory needs a second authorisation | A model endpoint off this host | Only with `nsf llm config --remote-allowed` (https) |
 
-Pocket traffic stays between the Spark and your devices. The individual, audio, transcripts, keys and model weights stay on the Spark.
+Pocket traffic stays between the host and your devices. The individual, audio, transcripts, keys and model weights stay on the host.
 
 ## Packed graphs, restored skills and verified archives
 
@@ -804,7 +812,7 @@ python scripts/reproduce.py
 OPENBLAS_NUM_THREADS=1 python -m neuroscifi.lab.profile_device --device cpu
 ```
 
-`reproduce.py` runs all eight deterministic analyses into temporary files and checks them against [`evidence/`](evidence) to numerical tolerance. The earlier human-data analyses and CPU comparisons are in [`research/`](research) ([workflow](research/README.md)); GB10 results are in [`docs/quality/evidence/`](docs/quality/evidence). No program here changes device services, boot settings or drivers.
+`reproduce.py` runs all eight deterministic analyses into temporary files and checks them against [`evidence/`](evidence) to numerical tolerance. The earlier human-data analyses and CPU comparisons are in [`research/`](research) ([workflow](research/README.md)); results measured on the DGX Spark (GB10) are in [`docs/quality/evidence/`](docs/quality/evidence). No program here changes device services, boot settings or drivers.
 
 <details>
 <summary><b>The eight analyses</b></summary>
@@ -818,13 +826,13 @@ OPENBLAS_NUM_THREADS=1 python -m neuroscifi.lab.profile_device --device cpu
 | `neuroscifi.lab.graph_bench` | Weight updates and edge exchanges under a fixed edge budget in perturbed linear worlds |
 | `neuroscifi.lab.human_counts` | Two choice contrasts recalculated from published counts of infant behaviour |
 | `neuroscifi.legacy_live` | Persistent binary model with event IDs, calibration epochs and instrument roots |
-| `neuroscifi.lab.profile_device` | FP32 recurrent rollout probe against NumPy; CUDA mode can use CuPy |
+| `neuroscifi.lab.profile_device` | FP32 recurrent rollout probe against NumPy; CUDA mode (NVIDIA GPUs only) can use CuPy |
 
 </details>
 
 ### Comparing TensorRT-LLM (optional, owner-run)
 
-`scripts/trtllm_compare.py` measures TensorRT-LLM against the vLLM answer model on this machine. It needs the answer model stopped for 15 to 35 minutes (estimated), so it runs only when you start it: `python scripts/trtllm_compare.py --dry-run` shows the plan and stops nothing; `--yes` runs the window and always puts vLLM back as it was ([how it works](docs/acceleration/NVIDIA_ASSESSMENT.md)).
+On a DGX Spark only, `scripts/trtllm_compare.py` measures TensorRT-LLM against the vLLM answer model. It needs the answer model stopped for 15 to 35 minutes (estimated), so it runs only when you start it: `python scripts/trtllm_compare.py --dry-run` shows the plan and stops nothing; `--yes` runs the window and always puts vLLM back as it was ([how it works](docs/acceleration/NVIDIA_ASSESSMENT.md)).
 
 ## Testing and verification
 
@@ -844,7 +852,7 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |
 | Two-account install (`scripts/two_account_check.py`) | 57 of 57 checks with two real accounts, planted-link attacks included |
 
-CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. Verified on the reference host without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results)), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
+CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. Verified on the DGX Spark without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results)), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
 
 Release status: [0.7.0 release acceptance](docs/qa/V0.7.0_RELEASE_ACCEPTANCE.md). All simulated results specify their hidden variables, source graphs and assumptions in code; the reference model, the sensory front end and the graph benchmark are separate components, and their results do not amount to an integrated human-level system.
 
