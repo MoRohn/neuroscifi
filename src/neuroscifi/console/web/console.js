@@ -2853,7 +2853,7 @@ function wire() {
   $('phoneRetry').addEventListener('click', () => loadPhones());
   $('phoneAnother').addEventListener('click', () => loadPhones());
   $('phoneNew').addEventListener('click', () => loadPhones());
-  $('confirmDialog').addEventListener('keydown', trapFocus); new ResizeObserver(([e]) => (e.target.scrollHeight > e.target.clientHeight + 1 ? e.target.setAttribute('tabindex', '0') : e.target.removeAttribute('tabindex'))).observe($('confirmText'));   // the confirmation's text is a stop for the keyboard only while it scrolls: the keys can then scroll it
+  $('confirmDialog').addEventListener('keydown', trapFocus); new ResizeObserver(([e]) => { if (e.target.scrollHeight > e.target.clientHeight + 1) e.target.setAttribute('tabindex', '0'); else { if (document.activeElement === e.target) $('confirmCancel').focus(); e.target.removeAttribute('tabindex'); } }).observe($('confirmText'));   // the confirmation's text is a stop for the keyboard only while it scrolls: the keys can then scroll it; when it stops scrolling while it holds the focus, Cancel takes it
   $('memKind').replaceChildren(...MEMORY_KINDS.map((k) => option(k, k)));
   $('memKind').value = 'research';
   $('memKind').addEventListener('change', loadMemory);

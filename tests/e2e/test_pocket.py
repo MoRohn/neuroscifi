@@ -177,6 +177,10 @@ def test_evening_review(bridge, new_page):
     page.locator("#learn").uncheck()
     page.locator("#save").click()
     expect(page.locator("#message")).to_have_text("Shared.")
+    # the explanation that was showing is not lost to the confirmation: it is back once "Shared." has had its 6 s, and
+    # stays (fix round 2 of ASK-B, L8)
+    expect(page.locator("#message")).to_have_text(
+        "Learning is paused for sound. Resume it under Evening review, or share without learning.", timeout=10_000)
     # Unmute restores future learning only.
     nav.show(page, "#patterns")
     page.get_by_role("button", name="Resume learning: sound").click()

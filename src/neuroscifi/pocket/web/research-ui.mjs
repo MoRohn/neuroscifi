@@ -7,9 +7,10 @@ import {vaultOpen,findings,keepFinding,forgetFinding,vaultOutbox,changeOutbox,ke
 import {liveRows} from "./field-model.mjs";
 import * as nodeKey from "./node-key.mjs";
 import * as outbox from "./outbox.mjs";
+import {mountPocketAsk,keeps,outcomeOfError} from "./ask-pocket.mjs";
 const $=id=>document.getElementById(id);
 const TERMINAL=["completed","partial","failed","cancelled"], STAGES=["discovering","reading","evaluating","synthesizing"];
-// Labels shared with the console (U-21): stages and statuses as the console's TASK_LABELS, kinds as #researchmode.
+// Labels shared with the console (U-21): stages and statuses as the console's TASK_LABELS.
 const LABEL={queued:"Queued",discovering:"Discovering",reading:"Reading",evaluating:"Evaluating",synthesizing:"Synthesizing",
   completed:"Completed",partial:"Partial",failed:"Failed",cancelled:"Cancelled"};
 const STATUS={corroborated:"Corroborated",single_source:"Single source",contested:"Contested",insufficient:"Insufficient evidence"};
@@ -34,8 +35,24 @@ let heldBy=null;
 // Requests to the Spark that failed so far, counted by mobile.js for all of Pocket. A reply to a request sent before
 // the latest of them says nothing about reaching the Spark now: it neither marks it reachable nor sends what waits.
 const lost=()=>window.pocketLost?.()??0;
-const say=t=>{$("researchmsg").textContent=t;};
 const active=t=>!TERMINAL.includes(t.status);
+// The ask box (ask-pocket.mjs, package ASK-B): the one field on Presence and Research, mounted once here. Its one state
+// line (#researchmsg) says what this page says while the ask box can send (paired, research on) and is not on Your
+// Spark; otherwise #researchnote says it, on Your Spark at the end of the page (presence/pocket-boot.mjs moves it), on
+// Presence and Research where the ask box stands. An empty sentence clears both.
+const pocketAsk=mountPocketAsk($("researchask"),{submit:submitQuestion,check:precheck,act:askAction,dictate,cancelDictation:()=>{if(starting)stopDictation();},
+  openVoice:()=>document.dispatchEvent(new CustomEvent("pocketgo",{detail:"voice"}))});
+window.pocketAsk=pocketAsk;   // presence/pocket-boot.mjs: the dock's place and the room on each change of page
+function say(t){
+  const inBox=research&&paired&&document.documentElement?.dataset?.view!=="spark";
+  if(inBox||!t)pocketAsk.say(t);
+  if(!inBox||!t)$("researchnote").textContent=t;
+  else $("researchnote").textContent="";
+}
+// The dictated question, cut by code point (never half of an emoji) to the field's 300 characters
+export const dictated=(before,heard)=>[...(String(before).trim()+" "+String(heard).trim()).trim()].slice(0,MAX).join("");
+// A saved finding's size in bytes (UTF-8), as the vault stores it; MAX_SAVED_BYTES is a number of bytes
+export const savedBytes=entry=>new TextEncoder().encode(JSON.stringify(entry)).length;
 
 // R2-05: a question with personal details is refused here, before anything is sent, as the Spark would refuse it.
 // The rules are webcortex/safety.py _PRIVACY_PATTERNS whose rule is the pattern alone, copied verbatim
@@ -49,7 +66,6 @@ const PRIVATE_RULES=[
   ["mac_address",String.raw`(?<![\w:-])[0-9A-Fa-f]{2}(?:([:-])[0-9A-Fa-f]{2})(?:\1[0-9A-Fa-f]{2}){4}(?![\w:-])`,""],
   ["file_path",String.raw`(?<![\w:/.~-])(?:/(?:home|Users|root|etc|var|tmp|opt|srv|mnt|media|private|usr|run|proc|data)/[^\s'\"<>]*|~/[^\s'\"<>]+|[A-Za-z]:\\[^\s'\"<>]*|\\\\[\w.-]+\\[^\s'\"<>]+)`,""],
 ].map(([kind,source,flags])=>[kind,new RegExp(source,flags)]);
-const PRIVATE_WORDS={api_key:"an API key",jwt:"a login token",email:"an e-mail address",mac_address:"a device (MAC) address",file_path:"a file path"};
 export function privateKinds(text){return [...new Set(PRIVATE_RULES.filter(([,rx])=>rx.test(text)).map(([kind])=>kind))];}
 // Every research reply must carry the Spark's signature over its status, route, this request's nonce and body, under
 // the key pinned at pairing; an unverified success is refused and an unverified error says nothing beyond its status.
@@ -86,10 +102,7 @@ function fail(e){
   if(e.code==="not_paired")return;  // the pairing was dropped here; mobile.js already says why (RT-B-08 race)
   if(e.code==="owned"&&e.body?.session&&current&&!current.saved)setSession(current.id,e.body);
   if(e.status===404){research=false;tasks=[];if(current&&!current.saved)close();layout();say("Research is not available from this Spark.");return;}
-  if(e.code==="private_data"){  // like the console: keep focus on the field and tie the refusal to it
-    const f=$("objective");f.setAttribute("aria-invalid","true");f.setAttribute("aria-describedby","objectivecount researchmsg");
-    queueMicrotask(()=>f.focus());
-  }
+  // a question the Spark refused (private_data) is the ask box's own outcome: it marks the field and keeps the focus
   say(e.code==="unverified"?"Pocket could not confirm that this reply came from your Spark, so nothing from it is shown. Check that this device is on your own network, or pair again."
     :e.code==="no_pin"?"This pairing does not know your Spark's signing key, so Pocket cannot check its answers. Forget this pairing and pair again with a new code."
     :NODE_TEXT[e.code]?NODE_TEXT[e.code]
@@ -97,11 +110,11 @@ function fail(e){
     :e.code==="owned"?"Another of your devices is driving this research right now. Ask it to hand it over."
     :e.code==="not_continuable"?"Only a cancelled, partial or failed question can be continued."
     :e.status===429?"Limit reached: up to 10 questions per hour from your linked devices together. Try again later."
-    :e.code==="private_data"?"Refused by your Spark: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and submit again."
+    :e.code==="private_data"?"Refused by your Spark: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again."
     :e.status===507?"Your Spark has paused new research because its storage needs attention. Nothing was queued. Try again after the owner frees space."
     :e.status===400?"Your Spark rejected that request. Keep the question within 300 characters and 1024 bytes."
     :e.status===403?"Your Spark no longer accepts this pairing. Pair again."
-    :e.status===0?"Spark unreachable. Saved findings stay readable on this device."
+    :e.status===0?(pocketAsk.waiting()?"":"Spark unreachable. Saved findings stay readable on this device.")
     :"Your Spark could not do that right now (error "+e.status+"). Try again in a moment.");
 }
 const NODE_TEXT={
@@ -132,26 +145,23 @@ function layout(){
   // the menu's Research entry (shell.mjs, presence/pocket-boot.mjs) and the privacy sentence on Your Spark follow it
   $("research").hidden=$("researchhelp").hidden=!allowed;
   window.pocketCaps={...window.pocketCaps,research:allowed};document.dispatchEvent(new CustomEvent("pocketcaps"));
-  $("researchform").hidden=!(research&&paired); $("researchtasks").hidden=!research;
+  pocketAsk.ask.root.hidden=!(research&&paired); $("researchtasks").hidden=!research;
   // the notices about finished questions, on Your Spark (its settings page), are offered with research as before
   $("researchnotify").hidden=$("researchnotifyhelp").hidden=!research||!notifiable();
   if(!research)$("pushbox").hidden=$("pushhint").hidden=true;   // the push box too, also after a refusal (fail())
   $("researchsavedbox").hidden=!saved;$("researchnode").hidden=!(research&&paired);
   $("researchhelp").textContent=research?"Your Spark researches the public web and reports with sources. Pocket only sends the question.":
-    sharing?"Pair with a research-enabled Spark to summarize the shared link. Nothing is sent before you submit.":
-    "Saved findings on this device. Pair with a research-enabled Spark to ask new questions.";
+    sharing?"Pair with your Spark to summarize the shared link. Nothing is sent before you send it yourself.":
+    "Saved findings on this device. Pair with your Spark to ask new questions.";
   buttons();
 }
 // The request is limited in bytes, not characters (S-08): count what will actually be sent.
-function body(){const data={objective:$("objective").value.trim()};if($("researchmode").value)data.mode=$("researchmode").value;return data;}
 const bytes=data=>new TextEncoder().encode(JSON.stringify(data)).length;
+// The ask box counts the field and says why it cannot send (ask-state.mjs fromDraft, the same words as before);
+// this page says whether it can (paired with research on) and whether the device is online.
 function buttons(){
-  const text=$("objective").value, size=bytes(body()), chars=[...text].length;
-  $("objectivecount").textContent=chars+" / "+MAX+" characters · "+size+" / "+MAX_BYTES+" bytes"+(size>MAX_BYTES?" · too long to send":"");
-  $("researchsubmit").disabled=!paired||!research||busy||!text.trim()||chars>MAX||size>MAX_BYTES;
-  $("researchsubmithint").textContent=!$("researchsubmit").disabled?(navigator.onLine===false?"This device is offline. Your question will wait here and be sent once your Spark answers.":""):!paired||!research?"Pair with a research-enabled Spark to submit.":
-    busy?"Sending your question…":!text.trim()?"Type a question to enable Submit.":"Shorten the question to enable Submit.";
-  $("dictate").disabled=!!dictation;
+  const can=paired&&research;
+  pocketAsk.ask.setAvailability({send:can,online:navigator.onLine!==false});
 }
 // Drawn again only when what it shows changed (it is polled every 3 s and listed every 10 s), keeping focus on the
 // same Open button.
@@ -237,18 +247,15 @@ function drawOutbox(){
     li.append(text);
     if(q.state==="refused"){
       const edit=node("button","Edit");edit.ariaLabel="Edit waiting question: "+q.objective;
-      edit.onclick=()=>changeWaiting(rows=>rows.filter(x=>x.id!==r.id)).then(()=>{
-        $("objective").value=q.objective;$("researchmode").value=q.mode||"";buttons();$("objective").focus();
-        say("The question is back in the field. Change it, then submit it again.");}).catch(e=>say(e.message));
+      edit.onclick=()=>editWaiting(r);
       li.append(edit);
     }
     const remove=node("button","Remove");remove.ariaLabel="Remove waiting question: "+q.objective;
-    remove.onclick=()=>{
-      if(!confirm("Remove this waiting question from this device? If an earlier try already reached your Spark, it stays there."))return;
-      changeWaiting(rows=>rows.filter(x=>x.id!==r.id)).then(()=>say("Waiting question removed from this device.")).catch(e=>say(e.message));
-    };
+    remove.onclick=()=>removeWaiting(r);
     li.append(remove);list.append(li);
   }
+  // the ask box's line: what waits for this Spark, when that changes (ask-state.mjs fromOutbox)
+  if(paired&&research)pocketAsk.outbox(items.filter(r=>r.outbox.spark===(pin?.key||null)),navigator.onLine!==false,{draining,heldBy});
   $("researchoutbox").hidden=!items.length;
   $("outboxhelp").textContent=(vaultOpen()?"Kept in your encrypted vault on this device for up to "+outbox.OUTBOX_DAYS+" days."
     :"Kept in this tab only. Open your vault (Device memory) to keep waiting questions through a reload.")
@@ -256,6 +263,16 @@ function drawOutbox(){
   $("outboxsend").disabled=draining||!paired||!research||!outbox.due(items,pin).length;
   $("outboxsend").textContent=draining?"Sending…":"Send now";
   layout();
+}
+// A waiting question the Spark refused as written: back into the field (the ask box's draft), or removed here
+function editWaiting(r){
+  changeWaiting(rows=>rows.filter(x=>x.id!==r.id)).then(()=>{
+    pocketAsk.ask.setDraft(r.outbox.objective);pocketAsk.ask.focus();
+    say("The question is back in the field. Change it, then send it again.");}).catch(e=>say(e.message));
+}
+function removeWaiting(r){
+  if(!confirm("Remove this waiting question from this device? If an earlier try already reached your Spark, it stays there."))return;
+  changeWaiting(rows=>rows.filter(x=>x.id!==r.id)).then(()=>say("Waiting question removed from this device.")).catch(e=>say(e.message));
 }
 function scheduleOutbox(){
   clearTimeout(outboxTimer);outboxTimer=0;
@@ -585,7 +602,7 @@ navigator.serviceWorker?.startMessages?.();
 async function saveOffline(t){
   if(!vaultOpen()){say("Open your device vault first (Device memory → Keep episodes on this device). Nothing was stored.");return;}
   const entry={id:t.id,created:Date.now(),keep:"day",research:{id:t.id,objective:t.objective,status:t.status,mode:t.mode,updated:t.updated,report:t.report}};
-  if(JSON.stringify(entry).length>MAX_SAVED_BYTES){say("This report is too large to keep offline.");return;}
+  if(savedBytes(entry)>MAX_SAVED_BYTES){say("This report is too large to keep offline.");return;}
   try{await keepFinding(entry);say("Saved in your encrypted vault for 24 hours.");}catch(e){say(e.message||"Could not save the finding.");}
 }
 async function openTask(id){
@@ -779,9 +796,9 @@ async function sessionAction(id,action,to){
   }finally{busy=false;buttons();if(session?.id===id)for(const b of $("researchbody").querySelectorAll(".rsession button"))b.disabled=false;}
 }
 // Continue a cancelled, partial or failed question; any device of the same family may (unless another device owns it).
-async function continueTask(id){
+async function continueTask(id,follow=false){
   const g=generation;
-  try{const {id:next}=await call("research_continue",{id});if(g!==generation)return;say("Continued on your Spark.");await refresh();if(g===generation)await openTask(next);}
+  try{const {id:next}=await call("research_continue",{id});if(g!==generation)return;if(follow)pocketAsk.track(next);say("Continued on your Spark.");await refresh();if(g===generation)await openTask(next);}
   catch(e){if(g===generation)fail(e);}
 }
 async function cancelTask(id){
@@ -793,7 +810,7 @@ function update(t){
   const row=tasks.find(x=>x.id===t.id);
   if(row)for(const k of ["status","stage","updated","cancel_requested","spent"])row[k]=t[k];
   drawList();
-  if(!active(t)&&/^Queued on your Spark/.test($("researchmsg").textContent))say("");  // no stale "Queued" after it finished
+  pocketAsk.follow(t,workerRunning===false);   // the ask box's line follows the question it sent, stage by stage
 }
 async function refresh(){
   if(!research||!paired)return;
@@ -853,75 +870,130 @@ async function poll(){
   schedule();
 }
 // The microphone of Dictate is said on window as `nsf:capture` (PRESENCE_ARCHITECTURE §6.3): the attention chip shows it.
-const dictating=on=>window.dispatchEvent(new CustomEvent("nsf:capture",{detail:{source:"dictation",kind:"microphone",on}}));
-function stopDictation(){
+// The microphone icon of the ask box shows it too (its live state; owner decision ASK-ANSWERS).
+const dictating=on=>{window.dispatchEvent(new CustomEvent("nsf:capture",{detail:{source:"dictation",kind:"microphone",on}}));pocketAsk.dictating(on);};
+// The state line follows the microphone (fix round 2 of ASK-B, M1 and L12): "Starting dictation…" while it starts (the
+// on-device check, then the browser's permission prompt), "Microphone active · dictating on this device" only once the
+// recognizer has started, and a sentence of its own when it stops; the icon says the same at each step.
+const LISTENING="Microphone active · dictating on this device", STOPPED="Dictation stopped.",
+  UNAVAILABLE="On-device recognition unavailable. Type your question.", REFUSED="The microphone was not allowed. Type your question.",
+  AT_LIMIT="Dictation stopped at the 300-character limit; the words after it were not added. Review the question, then send it yourself.";
+// A start in flight (the on-device check before the recognizer exists): the icon shows it, named "Starting dictation";
+// a second tap, a hidden page or another page cancels it, and no recognizer is made (fix round 1 of ASK-B, C2); a check
+// that has not settled after 5 s ends by itself, as recognition that is unavailable (L5)
+let starting=null;
+const START_MS=5000;
+function cancelStart(){if(starting){clearTimeout(starting.timer);starting=null;pocketAsk.dictating(false);}}
+// Stop listening (or starting): the line says `line` (STOPPED by default, null: the caller says it), once something stopped
+function stopDictation(line){
+  const was=!!(starting||dictation);
+  cancelStart();
   const rec=dictation;dictation=null;
-  if(rec){clearTimeout(rec.deadline);rec.onresult=rec.onend=rec.onerror=null;try{rec.abort();}catch{}dictating(false);}
+  if(rec){clearTimeout(rec.deadline);rec.onstart=rec.onresult=rec.onend=rec.onerror=null;try{rec.abort();}catch{}dictating(false);}
+  if(was&&line!==null)say(typeof line==="string"?line:STOPPED);
   buttons();
 }
 // The attention chip's own stop for dictation, from whichever page is open (presence/pocket-boot.mjs)
-document.addEventListener("pocketstopdictation",stopDictation);
+document.addEventListener("pocketstopdictation",()=>stopDictation());
 // Same gate as Speak an activity: secure context, on-device recognition, installed US English pack. No cloud.
 async function speechGate(){
   const Recognizer=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!window.isSecureContext||!Recognizer?.available||!("processLocally" in Recognizer.prototype))return null;
   try{return await Recognizer.available({langs:["en-US"],processLocally:true})==="available"?Recognizer:null;}catch{return null;}
 }
-$("dictate").onclick=async()=>{
-  if(dictation||document.hidden)return;
+// Dictate, folded into the ask box's microphone icon (owner decision ASK-ANSWERS): the icon dictates where the paired
+// Spark offers no voice and this phone dictates on the device; a second tap stops it (ask-pocket.mjs, voice-talk.mjs).
+// At most one recognizer at any time: a tap while starting cancels the start (C2).
+async function dictate(){
+  if(dictation||starting){stopDictation();return;}     // a second tap: stop it, or cancel its start
+  if(document.hidden)return;
+  // the field already holds its 300 characters: nothing would be added, so it does not listen (L7)
+  if([...String(pocketAsk.ask.value).trim()].length>=MAX){say(AT_LIMIT);return;}
+  const start=starting={};pocketAsk.dictating("starting");say("Starting dictation…");
+  start.timer=setTimeout(()=>{if(starting===start){stopDictation(UNAVAILABLE);}},START_MS);
   const Recognizer=await speechGate();
-  if(!Recognizer||document.hidden){$("dictate").hidden=!Recognizer;say("On-device recognition unavailable. Type your question.");return;}
+  if(starting!==start)return;      // cancelled (or given up) while the check ran
+  clearTimeout(start.timer);starting=null;
+  if(!Recognizer||document.hidden){pocketAsk.dictating(false);pocketAsk.setDictate(!!Recognizer);say(Recognizer?"":UNAVAILABLE);return;}
   const rec=new Recognizer();rec.processLocally=true;
-  if(rec.processLocally!==true){$("dictate").hidden=true;say("On-device recognition unavailable. Type your question.");return;}
+  if(rec.processLocally!==true){pocketAsk.dictating(false);pocketAsk.setDictate(false);say(UNAVAILABLE);return;}
   rec.lang="en-US";rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
-  dictation=rec;rec.deadline=setTimeout(stopDictation,15000);buttons();
+  // still starting (the icon and the line) while the browser asks for the microphone; listening, for 15 s at most, once it has started
+  dictation=rec;buttons();
+  rec.onstart=()=>{if(dictation===rec){rec.deadline=setTimeout(()=>stopDictation(),15000);say(LISTENING);dictating(true);}};
   rec.onresult=e=>{
     if(dictation!==rec||document.hidden)return;
     const result=e.results[0];
     if(result?.isFinal){
-      const field=$("objective"), text=(field.value.trim()+" "+result[0].transcript.trim()).trim();
-      field.value=text.slice(0,MAX);say("Review the dictated question, then submit it yourself.");field.focus();
+      const before=pocketAsk.ask.value, heard=String(result[0].transcript);
+      // at the field's 300 characters dictation stops and says so: nothing past it is dropped unsaid (C7); the count
+      // is on screen from 80 % of the limit (ask.mjs)
+      const cut=[...(String(before).trim()+" "+heard.trim()).trim()].length>MAX;
+      pocketAsk.ask.setDraft(dictated(before,heard));
+      stopDictation(cut?AT_LIMIT:"Review the dictated question, then send it yourself.");
+      pocketAsk.ask.focus();
+      return;
     }
     stopDictation();
   };
-  rec.onerror=rec.onend=()=>{if(dictation===rec)stopDictation();};
-  say("Microphone active · dictating on this device");
-  dictating(true);
-  try{rec.start();}catch{stopDictation();say("Dictation unavailable. Type your question.");}
-};
-$("objective").oninput=()=>{const f=$("objective");f.removeAttribute("aria-invalid");f.setAttribute("aria-describedby","objectivecount");buttons();};$("researchmode").onchange=buttons;
-$("researchform").onsubmit=async e=>{
-  e.preventDefault();
-  const data=body(), objective=data.objective;
-  if(busy||!paired||!research||!objective||[...objective].length>MAX||bytes(data)>MAX_BYTES)return;
+  // the browser refused the microphone (the person, or a policy), or it ended with nothing heard (silence)
+  rec.onerror=e=>{if(dictation===rec)stopDictation(e?.error==="not-allowed"||e?.error==="service-not-allowed"?REFUSED:STOPPED);};
+  rec.onend=()=>{if(dictation===rec)stopDictation();};
+  try{rec.start();}catch{stopDictation("Dictation unavailable. Type your question.");}
+}
+// The ask box's Send (ask-pocket.mjs): the submit handler as before, its outcome given back for the ask box to say
+// (ask-state.mjs fromSubmit, today's sentences). data: {objective}, no kind of research (the Spark chooses).
+// Pocket's own checks, before anything leaves the device: the ask box says their outcome without "Sending…"
+function precheck(data){
+  const objective=data.objective, chars=[...objective].length, size=bytes(data);
+  if(chars>MAX)return {kind:"too-long",chars,limit:MAX};
+  if(size>MAX_BYTES)return {kind:"too-long",bytes:size,limit:MAX_BYTES};
   const found=privateKinds(objective);
-  if(found.length){
-    const words=found.map(k=>PRIVATE_WORDS[k]), list=words.length>1?words.slice(0,-1).join(", ")+" and "+words.at(-1):words[0];
-    const f=$("objective");f.setAttribute("aria-invalid","true");f.setAttribute("aria-describedby","objectivecount researchmsg");
-    say("Nothing was sent. The question contains "+list+". Remove personal details and submit again.");f.focus();return;
-  }
-  busy=true;buttons();const g=generation, item=outbox.entry(data,window.pocketSpark?.());
+  return found.length?{kind:"refused",kinds:found}:null;
+}
+async function submitQuestion(data){
+  const early=precheck(data);
+  if(early)return early;
+  const g=generation, item=outbox.entry(data,window.pocketSpark?.());
   try{
-    const {id}=await call("research_submit",outbox.request(item));if(g!==generation)return;
-    $("objective").value="";sharing=false;layout();say("Queued on your Spark. Its research worker runs it; this page follows each stage.");
-    await refresh();if(g!==generation)return;
-    if(workerRunning===false)say("Queued on your Spark, but "+NO_WORKER.charAt(0).toLowerCase()+NO_WORKER.slice(1)+": it waits until your owner starts one.");
-    await openTask(id);
+    const {id}=await call("research_submit",outbox.request(item));
+    if(g!==generation)return {kind:"task",task:{id}};
+    sharing=false;layout();
+    // "Queued" is said at once, as before; the list is refreshed after it, and the line says so when that refresh
+    // finds no research worker running (today's second sentence); then the task opens on Research
+    setTimeout(async()=>{
+      await refresh();if(g!==generation)return;
+      if(workerRunning===false)pocketAsk.workerMissing(id);   // the value this refresh read (C13)
+      openTask(id);
+    });
+    return {kind:"task",task:{id}};
   }catch(err){
     // Out of reach, or a reply Pocket cannot confirm: the question may or may not have arrived. It waits here with
-    // its key; sending it again later queues it at most once (outbox.mjs).
-    if((err.status===0&&!["not_paired","no_pin"].includes(err.code))||err.code==="unverified"){
-      try{
-        await keepWaiting(item);
-        if($("objective").value.trim()===objective){$("objective").value="";sharing=false;}
-        say(err.code==="unverified"?"Pocket could not confirm your Spark's reply, so the question waits on this device and is asked again. It is never queued twice."
-          :"Your Spark is out of reach, so the question waits on this device. Pocket sends it once your Spark answers.");
-        outboxTries=0;heldBy="network";scheduleOutbox();
-      }catch(e){say((e.message||"Could not keep the question.")+" Nothing was stored; the question is still in the field.");}
-    }else if(g===generation)fail(err);
+    // its key; sending it again later queues it at most once (outbox.mjs). The ask box empties the field.
+    if(keeps(err)){
+      try{await keepWaiting(item);}
+      catch(e){return {kind:"offline",kept:false,message:e?.message||""};}
+      sharing=false;outboxTries=0;heldBy="network";scheduleOutbox();
+      return {kind:"offline",kept:true,unverified:err.code==="unverified"};
+    }
+    if(g===generation&&err.status===404)fail(err);   // research is off on the Spark: the ask box goes, the note says why
+    return outcomeOfError(err);
   }
-  finally{busy=false;buttons();}
-};
+}
+// The actions on the ask box's line: the task it is about (open, cancel, continue), the questions waiting (send now,
+// and edit or remove the one the Spark refused as written)
+function askAction(action,about){
+  if(action==="send-now"){outboxTries=0;heldBy=null;drain(true);return;}
+  if(action==="edit"||action==="remove"){
+    const r=allWaiting().find(x=>x.outbox.state==="refused");
+    if(r)(action==="edit"?editWaiting:removeWaiting)(r);
+    return;
+  }
+  if(!about)return;
+  if(action==="open"){document.dispatchEvent(new CustomEvent("pocketgo",{detail:"research"}));openTask(about);}
+  else if(action==="cancel")cancelTask(about);
+  else if(action==="continue")continueTask(about,true);
+}
 $("outboxsend").onclick=()=>{outboxTries=0;heldBy=null;drain(true);};
 document.addEventListener("pocketpair",e=>{
   const next=!!e.detail?.paired, allowed=next&&e.detail?.research===true, pushes=allowed&&e.detail?.push===true;
@@ -931,14 +1003,14 @@ document.addEventListener("pocketpair",e=>{
   if(current&&!current.saved)close();
   drawList();layout();drawNode();refresh();loadPush();drawOptOut();drawOutbox();
   // the shared question is in the composer: pocket-boot.mjs opens Presence, where it is, and focuses the field there
-  if(sharing&&research&&paired&&$("objective").value){document.dispatchEvent(new CustomEvent("pocketask"));$("objective").focus();}
+  if(sharing&&research&&paired&&pocketAsk.ask.value){document.dispatchEvent(new CustomEvent("pocketask"));pocketAsk.ask.focus();}
 });
 drawOptOut();
 document.addEventListener("pocketvault",()=>{drawSaved();drawOutbox();moveIntoVault();});
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){
     away=new Set(tasks.filter(active).map(t=>t.id));
-    generation++;clearTimeout(timer);clearTimeout(listTimer);clearTimeout(outboxTimer);outboxTimer=0;stopDictation();close();$("objective").value="";sharing=false;layout();
+    generation++;clearTimeout(timer);clearTimeout(listTimer);clearTimeout(outboxTimer);outboxTimer=0;stopDictation();close();pocketAsk.ask.clear();sharing=false;layout();
   }
   else refresh();
 });
@@ -960,9 +1032,12 @@ if(shared!==undefined){
   sharing=true;
   if(!shared)say("Pocket can summarize shared web links (http or https) only. Nothing was sent.");
   else if([...(SUMMARIZE+shared)].length>MAX||bytes({objective:SUMMARIZE+shared})>MAX_BYTES)say("That link is too long for a 300-character question. Nothing was sent.");
-  else{$("objective").value=SUMMARIZE+shared;say("Shared link ready. Review the question, then submit it yourself.");}
+  else{pocketAsk.ask.setDraft(SUMMARIZE+shared);say("Shared link ready. Review the question, then send it yourself.");}
 }
-speechGate().then(R=>{$("dictate").hidden=!R;});
+// The microphone icon dictates only where this device can dictate on the device itself (and the Spark offers no voice)
+speechGate().then(R=>pocketAsk.setDictate(!!R));
+// The microphone in the ask box: only while the paired Spark offers voice (pocket-voice.mjs writes pocketCaps.voice)
+document.addEventListener("pocketcaps",()=>pocketAsk.setVoice(window.pocketCaps?.voice===true));
 // Back online: the first send is the check that the Spark answers (one request; out of reach, it waits again).
 window.addEventListener("online",()=>{buttons();if(heldBy!=="spark")drain();});window.addEventListener("offline",buttons);
 drawSaved();drawOutbox();

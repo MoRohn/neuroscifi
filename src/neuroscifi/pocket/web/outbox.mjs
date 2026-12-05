@@ -9,18 +9,16 @@ export const OUTBOX_DAYS=7, MAX_WAITING=10;
 const DAY=86400000;
 
 // A waiting question in the vault's row shape (field-model.mjs liveRows keeps a "week" row seven days).
+// No kind of research: the owner's words of 2026-12-04 removed the selector, and the Spark chooses (package ASK-B).
 export function entry(data,spark,now=Date.now(),id=crypto.randomUUID()){
   const question={objective:data.objective,state:"waiting",note:"",spark:spark?.key||null,tries:0};
-  if(data.mode)question.mode=data.mode;
   return {id,created:now,keep:"week",outbox:question};
 }
 export const waiting=rows=>rows.filter(r=>r?.outbox);
-// What is sent: the question as it was written, with its key. Nothing else from the device.
+// What is sent: the question as it was written, with its key. Nothing else from the device: a question kept before the
+// selector went keeps its kind in the vault, and it is not sent.
 export function request(item){
-  const data={objective:item.outbox.objective};
-  if(item.outbox.mode)data.mode=item.outbox.mode;
-  data.request=item.id;
-  return data;
+  return {objective:item.outbox.objective,request:item.id};
 }
 // Questions that may be sent now to the Spark whose key is pinned, oldest first. A question written for another
 // Spark (an earlier pairing) is never sent to this one.

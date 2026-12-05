@@ -7,42 +7,87 @@
 //     sent after the failure still does.
 //   - Nothing is sent by itself while the device is offline; the outbox timer keeps its turn, so a question held by the
 //     Spark's "not now" is not stuck. Send now still tries. The same waiting question is never sent twice at once.
+//   - Package ASK-B: a question is asked through the shared ask box (ask-pocket.mjs, with the real presence/web/ask.mjs
+//     and ask-state.mjs, and a stand-in for voice-talk.mjs's microphone): no request carries a kind of research; the
+//     dictated question is cut by code point; a saved finding's size is counted in bytes.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {webcrypto} from "node:crypto";
+import {registerHooks} from "node:module";
+import {pathToFileURL} from "node:url";
 import vm from "node:vm";
 import * as nodeKey from "../../src/neuroscifi/pocket/web/node-key.mjs";
 
 const WEB = new URL("../../src/neuroscifi/pocket/web/", import.meta.url);
 const realTimeout = globalThis.setTimeout;
+// The page serves the adapter at /ask-pocket.mjs, beside /presence/ and /voice/: the same mapping here. The microphone
+// is a stand-in (voice_talk_check.mjs tests the real one).
+const TALK = "export function mountTalk(parent, o) { globalThis.__talk = o; const node = parent.ownerDocument.createElement('span');"
+  + " parent.append(node); return { node, button: node, setDisabled() {}, dispose() {},"
+  + " setDictation(d) { (globalThis.__dictation ||= []).push(d); } }; }";
+registerHooks({
+  resolve(specifier, context, next) {
+    if (context.parentURL?.endsWith("/pocket/web/ask-pocket.mjs")) {
+      if (specifier === "./voice/voice-talk.mjs") return {url: `data:text/javascript,${encodeURIComponent(TALK)}`, shortCircuit: true};
+      if (specifier.startsWith("./presence/")) return {url: pathToFileURL(new URL("../../src/neuroscifi/presence/web/" + specifier.slice(11), import.meta.url).pathname).href, shortCircuit: true};
+    }
+    return next(specifier, context);
+  },
+});
 
 // ---- a small DOM ------------------------------------------------------------------------------------------------
 const byId = new Map();
 function element(tag = "div") {
-  return {
+  const e = {
     tagName: tag.toUpperCase(), textContent: "", value: "", hidden: false, disabled: false, checked: false, id: "",
     className: "", dataset: {}, style: {}, attributes: {}, kids: [], tabIndex: 0,
     classList: {add() {}, remove() {}, toggle() {}, contains: () => false},
-    append(...c) { this.kids.push(...c); }, prepend(...c) { this.kids.unshift(...c); },
-    replaceChildren(...c) { this.kids = [...c]; }, remove() {},
-    setAttribute(k, v) { this.attributes[k] = String(v); }, getAttribute(k) { return this.attributes[k] ?? null; },
+    adopt(c) { if (c && typeof c === "object") { if (c.parentNode) c.parentNode.kids = c.parentNode.kids.filter(k => k !== c); c.parentNode = this; } return c; },
+    append(...c) { this.kids.push(...c.map(k => this.adopt(k))); }, prepend(...c) { this.kids.unshift(...c.map(k => this.adopt(k))); },
+    replaceChildren(...c) { this.kids = c.map(k => this.adopt(k)); }, remove() {},
+    // an id set by a script (the ask box builds its own parts) is found by getElementById, as in a page
+    setAttribute(k, v) { this.attributes[k] = String(v); if (k === "id") { this.id = String(v); byId.set(this.id, this); } },
+    getAttribute(k) { return this.attributes[k] ?? null; },
     removeAttribute(k) { delete this.attributes[k]; }, hasAttribute(k) { return k in this.attributes; },
-    focus() { document.activeElement = this; }, scrollIntoView() {}, addEventListener() {},
+    focus() { document.activeElement = this; }, scrollIntoView() {},
+    getBoundingClientRect: () => ({top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0}),   // no layout here
+    addEventListener(type, f) { (this.listeners[type] ||= []).push(f); },
+    removeEventListener(type, f) { this.listeners[type] = (this.listeners[type] || []).filter(x => x !== f); },
+    dispatch(type) {   // bubbles, as the ask box's listeners expect
+      const ev = {type, target: this, key: "", preventDefault() {}};
+      for (let n = this; n; n = n.parentNode) for (const f of [...(n.listeners?.[type] || [])]) f(ev);
+    },
     contains(x) { return x === this || this.kids.some(k => typeof k === "object" && k.contains?.(x)); },
     querySelector() { return null; }, querySelectorAll() { return []; },
     get firstChild() { return this.kids[0] ?? null; },
   };
+  // not enumerable: the check prints a list's rows with JSON.stringify, which must not walk up or out of them
+  Object.defineProperties(e, {parentNode: {value: null, writable: true}, listeners: {value: {}},
+    ownerDocument: {get: () => globalThis.document}, childNodes: {get: () => e.kids}});
+  return e;
 }
 for (const m of readFileSync(new URL("index.html", WEB), "utf8").matchAll(/\bid="([^"]+)"/g)) byId.set(m[1], element());
-const $ = id => { assert(byId.has(id), "no #" + id + " in index.html"); return byId.get(id); };
+const $ = id => { assert(byId.has(id), "no #" + id + " in index.html or the ask box"); return byId.get(id); };
 const docListeners = {}, winListeners = {};
 const on = (bag) => (name, f) => { (bag[name] ||= []).push(f); };
 globalThis.document = {
-  hidden: false, activeElement: null, getElementById: $, createElement: element, createTextNode: s => s,
+  hidden: false, activeElement: null, getElementById: id => byId.get(id) ?? null, createElement: element,
+  createElementNS: (ns, tag) => element(tag), createTextNode: s => s,
   querySelectorAll: () => [], addEventListener: on(docListeners), hasFocus: () => true,
   dispatchEvent(ev) { for (const f of docListeners[ev.type] || []) f(ev); return true; },
 };
-globalThis.window = {addEventListener: on(winListeners), isSecureContext: true};
+globalThis.window = {addEventListener: on(winListeners), isSecureContext: true,
+  dispatchEvent(ev) { for (const f of winListeners[ev.type] || []) f(ev); return true; }};   // nsf:capture (dictation)
+document.defaultView = window;
+// the ask box's announcement waits on the page's own clock: a real one, so the fake clock below holds only the page's
+// timers (the outbox's turn, mobile.js's retries)
+const realClear = globalThis.clearTimeout;
+window.setTimeout = (f, ms) => realTimeout(f, ms); window.clearTimeout = id => realClear(id);
+// A question asked through the ask box: typed (when given), then Send, as a person does
+const ask = (text) => {
+  if (text !== undefined) { $("objective").value = text; $("objective").dispatch("input"); }
+  $("researchform").dispatch("submit");
+};
 const storage = new Map();
 globalThis.localStorage = {getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k)};
 Object.defineProperty(globalThis, "navigator", {value: {onLine: true, userAgent: "node", platform: "", maxTouchPoints: 0,
@@ -67,6 +112,7 @@ const held = [];        // requests whose reply the check releases
 let hold = new Set();   // routes whose next request is held
 const failing = new Set();   // routes that do not reach the Spark (the network fails) while online
 let submitReply = () => ({status: 201, body: {id: "task-1"}});
+let workerReply = true;   // research_list's worker_running
 async function signed(status, path, nonce, body) {
   const raw = new TextEncoder().encode(JSON.stringify(body));
   const sig = await webcrypto.subtle.sign({name: "Ed25519"}, keys.privateKey, await nodeKey.canonicalResponse(status, path, nonce, raw));
@@ -79,7 +125,7 @@ function answer(route, data) {
   if (route === "state") return {status: 200, body: {records: [], prediction: {}, muted: [], research: true, push: false}};
   if (route === "episodes") return {status: 200, body: {episodes: []}};
   if (route === "research_submit") return submitReply(data);
-  if (route === "research_list") return {status: 200, body: {tasks: [], worker_running: true}};
+  if (route === "research_list") return {status: 200, body: {tasks: [], worker_running: workerReply}};
   if (route === "node_enrol") return {status: 200, body: {state: "none"}};
   return {status: 404, body: {error: "not_found"}};
 }
@@ -112,7 +158,7 @@ const release = route => { const i = held.findIndex(h => h.route === route); ass
 vm.runInThisContext(readFileSync(new URL("mobile.js", WEB), "utf8"), {filename: "mobile.js"});
 const reach = [], realReach = window.pocketReach;
 window.pocketReach = ok => { reach.push(ok); realReach(ok); };   // what research-ui.mjs reports, recorded on its way
-await import(new URL("research-ui.mjs", WEB));
+const R = await import(new URL("research-ui.mjs", WEB));
 
 // ---- paired, and offline while the list asked for at pairing is still on its way (the e2e test's third POST) -----
 hold = new Set(["research_list"]);
@@ -122,8 +168,7 @@ await settle();
 assert.equal($("linkstate").textContent, "Paired with Spark");
 assert.equal(held.length, 1, "the list asked for at pairing is held");
 navigator.onLine = false; fire("offline");
-$("objective").value = "What is the latest Zephyr compiler?";
-await $("researchform").onsubmit({preventDefault() {}});
+ask("What is the latest Zephyr compiler?");
 await settle();
 assert.equal($("researchmsg").textContent, "Your Spark is out of reach, so the question waits on this device. Pocket sends it once your Spark answers.");
 assert.equal(waitingShown(), 1);
@@ -169,8 +214,7 @@ $("researchrefresh").onclick();
 await settle();
 assert.equal(held.length, 1);
 submitReply = () => "network";
-$("objective").value = "Compare two compilers";
-await $("researchform").onsubmit({preventDefault() {}});
+ask("Compare two compilers");
 await settle();
 assert.equal(waitingShown(), 1);
 assert.equal($("linkstate").textContent, "Paired · Spark unreachable");
@@ -194,8 +238,7 @@ assert.equal($("linkstate").textContent, "Paired with Spark");
 // A question waits (lost reply). A list is asked for after that; then mobile.js's own request fails (the Spark went
 // away); then the list's reply arrives. It was sent before the latest failure, so it sends nothing.
 submitReply = () => "network";
-$("objective").value = "A third question";
-await $("researchform").onsubmit({preventDefault() {}});
+ask("A third question");
 await settle();
 assert.equal(waitingShown(), 1);
 hold = new Set(["research_list"]);
@@ -240,12 +283,11 @@ assert.equal(submits().length, before + 1);
 
 // ---- the Spark said "not now", then the device goes offline: the question is not stuck ----------------------------
 submitReply = () => ({status: 429, body: {error: "rate_limited"}});
-$("objective").value = "A fourth question";
-await $("researchform").onsubmit({preventDefault() {}});   // 429 at submit: refused now, not kept
+ask("A fourth question");   // 429 at submit: refused now, not kept
 await settle();
 assert.equal(waitingShown(), 0);
 submitReply = () => "network";
-await $("researchform").onsubmit({preventDefault() {}});   // the field still holds it: out of reach now, so it waits
+ask();   // the field still holds it: out of reach now, so it waits
 await settle();
 assert.equal(waitingShown(), 1);
 submitReply = () => ({status: 429, body: {error: "rate_limited"}});
@@ -267,4 +309,177 @@ fireTimers(turn[0]);
 await settle();
 assert.equal(submits().length, before + 1, "the kept turn sends it");
 assert.equal(waitingShown(), 0);
+
+// ---- the ask box (package ASK-B) ----------------------------------------------------------------------------------
+// No request carries a kind of research (the owner's words of 2026-12-04): the question and its key only
+assert(submits().length >= 6 && submits().every(r => Object.keys(r.data).sort().join() === "objective,request"),
+  "no research_submit carries a mode: " + JSON.stringify(submits().map(r => r.data)));
+// Queued: today's sentence on the ask box's line, the field emptied
+submitReply = () => ({status: 201, body: {id: "task-5"}});
+ask("Is numpy 2.5.5 recommended?");
+await settle();
+assert.equal($("researchmsg").textContent, "Queued on your Spark. Its research worker runs it; this page follows each stage.");
+assert.equal($("objective").value, "");
+// Pocket's own privacy check: nothing is sent, the field keeps the question and is marked
+before = submits().length;
+ask("Mail jo@example.org about numpy");
+await settle();
+assert.equal(submits().length, before, "nothing is sent");
+assert.equal($("researchmsg").textContent, "Nothing was sent. The question contains an e-mail address. Remove personal details and send again.");
+assert.equal($("objective").getAttribute("aria-invalid"), "true");
+assert.equal($("objective").value, "Mail jo@example.org about numpy");
+// No More and no Dictate button (owner decision ASK-ANSWERS: Dictate folds into the microphone icon); the icon only
+// while the paired Spark offers voice or this device dictates on the device (node has no recognizer)
+assert.equal(byId.has("askmorebtn")||byId.has("askmore"), false, "no More");
+assert.equal(byId.has("dictate"), false, "no Dictate button");
+assert.equal($("askvoice").hidden, true, "no microphone before the Spark says it offers voice");
+assert.deepEqual(globalThis.__dictation.at(-1), {on: false, live: false, starting: false}, "and the icon does not dictate here");
+window.pocketCaps = {...window.pocketCaps, voice: true}; document.dispatchEvent({type: "pocketcaps"});
+assert.equal($("askvoice").hidden, false, "the microphone once it does");
+window.pocketCaps = {...window.pocketCaps, voice: false}; document.dispatchEvent({type: "pocketcaps"});
+assert.equal($("askvoice").hidden, true, "and not once it does not");
+// Dictation into the field: cut to 300 characters by code point, never half of an emoji (a lone surrogate)
+const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const heard = R.dictated("a", "🙂".repeat(400));
+assert.equal([...heard].length, 300, "300 characters");
+assert(!lone.test(heard), "no half of an emoji");
+assert.equal(R.dictated(" Is numpy ", " recommended "), "Is numpy recommended");
+// Dictation driven through the icon (fix round 1 of ASK-B: C2, C7, and C12, which replaced two matches of the source
+// text): a fake on-device recognizer, its availability check held until the check releases it
+const made = [], gates = [];
+class FakeRecognizer {
+  static available() { return new Promise((ok) => { gates.push(ok); }); }
+  constructor() { made.push(this); this.started = 0; this.aborted = 0; }
+  start() { this.started += 1; }
+  abort() { this.aborted += 1; }
+}
+FakeRecognizer.prototype.processLocally = false;
+window.SpeechRecognition = FakeRecognizer;
+const tapMic = () => globalThis.__talk.onDictate();
+const icon = () => globalThis.__dictation.at(-1);
+const open = async () => { for (const ok of gates.splice(0)) ok("available"); await settle(); };
+const heardSay = (rec, words) => rec.onresult({results: [Object.assign([{transcript: words}], {isFinal: true})]});
+// C2: two quick taps inside the check's wait: the first shows the start, the second cancels it; no recognizer is made
+tapMic();
+assert.deepEqual(icon(), {on: true, live: false, starting: true}, "a tap: the icon shows the start in flight");
+tapMic();
+assert.equal(icon().starting, false, "a second tap inside the wait cancels the start");
+await open();
+assert.equal(made.length, 0, "two quick taps: no recognizer at all (none runs on unseen)");
+// C2: a tap, then the page hidden inside the wait; a tap, then another page: cancelled, nothing made
+tapMic();
+document.hidden = true; document.dispatchEvent({type: "visibilitychange"}); document.hidden = false;
+await open();
+assert.equal(made.length, 0, "the page hidden while starting: no recognizer");
+tapMic();
+$("main").getBoundingClientRect = () => ({width: 0});   // a page of no width here: the dock is not placed
+window.pocketAsk.layout();
+await open();
+assert.equal(made.length, 0, "another page while starting: no recognizer");
+assert.equal(icon().starting, false, "and the icon is back at rest");
+// Fix round 2 of ASK-B, M1 and L12: the state line follows the microphone, and the line and the icon never disagree:
+// "Starting dictation…" while the icon starts (the on-device check, then the browser's permission prompt), "Microphone
+// active · dictating on this device" only once the recognizer has started (the icon live), and a sentence of its own
+// once it stops (the icon at rest)
+const STARTING = "Starting dictation…", LISTENING = "Microphone active · dictating on this device", STOPPED = "Dictation stopped.";
+const line = () => $("researchmsg").textContent;
+const agree = (what) => {
+  assert.equal(line() === STARTING, icon().starting === true, what + ": the line says it starts exactly while the icon does");
+  assert.equal(line() === LISTENING, icon().live === true, what + ": the line says it listens exactly while the icon does");
+};
+// the starts cancelled above (a second tap, a hidden page, another page): the line said each stopped
+assert.equal(line(), STOPPED, "a start cancelled (a tap, a hidden page, another page): the line says it stopped");
+// starting: the icon and the line say it while the device is checked, and still while the browser asks for the microphone
+$("objective").value = "Is numpy"; $("objective").dispatch("input");
+tapMic();
+assert.equal(line(), STARTING, "starting: said at once");
+agree("starting, the device checked");
+await open();
+assert.equal(made.length, 1, "one tap, one recognizer");
+assert.deepEqual([made[0].started, icon().starting, icon().live, line()], [1, true, false, STARTING],
+  "the browser's permission prompt: still starting, never \"active\"");
+agree("starting, the permission prompt up");
+// started: only once the recognizer says so; its 15 s limit runs from then, not while the prompt is up (third review, low 4)
+const limits = armed(15000).length;
+made[0].onstart();
+assert.deepEqual([icon().live, line()], [true, LISTENING], "started: the icon live and the line says the microphone is active");
+assert.equal(armed(15000).length, limits + 1, "the 15 s limit starts when the recognizer has started");
+agree("started");
+// what it hears goes into the field (dictated(), cut by code point), then it stops by itself and says what to do
+heardSay(made[0], " recommended ");
+await settle();
+assert.equal($("objective").value, R.dictated("Is numpy", " recommended "), "what it heard is in the field");
+assert.equal(line(), "Review the dictated question, then send it yourself.");
+assert.deepEqual([made[0].aborted, icon().live], [1, false], "one result, then it stops by itself");
+agree("a result");
+// stopped by a second tap while it listens
+tapMic();
+await open();
+made[1].onstart();
+tapMic();
+assert.deepEqual([made.length, made[1].aborted, icon().live, line()], [2, 1, false, STOPPED], "a second tap stops a listening dictation, and says so");
+agree("stopped by a tap");
+// silence: it ends with nothing heard
+tapMic();
+await open();
+made[2].onstart();
+made[2].onend();
+assert.deepEqual([made[2].aborted, icon().live, line()], [1, false, STOPPED], "silence: it ends, and the line says it stopped");
+agree("silence");
+// refused: the browser did not allow the microphone (the prompt answered no); never said to be active
+tapMic();
+await open();
+assert.equal(line(), STARTING, "the prompt is up");
+made[3].onerror({error: "not-allowed"});
+assert.deepEqual([made[3].aborted, icon().live, icon().starting, line()], [1, false, false, "The microphone was not allowed. Type your question."],
+  "refused: the icon at rest, and the line says so");
+agree("refused");
+// C7: at the field's 300 characters dictation stops and says so; the icon at rest; the count on screen
+$("objective").value = "x".repeat(290); $("objective").dispatch("input");
+tapMic();
+await open();
+made.at(-1).onstart();
+heardSay(made.at(-1), "one two three four five six");
+await settle();
+assert.equal([...$("objective").value].length, 300, "the field holds 300 characters");
+const AT_LIMIT = "Dictation stopped at the 300-character limit; the words after it were not added. Review the question, then send it yourself.";
+assert.equal(line(), AT_LIMIT, "the words past the limit are not dropped unsaid");
+assert.deepEqual([made.at(-1).aborted, icon().live, icon().starting], [1, false, false], "dictation stopped, the icon at rest");
+agree("the limit");
+assert.equal($("objectivecount").textContent, "300 of 300 characters", "the count is on screen");
+assert.equal(made.length, 5, "at most one recognizer at any time, and only per tap");
+// L7: with the field already at its 300 characters the microphone does not listen: the limit's sentence at once
+const checked = gates.length;
+tapMic();
+assert.deepEqual([gates.length, made.length, icon().starting, icon().live, line()], [checked, 5, false, false, AT_LIMIT],
+  "the field full: no check, no recognizer, the icon at rest, the limit's sentence");
+agree("the field full");
+// L5: a check that has not settled after 5 s ends by itself, as recognition that is unavailable; released later, it
+// makes no recognizer
+$("objective").value = "Is numpy"; $("objective").dispatch("input");
+tapMic();
+assert.equal(armed(5000).length, 1, "the start has 5 s");
+fireTimers(5000);
+assert.deepEqual([icon().starting, line()], [false, "On-device recognition unavailable. Type your question."], "5 s: the icon at rest, the page's sentence");
+agree("a start that did not settle");
+await open();
+assert.equal(made.length, 5, "the check released later: no recognizer");
+$("objective").value = ""; $("objective").dispatch("input");
+// C13: the line about a new question says "no research worker" only when the refresh after the Send finds none
+workerReply = false;
+$("researchrefresh").onclick();
+await settle();
+workerReply = true;
+submitReply = () => ({status: 201, body: {id: "task-6"}});
+ask("Is Go 1.23 stable?");
+await settle();
+assert.equal($("researchmsg").textContent, "Queued on your Spark. Its research worker runs it; this page follows each stage.",
+  "not the worker's absence the last list showed: it may have started since");
+fireTimers(undefined);
+await settle();
+assert.equal($("researchmsg").textContent.includes("no research worker"), false, "the refresh found it running: nothing said");
+// A saved finding is limited in bytes: a report in another alphabet is counted as the vault stores it (UTF-8)
+const big = {id: "t", research: {objective: "q", report: {answer: [{text: "é".repeat(40000)}]}}};
+assert(JSON.stringify(big).length < 64000 && R.savedBytes(big) > 64000, "40000 é are 80000 bytes: " + R.savedBytes(big));
+console.log("Passed the ask box: no kind of research, Queued and the privacy check on its line, no More, the microphone only where it works, dictation cut by code point, a saved finding counted in bytes.");
 console.log("Passed research outbox with mobile.js: an older reply (after a research-ui.mjs or mobile.js failure) never sends, marks the Spark reachable or resets the retry; a fresh one does; nothing is sent offline and a held question keeps its turn; one send at a time.");

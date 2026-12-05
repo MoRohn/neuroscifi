@@ -561,13 +561,15 @@ def test_research_counter_counts_bytes(research_spark, new_page):
     question = "量子" * 150
     page.locator("#objective").fill(question)
     size = len(json.dumps({"objective": question}, ensure_ascii=False, separators=(",", ":")).encode())
-    expect(page.locator("#objectivecount")).to_have_text(f"300 / 300 characters · {size} / 1024 bytes")
+    assert size <= 1024, size                      # within its bytes: the count is the console's (ASK-B fix round 1, B4)
+    expect(page.locator("#objectivecount")).to_have_text("300 of 300 characters")
     expect(page.locator("#researchsubmit")).to_be_enabled()
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
     page.evaluate("document.getElementById('objective').value = 'a' + '\\u0001'.repeat(299)")  # 6 bytes each in JSON
     page.locator("#objective").dispatch_event("input")
-    expect(page.locator("#objectivecount")).to_contain_text("too long to send")
+    over = len(json.dumps({"objective": "a" + "\u0001" * 299}, ensure_ascii=False, separators=(",", ":")).encode()) - 1024
+    expect(page.locator("#objectivecount")).to_have_text(f"Too long by {over} bytes.")
     expect(page.locator("#researchsubmit")).to_be_disabled()
 
 

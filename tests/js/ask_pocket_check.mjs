@@ -1,0 +1,427 @@
+// Pocket's adapter for the shared ask box (src/neuroscifi/pocket/web/ask-pocket.mjs; PRESENCE_ARCHITECTURE.md §7.3;
+// package ASK-B) under node, no browser: its stateless mappings (the request body, which failures the outbox keeps,
+// the Spark's refusals, a page's sentence on the one line), and mountPocketAsk in a small fake DOM with the real ask.mjs
+// and ask-state.mjs and a recording stand-in for voice-talk.mjs's control. No request carries a kind of research (the
+// owner's words of 2026-12-04: "the 'kind of research' selector should be removed and the model/system should automate
+// and select automatically"). Run by tests/presence/test_ask_pocket_js.py.
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const WEB = `${ROOT}src/neuroscifi/`;
+// The page serves the adapter at /ask-pocket.mjs, beside /presence/ and /voice/: the same mapping here. The microphone
+// is a stand-in that records what the adapter asks of it (voice_talk_check.mjs tests the real one).
+const TALK = 'export function mountTalk(parent, o) { const t = globalThis.__talk = { o, held: [], node: parent.ownerDocument.createElement("span"),'
+  + ' button: parent.ownerDocument.createElement("button") }; t.node.append(t.button); parent.append(t.node);'
+  + ' t.setDisabled = (on) => t.held.push(on); t.dict = []; t.setDictation = (d) => t.dict.push(d); return t; }';
+registerHooks({
+  resolve(specifier, context, next) {
+    if (context.parentURL?.endsWith('/pocket/web/ask-pocket.mjs')) {
+      if (specifier === './voice/voice-talk.mjs') return { url: `data:text/javascript,${encodeURIComponent(TALK)}`, shortCircuit: true };
+      if (specifier.startsWith('./presence/')) return { url: pathToFileURL(`${WEB}presence/web/${specifier.slice(11)}`).href, shortCircuit: true };
+    }
+    return next(specifier, context);
+  },
+});
+const P = await import('../../src/neuroscifi/pocket/web/ask-pocket.mjs');
+const A = await import('../../src/neuroscifi/presence/web/ask-state.mjs');
+const L = A.TEXT.pocket.line;
+
+let checks = 0;
+const ok = (cond, msg) => { assert.ok(cond, msg); checks += 1; };
+const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks += 1; };
+
+// ---- 1. the request body: the question alone ------------------------------------------------------------------------
+eq(P.requestBody('  Is numpy 2.5.5 recommended?\n'), { objective: 'Is numpy 2.5.5 recommended?' }, 'the question, trimmed at its ends');
+eq(P.requestBody('a\n\tb'), { objective: 'a\n\tb' }, 'its newlines and tabs as typed');
+for (const bad of [null, undefined, 7, {}]) eq(P.requestBody(bad), { objective: '' }, `not a text: ${String(bad)}`);
+ok(!/mode/.test(P.requestBody.toString()), 'no kind of research is written');
+eq({ ...P.IDS }, { form: 'researchform', field: 'objective', send: 'researchsubmit', count: 'objectivecount', status: 'researchmsg',
+  say: 'researchsay', voice: 'askvoice' }, 'the research form\'s ids, researchmode gone, and no More (ASK-ANSWERS)');
+
+// ---- 2. which failures the outbox keeps the question for (research-ui.mjs, the submit handler at ASK-A) -------------
+for (const [e, kept] of [[{ status: 0 }, true], [{ status: 0, code: 'unverified' }, true], [{ status: 200, code: 'unverified' }, true],
+  [{ status: 0, code: 'not_paired' }, false], [{ status: 0, code: 'no_pin' }, false], [{ status: 429 }, false], [{ status: 404 }, false],
+  [{ status: 400, code: 'private_data' }, false], [null, false], [undefined, false], [new Error('boom'), false]]) {
+  eq(P.keeps(e), kept, `keeps ${JSON.stringify(e)}`);
+}
+
+// ---- 3. any other failure: today's sentence for it (research-ui.mjs fail()) -------------------------------------------
+const said = (e) => A.fromSubmit(P.outcomeOfError(e), { app: 'pocket' }).line;
+eq(said({ status: 429, code: 'rate_limited' }), L.hourly, '429');
+eq(said({ status: 400, code: 'private_data' }), L.refusedBySpark, 'the Spark\'s privacy refusal');
+eq(A.fromSubmit(P.outcomeOfError({ status: 400, code: 'private_data' }), { app: 'pocket' }).invalid, true, 'which marks the field');
+eq(said({ status: 403 }), L.pairing, '403');
+eq(said({ status: 507 }), L.paused, '507');
+eq(said({ status: 409, code: 'daily_budget' }), L.dailyBudget, 'the daily budget');
+eq(said({ status: 404 }), L.notAvailable, 'research off on the Spark');
+eq(said({ status: 0, code: 'no_pin' }), L.noPin, 'no pinned key');
+eq(said({ status: 0, code: 'not_paired' }), '', 'the pairing dropped here: mobile.js says why');
+eq(said({ status: 503 }), 'Your Spark could not do that right now (error 503). Try again in a moment.', 'any other status');
+for (const bad of [new Error('boom'), null, { status: '500' }, { status: 4.5 }, { status: 600 }]) eq(P.outcomeOfError(bad), { kind: 'thrown' }, 'the page\'s own error');
+
+// ---- 4. a page's sentence on the one line ---------------------------------------------------------------------------
+const pm = P.pageModel('Evidence review loaded.');
+eq([pm.from, pm.state, pm.line, pm.tone, pm.primary, pm.secondary, Object.isFrozen(pm)], ['page', 'empty', 'Evidence review loaded.', 'normal', null, null, true],
+  'a page message: no actions, the next input replaces it');
+eq(P.pageModel(7).line, '', 'only a text');
+
+// ---- 5. mountPocketAsk in a fake DOM --------------------------------------------------------------------------------
+class Node {
+  constructor(tag, doc) { this.tagName = tag.toUpperCase(); this.ownerDocument = doc; this.childNodes = []; this.parentNode = null;
+    this.attributes = new Map(); this.listeners = new Map(); this.value = ''; this.checked = false; this.dataset = {}; }
+  get hidden() { return this.attributes.has('hidden'); }
+  set hidden(v) { if (v) this.attributes.set('hidden', ''); else this.attributes.delete('hidden'); }
+  get disabled() { return this.attributes.has('disabled'); }
+  set disabled(v) { if (v) this.attributes.set('disabled', ''); else this.attributes.delete('disabled'); }
+  setAttribute(k, v) { assert.ok(k !== 'style' && !/^on/i.test(k), k); this.attributes.set(k, String(v)); }
+  getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
+  removeAttribute(k) { this.attributes.delete(k); }
+  append(...kids) {
+    for (const k of kids) {
+      const n = typeof k === 'string' ? { text: k, parentNode: null } : k;
+      if (n.parentNode) n.parentNode.childNodes = n.parentNode.childNodes.filter((c) => c !== n);
+      n.parentNode = this;
+      this.childNodes.push(n);
+    }
+  }
+  replaceChildren(...kids) { this.childNodes = []; this.append(...kids); }
+  remove() { if (this.parentNode) this.parentNode.childNodes = this.parentNode.childNodes.filter((c) => c !== this); this.parentNode = null; }
+  contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
+  addEventListener(t, fn) { if (!this.listeners.has(t)) this.listeners.set(t, []); this.listeners.get(t).push(fn); }
+  removeEventListener(t, fn) { this.listeners.set(t, (this.listeners.get(t) ?? []).filter((f) => f !== fn)); }
+  dispatch(type, props = {}) {
+    const ev = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...props };
+    for (let n = this; n; n = n.parentNode) for (const fn of [...(n.listeners?.get(type) ?? [])]) fn(ev);
+    return ev;
+  }
+  click() { this.dispatch('click'); }
+  focus() { this.ownerDocument.activeElement = this; }
+  set textContent(t) { this.replaceChildren(String(t)); }
+  get textContent() { return this.childNodes.map((c) => (c.text !== undefined ? c.text : c.textContent)).join(''); }
+}
+const all = (n) => [n, ...(n.childNodes ?? []).filter((c) => c.tagName).flatMap(all)];
+const tick = () => new Promise((r) => setImmediate(r));
+
+function pocket() {
+  // the page's clock: timers are kept until the check runs them (later(ms)); the window's resize listener is kept
+  const timers = new Map();
+  let next = 0;
+  const win = { setTimeout: (fn, ms) => { timers.set(next += 1, { fn, ms }); return next; }, clearTimeout: (id) => { timers.delete(id); },
+    addEventListener() {} };
+  const later = (ms) => { for (const [id, t] of [...timers]) if (t.ms === ms) { timers.delete(id); t.fn(); } };
+  const doc = { activeElement: null, defaultView: win };
+  doc.createElement = (t) => new Node(t, doc);
+  doc.createElementNS = (ns, t) => new Node(t, doc);
+  doc.body = new Node('body', doc);
+  doc.getElementById = (id) => all(doc.body).find((x) => x.getAttribute('id') === id) ?? null;
+  const holder = new Node('div', doc);
+  doc.body.append(holder);
+  const calls = { submit: [], act: [], voice: 0, check: [], dictate: 0, cancel: 0 };
+  let answer = () => ({ kind: 'task', task: { id: 'task-1' } });
+  const box = P.mountPocketAsk(holder, {
+    submit: async (body) => { calls.submit.push(body); return answer(body); },
+    check: (body) => { calls.check.push(body); return /@/.test(body.objective) ? { kind: 'refused', kinds: ['email'] } : null; },
+    act: (action, about) => calls.act.push([action, about]),
+    openVoice: () => { calls.voice += 1; },
+    dictate: () => { calls.dictate += 1; },
+    cancelDictation: () => { calls.cancel += 1; },
+  });
+  const $ = (id) => doc.getElementById(id);
+  const line = () => $('researchmsg').textContent;
+  const send = async (text) => { box.ask.field.value = text; box.ask.field.dispatch('input'); $('researchform').dispatch('submit'); await tick(); await tick(); };
+  const press = (action) => all($('researchform')).find((n) => n.getAttribute('data-action') === action)?.dispatch('click');
+  return { doc, box, calls, $, line, send, press, later, timers, talk: globalThis.__talk, answer: (a) => { answer = a; } };
+}
+const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, created: 1, keep: 'week', outbox: { objective: 'q', state, note, spark, tries: 0 } });
+
+{
+  // the ids; the one speech control (owner decision ASK-ANSWERS: Dictate folds into the microphone icon, no More):
+  // voice mode where the Spark offers voice, else dictation where the phone dictates, else no icon
+  const p = pocket();
+  for (const id of Object.values(P.IDS)) ok(p.$(id), `#${id} is in the page`);
+  ok(p.box.ask.slots.voice.contains(p.talk.node) && p.$('askvoice') === p.box.ask.slots.voice, 'the microphone is in the ask box');
+  eq(p.talk.o.app, 'pocket', 'with Pocket\'s words for a page that is not secure');
+  p.talk.o.onOpenVoice();
+  eq(p.calls.voice, 1, 'its first use opens the voice page (the page\'s own call)');
+  p.talk.o.onDictate();
+  eq(p.calls.dictate, 1, 'a tap in dictation mode is the page\'s own dictate()');
+  const mode = () => [p.box.ask.slots.voice.hidden, p.talk.dict.at(-1)];
+  eq(mode(), [true, { on: false, live: false, starting: false }], 'no icon before the paired Spark offers voice or the phone can dictate');
+  ok(!all(p.doc.body).some((n) => /more/i.test(n.getAttribute('id') ?? '') || /ask-more/.test(n.getAttribute('class') ?? '')),
+    'no More anywhere, and no Dictate button');
+  p.box.setVoice(true);
+  eq(mode(), [false, { on: false, live: false, starting: false }], 'the Spark offers voice: the icon switches to voice mode');
+  p.box.setVoice('yes');
+  eq(mode(), [true, { on: false, live: false, starting: false }], 'only an explicit true counts');
+  p.box.setDictate(true);
+  eq(mode(), [false, { on: true, live: false, starting: false }], 'no voice, the phone dictates: the same icon dictates into the field');
+  p.box.setVoice(true);
+  eq(mode(), [false, { on: false, live: false, starting: false }], 'both: voice mode wins');
+  p.box.setVoice(false);
+  p.box.dictating(true);
+  eq(mode(), [false, { on: true, live: true, starting: false }], 'listening: the icon\'s live state');
+  p.box.setVoice(true);
+  eq(mode(), [false, { on: true, live: true, starting: false }], 'a dictation that listens stays shown and stoppable when voice comes');
+  p.box.setDictate(false);
+  p.box.setVoice(false);
+  eq(mode(), [false, { on: true, live: true, starting: false }], 'even when the gate says no more dictation: until it ends');
+  p.box.dictating(false);
+  eq(mode(), [true, { on: false, live: false, starting: false }], 'ended, neither: no icon');
+  p.box.setDictate(true);
+  eq(mode(), [false, { on: true, live: false, starting: false }], 'and back where the phone dictates');
+  // fix round 1 of ASK-B, C2: the start in flight is shown (and named, voice-talk.mjs), a change of page cancels it
+  p.box.dictating('starting');
+  eq(mode(), [false, { on: true, live: false, starting: true }], 'starting: the icon shows the start in flight');
+  p.box.setVoice(true);
+  eq(mode(), [false, { on: true, live: false, starting: true }], 'and keeps it, cancellable, when voice comes');
+  p.box.setVoice(false);
+  p.box.layout();
+  eq(p.calls.cancel, 1, 'another page while starting: the page cancels the start');
+  p.box.dictating(false);
+  p.box.layout();
+  eq(p.calls.cancel, 1, 'another page at rest cancels nothing');
+  p.box.dictating(true);
+  p.box.layout();
+  eq(p.calls.cancel, 1, 'nor while listening (dictation goes on, stoppable from the attention chip)');
+  p.box.dictating(false);
+  ok(!('setMore' in p.box) && !('closeMore' in p.box), 'the adapter has no More to show or close');
+}
+
+{
+  // a Send: the body, the microphone held while it is in flight, the accepted task followed stage by stage
+  const p = pocket();
+  let release;
+  p.answer(() => new Promise((r) => { release = r; }));
+  await p.send('  Is numpy 2.5.5 recommended? ');
+  eq(p.calls.submit, [{ objective: 'Is numpy 2.5.5 recommended?' }], 'the question alone, no mode');
+  eq(p.talk.held, [true], 'the microphone is held while the question is sent');
+  eq(p.line(), L.sending, 'today\'s "Sending your question…"');
+  release({ kind: 'task', task: { id: 'task-1' } });
+  await tick(); await tick();
+  eq(p.talk.held, [true, false], 'and released after');
+  eq(p.line(), L.queued, 'Queued: today\'s sentence');
+  eq(p.box.ask.value, '', 'the field emptied');
+  eq(p.box.following(), 'task-1', 'the ask box follows the task it sent');
+  p.box.follow({ id: 'task-1', status: 'queued' });
+  eq(p.line(), L.queued, 'the poll\'s first "Queued" does not replace the sentence that says more');
+  p.box.follow({ id: 'other', status: 'reading' });
+  eq(p.line(), L.queued, 'another task changes nothing');
+  p.box.follow({ id: 'task-1', status: 'reading', spent: { searches: 3, pages: 2 } });
+  eq(p.line(), 'Reading · step 2 of 4 · 3 searches, 2 pages so far', 'a new stage: today\'s stageText');
+  p.box.say('Evidence review loaded.');
+  p.box.follow({ id: 'task-1', status: 'reading', spent: { searches: 3, pages: 2 } });
+  eq(p.line(), 'Evidence review loaded.', 'the same stage again: the page\'s own sentence stays');
+  p.press('cancel');
+  eq(p.calls.act.at(-1), undefined, 'a page message offers no action');
+  p.box.follow({ id: 'task-1', status: 'reading', spent: { searches: 4, pages: 2 } });
+  p.press('cancel');
+  eq(p.calls.act.at(-1), ['cancel', 'task-1'], '"Cancel research" is about the task the ask box sent');
+  p.box.follow({ id: 'task-1', status: 'completed' });
+  eq([p.line(), p.box.following()], ['Completed', null], 'finished: no longer followed');
+  p.press('open');
+  eq(p.calls.act.at(-1), ['open', 'task-1'], '"Open" opens it');
+  p.box.follow({ id: 'task-1', status: 'reading' });
+  eq(p.line(), 'Completed', 'a finished task is not followed again');
+  p.box.track('task-2');
+  p.box.follow({ id: 'task-2', status: 'failed' });
+  p.press('continue');
+  eq(p.calls.act.at(-1), ['continue', 'task-2'], 'a continued task is followed (research-ui.mjs continueTask)');
+}
+
+{
+  // the Spark has no research worker running: the outcome says so (ask.mjs gives fromSubmit the outcome's workerMissing)
+  const p = pocket();
+  p.answer(() => ({ kind: 'task', task: { id: 'task-9' }, workerMissing: true }));
+  await p.send('q');
+  eq(p.line(), L.queuedNoWorker, 'today\'s "Queued on your Spark, but your Spark has no research worker running…"');
+  p.box.follow({ id: 'task-9', status: 'queued' }, true);
+  eq(p.line(), L.queuedNoWorker, 'and the poll\'s first "Queued" does not replace it');
+  p.answer(() => ({ kind: 'task', task: { id: 'task-10' }, workerMissing: 'yes' }));
+  await p.send('q');
+  eq(p.line(), L.queued, 'only an explicit true');
+  // learnt after the outcome (research-ui.mjs refreshes the list after "Queued" is said): the line says it then
+  p.box.workerMissing('task-9');
+  eq(p.line(), L.queued, 'not for a task the line is no longer about');
+  p.box.workerMissing('task-10');
+  eq(p.line(), L.queuedNoWorker, 'for the task just queued');
+  p.press('open');
+  eq(p.calls.act.at(-1), ['open', 'task-10'], 'with its Open');
+  p.box.follow({ id: 'task-10', status: 'queued' }, true);
+  eq(p.line(), L.queuedNoWorker, 'and the poll\'s first "Queued" does not replace it');
+  await p.send('q');
+  p.box.follow({ id: 'task-10', status: 'reading' });
+  p.box.workerMissing('task-10');
+  eq(p.line(), 'Reading · step 2 of 4', 'nor once the poll has moved on');
+}
+
+{
+  // every other outcome, each today's sentence; the field keeps the question unless it was accepted
+  const p = pocket();
+  const cases = [
+    [{ kind: 'offline', kept: true }, L.outOfReach, ''],
+    [{ kind: 'offline', kept: true, unverified: true }, L.unconfirmed, ''],
+    [{ kind: 'offline', kept: false, message: '10 questions are already waiting. Remove one first.' },
+      '10 questions are already waiting. Remove one first. Nothing was stored; the question is still in the field.', 'q'],
+    [{ kind: 'offline', kept: false, message: '' }, 'Could not keep the question. Nothing was stored; the question is still in the field.', 'q'],
+    [{ kind: 'refused', kinds: ['email', 'api_key'] }, 'Nothing was sent. The question contains an e-mail address and an API key. Remove personal details and send again.', 'q'],
+    [{ kind: 'web-off' }, L.notAvailable, 'q'],
+    [P.outcomeOfError({ status: 429 }), L.hourly, 'q'],
+    [{ kind: 'too-long', bytes: 1100, limit: 1024 }, L.shorten, 'q'],
+  ];
+  for (const [outcome, line, left] of cases) {
+    p.answer(() => outcome);
+    await p.send('q');
+    eq([p.line(), p.box.ask.value], [line, left], `${JSON.stringify(outcome)}`);
+  }
+  p.answer(() => { throw new Error('boom'); });
+  await p.send('q');
+  eq(p.line(), A.TEXT.both.unknownSubmit, 'a throw: it cannot tell, the question is still in the field');
+  eq(p.talk.held.at(-1), false, 'the microphone is released after a throw too');
+}
+
+{
+  // the outbox: drawn when what waits changes, never as an empty model; its actions are the outbox's, about no task
+  const p = pocket();
+  p.box.outbox([], true);
+  eq(p.line(), '', 'nothing waits: nothing drawn');
+  p.box.outbox([row('waiting', 'Your Spark is out of reach.')], false, { heldBy: 'network' });
+  eq(p.line(), 'Waiting to send “q” · Your Spark is out of reach.', 'what waits, named (C6), with the latest try\'s note');
+  p.press('send-now');
+  eq(p.calls.act.at(-1), ['send-now', null], '"Send now"');
+  p.box.say('Microphone active · dictating on this device');
+  p.box.outbox([row('waiting', 'Your Spark is out of reach.')], false, { heldBy: 'network' });
+  eq(p.line(), 'Microphone active · dictating on this device', 'the same rows again: not drawn again');
+  p.box.outbox([row('waiting', 'Your Spark is out of reach.')], true, { draining: true });
+  eq(p.line(), L.draining, 'sending what waits: "Sending…"');
+  p.box.say('Sent a waiting question to your Spark.');
+  p.box.outbox([], true);
+  eq(p.line(), 'Sent a waiting question to your Spark.', 'all sent: the page\'s own sentence (research-ui.mjs drain) stays');
+  p.box.outbox([row('waiting', 'Your Spark is out of reach.')], true, { draining: true });
+  p.box.outbox([], true);
+  eq(p.line(), '', 'all sent while the page said it elsewhere (on Your Spark): "Sending…" does not stay');
+  p.box.outbox([row('waiting', 'Your Spark is out of reach.')], true, { draining: true });
+  p.box.follow({ id: 'none' });
+  await p.send('q');
+  p.box.outbox([], true);
+  eq(p.line(), L.queued, 'a Send since: its outcome stays');
+  p.box.outbox([row('refused', L.refusedNote)], true);
+  eq(p.line(), L.refusedNote, 'a question the Spark refused as written');
+  p.press('edit');
+  eq(p.calls.act.at(-1), ['edit', null], 'Edit');
+  p.box.say('');
+  eq(p.line(), L.refusedNote, 'an empty sentence gives the line back to the question that waits (fix round 2, W1)');
+  p.box.outbox([], true);
+  eq([p.line(), p.box.waiting()], ['', false], 'none waits any more: the line goes');
+  p.box.say('');
+  eq(p.line(), '', 'and an empty sentence clears the line');
+}
+
+{
+  // fix round 2 of ASK-B, W1: while a question waits on this device, its line is the box's resting line. The sentence
+  // said at Send shows first and gives way to it after REST_MS; a sentence of the page cleared, the person's typing and
+  // the device going offline give way to it; a second question: "… and 1 more"; it goes only once none waits
+  const p = pocket();
+  const NOTE = 'Your Spark is out of reach.';
+  const waits = (objective, id) => ({ ...row('waiting', NOTE), id, outbox: { ...row('waiting', NOTE).outbox, objective } });
+  const one = [waits('Is numpy 2.5.5 recommended?', 'w1')];
+  const ONE = `Waiting to send “Is numpy 2.5.5 recommended?” · ${NOTE}`;
+  p.box.outbox(one, false, { heldBy: 'network' });
+  eq([p.line(), p.box.waiting()], [ONE, true], 'what waits is on the line');
+  p.box.say('Saved finding forgotten on this device.');
+  eq(p.line(), 'Saved finding forgotten on this device.', 'a sentence of the page shows');
+  p.box.ask.field.value = 'abc'; p.box.ask.field.dispatch('input');
+  eq(p.line(), ONE, 'typing: the waiting line again, never an empty line');
+  p.box.ask.field.value = 'abcd'; p.box.ask.field.dispatch('input');
+  eq(p.line(), ONE, 'and it stays while the person types');
+  p.box.ask.setAvailability({ send: true, online: false });
+  eq(p.line(), ONE, 'offline: no hint over it (the line already says it waits)');
+  p.box.say('');
+  eq(p.line(), ONE, 'a sentence cleared: the waiting line');
+  // Send while out of reach: the question is kept (research-ui.mjs keepWaiting draws the outbox while the Send is in
+  // flight, which the ask box does not draw then); the outcome's sentence first, the waiting line REST_MS later
+  const two = [...one, waits('Is Go 1.23 stable?', 'w2')];
+  p.answer(() => { p.box.outbox(two, false, { heldBy: 'network' }); return { kind: 'offline', kept: true }; });
+  await p.send('Is Go 1.23 stable?');
+  eq(p.line(), L.outOfReach, 'Send: the outcome\'s sentence first');
+  eq([...p.timers.values()].filter((t) => t.ms === P.REST_MS).length, 1, 'and the waiting line\'s turn is set');
+  p.later(P.REST_MS);
+  eq(p.line(), `Waiting to send “Is Go 1.23 stable?” and 1 more · ${NOTE}`, 'then the waiting line, the latest named and the other counted (L4)');
+  p.box.ask.field.value = 'x'; p.box.ask.field.dispatch('input');
+  eq(p.line(), `Waiting to send “Is Go 1.23 stable?” and 1 more · ${NOTE}`, 'typing does not remove it');
+  // a sentence said in the meantime is not replaced by the turn of an earlier Send
+  p.answer(() => ({ kind: 'offline', kept: true }));
+  await p.send('Third question');
+  p.box.say('Evidence review loaded.');
+  p.later(P.REST_MS);
+  eq(p.line(), 'Evidence review loaded.', 'a later sentence of the page is not replaced by the timer');
+  p.box.outbox([], true);
+  eq([p.line(), p.box.waiting()], ['Evidence review loaded.', false], 'all sent: the waiting line no longer comes back');
+  p.box.ask.field.value = 'y'; p.box.ask.field.dispatch('input');
+  eq(p.line(), L.offlineHere, 'typing, none waiting and the device offline: the hint again');
+}
+
+{
+  // Pocket's own checks (research-ui.mjs precheck): given the request body, before anything is sent; the refusal is
+  // said at once, the microphone is not held, the question stays
+  const p = pocket();
+  await p.send(' Mail jo@example.org ');
+  eq(p.calls.check, [{ objective: 'Mail jo@example.org' }], 'the check gets the body that would be sent');
+  eq([p.calls.submit.length, p.talk.held.length], [0, 0], 'nothing is sent, the microphone not held');
+  eq([p.line(), p.box.ask.value], ['Nothing was sent. The question contains an e-mail address. Remove personal details and send again.',
+    ' Mail jo@example.org '], 'today\'s sentence; the question stays as typed');
+  await p.send('Is numpy 2.5.5 recommended?');
+  eq(p.calls.submit, [{ objective: 'Is numpy 2.5.5 recommended?' }], 'a question it lets through is sent');
+}
+
+{
+  // a Send while a task line is shown starts afresh: the earlier task is no longer followed (B1)
+  const p = pocket();
+  await p.send('first');
+  p.answer(() => ({ kind: 'offline', kept: true }));
+  await p.send('second');
+  eq(p.box.following(), null, 'the earlier task is not followed');
+  p.box.follow({ id: 'task-1', status: 'reading' });
+  eq(p.line(), L.outOfReach, 'its stages no longer replace the newest outcome');
+}
+
+{
+  // fix round 1 of ASK-B, C9: the dock's place (placeDock), its keeper of the page's end and where the box may rise to
+  // (top) exist twice, here and in console.js. Their bodies are the same but for the names listed below, and for the
+  // one intended difference: Pocket's top() lets the field grow to under the header while the on-screen keyboard is open
+  const { readFileSync } = await import('node:fs');
+  const src = (rel) => readFileSync(fileURLToPath(new URL(`../../${rel}`, import.meta.url)), 'utf8');
+  const CONSOLE = src('src/neuroscifi/console/web/console.js'), POCKET = src('src/neuroscifi/pocket/web/ask-pocket.mjs');
+  const braced = (text, head) => {             // from head to the brace that closes the one after it
+    const at = text.indexOf(head);
+    ok(at >= 0, `found ${head}`);
+    let depth = 0;
+    for (let i = text.indexOf('{', at + head.length - 1); i < text.length; i += 1) {
+      if (text[i] === '{') depth += 1;
+      if (text[i] === '}' && --depth === 0) return text.slice(text.indexOf('{', at + head.length - 1), i + 1);
+    }
+    return '';
+  };
+  const between = (text, from, to) => { const a = text.indexOf(from), b = text.indexOf(to, a); ok(a >= 0 && b > a, `found ${from}`); return text.slice(a, b + to.length); };
+  const flat = (s) => s.replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim();
+  // Pocket's names -> the console's (its document and window are the page's own; its form is ask.root / IDS.form)
+  const NAMES = [['win.getComputedStyle(', 'getComputedStyle('], ['doc.documentElement', 'document.documentElement'],
+    ['doc.scrollingElement', 'document.scrollingElement'], ['new win.ResizeObserver', 'new ResizeObserver'], ['win.innerHeight', 'innerHeight'],
+    ['ask.root', "$('askForm')"], ["doc.querySelector('body > header')", "document.querySelector('header.shell-header')"],
+    ['$(IDS.form)', "$('askForm')"], ['document.documentElement.dataset.view', 'state.view'],
+    ['typeof win.ResizeObserver', 'typeof ResizeObserver'], ['win.addEventListener(', 'addEventListener(']];
+  const named = (s) => NAMES.reduce((t, [a, b]) => t.split(a).join(b), s);
+  const KEYBOARD = "if (document.documentElement.getAttribute('data-keyboard') === 'open') return { field: head + 8, state: head + 8 };";
+  eq(flat(named(braced(POCKET, 'function placeDock() {'))), flat(braced(CONSOLE, 'function placeDock() {')), 'placeDock: the console\'s');
+  // fix round 2, L3: the wiring too: main observed, the window's resize listened to, and the first call at mount
+  eq(flat(named(between(POCKET, "if (typeof win.ResizeObserver === 'function') new win.ResizeObserver(placeDock)", 'placeDock();'))),
+    flat(between(CONSOLE, "if (typeof ResizeObserver === 'function') new ResizeObserver(placeDock)", 'placeDock();')), 'placeDock\'s wiring: the console\'s');
+  eq(flat(named(between(POCKET, 'let dockH = ', "{ box: 'border-box' });"))), flat(between(CONSOLE, 'let dockH = ', "{ box: 'border-box' });")),
+    'the keeper of the page\'s end: the console\'s');
+  const top = flat(named(braced(POCKET, 'function top() {')));
+  eq(top.split(KEYBOARD).length, 2, 'top(): the keyboard\'s line, once');
+  eq(flat(top.replace(KEYBOARD, '')), flat(braced(CONSOLE, 'function askTop() {')), 'top(): the console\'s askTop() but for the keyboard\'s line');
+}
+
+console.log(`ask pocket check ok (${checks} checks)`);

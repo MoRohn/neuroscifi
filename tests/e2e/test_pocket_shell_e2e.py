@@ -151,10 +151,11 @@ def test_research_asked_for_before_pairing_opens_once_the_pairing_allows_it(spar
     page = new_page()
     page.goto(at(spark.url, "/" + address))
     landed(page, "presence")
-    expect(page.locator("#researchmsg")).to_have_text("")
+    expect(page.locator("#researchnote")).to_have_text("")
     pair(page)                                         # on Your Spark, where pairing happens
     landed(page, "research")
     assert page.evaluate("location.hash") == "#research"
+    expect(page.locator("#researchnote")).not_to_have_text(NOT_ALLOWED)
     expect(page.locator("#researchmsg")).not_to_have_text(NOT_ALLOWED)
     assert page.problems == [], page.problems
 
@@ -220,21 +221,24 @@ def test_a_research_request_kept_before_pairing_is_dropped_when_the_spark_says_n
 
 def test_a_paired_spark_without_research_refuses_its_address_in_its_own_words(bridge, new_page):
     """Paired with a Spark whose owner has research off, the Spark has answered: #research opens Presence and the
-    composer's status line says the Spark's own words. Forgetting the pairing and pairing again leaves none of them."""
+    page's note where the ask box stands says the Spark's own words (the ask box itself is not shown: it cannot send).
+    Forgetting the pairing and pairing again leaves none of them."""
     page = new_page()
     page.goto(bridge.url)
     pair(page)
     page.evaluate("location.hash = '#research'")
     landed(page, "presence")
     assert page.evaluate("location.hash") == "#presence"
-    expect(page.locator("#researchmsg")).to_have_text(NOT_ALLOWED)
-    expect(page.locator("#researchmsg")).to_be_visible()
+    expect(page.locator("#researchnote")).to_have_text(NOT_ALLOWED)
+    expect(page.locator("#researchnote")).to_be_visible()
+    expect(page.locator("#researchform")).to_be_hidden()
     nav.go(page, "spark")
     page.locator("#unpair").click()
     expect(page.locator("#linkstate")).to_have_text("Phone only")
     bridge.invite("test-only")
     pair(page)
     nav.go(page, "presence")
+    expect(page.locator("#researchnote")).to_have_text("")
     expect(page.locator("#researchmsg")).to_have_text("")
     assert page.problems == [], page.problems
 
@@ -464,7 +468,7 @@ def test_send_from_presence_without_visiting_research_first(spark, new_page):
 
 # the focused element's box, the composer's top and, on a phone or tablet held upright, the band's bottom
 CLEAR = """() => { const a = document.activeElement.getBoundingClientRect();
-    const ask = document.querySelector('.pocket-ask').getBoundingClientRect();
+    const ask = document.getElementById('researchform').getBoundingClientRect();
     const band = document.getElementById('stageAdjacent').getBoundingClientRect();
     return {id: document.activeElement.id || document.activeElement.textContent.slice(0, 40), top: a.top,
             bottom: a.bottom, ask: ask.top, band: band.bottom}; }"""
@@ -507,7 +511,7 @@ def test_research_keeps_focus_and_its_last_line_clear_of_the_composer(spark, new
     page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
     last = page.evaluate("""() => { const kids = [...document.querySelectorAll('#research *')].filter(e => e.checkVisibility()
         && e.getBoundingClientRect().height > 0); return Math.max(...kids.map(e => e.getBoundingClientRect().bottom)); }""")
-    assert last <= page.locator(".pocket-ask").bounding_box()["y"] + 0.5, last
+    assert last <= page.locator("#researchform").bounding_box()["y"] + 0.5, last
     nav.go(page, "spark")
     if page.locator("#notifyswitch").is_visible():                 # where this browser can show notifications
         page.locator("#notifyswitch").focus()
@@ -533,6 +537,8 @@ def test_a_route_to_research_says_its_page_once(spark, new_page):
     nav.go(page, "research")
     nav.go(page, "spark")
     page.wait_for_timeout(1600)                     # the entity's announcer has said what it had to say
+    # "Paired." has ended (6 s after pairing): on a slower engine its end fell inside the watched time (WebKit, whole file)
+    expect(page.locator("#message")).to_be_empty(timeout=8000)
     page.evaluate(LIVE)
     page.evaluate("location.hash = '#research'")
     landed(page, "research")
@@ -555,6 +561,8 @@ def test_without_its_boot_module_pocket_is_the_long_page_with_a_notice(bridge, n
     for section in ("home", "workspace", "sensor", "mark", "review", "localmem", "evening", "spark", "appearance"):
         expect(page.locator(f"#{section}")).to_be_visible()
     pair(page)
+    # the notice is not lost to "Paired.": it is back once the confirmation has had its 6 s (fix round 2 of ASK-B, L8)
+    expect(page.locator("#message")).to_have_text("This page did not load completely. Reload it.", timeout=10_000)
     expect(page.get_by_role("button", name="Forget this pairing and its records")).to_be_visible()
     page.locator("#session summary").click()
     page.locator("#listen").click()
@@ -641,23 +649,30 @@ def test_a_change_of_page_never_stops_hides_or_restarts_a_capture(spark, new_pag
     assert page.problems == [], page.problems
 
 
+# like a browser's, the recognizer says when it has started (its start event); only then is the microphone on for
+# dictation (fix round 2 of ASK-B, M1)
 FAKE_RECOGNITION = """(() => {
     class Fake { constructor(){ this.processLocally = false; window.__recognizers = (window.__recognizers || 0) + 1; }
       static async available(o){ return o.processLocally && o.langs.join() === 'en-US' ? 'available' : 'unavailable'; }
-      start(){ window.__recognition = this; } abort(){ window.__recognition = null; }
-      stop(){ this.onend && this.onend(); } }
+      start(){ window.__recognition = this; setTimeout(() => window.__recognition === this && this.onstart && this.onstart(), 50); }
+      abort(){ window.__recognition = null; } stop(){ this.onend && this.onend(); } }
     Fake.prototype.processLocally = false;
     window.SpeechRecognition = Fake; })()"""
 
 
 def test_dictation_and_marking_by_voice_light_the_chip_while_the_microphone_listens(spark, new_page):
-    page = new_page()
-    page.add_init_script(FAKE_RECOGNITION)
+    page = new_page(routed=True)
+    page.route("**/api/voice_status", lambda r: r.fulfill(status=200, content_type="application/json",
+                                                         body=json.dumps({"voice": False})))   # where voice is offered,
+    page.add_init_script(FAKE_RECOGNITION)                    # the icon is voice mode's (ASK-ANSWERS: voice wins)
     page.goto(spark.url)
     pair(page)
     page.locator("#emblem").click()
-    page.locator("#dictate").click()
+    mic = page.locator("#askvoice button")                     # Dictate is the microphone icon's (ASK-ANSWERS)
+    expect(mic).to_have_accessible_name("Dictate")             # this Spark offers no voice; the phone dictates
+    mic.click()
     expect(page.locator("#attention")).to_have_accessible_name("Microphone on")
+    expect(mic).to_have_attribute("data-state", "live")        # the live state on the icon
     nav.go(page, "evening")                                    # the dictation's own visibility rule stops it, not a route
     expect(page.locator("#attention")).to_have_accessible_name("Microphone on")
     page.locator("#attention").click()                         # dictation's own stop, from another page
@@ -793,13 +808,10 @@ LAYOUTS = [(360, 640), (390, 844), (430, 932), (820, 1180)]
 @pytest.mark.parametrize("size", LAYOUTS, ids=[f"{w}x{h}" for w, h in LAYOUTS])
 def test_presence_lands_where_the_spec_puts_it(spark, new_page, size):
     """The entity at §2.4's size, centred across the page; it, its word (16) and its line's row form one block centred
-    between the header and the composer's top; the composer is fixed above its bottom gap, 100 % − 2G wide (640 px on
-    a tablet), its field and Submit at least 44 px tall.
-
-    This holds the centring RULE for the composer as laid out. Pocket's composer is still today's research form (its
-    label, its counter and its kind of research around the field), taller than §3.5's 52 / 56 px, so the entity's
-    centre is higher than RESPONSIVE_SPEC §2.4's 41-43 % of the height: that figure is asserted in package 5F's test
-    once the composer has its spec height."""
+    between the header and the composer's top; the composer (the ask box's pill: nothing above it at rest) is fixed
+    above its bottom gap, §3.5's 52 px on a phone and 56 on a tablet, 100 % − 2G wide (640 px on a tablet), its field
+    and Send at least 44 px tall; so the entity's centre is at RESPONSIVE_SPEC §2.4's 41-43 % of the height (the spec's
+    own worked figures, 42.9 % at 390×844 and 43.2 % at 820×1180, read to the whole percent)."""
     w, h = size
     want = spec(w, h)
     page = new_page(w, h, reduced_motion="reduce")
@@ -808,19 +820,24 @@ def test_presence_lands_where_the_spec_puts_it(spark, new_page, size):
     page.locator("#emblem").click()
     landed(page, "presence")
     expect(page.locator("#researchform")).to_be_visible()
+    expect(page.locator("#researchform .ask-foot")).to_be_hidden()
     expect(page.locator("#presenceLine")).to_be_hidden()
     page.wait_for_timeout(300)
     entity = page.locator("#stageHero svg.pc-svg").bounding_box()
-    composer = page.locator(".pocket-ask").bounding_box()
+    composer = page.locator("#researchform .ask-bar").bounding_box()
+    assert abs(page.locator("#researchform").bounding_box()["y"] - composer["y"]) <= 0.5, "nothing above the pill at rest"
     assert abs(entity["width"] - want["entity"]) <= 2, (entity, want)
     assert abs(entity["x"] + entity["width"] / 2 - w / 2) <= 2, entity
     block = want["entity"] + want["word_gap"] + 16 + want["line_gap"] + want["line"]
     centre = want["header"] + (composer["y"] - want["header"] - block) / 2 + want["entity"] / 2
     assert abs(entity["y"] + entity["height"] / 2 - centre) <= 2, (entity, centre, composer)
+    assert 41 <= round(100 * (entity["y"] + entity["height"] / 2) / h) <= 43, (entity, h)
+    assert abs(composer["height"] - (52 if w < 600 else 56)) <= 0.5, composer
     assert abs(composer["y"] + composer["height"] - (h - want["gap"])) <= 1, (composer, want)
     assert abs(composer["width"] - want["width"]) <= 1 and abs(composer["x"] + composer["width"] / 2 - w / 2) <= 1, composer
-    assert page.locator(".pocket-ask").evaluate("f => getComputedStyle(f).position") == "fixed"
-    for control in ("#objective", "#researchsubmit", "#researchmode"):
+    assert page.locator("#researchform").evaluate("f => getComputedStyle(f).position") == "fixed"
+    expect(page.locator("#researchmode")).to_have_count(0)            # no kind of research (the owner's words, ASK-B)
+    for control in ("#objective", "#researchsubmit"):
         assert page.locator(control).bounding_box()["height"] >= 43.5, control
     word = page.locator("#stageHero .pc-word").bounding_box()
     assert entity["y"] + entity["height"] <= word["y"] and word["y"] + word["height"] <= composer["y"], (word, composer)
@@ -907,3 +924,39 @@ def test_no_page_scrolls_sideways_at_320_px(bridge, new_page, direction):
     assert box["width"] > 40 and 0 <= box["x"] and box["x"] + box["width"] <= 320, box
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert page.problems == [], page.problems
+
+
+# ---- ASK-B fix round 1, B3: wider than its column, Pocket's page is centred on the screen -------------------------------
+CENTRES = """() => { const c = (sel) => { const e = document.querySelector(sel); if (!e || !e.checkVisibility()) return null;
+    const b = e.getBoundingClientRect(); return b.width ? (b.left + b.right) / 2 : null; };
+  return { middle: document.documentElement.clientWidth / 2, content: c('#main'), hero: c('#stageHero'),
+           band: c('#stageAdjacent'), pill: c('#researchform .ask-bar'), bar: c('#messagebar') }; }"""
+STAYS = "() => { document.getElementById('message').textContent = 'Your Spark is unreachable. Check that this device is on the same network and Pocket is running on your Spark.'; }"
+
+
+@pytest.mark.parametrize("direction", ["ltr", "rtl"])
+@pytest.mark.parametrize("size", [(820, 1180), (1180, 820), (390, 844)], ids=["tablet", "tablet-sideways", "phone"])
+def test_the_page_is_centred_on_the_screen(spark, new_page, size, direction):
+    """B3: on Presence and on Research the entity's band, the content, the dock's pill and the message bar stand on
+    the screen's centre line (within 1 px), in both directions of text; a phone is as it was (its gutters are equal).
+    Held sideways, a tablet's Research keeps the entity's column at its start edge (§2.6), and the content, the pill
+    and the bar share one centre line beside it, as on the console (placeDock): there the screen's centre is not theirs."""
+    w, h = size
+    page = new_page(w, h)
+    page.goto(spark.url)
+    pair(page)
+    if direction == "rtl":
+        page.evaluate("document.documentElement.dir = 'rtl'")
+    for dest in ("presence", "research"):
+        nav.go(page, dest)
+        page.evaluate(STAYS)
+        page.wait_for_timeout(300)
+        m = page.evaluate(CENTRES)
+        parts = {k: v for k, v in m.items() if k != "middle" and v is not None}
+        assert {"content", "pill", "bar"} <= set(parts), (dest, m)
+        if (w, h) == (1180, 820) and dest == "research":
+            band = parts.pop("band")
+            assert abs(band - m["middle"]) > 100, m                             # the column at the start edge
+            assert all(abs(v - parts["content"]) <= 1 for v in parts.values()), (dest, m)
+            continue
+        assert all(abs(v - m["middle"]) <= 1 for v in parts.values()), (dest, direction, m)

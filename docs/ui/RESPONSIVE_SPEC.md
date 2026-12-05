@@ -560,10 +560,13 @@ alone, in the muted ink (6:1 and more on the pill, light and dark), without its 
 `disabled`): a tap says what Enter says; the disc, in the ink, comes with text (fix round 2, S1: a grey disc read as
 a broken button). Each is a 44 px slot (drawn discs 36). There is no kind
 of research: every question is sent as the automatic choice. **More** (`+`, on the left) exists only where the page
-gives it content: Pocket's Dictate (owner decision O18); the console has none. **Attach** is not built in the
+gives it content; no page gives it any: the console has none, and Pocket's Dictate folds into the microphone icon
+(owner decision O18, answered under ASK-ANSWERS: "Should fold into the microphone icon and be same layout/design to
+console for conformity in UI across devices"). **Attach** is not built in the
 console's ask box: uploads stay on the Artifacts page (`#artifacts`); the component keeps a slot for it at the left of
 the field, used by no page today. With the microphone and Send, the narrowest composer (288 px at 320×568) keeps the
-field 288 − 2 × 44 − 2 × 8 (padding) = **184 px**; with a third slot (Pocket's More) **140 px**, the field's floor.
+field 288 − 2 × 44 − 2 × 8 (padding) = **184 px**; with a third slot (More, which no page gives today) **140 px**, the
+field's floor.
 The microphone is also always in the menu (Voice).
 
 **What it holds, and nothing more.** The field and its button slots at rest; nothing else, and no space kept for
@@ -612,6 +615,20 @@ it; "Type instead" was 1291 px below the first screen):
   taller than the button with 8 px above and below, and the safe-area inset: fix round 2, S2), its end
   edge where the pill's icons end, as a button with the keyboard icon and the visible words "Type
   instead"; the page's own content scrolls clear of it. Its behaviour is unchanged (`PRESENCE_ARCHITECTURE.md` §7.3).
+
+**Pocket** (package ASK-B) has the same box (`PRESENCE_ARCHITECTURE.md` §7.1), on Presence and Research, and the
+rules above. Measured in Chromium, light and dark alike (`tests/e2e/test_pocket_composer_e2e.py`), the pill is 52 px
+on a phone and 56 on a tablet at rest and with a state line, where it does not move: its top at 470.6 (320×568), 536.8
+(360×640), 724.5 (390×844), 805.5 (430×932), 1029.6 (820×1180), 698.4 (1180×820), 306.8 (844×390), and at 200 % zoom
+336.2 (390×422) and 316.0 (640×400); with six lines the field stops at six lines or 40svh (160 px, 81 to 96 px where
+the entity's word is the limit sideways and zoomed) and scrolls. So Presence's hero is centred as §2.4 says (42.9 %
+of the height at 390×844, 43.2 % at 820×1180) and Presence fits a phone held sideways without scrolling. It has
+the console's layout (ASK-ANSWERS): no More; its microphone icon switches to voice mode while the paired Spark offers
+voice, else dictates into the field where the phone dictates on the device, else is not shown. Where the box cannot send (not paired, or research off on the Spark) it is not shown, and the page's
+note (`#researchnote`) stands in its place above the bottom gap, saying why. "Type instead" is on Pocket's Voice page
+on its own dock, as R5 says. With the on-screen keyboard open, `ask.mjs` writes `--vvh` and `--vv-top` and
+`data-keyboard="open"` (§3.6 steps 1-3 and 5) and the box stands 8 px above the keyboard; the rest of step 4 (Presence's
+root fixed, the line hidden, the 4 px gaps) is 6B's and not done.
 
 From the concept: the composer's radius is a third of its height on desktop and tablet (rx 9 on a 27-unit box) and
 37.5 % on the phone (rx 6 on 16), hence 18 px and 20 px. The concept draws it at 80 % of the frame's width on all
@@ -1147,7 +1164,17 @@ not require 3:1 of them, and every state is also told apart by shape (ACCESSIBIL
 - Forced colours: `Highlight`.
 - **Never hidden under fixed parts (WCAG 2.4.11):** `scroll-padding-top: calc(var(--header-h) + var(--safe-t) +
   8px)` on `html`; on phones, while the composer is fixed at the bottom, `scroll-padding-bottom: calc(var(--composer-h)
-  + var(--composer-gap-b) + 8px)`.
+  + var(--composer-gap-b) + 8px)`. After a re-layout (the dock or the page's content changes size) the ask box brings
+  a covered control into view one frame later (`ask.mjs` keepFocusClear, ASK-B), but never moves the page under a
+  person who put it there: only a control with the keyboard's focus (`:focus-visible`), only while the page has not
+  been scrolled since that control took the focus (a scroll the rule made does not count), and only where it is really
+  covered (at a point where its box meets the dock's, the header's or Pocket's message bar's, `elementFromPoint` finds
+  neither the control nor what holds it, such as the entity's open panel over the dock) (fix round 2 of ASK-B, M3).
+  What the tests hold: after each Tab the focused control is clear of the box once the page has settled, with a
+  deadline of 250 ms. The browser's own focus scroll does this wherever the page's bottom scroll padding is the box's
+  height; the rule above acts where that scroll cannot (the dock grows after the focus is set). The box's height
+  (`--ask-h`) is written one frame after its line changes: the worst measured was 2 frames (144 runs, on Pocket's
+  Research at 390 × 422 only).
 - Order: skip link, emblem, (compact entity), attention chip, menu button, then `main` (3B's test).
 - A 3 px ring around a 44 px target has an area well over a 2 px perimeter, so it also meets the stricter 2.4.13.
 
@@ -1212,7 +1239,7 @@ session fails at once with an error that names O10. It is never skipped quietly.
 | The old hero assertions are re-specified, not deleted: `test_presence.py:361-385` and `:584-618`, `test_ui_matrix.py:84-87` with its `STAGED` tuple (`:17`), `test_console_artifacts_e2e.py:146` (each one's old and new check: `PRESENCE_ARCHITECTURE.md` §3.5) | those files (extend) | 4A |
 | The move's stacking: during a header ↔ hero move, no ancestor of either host has an animation, `opacity` below 1, a `transform`, a `filter` or `will-change` (`getComputedStyle` sampled at 25, 50 and 75 % of the move); the raised host keeps its `position` (a sticky band or column stays sticky: its box does not move while the page scrolls during the move); the figure is above the header at 50 % (`elementFromPoint` at its centre returns the figure) | `tests/e2e/test_entity_continuity.py` (new) | 4A |
 | Full screen keeps the host: expanding an item on `#research` at 320×568, 820×1180 and 1440×900 leaves the figure in the band, strip or column at its §2.4 size, hides the follow-up composer and the second pane, and the item's box grows; the header's compact host stays empty | `tests/e2e/test_workspace_presenter_e2e.py` (new) | 5D |
-| Composer slots (ASK-A, owner's words of 2026-12-04, fix round 1 R1): the field, the microphone and Send always, at fixed places (to the pixel at rest, typed and cleared; Send its arrow alone and `aria-disabled` while the field is empty); at 288 px of composer width the field is at least 184 px with those two, 140 px with a third (Pocket's More). The pill does not move when a state opens above it (R2), the entity does not move in any state (R3), the dock on Research hides nothing and the pill stays where it is at the page's end (R4, M4), a state is whole above the pill and under the header (M2, M3), "Type instead" is in the first screen (R5) | `tests/e2e/test_console_composer_e2e.py` (`test_r1_…` to `test_r5_…`, and the sizes test); `tests/js/ask_check.mjs` for the slots; ASK-B's for Pocket | ASK-A, ASK-B |
+| Composer slots (ASK-A, owner's words of 2026-12-04, fix round 1 R1): the field, the microphone and Send always, at fixed places (to the pixel at rest, typed and cleared; Send its arrow alone and `aria-disabled` while the field is empty); at 288 px of composer width the field is at least 184 px with those two, 140 px with a third (the console's attach while upload is on, or a More no page gives today). The pill does not move when a state opens above it (R2), the entity does not move in any state (R3), the dock on Research hides nothing and the pill stays where it is at the page's end (R4, M4), a state is whole above the pill and under the header (M2, M3), "Type instead" is in the first screen (R5) | `tests/e2e/test_console_composer_e2e.py` (`test_r1_…` to `test_r5_…`, and the sizes test); `tests/js/ask_check.mjs` for the slots; ASK-B's for Pocket | ASK-A, ASK-B |
 | Sideways keyboard: at 844×390 with the visual viewport resized by 200 and 240 px, the composer (field and Send) is inside the visual viewport, the entity is 96 px and one scroll up, and nothing is in the header's compact host | `test_presence_touch_e2e.py` | 6B |
 | Composer text ≥ 16 px; radius 18/20; height 52/56; never hue | `tests/js/ask_check.mjs` (new, computed-style part in 5D's e2e) | 5A, 5D |
 | Keyboard open at 320×568 (visual viewport resized by 260 px): Presence: entity 164 ± 2, composer bottom inside the visual viewport, state word visible. Workspace (`#research`): entity 72 ± 2 in the band, content at least 104 − 2 px | `tests/e2e/test_presence_touch_e2e.py` (new) and a console e2e at 390×844; Chromium (WebKit: O10) | 6B |

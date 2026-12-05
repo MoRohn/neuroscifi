@@ -16,7 +16,7 @@ import re
 import time
 
 import pytest
-from playwright.sync_api import expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
 
 import nav
 from conftest import AXE, SHOTS
@@ -453,10 +453,65 @@ def test_nothing_focused_is_hidden_under_the_ask_box(research, new_page, size):
     hidden = []
     for _ in range(60):
         page.keyboard.press("Tab")
-        hit = page.evaluate(COVERED)
-        if hit:
-            hidden.append(hit)
+        # each Tab waits for the settled state, with a deadline: a covered focus is clear within frames (worst measured
+        # on Pocket's twin: 2 frames, ASK-B round 2)
+        try:
+            page.wait_for_function(f"() => ({COVERED})() === null", timeout=250)
+        except PlaywrightTimeoutError:
+            hidden.append(page.evaluate(COVERED) or "covered for 250 ms")
     assert hidden == [], hidden
+    assert page.problems == [], page.problems
+
+
+# a control of the page that lies partly under the header or the dock while it has the focus
+UNDER = """() => { const e = document.activeElement, form = document.getElementById('askForm');
+    if (!e || e === document.body || form.contains(e) || e.matches('a.skip')) return null;
+    const r = e.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || r.height > innerHeight / 2) return null;
+    const over = [document.querySelector('body > header'), form].filter((c) => c && !c.contains(e)).map((c) => c.getBoundingClientRect())
+      .filter((c) => c.width > 1 && c.height > 1 && r.left < c.right && r.right > c.left && r.top < c.bottom - 0.5 && r.bottom > c.top + 0.5);
+    return over.length ? (e.id || e.textContent.trim().slice(0, 40)) : null; }"""
+# focus the first control of the page that can be scrolled to 4 px above the dock, scrolled there
+LOW = """(sel) => { const form = document.querySelector(sel).getBoundingClientRect(), head = document.querySelector('body > header')
+      .getBoundingClientRect().bottom, max = document.documentElement.scrollHeight - innerHeight;
+    const all = [...document.querySelectorAll('main a[href], main button, main input, main summary, main [tabindex="0"]')]
+      .filter((e) => e.checkVisibility() && !e.closest(sel) && e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().height < 80);
+    for (const e of all) { const r = e.getBoundingClientRect(), y = scrollY + r.bottom - (form.top - 4);
+      if (y < 0 || y > max) continue;
+      scrollTo(0, y); const s = e.getBoundingClientRect();
+      if (s.top < head + 4) continue;
+      e.focus({ preventScroll: true });
+      if (document.activeElement === e) return e.id || e.textContent.trim().slice(0, 40); }
+    return null; }"""
+GROW = """(id) => { const f = document.getElementById(id); f.value = Array.from({ length: 8 }, (_, n) => 'line ' + n).join('\\n');
+    f.dispatchEvent(new Event('input', { bubbles: true })); }"""
+SETTLE = "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 100))))"
+
+
+@pytest.mark.parametrize("size", [(390, 844), (844, 390)], ids=["phone", "sideways"])
+def test_a_low_control_stays_clear_when_the_dock_grows(research, new_page, size):
+    """ASK-B fix round 1, C3 (both apps; the rule is the shared ask box's, ask.mjs keepFocusClear, and console.js is
+    unchanged): a control focused 4 px above the dock stays clear of it when the dock grows by six lines (the text
+    arrives while the focus is elsewhere): one frame later the page has brought it into view."""
+    web_on(research)
+    page = new_page(*size)
+    page.add_init_script(ERRORS)
+    page.goto(research.url)
+    landed(page)
+    nav.go(page, "research")
+    page.locator("#askObjective").fill(QUESTION)
+    page.locator("#askBtn").click()
+    expect(line(page)).to_contain_text("Research queued")
+    page.locator("#askObjective").fill("")
+    page.evaluate(SETTLE)
+    low = page.evaluate(LOW, "#askForm")
+    assert low, "a control just above the dock"
+    assert page.evaluate(UNDER) is None
+    page.evaluate(GROW, "askObjective")
+    page.evaluate(SETTLE)
+    assert page.evaluate("document.activeElement.id || document.activeElement.textContent.trim().slice(0, 40)") == low
+    assert page.evaluate(UNDER) is None, low
+    assert page.evaluate("window.__errors") == [], page.evaluate("window.__errors")
     assert page.problems == [], page.problems
 
 
@@ -1141,7 +1196,7 @@ EMPTY = """() => { const f = document.getElementById('askObjective'), b = f.getB
 
 @pytest.mark.parametrize("size", [(320, 568), (360, 640), (390, 844)], ids=["320x568", "360x640", "390x844"])
 def test_n1_the_empty_field_is_one_line_whatever_the_font(console, new_page, size):  # noqa: F811
-    """N1. Measured before the fix, with the wider font at 360x640: the placeholder "Ask a question to research…"
+    """N1. Measured before the fix, with the wider font at 360x640: the placeholder then (before "Ask anything…")
     wrapped in the 224 px field, the field was 64 px and the pill 72 instead of 52. Empty, the field is one line
     whatever the font: the placeholder never wraps (cut with an ellipsis), so the field is its least height (44) and the
     pill the phone's 52, on Presence and on Research; one character typed changes nothing."""
@@ -1322,3 +1377,106 @@ def test_n7h_the_field_s_room_follows_the_entity_s_word_when_it_wraps(console, n
     assert top >= wrapped[1] + wrapped[3] + 8 - 0.5 and pill[1] >= wrapped[1] + wrapped[3] - 0.5, (top, pill, wrapped)
     assert page.evaluate("window.__errors") == [], page.evaluate("window.__errors")
     assert page.problems == [], page.problems
+
+
+# ---- fix round 2 of ASK-B, M3: the shared box never moves the page under a person who put it there -----------------------
+
+# Two buttons and room are added to the page's content so that the page scrolls on every size; then the content changes
+# height, as a poll's redraw does (the code review's case: a clicked button, a wheel scroll, a poll)
+PROBE = """() => { const m = document.querySelector('main'), add = (tag, id, size) => { const e = document.createElement(tag);
+    e.id = id; if (size) e.style.blockSize = size + 'px'; else { e.type = 'button'; e.textContent = id; } m.append(e); return e; };
+  add('div', 'm3top', 700); add('button', 'm3before'); add('button', 'm3probe'); add('div', 'm3end', 1600); }"""
+STILL = """() => ({ y: scrollY, focused: document.activeElement.id, visible: document.activeElement.matches(':focus-visible'),
+    head: document.querySelector('header').getBoundingClientRect().bottom,
+    top: document.getElementById('m3probe').getBoundingClientRect().top })"""
+
+
+def scrolled_by_the_person(page, how):
+    """Focus #m3probe by a click or by Tab, scroll it under the header with the wheel, then change the content's
+    height; returns the page before and after."""
+    page.evaluate(PROBE)
+    page.locator("#m3before").scroll_into_view_if_needed()
+    if how == "pointer":
+        page.locator("#m3probe").click()
+    else:
+        page.locator("#m3before").click()
+        page.keyboard.press("Tab")
+    page.evaluate(SETTLE)
+    s = page.evaluate(STILL)
+    assert s["focused"] == "m3probe" and s["visible"] == (how == "keyboard"), s
+    w, h = page.viewport_size["width"], page.viewport_size["height"]
+    page.mouse.move(w / 2, h / 2)
+    page.mouse.wheel(0, s["top"] - s["head"] + 10)
+    page.wait_for_timeout(600)
+    before = page.evaluate(STILL)
+    assert before["top"] < before["head"], ("the person scrolled it under the header", before)
+    page.evaluate("() => { document.getElementById('m3end').style.blockSize = '1900px'; }")
+    page.evaluate(SETTLE)
+    page.evaluate(SETTLE)
+    return before, page.evaluate(STILL)
+
+
+@pytest.mark.parametrize("how", ["pointer", "keyboard"])
+def test_a_control_the_person_scrolled_under_the_header_stays_there(research, new_page, how):
+    """M3: a button clicked (or reached by Tab), then scrolled under the header with the wheel, then the content
+    changes height: the page stays where the person put it."""
+    web_on(research)
+    page = new_page(390, 844)
+    page.add_init_script(ERRORS)
+    page.goto(research.url)
+    landed(page)
+    nav.go(page, "research")
+    before, after = scrolled_by_the_person(page, how)
+    assert (after["y"], after["focused"]) == (before["y"], "m3probe"), (before, after)
+    assert page.evaluate("window.__errors") == [], page.evaluate("window.__errors")
+    assert page.problems == [], page.problems
+
+
+# the focused row of the entity's panel, whether its box meets the dock's, and the page's scroll
+# every element brought into view from now on (the rule's own scrollIntoView; where the row stands in a fixed or sticky
+# host a call moves nothing a person sees, so the call itself is what is counted)
+SPY = """() => { window.__brought = []; if (window.__spied) return; window.__spied = true;
+    const own = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (...a) { window.__brought.push(this.className || this.id || this.tagName); return own.apply(this, a); }; }"""
+PANEL_ROW = """(form) => { const e = document.activeElement, f = document.querySelector(form).getBoundingClientRect(),
+    r = e.getBoundingClientRect();
+    return { row: !!e.closest('.pc-panel'), meets: r.bottom > f.top + 0.5 && r.top < f.bottom && r.right > f.left && r.left < f.right,
+             y: scrollY, panel: document.querySelector('.pc-panel').scrollTop }; }"""
+
+
+def panel_row_over_the_dock(page, form, field):
+    """Open the entity's panel from the keyboard, Tab to its last row, let the dock grow by six lines: the page before
+    and after. The panel lies over the dock, so the row is not covered and nothing moves."""
+    page.evaluate("() => { const e = document.createElement('div'); e.style.blockSize = '1600px'; document.querySelector('main').append(e); }")
+    page.locator(".pc-toggle:visible").first.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator(".pc-panel")).to_be_visible()
+    for _ in range(40):
+        if page.evaluate("document.activeElement.matches('.pc-panel .pc-close')"):
+            break
+        page.keyboard.press("Tab")
+    page.evaluate(SETTLE)
+    before = page.evaluate(PANEL_ROW, form)
+    assert before["row"], before
+    page.evaluate(SPY)
+    page.evaluate(GROW, field)
+    page.evaluate(SETTLE)
+    page.evaluate(SETTLE)
+    return before, {**page.evaluate(PANEL_ROW, form), "brought": page.evaluate("window.__brought")}
+
+
+@pytest.mark.parametrize("size", [(390, 844)], ids=["phone"])   # where the panel meets the dock
+def test_a_row_of_the_entity_s_panel_over_the_dock_is_not_covered(console, new_page, size):  # noqa: F811
+    """M3: on a Workspace page (Research) the entity's panel is open with the keyboard's focus on its last row, and the
+    dock grows under it: the row lies over the dock, not under it, and the page does not move (pageMoved == 0)."""
+    page = new_page(*size)
+    page.add_init_script(ERRORS)
+    page.goto(console.url)
+    landed(page)
+    nav.go(page, "research")
+    before, after = panel_row_over_the_dock(page, "#askForm", "askObjective")
+    print(f"M3 panel {size}: {before} -> {after}")
+    assert after["meets"], ("the row's box meets the dock's once it has grown", after)
+    assert after["y"] - before["y"] == 0, ("pageMoved", before, after)
+    assert after["brought"] == [], ("the row lies over the dock: nothing is brought into view", after)
+    assert page.evaluate("window.__errors") == [], page.evaluate("window.__errors")

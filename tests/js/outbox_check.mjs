@@ -13,9 +13,14 @@ assert.equal(a.keep,"week");assert.equal(a.outbox.state,"waiting");assert.equal(
 assert.match(outbox.entry({objective:"x"},spark).id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 assert.notEqual(outbox.entry({objective:"x"},spark).id,outbox.entry({objective:"x"},spark).id);
 
-// What is sent: the question as written and its key, nothing else (no Spark key, no note, no count).
+// What is sent: the question as written and its key, nothing else (no Spark key, no note, no count). No kind of research
+// (the owner's words of 2026-12-04, package ASK-B): a kind given to entry() is not kept, and a row kept before the
+// selector went, which still holds one in the vault, is sent without it.
 assert.deepEqual(outbox.request(a),{objective:"What is the latest Zephyr compiler?",request:a.id});
-assert.deepEqual(outbox.request(b),{objective:"Compare two compilers",mode:"comparative",request:b.id});
+assert.deepEqual(outbox.request(b),{objective:"Compare two compilers",request:b.id});
+assert.equal("mode" in b.outbox,false,"entry() keeps no kind");
+const old={...b,outbox:{...b.outbox,mode:"comparative"}};
+assert.deepEqual(outbox.request(old),{objective:"Compare two compilers",request:b.id},"an older row's kind is not sent");
 
 // Due: oldest first, only for the pinned Spark, only those still waiting; field rows are ignored.
 const field={id:"f",created:now,features:{goal:["work","owner"]},outcome:"continued"};

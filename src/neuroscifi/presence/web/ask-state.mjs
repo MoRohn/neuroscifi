@@ -45,7 +45,7 @@ export const TEXT = Object.freeze({
   // sentences for input that says nothing true. No "Kind of research": the owner's words of 2026-12-04 removed the
   // selector, and every question is sent as the automatic choice.
   both: Object.freeze({
-    placeholder: 'Ask a question to research…', more: 'More', talk: 'Talk', attach: 'Choose files',
+    placeholder: 'Ask anything…', more: 'More', talk: 'Talk', attach: 'Choose files',
     unknown: 'Cannot tell what is happening with this question.',
     unknownSubmit: 'Cannot tell whether the question was sent. It is still in the field.',
     join: '{a} · {b}', cut: '{a}…', listMore: '{a}, {b}', listTwo: '{a} and {b}',
@@ -105,7 +105,7 @@ export const TEXT = Object.freeze({
     why: Object.freeze({ 'web-off': 'Turn on web access first.' }),
   }),
   pocket: Object.freeze({
-    label: Object.freeze({ field: 'Question for your Spark', send: 'Submit', open: 'Open', cancel: 'Cancel research',
+    label: Object.freeze({ field: 'Question for your Spark', send: 'Start research', open: 'Open', cancel: 'Cancel research',
       continue: 'Continue research', edit: 'Edit', remove: 'Remove', 'send-now': 'Send now' }),
     // research-ui.mjs LABEL
     task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
@@ -117,7 +117,7 @@ export const TEXT = Object.freeze({
       sending: 'Sending your question…',
       queued: 'Queued on your Spark. Its research worker runs it; this page follows each stage.',
       queuedNoWorker: 'Queued on your Spark, but your Spark has no research worker running: it waits until your owner starts one.',
-      refusedHere: 'Nothing was sent. The question contains {kinds}. Remove personal details and submit again.',
+      refusedHere: 'Nothing was sent. The question contains {kinds}. Remove personal details and send again.',
       outOfReach: 'Your Spark is out of reach, so the question waits on this device. Pocket sends it once your Spark answers.',
       unconfirmed: 'Pocket could not confirm your Spark\'s reply, so the question waits on this device and is asked again. It is never queued twice.',
       notKept: '{reason} Nothing was stored; the question is still in the field.',
@@ -130,18 +130,22 @@ export const TEXT = Object.freeze({
       owned: 'Another of your devices is driving this research right now. Ask it to hand it over.',
       notContinuable: 'Only a cancelled, partial or failed question can be continued.',
       hourly: 'Limit reached: up to 10 questions per hour from your linked devices together. Try again later.',
-      refusedBySpark: 'Refused by your Spark: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and submit again.',
+      refusedBySpark: 'Refused by your Spark: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again.',
+      // the same refusal of a question the person has changed since (fix round 1 of ASK-B, C5; the console's M1)
+      refusedBySparkEdited: 'Nothing was sent. Your Spark refused the question you sent because it contains personal details, and you have changed it since. Send it again when it is ready.',
       paused: 'Your Spark has paused new research because its storage needs attention. Nothing was queued. Try again after the owner frees space.',
       rejected: 'Your Spark rejected that request. Keep the question within 300 characters and 1024 bytes.',
       pairing: 'Your Spark no longer accepts this pairing. Pair again.',
       unreachable: 'Spark unreachable. Saved findings stay readable on this device.',
       status: 'Your Spark could not do that right now (error {status}). Try again in a moment.',
-      // the hint under Submit (research-ui.mjs buttons(), #researchsubmithint)
-      typeFirst: 'Type a question to enable Submit.',
-      shorten: 'Shorten the question to enable Submit.',
+      // a tap of Send with an empty field, and a question too long to send; the count (fix round 1 of ASK-B, B4 and C8:
+      // the console's words win; bytes are named only when the bytes, not the characters, are over; fix round 2, W2: the
+      // instruction is said once, on the line, so the count names only the bytes)
+      typeFirst: 'Type a question first.',
+      shorten: 'Shorten the question to send it.',
       offlineHere: 'This device is offline. Your question will wait here and be sent once your Spark answers.',
-      count: '{chars} / {limit} characters · {bytes} / {byteLimit} bytes',
-      countOver: '{count} · too long to send',
+      count: '{chars} of {limit} characters',
+      tooLongBytes: 'Too long by {over} bytes.',
       // stageText()
       cancelling: 'Cancelling…',
       queuedTask: 'Queued · waiting for your Spark\'s research worker',
@@ -151,6 +155,8 @@ export const TEXT = Object.freeze({
       // the outbox (drawOutbox, drain, refusedNote)
       draining: 'Sending…',
       waiting: 'Waiting to send',
+      waitingQuestion: 'Waiting to send “{question}”',   // the question that waits, named (fix round 1 of ASK-B, C6)
+      waitingMore: 'Waiting to send “{question}” and {n} more',   // and how many others wait (fix round 2, L4)
       refusedNote: 'Not sent: your Spark rejected it as written (at most 300 characters and 1024 bytes). Edit it or remove it.',
       sentOne: 'Sent a waiting question to your Spark.',
       sentMany: 'Sent {n} waiting questions to your Spark.',
@@ -170,8 +176,9 @@ export const TEXT = Object.freeze({
       wrong_family: 'Your Spark refused the request: this device\'s key belongs to another pairing.',
       reenrol: 'This device was enrolled as a research node before your Spark required signed requests. Enrol it again under “This device as a research node”; the owner confirms the fingerprint on the Spark console.',
     }),
-    // why Submit cannot be pressed (research-ui.mjs buttons(): not paired, or research off on the Spark)
-    why: Object.freeze({ unpaired: 'Pair with a research-enabled Spark to submit.' }),
+    // why Send cannot work: none on Pocket, whose ask box is not shown while it cannot send (not paired, or research off
+    // on the Spark; research-ui.mjs layout()), so no state showed the reason (fix round 2, W4)
+    why: Object.freeze({}),
   }),
 });
 
@@ -255,7 +262,9 @@ function kindList(kinds, app) {
 // shows these words (confirmAction(title, text, okLabel)). `question`: a refused text the field does not hold (the
 // page's own question, ask.send): the words then name it, quoted and WHOLE (the line names it cut to 90 characters;
 // the dialog has the room and scrolls inside itself), so "anyway" never sends what the person cannot see (ASK-A fix
-// round 2, M1; fix round 3, N7 c). Control and direction-changing characters become spaces, as clean() makes them.
+// round 2, M1; fix round 3, N7 c). Control and direction-changing characters become spaces, as clean() makes them:
+// newlines and tabs too, so a question of several lines reads as one line here; it is sent as it was typed, with its
+// newlines and tabs (ask.mjs gives onSubmit the text, trimmed at its ends only).
 export function disclosure(kinds, question = null) {
   const said = typeof question === 'string' ? question.replace(CONTROL, ' ').trim() : '';
   return Object.freeze({ title: TEXT.console.line.confirmTitle, ok: TEXT.console.line.confirmOk,
@@ -380,7 +389,7 @@ function submitModel(o, app, workerMissing) {
   if (kind === 'refused') return refusal(own(o, 'kinds'), app, own(o, 'question'), own(o, 'edited') === true);
   if (kind === 'web-off') return webOff(app);
   if (kind === 'error') {
-    return app === 'pocket' ? pocketError(own(o, 'status'), own(o, 'code'))
+    return app === 'pocket' ? pocketError(own(o, 'status'), own(o, 'code'), own(o, 'edited') === true)
       : consoleError(own(o, 'status'), own(o, 'message'));
   }
   if (kind === 'thrown') return app === 'console' ? say('failed', L.unexpected, { tone: 'danger' }) : unknown('submit', TEXT.both.unknownSubmit);
@@ -476,7 +485,7 @@ function consoleError(status, message) {
 }
 
 // research-ui.mjs fail(): the code first, then the status; the message ("Spark returned N") is never shown
-function pocketError(status, code) {
+function pocketError(status, code, edited = false) {
   if (!statusOk(status)) return unknown('submit', TEXT.both.unknownSubmit);
   const L = TEXT.pocket.line;
   const failed = (line, state = 'failed', extra = {}) => model(state, { from: 'submit', line, tone: status >= 500 ? 'danger' : 'warn', ...extra });
@@ -490,7 +499,8 @@ function pocketError(status, code) {
   if (code === 'owned') return failed(L.owned);
   if (code === 'not_continuable') return failed(L.notContinuable);
   if (status === 429) return failed(L.hourly);
-  if (code === 'private_data') return failed(L.refusedBySpark, 'drafted', { invalid: true });
+  // a field changed since the question left is not marked: it no longer holds what was refused (C5)
+  if (code === 'private_data') return edited ? failed(L.refusedBySparkEdited, 'drafted') : failed(L.refusedBySpark, 'drafted', { invalid: true });
   if (status === 507) return failed(L.paused, 'paused', { tone: 'warn' });
   if (status === 400) return failed(L.rejected);
   if (status === 403) return failed(L.pairing);
@@ -537,14 +547,18 @@ function outboxModel(entries, online, options) {
       primary: act('pocket', 'edit'), secondary: act('pocket', 'remove') });
   }
   if (waiting.length) {
-    // drawOutbox: "Waiting to send", with the latest try's note (laterNote)
+    // drawOutbox: "Waiting to send", naming the question that waits, the latest (the field no longer holds it; C6),
+    // and how many others wait with it (L4), with the latest try's note (laterNote)
     const note = clean(own(waiting.at(-1), 'note'));
-    const line = note ? fill(TEXT.both.join, { a: L.waiting, b: note }) : L.waiting;
+    const asked = short(clean(own(waiting.at(-1), 'objective')), 90);
+    const others = waiting.length - 1;
+    const named = !asked ? L.waiting : others ? fill(L.waitingMore, { question: asked, n: others }) : fill(L.waitingQuestion, { question: asked });
+    const line = note ? fill(TEXT.both.join, { a: named, b: note }) : named;
     const send = act('pocket', 'send-now');
-    if (heldBy === 'spark') return model('paused', { from: 'outbox', line, tone: 'warn', primary: send });
+    if (heldBy === 'spark') return model('paused', { from: 'outbox', line, tone: 'warn', primary: send, quote: asked });
     const off = online === false || heldBy === 'network';
     return model('offline', { from: 'outbox', word: off ? TEXT.word.offline : TEXT.word.waiting, line, tone: off ? 'warn' : 'normal',
-      primary: send });
+      primary: send, quote: asked });
   }
   const sent = count(own(options, 'sent'));
   const gone = count(own(options, 'gone'));
@@ -583,8 +597,9 @@ function draftModel(text, limits, app) {
   let line = hasText ? TEXT.word.drafted : '';
   let counted;
   if (app === 'pocket') {
-    const plain = fill(TEXT.pocket.line.count, { chars: n, limit: chars, bytes: size, byteLimit: bytes });
-    counted = overBytes ? fill(TEXT.pocket.line.countOver, { count: plain }) : plain;
+    // the console's count; the bytes only when they, not the characters, are over (B4)
+    counted = overBytes && !overChars ? fill(TEXT.pocket.line.tooLongBytes, { over: size - room })
+      : fill(TEXT.pocket.line.count, { chars: n, limit: chars });
     if (over) line = TEXT.pocket.line.shorten;
   } else {
     const L = TEXT.console.line;

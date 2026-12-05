@@ -31,7 +31,12 @@ header > [data-stage="compact"] { position: absolute; inset-block: var(--safe-t)
 .shell-frame { padding: 0 max(var(--gutter), var(--safe-r)) var(--sp-8) max(var(--gutter), var(--safe-l)); }
 main { min-width: 0; }
 :root.shell-root:not([data-mode="presence"]) main { max-inline-size: var(--page-max); margin-inline: auto; padding-block-start: var(--sp-4); }
-:root.shell-root[data-mode="workspace"] main { margin-inline: 0; }
+/* beside the entity's column the page starts at the column's edge (a phone held sideways, a desktop); under its band
+   or strip (a phone or a tablet held upright) the page is centred on the screen, as the band is (fix round 1 of ASK-B,
+   B3); on a tablet held sideways it is centred in the room beside the entity's column, where the console centres its
+   work column and the pill: the pill stands where the console's does (fix round 2, W5) */
+:root.shell-root[data-mode="workspace"]:not([data-device="tablet"], [data-device="phone"][data-orient="portrait"]) main {
+  margin-inline: 0; }
 /* beside a Workspace page the entity stands at the frame's start edge: its panel opens from there, inside the gutters.
    Its host is sticky, so the page cannot scroll the panel's end into view: the panel takes the room that is left down
    to the screen's end (presence.mjs measures --pc-panel-room as it opens) and scrolls inside itself */
@@ -45,19 +50,28 @@ main { min-width: 0; }
    The entity, its word and the line are one block, centred between the header and the composer's top; the composer is
    fixed above its bottom gap, 100 % − 2G wide up to 640 / 720 px. The line's row is one line high, whether it is
    hidden, shown or wraps. Per class: entity → word 12 / 16 / 16, word → line 4 / 8 / 8, the line's text at most
-   18 / 22 / 24 px. --ask-h is the composer's height as laid out (pocket-boot.mjs). */
+   18 / 22 / 24 px. The block's place is computed from the pill at rest (--composer-h), never from the ask box's real
+   height (ASK-A fix round 1, R3): a state above the pill or a longer question never moves the entity. */
 :root.shell-root { --home-word-gap: 12px; --home-line-gap: 4px; --home-line-font: min(var(--fs-line), 1.125rem); }
 :root.shell-root[data-device="tablet"] { --home-word-gap: 16px; --home-line-gap: 8px; --home-line-font: min(var(--fs-line), 1.375rem); }
 :root.shell-root[data-device="desktop"] { --home-word-gap: 16px; --home-line-gap: 8px; --home-line-font: min(var(--fs-line), 1.5rem); }
-/* the pages that show the fixed composer keep a focused or scrolled-to element above it (WCAG 2.2 2.4.11; §7.2) */
+/* The ask box (presence/web/ask.mjs, placed by ask.css; research-ui.mjs mounts it in #researchask, only its holder) on
+   Presence and Research. Nothing focusable stays under it (WCAG 2.2 2.4.11; §7.2): the scroll padding follows its real
+   height, the dock it stands on included (--ask-h, which the ask box writes), and on Research the page ends that far
+   and 8 px more below its footer. */
+.pocket-ask { display: contents; }
+#researchform[hidden] { display: none; }   /* not paired, or research off on the Spark: no ask box (research-ui.mjs) */
 :root.shell-root:is([data-view="presence"], [data-view="research"]) {
-  scroll-padding-block-end: calc(var(--ask-h, var(--composer-h)) + var(--composer-gap-b) + 8px); }
+  scroll-padding-block-end: calc(var(--ask-h, calc(var(--composer-h) + var(--composer-gap-b))) + var(--message-h, 0px) + 8px); }
+:root.shell-root[data-view="research"]:has(#researchform:not([hidden])) body {
+  box-sizing: border-box;
+  padding-block-end: calc(var(--ask-h, calc(var(--composer-h) + var(--composer-gap-b))) + var(--message-h, 0px) + var(--sp-2)); }
 :root.shell-root[data-view="presence"] .shell-frame { padding-block-end: 0; }
 :root.shell-root section.home { display: grid; justify-items: center; text-align: center; margin: 0; border: 0; border-radius: 0;
   background: none; box-shadow: none;
   grid-template-rows: 1fr auto calc(var(--home-line-gap) + var(--home-line-font) * 1.3) auto 1fr;
   min-block-size: calc(100svh - var(--header-h) - var(--safe-t));
-  padding: 0 0 calc(var(--ask-h, var(--composer-h)) + var(--composer-gap-b)); }
+  padding: 0 0 calc(var(--composer-h) + var(--composer-gap-b)); }
 #stageHero { grid-row: 2; min-block-size: 0; margin: 0; padding: 0; }
 #stageHero .pc-toggle { gap: var(--home-word-gap); padding: 0; border-width: 0; }
 #stageHero .pc-word { font-size: var(--fs-state); line-height: 16px; font-variant-caps: all-small-caps; letter-spacing: .04em; }
@@ -71,48 +85,39 @@ main { min-width: 0; }
 .home .nudge { grid-row: 4; margin: var(--sp-3) 0 0; text-align: start; }
 @media (min-width: 481px) {
   #stageHero .pc-panel::after { content: ''; position: absolute; inset-block-start: 100%; inset-inline-start: 0;
-    inline-size: 1px; block-size: calc(var(--ask-h, var(--composer-h)) + var(--composer-gap-b) + 8px); }
+    inline-size: 1px; block-size: calc(var(--composer-h) + var(--composer-gap-b) + 8px); }
 }
-/* the composer: today's research form and its status line (package 5F replaces the form with the shared ask box) */
-:root.shell-root .pocket-ask { position: fixed; z-index: 6; inset-block-end: var(--composer-gap-b);
-  inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r)); margin-inline: auto;
-  max-inline-size: var(--composer-max); }
-/* As compact as today's research form allows, every word and control of it kept (package 5F's ask box brings §3.5's
-   52 / 56 px): the field's label with its counter first (one row where both fit), then the field with Dictate (when
-   this device can) and Submit on one row, then the kind of research with the hint under Submit; nothing reserved for
-   an empty hint or status line. */
-#researchform { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2);
-  padding: calc((var(--composer-h) - var(--control-h)) / 2 - 1px); border: 1px solid var(--line-strong);
-  border-radius: var(--composer-radius); background: var(--surface); box-shadow: var(--shadow-1); text-align: start; }
-#researchform:has(#objective:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-gap); }
-/* the rows end where the words above say: an empty full-width item closes the first row and another the second */
-#researchform::before, #researchform::after { content: ""; flex: 0 0 100%; block-size: 0; }
-#researchform::before { order: 1; }
-#researchform::after { order: 4; }
-#researchform > label[for="objective"] { order: 0; flex: 1 1 auto; margin: 2px 4px 0; }
-#objectivecount { order: 0; flex: 0 1 auto; margin: 2px 4px 0 auto; }
-/* the field grows with what is typed, to six lines and at most 40svh, then scrolls (§3.5) */
-#researchform #objective { order: 1; flex: 1 1 0; inline-size: auto; min-inline-size: 0; min-block-size: var(--control-h);
-  block-size: var(--control-h); max-block-size: min(40svh, calc(6lh + 20px)); margin: 0; padding-block: 10px;
-  border: 0; background: transparent; resize: none; font-size: max(16px, var(--fs-md)); }
-@supports (field-sizing: content) { #researchform #objective { field-sizing: content; block-size: auto; } }
-#researchform #objective:focus-visible { outline: none; }
-#researchform > .buttons { flex: none; margin: 0; flex-wrap: nowrap; }
-#researchform > .buttons:has(#dictate) { order: 2; }
-#researchform > .buttons:has(#dictate[hidden]) { display: none; }
-#researchform > .buttons:has(#researchsubmit) { order: 3; }
-#researchform > .buttons > button { flex: none; block-size: var(--control-h); border-radius: calc(var(--composer-radius) - 4px); }
-#researchform > label[for="researchmode"] { order: 5; flex: none; margin: 0 4px; font-size: var(--fs-sm); }
-#researchform #researchmode { order: 6; flex: 1 1 8rem; inline-size: auto; min-inline-size: 0; margin: 2px 0 0; }
-#researchsubmithint { order: 7; flex: 1 1 12rem; margin: 2px 4px 0; }
-#researchsubmithint:empty { display: none; }
-/* the composer's status line, and on Your Spark the outcome of its notices' switches (pocket-boot.mjs moves it) */
-#researchmsg { margin: var(--sp-1) 0 0; padding: var(--sp-1) var(--sp-3); border-radius: var(--r-md); background: var(--surface);
+/* The page's own line (#researchnote): while the ask box cannot send (not paired, research off on the Spark) it says
+   this page's outcomes where the ask box stands, above the bottom gap; on Your Spark it is the end of the page
+   (pocket-boot.mjs moves it there); beside a shown ask box it is empty and takes no room (research-ui.mjs say()).
+   Empty, it stays in the accessibility tree, so its first message is announced. */
+#researchnote { margin: var(--sp-1) 0 0; padding: var(--sp-1) var(--sp-3); border-radius: var(--r-md); background: var(--surface);
   font-size: var(--fs-sm); box-shadow: var(--shadow-1); }
-/* empty, it takes no room but stays in the accessibility tree, so its first message is announced */
-#researchmsg:empty { margin: 0; padding: 0; box-shadow: none; }
-/* Research keeps the composer for the next question: its last rows scroll above it */
-:root.shell-root[data-view="research"] main { padding-block-end: calc(var(--ask-h, var(--composer-h)) + var(--composer-gap-b) + var(--sp-4)); }
+/* where the ask box would stand, it looks like the pill (its surface, edge, radius and least height), its words in the
+   muted ink: the ask box's place is recognisable while it is off (fix round 1 of ASK-B, B5) */
+.pocket-ask > #researchnote { position: fixed; z-index: calc(var(--z-header) - 2); inset-block-end: var(--composer-gap-b);
+  inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r)); margin: 0 auto; max-inline-size: var(--composer-max);
+  box-sizing: border-box; display: flex; align-items: center; min-block-size: var(--composer-h); padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--line-strong); border-radius: var(--composer-radius); background: var(--surface-muted); color: var(--ink-muted);
+  box-shadow: none; }
+#researchnote:empty, .pocket-ask:has(> #researchform:not([hidden])) > #researchnote { margin: 0; padding: 0; box-shadow: none;
+  min-block-size: 0; border: 0;
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+/* "Type instead" on the Voice page (voice/web/pocket-voice.mjs; the console's R5): a dock like the ask box's, fixed at
+   the bottom of the screen across it, its button where the pill's icons end; the page ends that far and 8 px more below
+   its content (--voice-dock-h, the dock's real height) */
+.voice-dock { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: calc(var(--z-header) - 2);
+  padding-block: 7px calc(8px + var(--safe-b));
+  padding-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r));
+  border-block-start: 1px solid var(--line); background: var(--bg); }
+#voice[hidden] ~ .voice-dock, :root.shell-root:not([data-view="voice"]) .voice-dock { display: none; }
+:root.shell-root[data-view="voice"] body {
+  box-sizing: border-box; padding-block-end: calc(var(--voice-dock-h, calc(var(--control-h) + 16px + var(--safe-b))) + var(--sp-2)); }
+:root.shell-root[data-view="voice"] {
+  scroll-padding-block-end: calc(var(--voice-dock-h, calc(var(--control-h) + 16px + var(--safe-b))) + 8px); }
+.voice-dock-row { box-sizing: border-box; display: flex; justify-content: flex-end; max-inline-size: var(--composer-max);
+  margin-inline: auto; padding-inline: 8px; }
+#typeInstead { display: inline-flex; align-items: center; gap: var(--sp-2); margin: 0; min-block-size: var(--control-h); }
 
 /* ---- the adjacent host (§2.6, §3.2): the entity's square inside the band with its word beside it (upright), or
    inside the column with its word under it (held sideways, §2.4: 197 px at 1180×820, 96 px at 844×390); the band is
@@ -152,7 +157,7 @@ label { display: block; margin: var(--sp-3) 0 6px; font-weight: 600; font-size: 
 /* a label around a checkbox is the whole 44 px target */
 label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--control-h);
   margin: var(--sp-1) 0; font-weight: 500; font-size: var(--fs-md); cursor: pointer; }
-select, textarea, #objective, #researchmode { width: 100%; }
+select, textarea { width: 100%; }
 #code { width: min(100%, 300px); margin: 0 var(--sp-2) var(--sp-2) 0; }
 #pass { display: block; width: 100%; max-width: 100%; margin: 4px 0 var(--sp-2); }
 #pairform { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 var(--sp-2); }
@@ -173,11 +178,24 @@ small { display: block; color: var(--ink-muted); }
   margin: var(--sp-3) 0 0; padding: 6px 6px 6px var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--r-md);
   background: var(--surface); box-shadow: var(--shadow-2); }
 #message { margin: 0; flex: 1; }
-/* above the composer on the pages that have one; on Presence out of the page's flow, which fits the screen */
-:root.shell-root:is([data-view="presence"], [data-view="research"]) #messagebar {
-  bottom: calc(var(--ask-h, var(--composer-h)) + var(--composer-gap-b) + 8px); }
-:root.shell-root[data-view="presence"] #messagebar:not(:has(#message:empty)) { position: fixed; margin: 0 auto;
-  inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r)); max-inline-size: var(--composer-max); }
+/* above the ask box on the pages that have one; on Presence out of the page's flow, which fits the screen */
+/* on the pages with the ask box it stands in the dock's column (the pill's width and centre line), directly above the
+   dock and any state on it, never across the page's text: the page's scroll padding and end leave its height
+   (--message-h, mobile.js) clear (fix round 1 of ASK-B, B1) */
+/* It looks like the box: the pill's surface, edge and radius, no shadow, as the note beside it (fix round 2, W6) */
+:root.shell-root:is([data-view="presence"], [data-view="research"]) #messagebar:not(:has(#message:empty)) {
+  position: fixed; z-index: calc(var(--z-header) - 2); box-sizing: border-box; margin: 0 auto; max-inline-size: var(--composer-max);
+  inset-block: auto calc(var(--ask-h, calc(var(--composer-h) + var(--composer-gap-b))) + 8px);
+  inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r));
+  border-radius: var(--composer-radius); background: var(--surface-muted); box-shadow: none; }
+:root.shell-root[data-mode="workspace"][data-view="research"] #messagebar:not(:has(#message:empty)) {
+  inset-inline: calc(var(--ask-dock-start, 0px) + var(--ask-dock-pad-start, var(--gutter)))
+    calc(var(--ask-dock-end, 0px) + var(--ask-dock-pad-end, var(--gutter))); }
+/* with the phone's on-screen keyboard open the dock stands on the keyboard (ask.css), and the bar rides 8 px above it
+   (--ask-h is the dock's real height), inside the part of the page a person sees (fix round 2, L1) */
+:root.shell-root[data-device="phone"][data-keyboard="open"]:is([data-view="presence"], [data-view="research"]) #messagebar:not(:has(#message:empty)) {
+  inset-block: calc(var(--vv-top, 0px) + var(--vvh, 100svh) - var(--ask-h, 0px) - 8px) auto; translate: 0 -100%;
+  inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r)); }
 #messagebar:has(#message:empty) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 #messagebar:has(#message:empty) #dismiss { visibility: hidden; }
 
@@ -261,7 +279,7 @@ blockquote small { font-family: var(--font-sans); font-size: var(--fs-sm); margi
 }
 
 @media (forced-colors: active) {
-  section, #researchview, #messagebar, #researchform { border: 1px solid CanvasText; }
+  section, #researchview, #messagebar, #researchnote:not(:empty) { border: 1px solid CanvasText; }
   .dot, .rstage::before { forced-color-adjust: none; background: CanvasText; }
   #sensor[data-live="yes"] .dot { background: Highlight; }
 }
