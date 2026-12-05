@@ -6,13 +6,12 @@ colour scheme the app was given.
 
 | File (`.webp` / `.png`) | Viewport → image (px) | Caption |
 |---|---|---|
-| `first-open-light`, `first-open-dark` | 1440 × 900 → 1600 × 1000 | The image under the README's header: the console of an individual that has just been created, on the page it opens on. Nothing has been asked, so the page holds the entity at rest and the ask box, and nothing else. |
-| `hero-light`, `hero-dark` | composite → 1600 × 867 | The Presence entity on every device, each header with only the brain emblem and the menu button: the console's Research page (entity in its column), Pocket's Research on a tablet (entity in a band) and Pocket's Presence page on a phone (entity large above the ask box), all reading sources for a question one of them sent. |
-| `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console research report: a model-written answer with citations and claim states, the knowledge gaps and the quoted evidence; the entity beside it reads sources for the next question, whose state (Reading, with Open and Cancel) stands above the ask box at the bottom. |
+| `hero-light`, `hero-dark` | composite → 1600 × 867 | The image under the README's header: the Presence entity on three devices, each with the same ask box (one field, a microphone icon, Send), in three different moments. The console as it first opens (nothing asked: the entity at rest and the empty box, "Ask anything…"); Pocket's Research page on a tablet while sources are read for a question (the entity in its band); Pocket's Presence page on a phone just after an answer arrived (the entity large above the box, whose line says the question is completed). The console comes from its own new individual, the tablet and the phone from one family's Spark at two moments. |
+| `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console research report: a model-written answer with citations and claim states, the knowledge gaps and the quoted evidence; the entity beside it reads sources for the next question, whose state (Reading, with Open and Cancel) stands above the ask box at the bottom. The report is scrolled so that the top edge of the fixed ask box falls between two of its blocks, not through a line. |
 | `pocket-phone-light`, `pocket-phone-dark` | 390 × 844, touch → 780 × 1688 | Pocket on a paired phone, on its Presence page: the entity large above the ask box while the Spark reads sources for the phone's question. |
-| `pocket-tablet-light`, `pocket-tablet-dark` | 820 × 1180, touch → 1100 × 1583 | Pocket's Research page on a second device linked with the phone's hand-off code: the entity in a band under the header, the phone's question continued here with its finished, cited report, and the ask box over the lower part of the page. |
-| `voice-light`, `voice-dark` | 1280 × 900 → 1600 × 1125 | Console Voice page, scrolled to the Voice check: a text-only voice session with an answered research question and a second question in progress; "Type instead" at the bottom returns to the ask box. |
-| `setup-console-light`, `setup-console-dark` | 1280 × 860 → 1280 × 860 | The console's Add a phone (ADR-043), with the small entity in the header: code 1 (trust your Spark) and code 2 (pair this phone), waiting for the phone. |
+| `pocket-tablet-light`, `pocket-tablet-dark` | 820 × 1180, touch → 1100 × 1583 | Pocket's Research page on a second device linked with the phone's hand-off code: the entity in a band under the header, the phone's first question continued here with its finished, cited report, and the empty ask box over the lower part of the page; the page is scrolled so that the box's top edge falls between two blocks of the report. |
+| `voice-light`, `voice-dark` | 1280 × 1167 → 1600 × 1459 | The top of the console's Voice page during a text-only voice session (one research question answered, a second being read): the entity large in the middle, reading sources; under it the session's controls (Microphone off, End voice session, Turn microphone on, Mute speech), the speech services' state, "Research: reading sources" and the mode choice with Text only chosen; "Type instead" fixed at the bottom returns to the ask box. The window's height is chosen so that it ends just under the mode choice. |
+| `setup-console-light`, `setup-console-dark` | 1280 × 880 → 1280 × 880 | The console's Add a phone (ADR-043), with the small entity in the header: code 1 (trust your Spark) and code 2 (pair this phone), waiting for the phone. |
 | `setup-phone-light`, `setup-phone-dark` | 390 × 844, touch, iPhone user agent, full page → 640 px wide | The phone setup page that code 1 opens, with the iPhone steps, before the phone trusts the Spark. |
 | `entity-alive-light`, `entity-alive-dark` (`.webp`, animated) | 640 × 560, stage region → 480 px wide, 20 fps, about 35 s | The entity morphing through the 22 Presence Cortex compositions that a state can draw, in a shuffled order, each named under it (the 23rd, "working", is a body that only composed scenes use: no state draws it, so the harness cannot show it). It ends on the composition it began with, so the loop has no jump. |
 | `omnimind-kept-light`, `omnimind-kept-dark` | 1440 × 1400 → 1600 × 1556 | OMNIMIND in the console's Made and kept view: five files the owner handed over (a table, a short report, a picture, a recording, a workbook), each with what it is, and two things NeuroSciFi made from them, each marked "Made by NeuroSciFi, not evidence". |
@@ -27,23 +26,33 @@ colour scheme the app was given.
 `scripts/ui/readme_screenshots.py` builds everything in one process, on 127.0.0.1 with free ports and a temporary
 directory, from the end-to-end test helpers in `tests/e2e`:
 
-- **First open**: the same console helper on an individual created a moment before, with no question asked. The script
-  sets nothing: it checks that the individual holds no research task and that the entity reports that there is
-  nothing to do (a waiting question or a fault would show as another state, and the capture would fail).
+- **First open** (the hero's console, no picture of its own): the console helper below on an individual created a
+  moment before, with no question asked. The script sets nothing: it checks that the individual holds no research
+  task and that the entity reports that there is nothing to do (a waiting question or a fault would show as another
+  state, and the capture would fail).
 - **Console**: `test_console_research.Research` (console, embedded research worker, offline `FixtureWeb` pages on
   `.example` hosts and a `CorpusProvider`). Its model endpoint is the local stand-in `tests/inference/fake_openai.py`,
   which answers deterministically from the evidence it is sent; its model id is `demo-model`, so the answer says
   "Written by demo-model". The owner accepts the proposed knowledge item in Questions, then asks a second question
   whose page reads are slowed down. That task is still reading during the capture.
 - **Pocket**: `test_pocket_research_e2e.Spark` (bridge and instance with Pocket research on) with a running research
-  worker and the same model stand-in. The phone pairs, asks a question and links the tablet with its hand-off code.
-  The tablet opens that question's report. The phone then asks a second question, which is read slowly, and is
-  shown on its Presence page.
+  worker, the same model stand-in and the voice scene's in-process scripted speech engines (they report ready, as
+  the speech services of a standard install do; without them the ask box's microphone is drawn crossed out, as
+  unavailable), at three moments. First the phone pairs, asks a question and links the tablet
+  with its hand-off code; the question finishes. Then the phone asks a second question, which is read slowly: the
+  phone is captured on its Presence page (`pocket-phone`) and the tablet on Research with that question open (the
+  hero's tablet). Then the second question finishes: the phone is captured on Presence while the entity shows the
+  delivered answer (the hero's phone). The product shows that state for 8 seconds after a question finishes
+  (`FINISHED_WINDOW` in `src/neuroscifi/presence/aggregator.py`), so both themes are taken at once, and the script
+  checks before and after each capture that the entity still shows it. Last, with the entity calm again, the tablet
+  opens the first question's finished report (`pocket-tablet`).
 - **Voice**: the same console setup with `test_voice_e2e._ScriptedEngines` (in-process engines that report ready; no
   speech service is used) and a **text-only** session: the questions are typed, so the transcript is genuine. The
-  engines' "ready" health line comes from the scripted engines.
-- **Hero**: a small local HTML page lays the three captures out in plain rounded frames on the theme's page colour
-  (`#F6F4F3` light, `#121011` dark) and is captured at 2400 × 1300 pixels.
+  engines' "ready" health line comes from the scripted engines. The picture is the top of the page, with the entity.
+- **Hero**: a small local HTML page lays three captures out in plain rounded frames on the theme's page colour
+  (`#F6F4F3` light, `#121011` dark) and is captured at 2400 × 1300 pixels: the console as it first opens, the
+  tablet while sources are read and the phone with a delivered answer. They are three moments: the console comes
+  from its own new individual, the tablet and the phone from the Pocket scene's Spark.
 - **Add a phone**: the helper of `tests/e2e/test_phone_setup_e2e.py`: a bridge with a scratch CA, its setup page and
   control socket, and a console pointed at it. The codes encode that scratch instance's addresses and a one-use code
   that expires with it.
@@ -77,7 +86,11 @@ dithering.
 
 Before each capture, the console's instance id, Pocket's hand-off code, key fingerprints and artifact ids are masked
 (text only). A capture fails if its visible text shows a host path, the host name, a loopback address, an e-mail address or a
-long hex id.
+long hex id. It also fails if what a person sees in it (text, or a field's default text, option or button word)
+holds a sentence of the old ask box: "Question for your Spark", "Kind of research", "Let your Spark choose",
+"Submit", "Type a question to enable Submit" or "Ask a question to research" (`OLD_BOX`; tested by
+`tests/test_readme_screenshots_guard.py`). The console's Monitors form and its task tables still use "Kind of
+research" for another purpose: no picture shows them.
 
 ## Regenerate
 
@@ -86,8 +99,9 @@ PYTHONPATH=src python scripts/ui/readme_screenshots.py            # writes into 
 PYTHONPATH=src python scripts/ui/readme_screenshots.py --out DIR --only console,voice --keep-raw RAWDIR
 ```
 
-`--only` takes any of `first`, `console`, `pocket`, `hero`, `voice`, `setup`, `entity` and `artifacts`. `hero` also
-captures `console` and `pocket`. A full run takes about nine minutes, five of them encoding the entity clip.
+`--only` takes any of `hero`, `console`, `pocket`, `voice`, `setup`, `entity` and `artifacts`. `hero` also captures
+the console as it first opens and `pocket` (there is no `first` any more: the first-open capture is only the hero's
+console). A full run takes about nine minutes, five of them encoding the entity clip.
 
 Requirements:
 
