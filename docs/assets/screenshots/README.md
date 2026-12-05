@@ -1,13 +1,13 @@
 # README screenshots
 
 Product screenshots of the owner console (including Project OMNIMIND's Made and kept view) and Pocket, for the
-project README. Each still image exists as WebP (use this one) and as a 256-colour PNG fallback; the entity clip is an animated WebP. "light" and "dark" follow the system
+project README. Each still image exists as WebP and as a 256-colour PNG; the project README uses the PNG. The entity clip is an animated WebP. "light" and "dark" follow the system
 colour scheme the app was given.
 
 | File (`.webp` / `.png`) | Viewport → image (px) | Caption |
 |---|---|---|
 | `hero-light`, `hero-dark` | composite → 1600 × 867 | The image under the README's header: the Presence entity on three devices, each with the same ask box (one field, a microphone icon, Send), in three different moments. The console as it first opens (nothing asked: the entity at rest and the empty box, "Ask anything…"); Pocket's Research page on a tablet while sources are read for a question (the entity in its band); Pocket's Presence page on a phone just after an answer arrived (the entity large above the box, whose line says the question is completed). The console comes from its own new individual, the tablet and the phone from one family's Spark at two moments. |
-| `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console research report: a model-written answer with citations and claim states, the knowledge gaps and the quoted evidence; the entity beside it reads sources for the next question, whose state (Reading, with Open and Cancel) stands above the ask box at the bottom. The report is scrolled so that the top edge of the fixed ask box falls between two of its blocks, not through a line. |
+| `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console research report: its top line names the kind of research that was picked, then a model-written answer with citations and claim states (the knowledge gaps and the quoted evidence are further down the page, outside the picture); the entity beside it reads sources for the next question, whose state (Reading, with Open and Cancel) stands above the ask box at the bottom. The report is scrolled so that the top edge of the fixed ask box falls between two of its blocks, not through a line. |
 | `pocket-phone-light`, `pocket-phone-dark` | 390 × 844, touch → 780 × 1688 | Pocket on a paired phone, on its Presence page: the entity large above the ask box while the Spark reads sources for the phone's question. |
 | `pocket-tablet-light`, `pocket-tablet-dark` | 820 × 1180, touch → 1100 × 1583 | Pocket's Research page on a second device linked with the phone's hand-off code: the entity in a band under the header, the phone's first question continued here with its finished, cited report, and the empty ask box over the lower part of the page; the page is scrolled so that the box's top edge falls between two blocks of the report. |
 | `voice-light`, `voice-dark` | 1280 × 1167 → 1600 × 1459 | The top of the console's Voice page during a text-only voice session (one research question answered, a second being read): the entity large in the middle, reading sources; under it the session's controls (Microphone off, End voice session, Turn microphone on, Mute speech), the speech services' state, "Research: reading sources" and the mode choice with Text only chosen; "Type instead" fixed at the bottom returns to the ask box. The window's height is chosen so that it ends just under the mode choice. |
@@ -32,7 +32,7 @@ directory, from the end-to-end test helpers in `tests/e2e`:
   state, and the capture would fail).
 - **Console**: `test_console_research.Research` (console, embedded research worker, offline `FixtureWeb` pages on
   `.example` hosts and a `CorpusProvider`). Its model endpoint is the local stand-in `tests/inference/fake_openai.py`,
-  which answers deterministically from the evidence it is sent; its model id is `demo-model`, so the answer says
+  whose replies the script computes deterministically from the evidence each request carries; its model id is `demo-model`, so the answer says
   "Written by demo-model". The owner accepts the proposed knowledge item in Questions, then asks a second question
   whose page reads are slowed down. That task is still reading during the capture.
 - **Pocket**: `test_pocket_research_e2e.Spark` (bridge and instance with Pocket research on) with a running research
@@ -67,7 +67,7 @@ directory, from the end-to-end test helpers in `tests/e2e`:
   Content Security Policy stays in force): the figure at 300 px with its light, on the README page colour, and the
   composition's name under it. Frames come from Chromium's screencast (`Page.startScreencast`, device pixels) as
   they are painted, each with its real timestamp; ffmpeg's concat demuxer keeps those durations, crops the stage
-  region, resamples to 20 fps and writes a looping animated WebP (`libwebp_anim`, quality 78, about 2.8 MB).
+  region, resamples to 20 fps and writes a looping animated WebP (`libwebp_anim`, quality 78, about 2.7 MB).
 - **Made and kept (OMNIMIND)**: a scratch individual whose artifact store is seeded before the console starts,
   with the store functions that `nsf artifact add`, `nsf artifact relate` and `nsf artifact make` call: a CSV of
   monthly visitor counts, a short Markdown report that names it and says "The table has 12 rows.", a grayscale PNG

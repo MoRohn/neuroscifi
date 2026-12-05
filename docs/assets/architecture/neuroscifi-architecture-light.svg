@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 870" width="1200" height="870" role="img" aria-labelledby="arch-title arch-desc">
 <title id="arch-title">NeuroSciFi system architecture</title>
-<desc id="arch-desc">NeuroSciFi runs on one host. Clients on the left: the Pocket PWA on phones and tablets (HTTPS through a local CA, pairing families, signed node keys, opt-in Web Push), the owner's console on loopback with a session token, the nsf command line and MCP, and voice through the microphone and speaker of the console or Pocket. On the host, the Pocket bridge, console server, nsf process, opt-in autonomy and the Voice Cortex bridge all submit to one orchestrator (privacy screen, web switch, budgets), so a typed, spoken or Pocket question takes the same path. Web Cortex, off by default, runs intent, discovery, safe fetch with robots.txt and an honest User-Agent, extraction, claims, verification with six states, synthesis, word sense with other senses set aside, and consolidation. Only verified evidence goes to the inference gateway, whose local vLLM model writes the answer and whose evidence guard checks every sentence; the cited report goes back to the console, voice or Pocket, and an empty Web Push can wake Pocket. Verified claims become knowledge candidates, hypotheses and predictions, and enter the individual only when the owner accepts them. The individual is one SQLite file on the LUKS2-encrypted disk: beliefs, evidence, epochs, graphs, knowledge, transcripts and checkpoints. A resource scheduler and the Presence Cortex sit beside it. Loopback-only local services: vLLM on port 8811, Whisper ASR on 18431, Kokoro TTS on 18432 and SearXNG on 8888 in Docker, plus a sandboxed Chromium for bounded news rendering. Only screened queries, page fetches and empty pushes leave the host, to the public web, structured APIs (arXiv, OpenAlex, Crossref, PubMed, PyPI, npm, OSV, GitHub, Wikipedia), the optional keyed Brave Search API and the browser push services.</desc>
+<desc id="arch-desc">NeuroSciFi runs on one host. Clients on the left: the Pocket PWA on phones and tablets (HTTPS through a local CA, pairing families, signed node keys, opt-in Web Push), the owner's console on loopback with a session token, the nsf command line and MCP, and voice through the microphone and speaker of the console or Pocket. On the host, the Pocket bridge, console server, nsf process, autonomy (on in the standard install, under its own daily budget) and the Voice Cortex bridge all submit to one orchestrator (privacy screen, web switch, budgets), so a typed, spoken or Pocket question takes the same path. Web Cortex, on in the standard install, runs intent, discovery, safe fetch with robots.txt and an honest User-Agent, extraction, claims, verification with six states, synthesis, word sense with other senses set aside, and consolidation. When a question arrives without a kind of research, the orchestrator asks the local model, through the inference gateway, to pick one. For the answer, only verified evidence goes to the inference gateway, whose local vLLM model writes it and whose evidence guard checks every sentence; the cited report goes back to the console, voice or Pocket, and an empty Web Push can wake Pocket. Verified claims become knowledge candidates, hypotheses and predictions, and enter the individual only when the owner accepts them. The individual is one SQLite file, to be kept on an encrypted disk (advised; LUKS2 on the tested host): beliefs, evidence, epochs, graphs, knowledge, transcripts and checkpoints. A resource scheduler and the Presence Cortex sit beside it. Loopback-only local services: vLLM on port 8811, memory by meaning on 18441 and 18442, Whisper ASR on 18431, Kokoro TTS on 18432 and SearXNG on 8888 in Docker, plus a sandboxed Chromium for bounded news rendering. Only screened queries, page fetches and empty pushes leave the host, to the public web, structured APIs (arXiv, OpenAlex, Crossref, PubMed, PyPI, npm, OSV, GitHub, Wikipedia), the optional keyed Brave Search API and the browser push services.</desc>
 <style>
 text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Liberation Sans","Noto Sans",sans-serif;fill:#1F2328}
 .mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
@@ -69,8 +69,8 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <circle cx="40" cy="118" r="4" class="dot-cli"/><text x="50" y="122" class="lbl">CLIENTS</text>
 <rect x="190" y="100" width="758" height="660" rx="14" class="k-spark"/>
 <circle cx="206" cy="118" r="4" class="dot-spark"/><text x="216" y="122" class="lbl">ONE HOST</text>
-<use href="#lock" x="560" y="109" width="12" height="14" class="lock"/>
-<text x="578" y="122" class="lbls">LUKS2 disk: the individual, checkpoints, weights, Docker data</text>
+<use href="#lock" x="500" y="109" width="12" height="14" class="lock"/>
+<text x="518" y="122" class="lbls">Encrypted disk advised: the individual, checkpoints, weights, Docker data</text>
 <rect x="972" y="100" width="204" height="660" rx="14" class="k-ext"/>
 <circle cx="988" cy="118" r="4" class="dot-ext"/><text x="998" y="122" class="lbl">EXTERNAL</text>
 <text x="984" y="138" class="lbls">outside the trust boundary</text>
@@ -134,7 +134,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <g id="autonomy" class="bx">
 <rect x="202" y="440" width="148" height="82" rx="8" class="card"/>
 <text x="213" y="462" class="ct">Autonomy</text>
-<g class="tag"><rect x="289" y="447" width="54" height="18" rx="9" class="pill"/><text x="316" y="460" class="pillt" text-anchor="middle">opt-in</text></g>
+<g class="tag"><rect x="309" y="447" width="34" height="18" rx="9" class="pill"/><text x="326" y="460" class="pillt" text-anchor="middle">on</text></g>
 <text x="213" y="479" class="cb">budget per day:</text>
 <text x="213" y="494" class="cb">20 searches, 60 pages,</text>
 <text x="213" y="509" class="cb">30 min, $1</text>
@@ -167,7 +167,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <rect x="386" y="160" width="548" height="212" rx="12" class="k-wc"/>
 <text x="398" y="179" class="lbl">WEB CORTEX</text>
 <text x="492" y="179" class="lbls">governed research</text>
-<g class="tag"><rect x="682.5" y="166" width="104" height="18" rx="9" class="pill"/><text x="734.5" y="179" class="pillt" text-anchor="middle">off by default</text></g>
+<g class="tag"><rect x="682.5" y="166" width="34" height="18" rx="9" class="pill"/><text x="699.5" y="179" class="pillt" text-anchor="middle">on</text></g>
 <g id="wc-intent" class="bx">
 <rect x="398" y="188" width="157" height="46" rx="8" class="chip"/>
 <text x="408" y="208" class="cs">Intent</text>
@@ -264,7 +264,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <text x="785" y="693" class="cb">in console and Pocket</text>
 </g>
 <g id="local-services">
-<rect x="386" y="520" width="170" height="228" rx="12" class="k-loc"/>
+<rect x="386" y="520" width="170" height="234" rx="12" class="k-loc"/>
 <circle cx="400" cy="535" r="4" class="dot-loc"/><text x="410" y="539" class="lbl">LOOPBACK ONLY</text>
 <text x="410" y="554" class="lbls">Docker · digest-pinned</text>
 <g id="svc-vllm" class="bx">
@@ -272,22 +272,23 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <text x="405" y="581" class="cs">vLLM <tspan class="mono">:8811</tspan></text>
 <text x="405" y="596" class="cb">Qwen3-30B-A3B FP8</text>
 </g>
-<g id="svc-asr" class="bx">
-<rect x="396" y="606" width="150" height="26" rx="8" class="card"/>
-<text x="404" y="624" class="cs">Whisper ASR <tspan class="mono">:18431</tspan></text>
+<g id="svc-memory" class="bx">
+<rect x="396" y="605" width="150" height="38" rx="8" class="card"/>
+<text x="405" y="624" class="cs">Memory by meaning</text>
+<text x="405" y="639" class="cb"><tspan class="mono">:18441</tspan> · <tspan class="mono">:18442</tspan></text>
 </g>
-<g id="svc-tts" class="bx">
-<rect x="396" y="638" width="150" height="26" rx="8" class="card"/>
-<text x="404" y="656" class="cs">Kokoro TTS <tspan class="mono">:18432</tspan></text>
+<g id="svc-voice" class="bx">
+<rect x="396" y="648" width="150" height="38" rx="8" class="card"/>
+<text x="405" y="666" class="cs">Whisper ASR <tspan class="mono">:18431</tspan></text>
+<text x="405" y="681" class="cs">Kokoro TTS <tspan class="mono">:18432</tspan></text>
 </g>
 <g id="svc-chromium" class="bx">
-<rect x="396" y="670" width="150" height="38" rx="8" class="proc"/>
-<text x="405" y="689" class="cs">Chromium sandbox</text>
-<text x="405" y="704" class="cb">bounded news renders</text>
+<rect x="396" y="691" width="150" height="26" rx="8" class="proc"/>
+<text x="405" y="709" class="cs">Chromium sandbox</text>
 </g>
 <g id="svc-searxng" class="bx">
-<rect x="396" y="714" width="150" height="26" rx="8" class="card"/>
-<text x="404" y="732" class="cs">SearXNG <tspan class="mono">:8888</tspan></text>
+<rect x="396" y="722" width="150" height="26" rx="8" class="card"/>
+<text x="404" y="740" class="cs">SearXNG <tspan class="mono">:8888</tspan></text>
 </g>
 </g>
 <g id="external">
@@ -340,13 +341,13 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <path d="M376 211H396" class="f-q" marker-end="url(#ah-q)"/>
 <path d="M660.5 362V386" class="f-q" marker-end="url(#ah-q)"/>
 <path d="M470 454H378" class="f-a" marker-end="url(#ah-a)"/>
+<path d="M378 474H468" class="f-q" marker-end="url(#ah-q)"/>
 <path d="M843.5 362V386" class="f-o" marker-end="url(#ah-o)"/>
 <path d="M843.5 488V518" class="f-o" marker-end="url(#ah-o)"/>
 <path d="M538 490V560" class="f-l" marker-start="url(#ah-l)" marker-end="url(#ah-l)"/>
-<path d="M352 619H394" class="f-l" marker-start="url(#ah-l)" marker-end="url(#ah-l)"/>
-<path d="M352 651H394" class="f-l" marker-start="url(#ah-l)" marker-end="url(#ah-l)"/>
+<path d="M352 667H394" class="f-l" marker-start="url(#ah-l)" marker-end="url(#ah-l)"/>
 <path d="M612 670H558" class="f-l" marker-end="url(#ah-l)"/>
-<path d="M332 160V148H960V727" class="f-e"/>
+<path d="M332 160V148H960V735" class="f-e"/>
 <path d="M660.5 188V148" class="f-e"/>
 <circle cx="660.5" cy="148" r="3.5" class="jn"/>
 <path d="M843.5 188V148" class="f-e"/>
@@ -359,8 +360,8 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <circle cx="960" cy="354" r="3.5" class="jn"/>
 <path d="M960 446H980" class="f-e" marker-end="url(#ah-e)"/>
 <circle cx="960" cy="446" r="3.5" class="jn"/>
-<path d="M546 727H960" class="f-e"/>
-<circle cx="960" cy="727" r="3.5" class="jn"/>
+<path d="M546 735H960" class="f-e"/>
+<circle cx="960" cy="735" r="3.5" class="jn"/>
 <path d="M1150 140V92H148V158" class="f-e" marker-end="url(#ah-e)"/>
 </g>
 <g id="flow-labels">
@@ -375,6 +376,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <g class="badge"><circle cx="398" cy="404" r="9.5" class="b-a"/><text x="398" y="408.3" class="bt" text-anchor="middle">5</text></g>
 <text x="386" y="432" class="t-a">cited</text>
 <text x="386" y="446" class="t-a">report</text>
+<text x="386" y="491" class="t-q">picks the kind</text>
 <g class="badge"><circle cx="823.5" cy="504" r="9.5" class="b-o"/><text x="823.5" y="508.3" class="bt" text-anchor="middle">6</text></g>
 <text x="809.5" y="508" class="t-o" text-anchor="end">owner accepts</text>
 </g>
@@ -414,8 +416,8 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <text x="486" y="862" class="cb">outside the trust boundary</text>
 <rect x="672" y="851" width="26" height="14" rx="3" fill="url(#luks)" class="sw sw-spark"/>
 <use href="#lock" x="704" y="851" width="12" height="14" class="lock"/>
-<text x="722" y="862" class="cb">on the LUKS2-encrypted disk</text>
-<g class="tag"><rect x="902" y="849" width="54" height="18" rx="9" class="pill"/><text x="929" y="862" class="pillt" text-anchor="middle">opt-in</text></g>
-<text x="964" y="862" class="cb">off until the owner allows it</text>
+<text x="722" y="862" class="cb">encrypted disk (advised)</text>
+<g class="tag"><rect x="902" y="849" width="34" height="18" rx="9" class="pill"/><text x="919" y="862" class="pillt" text-anchor="middle">on</text></g>
+<text x="944" y="862" class="cb">on in the standard install</text>
 </g>
 </svg>
