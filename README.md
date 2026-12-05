@@ -19,10 +19,10 @@
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/first-open-dark.png">
-  <img src="docs/assets/screenshots/first-open-light.png" width="100%" alt="NeuroSciFi as it first opens, before anything has been asked: a header with only the brain emblem and the menu button, the Presence entity resting in the middle of an otherwise empty page, and one ask box at the bottom with a microphone icon.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
+  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone, each header showing only the brain emblem and the menu button, and each screen ending in the same ask box: the field Ask anything…, a microphone icon and a Send arrow. On the console nothing has been asked yet: the Presence entity rests in the middle of an otherwise empty page, with the word Resting. On the tablet, Pocket's Research page: the entity in a band under the header with the words Reading sources, the questions from the linked devices and the report of one still being read. On the phone, Pocket's Presence page: the entity large with the word Finished, and above the ask box the line Completed with an Open button.">
 </picture>
-<br><sub>How NeuroSciFi opens: the entity, and one place to ask. Nothing has been asked yet, so nothing else is on the page. The entity shows what NeuroSciFi is really doing; everything else is one menu away.</sub>
+<br><sub>The entity on a console, a tablet and a phone at three different moments: resting before anything is asked, reading sources, and finished. Each has the same one ask box. Taken from scratch instances.</sub>
 </div>
 
 ---
@@ -59,17 +59,9 @@ The **[34-page architecture brief](NeuroSciFi_Architecture.pdf)** (editable as [
 
 All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting. The interface calls the host "your Spark" today, whichever machine it is (the menu entry **Spark**, "Paired with Spark"); this README quotes its words as it shows them.
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
-  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone. Each header shows only the brain emblem and a menu button. On the console the Presence entity sits beside a cited research report; on the tablet it sits in a band above one; on the phone it stands large above the ask box. On all three it is reading sources.">
-</picture>
-<br><sub><b>One individual, every device.</b> The same entity on the console, a tablet and a phone, here while a question is being read.</sub>
-</p>
-
 **One entity, one menu.** The console and Pocket share one shell. The header holds the brain emblem (it returns to Presence), the small entity on the pages where it is not in the page itself, a chip that lights up while something needs you or a microphone, camera or sensor is on, and the menu button. The menu is compact and searchable (`Ctrl K`, `⌘ K` or `/`) and lists every page under four groups: Presence, Workspace, Mind and System. There is no permanent sidebar. Every older address still opens the page that holds it.
 
-**One place to ask.** On the console, Presence and Research share one ask box: a field, a microphone icon and Send, always in the same places. There is no kind of research to choose in the ask box: your own model reads the question and picks one (a quick lookup, a check of a claim, a comparison, a thorough look, what studies show, software facts, or what changed), and simple wording rules pick when the model is off or slow. The line that says your question is queued names what it picked. The microphone icon switches to voice mode, and **Type instead** on the Voice page switches back with your draft kept; the microphone is never on before you tap. What happens to your question (queued, a question back to you, a refusal and what to do about it) opens above the box, so the box and the entity stay where they are.
+**One place to ask.** The console and Pocket have the same ask box, on Presence and on Research: a field, a microphone icon and Send, always in the same places, and nothing else. There is no kind of research to choose in the ask box: your own model reads the question and picks one (a quick lookup, a check of a claim, a comparison, a thorough look, what studies show, software facts, or what changed), and simple wording rules pick when the model is off or slow. On the console, the line that says your question is queued names what it picked. On the console the microphone icon switches to voice mode. On a phone or tablet it switches to voice mode where the paired host offers voice; where it does not but the phone or tablet can turn speech into text by itself, it writes what you say into the field, and a second tap stops it; where neither works, there is no microphone icon. **Type instead** on the Voice page switches back with your draft kept; the microphone is never on before you tap. What happens to your question (queued, a question back to you, a refusal and what to do about it, or on a phone that it waits there until the host can be reached) opens above the box, so the box and the entity stay where they are.
 
 **How well it chooses.** On 160 test questions it was not tuned on, the model's choice matched the reference labels for 67.5 % of them, against 40.0 % for the wording rules. The labels were made by two reviewing models with a third settling their disagreements, not by people, and the measurement was made on one machine with one model. Two weak points: it picks a larger kind than needed more often than the rules do (12.5 % of questions against 5.6 %; a goal set beforehand and missed), and it is right on fewer plain quick lookups (46.2 % against 88.5 %), often reading a question about a current state as "what changed". The setting `kind_choice` switches the model's choice off. Details: [ADR-109](docs/architecture/ARCHITECTURAL_DECISIONS.md).
 
@@ -86,37 +78,37 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 <td width="62%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-research-dark.png">
-  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the Presence entity in a column on the left, reading sources; beside it a finished report with its stages, a model-written answer, citations and claim states; at the bottom the ask box, and above it the state of the next question (Reading) with Open and Cancel">
+  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the Presence entity in a column on the left, reading sources; beside it a finished report with its stages, a model-written answer, citations and claim states; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the state of the next question, Reading, with Open and Cancel">
 </picture>
 <br><b>Owner console · Research.</b> The entity stays beside the work. The report shows the model-written answer with citations, each claim's verification state, the knowledge gaps and the quoted evidence. The ask box stays at the bottom, with the state of the question just asked above it.
 </td>
 <td width="38%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-phone-dark.png">
-  <img src="docs/assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle with the words Reading sources, and the ask box Question for your Spark below it">
+  <img src="docs/assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle with the words Reading sources, and at the bottom the ask box (the field Ask anything…, a microphone icon and Send) with the line Reading · step 2 of 4 and how many searches and pages so far, and the buttons Open and Cancel research">
 </picture>
-<br><b>Pocket on a phone · Presence.</b> The entity above the ask box, in thumb reach, while the Spark reads.
+<br><b>Pocket on a phone · Presence.</b> The entity above the ask box, in thumb reach, while the host reads. The line above the box follows the phone's question.
 </td>
 </tr>
 <tr>
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/voice-dark.png">
-  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, lower part: the Start voice check button, the field for a typed question, a transcript in which a typed question gets a template reply and then a model-written, cited answer, and at the bottom the button Type instead">
+  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, top part, during a text-only voice session: the heading Voice, the Presence entity large in the middle with the words Reading sources, and under it the session controls Microphone off, End voice session, Turn microphone on and Mute speech, the line saying speech recognition and speech output are ready, Research: reading sources, and the mode choice with Text only chosen; at the bottom the button Type instead">
 </picture>
-<br><b>Voice.</b> Speak or type; the same research path answers, and every reply says how it was made. <b>Type instead</b> returns to the ask box.
+<br><b>Voice.</b> The entity at the centre of a voice session, here reading sources for a typed question. Speak or type; the same research path answers, and every reply says how it was made. <b>Type instead</b> returns to the ask box.
 </td>
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-tablet-dark.png">
-  <img src="docs/assets/screenshots/pocket-tablet-light.png" alt="Pocket on a tablet, Research: the Presence entity in a band under the header, the finished cited report of a question the phone asked, and the ask box over the lower part of the page">
+  <img src="docs/assets/screenshots/pocket-tablet-light.png" alt="Pocket on a tablet, Research: the Presence entity in a band under the header with the words Present and ready, the questions of the linked devices, both completed, and the finished, cited report of the question the phone asked first; the empty ask box (Ask anything…, a microphone icon and Send) over the lower part of the page">
 </picture>
-<br><b>Pocket on a tablet · Research.</b> A linked tablet continues the phone's research, with the entity in a band above the report.
+<br><b>Pocket on a tablet · Research.</b> A linked tablet follows the phone's questions and opens their reports, with the entity in a band above them and the same ask box at the bottom.
 </td>
 </tr>
 </table>
 
-Still to come in this redesign: the entity gliding between its places (today it changes place at once), the same ask box in Pocket (Pocket's is still its earlier form, with its own "Kind of research" choice, which is why it sits over the page in the tablet image), and regrouped settings pages.
+Still to come in this redesign: the entity gliding between its places (today it changes place at once) and regrouped settings pages.
 
 The shell's architecture is in [docs/ui/PRESENCE_ARCHITECTURE.md](docs/ui/PRESENCE_ARCHITECTURE.md) and its sizes in [docs/ui/RESPONSIVE_SPEC.md](docs/ui/RESPONSIVE_SPEC.md); the shared design system, the cross-device audit and a before/after gallery are in [docs/ui](docs/ui/DESIGN_SYSTEM.md).
 
@@ -382,11 +374,11 @@ A family holds at most 6 devices. `nsf pocket list-pairings` shows them and `nsf
 
 ### Step 6: Ask across devices
 
-1. **Phone:** on Presence (or menu → **Research**) type a question → **Submit**. It goes from Queued through Discovering, Reading, Evaluating and Synthesizing to Completed.
+1. **Phone:** on Presence (or menu → **Research**) type a question in the ask box → **Send** (the arrow). It goes from Queued through Discovering, Reading, Evaluating and Synthesizing to Completed.
 2. **Tablet:** menu → **Research**: the question appears within 10 seconds. **Open** follows it.
 3. **The report:** the model-written answer first (with a model configured), each sentence with its [n] citations and claim states; then the extractive summary with quoted evidence and dated sources.
 
-Any device of the family can cancel, continue or review a question. If the phone loses its connection, the question waits under **Waiting to send** and goes out by itself, once, when the Spark can be reached again (or tap **Send now**). A family may submit 10 questions an hour. Pocket refuses questions that contain e-mail addresses, phone numbers, network addresses, file paths, secrets or names the owner marked private.
+Any device of the family can cancel, continue or review a question. If the phone loses its connection, the question waits on the phone, the line above the ask box says **Waiting to send** with the question, and it goes out by itself, once, when the host can be reached again (or tap **Send now**). A family may submit 10 questions an hour. Pocket refuses questions that contain e-mail addresses, phone numbers, network addresses, file paths, secrets or names the owner marked private.
 
 ### Just exploring? (no phone)
 
@@ -671,7 +663,7 @@ nsf graph migration undo --db FILE --owner-approved    # put the old rule and gr
 
 ## Pocket, the phone interface
 
-Pocket opens on **Presence**: the entity, and under it the ask box once the device is paired. The header shows the brain emblem, which returns to Presence, the small entity on the pages that do not show it themselves, and the menu button; the menu lists **Presence**; **Research**, when the paired Spark offers research or this device holds saved answers or questions waiting to send; **Voice**, when the paired Spark offers it; **Field session**, **Memory**, **Evening review**, **Spark** (pairing, linked devices, notices) and **Appearance**. While sensing, dictation or the voice microphone is on, a chip in the header says so on every page and opens a short list with that capture's own stop; changing page never starts or stops a capture.
+Pocket opens on **Presence**: the entity, and under it the ask box once the device is paired, the same box as the console's (a field, a microphone icon and Send; [See it in action](#see-it-in-action) says what the microphone icon does on a phone). The header shows the brain emblem, which returns to Presence, the small entity on the pages that do not show it themselves, and the menu button; the menu lists **Presence**; **Research**, when the paired host offers research or this device holds saved answers or questions waiting to send; **Voice**, when the paired host offers it; **Field session**, **Memory**, **Evening review**, **Spark** (pairing, linked devices, notices) and **Appearance**. While sensing, dictation or the voice microphone is on, a chip in the header says so on every page and opens a short list with that capture's own stop; changing page never starts or stops a capture.
 
 Run `nsf pocket serve`, open `http://localhost:8765` on that computer, and try a sound or light check. Sensors start off, and nothing leaves the device before pairing. The field workspace works offline, and its optional vault combines sound or device metrics with a goal, a prediction and later feedback. For phones and tablets, follow the [Quick start](#quick-start); the **[Pocket guide](mobile/README.md)** covers the native collectors, offline use and privacy controls.
 
@@ -845,7 +837,7 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **13727 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 22 JavaScript checks pass. On the reference host the tests are run folder by folder; CI runs them as 13 jobs side by side |
+| Quality gate (`bash scripts/check.sh`) | **13727 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 22 JavaScript checks pass. On the DGX Spark the tests are run folder by folder; CI runs them as 13 jobs side by side |
 | Browser end-to-end (`tests/e2e`) | **565 passed** in Chromium, in 31 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file) and has passed in every run since; the cause is not known |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
