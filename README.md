@@ -8,7 +8,7 @@
 ![Version](https://img.shields.io/badge/version-0.7.0-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-13607%20passed-3A3437)
+![Tests](https://img.shields.io/badge/tests-13727%20passed-3A3437)
 ![Browser](https://img.shields.io/badge/browser%20e2e-565%20passed-3A3437)
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
@@ -837,7 +837,7 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **13607 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 22 JavaScript checks pass. On the reference host the tests are run folder by folder; CI runs them as 13 jobs side by side |
+| Quality gate (`bash scripts/check.sh`) | **13727 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 22 JavaScript checks pass. On the reference host the tests are run folder by folder; CI runs them as 13 jobs side by side |
 | Browser end-to-end (`tests/e2e`) | **565 passed** in Chromium, in 31 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file) and has passed in every run since; the cause is not known |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
