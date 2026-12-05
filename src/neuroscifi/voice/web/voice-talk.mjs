@@ -8,7 +8,7 @@
 // (voice-client.mjs) again on each of the client's "state" events, so the panel, the compact control and a second
 // compact control on the same page always show the same capture.
 //
-//   const talk = mountTalk(parent, { app, onOpenVoice, onLive });
+//   const talk = mountTalk(parent, { app, onOpenVoice, onLive, onDictate });
 //   parent        an element: the control's node is appended to it (a page may then move talk.node into
 //                 mountAsk's slots.voice)
 //   app           'console' (the default) or 'pocket': which of today's sentences says the page is not secure
@@ -16,9 +16,17 @@
 //   onLive(live)  called once at mount with the current value, then on each change: true when the panel's capture
 //                 becomes live, false when a live capture ends (the page calls ask.setCapture(live)). A start that
 //                 never went live calls nothing.
-//   -> { node, button, state, live, setDisabled(on), dispose() }
+//   onDictate()   Pocket only (owner decision ASK-ANSWERS: Dictate folds into the microphone icon): a tap while the page
+//                 has set dictation on; the page dictates into the field on the device, or stops (a second tap)
+//   -> { node, button, state, live, setDisabled(on), setDictation({ on, live, starting }), dispose() }
 //   setDisabled(on)  the composer's busy state: while on, the button is aria-disabled="true" and ignores taps (it is
 //                 not made disabled, so it keeps focus); never while a capture is live (it can always be stopped)
+//   setDictation({ on, live })  Pocket, where the paired Spark offers no voice and the phone dictates on the device:
+//                 on, a tap calls onDictate and never opens the voice page; the control is named "Dictate", and while
+//                 live (the page listens) shows the live state, named "Microphone on"; while starting (the page checks
+//                 the device before it listens) the dashed ring of "asking", named "Starting dictation", and a tap then
+//                 calls onDictate too, which cancels the start (fix round 1 of ASK-B, C2). A live capture of the panel
+//                 wins: it is shown and stopped as below. Off (the default), nothing here changes.
 //   mountTalk throws what onLive throws at mount, and then leaves nothing mounted
 //
 // What a tap does, by state (each state read from the client, never guessed). Owner decision O31, answered by the
@@ -47,6 +55,8 @@ export const TALK_TEXT = Object.freeze({
   live: "Microphone on",                          // the shell's chip (shell.mjs CAPTURE_ON), the panel's indicator
   speaking: "reply playing",                      // new (5C): a spoken reply plays (the product's name is not needed)
   asking: "Waiting for microphone permission",    // new (5C): a start in flight (the panel has no words for it)
+  dictate: "Dictate",                             // the icon's name while it dictates on Pocket (ASK-ANSWERS)
+  dictateStarting: "Starting dictation",          // new (fix round 1 of ASK-B, C2): the start in flight, a tap cancels it
   reason: Object.freeze({
     insecure: Object.freeze({
       console: "microphone needs a secure context (HTTPS)",                                           // voice-client.mjs
@@ -92,7 +102,7 @@ export function talkState(client, { secure = true } = {}) {
   return { state, reason, speaking, canStart };
 }
 
-export function mountTalk(parent, { app = "console", onOpenVoice, onLive } = {}) {
+export function mountTalk(parent, { app = "console", onOpenVoice, onLive, onDictate } = {}) {
   const doc = parent.ownerDocument;
   const win = doc.defaultView || globalThis.window || globalThis;
   const nav = win.navigator || globalThis.navigator;
@@ -122,22 +132,29 @@ export function mountTalk(parent, { app = "console", onOpenVoice, onLive } = {})
 
   let panel = null, client = null, disposed = false, stopping = false, held = false;
   let shown = talkState(null, { secure }), live = null;
+  let dictation = { on: false, live: false, starting: false };
 
   function render() {
     if (disposed) return;
     shown = talkState(client, { secure });
+    const panelLive = shown.state === "live";
+    const dictating = dictation.on && !panelLive;
+    if (dictating) shown = { state: dictation.live ? "live" : dictation.starting ? "asking" : "off", reason: null, speaking: false, canStart: false };
     button.setAttribute("data-state", shown.state);
-    // busy: aria-disabled, not disabled, so a focused button keeps its focus; a live capture can always be stopped
-    if (held && shown.state !== "live") button.setAttribute("aria-disabled", "true");
+    // busy: aria-disabled, not disabled, so a focused button keeps its focus; a live capture can always be stopped, and
+    // a dictation that is starting cancelled: an enabled control then (fix round 2 of ASK-B, L6)
+    if (held && shown.state !== "live" && !(dictating && shown.state === "asking")) button.setAttribute("aria-disabled", "true");
     else button.removeAttribute("aria-disabled");
-    const base = shown.state === "live" ? TALK_TEXT.live : shown.state === "asking" ? TALK_TEXT.asking : TALK_TEXT.talk;
+    const base = shown.state === "live" ? TALK_TEXT.live : dictating && shown.state === "asking" ? TALK_TEXT.dictateStarting
+      : shown.state === "asking" ? TALK_TEXT.asking
+      : dictating ? TALK_TEXT.dictate : TALK_TEXT.talk;
     name.textContent = shown.speaking && shown.state !== "asking" ? `${base} · ${TALK_TEXT.speaking}` : base;
     path.setAttribute("d", shown.state === "unavailable" ? GLYPH.off : shown.state === "live" ? GLYPH.live : GLYPH.mic);
     const said = shown.reason ? (shown.reason === "insecure" ? TALK_TEXT.reason.insecure[words] : TALK_TEXT.reason[shown.reason]) : "";
     why.textContent = said;
     if (said && shown.state !== "live" && shown.state !== "asking") button.setAttribute("aria-describedby", whyId);
     else button.removeAttribute("aria-describedby");
-    const now = shown.state === "live";
+    const now = panelLive;   // the panel's capture only: dictation is the page's own (it says it on "nsf:capture")
     if (now !== live) {
       live = now;
       if (typeof onLive === "function") onLive(now);
@@ -162,6 +179,11 @@ export function mountTalk(parent, { app = "console", onOpenVoice, onLive } = {})
       stopping = true;
       try { await panel.stopMic(); } finally { stopping = false; }
       render();
+      return;
+    }
+    if (dictation.on) {   // the page's own dictation: start, or stop or cancel its start with a second tap (even while busy)
+      if ((held && !dictation.live && !dictation.starting) || typeof onDictate !== "function") return;
+      onDictate();
       return;
     }
     if (held) return;
@@ -195,6 +217,10 @@ export function mountTalk(parent, { app = "console", onOpenVoice, onLive } = {})
     get state() { return shown.state; },
     get live() { return live === true; },
     setDisabled(on) { held = on === true; render(); },
+    setDictation({ on = false, live = false, starting = false } = {}) {
+      dictation = { on: on === true, live: on === true && live === true, starting: on === true && live !== true && starting === true };
+      render();
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

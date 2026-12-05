@@ -1,7 +1,7 @@
 "use strict";
 const el = id => document.getElementById(id);
 let key = "", draft = null, selected = null, generation = 0, sharing = false, lastActive = 0;
-let reach = "", refused = false, muting = false, pairingNow = false, messageTimer = 0;
+let reach = "", refused = false, muting = false, pairingNow = false, messageTimer = 0, lingering = "", pointerIn = false, problem = null, held = "", heldFor = "";
 let probeTimer = 0, probeDelay = 0, restoring = false;
 // Requests to the Spark that failed, from any part of Pocket (reached(false)). A reply to a request sent before the
 // latest failure says nothing about reaching the Spark now (research-ui.mjs reads it through window.pocketLost).
@@ -31,13 +31,13 @@ const shared = new Map();  // ids this tab shared since pairing: memory only, ne
 const guards = new Set();  // one-shot actions in flight (double-tap guard), released shortly after they finish
 const paused = channel => "Learning is paused for " + channel + ". Resume it under Evening review, or share without learning.";
 const UNREACHABLE = "Your Spark is unreachable. Check that this device is on the same network and Pocket is running on your Spark.";
-// One status line (U-09): plain confirmations (`transient`) clear themselves after 8 seconds; errors, stops and refusals
-// stay until Dismiss (RT-B-02) so the explanation is still there when the person looks back.
-const statusText = (text, transient = false) => {
-  el("message").textContent = text;
-  clearTimeout(messageTimer);
-  if (text && transient) messageTimer = setTimeout(() => { if (el("message").textContent === text) el("message").textContent = ""; }, 8000);
-};
+// One status line (U-09): a plain confirmation (`transient`, "Paired.") shows for 6 seconds, longer while the focus or the pointer is in the bar (B1, holding()); errors, stops and refusals
+// stay until Dismiss (RT-B-02). A problem is never lost to a confirmation (L8): set aside (`held`), it comes back when the confirmation leaves or is dismissed, unannounced (back()); a newer problem replaces it; the success of the same action (`act`: "pair", "share", "review") ends that action's problem instead (H1). `problem`: the shown problem's action ("" none), null for no problem.
+const statusText = (text, transient = false, act = "") => { if (!text && held) return back(); if (!text || !transient) held = heldFor = ""; else if (problem !== null) [held, heldFor] = act && problem === act ? ["", ""] : [el("message").textContent, problem]; else if (act && heldFor === act) held = heldFor = "";
+  el("message").removeAttribute?.("aria-live"); el("message").textContent = text; lingering = ""; pointerIn = false; problem = text && !transient ? act : null; clearTimeout(messageTimer);
+  if (text && transient) messageTimer = setTimeout(() => { if (el("message").textContent === text) { if (holding()) lingering = text; else back(); } }, 6000);
+}, back = () => { const m = el("message"), quiet = !!held; if (quiet) m.setAttribute?.("aria-live", "off"); m.textContent = held; problem = quiet ? heldFor : null; held = heldFor = lingering = "";
+  if (quiet) setTimeout(() => m.removeAttribute?.("aria-live"), 1000); };   // the same message coming back: not announced again
 // Focus moves only when the control that had it was disabled or hidden by the action (WCAG 2.4.3).
 function rescue(target) {
   const active = document.activeElement;
@@ -88,7 +88,7 @@ function revoked() {
   el("pairform").hidden = false; el("paired").hidden = true;
   el("pairhelp").textContent = "Your Spark no longer accepts this pairing. Enter a new code from your Spark or a linked device.";
   el("history").replaceChildren(); el("forecast").textContent = ""; el("handoff").textContent = "";
-  linkText(); statusText("Your Spark no longer accepts this pairing. Pair again.");
+  linkText(); statusText("Your Spark no longer accepts this pairing. Pair again.", false, "pair");
   window.pocketDropPair?.(); window.pocketPushDrop?.();
   pairing(false); buttons();
 }
@@ -231,7 +231,7 @@ async function acquire(kind, timed = false, survey = false) {
       const now = performance.now();
       if(survey){
         if(now-lastPreview<8000)return;
-        if(envelope.length<40){stop();statusText("Too few sound samples. Try again.");return;}
+        if(envelope.length<40){stop();statusText("Too few sound samples. Try again.", false, "review");return;}
         envelope.sort((a,b)=>a-b);
         const spread=envelope[Math.floor(.90*envelope.length)]-envelope[Math.floor(.10*envelope.length)];
         review(item("dynamics",spread<6?"steady":spread<16?"variable":"wide"));stop();return;
@@ -281,8 +281,8 @@ async function spokenActivity() {
       if (results.length===1 && results[0].isFinal) {
         const label=results[0][0].transcript.trim().toLowerCase().replace(/[.!?]$/,"");
         if (["focus","walk","rest","other"].includes(label)) {
-          review(item("activity",label)); statusText("Review the suggested activity before sharing.", true);
-        } else statusText("Speech discarded. Tap an activity or try a single label.");
+          review(item("activity",label)); statusText("Review the suggested activity before sharing.", true, "review");
+        } else statusText("Speech discarded. Tap an activity or try a single label.", false, "review");
       }
       stop();
     };
@@ -293,8 +293,8 @@ async function spokenActivity() {
     rec.start();
   } catch {if(serial===generation){stop();statusText("Local speech unavailable. Tap an activity instead.");}}
 }
-function failure(e, text) {
-  if (!e.revoked) statusText(e.status === 0 ? UNREACHABLE + " " + text : e.status === 507 ? "Your Spark has paused new writes because its storage needs attention. " + text : text);
+function failure(e, text, act = "") {
+  if (!e.revoked) statusText(e.status === 0 ? UNREACHABLE + " " + text : e.status === 507 ? "Your Spark has paused new writes because its storage needs attention. " + text : text, false, act);
 }
 async function forgetItem(r) {
   try {await api(r.episode?"forget_episode":"forget",{id:r.id}); await historyView(); el("refresh").focus();} catch (e) {failure(e, "Could not confirm deletion. Refresh and retry.");}
@@ -392,12 +392,12 @@ el("pairform").onsubmit=async e=>{
     let reply;
     const code=el("code").value.replace(/\s+/g,"");   // codes have no spaces; typed groups may
     try { reply=await api("pair",invited&&code===invited?{code,via:"invitation"}:{code}); }
-    catch (err) { statusText(pairFailure(err)); if (invited) { invited=null; el("code").value=""; el("spark").classList?.remove("invited"); el("pairhelp").textContent="That invitation did not work. Scan the newest code on your Spark's screen, or enter a code."; } el("code").focus?.(); return; }
+    catch (err) { statusText(pairFailure(err), false, "pair"); if (invited) { invited=null; el("code").value=""; el("spark").classList?.remove("invited"); el("pairhelp").textContent="That invitation did not work. Scan the newest code on your Spark's screen, or enter a code."; } el("code").focus?.(); return; }
     key=reply.key; spark=reply.spark||null; refused=false; reach="ok"; stopProbing(); shared.clear(); el("code").value=""; el("pairform").hidden=true; el("paired").hidden=false; showPin();
     invited=null; el("spark").classList?.remove("invited");
     el("pairhelp").textContent="This tab is paired. Shared observations expire after 24 hours.";
     linkText(); buttons(); el("refresh").focus();
-    try { await historyView(); statusText("Paired.", true); }
+    try { await historyView(); statusText("Paired.", true, "pair"); }
     catch (err) { failure(err, "Paired, but history is unavailable right now. Use Refresh history."); }
   } finally { pairingNow=false; }
 };
@@ -407,8 +407,8 @@ el("save").onclick=async ()=>{
   try {
     await api("save",{...current,learn:el("learn").checked});
     if (draft===current) review(null);
-    await historyView(); statusText("Shared.", true);
-  } catch (e) {failure(e, e.status===423 ? paused(current.channel) : e.status===0 ? "Nothing was shared; the observation is still waiting." : "Could not confirm sharing. Refresh history before retrying.");}
+    await historyView(); statusText("Shared.", true, "share");
+  } catch (e) {failure(e, e.status===423 ? paused(current.channel) : e.status===0 ? "Nothing was shared; the observation is still waiting." : "Could not confirm sharing. Refresh history before retrying.", e.status===423 ? "" : "share");}
   finally {sharing=false; buttons(); rescue(draft ? el("save") : el("draft"));}
 };
 el("refresh").onclick=()=>historyView().catch(e=>failure(e, "History will load when it answers."));
@@ -540,3 +540,23 @@ document.addEventListener?.("DOMContentLoaded", () => {
   root.classList.remove("shell-root");
   statusText("This page did not load completely. Reload it.");
 }, {once: true});
+
+// The message bar (fix round 1 of ASK-B, B1): a confirmation still there when its 6 seconds ended (statusText) leaves
+// once the focus and the pointer have left the bar; its real height while it shows is the page's (style.css --message-h:
+// the scroll padding and the page's end), 0 while it is empty. The pointer holds it once it has moved inside the bar
+// since the message came: a bar that comes up under a resting pointer, or under the finger that tapped Share or Pair
+// (a touch screen keeps that place "hovered"), still leaves.
+function holding() { return el("messagebar").contains?.(document.activeElement) === true || pointerIn; }
+el("messagebar").addEventListener?.("pointermove", (e) => { if (e.pointerType !== "touch") pointerIn = true; });
+for (const type of ["focusout", "pointerleave"]) el("messagebar").addEventListener?.(type, () => setTimeout(() => {
+  if (type === "pointerleave") pointerIn = false;
+  if (lingering && el("message").textContent === lingering && !holding()) back();   // the problem set aside comes back (L8)
+}));
+// written in the next frame: a size written inside the observation would re-lay the page out under it ("ResizeObserver
+// loop completed with undelivered notifications", C4)
+let messageFrame = 0;
+if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (!messageFrame) messageFrame = requestAnimationFrame(() => {
+  messageFrame = 0;
+  document.documentElement.style.setProperty("--message-h",
+    el("message").textContent ? Math.ceil(el("messagebar").getBoundingClientRect().height) + 8 + "px" : "0px");
+}); }).observe(el("messagebar"));

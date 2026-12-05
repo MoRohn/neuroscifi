@@ -140,7 +140,7 @@
 }
 @media (min-width: 1800px) { :root.shell-root { --content-max: 1600px; } }
 
-/* the phone's on-screen keyboard (§2.5, §2.6, §3.6). 6B's script sets data-keyboard, --vvh and --vv-top; data-device
+/* the phone's on-screen keyboard (§2.5, §2.6, §3.6). ask.mjs sets data-keyboard, --vvh and --vv-top; data-device
    is shell.mjs's mirror. The hero fits the visible height above the 144 px reserve, never below the floor; the band's
    entity is 72 px. */
 :root.shell-root[data-device="phone"][data-keyboard="open"] {

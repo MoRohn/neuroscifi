@@ -19,10 +19,10 @@
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/first-open-dark.png">
-  <img src="docs/assets/screenshots/first-open-light.png" width="100%" alt="NeuroSciFi as it first opens, before anything has been asked: a header with only the brain emblem and the menu button, the Presence entity resting in the middle of an otherwise empty page, and one ask box at the bottom with a microphone icon.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
+  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone, each header showing only the brain emblem and the menu button, and each screen ending in the same ask box: the field Ask anything…, a microphone icon and a Send arrow. On the console nothing has been asked yet: the Presence entity rests in the middle of an otherwise empty page, with the word Resting. On the tablet, Pocket's Research page: the entity in a band under the header with the words Reading sources, the questions from the linked devices and the report of one still being read. On the phone, Pocket's Presence page: the entity large with the word Finished, and above the ask box the line Completed with an Open button.">
 </picture>
-<br><sub>How NeuroSciFi opens: the entity, and one place to ask. Nothing has been asked yet, so nothing else is on the page. The entity shows what NeuroSciFi is really doing; everything else is one menu away.</sub>
+<br><sub>The entity on a console, a tablet and a phone at three different moments: resting before anything is asked, reading sources, and finished. Each has the same one ask box. Taken from scratch instances.</sub>
 </div>
 
 ---
@@ -31,7 +31,7 @@
 
 NeuroSciFi is a local-first, evidence-grounded cognitive architecture built around **one developing artificial connectome**. One individual lives in one SQLite file, and it is the single cognitive authority across text, voice and paired devices: a typed question, a spoken question and a question from a phone take the same path. Predictions guide action, and feedback can change a belief, a skill or the wiring itself.
 
-Web research enters memory only as dated, cited evidence that passes verification and the owner's review. A local language model may write the answer from that evidence, and a deterministic **guard** checks every sentence's citations, numbers and claim states before it is shown. The core needs no pretrained model, no GPU service and no cloud service. The standard install adds four services beside it, the search engine, the local model, memory by meaning and voice; they run in Docker on the same host and listen on loopback only, and `nsf setup --core` leaves them out.
+Web research enters memory only as dated, cited evidence that passes verification and the owner's review. A local language model may write the answer from that evidence, and a deterministic **guard** checks every sentence's citations, numbers and claim states before it is shown. The core needs no pretrained model, no GPU service and no cloud service. The standard install adds four services beside it, the search engine, the local model, memory by meaning and voice; they run in Docker on the same host (the computer that runs NeuroSciFi, called *the host* or *your machine* below; [Requirements](#requirements) names the machines) and listen on loopback only, and `nsf setup --core` leaves them out.
 
 | Capability | What it does |
 |---|---|
@@ -44,9 +44,9 @@ Web research enters memory only as dated, cited evidence that passes verificatio
 | 📈 **Knowledge evolution** | Versioned knowledge, hypotheses with testable predictions and calibration. A contradiction stated in other words is found and put to the owner, never decided. The owner accepts every knowledge item; model weights never change. |
 | 🤖 **Controlled autonomy** | On in the standard install: `nsf setup` turns it on with a recorded owner enable, under its own daily budget, and `nsf web autonomy disable` turns it off (`nsf setup --no-autonomy` leaves it off from the start). Research is chosen from stored records by expected information gain; how past forecasts fared only orders it. |
 | 🎙️ **Voice Cortex** | Whisper and Kokoro behind a bridge in which NeuroSciFi stays authoritative. Three modes, barge-in, one capturing device at a time, and a **Voice check** for your own hardware. |
-| ✳️ **Presence Cortex** | A minimal, abstract, physics-driven entity at the centre of every view: large on the Presence page, beside the work on a work page, small in the header elsewhere. It is one figure that is never rebuilt, and its light, geometry and motion follow what the individual is really doing and its surroundings, never invented activity. |
-| 📱 **Pocket** | A mobile-first web app over HTTPS with a private CA. Devices pair with one-use codes into families that share research; a question written while the Spark is out of reach waits on the device and is sent once when it is back; opt-in **push** sends an empty notification when research finishes. |
-| 🔏 **Signed research nodes** | The owner enrols a paired device after comparing key fingerprints. Nodes sign their requests and can hand off research sessions; Pocket checks the Spark's signature on every reply. |
+| ✳️ **Presence Cortex** | A minimal, abstract, physics-driven entity at the centre of every view: large on the Presence page, beside or above the work on a work page, small in the header elsewhere. It is one figure that is never rebuilt, and its light, geometry and motion follow what the individual is really doing and its surroundings, never invented activity. |
+| 📱 **Pocket** | A mobile-first web app over HTTPS with a private CA. Devices pair with one-use codes into families that share research; a question written while the host is out of reach waits on the device and is sent once when it is back; opt-in **push** sends an empty notification when research finishes. |
+| 🔏 **Signed research nodes** | The owner enrols a paired device after comparing key fingerprints. Nodes sign their requests and can hand off research sessions; Pocket checks the host's signature on every reply. |
 | ⚖️ **Resource scheduling** | One pressure level from memory and GPU data, audio first. Opt-in idle unloading of the model, speech, search and memory services (`nsf setup --idle` sets the suggested timeouts); a reload is refused if it would not fit, and never holds a call past its timeout. |
 | 🧾 **Governed forgetting** | `nsf forget` cascades through every derived record, in-memory indexes included, and a checkpoint restore replays every forget, so forgotten records do not come back. |
 | 📂 **Files in, results out** | Project OMNIMIND: hand over a file and NeuroSciFi says what it is and what it could read, in a guarded child process with hard limits. Ask for a result and it decides the form (a chart, a diagram, a document, a table, a sound, a solid or words), makes it, has an independent reader check the bytes, and keeps it marked "made by the system, not evidence". On in the standard install: the commands work in any individual, and `nsf setup` turns on handing files over from the console page ([below](#files-in-results-out-project-omnimind)). |
@@ -57,21 +57,13 @@ The **[34-page architecture brief](NeuroSciFi_Architecture.pdf)** (editable as [
 
 ## See it in action
 
-All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting.
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
-  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone. Each header shows only the brain emblem and a menu button. On the console the Presence entity sits beside a cited research report; on the tablet it sits in a band above one; on the phone it stands large above the ask box. On all three it is reading sources.">
-</picture>
-<br><sub><b>One individual, every device.</b> The same entity on the console, a tablet and a phone, here while a question is being read.</sub>
-</p>
+All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting; the picture under the header lays three of them in drawn device frames. The interface calls the host "your Spark" today, whichever machine it is (the menu entry **Spark**, "Paired with Spark"); this README quotes its words as it shows them.
 
 **One entity, one menu.** The console and Pocket share one shell. The header holds the brain emblem (it returns to Presence), the small entity on the pages where it is not in the page itself, a chip that lights up while something needs you or a microphone, camera or sensor is on, and the menu button. The menu is compact and searchable (`Ctrl K`, `⌘ K` or `/`) and lists every page under four groups: Presence, Workspace, Mind and System. There is no permanent sidebar. Every older address still opens the page that holds it.
 
-**One place to ask.** On the console, Presence and Research share one ask box: a field, a microphone icon and Send, always in the same places. There is no kind of research to choose in the ask box: your own model reads the question and picks one (a quick lookup, a check of a claim, a comparison, a thorough look, what studies show, software facts, or what changed), and simple wording rules pick when the model is off or slow. The line that says your question is queued names what it picked. The microphone icon switches to voice mode, and **Type instead** on the Voice page switches back with your draft kept; the microphone is never on before you tap. What happens to your question (queued, a question back to you, a refusal and what to do about it) opens above the box, so the box and the entity stay where they are.
+**One place to ask.** The console and Pocket have the same ask box, on Presence and on Research: a field, a microphone icon and Send, always in the same places, and nothing else. There is no kind of research to choose in the ask box. For a typed question your own model reads it and picks one: a quick lookup, a check of a claim, a comparison, a thorough look, what studies show, software facts, what changed, or keeping you informed. Simple wording rules pick instead for a spoken question, when the model is off or does not answer in time, and when the question holds private details (it is then not shown to the model) or is already being researched. On the console, the line that says your question is queued names what it picked. On the console the microphone icon switches to voice mode. On a phone or tablet it switches to voice mode where the paired host offers voice; where it does not but the phone or tablet can turn speech into text by itself, it writes what you say into the field, and a second tap stops it; where neither works, there is no microphone icon. Where voice is offered but cannot work here (the host's speech recognition is not running, the voice session is set to text only, or the browser blocks the microphone), the icon is shown crossed out, and a tap opens the Voice page, which says why. On the console the icon shows this once the Voice page has been opened. **Type instead** on the Voice page switches back with your draft kept; the microphone is never on before you tap. What happens to your question (queued, a question back to you, a refusal and what to do about it, or on a phone that it waits there until the host can be reached) opens above the box, so the box and the entity stay where they are.
 
-**How well it chooses.** On 160 test questions it was not tuned on, the model's choice matched the reference labels for 67.5 % of them, against 40.0 % for the wording rules. The labels were made by two reviewing models with a third settling their disagreements, not by people, and the measurement was made on one machine with one model. Two weak points: it picks a larger kind than needed more often than the rules do (12.5 % of questions against 5.6 %; a goal set beforehand and missed), and it is right on fewer plain quick lookups (46.2 % against 88.5 %), often reading a question about a current state as "what changed". The setting `kind_choice` switches the model's choice off. Details: [ADR-109](docs/architecture/ARCHITECTURAL_DECISIONS.md).
+**How well it chooses.** On 160 test questions it was not tuned on, the model's choice matched the reference labels for 67.5 % of them, against 40.0 % for the wording rules. The labels were made by two reviewing models with a third settling their disagreements, not by people, and the measurement was made on one machine with one model. Two weak points: it picks a larger kind than needed more often than the rules do (12.5 % of questions against 5.6 %; a goal set beforehand and missed), and it is right on fewer plain quick lookups (46.2 % against 88.5 %), often reading a question about a current state as "what changed". `nsf web config --set kind_choice=false` switches the model's choice off. Details: [ADR-109](docs/architecture/ARCHITECTURAL_DECISIONS.md).
 
 <p align="center">
 <picture>
@@ -86,37 +78,37 @@ All screenshots come from the real console and Pocket on seeded scratch instance
 <td width="62%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-research-dark.png">
-  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the Presence entity in a column on the left, reading sources; beside it a finished report with its stages, a model-written answer, citations and claim states; at the bottom the ask box, and above it the state of the next question (Reading) with Open and Cancel">
+  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the Presence entity in a column on the left, reading sources; beside it a finished report with its stages, a model-written answer, citations and claim states; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the state of the next question, Reading, with Open and Cancel">
 </picture>
-<br><b>Owner console · Research.</b> The entity stays beside the work. The report shows the model-written answer with citations, each claim's verification state, the knowledge gaps and the quoted evidence. The ask box stays at the bottom, with the state of the question just asked above it.
+<br><b>Owner console · Research.</b> The entity stays beside the work. The report names the kind of research that was picked and shows the model-written answer with citations and each claim's verification state; the knowledge gaps and the quoted evidence follow further down the page. The ask box stays at the bottom, with the state of the question just asked above it.
 </td>
 <td width="38%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-phone-dark.png">
-  <img src="docs/assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle with the words Reading sources, and the ask box Question for your Spark below it">
+  <img src="docs/assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle with the words Reading sources, and at the bottom the ask box (the field Ask anything…, a microphone icon and Send) with the line Reading · step 2 of 4 and how many searches and pages so far, and the buttons Open and Cancel research">
 </picture>
-<br><b>Pocket on a phone · Presence.</b> The entity above the ask box, in thumb reach, while the Spark reads.
+<br><b>Pocket on a phone · Presence.</b> The entity above the ask box, in thumb reach, while the host reads. The line above the box follows the phone's question.
 </td>
 </tr>
 <tr>
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/voice-dark.png">
-  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, lower part: the Start voice check button, the field for a typed question, a transcript in which a typed question gets a template reply and then a model-written, cited answer, and at the bottom the button Type instead">
+  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, top part, during a text-only voice session: the heading Voice, the Presence entity large in the middle with the words Reading sources, and under it the session controls Microphone off, End voice session, Turn microphone on and Mute speech, the line saying speech recognition and speech output are ready, Research: reading sources, and the mode choice with Text only chosen; at the bottom the button Type instead">
 </picture>
-<br><b>Voice.</b> Speak or type; the same research path answers, and every reply says how it was made. <b>Type instead</b> returns to the ask box.
+<br><b>Voice.</b> The entity at the centre of a voice session, here reading sources for a typed question. Speak or type; the same research path answers, and every reply says how it was made. <b>Type instead</b> returns to the ask box.
 </td>
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-tablet-dark.png">
-  <img src="docs/assets/screenshots/pocket-tablet-light.png" alt="Pocket on a tablet, Research: the Presence entity in a band under the header, the finished cited report of a question the phone asked, and the ask box over the lower part of the page">
+  <img src="docs/assets/screenshots/pocket-tablet-light.png" alt="Pocket on a tablet, Research: the Presence entity in a band under the header with the words Present and ready, the questions of the linked devices, both completed, and the finished, cited report of the question the phone asked first; the empty ask box (Ask anything…, a microphone icon and Send) over the lower part of the page">
 </picture>
-<br><b>Pocket on a tablet · Research.</b> A linked tablet continues the phone's research, with the entity in a band above the report.
+<br><b>Pocket on a tablet · Research.</b> A linked tablet follows the phone's questions and opens their reports, with the entity in a band above them and the same ask box at the bottom.
 </td>
 </tr>
 </table>
 
-Still to come in this redesign: the entity gliding between its places (today it changes place at once), the same ask box in Pocket (Pocket's is still its earlier form, with its own "Kind of research" choice, which is why it sits over the page in the tablet image), and regrouped settings pages.
+Still to come in this redesign: the entity gliding between its places (today it changes place at once) and regrouped settings pages.
 
 The shell's architecture is in [docs/ui/PRESENCE_ARCHITECTURE.md](docs/ui/PRESENCE_ARCHITECTURE.md) and its sizes in [docs/ui/RESPONSIVE_SPEC.md](docs/ui/RESPONSIVE_SPEC.md); the shared design system, the cross-device audit and a before/after gallery are in [docs/ui](docs/ui/DESIGN_SYSTEM.md).
 
@@ -125,25 +117,33 @@ The shell's architecture is in [docs/ui/PRESENCE_ARCHITECTURE.md](docs/ui/PRESEN
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture/neuroscifi-architecture-dark.svg">
   <img src="docs/assets/architecture/neuroscifi-architecture-light.svg" width="100%"
-       alt="NeuroSciFi architecture: clients, the DGX Spark with the orchestrator, Web Cortex, inference gateway, the individual and loopback services, and the external services that receive only screened queries, page fetches and empty pushes">
+       alt="NeuroSciFi architecture: clients, one host with the orchestrator, Web Cortex, inference gateway, the individual and loopback services, and the external services that receive only screened queries, page fetches and empty pushes">
 </picture>
 
-One host, the DGX Spark, holds the individual and every service. The numbers follow the diagram's legend:
+One host holds the individual and every service. The picture's top corner names the machine this was tested on, an NVIDIA DGX Spark ([Requirements](#requirements)). The numbers follow the diagram's legend:
 
 1. **A question from any client.** The console, the CLI, MCP, Pocket, voice and the autonomy loop reach one orchestrator, with one privacy screen, web switch and set of budgets.
 2. **Screened queries leave the host.** Only privacy-screened queries and page fetches go out. No private data leaves.
-3. **Verified evidence only.** Web Cortex runs intent, discovery, safe fetch, extraction, claims, verification, word sense and synthesis; only verified evidence reaches the inference gateway.
-4. **The local model writes, the guard checks.** Model, speech, memory and search services listen on 127.0.0.1 only. The model runs after verification and cannot change a claim's state.
-5. **A cited reply** goes to the console, voice or Pocket. A closed Pocket gets an empty push, then fetches the Spark-signed reply.
+3. **Verified evidence only.** Web Cortex runs intent, discovery, safe fetch, extraction, claims, verification, word sense and synthesis; only verified evidence reaches the inference gateway for the answer.
+4. **The local model writes, the guard checks.** Model, speech, memory and search services listen on 127.0.0.1 only. When a question arrives without a kind of research, the local model picks one from the question and a few counts and yes-or-no facts about what is remembered (never the remembered text). After verification it writes the answer, and it cannot change a claim's state.
+5. **A cited reply** goes to the console, voice or Pocket. A closed Pocket gets an empty push, then fetches the reply the host signed.
 6. **Owner review, then knowledge.** Knowledge candidates and autonomous findings arrive as owner questions; nothing is promoted on its own.
 
 Full design: [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and [Architectural decisions](docs/architecture/ARCHITECTURAL_DECISIONS.md).
 
 ## Requirements
 
-The reference host is an **NVIDIA DGX Spark GB10** (aarch64, Blackwell sm_121, 121.9 GiB unified memory). It runs the standard install: NeuroSciFi and its four [included services](#included-services). A computer that cannot run them runs the core install.
+NeuroSciFi is one product meant for more than one machine, with the same individual, the same features and the same interface on each. Today it is built, measured and tested on one machine, an NVIDIA DGX Spark. The Apple Mac Studio is being built as the second reference machine, for the same codebase; none of that work is in this repository yet. Other compatible machines are meant to follow in the same way.
 
-**The standard install** (`nsf setup`) needs:
+<!-- The Mac Studio row and the paragraph above state a fact as of 2026-12-05: the work has started, no macOS code is in the tree, nothing has run on a Mac Studio. Re-check both before any release and with every merge of the Mac Studio work. When the macOS code is in the tree, the lead changes the row by hand to: built for it; not yet verified on a real Mac Studio; no guarantee. -->
+
+| Machine | Today | What it runs |
+|---|---|---|
+| **NVIDIA DGX Spark** (GB10, Linux aarch64, Blackwell sm_121, 121.9 GiB unified memory) | **Supported.** The reference machine: NeuroSciFi is built, measured and tested on it, and every measurement in this README was made on it. | The standard install: NeuroSciFi and its four [included services](#included-services) |
+| **Apple Mac Studio** (Apple Silicon) | **Being built; not in this repository yet, and not yet run on one.** It is to be the second reference machine. No macOS code is here yet and nothing has been verified on a real Mac Studio, so nothing in this README is a guarantee for it, and its requirements are not measured. | The same standard install is the aim; today, nothing |
+| **Any other computer** | Not a reference machine | The core install (Linux, Python 3.12), when it cannot run the four services (below) |
+
+**The standard install** (`nsf setup`) needs, on the DGX Spark (every figure measured there):
 
 | For | You need |
 |---|---|
@@ -175,13 +175,13 @@ For either install:
 | `crypto` | cryptography 50.0.2 | Pocket: the private CA, signed research replies, node keys, push |
 | `research` | SciPy 1.17.0 | The human-data and statistical analyses |
 | `dev` | pytest, ruff, Playwright | The test suite and browser end-to-end tests |
-| `gpu` | CuPy 14.2.0 for CUDA 13 | `profile_device --device cuda` |
+| `gpu` | CuPy 14.2.0 for CUDA 13 | `profile_device --device cuda` (NVIDIA GPUs only) |
 
 </details>
 
 ## Quick start
 
-**At the end:** NeuroSciFi running on your Spark, your phone and tablet paired with it, and a question asked on one continuing on the other. About ten minutes of your time; the first time, setup also downloads the services (about 75 GB, roughly an hour at 200 Mbit/s, and it tells you before it starts). You need the [standard install's host](#requirements) (or any Linux host with Python 3.12 for the core install), `uv`, and a phone on the same Wi-Fi or LAN.
+**At the end:** NeuroSciFi running on your machine, your phone and tablet paired with it, and a question asked on one continuing on the other. About ten minutes of your time; the first time, setup also downloads the services (about 75 GB on a DGX Spark, roughly an hour at 200 Mbit/s, and it tells you before it starts). You need a [machine for the standard install](#requirements) (the DGX Spark is the only one it is tested on) or any Linux host with Python 3.12 for the core install, `uv`, and a phone on the same Wi-Fi or LAN.
 
 ### Step 1: Install
 
@@ -197,13 +197,13 @@ uv venv .venv -p 3.12 && uv pip install -e '.[web,crypto]'   # add dev for the t
 nsf setup
 ```
 
-Run it on the Spark while it is on the network your phone will use. It asks at most three things:
+Run it on your machine while it is on the network your phone will use. It asks at most three things:
 
 1. **Where to keep your individual**, the one file that holds everything NeuroSciFi learns and remembers. Press Enter for the usual place, or type another; for real use, choose a folder on an encrypted disk (`nsf doctor --db PATH` checks). It is asked only when nothing names the file yet.
 2. **Whether to go ahead.** First a screen says what setup will do for each part, how much it will download, how much memory they hold and how much setup needs now, and about how long it takes. Enter means yes. Nothing is downloaded without this yes.
 3. **A Brave Search API key**, only when none is stored. Paste it (it is not shown), or press Enter to skip.
 
-Then it does each step and says how it went. This is a real run on the reference host, with the weights already on disk, so nothing was downloaded (measured on the reference host, 2026-11-29). On a host that has nothing yet, the plan screen lists what will be downloaded, about 75 GB, and asks first.
+Then it does each step and says how it went. This is a real run on the DGX Spark, with the weights already on disk, so nothing was downloaded (measured on the DGX Spark, 2026-11-29). On a host that has nothing yet, the plan screen lists what will be downloaded, about 75 GB on a DGX Spark, and asks first.
 
 ```text
 $ nsf setup
@@ -258,7 +258,7 @@ NeuroSciFi is set up. Next:
   2. Add a phone:  in the console choose "Add a phone" (or run: nsf add-phone) and scan its two codes
 ```
 
-On a terminal, each service shows one line while it is checked and started, updated in place; the three lines above are the last state each one leaves; the search engine has no files to check and leaves none. Measured on the reference host, 2026-11-29: this run took 31 seconds, with the weights on disk and three of the four services already running; a second `nsf setup --yes` took under a second and changed nothing; `nsf start` then reported all four services ready, and Ctrl-C left them running; a research question asked through that individual completed in 15 s, with the answer written by the local model.
+On a terminal, each service shows one line while it is checked and started, updated in place; the three lines above are the last state each one leaves; the search engine has no files to check and leaves none. Measured on the DGX Spark, 2026-11-29: this run took 31 seconds, with the weights on disk and three of the four services already running; a second `nsf setup --yes` took under a second and changed nothing; `nsf start` then reported all four services ready, and Ctrl-C left them running; a research question asked through that individual completed in 15 s, with the answer written by the local model.
 
 Each step says `done`, `already done`, `skipped` or `needs attention`, and the command is safe to run again: it never restarts a service that runs and answers, and never fetches again what is already there. **Needs attention** means that part is not working yet. The line says why in plain words and names the one command that fixes it; NeuroSciFi starts and works without that part (**Troubleshooting**, at the end of the quick start, lists each reason).
 
@@ -269,7 +269,7 @@ In order: creates the individual (never overwrites one); turns on web access and
 
 **Bringing a service up.** One that runs and answers is left alone ("already done"); a stopped one is started; one whose weights or image are missing gets them (after your yes), then starts; one left unloaded by idle unloading stays so until it is used. One that cannot run here (no Docker, Docker not usable by your account, no NVIDIA GPU, not enough free memory or disk) or does not answer needs attention, with the reason. One service failing never stops the others or the rest of setup. A service whose deploy settings cannot be read for certain (a line in a deploy `.env` override that uses a shell substitution, for example) shows as "not installed (missing a setting it can read)", names the line, and nothing is fetched or started for it until the line is written plainly, as `NAME=value`. The exception is memory by meaning when its containers already run: it shows "ready" with the same note, and is not started, stopped or fetched until the line is fixed.
 
-**Weights already on disk are checked once.** Before it starts a service, setup checks the sha256 of every weights file that it did not download itself against the pinned catalog, once: the result is remembered under `${XDG_STATE_HOME:-~/.local/state}/neuroscifi/weights-verified.json` and a file that has not changed since is not read again (a replaced file is checked again, and a stamp or weights folder that others could have written is not believed). A file that does not match makes that service "needs attention" and it is not started. On the reference host the 35.6 GB check took under a minute (measured, 2026-11-29). `nsf services verify` runs the same check on demand.
+**Weights already on disk are checked once.** Before it starts a service, setup checks the sha256 of every weights file that it did not download itself against the pinned catalog, once: the result is remembered under `${XDG_STATE_HOME:-~/.local/state}/neuroscifi/weights-verified.json` and a file that has not changed since is not read again (a replaced file is checked again, and a stamp or weights folder that others could have written is not believed). A file that does not match makes that service "needs attention" and it is not started. On the DGX Spark the 35.6 GB check took under a minute (measured, 2026-11-29). `nsf services verify` runs the same check on demand.
 
 **Downloads need your yes.** Whatever comes from the internet (model weights from huggingface.co, container images) is fetched only after the plan screen's yes, or with `--yes`. A run without a terminal and without `--yes` (a script, CI) fetches nothing: that part needs attention, with its size and the command `nsf setup --yes` (`nsf services fetch NAME --yes` when there is no setup record, as on a system install). To download and nothing else, use `nsf services fetch` (below). Container images are pulled only when pinned by digest, and only by `docker pull` (what `nsf setup` and `nsf services fetch` run): `deploy/vllm/run.sh`, `deploy/memory/run.sh` and `nsf web searxng start` run their image with `--pull=never` and, when it is missing, stop with the exact `docker pull …` line (or `nsf services fetch NAME`). `deploy/voice/run.sh start` and `foreground` pass `--pull=never` too. Only `deploy/voice/run.sh build` pulls its base image, once, when it is absent: that is the path `nsf setup` and `nsf services fetch` take after your yes, and by hand it is your own command. The plan screen counts an image that several services run once. The weights are pinned per Hugging Face revision in a catalog in the package (`src/neuroscifi/stack/catalog.json`); every file is checked against its size and sha256 before it is used, a file that does not match is deleted, and an interrupted download resumes on the next run, also after Ctrl-C (one plain line, exit code 130; Ctrl-C ends an image download or the voice image build, while a start that has begun runs to its end). The downloader uses HTTPS to huggingface.co only, no token and no telemetry.
 
@@ -304,7 +304,7 @@ Exit code 0: everything included is done. 3: NeuroSciFi is set up and can be sta
 | Model weights | `~/.local/share/neuroscifi/models`, one folder per model |
 | What setup chose (0600) | `~/.config/neuroscifi/setup.json` |
 
-The CA vouches only for the names and addresses it was created for. If the Spark gets a new LAN address, `nsf setup` keeps the CA and warns, with the command for a new one.
+The CA vouches only for the names and addresses it was created for. If your machine gets a new LAN address, `nsf setup` keeps the CA and warns, with the command for a new one.
 
 </details>
 
@@ -353,7 +353,7 @@ Optional: add Pocket to the home screen to open it like an app (on an iPhone tha
 <details>
 <summary><b>Why the certificate, what the codes contain, and if you can't scan</b></summary>
 
-- **Why:** Pocket talks to your Spark over HTTPS with your own certificate authority, so no outside service is involved. A phone must be told once to trust it; code 1 does that. The certificate is public data and vouches only for your Spark's names and addresses.
+- **Why:** Pocket talks to your machine over HTTPS with your own certificate authority, so no outside service is involved. A phone must be told once to trust it; code 1 does that. The certificate is public data and vouches only for your machine's names and addresses.
 - **Code 1** opens a plain-HTTP page that offers only that certificate, for 15 minutes. **Code 2** is Pocket's HTTPS address with a one-use pairing code (5 minutes) in the part of the link a browser never sends; Pocket removes it at once.
 - **Use a home network you trust.** Plain HTTP cannot prove where the certificate came from. To check, compare the fingerprint under **Check it is really your Spark** with the installed certificate on the phone. On a shared network, copy `neuroscifi-ca.crt` over a channel you trust and scan only code 2 ([TLS for Pocket](docs/operations/TLS.md)).
 - **Can't scan:** "Can't scan the codes?" in the console lists both addresses and the code to type.
@@ -374,11 +374,11 @@ A family holds at most 6 devices. `nsf pocket list-pairings` shows them and `nsf
 
 ### Step 6: Ask across devices
 
-1. **Phone:** on Presence (or menu → **Research**) type a question → **Submit**. It goes from Queued through Discovering, Reading, Evaluating and Synthesizing to Completed.
+1. **Phone:** on Presence (or menu → **Research**) type a question in the ask box and tap the arrow at its right end. It goes from Queued through Discovering, Reading, Evaluating and Synthesizing to Completed.
 2. **Tablet:** menu → **Research**: the question appears within 10 seconds. **Open** follows it.
 3. **The report:** the model-written answer first (with a model configured), each sentence with its [n] citations and claim states; then the extractive summary with quoted evidence and dated sources.
 
-Any device of the family can cancel, continue or review a question. If the phone loses its connection, the question waits under **Waiting to send** and goes out by itself, once, when the Spark can be reached again (or tap **Send now**). A family may submit 10 questions an hour. Pocket refuses questions that contain e-mail addresses, phone numbers, network addresses, file paths, secrets or names the owner marked private.
+Any device of the family can cancel, continue or review a question. If the phone loses its connection, the question waits on the phone, the line above the ask box says **Waiting to send** with the question, and it goes out by itself, once, when the host can be reached again (or tap **Send now**). A family may submit 10 questions an hour. Pocket refuses questions that contain e-mail addresses, phone numbers, network addresses, file paths, secrets or names the owner marked private.
 
 ### Just exploring? (no phone)
 
@@ -449,7 +449,7 @@ nsf web autonomy enable                       # research on its own, recorded as
 | After a reload, Pocket shows "Not paired" | The pairing lived in tab memory: pair again and keep it in the vault |
 | The console tab shows no session after a reload | Open the URL in the URL file again |
 | `Address already in use` | Stop the other process, or `nsf setup --port N` |
-| No test push; the bridge prints `answered 410` | The push service had not finished registering (up to about 20 s); the Spark retries. On iOS, use the Home Screen app |
+| No test push; the bridge prints `answered 410` | The push service had not finished registering (up to about 20 s); the host retries. On iOS, use the Home Screen app |
 | A node's session action answers `reenrol` | Enrol the node again from its Research panel |
 | Brave: `"key": "missing"`, `"insecure"`, `off` or `rate_limited` | Store the key as the worker's user; `chmod 600` it; raise `daily_provider_queries.brave` from 0; or wait for the next UTC day |
 
@@ -457,7 +457,7 @@ nsf web autonomy enable                       # research on its own, recorded as
 
 ## Included services
 
-The search engine, the local model, memory by meaning and voice are part of the standard install. `nsf setup` downloads, starts and checks them (`nsf services fetch` downloads and nothing else), `nsf start` starts any that is not running, and `nsf services` shows and controls them. When one is missing or down, NeuroSciFi says so and degrades with a label, as before: discovery falls back to open-webSearch and the structured APIs, answers to the extractive summary, memory to its word ranking, and voice to text. A host that cannot run them uses the core install (`nsf setup --core`).
+The search engine, the local model, memory by meaning and voice are part of the standard install. `nsf setup` downloads, starts and checks them (`nsf services fetch` downloads and nothing else), `nsf start` starts any that is not running, and `nsf services` shows and controls them. When one is missing or down, NeuroSciFi says so and degrades with a label, as before: discovery falls back to open-webSearch and the structured APIs, answers to the extractive summary, memory to its word ranking, and voice to text. A host that cannot run them uses the core install (`nsf setup --core`). The services as this section describes them, their container images (the model, memory and voice images are built on vLLM for NVIDIA GPUs), their commands and every figure, are those of the DGX Spark, where they were built and measured.
 
 ```sh
 nsf services                     # one line per service: what it is now and what it gives NeuroSciFi
@@ -469,7 +469,7 @@ nsf services restart [NAME...]   # stop, then start
 nsf services wait [NAME...]      # wait until each answers (--timeout S)
 ```
 
-On the reference host, with the memory models stopped:
+On the DGX Spark, with the memory models stopped:
 
 ```text
   search  ready. The search engine: research looks things up on the web through your own search engine.
@@ -529,7 +529,7 @@ nsf llm status --probe                                       # ready + a one-wor
 nsf web ask "When was Python first released?"                # generated_by: model:qwen3-...
 ```
 
-The run script refuses a non-loopback bind and an image without a digest; its key lives in `~/.config/neuroscifi/inference/api_key` (0600). The server schedules by priority, so the owner's question is served before background research (first token 1.13 s instead of 1.72 s beside four background requests; [evidence](docs/quality/evidence/accel_vllm_flags.json)). The self-check pass reads only sentences in which the model wrote something of its own: on the benchmark, 10 critique calls instead of 45 and a mean task of 2.7 s instead of 4.2 s ([evidence](docs/quality/evidence/accel_decisions_pipeline_final.json); `nsf llm config --critique-restatements` restores the full pass). Endpoints off this host are refused unless you pass `--remote-allowed`. Details and every switch: [Cognitive inference](docs/architecture/COGNITIVE_INFERENCE.md); why vLLM: [NVIDIA assessment](docs/acceleration/NVIDIA_ASSESSMENT.md).
+The run script refuses a non-loopback bind and an image without a digest; its key lives in `~/.config/neuroscifi/inference/api_key` (0600). The server schedules by priority, so the owner's question is served before background research (measured on the DGX Spark: first token 1.13 s instead of 1.72 s beside four background requests; [evidence](docs/quality/evidence/accel_vllm_flags.json)). The self-check pass reads only sentences in which the model wrote something of its own: on the benchmark, 10 critique calls instead of 45 and a mean task of 2.7 s instead of 4.2 s ([evidence](docs/quality/evidence/accel_decisions_pipeline_final.json); `nsf llm config --critique-restatements` restores the full pass). Endpoints off this host are refused unless you pass `--remote-allowed`. Details and every switch: [Cognitive inference](docs/architecture/COGNITIVE_INFERENCE.md); why vLLM: [NVIDIA assessment](docs/acceleration/NVIDIA_ASSESSMENT.md).
 
 ### Memory by meaning (embedding model and reranker)
 
@@ -543,7 +543,7 @@ nsf web memory                                               # the switch, healt
 nsf web memory config --disable                              # back to the word ranking
 ```
 
-By default one process serves both models (about 4.3 GiB, ready in about 10 s, a lookup in about 0.1 s); `NSF_MEMORY_SERVER=vllm` in `deploy/memory/memory.env` restores two vLLM servers ([evidence](docs/quality/evidence/open_items_memory_server.json)). The process that holds the models and their key has no network at all; a small forwarder publishes its two ports on this computer (`NSF_MEMORY_EGRESS=bridge` goes back to one networked container; [evidence](docs/quality/evidence/remaining_memory_server.json)). No vector is written to disk, memory text never leaves the host without the owner's authorisation, and any failure falls back to the word ranking with the reason. Details: [Memory integration](docs/web-cortex/MEMORY_INTEGRATION.md).
+By default one process serves both models (measured on the DGX Spark: about 4.3 GiB, ready in about 10 s, a lookup in about 0.1 s); `NSF_MEMORY_SERVER=vllm` in `deploy/memory/memory.env` restores two vLLM servers ([evidence](docs/quality/evidence/open_items_memory_server.json)). The process that holds the models and their key has no network at all; a small forwarder publishes its two ports on this computer (`NSF_MEMORY_EGRESS=bridge` goes back to one networked container; [evidence](docs/quality/evidence/remaining_memory_server.json)). No vector is written to disk, memory text never leaves the host without the owner's authorisation, and any failure falls back to the word ranking with the reason. Details: [Memory integration](docs/web-cortex/MEMORY_INTEGRATION.md).
 
 ### Voice (Whisper ASR and Kokoro TTS)
 
@@ -663,7 +663,7 @@ nsf graph migration undo --db FILE --owner-approved    # put the old rule and gr
 
 ## Pocket, the phone interface
 
-Pocket opens on **Presence**: the entity, and under it the ask box once the device is paired. The header shows the brain emblem, which returns to Presence, the small entity on the pages that do not show it themselves, and the menu button; the menu lists **Presence**; **Research**, when the paired Spark offers research or this device holds saved answers or questions waiting to send; **Voice**, when the paired Spark offers it; **Field session**, **Memory**, **Evening review**, **Spark** (pairing, linked devices, notices) and **Appearance**. While sensing, dictation or the voice microphone is on, a chip in the header says so on every page and opens a short list with that capture's own stop; changing page never starts or stops a capture.
+Pocket opens on **Presence**: the entity, and under it the ask box once the device is paired and its host allows research from Pocket (the standard install does), the same box as the console's (a field, a microphone icon and Send; [See it in action](#see-it-in-action) says what the microphone icon does on a phone). The header shows the brain emblem, which returns to Presence, the small entity on the pages that do not show it themselves, and the menu button; the menu lists **Presence**; **Research**, when the paired host offers research or this device holds saved answers or questions waiting to send; **Voice**, when the paired host offers it; **Field session**, **Memory**, **Evening review**, **Spark** (pairing, linked devices, notices) and **Appearance**. While sensing, dictation or the voice microphone is on, a chip in the header says so on every page and opens a short list with that capture's own stop; changing page never starts or stops a capture.
 
 Run `nsf pocket serve`, open `http://localhost:8765` on that computer, and try a sound or light check. Sensors start off, and nothing leaves the device before pairing. The field workspace works offline, and its optional vault combines sound or device metrics with a goal, a prediction and later feedback. For phones and tablets, follow the [Quick start](#quick-start); the **[Pocket guide](mobile/README.md)** covers the native collectors, offline use and privacy controls.
 
@@ -756,7 +756,7 @@ Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.
 |---|---|
 | **Loopback by default** | The console listens on 127.0.0.1 with a one-time session token and Host and Origin checks. SearXNG (8888), vLLM (8811), ASR (18431), TTS (18432) and the memory server (18441, 18442) are published on 127.0.0.1 only; the run scripts refuse any other bind. Containers run read-only, without capabilities, from digest-pinned images; keys are generated outside git (0600). The run scripts send a key only to their own container's port; the services do not yet check who holds the answer model's port while it is stopped ([open item](docs/acceleration/ENGINEERING_PLAN.md)). |
 | **On by the owner's recorded choice, off in one command** | `nsf setup` turns on web access, Pocket research, autonomy, upload of files from the console and remembering which results you keep, each recorded with who and when. Each turns off in one command (`nsf web config --disable`, `nsf web config --no-pocket-research`, `nsf web autonomy disable`, `nsf config --console-artifact-upload off`, `nsf config --form-learning off`; `nsf setup --no-autonomy` and `--without files` leave them off from the start), and a later `nsf setup` keeps off what you turned off. Push, JavaScript rendering, remote inference, idle unloading and audio retention stay off unless you ask (`--push`, `--idle`). An individual made without `nsf setup` starts with all of them off. News rendering for a person's news question is on with web access (`--no-news-render`). |
-| **Paired devices are checked both ways** | HTTPS from a private CA limited to its names; each device pins the Spark's key and refuses any reply without a valid signature; a node signs its requests with a key the owner enrolled. |
+| **Paired devices are checked both ways** | HTTPS from a private CA limited to its names; each device pins the host's key and refuses any reply without a valid signature; a node signs its requests with a key the owner enrolled. |
 | **Consent before capture** | The microphone needs recorded consent per device, a visible indicator and the single capture lease; the server refuses audio otherwise. |
 | **No raw audio by default** | Audio stays in memory per utterance (at most 30 s); retention is an owner setting with a 1–168 h TTL. |
 | **Evidence over generation** | Model text never changes a claim's state or becomes knowledge; web text never edits a belief, graph or weight. Sensitive voice commands need a same-session confirmation within 60 s. |
@@ -769,10 +769,10 @@ Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.
 | Search queries, after the privacy screen and local-context stripping | SearXNG's upstream engines, Brave with a key, the structured APIs | Web access on |
 | Page fetches with an honest User-Agent, robots.txt respected | The sites read | Web access on |
 | A news page's own sub-requests, rendered in the Chromium sandbox | That news site and the hosts it loads | A person's news question, one page per task |
-| An **empty** push (the service learns the device's push address, the Spark's public IP and VAPID key, and the time) | The device browser's push service only, over pinned HTTPS | Push turned on |
+| An **empty** push (the service learns the device's push address, the host's public IP and VAPID key, and the time) | The device browser's push service only, over pinned HTTPS | Push turned on |
 | Model prompts, privacy-screened; private memory needs a second authorisation | A model endpoint off this host | Only with `nsf llm config --remote-allowed` (https) |
 
-Pocket traffic stays between the Spark and your devices. The individual, audio, transcripts, keys and model weights stay on the Spark.
+Pocket traffic stays between the host and your devices. The individual, audio, transcripts, keys and model weights stay on the host.
 
 ## Packed graphs, restored skills and verified archives
 
@@ -804,7 +804,7 @@ python scripts/reproduce.py
 OPENBLAS_NUM_THREADS=1 python -m neuroscifi.lab.profile_device --device cpu
 ```
 
-`reproduce.py` runs all eight deterministic analyses into temporary files and checks them against [`evidence/`](evidence) to numerical tolerance. The earlier human-data analyses and CPU comparisons are in [`research/`](research) ([workflow](research/README.md)); GB10 results are in [`docs/quality/evidence/`](docs/quality/evidence). No program here changes device services, boot settings or drivers.
+`reproduce.py` runs all eight deterministic analyses into temporary files and checks them against [`evidence/`](evidence) to numerical tolerance. The earlier human-data analyses and CPU comparisons are in [`research/`](research) ([workflow](research/README.md)); results measured on the DGX Spark (GB10) are in [`docs/quality/evidence/`](docs/quality/evidence). No program here changes device services, boot settings or drivers.
 
 <details>
 <summary><b>The eight analyses</b></summary>
@@ -818,13 +818,13 @@ OPENBLAS_NUM_THREADS=1 python -m neuroscifi.lab.profile_device --device cpu
 | `neuroscifi.lab.graph_bench` | Weight updates and edge exchanges under a fixed edge budget in perturbed linear worlds |
 | `neuroscifi.lab.human_counts` | Two choice contrasts recalculated from published counts of infant behaviour |
 | `neuroscifi.legacy_live` | Persistent binary model with event IDs, calibration epochs and instrument roots |
-| `neuroscifi.lab.profile_device` | FP32 recurrent rollout probe against NumPy; CUDA mode can use CuPy |
+| `neuroscifi.lab.profile_device` | FP32 recurrent rollout probe against NumPy; CUDA mode (NVIDIA GPUs only) can use CuPy |
 
 </details>
 
 ### Comparing TensorRT-LLM (optional, owner-run)
 
-`scripts/trtllm_compare.py` measures TensorRT-LLM against the vLLM answer model on this machine. It needs the answer model stopped for 15 to 35 minutes (estimated), so it runs only when you start it: `python scripts/trtllm_compare.py --dry-run` shows the plan and stops nothing; `--yes` runs the window and always puts vLLM back as it was ([how it works](docs/acceleration/NVIDIA_ASSESSMENT.md)).
+On a DGX Spark only, `scripts/trtllm_compare.py` measures TensorRT-LLM against the vLLM answer model. It needs the answer model stopped for 15 to 35 minutes (estimated), so it runs only when you start it: `python scripts/trtllm_compare.py --dry-run` shows the plan and stops nothing; `--yes` runs the window and always puts vLLM back as it was ([how it works](docs/acceleration/NVIDIA_ASSESSMENT.md)).
 
 ## Testing and verification
 
@@ -837,14 +837,14 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **13727 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 22 JavaScript checks pass. On the reference host the tests are run folder by folder; CI runs them as 13 jobs side by side |
+| Quality gate (`bash scripts/check.sh`) | **13727 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 22 JavaScript checks pass. On the DGX Spark the tests are run folder by folder; CI runs them as 13 jobs side by side |
 | Browser end-to-end (`tests/e2e`) | **565 passed** in Chromium, in 31 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file) and has passed in every run since; the cause is not known |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |
 | Two-account install (`scripts/two_account_check.py`) | 57 of 57 checks with two real accounts, planted-link attacks included |
 
-CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. Verified on the reference host without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results)), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
+CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. Verified on the DGX Spark without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results)), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
 
 Release status: [0.7.0 release acceptance](docs/qa/V0.7.0_RELEASE_ACCEPTANCE.md). All simulated results specify their hidden variables, source graphs and assumptions in code; the reference model, the sensory front end and the graph benchmark are separate components, and their results do not amount to an integrated human-level system.
 

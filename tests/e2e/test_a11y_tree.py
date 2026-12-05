@@ -148,8 +148,9 @@ def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, n
     assert unnamed_controls(ax) == []
     objective = ax.node("document.getElementById('objective')")
     assert objective["role"] == "textbox" and objective["name"]
-    assert_live(ax.node("document.getElementById('researchmsg')"))
-    watch(page, "#researchmsg")
+    # the ask box's announcing line (package ASK-B): #researchmsg is its visible line, not itself live
+    assert_live(ax.node("document.getElementById('researchsay')"))
+    watch(page, "#researchsay")
     pocket_ask(page)
     stage = ax.node("document.getElementById('researchstage')")
     assert stage["role"] == "status"
@@ -159,7 +160,7 @@ def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, n
     expect(page.locator("#researchstage")).to_have_text("Completed", timeout=45_000)
     stages = said(page, "#researchstage")
     assert stages[-1] == "Completed" and any(s.startswith("Reading") for s in stages), stages
-    assert any(s.startswith("Queued on your Spark") for s in said(page, "#researchmsg"))
+    assert any(s.startswith("Queued on your Spark") for s in said(page, "#researchsay"))
     assert unnamed_controls(ax) == []     # the report: sources, citations, read-aloud controls
     assert silent_live_regions(page, ax) == []
     citation = ax.node("document.querySelector('#researchview .cites a')")

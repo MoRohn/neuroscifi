@@ -10,13 +10,13 @@
    row moves; Send is dimmed while the field is empty). Slots are 44 px targets (drawn discs 36, §7.3); the pill's
    inline padding is 8 px (7 px plus its 1 px border), so at the narrowest ask box, 288 px at 320 px wide, the field
    keeps 288 - 2 x 44 - 2 x 8 = 184 px, and 140 px with a third slot (the console's attach while upload is on, or
-   Pocket's More). The field grows to 6 lines, at most 40svh and at most the room the page leaves (--ask-room, ask.mjs
+   a page's More, which no page gives today). The field grows to 6 lines, at most 40svh and at most the room the page leaves (--ask-room, ask.mjs
    fit()), then scrolls; it is never smaller than 16 px text (iOS would zoom the page). ABOVE the pill (R2: the pill
    never moves), only while there is something to say, joined to it as one opaque surface: the count (from 80 % of a
-   limit), the one state line and its actions, the "send anyway" box after a privacy refusal; nothing else (owner
-   decision O27: no privacy sentence), and no space kept for any of them. The box stands on a dock (R4): a band of the
-   page's background at the bottom of the screen, across the page (with a 1 px edge on top in Workspace), so nothing
-   of the page shows around or through it. */
+   limit, on its own line under the state line), the one state line and its actions, the "send anyway" box after a
+   privacy refusal; nothing else (owner decision O27: no privacy sentence), and no space kept for any of them. The box
+   stands on a dock (R4): a band of the page's background at the bottom of the screen, across the page (with a 1 px
+   edge on top in Workspace), so nothing of the page shows around or through it. */
 
 /* ---- place (§3.5): the dock is the form itself, fixed at the bottom of the screen. In Presence it is the screen's
    width, the page's background and no edge, the pill above its gap (100 % - 2G wide up to --composer-max): at rest it
@@ -51,7 +51,7 @@
 :root.shell-root[data-mode="workspace"]:has([data-stage="adjacent"] .pc-panel:not([hidden])) .ask-composer {
   z-index: calc(var(--z-header) - 2);
 }
-/* the phone's on-screen keyboard (§3.6): 6B's script sets data-keyboard, --vvh and --vv-top; the dock ends at the
+/* the phone's on-screen keyboard (§3.6): ask.mjs sets data-keyboard, --vvh and --vv-top; the dock ends at the
    keyboard, the pill 8 px above it, at the bottom of the visible part of the page */
 :root.shell-root[data-device="phone"][data-keyboard="open"] .ask-composer {
   position: fixed; inset-inline: 0; inset-block: calc(var(--vv-top, 0px) + var(--vvh, 100svh)) auto;
@@ -112,7 +112,7 @@
   stroke-linecap: round; stroke-linejoin: round; }
 .ask-composer .ask-voice { display: flex; align-items: center; }
 
-/* ---- More (Pocket's Dictate), and above the pill: the count, the state line, its actions, the override (R2) ------
+/* ---- More (no page gives it today), and above the pill: the count, the state line, its actions, the override (R2) ------
    The state part is the pill's width and stands on it: one opaque surface (--surface, the pill's own edge), its lower
    edge behind the pill's rounded top corners. That lower edge holds no content: what scrolls (.ask-foot-in) ends at
    the pill's real top edge, whatever the field's height (fix round 2, M2). It grows upward and, past the room the page
@@ -136,11 +136,14 @@
   min-block-size: 0; padding: var(--sp-2) var(--sp-3);
   overflow-y: auto; overscroll-behavior: contain;
 }
-.ask-composer .ask-count { margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); }
+/* the count on its own line, under the sentence and its actions (fix round 2, W3: never a narrow column beside the
+   sentence); in the muted ink while a sentence shows with it, which says what to do (W2) */
+.ask-composer .ask-count { flex: 1 1 100%; margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); }
 /* empty, the count takes no room but stays in the accessibility tree: a live region must be there before its first
    words, or they are not read out */
 .ask-composer .ask-count:empty { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 .ask-composer .ask-count[data-over="true"] { color: var(--danger); }
+.ask-composer .ask-foot-in:has(> .ask-status:not(:empty)) > .ask-count { color: var(--ink-muted); }
 .ask-composer .ask-status { flex: 1 1 20ch; margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); }
 .ask-composer .ask-status:empty { display: none; }
 .ask-composer .ask-status[data-tone="warn"] { color: var(--warn); }
@@ -168,6 +171,7 @@
 }
 @media (prefers-contrast: more) {
   .ask-composer .ask-status:not([data-tone="warn"]):not([data-tone="danger"]), .ask-composer .ask-count:not([data-over="true"]) { color: var(--ink); }
+  .ask-composer .ask-foot-in:has(> .ask-status:not(:empty)) > .ask-count { color: var(--ink); }
 }
 @media (forced-colors: active) {
   .ask-composer .ask-bar { border: 1px solid CanvasText; }

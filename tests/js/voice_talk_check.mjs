@@ -16,7 +16,10 @@
 //     capture; dispose removes every listener; a throwing host does not break the panel; setDisabled;
 //   - "nsf:voice" and "nsf:capture" keep their shapes and every sentence of the voice files at commit 313c012 is still
 //     there (a stored baseline, voice_talk_baseline.mjs: no git needed);
-//   - the CSS: 44 px target, focus ring, reduced motion, forced colours keep the live state apart.
+//   - the CSS: 44 px target, focus ring, reduced motion, forced colours keep the live state apart;
+//   - a partial voice_status reply reads what it lacks as off (fix round 1 of ASK-B, B2: voice-ui.mjs statusOf)
+//   - Pocket's Dictate folded into the icon (ASK-ANSWERS): setDictation, a tap calls the page's onDictate, a second
+//     tap stops it, the live state on the icon, a live capture of the panel wins; off, the control is unchanged.
 // Run by tests/voice/test_voice_ui_js.py.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -882,6 +885,100 @@ const stateWatch = [];
   ok(!/\.nsfv-talk:disabled/.test(css), "the control has no :disabled look (it is never disabled)");
   ok(forced && /\[aria-disabled="true"\]\{color:GrayText/.test(forced[1]), "forced colours: busy is GrayText");
   ok(/\[data-state="asking"\][^{]*\{border:2px dashed/.test(css) && /\[data-state="speaking"\][^{]*\{border:2px dotted/.test(css), "asking and speaking differ by shape");
+}
+
+// ---- 15. Pocket: Dictate folded into the icon (owner decision ASK-ANSWERS); the console's control unchanged ---------
+{
+  const slot = new Node("div", doc);
+  doc.body.append(slot);
+  const rec = { open: 0, dictate: 0, live: [] };
+  const talk = T.mountTalk(slot, { app: "pocket", onOpenVoice: () => { rec.open += 1; }, onLive: (v) => rec.live.push(v),
+    onDictate: () => { rec.dictate += 1; } });
+  const name = () => one(talk.button, "nsfv-vh").textContent;
+  const C = { talk, tap: async () => { talk.button.click(); await settle(); } };
+  eq([name(), talk.button.getAttribute("data-state")], [T.TALK_TEXT.talk, A.talk.button.getAttribute("data-state")],
+    "by default the voice control, as on the console: named Talk, the panel's state");
+  talk.setDictation({ live: true });
+  eq(name(), T.TALK_TEXT.talk, "live without on changes nothing");
+  talk.setDictation({ on: true });
+  const g = asked.getUserMedia, acq = S.count("capture", "acquire"), lives = rec.live.length;
+  eq([name(), talk.state, glyph(C)], [T.TALK_TEXT.dictate, "off", glyph(A)], "dictation on: named Dictate, the microphone at rest");
+  eq(T.TALK_TEXT.dictate, "Dictate", "today's word of Pocket's Dictate button");
+  await C.tap();
+  eq([rec.dictate, rec.open, asked.getUserMedia - g, S.count("capture", "acquire") - acq], [1, 0, 0, 0],
+    "a tap dictates (the page's onDictate): no voice page, no capture of the panel, no lease");
+  talk.setDictation({ on: true, live: true });
+  eq([name(), talk.state, talk.button.getAttribute("data-state")], [T.TALK_TEXT.live, "live", "live"],
+    "listening: the live state on the icon, named Microphone on");
+  ok(/M2 8v5M22 8v5$/.test(glyph(C)), "listening: the live glyph, told apart by shape");
+  eq([rec.live.length - lives, talk.live], [0, false], "dictation is not the panel's capture: onLive and live stay as they were");
+  talk.setDisabled(true);
+  await C.tap();
+  eq([rec.dictate, talk.button.getAttribute("aria-disabled")], [2, null], "a second tap stops it, even while busy (never disabled while live)");
+  talk.setDictation({ on: true, live: false });
+  await C.tap();
+  eq([rec.dictate, talk.button.getAttribute("aria-disabled")], [2, "true"], "busy and not listening: a tap does nothing");
+  talk.setDisabled(false);
+  await liveAgain();
+  eq([talk.state, name()], ["live", T.TALK_TEXT.live], "a live capture of the panel wins over dictation: shown live");
+  await C.tap();
+  eq([rec.dictate, A.talk.state, talk.state, name()], [2, "off", "off", T.TALK_TEXT.dictate],
+    "and the tap stops the panel's capture, not dictation; then Dictate again");
+  talk.setDictation({ on: false });
+  eq(name(), T.TALK_TEXT.talk, "dictation off: Talk again");
+  eq(one(A.talk.button, "nsfv-vh").textContent, T.TALK_TEXT.talk, "the console's control is untouched");
+  // fix round 1 of ASK-B, C2: the start in flight (the page checks the device before it listens), seen and named, and
+  // a tap then is the page's own (it cancels the start); never while busy blocks it
+  talk.setDictation({ on: true, starting: true });
+  eq([name(), talk.state, talk.button.getAttribute("data-state")], [T.TALK_TEXT.dictateStarting, "asking", "asking"],
+    "starting: named Starting dictation, the dashed ring of a start in flight (shape, not hue)");
+  eq(T.TALK_TEXT.dictateStarting, "Starting dictation", "its words");
+  const d0 = rec.dictate;
+  talk.setDisabled(true);
+  // fix round 2 of ASK-B, L6: a tap cancels it, so it is an enabled control named "Starting dictation", busy or not
+  eq(talk.button.getAttribute("aria-disabled"), null, "starting, even while busy: not aria-disabled (a tap cancels)");
+  await C.tap();
+  eq([rec.dictate - d0, rec.open], [1, 0], "a tap while starting is the page's (it cancels), even while busy; no voice page");
+  talk.setDisabled(false);
+  talk.setDictation({ on: true, live: true, starting: true });
+  eq(talk.state, "live", "listening wins over starting");
+  talk.setDictation({ on: false, starting: true });
+  eq(name(), T.TALK_TEXT.talk, "starting without on changes nothing");
+  talk.dispose();
+}
+
+// ---- 16. a partial voice_status reply (fix round 1 of ASK-B, B2): each part it lacks reads as off, no page error ----
+{
+  const partial = [[{ voice: true }, false, false], [{ voice: true, available: { voice_in: true } }, true, false],
+    [{ available: {}, engines: { asr: { state: "ready" } }, settings: null }, false, false]];
+  for (const [reply, vin, vout] of partial) {
+    const st = UI.statusOf(reply);
+    eq([st.available.voice_in, st.available.voice_out, st.engines.tts.state, st.voices, st.settings.transcript_visible, st.capture.held],
+      [vin, vout, "off", [], false, false], `statusOf(${JSON.stringify(reply)}): what it lacks is off`);
+  }
+  const full = S.status();
+  eq(UI.statusOf(full).available, full.available, "a full reply reads as it is");
+  // fix round 2 of ASK-B, L2: only true is "available"; a reply that is null or not an object reads as an empty one
+  for (const v of ["unknown", "false", 1, "true", {}]) {
+    const st = UI.statusOf({ available: { voice_in: v, voice_out: v } });
+    eq([st.available.voice_in, st.available.voice_out], [false, false], `statusOf: ${JSON.stringify(v)} is not available`);
+  }
+  for (const reply of [null, undefined, "voice", 7, true, [1, 2]]) {
+    const st = UI.statusOf(reply);
+    eq([st.available.voice_in, st.available.voice_out, st.engines.asr.state, st.voices], [false, false, "off", []],
+      `statusOf(${JSON.stringify(reply)}): read as an empty reply`);
+  }
+  const SQ = server();
+  const PQ = panel(SQ, { pocket: true });
+  await settle();
+  for (const [reply, vin, vout] of [...partial, [null, false, false], ["voice", false, false], [{ available: { voice_in: "unknown", voice_out: 1 } }, false, false]]) {
+    SQ.status = () => reply;
+    let thrown = null;
+    try { await PQ.api.refreshStatus(); } catch (err) { thrown = err.message; }
+    eq([thrown, PQ.client.voiceIn, PQ.client.voiceOut], [null, vin, vout], `the panel reads ${JSON.stringify(reply)} with no error`);
+    eq(T.talkState(PQ.client).reason, vin ? null : "asrDown", "and the icon follows what the reply says");
+  }
+  PQ.api.stop();
 }
 
 A.talk.dispose(); B.talk.dispose();

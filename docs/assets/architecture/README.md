@@ -9,7 +9,7 @@ top-level README. Both files have the same geometry. Only the `<style>` block di
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture/neuroscifi-architecture-dark.svg">
   <img src="docs/assets/architecture/neuroscifi-architecture-light.svg" width="100%"
-       alt="NeuroSciFi architecture: clients, the DGX Spark with the orchestrator, Web Cortex, inference gateway, the individual and loopback services, and the external services that receive only screened queries, page fetches and empty pushes">
+       alt="NeuroSciFi architecture: clients, one host with the orchestrator, Web Cortex, inference gateway, the individual and loopback services, and the external services that receive only screened queries, page fetches and empty pushes">
 </picture>
 ```
 
@@ -29,12 +29,12 @@ top-level README. Both files have the same geometry. Only the `<style>` block di
 - **Styling.** Styling uses classes only. Flow lines are `f-q` (question and research), `f-a` (guarded answer),
   `f-o` (owner review), `f-e` (leaves the host), `f-l` (loopback call) and `f-n` (client link). Each flow has a matching
   arrowhead marker (`ah-q`, `ah-a`, and so on).
-- **Layout grid.** The viewBox is 1200 × 870. There are four layers: clients at x 24–174, the Spark host at x 190–948,
+- **Layout grid.** The viewBox is 1200 × 870. There are four layers: clients at x 24–174, the host at x 190–948,
   the egress trunk at x 960 and External at x 972–1176. The Web Cortex chips sit in columns at x 398, 582 and 765.
 - **Text.** Text is at least 12 px and uses the system-ui stack. There are no web fonts, scripts, `foreignObject` or
   external references. Keep about 10 % horizontal slack in each card, because other platforms' system fonts are wider
   than Liberation Sans.
-- **Contrast.** Text meets WCAG AA in both palettes. The lowest light-theme ratio is 4.8:1 (green on the Spark tint).
+- **Contrast.** Text meets WCAG AA in both palettes. The lowest light-theme ratio is 4.8:1 (green on the host tint).
 - **Names.** Component names follow the docs: [SYSTEM_ARCHITECTURE](../../architecture/SYSTEM_ARCHITECTURE.md),
   [COGNITIVE_INFERENCE](../../architecture/COGNITIVE_INFERENCE.md), [RESOURCE_SCHEDULING](../../architecture/RESOURCE_SCHEDULING.md),
   [Web Cortex](../../web-cortex/ARCHITECTURE.md), [voice bridge](../../voice/COGNITIVE_VOICE_BRIDGE.md),

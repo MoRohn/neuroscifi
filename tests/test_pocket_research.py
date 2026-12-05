@@ -196,7 +196,7 @@ def test_omitted_mode_is_assessed_by_the_spark(spark, devices):
 
 def test_share_target_opens_the_page_with_its_query(spark):
     page = spark.get("/")
-    assert page[0] == 200 and b"researchform" in page[1]
+    assert page[0] == 200 and b"/research-ui.mjs" in page[1]
     assert spark.get("/?share_url=https%3A%2F%2Fexample.org%2Fa&share_text=x") == page
     assert spark.get("/style.css?x=1")[0] == 404, "only the page takes a query"
     manifest = json.loads(spark.get("/manifest.webmanifest")[1])

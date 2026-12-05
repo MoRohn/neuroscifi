@@ -139,7 +139,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     assert stored(spark) == [] and page.evaluate("window.pushCalls") == []
 
     page.locator("#pushswitch").check()
-    expect(page.locator("#researchmsg")).to_have_text("Push on for this device. Your Spark sends an empty push when a "
+    expect(page.locator("#researchnote")).to_have_text("Push on for this device. Your Spark sends an empty push when a "
                                                       "question finishes; the question never leaves your Spark.")
     expect(page.locator("#pushstate")).to_have_text("Browser permission: allowed · this device is subscribed on your Spark")
     [call] = page.evaluate("window.pushCalls")
@@ -149,7 +149,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     assert stored(spark) == [endpoint]
 
     page.locator("#pushtest").click()
-    expect(page.locator("#researchmsg")).to_have_text("Test push requested. A notification saying “Your Spark finished "
+    expect(page.locator("#researchnote")).to_have_text("Test push requested. A notification saying “Your Spark finished "
                                                       "a research task” should appear within a few seconds.")
     wait(page, lambda: len(fake.requests) == 1)
     sent = fake.requests[0]
@@ -158,7 +158,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     assert sent["headers"]["Authorization"].startswith("vapid t=") and sent["headers"]["Authorization"].endswith(", k=" + key)
     worker = record_notifications(page)
     deliver(page, spark)   # the push service hands it to the browser
-    expect(page.locator("#researchmsg")).to_have_text("A push from your Spark arrived on this device.")
+    expect(page.locator("#researchnote")).to_have_text("A push from your Spark arrived on this device.")
     wait(page, lambda: worker.evaluate("self.shown.length"))
     assert worker.evaluate("self.shown") == [{"title": "Pocket", "body": "Your Spark finished a research task.",
                                               "tag": "pocket-push", "icon": "/icon-192.png"}]
@@ -172,7 +172,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
 
     nav.go(page, "spark")
     page.locator("#pushswitch").uncheck()
-    expect(page.locator("#researchmsg")).to_have_text("Push off. Your Spark no longer sends to this device, and this "
+    expect(page.locator("#researchnote")).to_have_text("Push off. Your Spark no longer sends to this device, and this "
                                                       "browser dropped its push subscription.")
     assert stored(spark) == [] and page.evaluate("window.pushCalls.at(-1)") == {"unsubscribe": True}
     expect(page.locator("#pushtest")).to_be_disabled()
@@ -335,7 +335,7 @@ def test_the_push_box_leaves_with_research_when_the_spark_turns_research_off(pus
     with closing(store.connect(spark.instance)) as db:
         state.set_config(db, {"enabled": True, "pocket_research": False, "min_domain_interval": 0.0}, time.time())
     nav.go(page, "research")                       # its list is asked for again (every 10 s), and the Spark says 404
-    expect(page.locator("#researchmsg")).to_have_text("Research is not available from this Spark.", timeout=20_000)
+    expect(page.locator("#researchnote")).to_have_text("Research is not available from this Spark.", timeout=20_000)
     nav.go(page, "spark")
     expect(page.locator("#h-spark")).to_be_visible()
     expect(page.locator("#pushbox")).to_be_hidden()

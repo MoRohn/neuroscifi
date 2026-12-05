@@ -24,14 +24,33 @@ vm.runInContext(readFileSync(new URL("../../src/neuroscifi/pocket/web/sw.js",imp
 async function lifecycle(name){let work;callbacks[name]({waitUntil:p=>work=p});await work;}
 async function read(path,method="GET"){let answer;callbacks.fetch({request:{url:"https://example.test"+path,method},respondWith:p=>answer=p});return answer;}
 await lifecycle("install");await lifecycle("activate");
-const installed=[...stores.get("neuroscifi-pocket-shell-36").keys()];
+const installed=[...stores.get("neuroscifi-pocket-shell-37").keys()];
 // The outbox module makes eleven app assets (ENGINEERING_PLAN.md §6 item 12). Plan p.20 names six shell assets; the manifest and its icon make eight (ADR-015) and the Research module nine
 // (ADR-028: saved findings must reopen offline), its node-key module ten (ADR-042 draft: the research module imports
 // it), plus the 16 Presence Cortex/theme files (docs/presence/) and the 7 Voice Cortex files (docs/voice/; vad.mjs and
 // voice-check.mjs since the Voice check), plus the shared design system (/presence/ui.css, docs/ui/DESIGN_SYSTEM.md), plus
 // the four home-screen PNGs of the brain logo (scripts/brand/build_app_icons.py), plus the shared shell (/presence/shell.mjs,
-// /presence/shell.css and the destination table /presence/destinations.mjs, package 3C). Deviations.
-assert.equal(installed.length,43);assert(["/presence/shell.mjs","/presence/shell.css","/presence/destinations.mjs","/presence/line.mjs"].every(i=>installed.includes(i)));assert(installed.includes("/outbox.mjs"));assert(["/apple-touch-icon.png","/icon-192.png","/icon-512.png","/icon-maskable-512.png"].every(i=>installed.includes(i)));assert(installed.includes("/presence/ui.css"));assert(installed.includes("/node-key.mjs"));assert(installed.includes("/voice/pocket-voice.mjs"));assert(installed.includes("/voice/vad.mjs")&&installed.includes("/voice/voice-check.mjs"));assert(installed.includes("/presence/pocket-boot.mjs")&&installed.includes("/presence/line.mjs")&&installed.includes("/presence/theme-boot.js"));assert(installed.includes("/manifest.webmanifest")&&installed.includes("/icon.svg"));
+// /presence/shell.css and the destination table /presence/destinations.mjs, package 3C). Deviations. Package ASK-B adds
+// five: the shared ask box (/presence/ask.mjs, ask-state.mjs, ask.css), Pocket's adapter (/ask-pocket.mjs) and the
+// microphone in the box (/voice/voice-talk.mjs): the page imports them, so without them Pocket would not open offline.
+// Every asset by name, so one that goes or comes is seen here.
+assert.deepEqual(installed.slice().sort(),["/","/apple-touch-icon.png","/ask-pocket.mjs","/field-model.mjs","/field-ui.mjs",
+  "/icon-192.png","/icon-512.png","/icon-maskable-512.png","/icon.svg","/manifest.webmanifest","/mobile.js","/node-key.mjs",
+  "/outbox.mjs","/presence/a11y.mjs","/presence/ask-state.mjs","/presence/ask.css","/presence/ask.mjs","/presence/canonical.mjs",
+  "/presence/channel.mjs","/presence/composer.mjs","/presence/contracts.mjs","/presence/destinations.mjs","/presence/geometry.mjs",
+  "/presence/interpreter.mjs","/presence/line.mjs","/presence/motion.mjs","/presence/planner.mjs","/presence/pocket-boot.mjs",
+  "/presence/presence.mjs","/presence/renderer.mjs","/presence/shell.css","/presence/shell.mjs","/presence/theme-boot.js",
+  "/presence/theme.css","/presence/theme.mjs","/presence/ui.css","/presence/validator.mjs","/research-ui.mjs","/style.css","/sw.js",
+  "/voice/capture-worklet.mjs","/voice/pocket-voice.mjs","/voice/vad.mjs","/voice/voice-check.mjs","/voice/voice-client.mjs",
+  "/voice/voice-talk.mjs","/voice/voice-ui.mjs","/voice/voice.css"]);
+assert.equal(installed.length,48);
+// every module the page loads is in the shell: each static import of a precached module names a precached file
+for(const path of installed.filter(p=>p.endsWith(".mjs"))){
+  for(const m of (await read(path)).matchAll(/^import[^;]*?from\s*["'](\.{1,2}\/[^"']+)["']/gm)){
+    const target=new URL(m[1],"https://example.test"+path).pathname;
+    assert(installed.includes(target),path+" imports "+target+", which is not in the shell");
+  }
+}
 assert(installed.includes("/research-ui.mjs"));assert.match(await read("/research-ui.mjs"),/keepFinding/);assert.match(await read("/research-ui.mjs"),/research_session/);
 assert.equal(await read("/api/research_get","POST"),undefined);
 const manifest=JSON.parse(await read("/manifest.webmanifest"));
@@ -57,4 +76,4 @@ assert.equal(JSON.stringify(asked),JSON.stringify([{type:"window",includeUncontr
 assert.equal(JSON.stringify(told.slice(2)),JSON.stringify([{type:"pocket-open"}]));assert.equal(focused.length,1);
 assert.deepEqual(opened,["/#research"]);
 console.log("Passed generic empty-push notification, page refresh message and notification tap.");
-console.log("Passed deterministic offline asset replay, 43-asset shell (eleven app assets with manifest (share target), icon, four home-screen icons, research, node-key and outbox modules, plus 18 presence/theme/design-system, 3 shell and 7 voice files), cache upgrade, private API exclusion and URL query exclusion.");
+console.log("Passed deterministic offline asset replay, 48-asset shell named asset by asset (twelve app assets with manifest (share target), icon, four home-screen icons, research, node-key, outbox and ask-box adapter modules, plus 18 presence/theme/design-system, 3 shell, 3 ask-box and 8 voice files; every static import of a shell module is in the shell), cache upgrade, private API exclusion and URL query exclusion.");

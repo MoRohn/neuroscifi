@@ -82,18 +82,35 @@ PRESENCE_NAV = "PRESENCE-NAV"
 PRESENCE_NAV_POCKET = "PRESENCE-NAV-POCKET"
 # The owner's words of 2026-12-04 (package ASK-A): the ask box much more simplified in all versions and the "kind of
 # research" selector removed. In the console the selector askMode goes; the form's other ids are built by the one shared
-# ask box (presence/web/ask.mjs), so they leave the page's markup. Pocket's #researchmode is pending package ASK-B.
+# ask box (presence/web/ask.mjs), so they leave the page's markup. Package ASK-B extends it to Pocket: #researchmode
+# goes, Submit's hint #researchsubmithint goes (ASK-A D5), and the form's other ids and #researchmsg are built by the box.
 ASK_SIMPLE = "ASK-SIMPLE"
 ASK_SIMPLE_ROWS = ("console.research.ask", "console.disclose.ask-anyway", "console.recover.ask-empty",
                    "console.recover.ask-private", "console.recover.ask-bytes")
 ASK_SIMPLE_BUILT = ("askForm", "askObjective", "askCount", "askStatus", "askBtn", "askDisclose", "askDiscloseRow")
+POCKET_FORM = "pocket.research.ask"
+POCKET_RESEARCH = "pocket.research"
+# pocket.recover.offline-wait: its capability said "beside Submit", which Pocket no longer has (fix round 1 of ASK-B, C10);
+# pocket.share-target: its capability said "review and submit" (fix round 2 of ASK-B: no "Submit" a person reads or hears)
+ASK_SIMPLE_POCKET_ROWS = (POCKET_FORM, POCKET_RESEARCH, "pocket.recover.private-device", "pocket.recover.private-spark",
+                          "pocket.recover.offline-wait", "pocket.share-target")
+ASK_SIMPLE_POCKET_BUILT = ("researchform", "objective", "objectivecount", "researchsubmit", "researchmsg")
+ASK_SIMPLE_GONE = ("askMode", "researchmode", "researchsubmithint")   # the two selectors and Pocket's Submit hint
 # The owner's own words of 2026-12-04, whole: ASK-SIMPLE is confirmed by its heading in OWNER_DECISIONS.md (as O27
 # is), and these words must be in that file and in the decision's summary, word for word (white space collapsed).
 ASK_SIMPLE_WORDS = ("As you continue the work on PRESENCE for all device UIs, make sure the ask box is much more "
                     "simplied in all versions, include a microphone icon for switching to/from voice mode. And make it "
                     "all less clunky and the 'kind of research' selector should be removed and the model/system should "
                     "automate and select automatically.")
-OWNER_WORDS = {ASK_SIMPLE: ASK_SIMPLE_WORDS}
+# The owner's answers of 2026-12-04, evening (ASK-ANSWERS in OWNER_DECISIONS.md): to O18, where Pocket's Dictate goes,
+# and the ask box's default text. Package ASK-B folds Pocket's Dictate button into the microphone icon.
+ASK_ANSWERS = "ASK-ANSWERS"
+ASK_ANSWERS_WORDS = ("Should fold into the microphone icon and be same layout/design to console for conformity in UI "
+                     "across devices")
+ASK_ANSWERS_TEXT_WORDS = ("Also need to make a minor update to the chat input/ask box default text. Switch from current "
+                          "text to 'Ask anything...'")
+# Each decision's own sentences of the owner, all of them (fix round 1 of ASK-B, C11: a decision may hold several)
+OWNER_WORDS = {ASK_SIMPLE: (ASK_SIMPLE_WORDS,), ASK_ANSWERS: (ASK_ANSWERS_WORDS, ASK_ANSWERS_TEXT_WORDS)}
 ASK_FORM = "console.research.ask"
 # What each ASK-SIMPLE approval lets in, exactly (fix round 1, B3): an approval of a whole sentence, a focus, a control
 # the component builds or the live region excuses the change only while the row holds this new value; any other value
@@ -105,10 +122,21 @@ ASK_SIMPLE_NOW = {
     ("console.recover.ask-private", "words"): "Nothing was sent. Your question contains {kinds}. Remove personal details such as e-mail addresses, phone numbers or names you marked private, or tick “Send these details to search providers anyway”.",
     ("console.recover.ask-bytes", "words"): "Too long by {over} bytes. Shorten the question.",
     **{(rid, "focus"): {"role": "textbox", "name": "Question or objective"} for rid in ASK_SIMPLE_ROWS[2:]},
+    (POCKET_FORM, "capability"): "Ask your Spark a question of up to 300 characters, from Presence or Research, in one field with Send, typed or dictated on the device; the kind of research is chosen automatically.",
+    ("pocket.recover.private-device", "words"): "Nothing was sent. The question contains {kinds}. Remove personal details and send again.",
+    ("pocket.recover.private-spark", "words"): "Refused by your Spark: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again.",
+    **{(rid, "focus"): {"role": "textbox", "name": "Question for your Spark"} for rid in ASK_SIMPLE_POCKET_ROWS[2:4]},
+    ("pocket.recover.offline-wait", "capability"): "Told, on the ask box's line while the device is offline, that the question waits on the device and is sent later.",
+    ("pocket.share-target", "capability"): "Share a web link from another app to Pocket: it fills 'Summarize: <link>' as a research question for you to review and send; nothing is sent until you do.",
 }
 ASK_SIMPLE_SCRIPTED = {("textbox", "Question or objective"), ("button", "Start research"),
                        ("checkbox", "Send these details to search providers anyway"), ("button", "Talk"),
                        ("button", "Microphone on")}
+# Pocket's box (package ASK-B): the field, Send (named as the console's, Start research: fix round 2 of ASK-B, part 1)
+# and the microphone icon, which is Dictate where the Spark offers no voice (ASK-ANSWERS: no More), "Starting dictation"
+# while dictation starts (fix round 1 of ASK-B, C2).
+ASK_SIMPLE_POCKET_SCRIPTED = {("textbox", "Question for your Spark"), ("button", "Start research"), ("button", "Talk"),
+                              ("button", "Dictate"), ("button", "Microphone on"), ("button", "Starting dictation")}
 # The three rows ASK-A's fix round 2 added (M1), pinned (fix round 3, N7 i): new rows are compared with no baseline, so
 # without this a row could go, or its words change together with the code, and the gate would pass. A pin, not an
 # approval: changing one of these values is a change to this list too, where a reviewer sees it.
@@ -122,6 +150,64 @@ ASK_A_NEW_ROWS = {
     "console.disclose.ask-anyway-named": {
         "words": "The question “{question}” contains {kinds}. If you continue, it is sent as written to search providers and to the sites they return, which may log it. This is recorded as your authorisation for this question only.",
         "focus_after": None},
+}
+# Package ASK-B's new rows, pinned the same way (fix round 1 of ASK-B, C1): the ask box and its microphone on Pocket,
+# and the recoveries of its fix round 1 (C5: a refusal after an edit; C7: dictation at the limit; B4, C6). Each pin holds
+# the row's capability, its scripted controls (role, name, file), its controls and its words; a value that changes
+# changes here too, where a reviewer sees it.
+POCKET_MIC_SCRIPTED = [{"role": "button", "name": n, "in": "src/neuroscifi/voice/web/voice-talk.mjs"}
+                       for n in ("Talk", "Dictate", "Microphone on", "Starting dictation")]
+ASK_B_NEW_ROWS = {
+    "pocket.research.ask": {
+        "capability": "Ask your Spark a question of up to 300 characters, from Presence or Research, in one field with Send, typed or dictated on the device; the kind of research is chosen automatically.",
+        "scripted": [{"role": "textbox", "name": "Question for your Spark", "in": "src/neuroscifi/presence/web/ask-state.mjs"},
+                     {"role": "button", "name": "Start research", "in": "src/neuroscifi/presence/web/ask-state.mjs"}, *POCKET_MIC_SCRIPTED],
+        "controls": ["researchask"], "words": None},
+    "pocket.research.talk": {
+        "capability": "Speak from the ask box with its one microphone icon: where your Spark offers voice it switches to voice mode (Voice opens, and Type instead brings you back); where it does not but this phone dictates on the device, it dictates into the field, shows its start while it begins, and a second tap stops it or cancels that start; otherwise it is not shown.",
+        "scripted": POCKET_MIC_SCRIPTED, "controls": [], "words": None},
+    "pocket.recover.private-spark-edited": {
+        "capability": "Told that nothing was sent because your Spark refused the question that was sent for personal details, and that it has been changed since; the field (which holds the changed question) is not marked and keeps the focus.",
+        "scripted": [], "controls": [],
+        "words": "Nothing was sent. Your Spark refused the question you sent because it contains personal details, and you have changed it since. Send it again when it is ready."},
+    "pocket.recover.dictate-limit": {
+        "capability": "Told, when dictation reaches the question's 300 characters, that it stopped there and that the words after it were not added; the count is on screen and the microphone is at rest.",
+        "scripted": [], "controls": [],
+        "words": "Dictation stopped at the 300-character limit; the words after it were not added. Review the question, then send it yourself."},
+    # B4's sentences (the console's words win) and C6's, which had no row
+    "pocket.recover.ask-empty": {
+        "capability": "Told, after Send with an empty field, to type a question first; the field keeps the focus.",
+        "scripted": [], "controls": [], "words": "Type a question first."},
+    "pocket.recover.ask-long": {
+        "capability": "Told, after Send with a question over its 300 characters, to shorten it to send it; the field keeps the focus.",
+        "scripted": [], "controls": [], "words": "Shorten the question to send it."},
+    # fix round 2 (W2): the count names only the bytes, the line says once to shorten the question
+    "pocket.recover.ask-bytes": {
+        "capability": "Told, while the question is within its 300 characters but over its 1024 bytes, by how many bytes it is too long; the line says, once, to shorten it to send it.",
+        "scripted": [], "controls": [], "words": "Too long by {over} bytes."},
+    "pocket.recover.share-unpaired": {
+        "capability": "Told, after sharing a link to Pocket while it is not paired, that pairing lets your Spark summarize it and that nothing is sent before you send it.",
+        "scripted": [], "controls": [], "words": "Pair with your Spark to summarize the shared link. Nothing is sent before you send it yourself."},
+    "pocket.recover.saved-unpaired": {
+        "capability": "Told, on Research while Pocket is not paired, that the findings shown are saved on this device and that pairing lets it ask new questions.",
+        "scripted": [], "controls": [], "words": "Saved findings on this device. Pair with your Spark to ask new questions."},
+    "pocket.recover.waiting-named": {
+        "capability": "Told, while a question waits on this device for your Spark, which question it is (quoted, cut at 90 characters), with why it has not gone yet; on Presence and on Research.",
+        "scripted": [], "controls": [], "words": "Waiting to send “{question}”"},
+    # fix round 2: the others that wait counted (L4), the count's words (L11), and dictation's stops (M1); W4 removed
+    # pocket.recover.ask-unpaired, whose sentence no state showed (the box is hidden while Pocket cannot send)
+    "pocket.recover.waiting-more": {
+        "capability": "Told, while several questions wait on this device for your Spark, which one was asked last (quoted, cut at 90 characters) and how many others wait with it, with why they have not gone yet; on Presence and on Research.",
+        "scripted": [], "controls": [], "words": "Waiting to send “{question}” and {n} more"},
+    "pocket.recover.ask-count": {
+        "capability": "Shown, from 80 % of the question's 300 characters or 1024 bytes, how many characters it holds of the 300, on its own line under the state line.",
+        "scripted": [], "controls": [], "words": "{chars} of {limit} characters"},
+    "pocket.recover.dictate-stopped": {
+        "capability": "Told, when dictation stops before it heard a question (a second tap, silence, the page hidden or left), that it stopped; the microphone is at rest and the field keeps what it held.",
+        "scripted": [], "controls": [], "words": "Dictation stopped."},
+    "pocket.recover.dictate-refused": {
+        "capability": "Told, when the browser does not allow the microphone for dictation, that it was not allowed and to type the question; the microphone is at rest.",
+        "scripted": [], "controls": [], "words": "The microphone was not allowed. Type your question."},
 }
 ASK_SIMPLE_SAY = {"region": "ask:say", "in": "src/neuroscifi/presence/web/ask.mjs",
                   "match": "'ask-vh ask-say', { id: idOf('say'), role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }"}
@@ -145,15 +231,17 @@ OWNER_DECISIONS_PINNED = {
     "O27": "e9c2edffd245e3edfa3043c8bbae0ce97b6f870f1b28ef4feee1228202afde2b",
     "PRESENCE-NAV": "2c573c39f1895601eac078ee6b5bf28ad115cf90a2054951e841d48f9bf99dc1",
     "PRESENCE-NAV-POCKET": "e5ef21f88ff92abf8b9c6de7b9ec7da2a8a2138f76f6d05367860ea527c74e57",
-    "ASK-SIMPLE": "a679ec3edcdbead28d25b91196f510ced6b164947775c786b03187f9d56bcd37",
+    "ASK-SIMPLE": "503d7a32fc749da9da24fb246e476985252d347ea0acbb1e265e299bbccc925a",   # fix round 2 of ASK-B: no Submit
+    "ASK-ANSWERS": "2763a002db17dd96a2c1454b65f961c687497a469af6974515406ea08c97b67c",
 }
 # A decision narrower than a row: the only items its approvals may name. PRESENCE-NAV lets the sidebar list itself go,
 # never the counts openCount and activeCount, which are controls of the same row. PRESENCE-NAV-POCKET lets only the two
 # link ids and the one link Sense go from Pocket's page, never another link's name or the row. ASK-SIMPLE lets the
-# selector askMode go and the seven ids the shared ask box builds leave the markup; its whole-field approvals
-# (capability, words, focus) name no item (None).
+# selectors askMode and researchmode and Pocket's Submit hint go, and the ids the shared ask box builds leave the
+# markup (seven on the console, five on Pocket); its whole-field approvals (capability, words, focus) name no item (None).
 DECISION_ITEMS = {PRESENCE_NAV: {"nav"}, PRESENCE_NAV_POCKET: {"navresearch", "navvoice", "Sense"},
-                  ASK_SIMPLE: {None, "askMode", *ASK_SIMPLE_BUILT}}
+                  ASK_SIMPLE: {None, *ASK_SIMPLE_GONE, *ASK_SIMPLE_BUILT, *ASK_SIMPLE_POCKET_BUILT},
+                  ASK_ANSWERS: {"dictate"}}
 NEW_DECISION = ("a new or changed owner decision: it must be an answer the owner really gave; update the pinned list "
                 "in this test in the same commit")
 # When each disclosure shows, as it did at dc64085 (`shows_at_dc64085` in feature-parity.pages.json), pinned here.
@@ -529,6 +617,9 @@ def approval_problems(inventory, baseline):
                 problems.append(f"{what}: decision {ASK_SIMPLE} lets in only the new value this test pins "
                                 "(ASK_SIMPLE_NOW, ASK_SIMPLE_SCRIPTED, ASK_SIMPLE_SAY); the row holds another, so the "
                                 "approval does not count.")
+            if decision["id"] == ASK_ANSWERS and not ask_answers_holds(inventory, entry):
+                problems.append(f"{what}: decision {ASK_ANSWERS} lets dictate go only while the row records the "
+                                "microphone icon's Dictate (voice-talk.mjs), so the approval does not count.")
         if not real_day(entry["approved_by_owner_on"], entry["decision"]):
             problems.append(f"{what}: approved_by_owner_on is not a real date (YYYY-MM-DD) from "
                             f"{first_day(entry['decision'])} to today, so the approval does not count.")
@@ -545,12 +636,24 @@ def ask_simple_holds(inventory, entry):
         return row.get(field) == ASK_SIMPLE_NOW.get((entry["row"], field), object())
     if field == "focus":
         return row.get("focus_after") == ASK_SIMPLE_NOW.get((entry["row"], field), object())
-    if field == "control":     # askMode goes; every other item is a control the component builds
-        return entry["item"] == "askMode" or ASK_SIMPLE_SCRIPTED <= scripted_pairs(row)
+    if field == "control":     # a selector or Pocket's hint goes; every other item is a control the component builds
+        if entry["item"] in ASK_SIMPLE_GONE:
+            return True
+        if entry["row"] == POCKET_RESEARCH:     # researchmsg: the box's state line, so the row reads out the box's line
+            return ask_simple_holds(inventory, {**entry, "field": "announce"})
+        pinned = ASK_SIMPLE_POCKET_SCRIPTED if entry["row"] == POCKET_FORM else ASK_SIMPLE_SCRIPTED
+        return pinned <= scripted_pairs(row)
     if field == "announce":
         return any({k: a.get(k) for k in ASK_SIMPLE_SAY} == ASK_SIMPLE_SAY for a in row.get("announces", [])
                    if isinstance(a, dict))
     return False
+
+
+def ask_answers_holds(inventory, entry):
+    """Whether the row records what the Dictate button became: the microphone icon's Dictate (ASK-ANSWERS)."""
+    row = next((r for r in inventory.get("destinations", []) if isinstance(r, dict) and r.get("id") == entry["row"]), None)
+    return row is None or any(isinstance(s, dict) and (s.get("role"), s.get("name"), s.get("in")) == (
+        "button", "Dictate", "src/neuroscifi/voice/web/voice-talk.mjs") for s in row.get("scripted", []))
 
 
 def excused(inventory, baseline):
@@ -938,14 +1041,16 @@ def test_owner_decisions_are_recorded():
             elif not re.search(rf"^(?:#+\s+|\|\s*|[-*]\s+)?(?:\*\*)?{re.escape(str(x.get('id')))}\b",
                                listed.read_text(), re.M):
                 problems.append(f"{x.get('id')}: no heading or list id in .omc/handoffs/presence/OWNER_DECISIONS.md")
-            elif x.get("id") in OWNER_WORDS and " ".join(OWNER_WORDS[x["id"]].split()) not in " ".join(
-                    listed.read_text().split()):
-                problems.append(f"{x.get('id')}: the owner's words are not in .omc/handoffs/presence/OWNER_DECISIONS.md, "
-                                "word for word")
+            else:
+                text = " ".join(listed.read_text().split())
+                problems += [f"{x.get('id')}: the owner's words {w[:40]!r}… are not in "
+                             ".omc/handoffs/presence/OWNER_DECISIONS.md, word for word"
+                             for w in OWNER_WORDS.get(x.get("id"), ()) if " ".join(w.split()) not in text]
     for x in decisions:
-        if isinstance(x, dict) and x.get("id") in OWNER_WORDS and f'"{OWNER_WORDS[x["id"]]}"' not in " ".join(
-                str(x.get("summary")).split()):
-            problems.append(f"{x.get('id')}: the summary does not quote the owner's words whole, word for word")
+        if isinstance(x, dict):
+            summary = " ".join(str(x.get("summary")).split())
+            problems += [f"{x.get('id')}: the summary does not quote the owner's words {w[:40]!r}… whole, word for word"
+                         for w in OWNER_WORDS.get(x.get("id"), ()) if f'"{w}"' not in summary]
     assert not problems, "\n".join(problems)
 
 
@@ -1558,26 +1663,58 @@ def test_the_ask_box_decision_is_scoped_to_the_selector_and_the_ids_the_box_buil
     """ASK-SIMPLE quotes the owner's words of 2026-12-04 whole and may excuse, on the console's ask form and its four
     sentences only: the selector askMode leaving, the seven ids the shared ask box builds leaving the page's markup,
     the live region askStatus (now the box's ask:say), the capability sentence without the kind of research, and the
-    three recoveries' focus and the three sentences' filled-in parts. Pocket's #researchmode is named as pending ASK-B
-    and is not excused (the cases below)."""
+    three recoveries' focus and the three sentences' filled-in parts. Package ASK-B extends it to Pocket's ask form,
+    its Research row and two recoveries: the selector researchmode and Submit's hint leaving, the five ids the box
+    builds, the live region researchmsg (now the box's ask:say), the capability sentence, the two recoveries' focus and
+    one sentence's filled-in part (the cases below); its fix round 1 (C10), the offline recovery's capability, which
+    named a Submit that is gone; its fix round 2 (part 1: no "Submit" a person reads or hears), the words of the Spark's
+    privacy refusal and the share target's capability."""
     x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == ASK_SIMPLE)
     assert x["date"] == "2026-12-04", x["date"]
     assert set(x["fields"]) == {"capability", "control", "words", "focus", "announce"}, x["fields"]
-    assert sorted(x["rows"]) == sorted(ASK_SIMPLE_ROWS), x["rows"]
-    assert DECISION_ITEMS[ASK_SIMPLE] == {None, "askMode", *ASK_SIMPLE_BUILT}
+    assert sorted(x["rows"]) == sorted(ASK_SIMPLE_ROWS + ASK_SIMPLE_POCKET_ROWS), x["rows"]
+    assert DECISION_ITEMS[ASK_SIMPLE] == {None, "askMode", "researchmode", "researchsubmithint", *ASK_SIMPLE_BUILT,
+                                          *ASK_SIMPLE_POCKET_BUILT}
     assert f'"{ASK_SIMPLE_WORDS}"' in x["summary"], "the summary quotes the owner's words whole, word for word"
-    assert "#researchmode" in x["summary"] and "pending package ASK-B" in x["summary"]
+    assert "Package ASK-B extends it to Pocket" in x["summary"] and "researchmode" in x["summary"]
+    assert "pending" not in x["summary"]
     assert sorted((e["row"], e["field"], str(e["item"])) for e in INVENTORY["owner_approved_changes"]
                   if e["decision"] == ASK_SIMPLE) == sorted(
         [(ASK_FORM, "control", i) for i in ("askMode", *ASK_SIMPLE_BUILT)] + [(ASK_FORM, "capability", "None"),
                                                                              (ASK_FORM, "announce", "askStatus")]
         + [(r, "focus", "None") for r in ASK_SIMPLE_ROWS[2:]]
-        + [(r, "words", "None") for r in ("console.disclose.ask-anyway", *ASK_SIMPLE_ROWS[3:])])
+        + [(r, "words", "None") for r in ("console.disclose.ask-anyway", *ASK_SIMPLE_ROWS[3:])]
+        + [(POCKET_FORM, "control", i) for i in ("researchmode", "researchsubmithint", *ASK_SIMPLE_POCKET_BUILT[:4])]
+        + [(POCKET_FORM, "capability", "None"), (POCKET_RESEARCH, "control", "researchmsg"),
+           (POCKET_RESEARCH, "announce", "researchmsg"), ("pocket.recover.private-device", "words", "None")]
+        + [(r, "focus", "None") for r in ASK_SIMPLE_POCKET_ROWS[2:4]]
+        + [("pocket.recover.offline-wait", "capability", "None")]
+        + [("pocket.recover.private-spark", "words", "None"), ("pocket.share-target", "capability", "None")])
 
 
 def test_the_ask_box_lets_only_its_own_items_go():
-    for rid in ASK_SIMPLE_ROWS:
+    for rid in ASK_SIMPLE_ROWS + ASK_SIMPLE_POCKET_ROWS:
         gate_passes(INVENTORY, rid)
+
+
+@pytest.mark.parametrize("row, field, item, words", [
+    (POCKET_FORM, "control", "researchmode", "the control researchmode is gone"),
+    (POCKET_FORM, "control", "researchsubmithint", "the control researchsubmithint is gone"),
+    (POCKET_FORM, "control", "objective", "the control objective is gone"),
+    (POCKET_FORM, "capability", None, "capability sentence changed"),
+    (POCKET_RESEARCH, "control", "researchmsg", "the control researchmsg is gone"),
+    (POCKET_RESEARCH, "announce", "researchmsg", "the live region researchmsg"),
+    ("pocket.recover.private-device", "words", None, "words a person is told changed"),
+    ("pocket.recover.private-spark", "focus", None, "where focus goes after the failure changed"),
+    ("pocket.recover.private-spark", "words", None, "words a person is told changed"),
+    ("pocket.share-target", "capability", None, "capability sentence changed"),
+])
+def test_gate_catches_pocket_s_ask_form_changing_without_the_decision(row, field, item, words):
+    """Package ASK-B: each of Pocket's ASK-SIMPLE approvals is needed; without it the gate reports the change."""
+    inventory = tampered(lambda i: i.__setitem__("owner_approved_changes", [
+        e for e in i["owner_approved_changes"]
+        if not (e["decision"] == ASK_SIMPLE and e["row"] == row and e["field"] == field and e["item"] == item)]))
+    gate_says(inventory, row, words)
 
 
 @pytest.mark.parametrize("field, item, words", [
@@ -1609,13 +1746,69 @@ def test_the_ask_box_decision_does_not_excuse_another_control_of_the_form():
     gate_says(inventory, ASK_FORM, "the control askHistory is gone")
 
 
-def test_the_ask_box_decision_does_not_reach_pocket_s_selector():
-    """Pocket's kind selector is pending ASK-B: the decision does not cover pocket.research.ask."""
-    rid = "pocket.research.ask"
-    inventory = tampered(lambda i: (row_of(i, rid)["controls"].remove("researchmode"),
-                                    i["owner_approved_changes"].append(ask_simple_ok(rid, "control", "askMode"))))
+def test_the_ask_box_decision_does_not_excuse_another_control_of_pocket_s_form():
+    """ASK-SIMPLE does not let Pocket's Dictate button go: only ASK-ANSWERS does (package ASK-B; until then this test
+    checked that the decision did not reach Pocket's selector, pending ASK-B)."""
+    inventory = tampered(lambda i: i.__setitem__("owner_approved_changes", [
+        e for e in i["owner_approved_changes"] if e["decision"] != ASK_ANSWERS] + [
+        ask_simple_ok(POCKET_FORM, "control", "dictate")]))
+    refused(inventory, "may excuse only")
+    gate_says(inventory, POCKET_FORM, "the control dictate is gone")
+
+
+# ---- ASK-ANSWERS: Pocket's Dictate folds into the microphone icon ----------------------------------------------------
+def test_the_answers_decision_quotes_the_owner_and_lets_only_dictate_go():
+    """ASK-ANSWERS quotes the owner's two sentences whole and may excuse one thing: the control dictate leaving
+    pocket.research.ask, whose row records the microphone icon's Dictate instead."""
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == ASK_ANSWERS)
+    assert (x["date"], x["fields"], x["rows"]) == ("2026-12-04", ["control"], [POCKET_FORM]), x
+    for words in (ASK_ANSWERS_WORDS, ASK_ANSWERS_TEXT_WORDS):
+        assert f'"{words}"' in x["summary"], words
+    assert DECISION_ITEMS[ASK_ANSWERS] == {"dictate"}
+    assert [(e["row"], e["field"], e["item"]) for e in INVENTORY["owner_approved_changes"]
+            if e["decision"] == ASK_ANSWERS] == [(POCKET_FORM, "control", "dictate")]
+    assert "dictate" not in row_of(INVENTORY, POCKET_FORM)["controls"]
+    gate_passes(INVENTORY, POCKET_FORM)
+
+
+def test_gate_catches_dictate_going_without_the_answers_decision():
+    inventory = tampered(lambda i: i.__setitem__("owner_approved_changes", [
+        e for e in i["owner_approved_changes"] if e["decision"] != ASK_ANSWERS]))
+    gate_says(inventory, POCKET_FORM, "the control dictate is gone")
+
+
+def test_the_answers_approval_counts_only_while_the_icon_s_dictate_is_recorded():
+    """Without the microphone icon's Dictate on the row, the approval does not count: dictation would be lost."""
+    inventory = tampered(lambda i: row_of(i, POCKET_FORM).__setitem__("scripted", [
+        s for s in row_of(i, POCKET_FORM)["scripted"] if s["name"] != "Dictate"]))
+    refused(inventory, f"decision {ASK_ANSWERS} lets dictate go only while the row records")
+    gate_says(inventory, POCKET_FORM, "the control dictate is gone")
+
+
+def test_the_answers_decision_does_not_reach_another_control():
+    """ASK-ANSWERS names dictate alone: an approval of another control of the form under it is refused."""
+    inventory = tampered(lambda i: i["owner_approved_changes"].append(
+        approval(POCKET_FORM, "control", "objective", decision=ASK_ANSWERS, day="2026-12-04")))
+    refused(inventory, f"decision {ASK_ANSWERS} may excuse only dictate")
+
+
+def test_pocket_s_state_line_counts_only_while_the_row_reads_out_the_box_s_line():
+    """researchmsg is excused on pocket.research as the box's state line only while the row records the box's ask:say;
+    with the page's note alone, the approval of the control does not count either."""
+    inventory = tampered(lambda i: row_of(i, POCKET_RESEARCH).__setitem__("announces", [
+        a for a in row_of(i, POCKET_RESEARCH)["announces"] if a["region"] != "ask:say"]))
+    assert any(f"({POCKET_RESEARCH}, control, researchmsg)" in p and "lets in only the new value" in p
+               for p in approval_problems(inventory, BASELINE))
+    gate_says(inventory, POCKET_RESEARCH, "the control researchmsg is gone")
+
+
+def test_the_ask_box_decision_does_not_reach_a_pocket_row_it_does_not_name():
+    """The decision names four of Pocket's rows; the waiting question's refusal is not one of them."""
+    rid = "pocket.recover.refused-private"
+    inventory = tampered(lambda i: (row_of(i, rid).__setitem__("words", "Not sent."),
+                                    i["owner_approved_changes"].append(ask_simple_ok(rid, "words"))))
     refused(inventory, f"does not cover {rid}")
-    gate_says(inventory, rid, "the control researchmode is gone")
+    gate_says(inventory, rid, "words a person is told changed")
 
 
 @pytest.mark.parametrize("field, change, refused_words, words", [
@@ -1656,7 +1849,15 @@ def recoveries_focus_nowhere(i):
     (recoveries_focus_nowhere, "console.recover.ask-bytes", "where focus goes after the failure changed"),
     (lambda i: row_of(i, ASK_FORM).__setitem__("scripted", []), ASK_FORM, "the control askObjective is gone"),
     (say_region_gone, ASK_FORM, "the live region askStatus"),
-], ids=["send-anyway-words", "private-words", "capability", "focus", "scripted-controls", "ask-say"])
+    (lambda i: row_of(i, POCKET_FORM).__setitem__("capability", "Ask anything."), POCKET_FORM,
+     "capability sentence changed"),
+    (lambda i: row_of(i, POCKET_FORM).__setitem__("scripted", []), POCKET_FORM, "the control objective is gone"),
+    (lambda i: row_of(i, "pocket.recover.private-device").__setitem__("words", "Nothing was sent."),
+     "pocket.recover.private-device", "words a person is told changed"),
+    (lambda i: row_of(i, POCKET_RESEARCH).__setitem__("announces", []), POCKET_RESEARCH,
+     "the live region researchmsg"),
+], ids=["send-anyway-words", "private-words", "capability", "focus", "scripted-controls", "ask-say",
+        "pocket-capability", "pocket-scripted-controls", "pocket-private-words", "pocket-ask-say"])
 def test_each_change_the_approvals_did_not_bound_now_fails(change, rid, words):
     """Each ASK-SIMPLE approval excuses only the exact new value pinned above (ASK_SIMPLE_NOW, ASK_SIMPLE_SCRIPTED,
     ASK_SIMPLE_SAY): another value is refused, and the gate reports the change."""
@@ -1691,6 +1892,35 @@ def test_the_three_rows_of_ask_a_fix_round_2_hold_their_pinned_words(rid):
     assert row.get("words") == pin["words"], (rid, row.get("words"))
     assert row.get("focus_after") == pin["focus_after"], (rid, row.get("focus_after"))
     assert pin["words"] in (ROOT / row["current"]["file"]).read_text(), (rid, row["current"]["file"])
+
+
+@pytest.mark.parametrize("rid", sorted(ASK_B_NEW_ROWS))
+def test_the_new_rows_of_ask_b_hold_their_pinned_values(rid):
+    """Each new row of package ASK-B is in the inventory with its pinned capability, scripted controls, controls and
+    words; each scripted name and the words are in the file the row cites: deleting a row, rewording its capability or
+    dropping one of its controls (Dictate) fails here, as no baseline row is compared with it (fix round 1, C1)."""
+    row = next((r for r in INVENTORY["destinations"] if r["id"] == rid), None)
+    pin = ASK_B_NEW_ROWS[rid]
+    assert row is not None, f"{rid} is gone from the inventory"
+    assert row["capability"] == pin["capability"], (rid, row["capability"])
+    assert row["scripted"] == pin["scripted"], (rid, row["scripted"])
+    assert row["controls"] == pin["controls"], (rid, row["controls"])
+    assert row.get("words") == pin["words"], (rid, row.get("words"))
+    for s in row["scripted"]:
+        assert f'"{s["name"]}"' in (ROOT / s["in"]).read_text() or f"'{s['name']}'" in (ROOT / s["in"]).read_text(), (rid, s)
+    if pin["words"]:
+        assert pin["words"] in (ROOT / row["current"]["file"]).read_text(), (rid, row["current"]["file"])
+
+
+def test_each_decision_holds_every_sentence_of_the_owner_it_quotes():
+    """OWNER_WORDS takes several sentences per decision (fix round 1 of ASK-B, C11): ASK-ANSWERS holds both of the
+    owner's sentences, the Dictate one and the "Ask anything..." one, and ASK-SIMPLE its one; both decisions are in it."""
+    assert set(OWNER_WORDS) == {ASK_SIMPLE, ASK_ANSWERS}
+    assert OWNER_WORDS[ASK_ANSWERS] == (ASK_ANSWERS_WORDS, ASK_ANSWERS_TEXT_WORDS)
+    assert "fold into the microphone icon" in ASK_ANSWERS_WORDS and "'Ask anything...'" in ASK_ANSWERS_TEXT_WORDS
+    assert OWNER_WORDS[ASK_SIMPLE] == (ASK_SIMPLE_WORDS,)
+    summary = " ".join(next(x for x in INVENTORY["owner_decisions"] if x["id"] == ASK_ANSWERS)["summary"].split())
+    assert all(f'"{w}"' in summary for w in OWNER_WORDS[ASK_ANSWERS]), summary
 
 
 # ---- the name-only rule -------------------------------------------------------------------------------------------

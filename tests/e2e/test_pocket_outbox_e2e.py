@@ -53,9 +53,15 @@ def write_offline(page, spark, text=QUESTION):
     if nav.current(page) != "research":
         nav.go(page, "research")    # the waiting questions are listed on Research (package 3C: one page at a time)
     offline(page, spark, True)
+    waiting = page.locator("#outboxlist li").count()
     page.locator("#objective").fill(text)
-    expect(page.locator("#researchsubmithint")).to_have_text(
-        "This device is offline. Your question will wait here and be sent once your Spark answers.")
+    if waiting:      # a question already waits: its line stays, no offline hint over it (fix round 2 of ASK-B, W1)
+        latest = page.locator("#outboxlist li").last.locator("div").first.evaluate("d => d.firstChild.textContent")
+        expect(page.locator("#researchmsg")).to_have_text(
+            f"Waiting to send “{latest}”" + (f" and {waiting - 1} more" if waiting > 1 else ""))
+    else:            # the ask box's state line, before Send (ASK-B)
+        expect(page.locator("#researchmsg")).to_have_text(
+            "This device is offline. Your question will wait here and be sent once your Spark answers.")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_have_text(
         "Your Spark is out of reach, so the question waits on this device. Pocket sends it once your Spark answers.")
@@ -159,7 +165,9 @@ def test_a_waiting_question_survives_a_reload_in_the_vault_and_is_sent_once(spar
     offline(page, spark, False)
     nav.show(page, "#refresh")
     page.locator("#refresh").click()                 # the vault's pairing is checked with the Spark
-    expect(page.locator("#researchmsg")).to_have_text("Sent a waiting question to your Spark.", timeout=15_000)
+    # on Your Spark the page says it in its own note; the ask box (on Presence and Research) keeps no "Sending…"
+    expect(page.locator("#researchnote")).to_have_text("Sent a waiting question to your Spark.", timeout=15_000)
+    expect(page.locator("#researchmsg")).to_have_text("")
     expect(page.locator("#researchoutbox")).to_be_hidden()
     assert [t["objective"] for t in tasks(spark)] == [QUESTION]
     page.reload()                                    # sent and removed: nothing waits after the next unlock
@@ -183,7 +191,7 @@ def test_a_question_the_spark_refuses_stays_for_the_owner_to_edit(spark, new_pag
     page.get_by_role("button", name="Edit waiting question: " + question).click()
     expect(page.locator("#objective")).to_have_value(question)
     expect(page.locator("#researchoutbox")).to_be_hidden()
-    expect(page.locator("#researchmsg")).to_have_text("The question is back in the field. Change it, then submit it again.")
+    expect(page.locator("#researchmsg")).to_have_text("The question is back in the field. Change it, then send it again.")
     assert not offline_noise(page.problems), page.problems
 
 

@@ -102,8 +102,8 @@ def posts(page):
 def ask(page, text=QUESTION):
     nav.go(page, "research")         # its menu entry shows once the Spark allows research (package 3C)
     page.locator("#objective").fill(text)
-    expect(page.locator("#objectivecount")).to_have_text(
-        f"{len(text)} / 300 characters · {len(json.dumps({'objective': text}, ensure_ascii=False, separators=(',', ':')).encode())} / 1024 bytes")
+    # the ask box counts from 80 % of a limit on (ASK-A D5); far below it, nothing
+    expect(page.locator("#objectivecount")).to_have_text("")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
     expect(page.locator("#researchview h3")).to_have_text(text)
@@ -133,7 +133,10 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
     assert not sent, "nothing leaves before pairing"
     pair(page)
     nav.go(page, "research")         # its menu entry shows once the Spark allows research (package 3C)
-    expect(page.locator("#dictate")).to_be_hidden()   # Chromium here has no on-device recognition gate
+    # no More and no Dictate button anywhere (ASK-ANSWERS: Dictate folds into the microphone icon); this Spark offers
+    # voice, so the icon is voice mode's
+    expect(page.locator("#askvoice button")).to_have_accessible_name("Talk")
+    expect(page.locator("#dictate, #askmorebtn, .ask-more")).to_have_count(0)
     expect(page.locator("#researchsubmit")).to_be_disabled()
     page.evaluate("""() => { window.stages = []; new MutationObserver(() => { const s = document.querySelector('.rstage');
         if (s && window.stages.at(-1) !== s.textContent) window.stages.push(s.textContent); })
@@ -186,6 +189,10 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
     expect(page.locator(".rstage")).to_have_text("Saved copy · Completed")
     expect(page.locator("#researchview blockquote").first).to_contain_text("4.2.0")
     expect(page.locator(".rsources li")).to_have_count(3)
+    # fix round 2 of ASK-B, W4: not paired on this reload, with findings saved here: Your Spark says so, visibly
+    nav.go(page, "spark")
+    expect(page.locator("#researchhelp")).to_be_visible()
+    expect(page.locator("#researchhelp")).to_have_text("Saved findings on this device. Pair with your Spark to ask new questions.")
     nav.show(page, "#lock")
     page.locator("#lock").click()
     expect(page.locator("#research")).to_be_hidden()
@@ -291,7 +298,9 @@ def test_pocket_says_when_the_spark_has_no_research_worker(spark, new_page):
 
 
 def test_dictation_fills_the_field_and_never_submits(spark, new_page):
-    page = new_page()
+    page = new_page(routed=True)
+    page.route("**/api/voice_status", lambda r: r.fulfill(status=200, content_type="application/json",
+                                                         body=json.dumps({"voice": False})))   # no voice: dictation
     page.add_init_script("""(() => {
         class FakeRecognition { constructor(){ this.processLocally = false; }
           static async available(o){ return o.processLocally && o.langs.join() === 'en-US' ? 'available' : 'unavailable'; }
@@ -303,11 +312,16 @@ def test_dictation_fills_the_field_and_never_submits(spark, new_page):
     sent = posts(page)
     page.goto(spark.url)
     pair(page)
-    nav.go(page, "presence")         # the composer, with its Dictate button, is on Presence and Research (3C)
-    expect(page.locator("#dictate")).to_be_visible()
-    page.locator("#dictate").click()
+    nav.go(page, "presence")         # the ask box is on Presence and Research (3C)
+    # Dictate is the microphone icon's where this Spark offers no voice and the phone dictates (ASK-ANSWERS)
+    expect(page.locator("#dictate, #askmorebtn, .ask-more")).to_have_count(0)
+    mic = page.locator("#askvoice button")
+    expect(mic).to_have_accessible_name("Dictate")
+    mic.click()
     expect(page.locator("#objective")).to_have_value("Zephyr compiler release notes")
-    expect(page.locator("#researchmsg")).to_contain_text("submit it yourself")
+    expect(mic).to_have_accessible_name("Dictate")   # it heard one question and stopped by itself
+    expect(page.locator("#objective")).to_be_focused()
+    expect(page.locator("#researchmsg")).to_contain_text("send it yourself")
     page.wait_for_timeout(300)
     assert not [r for r, _ in sent if r == "research_submit"], "dictation never submits"
 
@@ -355,12 +369,18 @@ def test_shared_link_prefills_the_question_and_never_submits(spark, new_page):
     sent = posts(page)
     page.goto(spark.url + "?share_url=https://example.org/a&share_text=x")
     expect(page).to_have_url(spark.url)   # the shared link leaves the address bar and history at once
-    expect(page.locator("#researchmsg")).to_be_visible()    # on Presence, in the composer (package 3C)
+    expect(page.locator("#researchnote")).to_be_visible()   # on Presence, where the ask box stands (it cannot send yet)
     nav.go(page, "research")
     expect(page.locator("#research")).to_be_visible()
     expect(page.locator("#researchform")).to_be_hidden()
-    expect(page.locator("#researchhelp")).to_contain_text("Pair with a research-enabled Spark")
-    expect(page.locator("#researchmsg")).to_have_text("Shared link ready. Review the question, then submit it yourself.")
+    expect(page.locator("#researchhelp")).to_have_text(        # fix round 1 of ASK-B, B4: "your Spark"
+        "Pair with your Spark to summarize the shared link. Nothing is sent before you send it yourself.")
+    expect(page.locator("#researchnote")).to_have_text("Shared link ready. Review the question, then send it yourself.")
+    # fix round 2 of ASK-B, W4: where a person reads it: on Your Spark, where pairing is
+    nav.go(page, "spark")
+    expect(page.locator("#researchhelp")).to_be_visible()
+    expect(page.locator("#researchhelp")).to_have_text(
+        "Pair with your Spark to summarize the shared link. Nothing is sent before you send it yourself.")
     assert not sent, "nothing leaves before pairing"
     pair(page)
     expect(page.locator("html[data-view='presence']")).to_have_count(1)   # the question waits in the composer
@@ -380,7 +400,7 @@ def test_shared_link_prefills_the_question_and_never_submits(spark, new_page):
             ("?share_url=https://example.org/" + "a" * 290, "", "too long")):
         page.goto(spark.url + query)
         expect(page.locator("#objective")).to_have_value(value)
-        expect(page.locator("#researchmsg")).to_contain_text(note)
+        expect(page.locator("#researchnote")).to_contain_text(note)   # a reload: the pairing is not restored, so the page says it
         expect(page).to_have_url(spark.url)
     assert not [r for r, _ in sent if r == "research_submit"]
     assert not page.problems, page.problems
@@ -484,7 +504,7 @@ def test_notifications_are_opt_in_and_only_from_the_open_page(spark, new_page):
     nav.go(page, "spark")                                       # the notices are on Your Spark, its settings page
     expect(page.locator("#notifyswitch")).not_to_be_checked()   # off by default
     page.locator("#notifyswitch").check()
-    expect(page.locator("#researchmsg")).to_have_text("Notifications on for this visit while Pocket stays open.")
+    expect(page.locator("#researchnote")).to_have_text("Notifications on for this visit while Pocket stays open.")
     ask(page)
     page.evaluate("window.unfocused = true")   # Pocket visible beside another window
     spark.work()
@@ -506,7 +526,7 @@ def test_notifications_are_opt_in_and_only_from_the_open_page(spark, new_page):
     assert other.evaluate("window.asked") == 0, "never prompted on load or pairing"
     nav.go(other, "spark")
     other.locator("#notifyswitch").click()
-    expect(other.locator("#researchmsg")).to_have_text("Notifications are blocked for this site in your browser settings.")
+    expect(other.locator("#researchnote")).to_have_text("Notifications are blocked for this site in your browser settings.")
     expect(other.locator("#notifyswitch")).not_to_be_checked()
     assert other.evaluate("window.asked") == 1
     assert not page.problems and not other.problems

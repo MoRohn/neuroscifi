@@ -188,7 +188,7 @@ def test_a_tampered_reply_and_another_key_are_refused(spark, new_page, tmp_path)
     spark.bridge.invite("second")
     pair(other, "second")
     assert other.evaluate("window.pocketSpark()")["fingerprint"] == impostor["fingerprint"]
-    expect(other.locator("#researchmsg")).to_have_text(re.compile("^Pocket could not confirm that this reply came"))
+    expect(other.locator("#researchnote")).to_have_text(re.compile("^Pocket could not confirm that this reply came"))   # on Your Spark, where pairing is
     expect(other.locator("#researchlist")).not_to_contain_text(QUESTION)
     assert not page.problems and not other.problems, (page.problems, other.problems)
     with closing(store.connect(spark.instance)) as db:

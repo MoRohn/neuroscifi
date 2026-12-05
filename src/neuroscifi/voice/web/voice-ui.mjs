@@ -159,8 +159,8 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
   }
 
   async function refreshStatus() {
-    const st = await client.status().catch((err) => ({ error: err.message }));
-    if (st.error) { ui.health.textContent = `Voice status unavailable: ${st.error}`; return st; }
+    let st = await client.status().catch((err) => ({ error: err.message }));
+    if (st?.error) { ui.health.textContent = `Voice status unavailable: ${st.error}`; return st; } st = statusOf(st);   // B2
     // one copy of what the services offer: the client's, read by this panel and by the compact control
     const voiceIn = Boolean(st.available.voice_in), voiceOut = Boolean(st.available.voice_out);
     if (client.voiceIn !== voiceIn || client.voiceOut !== voiceOut) { client.voiceIn = voiceIn; client.voiceOut = voiceOut; client.changed(); }
@@ -330,4 +330,20 @@ export function watchPanel(fn) {
   if (pagePanel) fn(pagePanel);   // a throw here reaches the caller, and nothing stays registered
   panelWatchers.add(fn);
   return () => { panelWatchers.delete(fn); };
+}
+
+// A voice_status reply, each part it lacks read as off (fix round 1 of ASK-B, B2: a Spark answering {"voice": true}
+// alone broke Pocket's page with "Cannot read properties of undefined"). A full reply is returned as it is. A reply that
+// is null or not an object reads as an empty one; only true is "available" ("unknown", "false" and 1 are not; L2).
+export function statusOf(reply) {
+  const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+  const r = obj(reply), available = obj(r.available), engines = obj(r.engines), settings = obj(r.settings);
+  const engine = (v) => ({ state: "off", ...obj(v) });
+  return { ...r,
+    available: { ...available, voice_in: available.voice_in === true, voice_out: available.voice_out === true },
+    engines: { ...engines, asr: engine(engines.asr), tts: engine(engines.tts), duplex: engine(engines.duplex) },
+    voices: Array.isArray(r.voices) ? r.voices : [],
+    settings: { ...settings, voice: typeof settings.voice === "string" ? settings.voice : "",
+      retain_audio: Boolean(settings.retain_audio), transcript_visible: Boolean(settings.transcript_visible) },
+    capture: { ...obj(r.capture), held: Boolean(obj(r.capture).held) } };
 }

@@ -204,18 +204,78 @@ LEAK_JS = r"""() => {   // the text of every visible text node that intersects t
 }"""
 
 
+SHOWN_JS = r"""() => {   // what a person sees in the viewport
+  const inView = r => r.width && r.height && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  // text, but not the visually hidden kind (in a box of 1 px, for screen readers only)
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (!n.textContent.trim()) continue;
+    const box = n.parentElement.getBoundingClientRect();
+    range.selectNodeContents(n);
+    if (box.width > 1 && box.height > 1 && inView(range.getBoundingClientRect())) out.push(n.textContent);
+  }
+  // and what a field shows that is no text node: its selected option, its button word, or an empty one's default text
+  for (const e of document.querySelectorAll('input, textarea, select')) if (inView(e.getBoundingClientRect()))
+    out.push(e.tagName === 'SELECT' ? (e.selectedOptions[0]?.textContent ?? '')
+      : ['submit', 'button', 'reset'].includes(e.type) ? e.value : (e.value ? '' : e.placeholder));
+  return out.join(' ');
+}"""
+# The sentences of the old ask box (Pocket's "Question for your Spark" form with its select and Submit button, and the
+# console's old default text). Every device now has the one simple box ("Ask anything…", a microphone icon, Send): a
+# capture that still shows one of these fails. The console's Monitors form still has a "Kind of research" field: no
+# picture shows that form.
+OLD_BOX = ("Question for your Spark", "Kind of research", "Let your Spark choose", "Submit",
+           "Type a question to enable Submit", "Ask a question to research")
+
+
+def old_box_words(text):
+    """The sentences of the old ask box that `text` holds, each as a whole word ("Submitted" is not "Submit")."""
+    return [s for s in OLD_BOX if re.search(r"(?<!\w)" + re.escape(s) + r"(?!\w)", text)]
+
+
 def mask(page, rules):
     page.evaluate(MASK_JS, rules)
 
 
 def leak_check(page, name):
-    """Refuse a capture that shows a host path, the host name, a loopback address or an e-mail address."""
+    """Refuse a capture that shows a host path, the host name, a loopback address or an e-mail address (in any text in
+    the viewport, the visually hidden kind too), or a sentence of the old ask box (in the text a person sees there,
+    or in a visible field's default text, option or button word)."""
     text = page.evaluate(LEAK_JS)
     host = socket.gethostname()
     bad = [p for p in ("/tmp/", "/home/", "127.0.0.1", "localhost", host, "@") if p and p in text]
     bad += re.findall(r"\b[0-9a-f]{16,}\b|\b[0-9A-F]{4}(?:-[0-9A-F]{3,4}){3,}\b", text)
     if bad:
         raise RuntimeError(f"{name}: the visible text contains {sorted(set(bad))[:5]}; mask it before capturing")
+    old = old_box_words(page.evaluate(SHOWN_JS))
+    if old:
+        raise RuntimeError(f"{name}: the page still shows the old ask box ({old}); capture the new one")
+
+
+# A scroll target's distance from the top of the window: 16 px below the header, which stays at the top as the page
+# scrolls and would hide the target's first line
+BELOW_HEADER = "((document.querySelector('.shell-header')?.getBoundingClientRect().bottom ?? 0) + 16)"
+
+
+CLEAR_CUT_JS = r"""([content, cover]) => {   // the page goes on under the fixed ask box; its top edge falls between blocks
+  const edge = document.querySelector(cover).getBoundingClientRect().top;
+  const blocks = [...document.querySelectorAll(content + ' *')].filter(e => {
+    const d = getComputedStyle(e).display; return d !== 'none' && d !== 'contents' && !d.startsWith('inline'); });
+  const leaves = blocks.filter(b => !blocks.some(o => o !== b && b.contains(o)));
+  for (let moves = 0; moves < 8; moves++) {
+    const cut = leaves.map(e => e.getBoundingClientRect()).find(r => r.top < edge - 1 && r.bottom > edge + 1);
+    if (!cut) return moves;
+    window.scrollBy(0, cut.top - edge - 12);   // up: the block it cut starts 12 px below the edge
+  }
+  return -1;
+}"""
+
+
+def clear_cut(page, content, cover=".ask-composer"):
+    """Scroll up until no block of `content` is cut in half by the top edge of the fixed `cover`."""
+    if page.evaluate(CLEAR_CUT_JS, [content, cover]) < 0:
+        print(f"  note: a block of {content} is still cut by {cover}")
 
 
 def settle(page, ms=600):
@@ -278,7 +338,8 @@ def console_research(browser, tmp, raw):
             mask(page, [["#instanceId", "demo"]])
             page.evaluate("() => { const c = document.querySelector('#report').closest('.card') ?? "
                           "document.querySelector('#report'); window.scrollTo(0, c.getBoundingClientRect().top + "
-                          "scrollY - 24); }")
+                          "scrollY - " + BELOW_HEADER + "); }")
+            clear_cut(page, "#report")
             settle(page, 900)
             wait_activity(page, "reading", 30_000)
             path = raw / f"console-research-{theme}.png"
@@ -291,11 +352,12 @@ def console_research(browser, tmp, raw):
     return shots
 
 
-# ---- first open: before the first question ------------------------------------------------------------------------
+# ---- first open: before the first question (the hero's console) ---------------------------------------------------
 def first_open(browser, tmp, raw):
     """The console of an individual that has just been created, as its first page shows it: nothing asked, nothing
-    answered, nothing waiting. The entity alone, and the ask box under it. Nothing is set by script: the capture
-    fails if the instance holds a research task, an open question or anything else the entity would show."""
+    answered, nothing waiting. The entity alone, and the ask box under it, empty. Nothing is set by script: the capture
+    fails if the instance holds a research task, an open question or anything else the entity would show. It is the
+    hero's console (no picture of its own)."""
     folder = tmp / "first"
     folder.mkdir()
     r = research_console(folder)
@@ -506,7 +568,7 @@ def add_a_phone(browser, tmp, raw):
     shots = {}
     try:
         for theme in THEMES:
-            ctx = context(browser, 1280, 860, theme)
+            ctx = context(browser, 1280, 880, theme)   # the page's last button whole
             page = ctx.new_page()
             page.goto(spark.console.url)
             tcr.go(page, "phones")
@@ -568,16 +630,50 @@ def scroll_to(page, selector, margin=16, under=None):
         window.scrollTo(0, e.getBoundingClientRect().top + scrollY - m - off); }""", [selector, margin, under])
 
 
+def capture_now(page, name, theme, activity, raw, scroll="top"):
+    """One theme's capture of `page` while the entity still shows `activity`, checked before and after (a state the
+    product holds only a few seconds, such as a delivered answer, must not have passed when the picture is taken)."""
+    page.emulate_media(color_scheme=theme)
+    dismiss(page)
+    mask(page, POCKET_MASK)
+    if scroll == "top":
+        page.evaluate("window.scrollTo(0, 0)")
+    else:   # below the entity's band, which stays under the header as the page scrolls
+        page.evaluate("""([sel, band]) => { const under = document.querySelector(band).getBoundingClientRect().bottom;
+            window.scrollTo(0, document.querySelector(sel).getBoundingClientRect().top + scrollY - under - 12); }""",
+                      [scroll, "[data-presence-dock]"])
+        clear_cut(page, scroll)
+    settle(page, 400)
+    wait_activity(page, activity, 2_000)
+    path = raw / f"pocket-{name}-{theme}.png"
+    snap(page, path, path.stem)
+    wait_activity(page, activity, 500)
+    return path
+
+
 def pocket(browser, tmp, raw):
-    """Phone: paired, its second question being read (slow page reads). Tablet, linked with the phone's hand-off
-    code: the phone's first question, continued there with its finished report. The Spark runs a research worker
-    the whole time (as its webcortex service would), with the model stand-in configured."""
+    """Three moments of one family's research, each the real state of its work (the presence endpoint's):
+    1. the phone pairs, asks a first question and links the tablet with its hand-off code; the question finishes and the
+       tablet opens it;
+    2. the phone asks a second question whose page reads are slow: the phone on Presence (pocket-phone) and the tablet
+       on Research with that question open (the hero's tablet), both while its sources are read;
+    3. the second question finished: the phone on Presence while the entity shows the delivered answer (the hero's
+       phone; the endpoint shows it for 8 seconds, FINISHED_WINDOW in presence/aggregator.py, so both themes are taken
+       at once and a capture taken after it fails), then, the entity calm again, the tablet on the first question's
+       finished, cited report with the ask box empty (pocket-tablet).
+    The Spark runs a research worker the whole time (as its webcortex service would), with the model stand-in, and
+    its voice hub has the voice scene's in-process scripted speech engines, which report ready (a Spark of the standard
+    install has speech services; without engines the ask box's microphone is drawn crossed out, as unavailable, and
+    the bridge's default hub would look for the host's own speech services)."""
     import threading
+    from test_voice_e2e import _ScriptedEngines
+    from neuroscifi.voice.hub import VoiceHub
     from neuroscifi.webcortex import scheduler
     folder = tmp / "pocket"
     folder.mkdir()
     tpr.PAGES = {**tpr.PAGES, **{k: (t, d, paras[0]) for k, (t, d, paras) in NUMPY.items()}}
     s = tpr.Spark(folder, delay=0.0)
+    s.bridge.server.voice_hub = VoiceHub(s.instance, engines_factory=_ScriptedEngines)   # closed by Bridge.close
     model, key = start_model(folder)
     with closing(store.open_existing(s.instance)) as db:
         iconfig.set_config(db, {"base_url": model.url, "key_file": str(key), "model": MODEL,
@@ -607,33 +703,42 @@ def pocket(browser, tmp, raw):
         tablet.get_by_role("button", name="Open: " + tpr.QUESTION).click()
         expect(tablet.locator(".rstage")).to_have_text("Completed")
 
+        # moment 2: the phone's second question, read slowly; the tablet opens it from its list
         slow_down(s.web, NUMPY, SLOW_READ)
         tpr.ask(phone, NUMPY_Q)
         expect(phone.locator(".rstage")).to_contain_text("Reading", timeout=60_000)
-        wait_activity(phone, "reading", 30_000)
         nav.go(phone, "presence")           # the phone is shown on Presence: the entity large above the ask box
         wait_activity(phone, "reading", 30_000)
+        tablet.locator("#researchtasks").get_by_role("button", name="Refresh questions").click()
+        tablet.get_by_role("button", name="Open: " + NUMPY_Q).click()
+        expect(tablet.locator(".rstage")).to_contain_text("Reading")
+        wait_activity(tablet, "reading", 30_000)
         if os.environ.get("NSF_SHOTS_DEBUG"):
-            phone.screenshot(path=str(raw / "pocket-phone-full.png"), full_page=True)
-            tablet.screenshot(path=str(raw / "pocket-tablet-full.png"), full_page=True)
+            phone.screenshot(path=str(raw / "pocket-phone-reading-full.png"), full_page=True)
+            tablet.screenshot(path=str(raw / "pocket-tablet-reading-full.png"), full_page=True)
         for theme in THEMES:
-            for name, page in (("phone", phone), ("tablet", tablet)):
-                page.emulate_media(color_scheme=theme)
-                dismiss(page)
-                mask(page, POCKET_MASK)
-                if name == "tablet":   # the top (the entity on its stage), for the hero composite
-                    page.evaluate("window.scrollTo(0, 0)")
-                    settle(page, 600)
-                    path = raw / f"pocket-tablet-top-{theme}.png"
-                    snap(page, path, path.stem)
-                    shots[("tablet-top", theme)] = path
-                    scroll_to(page, "#researchview", 12, under="header")
-                else:
-                    page.evaluate("window.scrollTo(0, 0)")
-                settle(page, 900)
-                path = raw / f"pocket-{name}-{theme}.png"
-                snap(page, path, path.stem)
-                shots[(name, theme)] = path
+            shots[("phone", theme)] = capture_now(phone, "phone", theme, "reading", raw)
+            shots[("tablet-top", theme)] = capture_now(tablet, "tablet-top", theme, "reading", raw)
+        # moment 3: the second question finished, the phone on Presence while the answer is delivered
+        wait_activity(phone, "responding", 120_000)
+        # the box's line follows its own poll of the task (every 3 s), so it may say "Reading" a moment longer
+        expect(phone.locator("#researchask")).to_contain_text("Completed", timeout=5_000)
+        print(f"  the phone's ask box says: {phone.locator('#researchask').inner_text()!r}")
+        for theme in THEMES:
+            shots[("phone-hero", theme)] = capture_now(phone, "phone-answered", theme, "responding", raw)
+        if os.environ.get("NSF_SHOTS_DEBUG"):
+            phone.screenshot(path=str(raw / "pocket-phone-answered-full.png"), full_page=True)
+        # then the tablet on the first question's finished report, the entity calm again
+        tablet.get_by_role("button", name="Open: " + tpr.QUESTION).click()
+        expect(tablet.locator(".rstage")).to_have_text("Completed")
+        calm = tablet.locator("[data-presence-dock] .nsf-presence:is(" +
+                              ", ".join(f"[data-activity='{a}']" for a in FIRST_ACTIVITIES) + ")")
+        expect(calm).to_have_count(1, timeout=30_000)
+        activity = tablet.locator("[data-presence-dock] .nsf-presence").get_attribute("data-activity")
+        if os.environ.get("NSF_SHOTS_DEBUG"):
+            tablet.screenshot(path=str(raw / "pocket-tablet-report-full.png"), full_page=True)
+        for theme in THEMES:
+            shots[("tablet", theme)] = capture_now(tablet, "tablet", theme, activity, raw, scroll="#researchview")
         phone_ctx.close()
         tablet_ctx.close()
     finally:
@@ -648,7 +753,8 @@ def pocket(browser, tmp, raw):
 def voice(browser, tmp, raw):
     """The Voice view in text-only mode (typed turns: an honest transcript without speech services), with the
     in-process scripted engines of tests/e2e/test_voice_e2e.py: one question answered from research, a second one
-    being read while the entity reads. The Voice check panel is opened."""
+    being read while the entity reads. The picture is the top of the page: the entity, the session's controls and its
+    mode."""
     from test_voice_e2e import _ScriptedEngines, start_session
     from neuroscifi.voice.hub import VoiceHub
     from neuroscifi.webcortex import state
@@ -680,15 +786,25 @@ def voice(browser, tmp, raw):
         page.get_by_role("button", name="Send").click()
         expect(page.locator(".nsfv-neuroscifi")).to_have_count(3, timeout=30_000)
         wait_activity(page, "reading", 60_000)
-        page.locator(".nsfv-vcheck > summary").click()
-        expect(page.locator(".nsfv-vcheck")).to_have_attribute("open", "")
         if os.environ.get("NSF_SHOTS_DEBUG"):
             page.screenshot(path=str(raw / "voice-full.png"), full_page=True)
+        # the top of the page; the window ends 4 px under the mode choice (the next field starts 8 px under it) plus the
+        # height of the "Type instead" dock, fixed at the bottom. The entity's size follows the window, so the height is
+        # measured until it holds.
+        page.evaluate("window.scrollTo(0, 0)")
+        for _ in range(4):
+            height = page.evaluate("() => Math.ceil(document.querySelector('.nsfv-modes').getBoundingClientRect()"
+                                   ".bottom + scrollY + 4 + document.getElementById('voiceDock').offsetHeight)")
+            if height == page.viewport_size["height"]:
+                break
+            page.set_viewport_size({"width": 1280, "height": height})
+            settle(page, 400)
         for theme in THEMES:
             page.emulate_media(color_scheme=theme)
             mask(page, [["#instanceId", "demo"]])
-            scroll_to(page, ".nsfv-vcheck", 24)
+            page.evaluate("window.scrollTo(0, 0)")
             settle(page, 900)
+            wait_activity(page, "reading", 30_000)
             path = raw / f"voice-{theme}.png"
             snap(page, path, path.stem)
             shots[theme] = path
@@ -822,7 +938,8 @@ def omnimind(browser, tmp, raw):
         for theme in THEMES:
             page.emulate_media(color_scheme=theme)
             prepare(page)
-            page.locator(top).first.evaluate("e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 24)")
+            page.locator(top).first.evaluate("e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - "
+                                             + BELOW_HEADER + ")")
             settle(page, 700)
             out = raw / f"omnimind-{name}-{theme}.png"
             snap(page, out, out.stem)
@@ -930,8 +1047,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--only", default="",
-                    help="comma-separated subset of first,console,pocket,hero,voice,entity,setup,artifacts (hero also "
-                         "captures console and pocket)")
+                    help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts (hero also "
+                         "captures the console's first open and pocket)")
     ap.add_argument("--keep-raw", type=Path, help="also keep the device-scale-2 PNG captures here")
     a = ap.parse_args()
     only = set(filter(None, a.only.split(",")))
@@ -945,23 +1062,22 @@ def main():
             browser = chromium(pw)
             try:
                 caps = {}
-                if want("first"):
+                if want("hero"):
                     for theme, path in first_open(browser, tmp, raw).items():
-                        written += encode(path, a.out, f"first-open-{theme}", 1600)
-                if want("console") or want("hero"):
+                        caps[("first", theme)] = path
+                if want("console"):
                     for theme, path in console_research(browser, tmp, raw).items():
-                        caps[("console", theme)] = path
                         written += encode(path, a.out, f"console-research-{theme}", 1600)
                 if want("pocket") or want("hero"):
                     for (device, theme), path in pocket(browser, tmp, raw).items():
                         caps[(device, theme)] = path
-                        if device != "tablet-top":
+                        if device in ("phone", "tablet"):
                             written += encode(path, a.out, f"pocket-{device}-{theme}",
                                               780 if device == "phone" else 1100)
-                if want("hero"):
+                if want("hero"):   # three moments: the console as it first opens, sources read, an answer delivered
                     for theme in THEMES:
-                        path = hero(browser, raw, theme, caps[("console", theme)], caps[("tablet-top", theme)],
-                                    caps[("phone", theme)])
+                        path = hero(browser, raw, theme, caps[("first", theme)], caps[("tablet-top", theme)],
+                                    caps[("phone-hero", theme)])
                         written += encode(path, a.out, f"hero-{theme}", 1600)
                 if want("voice"):
                     for theme, path in voice(browser, tmp, raw).items():

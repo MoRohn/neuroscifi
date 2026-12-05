@@ -16,27 +16,33 @@ expose(presence);
 
 // One destination at a time (PRESENCE_ARCHITECTURE §3.3): the sections of the other destinations are set aside with
 // data-off (style.css), never with `hidden`, which research-ui.mjs and pocket-voice.mjs keep as their own gates. The
-// composer (the research form and its status line) is on the destinations that ask (`ask` in destinations.mjs).
+// composer (the ask box, which research-ui.mjs mounts in #researchask, and the page's note beside it) is on the
+// destinations that ask (`ask` in destinations.mjs).
 const PAGES = forApp('pocket');
-const composer = document.querySelector('.pocket-ask');
+const composer = $('researchask');
 // #fieldmsg is the status line of the Field session and of Device memory alike (field-ui.mjs writes the outcome of a
 // prediction there, and of sharing or forgetting a kept episode): it stands at the end of whichever of the two is open,
 // so its words are seen and its live region is in the page, and goes back to its place in the Field session.
 const fieldmsg = $('fieldmsg');
 const fieldmsgHome = fieldmsg?.parentNode;
-// #researchmsg, the composer's status line, also says the outcome of the notices' switches, which are on Your Spark
-// (research-ui.mjs writes both there): on Your Spark it stands at the end of the page, elsewhere in the composer.
-const researchmsg = $('researchmsg');
-const researchmsgHome = researchmsg?.parentNode;
+// #researchnote, the page's own line while the ask box cannot send (not paired, research off) and on Your Spark, says
+// the outcome of the notices' switches there too (research-ui.mjs say()): on Your Spark it stands at the end of the
+// page, elsewhere beside the ask box.
+const researchnote = $('researchnote');
+const researchnoteHome = researchnote?.parentNode;
 let open = null;
+let cameFrom = null;   // the page the Voice page was opened from: "Type instead" goes back to it
 function show(dest) {
   open = dest;
   for (const e of PAGES) for (const s of e.sections) $(s)?.toggleAttribute('data-off', e.id !== dest.id);
   composer?.toggleAttribute('data-off', !dest.ask);
   const at = dest.id === 'localmem' ? $('localmem') : fieldmsgHome;
   if (fieldmsg && at && fieldmsg.parentNode !== at) at.append(fieldmsg);
-  const msgAt = dest.id === 'spark' ? $('spark') : researchmsgHome;
-  if (researchmsg && msgAt && researchmsg.parentNode !== msgAt) msgAt.append(researchmsg);
+  const noteAt = dest.id === 'spark' ? $('spark') : researchnoteHome;
+  if (researchnote && noteAt && researchnote.parentNode !== noteAt) {
+    // the ask box stays the last child of its holder (its note before it)
+    if (noteAt === researchnoteHome) noteAt.prepend(researchnote); else noteAt.append(researchnote);
+  }
 }
 
 // Where the entity stands (PRESENCE_ARCHITECTURE §4.2): the hero host on a Presence-mode page (#stageHero on Presence,
@@ -139,7 +145,9 @@ const onRoute = (route) => {
     return;
   }
   if (!PAIRING_PAGES.has(route.dest.id)) pendingResearch = false;
+  if (route.dest.id === 'voice' && route.from && route.from.id !== 'voice') cameFrom = route.from.id;
   show(route.dest);
+  window.pocketAsk?.layout();   // the ask box's dock and room on this page (ask-pocket.mjs)
   // An address inside the page: the shell brings the place into view (scroll-padding keeps it clear of the header,
   // the band and the composer) and focuses it when it can take the focus; else a heading does (placeFocus below).
   // Loaded at such an address, the browser clears the focus when it goes to the fragment as the page finishes loading
@@ -160,7 +168,7 @@ const onRoute = (route) => {
   else $('emblem').removeAttribute('aria-current');
   // an address to Research that the paired Spark does not allow (a link, a bookmark, the notification); not when
   // Research closes under the person because the pairing ended (mobile.js says why, and no old words stay: RT-B-08)
-  if (route.refused === 'research' && token() && route.from?.id !== 'research') $('researchmsg').textContent = NOT_ALLOWED;
+  if (route.refused === 'research' && token() && route.from?.id !== 'research') $('researchnote').textContent = NOT_ALLOWED;
   // Loaded from a #pair= link: mobile.js filled the code before Your Spark was shown, and the address it left (#spark)
   // names a section that takes no focus, so the browser clears the focus when it goes to that fragment as the page
   // finishes loading (Chromium). The Pair button takes the focus once that is done.
@@ -200,8 +208,16 @@ document.addEventListener('pocketcaps', recheck);
 document.addEventListener('pocketpair', (e) => {
   channel.stop(); channel.start();
   // a pairing made or restored: no refusal of an earlier answer stays under the composer
-  if (e.detail?.paired && $('researchmsg').textContent === NOT_ALLOWED) $('researchmsg').textContent = '';
+  if (e.detail?.paired && $('researchnote').textContent === NOT_ALLOWED) $('researchnote').textContent = '';
   recheck();
+});
+// The ask box's own ways to another page (research-ui.mjs): its microphone's first use opens Voice, "Open" Research
+document.addEventListener('pocketgo', (e) => { if (['voice', 'research'].includes(e.detail)) shell.go(e.detail); });
+// "Type instead" on the Voice page (voice/web/pocket-voice.mjs, after its own stop of the microphone): the page the
+// person came from opens (Presence when that page has no ask box), with the focus in the field
+document.addEventListener('pockettypeinstead', () => {
+  asking = true;   // onRoute focuses the field once the shell has focused the page's heading
+  shell.go(['presence', 'research'].includes(cameFrom) && caps()[cameFrom] !== false ? cameFrom : 'presence');
 });
 
 // A tap on a research notice while Pocket is open (sw.js notificationclick): Research opens here, without a reload
@@ -240,17 +256,13 @@ new MutationObserver(() => {
 }).observe(view, { attributes: true, attributeFilter: ['hidden'] });
 
 // The line under the entity on Presence (owner decision O3): the console's rule (presence/web/line.mjs), never
-// reaching the composer (style.css, --line-fits).
-const fitLine = lineUnder(presence, $('presenceLine'), composer);
-// The composer's height as laid out (--ask-h, style.css): the block above it is centred over it and Research's last
-// rows scroll clear of it. Its research form is taller than §3.5's 52 / 56 px until package 5F's ask box.
-if (composer) {
-  new ResizeObserver(() => {
-    const h = `${Math.ceil(composer.getBoundingClientRect().height)}px`;
-    if (document.documentElement.style.getPropertyValue('--ask-h') !== h) document.documentElement.style.setProperty('--ask-h', h);
-    fitLine();
-  }).observe(composer);
-}
+// reaching the ask box (style.css, --line-fits). The ask box writes its own height (--ask-h, ask.mjs).
+const askForm = $('researchform');
+const fitLine = lineUnder(presence, $('presenceLine'), askForm);
+if (askForm) new ResizeObserver(() => fitLine()).observe(askForm);
+// The field's room under the entity's word follows the word's box (it wraps as what the individual is doing changes),
+// in the frame after (a size written inside the callback raises "ResizeObserver loop"); as the console's askWords
+new ResizeObserver(() => requestAnimationFrame(() => window.pocketAsk?.ask.fit())).observe(presence.word);
 
 // The entity's panel opens under the figure (RESPONSIVE_SPEC §5.1); the page brings it into view when it opens, at
 // once under reduced motion.

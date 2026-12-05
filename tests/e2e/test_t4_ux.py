@@ -39,10 +39,11 @@ def test_pocket_320_has_no_horizontal_scroll_t4_01(spark, new_page):
     pair(page)
     nav.go(page, "research")                       # the composer and the report (package 3C)
     expect(page.locator("#researchform")).to_be_visible()
+    expect(page.locator("#researchmode")).to_have_count(0)        # no kind of research (the owner's words, ASK-B)
     widths = page.evaluate("() => ({doc: document.documentElement.scrollWidth, view: innerWidth, "
-                           "select: document.getElementById('researchmode').getBoundingClientRect().width})")
+                           "pill: document.querySelector('#researchform .ask-bar').getBoundingClientRect().width})")
     assert widths["doc"] <= widths["view"], widths
-    assert widths["select"] <= 320 - 2 * 18 + 1, widths
+    assert widths["pill"] <= 320 - 2 * 16 + 1, widths
 
 
 def test_pocket_submit_hint_and_private_refusal_t4_04_t4_05(spark, new_page):
@@ -51,10 +52,12 @@ def test_pocket_submit_hint_and_private_refusal_t4_04_t4_05(spark, new_page):
     pair(page)
     nav.go(page, "research")                       # the composer and the report (package 3C)
     expect(page.locator("#researchsubmit")).to_be_disabled()
-    expect(page.locator("#researchsubmithint")).to_have_text("Type a question to enable Submit.")
-    expect(page.locator("#researchsubmit")).to_have_attribute("aria-describedby", "researchsubmithint")
+    # the ask box (package ASK-B): Submit is described by its one state line; with the field empty it says nothing
+    # until Send is tapped (then "Type a question first.", ASK-B fix round 1, C8)
+    expect(page.locator("#researchsubmit")).to_have_attribute("aria-describedby", "researchmsg")
+    expect(page.locator("#researchmsg")).to_have_text("")
     page.locator("#objective").fill("Is jane.doe@example.org a maintainer of Zephyr?")
-    expect(page.locator("#researchsubmithint")).to_have_text("")
+    expect(page.locator("#researchmsg")).to_have_text("")
     sent = []
     page.on("request", lambda r: sent.append(r.url) if "/api/research_submit" in r.url else None)
     page.locator("#researchsubmit").click()

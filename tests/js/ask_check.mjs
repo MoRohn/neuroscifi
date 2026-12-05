@@ -132,6 +132,7 @@ const TODAY_P = new Function('$', 'navigator', [
   '  fail: (e) => { said = null; fail(e); return said; },',
   '  set: (o) => { if ("workerRunning" in o) workerRunning = o.workerRunning; if ("busy" in o) busy = o.busy; if ("paired" in o) paired = o.paired; if ("research" in o) research = o.research; } };',
 ].join('\n'))(pocketEl, pocketNav);
+{ const fail = TODAY_P.fail; TODAY_P.fail = (e) => nowSend(fail(e)); }   // no "submit" (fix round 2, part 1)
 const SUBMIT_P = block(PU, '$("researchform").onsubmit=');
 const DRAIN = block(PU, 'async function drain(');
 const pExpr = (expr, names, values) => new Function(...names, `return (${expr});`)(...values);
@@ -141,7 +142,7 @@ const P_SENT = {
   refusedHere: (found) => {
     const words = pExpr(grab(SUBMIT_P, /const words=(found\.map\(k=>PRIVATE_WORDS\[k\]\))/), ['found', 'PRIVATE_WORDS'], [found, TODAY_P.PRIVATE_WORDS]);
     const list = pExpr(grab(SUBMIT_P, /list=(words\.length>1\?[^;]*);/), ['words'], [words]);
-    return pExpr(grab(SUBMIT_P, /say\(("Nothing was sent\. The question contains "\+list\+"[^"]*")\)/), ['list'], [list]);
+    return nowSend(pExpr(grab(SUBMIT_P, /say\(("Nothing was sent\. The question contains "\+list\+"[^"]*")\)/), ['list'], [list]));
   },
   kept: (err) => pExpr(grab(SUBMIT_P, /say\((err\.code==="unverified"\?[\s\S]*?)\);\n/), ['err'], [err]),
   notKept: (e) => pExpr(grab(SUBMIT_P, /catch\(e\)\{say\((\(e\.message\|\|"Could not keep the question\."\)\+"[^"]*")\);\}/), ['e'], [e]),
@@ -158,6 +159,9 @@ const P_SENT = {
 const OUTBOX_ROW = grab(block(PU, 'function drawOutbox('), /text\.append\(node\("small",([\s\S]*?)\)\);\n/);
 const outboxRow = (r) => pExpr(OUTBOX_ROW, ['q', 'r', 'elsewhere', 'when', 'keptUntil', 'outbox'],
   [r.outbox, r, false, () => '@W', () => '@K', { until: () => 0 }]).replace(' · written @W', '').replace(' · kept on this device until @K', '');
+// the line names the question that waits, the last one (fix round 1 of ASK-B, C6): "Waiting to send “{question}”", and
+// how many others wait with it (fix round 2, L4): "… and {n} more"
+const waitingNow = (r, named = r, more = 0) => outboxRow(r).replace(/^Waiting to send/, `Waiting to send “${named.outbox.objective}”${more ? ` and ${more} more` : ''}`);
 const pocketError = (status, code, message = `Spark returned ${status}`) => Object.assign(new Error(message), { status, code, body: { error: code } });
 // Pocket's count, Submit and hint for a field, a kind of research and the page's state (buttons())
 function pocketButtons(text, { mode = '', paired = true, research = true, busy = false, online = true } = {}) {
@@ -170,6 +174,25 @@ function pocketButtons(text, { mode = '', paired = true, research = true, busy =
   TODAY_P.set({ paired: true, research: true, busy: false });
   pocketNav.onLine = true;
   return { count: pocketEls.objectivecount.textContent, disabled: pocketEls.researchsubmit.disabled, hint: pocketEls.researchsubmithint.textContent };
+}
+// Fix round 1 of ASK-B (B4, "the console's wins"): today's Pocket sentences that name Submit, a research-enabled
+// Spark or bytes, in their new words; every other sentence stays today's
+const B4_WORDS = new Map([
+  ['Type a question to enable Submit.', 'Type a question first.'],
+  ['Shorten the question to enable Submit.', 'Shorten the question to send it.'],
+]);
+const nowP = (said) => B4_WORDS.get(said) ?? said;
+// Fix round 2 of ASK-B (part 1, the lead's decision): "Submit" is gone from what a person reads or hears; the control is
+// Send. Today's two refusals of personal details end "send again." now (refusedHere, refusedBySpark)
+const SEND_WORDS = [['Remove personal details and submit again.', 'Remove personal details and send again.']];
+const nowSend = (said) => (typeof said === 'string' ? SEND_WORDS.reduce((s, [was, now]) => (s.endsWith(was) ? s.slice(0, -was.length) + now : s), said) : said);
+// today's count ("N / 300 characters · B / 1024 bytes") in the console's form; the bytes named only when they alone
+// are over: then "Too long by {over} bytes." (fix round 2, W2: the line says to shorten it, once)
+function pocketCountNow(today) {
+  const m = /^(\d+) \/ (\d+) characters · (\d+) \/ (\d+) bytes/.exec(today);
+  if (!m) return today;
+  const [chars, limit, bytes, byteLimit] = m.slice(1).map(Number);
+  return bytes > byteLimit && chars <= limit ? `Too long by ${bytes - byteLimit} bytes.` : `${chars} of ${limit} characters`;
 }
 function consoleCount(text) {
   askField.value = text;
@@ -246,7 +269,7 @@ function consoleCount(text) {
   ok(/class="ask-composer"/.test(s73) && /`setAvailability\(\{ send, reason, online \}\)`/.test(s73) && /there is no `setCapture`/.test(flat(s73)), '§7.3: the root class, setAvailability, no setCapture');
   ok(/no `modes` option, no `setModes` and no `mode`/.test(flat(s73)) && !/options\.modes|setModes|setCapture|onTalk/.test(read('src/neuroscifi/presence/web/ask.mjs')), '§7.3 and ask.mjs: no kind of research, no setCapture, no Talk of its own');
   for (const said of [A.TEXT.both.unknown, A.TEXT.both.unknownSubmit, A.TEXT.word.drafted, consoleTaskLine({ status: 'completed', result: { memory: { answered_from_memory: true } } }),
-    'Waiting to send · {note}']) ok(flat(s72).includes(`"${said}"`), `§7.2 lists "${said}" among the lines with no counterpart today`);
+    'Waiting to send “{question}” · {note}']) ok(flat(s72).includes(`"${said}"`), `§7.2 lists "${said}" among the lines with no counterpart today`);
   ok(/says today's sentences/.test(s72) && /\*\*The override\.\*\*/.test(s73) && /\*\*The count\.\*\*/.test(s73), '§7.2-§7.3: the line rule, the override, the count');
 }
 
@@ -412,18 +435,20 @@ const SUBMITS = [
     ['failed', P_SENT.notKept({ message: '10 questions are already waiting. Remove one first.' }), 'warn', null, null, false]),
   T('Pocket not kept, no reason', 'research-ui.mjs:901', () => A.fromSubmit({ kind: 'offline' }, APP_P), ['failed', P_SENT.notKept({}), 'warn', null, null, false]),
   T('Pocket web off', 'research-ui.mjs:85', () => A.fromSubmit({ kind: 'web-off' }, APP_P), ['failed', TODAY_P.fail(pocketError(404)), 'warn', null, null, false]),
-  T('Pocket empty', 'buttons(): no text', () => A.fromSubmit({ kind: 'empty' }, APP_P), ['empty', pocketButtons('').hint, 'warn', null, null, false]),
-  T('Pocket too long', 'buttons(): too long', () => A.fromSubmit({ kind: 'too-long', bytes: 1100, limit: 1024 }, APP_P), ['drafted', pocketButtons('𝄞'.repeat(300)).hint, 'danger', null, null, false]),
+  T('Pocket empty', 'buttons(): no text', () => A.fromSubmit({ kind: 'empty' }, APP_P), ['empty', nowP(pocketButtons('').hint), 'warn', null, null, false]),
+  T('Pocket too long', 'buttons(): too long', () => A.fromSubmit({ kind: 'too-long', bytes: 1100, limit: 1024 }, APP_P), ['drafted', nowP(pocketButtons('𝄞'.repeat(300)).hint), 'danger', null, null, false]),
 ];
 // each line is drawOutbox's row (outboxRow) for the newest waiting entry or the first refused one, drain()'s parts, or
 // #outboxsend's "Sending…"
 const OUTBOXES = [
   T('offline', 'outbox.mjs entry; laterNote(status 0); heldBy "network" (research-ui.mjs:283)', () => A.fromOutbox([row('waiting', OUT_OF_REACH)], false, { heldBy: 'network' }),
-    ['offline', outboxRow(row('waiting', OUT_OF_REACH)), 'warn', 'send-now', null]),
-  T('offline, nothing tried yet', 'outbox.mjs entry (note "")', () => A.fromOutbox([row('waiting')], false), ['offline', outboxRow(row('waiting')), 'warn', 'send-now', null]),
-  T('waiting, online', 'the backoff before the next try', () => A.fromOutbox([row('waiting'), row('waiting', '', { objective: 'Is Go 1.23 stable?' })], true), ['offline', outboxRow(row('waiting')), 'normal', 'send-now', null]),
+    ['offline', waitingNow(row('waiting', OUT_OF_REACH)), 'warn', 'send-now', null]),
+  T('offline, nothing tried yet', 'outbox.mjs entry (note "")', () => A.fromOutbox([row('waiting')], false), ['offline', waitingNow(row('waiting')), 'warn', 'send-now', null]),
+  T('waiting, online', 'the backoff before the next try', () => A.fromOutbox([row('waiting'), row('waiting', '', { objective: 'Is Go 1.23 stable?' })], true), ['offline', waitingNow(row('waiting'), row('waiting', '', { objective: 'Is Go 1.23 stable?' }), 1), 'normal', 'send-now', null]),
+  T('three waiting', 'L4: the latest named, the two others counted', () => A.fromOutbox([row('waiting'), row('waiting'), row('waiting', '', { objective: 'Is Go 1.23 stable?' })], true),
+    ['offline', waitingNow(row('waiting'), row('waiting', '', { objective: 'Is Go 1.23 stable?' }), 2), 'normal', 'send-now', null]),
   T('held by the Spark', 'heldBy "spark"; laterNote 429', () => A.fromOutbox([row('waiting', HOURLY_LATER, { tries: 2 })], true, { heldBy: 'spark' }),
-    ['paused', outboxRow(row('waiting', HOURLY_LATER)), 'warn', 'send-now', null]),
+    ['paused', waitingNow(row('waiting', HOURLY_LATER)), 'warn', 'send-now', null]),
   T('sending', 'drain(): draining (#outboxsend)', () => A.fromOutbox([row('waiting')], true, { draining: true }), ['submitted', P_SENT.draining, 'normal', null, null]),
   T('refused for good', 'drain(): state "refused" with refusedNote', () => A.fromOutbox([row('refused', REFUSED_NOTE)], true), ['failed', outboxRow(row('refused', REFUSED_NOTE)), 'warn', 'edit', 'remove']),
   // no helper: today's row would be empty, and drain() always writes a note, so this row does not come from Pocket's code
@@ -438,7 +463,7 @@ const DRAFTS = [
   T('a question', 'the field', () => A.fromDraft('Is numpy 2.5.5 recommended?', A.LIMITS.console), ['drafted', 'Draft', 'normal', null, null]),
   T('2001 characters', 'askCount', () => A.fromDraft('x'.repeat(2001), A.LIMITS.console), ['drafted', consoleCount('x'.repeat(2001)).text, 'danger', null, null]),
   T('too many bytes', 'askCount (bytes)', () => A.fromDraft('𝄞'.repeat(1995), A.LIMITS.console), ['drafted', consoleCount('𝄞'.repeat(1995)).text, 'danger', null, null]),
-  T('Pocket too many bytes', 'buttons()', () => A.fromDraft('𝄞'.repeat(300), A.LIMITS.pocket, APP_P), ['drafted', pocketButtons('𝄞'.repeat(300)).hint, 'danger', null, null]),
+  T('Pocket too many bytes', 'buttons()', () => A.fromDraft('𝄞'.repeat(300), A.LIMITS.pocket, APP_P), ['drafted', nowP(pocketButtons('𝄞'.repeat(300)).hint), 'danger', null, null]),
 ];
 const shape = (vm) => [vm.state, vm.line, vm.tone, vm.primary?.action ?? null, vm.secondary?.action ?? null];
 const PRODUCED = new Set();
@@ -484,12 +509,12 @@ eq(A.fromSubmit({ kind: 'error', status: 409, message: 'Web access is off becaus
     const vm = A.fromDraft(text, A.LIMITS.console);
     eq([vm.count.text, !vm.count.over], [today.text, today.fits], `console count of ${JSON.stringify(text.slice(0, 20))} (${[...text].length})`);
   }
-  const ptexts = ['', ' ', 'a', 'x'.repeat(300), '数'.repeat(300), '𝄞'.repeat(250), '𝄞'.repeat(252), '"q" \\', ' padded  '];
+  const ptexts = ['', ' ', 'a', 'x'.repeat(300), '数'.repeat(300), '𝄞'.repeat(250), '𝄞'.repeat(252), '𝄞'.repeat(260), '"q" \\', ' padded  '];
   for (const text of ptexts) {
     // today's body() with no kind of research chosen: what Pocket sends once the selector is gone (ASK-SIMPLE)
     const today = pocketButtons(text, { mode: '' });
     const vm = A.fromDraft(text, A.LIMITS.pocket, APP_P);
-    eq(vm.count.text, today.count, `Pocket count of ${JSON.stringify(text.slice(0, 12))} (${[...text].length})`);
+    eq(vm.count.text, pocketCountNow(today.count), `Pocket count of ${JSON.stringify(text.slice(0, 12))} (${[...text].length})`);
     eq(!(vm.state === 'drafted' && !vm.count.over), today.disabled, `Pocket: Submit as today for ${[...text].length} characters`);
   }
   // no kind of research is counted: an old caller's mode option changes nothing
@@ -535,7 +560,18 @@ const COMPOSED = ['console.line.noWorker', 'console.line.workerDown', 'pocket.li
 // round 2 (M1), the refusal of a question the person changed while it was in flight, and the refusal and confirmation
 // that name the page's own question
 const NEW = ['both.placeholder', 'both.more', 'both.talk', 'both.attach', 'both.unknown', 'both.unknownSubmit', 'both.join', 'both.cut',
-  'both.listMore', 'both.listTwo', 'console.line.refusedEdited', 'console.line.refusedOther', 'console.line.confirmTextOther'];
+  'both.listMore', 'both.listTwo', 'console.line.refusedEdited', 'console.line.refusedOther', 'console.line.confirmTextOther',
+  // fix round 1 of ASK-B, by the lead's decisions: Pocket's refusal of a question changed since (C5, the console's M1),
+  // the question that waits named (C6), and today's words that named Submit or a research-enabled Spark (B4, B4_WORDS)
+  'pocket.line.refusedBySparkEdited', 'pocket.line.waitingQuestion', 'pocket.line.typeFirst', 'pocket.line.shorten',
+  // fix round 2 of ASK-B: the waiting question named with how many others wait (L4); no "submit" (part 1, SEND_WORDS)
+  'pocket.line.waitingMore', 'pocket.line.refusedHere', 'pocket.line.refusedBySpark'];
+for (const [was, now] of B4_WORDS) ok(inToday(was) && !inToday(now), `B4: "${was}" was today's, "${now}" is new`);
+for (const [was, now] of SEND_WORDS) ok(inToday(was) && !inToday(now), `part 1: "${was}" was today's, "${now}" is new`);
+for (const path of ['pocket.line.refusedHere', 'pocket.line.refusedBySpark']) {
+  const text = A.TEXT.pocket.line[path.slice('pocket.line.'.length)];
+  ok(SEND_WORDS.some(([was, now]) => text.endsWith(now) && inToday(text.slice(0, -now.length) + was)), `${path}: today's but for "send again."`);
+}
 const LEAVES = [];
 (function walk(o, path) {
   for (const [k, v] of Object.entries(o)) {
@@ -555,7 +591,9 @@ ok(!LEAVES.some(([p]) => p === 'both.mode') && !LEAVES.some(([, v]) => /kind of 
 eq([...read('src/neuroscifi/console/web/index.html').matchAll(/<label for="(\w+)">Kind of research<\/label>/g)].map((x) => x[1]), ['monMode'],
   'the console\'s only kind selector left is the Monitors form\'s (D2: an open point for the owner)');
 ok(CH.includes(`<label for="askObjective">${A.TEXT.console.label.field}</label>`) && PH.includes(`<label for="objective">${A.TEXT.pocket.label.field}</label>`), 'the field labels are today\'s');
-ok(CH.includes(`id="askBtn">${A.TEXT.console.label.send}</button>`) && PH.includes(`id="researchsubmit" class="primary" disabled aria-describedby="researchsubmithint">${A.TEXT.pocket.label.send}</button>`), 'Send says what today\'s button says');
+ok(CH.includes(`id="askBtn">${A.TEXT.console.label.send}</button>`), 'Send says what today\'s button says');
+ok(PH.includes('id="researchsubmit" class="primary" disabled aria-describedby="researchsubmithint">Submit</button>') && A.TEXT.pocket.label.send === A.TEXT.console.label.send,
+  'Pocket\'s Send, today\'s Submit, is named as the console\'s: one name on every device (fix round 2, part 1)');
 ok(CH.includes(`id="askDisclose"> ${A.TEXT.console.label.disclose}</label>`), 'the disclosure box says what today\'s says');
 ok(/id="uploadPick">choose files<\/button>/.test(CH) && A.TEXT.both.attach === 'Choose files', 'attach: today\'s upload words');
 ok(!inToday('Done. Your research will finish soon.') && !inToday('Working, step 2 of 4 · Almost there'), 'an invented sentence is caught');
@@ -567,9 +605,8 @@ for (const mode of Object.keys(A.TEXT.console.mode).filter((m) => m !== 'none'))
   eq([d.title, d.text, d.ok], [CONFIRM[1], cExpr(CONFIRM[2], ['kindList', 'kinds'], [TODAY_C.kindList, ['email', 'phone']]), CONFIRM[3]], 'the confirmation\'s words are today\'s');
 }
 eq(A.TEXT.console.why['web-off'], TODAY_C.WEB_OFF_WHY, 'the console\'s reason Send is off');
-for (const [state, opts] of [[{ paired: false }, {}], [{ research: false }, {}]]) {
-  eq(pocketButtons('q', { ...state, ...opts }).hint, A.TEXT.pocket.why.unpaired, `Pocket's reason Submit is off: ${JSON.stringify(state)}`);
-}
+for (const state of [{ paired: false }, { research: false }]) ok(pocketButtons('q', state).hint, `today, Pocket gave a reason: ${JSON.stringify(state)}`);
+eq(Object.keys(A.TEXT.pocket.why), [], 'Pocket gives none: its ask box is not shown while it cannot send, so no state showed it (fix round 2, W4)');
 eq(pocketButtons('q', { online: false }).hint, A.TEXT.pocket.line.offlineHere, 'Pocket offline: the question will wait');
 
 // ---- 6. no word outside TEXT; no template literal builds a sentence --------------------------------------------------
@@ -748,7 +785,7 @@ const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filt
   eq([fieldLabel.childNodes[0].textContent, fieldLabel.childNodes[0].getAttribute('class')], ['Question or objective', 'ask-vh'],
     'the console\'s label is today\'s, the field\'s accessible name, not shown');
   eq(parts.field.tagName, 'TEXTAREA', 'a multi-line field');
-  eq(parts.field.getAttribute('placeholder'), 'Ask a question to research…', 'the placeholder says what it does (O4)');
+  eq(parts.field.getAttribute('placeholder'), 'Ask anything…', 'the placeholder is the owner\'s "Ask anything..." (ASK-ANSWERS), with the interface\'s ellipsis');
   eq(parts.field.getAttribute('aria-describedby'), parts.count.getAttribute('id'), 'the field is described by its count only');
   eq(parts.count.getAttribute('aria-live'), 'polite', 'the console\'s count is live, as askCount is today');
   eq(parts.send.getAttribute('aria-describedby'), parts.status.getAttribute('id'), 'Send is described by the one state line');
@@ -770,7 +807,7 @@ const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filt
   const p = mount({ app: 'pocket' });
   eq(one(p.root, 'ask-field-wrap').childNodes[0].textContent, 'Question for your Spark', 'Pocket\'s label is today\'s');
   eq([p.parts.field.getAttribute('maxlength'), p.parts.count.getAttribute('aria-live'), p.parts.box], ['300', null, null], 'Pocket: maxlength 300, its counter not live, no override');
-  eq(one(p.parts.send, 'ask-vh').textContent, 'Submit', 'Pocket\'s Send says Submit');
+  eq(one(p.parts.send, 'ask-vh').textContent, 'Start research', 'Pocket\'s Send is named as the console\'s (fix round 2, part 1)');
   eq(under(p), null, 'Pocket at rest: nothing under the field (no count, no "Type a question to enable Submit.")');
 }
 {
@@ -807,8 +844,8 @@ const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filt
   eq(calls.submit[0], { text: 'Is numpy 2.5.5 recommended?', disclose: false }, 'onSubmit({ text, disclose }): no kind of research (§7.3)');
 }
 {
-  // Enter on an empty field: nothing is sent; the console says today's sentence (a real state: Enter was pressed),
-  // Pocket says nothing ("Type a question to enable Submit." names a Submit that is not there; D5)
+  // Enter on an empty field: nothing is sent; each app says its sentence (a real state: Enter was pressed): the
+  // console's today's, Pocket's "Type a question first." (fix round 1 of ASK-B, C8 and B4)
   const m = mount();
   type(m.parts.field, '   ');
   const ev = key(m.parts.field, {});
@@ -822,8 +859,12 @@ const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filt
   key(p.parts.field, {});
   p.parts.form.dispatch('submit');
   await tick();
-  eq([p.calls.submit.length, under(p), p.parts.say.textContent], [0, null, ''], 'Pocket, empty: nothing sent, nothing said');
+  eq([p.calls.submit.length, under(p), p.parts.say.textContent], [0, ['Type a question first.'], 'Type a question first.'],
+    'Pocket, empty: nothing sent, "Type a question first." said (C8)');
+  ok(p.doc.activeElement === p.parts.field, 'and the focus is in the field');
   ok(!allText(p.root).includes(pocketButtons('').hint), '"Type a question to enable Submit." is not shown');
+  type(p.parts.field, 'q');
+  eq(under(p), null, 'gone as soon as there is text');
 }
 {
   // one submit at a time; the line and Send change at once; the field cleared only when accepted and unchanged
@@ -1122,10 +1163,17 @@ for (const [name, outcome, line, app = 'console'] of [
     p.ask.setDraft(text);
     eq(p.parts.count.textContent, '', `Pocket, ${[...text].length} characters: no count`);
   }
-  for (const text of ['x'.repeat(240), '𝄞'.repeat(205), '𝄞'.repeat(252)]) {
+  for (const text of ['x'.repeat(240), '𝄞'.repeat(205), '𝄞'.repeat(252), '𝄞'.repeat(260)]) {
     p.ask.setDraft(text);
-    eq([p.parts.count.textContent, p.parts.send.disabled], [pocketButtons(text).count, pocketButtons(text).disabled], `Pocket, ${[...text].length} characters: today's count`);
+    eq([p.parts.count.textContent, p.parts.send.disabled], [pocketCountNow(pocketButtons(text).count), pocketButtons(text).disabled], `Pocket, ${[...text].length} characters: today's count, in the console's words (B4)`);
   }
+  // fix round 2 of ASK-B, W2: the bytes alone over, the instruction said once: the count names the bytes, the line says
+  // to shorten the question
+  p.ask.setDraft('𝄞'.repeat(260));
+  const over = pocketCountNow(pocketButtons('𝄞'.repeat(260)).count);
+  ok(/^Too long by \d+ bytes\.$/.test(over), 'W2: the bytes alone over, 260 four-byte characters');
+  eq([p.parts.count.textContent, p.parts.status.textContent], [over, 'Shorten the question to send it.'],
+    'W2: "Too long by N bytes." on the count, "Shorten the question to send it." once, on the line');
 }
 {
   // M1 (fix round 2): a refusal that arrives after the person edited the field shows NO box and does not mark the
@@ -1143,6 +1191,24 @@ for (const [name, outcome, line, app = 'console'] of [
   eq([m.parts.field.getAttribute('aria-invalid'), shown(m.parts.row), m.parts.status.textContent], [null, false, edited],
     'refused after an edit: no box, the edited field is not marked, the line says why nothing was sent');
   ok(!/tick/i.test(m.parts.status.textContent) && !m.parts.status.textContent.includes('jo@example.org'), 'and asks to tick nothing');
+  // fix round 1 of ASK-B, C5: the same rule on Pocket, whose Spark refuses private details (its code private_data).
+  // Before this fix the EDITED field was marked invalid and the line asked to remove details it no longer holds
+  for (const edit of [true, false]) {
+    const p = mount({ app: 'pocket' });
+    let done;
+    p.answer(() => new Promise((r) => { done = r; }));
+    type(p.parts.field, 'Ask jo@example.org');
+    pressSend(p);
+    if (edit) p.parts.field.value = 'Ask someone';
+    done({ kind: 'error', status: 400, code: 'private_data' });
+    await tick(); await tick();
+    eq([p.parts.field.getAttribute('aria-invalid'), p.parts.status.textContent],
+      edit ? [null, A.TEXT.pocket.line.refusedBySparkEdited] : ['true', A.TEXT.pocket.line.refusedBySpark],
+      edit ? 'Pocket, refused after an edit: the edited field is not marked, the line says nothing was sent, why, and that it changed'
+        : 'Pocket, refused as sent: the field still holds it and is marked');
+  }
+  ok(/Nothing was sent/.test(A.TEXT.pocket.line.refusedBySparkEdited) && /personal details/.test(A.TEXT.pocket.line.refusedBySparkEdited)
+    && /changed it since/.test(A.TEXT.pocket.line.refusedBySparkEdited), 'its words: nothing sent, why, changed since');
   m.answer({ kind: 'task', task: consoleTask() });
   m.parts.box.checked = true;                    // even a forced tick of the hidden box
   m.parts.box.dispatch('change');
@@ -1268,13 +1334,14 @@ for (const [name, outcome, line, app = 'console'] of [
   const p = mount({ app: 'pocket' });
   for (const [text, avail, want] of [['', { send: true }, { hint: '', disabled: true }], ['q', { send: true }, pocketButtons('q')],
     ['', { send: false, reason: 'unpaired' }, { hint: '', disabled: true }],
-    ['q', { send: false, reason: 'unpaired' }, pocketButtons('q', { paired: false })], ['q', { send: true, online: false }, pocketButtons('q', { online: false })],
+    // W4 (fix round 2): no reason on Pocket, whose box is hidden while it cannot send
+    ['q', { send: false, reason: 'unpaired' }, { hint: '', disabled: true }], ['q', { send: true, online: false }, pocketButtons('q', { online: false })],
     ['x'.repeat(300) + '𝄞', { send: true }, pocketButtons('x'.repeat(300) + '𝄞')]]) {
     p.ask.setDraft(text);
     p.ask.setAvailability(avail);
     // not usable: disabled, or (an empty field, R1) dimmed and aria-disabled
     const unusable = p.parts.send.disabled || p.parts.send.getAttribute('aria-disabled') === 'true';
-    eq([p.parts.status.textContent, unusable], [want.hint, want.disabled], `Pocket line for ${JSON.stringify(text.slice(0, 5))} ${JSON.stringify(avail)}`);
+    eq([p.parts.status.textContent, unusable], [nowP(want.hint), want.disabled], `Pocket line for ${JSON.stringify(text.slice(0, 5))} ${JSON.stringify(avail)}`);
   }
 }
 {
@@ -1462,7 +1529,8 @@ for (const [name, outcome, line, app = 'console'] of [
   const props = new Map();
   let observed = null, callback = null, disconnected = false;
   p.doc.documentElement = { style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) } };
-  p.win.ResizeObserver = class { constructor(fn) { callback = fn; } observe(n) { observed = n; } disconnect() { disconnected = true; } };
+  // the first observer is the one that writes --ask-h (the keeper of C3, made after it, watches the box too)
+  p.win.ResizeObserver = class { constructor(fn) { this.fn = fn; } observe(n) { if (!observed) { observed = n; callback = this.fn; } } disconnect() { disconnected = true; } };
   const ask = C.mountAsk(p.root, { app: 'pocket', onSubmit: () => null });
   ask.root.getBoundingClientRect = () => ({ height: 52 });
   ok(observed === ask.root, 'the ask box watches its own size');
@@ -1482,7 +1550,7 @@ for (const [name, outcome, line, app = 'console'] of [
   p.win.getComputedStyle = () => { reads += 1; return { paddingBottom: '67px', minHeight: '52px', marginBottom: '-20px' }; };
   p.win.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
   let observe = null;
-  p.win.ResizeObserver = class { constructor(fn) { observe = fn; } observe() {} disconnect() {} };
+  p.win.ResizeObserver = class { constructor(fn) { observe ??= fn; } observe() {} disconnect() {} };   // the --ask-h one
   const style = () => { const m = new Map(); return { setProperty: (k, v) => m.set(k, v), removeProperty: (k) => m.delete(k), get: (k) => m.get(k) }; };
   const ask = C.mountAsk(p.root, { app: 'console', onSubmit: () => null, confirm: async () => false, top: () => ({ field: 400, state: 64 }) });
   const footNode = one(p.root, 'ask-foot');
@@ -1566,6 +1634,9 @@ for (const [name, outcome, line, app = 'console'] of [
     return decls(r);
   };
   eq(rule('.ask-composer [hidden]').display, 'none !important', 'the composer hides its own parts, whatever a page\'s rules say');
+  // fix round 2 of ASK-B, W3: the count on its own line (never a narrow column beside the sentence), muted beside one
+  eq(rule('.ask-composer .ask-count').flex, '1 1 100%', 'W3: the count takes a line of its own');
+  eq(rule('.ask-composer .ask-foot-in:has(> .ask-status:not(:empty)) > .ask-count').color, 'var(--ink-muted)', 'W3: muted while a sentence shows with it');
   for (const sel of ['.ask-composer .ask-status:empty', '.ask-composer .ask-actions:empty']) eq(rule(sel).display, 'none', `${sel}: nothing to say, no space`);
   // the empty count takes no room but stays in the accessibility tree (a live region must be there before its words)
   eq([rule('.ask-composer .ask-count:empty').display, rule('.ask-composer .ask-count:empty').position,
@@ -1653,6 +1724,262 @@ for (const [name, outcome, line, app = 'console'] of [
   ok(rule('.ask-composer .ask-send', ['@media (forced-colors: active)']).border.includes('ButtonText'), 'and the send and voice buttons too');
   ok(rules.some((r) => r.context.includes('@media (prefers-contrast: more)')), 'more contrast');
   ok(!/transition:[^;]*(color|background|inline-size|block-size|width|height|inset)/.test(css), 'no colour or size is animated');
+}
+
+// ---- 9. package ASK-B: what Pocket's wiring needs of the ask box ------------------------------------------------------
+{
+  // (a) the outcome's workerMissing reaches fromSubmit: Pocket says the Spark has no research worker running
+  const m = mount({ app: 'pocket' });
+  m.answer({ kind: 'task', task: { id: 'a1b2c3' }, workerMissing: true });
+  type(m.parts.field, 'Is numpy 2.5.5 recommended?');
+  pressSend(m);
+  await tick(); await tick();
+  eq(m.parts.status.textContent, A.TEXT.pocket.line.queuedNoWorker, 'an outcome with workerMissing: today\'s "no research worker" sentence');
+  m.answer({ kind: 'task', task: { id: 'a1b2c4' } });
+  type(m.parts.field, 'Is numpy 2.5.6 recommended?');
+  pressSend(m);
+  await tick(); await tick();
+  eq(m.parts.status.textContent, A.TEXT.pocket.line.queued, 'and without it the plain "Queued on your Spark"');
+}
+{
+  // (b) check(text): the page's own check before anything is sent; its outcome is said without "Sending…", once
+  const seen = [];
+  const m = mount({ app: 'pocket', check: (text) => { seen.push(text); return /@/.test(text) ? { kind: 'refused', kinds: ['email'] } : null; } });
+  m.win.advance(5000);
+  type(m.parts.field, ' Mail jo@example.org ');
+  pressSend(m);
+  await tick(); await tick();
+  eq(seen, ['Mail jo@example.org'], 'check gets the trimmed question');
+  eq(m.calls.submit.length, 0, 'nothing is sent');
+  const refusedHere = A.TEXT.pocket.line.refusedHere.replace('{kinds}', 'an e-mail address');
+  eq([m.parts.status.textContent, m.parts.say.textContent], [refusedHere, refusedHere], 'the refusal at once, on the line and announced');
+  eq(m.parts.field.getAttribute('aria-invalid'), 'true', 'the field is marked');
+  eq(m.ask.busy, false, 'not busy');
+  ok(m.doc.activeElement === m.parts.field, 'the focus is in the field');
+  m.win.advance(5000);
+  type(m.parts.field, 'Is numpy 2.5.5 recommended?');
+  pressSend(m);
+  await tick(); await tick();
+  eq(m.calls.submit.length, 1, 'a question it lets through is sent');
+  const t = mount({ app: 'pocket', check: () => { throw new Error('boom'); } });
+  type(t.parts.field, 'q');
+  pressSend(t);
+  await tick(); await tick();
+  eq(t.calls.submit.length, 1, 'a check that throws stops nothing');
+}
+{
+  // (c) the announcement keeps the quote of the words it was given: a later model on the line (the draft, after
+  // input) does not turn the question's backticks into code spans when the announcement is finally said
+  const tick3 = 'What does `jo@example.org` say about `okapi`?';
+  const m = mount();
+  m.ask.render(A.fromSubmit({ kind: 'offline' }));                         // said now: the next waits its turn
+  m.ask.render(A.fromSubmit({ kind: 'refused', kinds: ['email'], question: tick3 }));
+  m.ask.render(A.fromDraft('something else', A.LIMITS.console, { app: 'console' }));   // a draft: not announced
+  m.win.advance(5000);
+  ok(m.parts.say.textContent.includes(`“${tick3}”`), 'the refusal is announced');
+  eq(all(m.parts.say).filter((n) => n.tagName === 'CODE').length, 0, 'with the question\'s backticks as typed, no code span');
+}
+// (d) the phone's on-screen keyboard (RESPONSIVE_SPEC §3.6): the visual viewport's height and top, data-keyboard while
+// the field has the focus and the keyboard takes more than 150 px, the field's room to the keyboard's top, and the
+// state's floor of three lines
+// touch: a device with a touch screen (navigator.maxTouchPoints); scale: the visual viewport's pinch-zoom (C14)
+function viewMount({ height = 500, top = null, touch = true, scale = 1 } = {}) {
+  const p = page();
+  p.win.navigator = { ...(p.win.navigator ?? {}), maxTouchPoints: touch ? 5 : 0 };
+  const props = new Map(), attrs = new Map();
+  const style = () => { const s = new Map(); return { s, setProperty: (k, v) => s.set(k, String(v)), removeProperty: (k) => s.delete(k), getPropertyValue: (k) => s.get(k) ?? '' }; };
+  p.doc.documentElement = { style: { setProperty: (k, v) => props.set(k, String(v)), removeProperty: (k) => props.delete(k) },
+    setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k), getAttribute: (k) => attrs.get(k) ?? null,
+    clientHeight: 844 };
+  const vvListeners = new Map();
+  p.win.visualViewport = { height, offsetTop: 0, width: 390, scale,
+    addEventListener: (t, f) => vvListeners.set(t, [...(vvListeners.get(t) ?? []), f]),
+    removeEventListener: (t, f) => vvListeners.set(t, (vvListeners.get(t) ?? []).filter((x) => x !== f)) };
+  p.win.innerHeight = 844;
+  const cs = { marginBottom: '-12px', lineHeight: '20px', fontSize: '14px', paddingBottom: '8px', minHeight: '52px' };
+  p.win.getComputedStyle = (n) => (n.getAttribute('class') === 'ask-field' ? { ...cs, minHeight: '44px' } : cs);
+  const ask = C.mountAsk(p.root, { app: 'pocket', onSubmit: () => Promise.resolve(null), top: () => top });
+  const field = ask.field, foot = one(p.root, 'ask-foot'), bar = one(p.root, 'ask-bar');
+  field.style = style(); foot.style = style();
+  bar.getBoundingClientRect = () => ({ top: 440, bottom: 492, height: 52 });
+  const fire = (t) => { for (const f of vvListeners.get(t) ?? []) f({ type: t }); };
+  return { ...p, ask, field, foot, props, attrs, vv: p.win.visualViewport, fire };
+}
+{
+  const v = viewMount({ top: { field: 64, state: 430 } });
+  eq([v.props.get('--vvh'), v.props.get('--vv-top')], ['500px', '0px'], 'the visual viewport\'s height and top, at mount');
+  eq(v.attrs.get('data-keyboard'), undefined, 'no keyboard while the field has no focus');
+  v.field.focus();
+  v.field.dispatch('focus');
+  eq(v.attrs.get('data-keyboard'), 'open', 'the field focused and 344 px taken: the keyboard is open');
+  eq(v.field.style.s.get('--ask-room'), `${500 - 8 - 64 - (52 - 44)}px`, 'the field grows to the keyboard\'s top, not the window\'s');
+  eq(v.foot.style.s.get('max-block-size'), `${3 * 20 + 16 + 12}px`, 'the state keeps three lines though 2 px are left above the pill');
+  v.vv.height = 700; v.vv.offsetTop = 30;
+  v.fire('resize');
+  eq([v.props.get('--vvh'), v.props.get('--vv-top'), v.attrs.get('data-keyboard')], ['700px', '30px', undefined],
+    '144 px taken is not a keyboard: the box stands at the bottom again');
+  eq(v.foot.style.s.get('max-block-size'), `${440 + 12 - 430}px`, 'and the state has the room above the pill, no floor');
+  eq(v.field.style.s.get('--ask-room'), `${730 - 8 - 64 - 8}px`, 'the field\'s room ends at the bottom of what is seen');
+  v.vv.height = 500; v.vv.offsetTop = 0;
+  v.fire('scroll');
+  eq(v.attrs.get('data-keyboard'), 'open', 'open again');
+  v.ask.dispose();
+  eq([v.props.has('--vvh'), v.props.has('--vv-top'), v.attrs.has('data-keyboard')], [false, false, false], 'dispose leaves none of it');
+  const w = viewMount();
+  w.field.focus();
+  w.field.dispatch('focus');
+  w.field.dispatch('blur');
+  w.doc.activeElement = w.doc.body;
+  w.fire('resize');
+  eq(w.attrs.get('data-keyboard'), undefined, 'the focus gone: no keyboard');
+  // fix round 1 of ASK-B, C14: a keyboard is an on-screen keyboard only. A desktop zoomed in (no touch screen) and a
+  // pinch-zoom on a phone (scale 2) shorten the visual viewport too: neither is a keyboard
+  for (const [opts, said] of [[{ touch: false, scale: 2 }, 'a zoomed desktop'], [{ touch: false }, 'a desktop with no touch screen'],
+    [{ touch: true, scale: 2 }, 'a pinch-zoom on a phone']]) {
+    const z = viewMount({ height: 422, ...opts });
+    z.field.focus();
+    z.field.dispatch('focus');
+    z.fire('resize');
+    eq(z.attrs.get('data-keyboard'), undefined, `${said}: no keyboard`);
+    z.ask.dispose();
+  }
+}
+
+{
+  // W3: in the state above the pill, the sentence and its actions first, the count under them
+  const m = mount({ app: 'pocket' });
+  eq(one(m.root, 'ask-foot-in').childNodes.filter((c) => c.tagName).map((c) => c.getAttribute('class')), ['ask-status', 'ask-actions', 'ask-count'],
+    'W3: the count comes after the sentence and its actions, in reading order too');
+}
+// (e) fix round 2 of ASK-B, M2 and M3: keepFocusClear (WCAG 2.4.11 after a re-layout). One frame after the dock or the
+// page's content (main) changes size, a control that has the keyboard's focus, outside the box, under the dock, the
+// header or a bar the page names (covers()), is brought into view; never one inside the box, one taller than half the
+// screen, one that nothing covers, one focused by a pointer, one the person has scrolled since it took the focus, or one
+// that lies on top where the boxes meet (the entity's open panel over the dock)
+function keeper() {
+  const p = page();
+  const frames = [];
+  p.win.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+  p.win.cancelAnimationFrame = () => {};
+  p.win.innerHeight = 844;
+  const observers = [];
+  p.win.ResizeObserver = class { constructor(fn) { this.fn = fn; this.nodes = []; observers.push(this); } observe(n) { this.nodes.push(n); } disconnect() {} };
+  const heard = new Map();
+  p.doc.addEventListener = (t, f) => heard.set(t, [...(heard.get(t) ?? []), f]);
+  p.doc.removeEventListener = (t, f) => heard.set(t, (heard.get(t) ?? []).filter((x) => x !== f));
+  const html = new Node('html', p.doc);
+  Object.assign(html, { scrollTop: 0, scrollLeft: 0, style: { setProperty() {}, removeProperty() {} } });
+  p.doc.documentElement = html;
+  p.doc.scrollingElement = html;
+  const header = new Node('header', p.doc), main = new Node('main', p.doc), bar = new Node('div', p.doc), panel = new Node('div', p.doc);
+  p.doc.body.append(header, main, bar, panel);
+  p.doc.querySelector = (sel) => (sel === 'header' ? header : sel === 'main' ? main : null);
+  const rect = (top, bottom) => ({ top, bottom, left: 0, right: 390, width: 390, height: bottom - top });
+  const none = { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+  const control = new Node('button', p.doc);
+  main.append(control);
+  const k = { p, frames, observers, header, main, bar, panel, control, html, moved: [], keyboard: true, over: null,
+    rects: new Map([[header, rect(0, 56)], [bar, none], [control, rect(700, 744)]]) };
+  for (const n of [header, bar, control]) n.getBoundingClientRect = () => k.rects.get(n);
+  control.matches = (s) => s === ':focus-visible' && k.keyboard;
+  control.scrollIntoView = (o) => { k.moved.push(o); html.scrollTop += 100; };
+  k.ask = C.mountAsk(p.root, { app: 'pocket', onSubmit: () => null, covers: () => [bar] });
+  k.rects.set(k.ask.root, rect(720, 844));     // the dock
+  k.ask.root.getBoundingClientRect = () => k.rects.get(k.ask.root);
+  // what lies on top at a point: the page's own element there (k.over), else the topmost of the bar, the dock and the
+  // header whose box holds it, else the control
+  p.doc.elementFromPoint = (x, y) => k.over ?? [bar, k.ask.root, header].find((n) => { const b = k.rects.get(n);
+    return b.height > 0 && y >= b.top && y <= b.bottom; }) ?? control;
+  k.focus = (n, scrolled = 0) => { n.focus(); for (const f of heard.get('focusin') ?? []) f({ type: 'focusin', target: n }); html.scrollTop += scrolled; k.frame(); };
+  k.frame = () => { for (const f of frames.splice(0)) f(); };
+  k.laid = () => observers.find((o) => o.nodes.includes(main));
+  k.relayout = () => { k.laid().fn(); };
+  return k;
+}
+{
+  const k = keeper();
+  ok(k.laid() && k.laid().nodes.includes(k.ask.root) && k.laid().nodes.includes(k.bar), 'M2: the dock, main and the page\'s bars are observed');
+  k.focus(k.control);
+  k.relayout();
+  eq(k.moved.length, 0, 'M2: nothing at once, inside the observation');
+  k.frame();
+  eq(k.moved, [{ block: 'nearest' }], 'M2: a frame later, the control the dock covers is brought into view');
+  k.relayout();
+  k.frame();
+  eq(k.moved.length, 2, 'M3: the scroll the rule made itself does not count as the person\'s');
+}
+{
+  const k = keeper();
+  k.rects.set(k.control, { top: 300, bottom: 344, left: 0, right: 390, width: 390, height: 44 });
+  k.focus(k.control);
+  k.relayout();
+  k.frame();
+  eq([k.moved.length, k.html.scrollTop], [0, 0], 'M2: nothing covers it: the page stays still');
+  k.rects.set(k.control, { top: 30, bottom: 74, left: 0, right: 390, width: 390, height: 44 });
+  k.relayout();
+  k.frame();
+  eq(k.moved.length, 1, 'M2: the header counts');
+  k.rects.set(k.control, { top: 400, bottom: 444, left: 0, right: 390, width: 390, height: 44 });
+  k.rects.set(k.bar, { top: 380, bottom: 430, left: 0, right: 390, width: 390, height: 50 });
+  k.relayout();
+  k.frame();
+  eq(k.moved.length, 2, 'M2: a bar the page names (covers()) counts');
+  k.rects.set(k.control, { top: 300, bottom: 800, left: 0, right: 390, width: 390, height: 500 });
+  k.relayout();
+  k.frame();
+  eq(k.moved.length, 2, 'M2: a control taller than half the screen is left as it is');
+}
+{
+  // the focus inside the box: its own field, which the person's bar lies over, is never moved
+  const k = keeper();
+  k.rects.set(k.bar, { top: 700, bottom: 760, left: 0, right: 390, width: 390, height: 60 });
+  k.ask.field.getBoundingClientRect = () => ({ top: 730, bottom: 774, left: 0, right: 390, width: 390, height: 44 });
+  k.ask.field.matches = () => true;
+  k.ask.field.scrollIntoView = (o) => k.moved.push(o);
+  k.focus(k.ask.field);
+  k.relayout();
+  k.frame();
+  eq(k.moved.length, 0, 'M2: nothing happens with the focus inside the box');
+}
+{
+  // M3: a control focused by a pointer (no :focus-visible); one the person scrolled under the header since the focus;
+  // one that lies on top where it meets the dock (the entity's open panel holds it), or is itself on top
+  const k = keeper();
+  k.keyboard = false;
+  k.focus(k.control);
+  k.relayout();
+  k.frame();
+  eq(k.moved.length, 0, 'M3: a control a pointer focused: the page stays still');
+  k.keyboard = true;
+  k.relayout();
+  k.frame();
+  eq(k.moved.length, 1, 'and the same control with the keyboard\'s focus is brought clear');
+  const s = keeper();
+  s.focus(s.control);
+  s.html.scrollTop += 240;                       // the person scrolls (the wheel), after the focus
+  s.relayout();
+  s.frame();
+  eq([s.moved.length, s.html.scrollTop], [0, 240], 'M3: scrolled by the person since the focus: the page stays where they put it');
+  const t = keeper();
+  t.focus(t.control, 50);                        // Tab: the browser brings the control into view after its focus event
+  t.relayout();
+  t.frame();
+  eq(t.moved.length, 1, 'M3: the browser\'s own scroll to a control reached by Tab is where the page stands, not the person\'s');
+  const o = keeper();
+  o.panel.append(o.control);                     // the control is a row of the entity's panel, which lies over the dock
+  o.over = o.panel;
+  o.focus(o.control);
+  o.relayout();
+  o.frame();
+  eq(o.moved.length, 0, 'M3: what holds it lies on top where it meets the dock: not covered, the page stays still');
+  o.over = o.control;
+  o.relayout();
+  o.frame();
+  eq(o.moved.length, 0, 'M3: the control itself on top: not covered');
+  o.over = null;
+  o.relayout();
+  o.frame();
+  eq(o.moved.length, 1, 'M3: the dock on top: covered, brought clear');
 }
 
 Date.now = realNow;

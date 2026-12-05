@@ -857,9 +857,9 @@ ASK-A, from the owner's words of 2026-12-04: "make sure the ask box is much more
 microphone icon for switching to/from voice mode. And make it all less clunky and the 'kind of research' selector
 should be removed and the model/system should automate and select automatically".
 
-One rounded field, the pill (its placeholder is owner decision O4: by default it says what the field really does,
-"Ask a question to research…"), and, inside it on the right, the **microphone** (the switch to and from voice mode,
-5C's control below) and **Send**, in that order, always, at fixed places (RESPONSIVE_SPEC §3.5; ASK-A fix round 1, R1:
+One rounded field, the pill (its placeholder is owner decision O4, in the owner's words of 2026-12-04, ASK-ANSWERS:
+"Ask anything…"), and, inside it on the right, the **microphone** (the switch to and from voice mode, 5C's control
+below; on Pocket, where the paired Spark offers no voice but the phone dictates, the same icon dictates into the field) and **Send**, in that order, always, at fixed places (RESPONSIVE_SPEC §3.5; ASK-A fix round 1, R1:
 nothing in the row moves when text comes or goes; while the field is empty Send is its arrow alone, in the muted ink
 without its disc (fix round 2, S1), and `aria-disabled`, and a
 tap on it says what Enter says). Nothing else at rest: no visible label (the field's accessible name stays each app's
@@ -867,8 +867,10 @@ label: the console's "Question or objective", Pocket's "Question for your Spark"
 space kept for any of them.
 - There is **no kind of research**: every question is sent as the automatic choice (`mode: 'auto'`, what "Choose for
   me" sent; `console/server.py` treats it as none and the research service chooses). Owner decision `ASK-SIMPLE`.
-- **More** (`+`, on the left) exists only where the page gives it content: Pocket's Dictate (owner decision O18). The
-  console has none.
+- **More** (`+`, on the left) exists only where the page gives it content. No page gives it any: the console has none,
+  and Pocket's Dictate folds into the microphone icon (owner decision O18, answered under ASK-ANSWERS: "Should fold
+  into the microphone icon and be same layout/design to console for conformity in UI across devices"). The component
+  keeps the slot.
 - **Attach** is not built in the console's ask box: uploads stay on the Artifacts page (`#artifacts`). The component
   keeps an attach slot (only when a page passes `slots.attach: true`); no page does.
 - **Above** the pill (R2: the pill never moves), joined to it as one opaque surface, only while it is true: the count
@@ -895,10 +897,32 @@ on both pages, so a draft goes along, in memory only.
 It is mounted once into a shell-level `<div id="askBar">` (the last child of `#main`, `display: contents`, shown on
 the two pages that have it) and keeps the ids of the console's research form that tests, the shell and scripts use
 (`askForm`, `askObjective`, `askCount`, `askDiscloseRow`, `askDisclose`, `askBtn`, `askStatus`); `askMode` is gone
-with the selector, and so are Presence's `homeAsk`, `homeQuestion` and `homeSend`. Pocket keeps its ids (`researchform`,
-`objective`, `objectivecount`, `dictate`, `researchsubmit`, `researchsubmithint`; `pocket/web/index.html:11`) until
-ASK-B; `researchmode` goes there. The two help lines that carry the privacy sentence, `askHelp` and `researchhelp`,
-keep their ids and are on the settings pages (below).
+with the selector, and so are Presence's `homeAsk`, `homeQuestion` and `homeSend`. The two help lines that carry the
+privacy sentence, `askHelp` and `researchhelp`, keep their ids and are on the settings pages (below).
+
+**Pocket (package ASK-B).** The same component, mounted once by `research-ui.mjs` through Pocket's adapter
+`pocket/web/ask-pocket.mjs` (`mountPocketAsk`) into `<div id="researchask" class="pocket-ask">` (`display: contents`,
+`pocket/web/index.html`), on `#presence` and `#research` only, one element on both pages, so the draft goes along in
+memory only. It builds the research form's ids: `researchform`, `objective`, `objectivecount`, `researchsubmit` and
+`researchmsg` (its one state line, not itself live; the announcing line is `researchsay`), and `askvoice` for the
+voice slot. `researchmode` is gone with the selector (the owner's words of 2026-12-04), and `researchsubmithint` with
+Submit's hint: the state line says what the hint said ("This device is offline. …", "Shorten the question to enable
+Submit."; "Type a question to enable Submit." is not shown, ASK-A D5). The box is laid out as the console's: the
+field, the microphone icon, Send; Pocket gives no More, and its Dictate button is gone (owner decision ASK-ANSWERS:
+"Should fold into the microphone icon and be same layout/design to console for conformity in UI across devices").
+The microphone icon (`voice-talk.mjs`) is the one speech control. Where the paired Spark offers voice
+(`pocketCaps.voice`, the same rule as the menu's Voice) it switches to voice mode as on the console: its first use
+opens `#voice`, whose dock has "Type instead" (`voice/web/pocket-voice.mjs`): it stops a live or starting microphone
+and returns to the page the person came from (Presence or Research), the focus in the field. Where the Spark offers
+no voice but the phone dictates on the device (`speechGate`, the rule that showed `#dictate`), the same icon, named
+"Dictate", dictates into the field in place (`setDictation`, `research-ui.mjs` `dictate`): only on the person's tap,
+the live state on the icon ("Microphone on") and the attention chip, a second tap or the chip's Stop stopping it.
+Where both hold, voice mode wins (the lead's reading): dictation into the field is then reached through the Voice
+page's own typed and spoken paths. Where neither holds there is no icon. A sentence of the page itself (a saved finding, a push, a hand-off, a
+refusal by the Spark) goes to the ask box's line where the box can send (paired, research allowed, not on Your Spark);
+elsewhere it goes to the page's note `#researchnote` (`role="status"`), which stands where the box stands on Presence
+and at the end of Your Spark. Unpaired, or with research off, the box is not shown: the note says why. Pocket's own
+checks (too long, private details) run before anything is sent (`check`, §7.3) and are said without "Sending…".
 
 **What stays behind in `#research`.** `askHistory` (`index.html:150`), the table of a topic's stored versions and
 timeline that a `kind: 'history'` answer fills (`showHistory`, `console.js:3158-3161`), stays in the research
@@ -977,8 +1001,14 @@ exists today, the sentence that app says today, word for word: the console's fro
   outcome could not be read);
 - "Draft" (a draft's line, shown nowhere unless a page renders it);
 - "Completed · Answered from memory": the console's label and its badge (`renderReport`) on one line;
-- "Waiting to send · {note}": Pocket's outbox row (`drawOutbox`) without "written {date}" and "kept on this device
-  until {date}", since the mapping reads no clock;
+- "Waiting to send “{question}” · {note}": Pocket's outbox row (`drawOutbox`) without "written {date}" and "kept on
+  this device until {date}", since the mapping reads no clock, and naming the question that waits, quoted and cut to
+  90 characters (`short()`), since the field no longer holds it (fix round 1 of ASK-B, C6); with several waiting, the
+  last asked is named and the others counted: "Waiting to send “{question}” and {n} more · {note}" (fix round 2, L4).
+  While a question waits, this is the box's resting line (fix round 2, W1): the sentence said at Send shows first and
+  gives way to it six seconds later (`ask-pocket.mjs` REST_MS); a page's sentence that clears the line, the general
+  "Spark unreachable" and the person's typing give way to it (`ask.rest()`), and no "This device is offline" hint is
+  said over it; it goes only when no question waits (sent or removed);
 - a refused outbox entry with no note says `refusedNote`'s general sentence, where today's row is empty (`drain()`
   always writes a note, so it does not occur from Pocket's own code).
 
@@ -1031,8 +1061,10 @@ input always gives the same words.
 gives it an adapter:
 
 ```js
-export function mountAsk(root, { app, limits, onSubmit, confirm, onMore, onAttach, onAction, top, slots, ids });
+export function mountAsk(root, { app, limits, onSubmit, check, confirm, onMore, onAttach, onAction, top, slots, ids });
 //   onSubmit({ text, disclose, ...extra }) -> Promise<outcome>   required: a missing one throws at mount
+//   check(text) -> outcome | null   optional (ASK-B): the page's own check before anything is sent (Pocket's privacy and
+//            length checks); an outcome is shown at once, without "Sending your question…", and onSubmit is not called
 //   confirm(action, { kinds, title, text, ok }) -> Promise<boolean>   the console's dialog before a disclosure;
 //            required on the console: a missing one throws at mount
 //   top() -> { field, state } (px; one number for both) or null   where the field's growth stops (R3) and where the
@@ -1108,17 +1140,17 @@ export const ANNOUNCE_GAP_MS = 1500;
 
 | Action | Console (`console/web/ask-console.mjs`, given a context object as `loadArtifacts` gives one, `console.js:3286-3287`) | Pocket (inside Pocket's own modules) |
 |---|---|---|
-| submit | `POST /api/web/tasks` with `{ objective, mode: 'auto', authorization?, previous?, route? }` (`ask-console.mjs` `requestBody`), mapped by `outcomeOf` / `outcomeOfError`; web access off is answered without a request; an accepted task stays on the page it was sent from, a `history` answer opens `#research` | the existing submit handler (`research-ui.mjs:893-924`), including the outbox when the Spark is out of reach |
-| cancel | `POST /api/web/tasks/{id}/cancel` as `taskActions` does (`console.js:1771-1789`) | `cancelTask` (`research-ui.mjs:787-791`) |
-| resume / retry | `resumeTask` (`console.js:1791-1802`) | `continueTask` (`research-ui.mjs:782-786`) |
-| updates | the research view's existing poll, **widened** (below): `schedulePoll` (`console.js:2218-2222`) and `poll` (`:2224-2253`) | Pocket's existing poll (`research-ui.mjs:840-854`), unchanged: it has no view guard today and gets none |
+| submit | `POST /api/web/tasks` with `{ objective, mode: 'auto', authorization?, previous?, route? }` (`ask-console.mjs` `requestBody`), mapped by `outcomeOf` / `outcomeOfError`; web access off is answered without a request; an accepted task stays on the page it was sent from, a `history` answer opens `#research` | `research_submit` with `{ objective, request }`, no kind of research (`ask-pocket.mjs` `requestBody`, `outbox.mjs` `request`), through `submitQuestion` (`research-ui.mjs`), including the outbox when the Spark is out of reach (`keeps`); any other failure by status and code (`outcomeOfError`); Pocket's own checks first (`precheck`, given to the ask box as `check`); an accepted task opens on `#research` after "Queued" is said, and the line follows it (`follow`, `track`) |
+| cancel | `POST /api/web/tasks/{id}/cancel` as `taskActions` does (`console.js:1771-1789`) | `cancelTask` (`research-ui.mjs:805-809`), from the line's "Cancel research" |
+| resume / retry | `resumeTask` (`console.js:1791-1802`) | `continueTask(id, true)` (`research-ui.mjs:800-804`): the continued task is followed |
+| updates | the research view's existing poll, **widened** (below): `schedulePoll` (`console.js:2218-2222`) and `poll` (`:2224-2253`) | Pocket's existing poll (`research-ui.mjs:858`), unchanged: it has no view guard today and gets none; each task row it reads goes to the adapter's `follow`, which draws the followed task's line when it changes; the outbox's rows go to `outbox` |
 | attach | not built: the console's ask box has no attach; uploads stay on the Artifacts page (`#artifacts`), and the console has no "More" | absent: Pocket shows no artifacts (ADR-079 consequences) |
-| microphone | owner decision O31, answered by the owner's words of 2026-12-04 (ASK-SIMPLE in `OWNER_DECISIONS.md`: the icon switches to voice mode by this rule, and from it by the panel's own stop): goes to `#voice` (the panel mounts as today), except that once consent was given in this page visit and session, the voice slot's control (below) starts listening in place when the reply will be spoken: mode `voice_text`, speech output up and not muted | the same rule (O31); dictation into the field stays the `#dictate` button inside "More" (`research-ui.mjs:870-891`, on-device recognition only) |
-| open result | `#research` + `openTask(id)` (`console.js:1825`) | `#research` + `openTask(id)` (`research-ui.mjs:591`) |
+| microphone | owner decision O31, answered by the owner's words of 2026-12-04 (ASK-SIMPLE in `OWNER_DECISIONS.md`: the icon switches to voice mode by this rule, and from it by the panel's own stop): goes to `#voice` (the panel mounts as today), except that once consent was given in this page visit and session, the voice slot's control (below) starts listening in place when the reply will be spoken: mode `voice_text`, speech output up and not muted | the same rule (O31) while the paired Spark offers voice; where it offers none but the phone dictates on the device, the same icon dictates into the field (owner decision ASK-ANSWERS; `research-ui.mjs:890` `dictate`, on-device recognition only), a second tap stopping it; neither: no icon |
+| open result | `#research` + `openTask(id)` (`console.js:1825`) | `#research` + `openTask(id)` (`research-ui.mjs:609`) |
 
 **The voice slot: the compact microphone control (5C, `voice/web/voice-talk.mjs`).** The owner's "microphone icon for
-switching to/from voice mode" (ASK-A). `mountTalk(parent, { app, onOpenVoice, onLive })` returns `{ node, button,
-state, live, setDisabled(on), dispose() }`; the page puts `node` in `slots.voice` and calls `setDisabled(busy)` from
+switching to/from voice mode" (ASK-A). `mountTalk(parent, { app, onOpenVoice, onLive, onDictate })` returns `{ node, button,
+state, live, setDisabled(on), setDictation({ on, live }), dispose() }` (`onDictate` and `setDictation`: Pocket's Dictate folded into the icon, ASK-ANSWERS: while on, a tap calls `onDictate`, the icon is named "Dictate" and, while live, "Microphone on"; a live capture of the panel wins); the page puts `node` in `slots.voice` and calls `setDisabled(busy)` from
 the composer's busy state, and on lock `window.__nsfVoice?.client?.micOff()` with `setDisabled(true)` (busy
 sets `aria-disabled="true"` and the control ignores taps; it never sets `disabled`, so a focused button keeps focus,
 and never while a capture is live, which can always be stopped). `onLive` is called once at mount, then whenever the
