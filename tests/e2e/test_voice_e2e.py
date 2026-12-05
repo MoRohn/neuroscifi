@@ -33,6 +33,10 @@ from neuroscifi.voice import config as vconfig, engines as vengines
 from neuroscifi.voice.cli import wer
 from neuroscifi.webcortex import state as wstate
 
+# The deployment's real speech services (18431, 18432), model (8811) and SearXNG (8888), on purpose: the real-ports
+# guard of tests/conftest.py is off for this file.
+pytestmark = pytest.mark.live_services
+
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "test-results" / "voice_uat.json"
 TOKEN = "voice-e2e-" + "z" * 32

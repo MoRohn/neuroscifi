@@ -163,11 +163,12 @@ def test_web_access_kept_off_skips_the_search_engine_in_setup_and_in_nsf_start(c
 
 def test_the_plan_screen_says_search_is_left_as_it_is_while_web_access_is_off(capsys, home, computer, monkeypatch):
     computer({}, images=set(), weights_of=())
-    assert cli.main(["setup", "--core", "--db", str(home / "ind.sqlite"), "--json"]) == 0
+    closed = stack_setup.closed_url()     # not the deployment's model port 8811 (tests/conftest.py no_real_service_ports)
+    assert cli.main(["setup", "--core", "--db", str(home / "ind.sqlite"), "--model-url", closed, "--json"]) == 0
     assert cli.main(["web", "config", "--disable", "--db", str(home / "ind.sqlite")]) == 0
     capsys.readouterr()
     Wizard(monkeypatch, "n")
-    assert cli.main(["setup", "--full", "--db", str(home / "ind.sqlite")]) == 0
+    assert cli.main(["setup", "--full", "--db", str(home / "ind.sqlite"), "--model-url", closed]) == 0
     out = capsys.readouterr().out
     assert "      Now: not installed (missing the image). Setup: leaves it as it is (web access is off, as you set " \
            "it)." in out

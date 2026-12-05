@@ -108,6 +108,123 @@ def no_drand_beacon(monkeypatch):
     monkeypatch.setattr(seal, "_ls_remote", local_ls_remote)
 
 
+# ---- no test reaches a real service of this host's deployment ----------------------------------------------------------
+
+# The loopback ports the deployment's services listen on (webcortex/cli.py SHARED_RESERVED_PORTS, from deploy/*.env and
+# deploy/neuroscifi.env.example; SearXNG's default, providers/searxng.py DEFAULT_PORT). This host runs them: a test that
+# connects to one talks to the owner's real model, memory models, voice, Pocket, console or search (a fixture pointed
+# the answer model at 8811 and every run of tests/presence made nine connection attempts to it, 2026-12-05).
+REAL_PORTS = {8811: "the answer model (vLLM)", 8812: "the TensorRT-LLM comparison window",
+              8813: "the TensorRT-LLM comparison window", 8814: "the TensorRT-LLM comparison window",
+              18441: "the embedding model", 18442: "the reranker", 18431: "speech recognition",
+              18432: "speech synthesis", 8765: "Pocket", 8766: "the console", 3210: "the open-webSearch daemon",
+              8888: "SearXNG"}
+# Refused as if nothing listened, without failing the test: the open-webSearch daemon's address is the product's own
+# default (WebConfig.openwebsearch_url), and `nsf web status` / `provider status` / the forget and sweep commands probe
+# it in 64 tests that expect it absent (128 attempts in tests/webcortex, 2026-12-05). The refusal is that answer on
+# every host, so no test reaches a daemon running here.
+ABSENT_ONLY = {3210}
+
+
+def real_port_sentence(host, port, ports=None):
+    return (f"a test connected to {host}:{port}, the port of {(ports or REAL_PORTS)[port]} of this host's deployment, "
+            "without starting a listener there itself; point it at a server the test starts (an ephemeral port) or at "
+            "nothing")
+
+
+def _this_computer(host, family):
+    """The address a connection to `host` reaches when `host` means this computer (a loopback or unspecified address
+    in any spelling: "LocalHost", "0", "127.1", "::ffff:7f00:1", "0:0:0:0:0:0:0:1", "ip6-localhost", this host's own
+    name), else None. Decided by address, not by text; other names are not resolved."""
+    import ipaddress
+    import socket
+    name = str(host).split("%", 1)[0].strip().lower().rstrip(".")
+    if name in ("", "localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback", socket.gethostname().lower()):
+        return ipaddress.ip_address("::1" if family == socket.AF_INET6 else "127.0.0.1")
+    try:
+        ip = ipaddress.ip_address(name)
+    except ValueError:
+        try:                                   # the short IPv4 forms connect() accepts ("0", "127.1", "0x7f.1")
+            ip = ipaddress.IPv4Address(socket.inet_aton(name))
+        except OSError:
+            return None
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    if ip.is_unspecified:                      # 0.0.0.0 and :: reach this computer's loopback
+        return ipaddress.ip_address("127.0.0.1" if ip.version == 4 else "::1")
+    return ip if ip.is_loopback else None
+
+
+@pytest.fixture(autouse=True)
+def no_real_service_ports(monkeypatch, request):
+    """Every connection this test process opens to a port of REAL_PORTS on this computer (decided by address, in
+    any spelling) fails the test (refused, for ABSENT_ONLY), unless the test bound that address and port itself (then
+    the listener is the test's own; binding [::1]:8811 does not open 127.0.0.1:8811). The connection is refused with
+    pytest's failure, which no `except Exception` swallows, and recorded, so a refusal caught on another thread still
+    fails the test at its end.
+
+    Its limits: it covers this process only, not the processes a test starts; and the default ports only, not a port
+    an owner moved a service to (NSF_*_PORT in the environment or deploy/*.env); a host name other than this
+    computer's own names is not resolved; it is a fixture of each test, so what a module- or session-wide fixture
+    connects to while it is set up, before the test's own fixtures, is not seen. A test marked `live_services` (it
+    deliberately uses the deployment's running services) runs without it.
+
+    Yields the guard's state: `hits` (the refusals), `ports` (the guarded ports, a copy of REAL_PORTS), `bound`
+    ((address, port) pairs the test bound) and `connect` / `connect_ex` (what an allowed connection calls)."""
+    import ipaddress
+    import socket
+    from types import SimpleNamespace
+    guard = SimpleNamespace(hits=[], ports=dict(REAL_PORTS), bound=set(), connect=socket.socket.connect,
+                            connect_ex=socket.socket.connect_ex)
+    if request.node.get_closest_marker("live_services"):
+        yield guard
+        return
+    real_bind = socket.socket.bind
+
+    def bind(self, address):
+        real_bind(self, address)
+        try:
+            host, port = self.getsockname()[:2]
+            ip = ipaddress.ip_address(str(host).split("%", 1)[0])
+            if ip.version == 6 and ip.ipv4_mapped is not None:
+                ip = ip.ipv4_mapped
+            guard.bound.add((ip, port))
+        except (OSError, ValueError, TypeError):
+            pass
+
+    def opened_by_the_test(ip, port):
+        """The test's own listener answers there: bound at that address, or at the unspecified address of its family
+        (an IPv6 one also takes IPv4 connections, unless set IPv6-only)."""
+        anywhere = {ipaddress.ip_address("::")} | ({ipaddress.ip_address("0.0.0.0")} if ip.version == 4 else set())
+        return any((address, port) in guard.bound for address in anywhere | {ip})
+
+    def check(sock, address):
+        if not isinstance(address, tuple) or len(address) < 2 or address[1] not in guard.ports:
+            return
+        host, port = address[0], address[1]
+        ip = _this_computer(host, sock.family)
+        if ip is None or opened_by_the_test(ip, port):
+            return
+        if port in ABSENT_ONLY:
+            raise ConnectionRefusedError(111, real_port_sentence(host, port, guard.ports))
+        guard.hits.append(real_port_sentence(host, port, guard.ports))
+        pytest.fail(guard.hits[-1], pytrace=False)
+
+    def connect(self, address):
+        check(self, address)
+        return guard.connect(self, address)
+
+    def connect_ex(self, address):
+        check(self, address)
+        return guard.connect_ex(self, address)
+    monkeypatch.setattr(socket.socket, "bind", bind)
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    yield guard
+    if guard.hits:
+        pytest.fail(guard.hits[0], pytrace=False)
+
+
 @pytest.fixture(autouse=True)
 def private_runtime_dir(monkeypatch, tmp_path_factory):
     folder = tmp_path_factory.getbasetemp() / "runtime"
