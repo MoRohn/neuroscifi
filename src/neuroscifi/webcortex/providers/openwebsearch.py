@@ -443,10 +443,16 @@ def _starttime(pid: int) -> str | None:
         return None
 
 
+_NET_TABLES = (Path("/proc/net/tcp"), Path("/proc/net/tcp6"))
+_SELF_NET_TABLES = (Path("/proc/self/net/tcp"), Path("/proc/self/net/tcp6"))   # where ProcSubset=pid hides /proc/net
+
+
 def _listen_inodes(port: int) -> set | None:
-    """Socket inodes listening on TCP `port` (Linux /proc/net); None where /proc/net is absent."""
+    """Socket inodes listening on TCP `port` (Linux /proc/net, else /proc/self/net); None where neither folder has
+    a table. That None still means "trusted" (_listens gives None, which _healthy accepts as the daemon's own port;
+    _port_open falls back to a connection): a named remaining gap, owned by MS-10 / MS-12."""
     inodes = set()
-    tables = [Path("/proc/net/tcp"), Path("/proc/net/tcp6")]
+    tables = _NET_TABLES if any(t.exists() for t in _NET_TABLES) else _SELF_NET_TABLES
     if not any(t.exists() for t in tables):
         return None
     for table in tables:
@@ -462,7 +468,8 @@ def _listen_inodes(port: int) -> set | None:
 
 
 def _listens(pid: int, port: int) -> bool | None:
-    """Whether process pid owns a socket listening on TCP `port` (Linux /proc); None where /proc/net is absent."""
+    """Whether process pid owns a socket listening on TCP `port` (Linux /proc); None where neither /proc/net nor
+    /proc/self/net has a table."""
     inodes = _listen_inodes(port)
     if inodes is None:
         return None
@@ -480,8 +487,8 @@ def _listens(pid: int, port: int) -> bool | None:
 
 
 def _port_open(host: str, port: int, timeout: float = 0.5) -> bool:
-    """Whether some process holds host:port: a listening socket in /proc/net (any process, even one that never
-    accepts), else a TCP connection being accepted (whatever speaks there)."""
+    """Whether some process holds host:port: a listening socket in /proc/net or /proc/self/net (any process, even
+    one that never accepts), else a TCP connection being accepted (whatever speaks there)."""
     if _listen_inodes(port):
         return True
     try:

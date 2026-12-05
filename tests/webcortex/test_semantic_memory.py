@@ -301,11 +301,13 @@ def test_a_loopback_port_held_by_another_account_gets_neither_the_key_nor_a_memo
         assert semantic.status(db)["providers"]["embed"]["state"] == "refused"
         again = knowledge.query(db, "which socket does it accept traffic on", T0 + 11)["retrieval"]
         assert again["mode"] == "lexical" and again["retry_in_seconds"] > 0 and seen == []      # backed off
-        for entries in ([("127.0.0.1", 0)], [("127.0.0.1", os.getuid())], [], None,       # proxy, ours, nobody, unknown
+        for entries in ([("127.0.0.1", 0)], [("127.0.0.1", os.getuid())], [],             # proxy, ours, nobody
                         [("127.0.0.53", 4242)], [("172.17.0.1", 4242)], [("::1", 4242)],    # not where we connect
                         [("127.0.0.1", 65534)]):                                            # cannot be identified
             monkeypatch.setattr(monitor, "listeners", lambda p, folder="/proc/net", entries=entries: entries)
             assert semantic.key_refusal(url, "") is None, entries
+        monkeypatch.setattr(monitor, "listeners", lambda p, folder="/proc/net": None)
+        assert "cannot be read here" in semantic.key_refusal(url, "")   # unknown: nothing is sent
         monkeypatch.setattr(monitor, "listeners", lambda p, folder="/proc/net": [("0.0.0.0", 4242)])
         assert "uid 4242" in semantic.key_refusal(url, "")                  # a wildcard socket would take it
         assert semantic.key_refusal("http://memory.example:18441/v1", "") is None     # not this computer: the guard's job
