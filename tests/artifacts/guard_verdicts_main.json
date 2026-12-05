@@ -1,0 +1,121 @@
+{
+ "csv/check": {
+  "cpu_limit": true,
+  "external": [],
+  "kind": "table",
+  "memory_limit": true,
+  "partial": false,
+  "status": "decoded",
+  "v": 1
+ },
+ "csv/summary": {
+  "cpu_limit": true,
+  "description": {
+   "columns": [
+    {
+     "kind": "integer",
+     "max": 5.0,
+     "min": 1.0,
+     "n_missing": 0,
+     "n_values": 3,
+     "name": "x",
+     "unit": null
+    },
+    {
+     "kind": "integer",
+     "max": 6.0,
+     "min": 2.0,
+     "n_missing": 0,
+     "n_values": 3,
+     "name": "y",
+     "unit": null
+    }
+   ],
+   "kind": "table",
+   "n_columns": 2,
+   "n_rows": 3,
+   "title": null
+  },
+  "detected": {
+   "basis": "structure",
+   "container": null,
+   "family": "table",
+   "format": "csv",
+   "media_type": "text/csv",
+   "reasons": [
+    "the bytes are text (valid UTF-8)",
+    "4 lines with the same 2 comma-separated fields",
+    "the file name ends in .csv, which agrees"
+   ]
+  },
+  "external": [],
+  "flagged": [],
+  "gaps": [],
+  "kind": "table",
+  "memory_limit": true,
+  "notes": [
+   "delimiter ',': 2 fields on 100% of the first lines",
+   "header row: the first row is text above a typed column"
+  ],
+  "partial": false,
+  "status": "decoded",
+  "text": "x\ty",
+  "v": 1
+ },
+ "png/check": {
+  "cpu_limit": true,
+  "external": [],
+  "kind": "raster",
+  "memory_limit": true,
+  "partial": false,
+  "status": "decoded",
+  "v": 1
+ },
+ "png/summary": {
+  "cpu_limit": true,
+  "description": {
+   "bits": 8,
+   "channel_max": [
+    0,
+    0,
+    0
+   ],
+   "channel_mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "channel_min": [
+    0,
+    0,
+    0
+   ],
+   "dtype": "uint8",
+   "height": 3,
+   "kind": "raster",
+   "mode": "rgb",
+   "width": 4
+  },
+  "detected": {
+   "basis": "signature",
+   "container": null,
+   "family": "image",
+   "format": "png",
+   "media_type": "image/png",
+   "reasons": [
+    "the first 8 bytes are the PNG signature",
+    "the file name ends in .png, which agrees"
+   ]
+  },
+  "external": [],
+  "flagged": [],
+  "gaps": [],
+  "kind": "raster",
+  "memory_limit": true,
+  "notes": [],
+  "partial": false,
+  "status": "decoded",
+  "text": "",
+  "v": 1
+ }
+}

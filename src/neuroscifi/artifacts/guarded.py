@@ -33,9 +33,17 @@ Killed, over time, over memory or crashed: `Refused(rule="resource_limit")` in p
 needed more memory or time than is allowed here: N MiB / N s"); nothing of the file is decoded in this process, and
 the store keeps the file as an opaque artifact with that refusal recorded (`store.KEPT_REFUSALS`).
 
-Platforms: `RLIMIT_AS` and `RLIMIT_CPU` are set where `resource` offers them and `setrlimit` accepts them (Linux;
-on macOS `RLIMIT_AS` is refused by the kernel; Windows has no `resource`). Where they cannot be set, the wall-clock
-kill is the only bound and the verdict says so (`memory_limit: false`); a refusal then names time only.
+Platforms: a file is decoded only on a kernel of `MEMORY_BOUND_KERNELS` (Linux), on which `RLIMIT_AS` is known to
+bound a process's memory, and only when the child could set that limit; whether a bound holds is decided from that
+allow-list before the payload is read, not from `setrlimit` accepting the call (a kernel may accept it and not enforce
+it). Elsewhere no file is decoded: it is kept unread with that reason (`Refused(rule="guard_unavailable")`, "on this
+computer no memory limit is known to work ..."). A stricter address-space limit already in force, soft or hard
+(`ulimit -v`, a unit's `LimitAS=`, a container's rlimit), is kept, never raised, and counts as the bound; the verdict
+names the bytes actually set (`memory_bytes`), and so does a refusal for memory, also when the bound was reached while
+the child read the file or loaded its readers. A refusal made before the child answered (over time, killed) names the
+bound the child sets, which the parent computes the same way (`_memory_bound`); off the allow-list it names no size.
+A bound under CHILD_START_BYTES, too small for the child to start, refuses the file at once, without a child.
+`RLIMIT_CPU` is set where `setrlimit` accepts it; the wall-clock kill bounds time everywhere.
 A child that cannot be started at all (no interpreter path, the process table full) is `Refused(rule=
 "guard_unavailable")`: the file is kept, not read.
 """
@@ -64,6 +72,18 @@ DESCRIPTION_MAX = 64 << 10          # describe() is bounded to 32 KiB by contrac
 TEXT_MAX = 256 << 10                # the text layer the store keeps (store.TEXT_MAX_BYTES)
 _HEADER = struct.Struct(">I")
 _SRC = str(Path(__file__).resolve().parents[2])     # the directory that holds this `neuroscifi` package
+# Kernels on which RLIMIT_AS is known to bound a process's memory. Not "setrlimit accepted it": a kernel may accept
+# and not enforce. Another kernel is added only with evidence (MS-25). MS-06 moves this into the machine layer.
+MEMORY_BOUND_KERNELS = ("linux",)
+NO_MEMORY_BOUND = ("this file was not read: on this computer no memory limit is known to work for the separate "
+                   "process that reads files safely, and without one a file could use all of its memory; the file is "
+                   "kept, not read")
+# The address space the separate process needs to start and answer at all. This build's measured need, not a law:
+# on the reference host (2026-12-05, Python 3.12, numpy and the adapters, one numerical thread), a child under an
+# inherited limit of 100 MB or less spins in its imports until the wall-clock kill, at 104-110 MB it ends without an
+# answer, at 115 MB it answers (out of memory for a 16-byte CSV), at 120 MB it decodes one. With a margin above that.
+# Under a smaller bound no child is started: the file is refused at once instead of after a 25 s wait.
+CHILD_START_BYTES = 128 << 20
 
 
 def address_space(limits: Limits, size: int) -> int:
@@ -79,17 +99,26 @@ def _mib(n: int) -> int:
     return int(round(n / (1 << 20)))
 
 
-def _limit_words(limits: Limits, size: int, memory: bool) -> str:
-    seconds = f"{wall_seconds(limits):g} s"
-    if memory:
-        return f"{_mib(address_space(limits, size))} MiB / {seconds}"
-    return f"{seconds} (no memory limit can be set on this system)"
+def _bound_kernel(kernels) -> bool:
+    """True when this interpreter's kernel is one of `kernels` (MEMORY_BOUND_KERNELS); an empty name matches none."""
+    return any(sys.platform.startswith(k) for k in kernels if isinstance(k, str) and k)
 
 
-def _refused(limits: Limits, size: int, memory: bool, what: str) -> Refused:
+def _memory_bound(cap: int) -> int:
+    """The address-space bound a child asked for `cap` sets: the smallest finite value of `cap` and the soft and hard
+    RLIMIT_AS in force, which a child inherits from its parent. The child sets it (`_set_limits`); the parent names it
+    in a refusal made before the child answered, and refuses at once when it is under CHILD_START_BYTES."""
+    try:
+        import resource
+        return min([cap] + [n for n in resource.getrlimit(resource.RLIMIT_AS) if n != resource.RLIM_INFINITY])
+    except (ImportError, AttributeError, ValueError, OSError):
+        return cap
+
+
+def _refused(limits: Limits, memory_bytes: int, what: str) -> Refused:
     error = Refused(f"reading this file needed more memory or time than is allowed here: "
-                    f"{_limit_words(limits, size, memory)} ({what})", rule="resource_limit")
-    error.guard = {"what": what, "memory_limit": memory}
+                    f"{_mib(memory_bytes)} MiB / {wall_seconds(limits):g} s ({what})", rule="resource_limit")
+    error.guard = {"what": what}
     return error
 
 
@@ -101,16 +130,28 @@ def check(data: bytes, *, name: str | None = None, declared: str | None = None, 
     data = bytes(data)
     if len(data) > limits.max_bytes or limits.max_depth < 0:
         return {"v": 1, "status": "not_run"}       # adapters.decode refuses these before it reads anything
+    bounded = _bound_kernel(MEMORY_BOUND_KERNELS)  # the child decides; the parent only words what it cannot hear
+    bound = _memory_bound(address_space(limits, len(data)))
+    if bounded and bound < CHILD_START_BYTES:
+        raise Refused(f"this file was not read: the memory limit in force here ({_mib(bound)} MiB) is too small for "
+                      "the separate process that reads files safely; the file is kept, not read",
+                      rule="guard_unavailable")
+
+    def refused(what: str, memory_bytes: int | None = None) -> Refused:
+        """A refusal for memory or time: the bound the child set, or the one it would set; no size off the list."""
+        if not bounded:
+            return Refused(NO_MEMORY_BOUND, rule="guard_unavailable")
+        return _refused(limits, memory_bytes or bound, what)
     header = json.dumps({"name": name, "declared": declared, "external": list(external), "size": len(data),
                          "mode": "summary" if summary else "check",
                          "address_space": address_space(limits, len(data)),
+                         "bound_kernels": list(MEMORY_BOUND_KERNELS),
                          "limits": {k: getattr(limits, k) for k in limits.__dataclass_fields__}}).encode("utf-8")
     payload = _HEADER.pack(len(header)) + header + data
     work = tempfile.mkdtemp(prefix="nsf-guard-")
     env = {"PATH": os.defpath, "PYTHONPATH": _SRC, "HOME": work, "TMPDIR": work, "LC_ALL": "C.UTF-8",
            "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "PYTHONHASHSEED": "0",
            "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
-    memory = True
     try:
         if not sys.executable:
             raise OSError("no interpreter path")
@@ -119,7 +160,7 @@ def check(data: bytes, *, name: str | None = None, declared: str | None = None, 
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=work, env=env,
                                   close_fds=True, timeout=wall_seconds(limits), check=False)
         except subprocess.TimeoutExpired:
-            raise _refused(limits, len(data), memory, "stopped after the time allowed") from None
+            raise refused("stopped after the time allowed") from None
         except OSError as error:
             raise Refused("a separate process to read this file safely could not be started "
                           f"({error.strerror or 'the system refused'}); the file is kept, not read",
@@ -138,12 +179,14 @@ def check(data: bytes, *, name: str | None = None, declared: str | None = None, 
             break
     if not isinstance(verdict, dict) or verdict.get("v") != 1:
         what = "stopped by the system" if proc.returncode < 0 else "the reading process ended without an answer"
-        raise _refused(limits, len(data), memory, what)
-    memory = bool(verdict.get("memory_limit"))
+        raise refused(what)
+    if verdict.get("status") == "no_memory_bound":
+        raise Refused(NO_MEMORY_BOUND, rule="guard_unavailable")
+    memory = verdict.get("memory_bytes") if type(verdict.get("memory_bytes")) is int else None
     if verdict.get("status") == "resources":
-        raise _refused(limits, len(data), memory, "it ran out of the memory allowed")
+        raise refused("it ran out of the memory allowed", memory)
     if verdict.get("status") not in ("decoded", "error") or proc.returncode != 0:
-        raise _refused(limits, len(data), memory, "the reading process ended without an answer")
+        raise refused("the reading process ended without an answer", memory)
     if verdict.get("status") == "error" and verdict.get("reason") == "timeout":
         # the decoder's own deadline stopped it: the same decode here would only spend that time again
         raise ArtifactError(f"decoding took longer than the limit of {limits.max_seconds:.3g} s", reason="timeout")
@@ -284,15 +327,18 @@ ENABLED = True
 # The child
 
 
-def _set_limits(limits: Limits, cap: int) -> tuple[bool, bool]:
+def _set_limits(limits: Limits, cap: int) -> tuple[int, bool]:
+    """(the address-space bound set in bytes, 0 for none; whether the CPU limit was set). The bound is the smallest
+    of `cap` and the soft and hard limits already in force: a stricter limit somebody set is kept, never raised."""
     try:
         import resource
     except ImportError:
-        return False, False
-    memory = cpu = False
+        return 0, False
+    memory, cpu = 0, False
     try:
-        resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
-        memory = True
+        bound = _memory_bound(cap)
+        resource.setrlimit(resource.RLIMIT_AS, (bound, bound))
+        memory = bound
     except (ValueError, OSError, AttributeError):
         pass
     try:
@@ -331,15 +377,23 @@ def _child() -> dict:
     if not 0 <= size <= limits.max_bytes:
         return {"v": 1, "status": "bad_input"}
     summary = header.get("mode") == "summary"
+    if not _bound_kernel(header.get("bound_kernels") or ()):
+        return {"v": 1, "status": "no_memory_bound", "platform": sys.platform[:32]}
     memory, cpu = _set_limits(limits, int(header["address_space"]))
-    data = _read_exact(stdin, size + 1)
-    if len(data) != size:
-        return {"v": 1, "status": "bad_input"}
-    from . import adapters
-    if header.get("external"):
-        adapters.load_external(header["external"])
+    if not memory:
+        return {"v": 1, "status": "no_memory_bound", "platform": sys.platform[:32]}
+    try:
+        data = _read_exact(stdin, size + 1)
+        if len(data) != size:
+            return {"v": 1, "status": "bad_input"}
+        from . import adapters
+        if header.get("external"):
+            adapters.load_external(header["external"])
+        external = list(adapters.loaded_external())
+    except MemoryError:                 # the bound just set was reached before the decode: the verdict names it
+        return {"v": 1, "status": "resources", "memory_limit": True, "memory_bytes": memory}
     started = time.perf_counter()
-    out = {"v": 1, "memory_limit": memory, "cpu_limit": cpu, "external": list(adapters.loaded_external())}
+    out = {"v": 1, "memory_limit": True, "memory_bytes": memory, "cpu_limit": cpu, "external": external}
     gaps: list = []
     remove = adapters.on_gap(lambda detected, outcome: gaps.append((detected.format, outcome)))
     try:
