@@ -761,27 +761,73 @@ def _cli_words(fn, *args, **kwargs):
         raise
 
 
+# The owner's rule (2026-12-04): a person does not choose the kind of research. `--mode` stays parseable, hidden from
+# --help, so an old script gets this sentence (exit 2, nothing queued) rather than a usage error.
+ASK_MODE_REFUSED = ("--mode is no longer accepted: NeuroSciFi chooses the kind of research from the question. Run the "
+                    "same command without --mode.")
+MONITOR_MODE_REFUSED = ("--mode is no longer accepted: every new monitor is a continuous investigation. Run the same "
+                        "command without --mode.")
+
+# The kinds' names as a person reads them (console.js MODE_LABELS; keep both in step).
+KIND_NAMES = {"quick_lookup": "Quick lookup", "deep_research": "Deep research", "fact_verification": "Check a claim",
+              "comparative": "Compare options", "scientific": "Scientific literature",
+              "technical": "Technical (packages, releases, advisories)", "continuous": "Continuous investigation",
+              "change_detection": "What changed", "gap_resolution": "Fill a knowledge gap"}
+
+
+def _refuse_mode(handler, sentence):
+    """The handler, except that a command given --mode prints `sentence` on stderr and exits 2 before anything is
+    opened or queued."""
+    def wrapped(args):
+        if getattr(args, "mode", None) is not None:
+            print(sentence, file=sys.stderr)
+            return 2
+        return handler(args)
+    return wrapped
+
+
+def chosen_words(task) -> list[str] | None:
+    """How the kind of a task submitted without one was chosen, in two lines a person reads (kind_choice's record:
+    the kind's name and the reason, then who chose); None for a task with no record (the kind_choice switch off)."""
+    choice = task.get("choice") if isinstance(task, dict) else None
+    if not choice:
+        return None
+    if choice["by"] == "model":
+        who = "Chosen by the local model."
+    elif choice.get("fallback"):
+        who = f"Chosen from the wording; the local model was not used: {choice['fallback_words']}."
+    else:
+        who = "Chosen by a fixed rule."
+    return [f"{KIND_NAMES.get(choice['mode'], choice['mode'])}: {choice['because_words']}", who]
+
+
+def _with_choice(task):
+    words = chosen_words(task)
+    return task | {"chosen": words} if words else task
+
+
 def _ask(db, a, now):
-    """Submit and run a research task. A question about how the individual's own understanding changed is answered
-    from the stored history (evolution.changes; --mode researches it on the web instead: T1-04). A question that
-    only points back ("Is that version secure?") is refused with a request to name the subject: a command line has
-    no earlier question to take it from (T1-10)."""
+    """Submit and run a research task; the kind is chosen from the question (kind_choice), and the output says how
+    (`chosen`). A question about how the individual's own understanding changed is answered from the stored history
+    (evolution.changes; --web researches it on the web instead: T1-04). A question that only points back ("Is that
+    version secure?") is refused with a request to name the subject: a command line has no earlier question to take
+    it from (T1-10)."""
     from . import evolution, intent, orchestrator
-    topic = intent.history_topic(a.objective) if a.mode is None else None
+    topic = None if a.web else intent.history_topic(a.objective)
     if topic:
         return {"kind": "history", "objective": " ".join(a.objective.split()), "topic": topic,
                 "history": evolution.changes(db, topic, now),
                 "note": "answered from stored knowledge versions, evidence and hypotheses; no web search was made "
-                        "(pass --mode to research the question on the web)"}
+                        "(add --web to research the question on the web)"}
     follow = intent.followup(a.objective)
     if follow:
         raise ValidationError(follow["clarify"])
     budget = _json_arg(a.budget_json, "--budget-json") if a.budget_json else None
-    task = _cli_words(orchestrator.submit, db, a.objective, now, mode=a.mode, budget=budget, origin="cli",
+    task = _cli_words(orchestrator.submit, db, a.objective, now, budget=budget, origin="cli",
                       authorization=orchestrator.AUTHORIZED_DISCLOSURE if a.allow_private_terms else None)
     if a.queue:
-        return task | {"note": "queued for the worker (nsf web work)"}
-    return _with_caution(db, _run_task(db, a, task["id"]))
+        return _with_choice(task) | {"note": "queued for the worker (nsf web work)"}
+    return _with_choice(_with_caution(db, _run_task(db, a, task["id"])))
 
 
 def _with_caution(db, task):
@@ -979,7 +1025,7 @@ def _monitor(db, a, now):
     from . import scheduler
     if a.monitor_action == "add":
         budget = _json_arg(a.budget_json, "--budget-json") if a.budget_json else None
-        return scheduler.monitor_add(db, a.topic, now, interval=a.interval_hours * 3600.0, mode=a.mode,
+        return scheduler.monitor_add(db, a.topic, now, interval=a.interval_hours * 3600.0, mode="continuous",
                                      budget=budget, authorized_by="owner")
     if a.monitor_action == "list":
         return scheduler.monitor_list(db, status=a.status)
@@ -1125,7 +1171,7 @@ def _switch(p, name, dest, help_on, help_off):
 
 def register(sub):
     from ..instance.cli import run, with_db
-    from .types import MODES, QUERY_KINDS
+    from .types import QUERY_KINDS
     web = sub.add_parser("web", help="Web Cortex: governed public-web research (off until enabled)")
     wsub = web.add_subparsers(dest="web_command", required=True, metavar="WEB_COMMAND")
 
@@ -1185,9 +1231,14 @@ def register(sub):
     p.add_argument("url")
     p.add_argument("--markdown", action="store_true", help="include the Markdown reading view")
 
-    p = cmd("ask", _ask, "submit a research task and run it here (or --queue it for the worker)")
+    p = cmd("ask", _ask, "submit a research task and run it here (or --queue it for the worker); the kind of research "
+                         "is chosen from the question")
+    p.set_defaults(handler=_refuse_mode(p.get_default("handler"), ASK_MODE_REFUSED))
     p.add_argument("objective")
-    p.add_argument("--mode", choices=MODES)
+    p.add_argument("--mode", help=argparse.SUPPRESS)
+    p.add_argument("--web", action="store_true",
+                   help="research the question on the web even when it asks how this individual's own understanding "
+                        "changed (answered from stored history otherwise)")
     p.add_argument("--budget-json", help='budget fields, e.g. {"max_pages": 4}')
     p.add_argument("--queue", action="store_true", help="only enqueue; `nsf web work` runs it")
     p.add_argument("--allow-private-terms", action="store_true",
@@ -1260,10 +1311,11 @@ def register(sub):
         q.set_defaults(handler=with_db(_monitor))
         return q
 
-    q = monitor_cmd("add")
+    q = monitor_cmd("add")      # every new monitor is a continuous investigation; saved ones keep their kind
+    q.set_defaults(handler=_refuse_mode(q.get_default("handler"), MONITOR_MODE_REFUSED))
     q.add_argument("topic")
     q.add_argument("--interval-hours", type=_hours, required=True)
-    q.add_argument("--mode", choices=MODES, default="continuous")
+    q.add_argument("--mode", help=argparse.SUPPRESS)
     q.add_argument("--budget-json")
     monitor_cmd("list").add_argument("--status", choices=("proposed", "active", "paused", "stopped"))
     for action in ("pause", "resume", "stop"):
