@@ -851,7 +851,7 @@ nsf llm usage                                                 # token ledger
 
 ## 7. Adaptive inference policy
 
-Four settings decide how much model work a call gets and when, by who is waiting for it and by what there is to
+Five settings decide how much model work a call gets and when, by who is waiting for it and by what there is to
 judge. Each is per individual,
 has a default and one command that restores the 0.7.0 behaviour. None of them changes the guard (§3).
 
@@ -861,6 +861,7 @@ has a default and one command that restores the 0.7.0 behaviour. None of them ch
 | `critique_voice` (inference setting) | on: a spoken answer gets the critique pass like any other | Off: for a task whose origin is `voice` or `pocket-voice` the critique call is not made, so a spoken answer costs one model call. `critique` is then `{status: skipped, reason: "spoken answer: the critique pass is off for voice (nsf llm config --critique-voice turns it on)"}`. The critique's marks are shown by the console and Pocket and are never spoken | `nsf llm config --critique-voice` (off: `--no-critique-voice`) |
 | `critique_restatements` (inference setting) | off: the critique judges only accepted sentences that are not restatements (§3), and makes no call when there is none | On: every accepted sentence is numbered and judged, as in 0.7.0. Off, `critique` carries `judged` and `restatements` when a restatement was left out (otherwise it is the 0.7.0 record); an answer made only of restatements gets `{status: skipped, reason: "nothing to judge: all N sentence(s) restate their cited claims word for word, …", judged: 0, restatements: N}` and one model call. The answer call, the guard and the gaps the answer call names are the same in both settings | `nsf llm config --critique-restatements` (default: `--no-critique-restatements`) |
 | `memory_check` (web setting) | on; it does nothing without a configured answer model or with `reasoning` off | Before memory answers a question without the web, the answer model confirms that a chosen statement states the answer to exactly what is asked. It can only send a question to the web, never the reverse ([MEMORY_INTEGRATION §5.2](../web-cortex/MEMORY_INTEGRATION.md#52-the-memory-answer-check-memory_gatepy)) | `nsf web config --no-memory-check` |
+| `kind_choice` (web setting) | on; without a configured answer model or with `reasoning` off no call is made and the wording rules' kind is recorded with the reason (`fallback` `no_model` or `reasoning_off`); only the switch off records nothing | For a research question that arrives without a kind, the answer model chooses the kind of research and a reason from fixed lists (purpose `research_kind`); the wording rules are the fallback (§7, "Research-kind choice"; ADR-109) | `nsf web config --set kind_choice=false` |
 
 **Background priority.** The value only has an effect on a server that schedules by priority; `deploy/vllm` starts
 vLLM that way (§4; roll back there with `NSF_VLLM_SCHEDULING=fcfs`). Measured on that server
@@ -931,7 +932,18 @@ remaining time budget), purpose `memory_gate` in the ledger, with the background
 Any failure, a missing model or less than 1 s of budget leaves the lexical decision as it was, and the task's
 `decision` event records the outcome as `memory_check`.
 
-`nsf llm status` shows the two inference settings under `reasoning`; `nsf web config` shows `memory_check`.
+**Research-kind choice.** One structured call, purpose `research_kind` in the ledger, at most 40 tokens, temperature 0,
+with a hard wall-clock limit of 2.5 s on the wait, counted from the start of the submission (`kind_choice.WAIT`; Pocket 1.5 s; a
+spoken turn, origin `voice` or `pocket-voice`, 0 s: it gets the wording rules at once). With less than 0.5 s left
+(`MIN_LEFT`) the model is not asked. The limit bounds the wait, not the call: the caller is released at the limit
+and the abandoned call ends on its own (ADR-109, Consequences). The call carries the question and six counts and yes/no facts about what is
+remembered (`remembered`, `stale`, `disputed`, `answered`, `two_sides`, `asked_before`), never a remembered statement,
+source, name or address, and its row in the ledger has no task id (the task does not exist yet). The reply is a JSON
+object of exactly a kind and a reason code that fits it, validated against a schema with one branch per kind. Any
+failure leaves the wording rules' kind, with the reason recorded in the task's `choice`
+(`docs/architecture/API_CONTRACTS.md` §8).
+
+`nsf llm status` shows the two inference settings under `reasoning`; `nsf web config` shows `memory_check` and `kind_choice`.
 
 ## 8. Remote providers: live contract (2026-11-22)
 

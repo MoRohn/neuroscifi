@@ -563,7 +563,20 @@ unaffected.
   "same" | "conflict", similarity, score, score_back}]`). With the switch off the summary has neither key.
 
 `POST /api/web/config` accepts only the four switches listed above and `pocket_recent` (ADR-053, §13); `memory_check` is set with
-`nsf web config --memory-check|--no-memory-check`.
+`nsf web config --memory-check|--no-memory-check`. `kind_choice` is not one of the switches that route accepts
+(`console/server.py` `WEB_SWITCHES`); it is set with `nsf web config --set kind_choice=false` (`true` turns it back on).
+
+- A task submitted without a kind (`orchestrator.get`, and the `submitted` event's detail) carries `choice` when the
+  `kind_choice` web setting is on (default true; `nsf web config --set kind_choice=false`): `{mode, by, because,
+  because_words, rules_mode, fallback?, fallback_words?}`. `mode` is the kind the task has; `by` is `"model"` or
+  `"rules"`; `because` is a reason code (`asks_if_true`, `memory_disputed`, `memory_stale`, `compares`, `thorough`,
+  `studies`, `software`, `short`, `changed`, `keep_informed`; null when the rules' own reason has none) and
+  `because_words` our fixed words for it (null whenever `because` is), never text the model wrote; `rules_mode` is the kind the wording rules gave.
+  `fallback` is present exactly when the model was to choose and the rules did instead (`no_model`, `reasoning_off`,
+  `no_time`, `private`, `already_open`, `starting`, `timeout`, `error`, `cut_short`, `unusable`), with `fallback_words`;
+  a record by `"rules"` without `fallback` is one of the two local routing rules (keep watching; the system's own
+  dependencies). `choice` is absent when the task was given a kind, or `kind_choice` was off. The inference ledger
+  has the purpose `research_kind` for the call (ADR-109).
 
 **Forecasts as read (ADR-046).** Additive, nothing renamed or removed:
 - Web setting `calibrated_forecasts` (boolean, default true; `nsf web config --set calibrated_forecasts=false`).
@@ -689,7 +702,7 @@ prompt_tokens, completion_tokens, latency_ms, first_token_ms, attempts, tokens_p
 priority, cached_tokens}`. `provider` is `chat`, `embed` or `rerank`; `priority` is the value sent with the request
 (`null`: none); `cached_tokens` is the prompt tokens the server took from its prefix cache (`null`: not reported).
 The three last fields are `null` in rows written by 0.7.0. Purposes added: `memory_gate` (the memory-answer check),
-`memory_embed`, `memory_query` and `memory_rerank` (semantic retrieval). No row holds prompt, answer or memory text.
+`memory_embed`, `memory_query` and `memory_rerank` (semantic retrieval), `research_kind` (the choice of the kind of research, ADR-109). No row holds prompt, answer or memory text.
 
 Gateway calls: `Gateway.chat(..., priority=None)` sends `priority` only for a positive integer.
 `Gateway.embed(texts, *, purpose, input_type=None, timeout=None) -> list[list[float]]` (POST `/embeddings`) and
