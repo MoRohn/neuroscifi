@@ -4,6 +4,7 @@ gate is in exactly one row of the list, a row's slices are the whole row, and th
 list and nowhere else."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ _spec.loader.exec_module(ci_shards)
 
 WORKFLOW = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
 CHECK = (ROOT / "scripts" / "check.sh").read_text()
+MACOS = (ROOT / ".github" / "workflows" / "macos.yml").read_text()
 
 
 def files_of(args: list) -> set:
@@ -83,6 +85,93 @@ def test_the_workflow_takes_its_test_jobs_from_the_list_and_the_gate_keeps_its_o
     assert WORKFLOW.count("bash scripts/check.sh") == 1 and 'NSF_CHECK_NO_PYTEST: "1"' in WORKFLOW
     # for a person the gate is still one command that runs every test
     assert '"$PY" -m pytest -q --ignore=tests/e2e' in CHECK and '[ -z "${NSF_CHECK_NO_PYTEST:-}" ]' in CHECK
+
+
+# The macOS workflow (brief MS-05) is informational: it runs the same test jobs on macOS, keeps no credentials, uses
+# no secrets, and cannot turn a commit red until its gate is switched on. ci.yml is the gate and stays Linux only.
+def test_the_macos_workflow_takes_its_test_jobs_from_the_same_list_and_passes_them_as_ci_does():
+    assert 'echo "tests=$(python3 scripts/ci_shards.py tests)" >> "$GITHUB_OUTPUT"' in MACOS
+    assert "matrix: ${{ fromJSON(needs.plan.outputs.tests) }}" in MACOS
+    assert "ci_shards.py e2e" not in MACOS and "needs.plan.outputs.e2e" not in MACOS     # the browser row: Linux only
+    assert MACOS.count("NSF_TEST_SLICE: ${{ matrix.slice }}") == 1
+    assert "PYTEST_ARGS: ${{ matrix.args }}" in MACOS and "pytest -q $PYTEST_ARGS" in MACOS
+
+
+def test_every_checkout_of_the_macos_workflow_keeps_no_credentials_and_it_uses_no_secrets():
+    code = re.sub(r"(?m)(^|\s)#.*$", "", MACOS)                            # without the comments
+    checkouts = code.count("uses: actions/checkout@")
+    kept_out = re.findall(r"- uses: actions/checkout@v4\n {8}with:\n {10}persist-credentials: false\n", code)
+    assert checkouts == len(kept_out) == code.count("persist-credentials: false") >= 3
+    assert "secrets." not in MACOS
+    assert "\npermissions:\n  contents: read\nconcurrency:" in MACOS and MACOS.count("permissions:") == 1
+
+
+def macos_job(job: str) -> str:
+    """One job of macos.yml, from its key to the blank line after it."""
+    return MACOS.split(f"\n  {job}:\n", 1)[1].split("\n\n  ", 1)[0]
+
+
+def test_the_macos_workflow_cannot_turn_a_commit_red_until_its_gate_is_switched_on():
+    assert not re.search(r"^ {4}continue-on-error:", MACOS, re.M)          # never at job level
+    assert re.search(r"^ {8}continue-on-error: \$\{\{ env\.MACOS_SUITE_GATES != '1' \}\}\n {8}timeout-minutes: \d+.*\n"
+                     r" {8}run: .*pytest -q", MACOS, re.M)                 # the suite's test step
+    assert 'MACOS_SUITE_GATES: "0"' in MACOS
+
+
+def test_a_hung_test_or_probe_ends_its_step_before_its_job_ends():
+    """A job that passes its timeout fails whatever its steps' continue-on-error says: the test step and the probe
+    step each have a limit below their job's, so the step ends first and the uploads still run."""
+    for job, step in (("suite", r"continue-on-error: \$\{\{ env\.MACOS_SUITE_GATES != '1' \}\}\n {8}"
+                                r"timeout-minutes: (\d+).*\n {8}run: .*pytest -q"),
+                      ("probes", r"timeout-minutes: (\d+).*\n {8}run: \|\n.*\n.*run_all\.py")):
+        text = macos_job(job)
+        job_limit = int(re.search(r"^    timeout-minutes: (\d+)", text, re.M).group(1))
+        step_limit = re.search(step, text)
+        assert step_limit and int(step_limit.group(1)) < job_limit, job
+
+
+def test_no_run_on_main_cancels_another_and_other_branches_keep_only_the_newest():
+    block = MACOS.split("\nconcurrency:\n", 1)[1].split("\nenv:\n", 1)[0]
+    assert block == ("  group: macos-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.run_id || "
+                     "'latest' }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}")
+
+
+def test_no_expression_is_spliced_into_a_shell_command():
+    """Values reach `run:` through `env:` only, so no branch name, commit message or matrix value becomes code."""
+    runs, lines = [], MACOS.splitlines()
+    for k, line in enumerate(lines):
+        found = re.match(r"^( *)(?:- )?run: ?(.*)$", line)
+        if not found:
+            continue
+        indent, body = len(found.group(1)), [found.group(2)]
+        if found.group(2).strip() == "|":                                  # a block: its deeper-indented lines
+            for deeper in lines[k + 1:]:
+                if deeper.strip() and len(deeper) - len(deeper.lstrip()) <= indent:
+                    break
+                body.append(deeper)
+        runs.append("\n".join(body))
+    assert len(runs) >= 10
+    for body in runs:
+        assert "${{" not in body, body
+    assert not re.search(r"github\.event\.|github\.head_ref|github\.ref_name", MACOS)
+
+
+def test_the_macos_workflow_runs_the_probes_on_every_push_and_the_suite_on_main_nightly_and_by_hand():
+    on = MACOS.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+    assert re.findall(r"^  (\w+):", on, re.M) == ["push", "schedule", "workflow_dispatch"]   # no pull_request
+    assert "pull_request" not in MACOS
+    def head(job):                                                         # a job's keys before its steps
+        return MACOS.split(f"\n  {job}:\n", 1)[1].split("\n    steps:\n", 1)[0]
+
+    off_branch = "github.event_name != 'push' || github.ref == 'refs/heads/main'"
+    assert "if:" not in head("probes")
+    assert f"    if: {off_branch}\n" in head("plan") and f"    if: {off_branch}\n" in head("suite")
+    assert f"    if: always() && ({off_branch})\n" in head("summary") and "    needs: suite\n" in head("summary")
+    assert set(re.findall(r"runs-on: (\S+)", MACOS)) == {"macos-26", "ubuntu-latest"}   # named, not macos-latest
+
+
+def test_ci_yml_stays_linux_only():
+    assert set(re.findall(r"runs-on: (\S+)", WORKFLOW)) == {"ubuntu-latest"} and "macos" not in WORKFLOW
 
 
 class Item:
