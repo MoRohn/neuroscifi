@@ -1157,7 +1157,10 @@ def issue_invitation(server, open_setup=True) -> str:
 
 
 def open_control(server, db):
-    """Listen on control_path(db) for `nsf pocket invite`; None (with a note on stderr) when it cannot."""
+    """Listen on control_path(db) for `nsf pocket invite`; None (with a note on stderr) when it cannot. One request
+    that fails (any exception) is refused and logged once per kind; the channel keeps answering. So it does after a
+    failed accept (no file descriptor left, for example), logged once per kind when it fails again 0.1 s later: only
+    shutting the socket down or closing it ends the channel."""
     path = control_path(db)
     try:
         _private_folder(path.parent)
@@ -1182,13 +1185,34 @@ def open_control(server, db):
         print(f"nsf-pocket: `nsf pocket invite` is unavailable for this bridge: {error.strerror or error}",
               file=sys.stderr, flush=True)
         return None
+    failed = set()
+
+    def note(what, kind):
+        if (what, kind) not in failed:        # one line per kind of failure, not one per request
+            failed.add((what, kind))
+            try:
+                print(f"nsf-pocket: {what} ({kind})", file=sys.stderr, flush=True)
+            except Exception:                 # noqa: BLE001 - a closed or broken stderr must not end the channel
+                pass
 
     def serve():
+        failing = False
         while True:
             try:
                 conn, _ = sock.accept()
-            except OSError:
-                return                        # closed at shutdown
+            except Exception as error:        # noqa: BLE001 - also MemoryError while Python builds the socket object
+                code = getattr(error, "errno", None)
+                if code == errno.EINVAL:
+                    return                    # shut down: a listener that answers EINVAL can never accept again
+                time.sleep(0.1)               # a lasting error (no file descriptor left) must not spin a core
+                if sock.fileno() == -1:
+                    return                    # closed at shutdown
+                if failing:                   # failed twice with the socket open: not a passing error
+                    note("the local control channel could not accept a request",
+                         errno.errorcode.get(code) or type(error).__name__)
+                failing = True                # EMFILE, ENFILE, ENOBUFS, ENOMEM: the channel keeps accepting
+                continue
+            failing = False
             with conn:
                 try:
                     conn.settimeout(5)
@@ -1207,6 +1231,8 @@ def open_control(server, db):
                         conn.sendall(b'{"error": "unknown request"}\n')
                 except OSError:
                     pass
+                except Exception as error:            # noqa: BLE001 - one request fails, the control channel stays
+                    note("a local `nsf pocket` request failed", type(error).__name__)
     threading.Thread(target=serve, daemon=True).start()
     return sock, path
 
