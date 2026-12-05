@@ -526,6 +526,35 @@ PANELS = [((1440, 900), "overview", "ltr"), ((820, 1180), "overview", "ltr"), ((
             for d in ("ltr", "rtl")]]
 
 
+# The open panel is measured again in the frame after its host moves (the entity's word taking another line when the
+# state arrives, a notice opening above it). Between the move and that frame a script reads the panel at its old
+# height, cut at the screen's end: on CI's run of b85dfaa, Close was read 8.6 px past a 390 px screen, the panel
+# exactly one line of the word (29.3 px at 135 %) lower than where it had been fitted. A person sees at most one
+# frame of that. So a row is scrolled to and its place read two frames later, until it is whole inside the screen
+# or sixty tries are spent. Where the page cannot scroll the host (sticky beside a Workspace page, or in the header)
+# only the panel is scrolled and the page must not have moved: a panel that stays cut then fails by the whole cut,
+# not rescued by a scroll of the page that happens to measure it again.
+REACHED = """async (e, pageMayScroll) => { const p = e.closest('.pc-panel'), y0 = scrollY; let b;
+    for (let tries = 0; tries < 60; tries += 1) {
+        if (pageMayScroll) e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        else { const pr = p.getBoundingClientRect(), r = e.getBoundingClientRect();
+            if (r.bottom > pr.bottom) p.scrollTop += r.bottom - pr.bottom;
+            else if (r.top < pr.top) p.scrollTop -= pr.top - r.top; }
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        b = e.getBoundingClientRect();
+        if (b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth) break;
+    }
+    return { x: b.x, y: b.y, width: b.width, height: b.height, pageMoved: scrollY - y0 }; }"""
+
+
+def reached(row, page_may_scroll):
+    """The row's box once it is whole inside the screen, or its last box when it never was. On Presence and Voice the
+    entity stands in the page's flow and the page may scroll to the row; elsewhere only the panel does."""
+    r = row.evaluate(REACHED, page_may_scroll)
+    assert page_may_scroll or r["pageMoved"] == 0, ("the page scrolled to reach a row of a panel it cannot scroll", r)
+    return r
+
+
 @pytest.mark.parametrize("size,dest,direction", PANELS, ids=[f"{d}-{w}x{h}-{r}" for (w, h), d, r in PANELS])
 def test_the_entity_s_panel_opens_inside_the_screen_with_every_row_reachable(console, new_page, size, dest, direction):  # noqa: F811
     """Fix round item 10 (§4, §5.1): in the header the compact host is centred on the header's width and its panel,
@@ -558,8 +587,7 @@ def test_the_entity_s_panel_opens_inside_the_screen_with_every_row_reachable(con
         start = (box["x"], toggle["x"]) if direction == "ltr" else (box["x"] + box["width"], toggle["x"] + toggle["width"])
         assert abs(start[0] - start[1]) <= 8, (direction, box, toggle)
     for row in panel.locator("select, input, .pc-close").all():
-        row.scroll_into_view_if_needed()
-        r = row.bounding_box()
+        r = reached(row, dest in ("presence", "voice"))
         assert r["y"] >= 0 and r["y"] + r["height"] <= h, r
         assert r["x"] >= 0 and r["x"] + r["width"] <= w, r              # whole, not only its centre point
         assert row.evaluate("""e => { const r = e.getBoundingClientRect();
@@ -631,8 +659,7 @@ def test_the_entity_s_panel_ends_inside_the_screen_whatever_the_text_size(consol
             assert moved > 8, moved
             page.wait_for_function(inside)
     close = panel.locator(".pc-close")
-    close.scroll_into_view_if_needed()
-    box = close.bounding_box()
+    box = reached(close, dest in ("presence", "voice"))
     assert box["y"] >= 0 and box["y"] + box["height"] <= page.viewport_size["height"], box
     close.click()
     expect(panel).to_be_hidden()
