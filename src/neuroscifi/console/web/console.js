@@ -59,9 +59,9 @@ function s(tag, attrs = {}, ...kids) {
   for (const kid of kids) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
   return el;
 }
-
+// A table's box (.tablewrap) is a size container: WebKit lays a NEW one out first without its content, and clamps the page's scroll to that shorter page (package CW: at Research's end every redraw of a table threw the page up by the table's height, 1422 px at 390x844); the place is kept when the page fell further than it got shorter (a real clamp, Chromium's scroll anchoring: never more)
 function fill(slot, ...nodes) {
-  slot.replaceChildren(...nodes.flat().filter((n) => n !== null && n !== undefined && n !== false));
+  const at = nodes.flat().some((n) => n instanceof Element && (n.matches('.tablewrap') || n.querySelector('.tablewrap') !== null)) ? [scrollY, document.documentElement.scrollHeight] : null; slot.replaceChildren(...nodes.flat().filter((n) => n !== null && n !== undefined && n !== false)); if (at && at[0] - scrollY > at[1] - document.documentElement.scrollHeight + 1) scrollTo(scrollX, at[0]);
   slot.removeAttribute('aria-busy');
 }
 
@@ -3204,7 +3204,7 @@ function showHistory(t) {
   const versions = subjects.flatMap((s) => (s.versions ?? []).map((v) => [`v${v.version}`, cap(v.status),
     v.statement, fmtTime(v.times?.valid_from), v.superseded_by ? `#${v.superseded_by}` : '—']));
   const events = subjects.flatMap((s) => s.timeline ?? []).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).slice(-20);
-  slot.replaceChildren(
+  fill(slot,
     h('h3', { id: 'h-history', text: `What changed in the understanding of “${t.topic}”` }),
     h('p', { id: 'historySummary', text: hist.summary?.text ?? '' }),
     h('p', { class: 'sub', text: `${hist.summary?.label ?? ''} Taken from stored versions, supersessions, evidence and hypotheses; no web search was made.` }),

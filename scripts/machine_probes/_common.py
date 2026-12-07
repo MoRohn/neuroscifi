@@ -15,8 +15,8 @@ and ignores every SIGTERM after the first, so a second one cannot cut the cleanu
 
 Worst cases, in seconds, with the timeouts below (run_all.py's per-probe limit is 300): second_account() 176 (three
 looks of at most 17, one list 5, create 60, delete 60); sudo_and_accounts 191; listener_owner 266; peer_credentials
-241; launchd 225; bash32 240; rlimits 180; sandbox 120; memory_facts 75; hostname 15; the others run no command. All
-together 1553 s."""
+241; launchd 225; bash32 240; http_server_start 288; rlimits 180; sandbox 120; memory_facts 75; hostname 15; the
+others run no command. All together 1841 s."""
 import json
 import os
 import platform
@@ -100,8 +100,25 @@ def not_applicable(probe: str, why: str) -> None:
     emit(probe, "unsupported", {"reason": f"not applicable on {sys.platform}: {why}"})
 
 
-def hosted_runner() -> bool:
-    return os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+def hosted_runner(environ=None) -> bool:
+    """The two variables GitHub sets on its hosted runners; `environ` defaults to this process's environment."""
+    environ = os.environ if environ is None else environ
+    return environ.get("GITHUB_ACTIONS") == "true" and environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+
+
+# Cases of a read-only probe that would send something of this computer out of it (http_server_start's
+# socket.getfqdn() asks the network's name service for this computer's own name): they run only on a GitHub-hosted
+# runner, a throwaway machine; anywhere else the case is recorded as not run, with this reason.
+HOSTED_ONLY_CASES = {
+    "getfqdn_own_name": "asks the network's name service for this computer's name; run only on a GitHub-hosted runner",
+}
+
+
+def cases_to_run(cases, environ=None) -> list:
+    """`cases` less the HOSTED_ONLY_CASES, unless the evidence (`environ`, default this process's) is a hosted
+    runner's. A pure function of its arguments."""
+    hosted = hosted_runner(environ)
+    return [case for case in cases if hosted or case not in HOSTED_ONLY_CASES]
 
 
 def _stop_on_sigterm(signum, frame):

@@ -251,9 +251,11 @@ def test_each_change_of_the_line_is_announced_once(spark, new_page):
 
 # ---- the microphone ---------------------------------------------------------------------------------------------------
 
+# on MediaDevices.prototype: WebKit can collect navigator.mediaDevices' script wrapper, and a counter set on it with it
+# (test_console_composer_e2e.py COUNT_CAPTURES, package CW)
 COUNT_CAPTURES = """() => { window.__captures = 0;
-    const md = navigator.mediaDevices, real = md.getUserMedia.bind(md);
-    md.getUserMedia = (c) => { window.__captures += 1; return real(c); }; }"""
+    const md = MediaDevices.prototype, real = md.getUserMedia;
+    md.getUserMedia = function (c) { window.__captures += 1; return real.call(this, c); }; }"""
 # the test's Spark has no voice address: it also answers what the client sends of the engine's fake microphone (silence
 # in Chromium; a tone in Playwright's WebKit, which the client hears as speech and uploads: two 404s before this line)
 ALLOWED = """() => { const c = window.__nsfVoice.client;
