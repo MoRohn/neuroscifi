@@ -297,9 +297,13 @@ def test_poll_resumes_when_shown(research, new_page):
 
 # ---- the microphone (D4) ---------------------------------------------------------------------------------------------
 
+# Counted on MediaDevices.prototype, not on the navigator.mediaDevices object: WebKit collects that object's script
+# wrapper when no script holds it, and a property set on it goes with it (package CW, measured in Playwright's WebKit:
+# the counter was gone after the visit to Voice, and the allowed tap captured through the native getUserMedia, its
+# track live, with the counter at 0)
 COUNT_CAPTURES = """() => { window.__captures = 0;
-    const md = navigator.mediaDevices, real = md.getUserMedia.bind(md);
-    md.getUserMedia = (c) => { window.__captures += 1; return real(c); }; }"""
+    const md = MediaDevices.prototype, real = md.getUserMedia;
+    md.getUserMedia = function (c) { window.__captures += 1; return real.call(this, c); }; }"""
 # a voice session the page may capture in, with the reply spoken (O31): the server's session and lease answered here
 ALLOWED = """() => { const c = window.__nsfVoice.client;
     c.t.post = async (op) => (op === 'capture' ? { granted: true } : {});
@@ -436,6 +440,14 @@ COVERED = """() => { const f = document.getElementById('askForm').getBoundingCli
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return null;
     return r.top >= f.top - 0.5 && r.bottom <= f.bottom + 0.5 ? (e.id || e.textContent.trim().slice(0, 40)) : null; }"""
+# The contract after a Tab, its deadline counted in animation frames: the focus is clear of the box by the second frame
+# after the Tab (window.__tabFrame is set to -1 before it; the first call is at once, then one per frame). Chromium scrolls
+# a control reached by Tab into view inside the Tab; WebKit in the rendering update after it, after that update's
+# animation frame and before its paint, and Playwright's WebKit runs those updates up to 460 ms apart (package CW,
+# measured on Research at 390x844: 60 Tabs, the scroll 8-15 ms after the focus, the next frame 350 ms later; never later
+# than the second frame in either engine, Chromium always at once). The frames themselves must come within 2 s.
+CLEAR_BY_FRAME_2 = f"""() => {{ window.__tabFrame += 1;
+    return ({COVERED})() === null ? 'clear' : window.__tabFrame >= 2 ? 'covered at the second frame' : false; }}"""
 
 
 @pytest.mark.parametrize("size", [(390, 844), (1440, 900), (844, 390)], ids=["phone", "desktop", "sideways"])
@@ -452,13 +464,16 @@ def test_nothing_focused_is_hidden_under_the_ask_box(research, new_page, size):
     page.locator("#h-research").focus()
     hidden = []
     for _ in range(60):
+        page.evaluate("window.__tabFrame = -1")
         page.keyboard.press("Tab")
         # each Tab waits for the settled state, with a deadline: a covered focus is clear within frames (worst measured
-        # on Pocket's twin: 2 frames, ASK-B round 2)
+        # on Pocket's twin: 2 frames, ASK-B round 2; CLEAR_BY_FRAME_2)
         try:
-            page.wait_for_function(f"() => ({COVERED})() === null", timeout=250)
+            settled = page.wait_for_function(CLEAR_BY_FRAME_2, polling="raf", timeout=2000).json_value()
         except PlaywrightTimeoutError:
-            hidden.append(page.evaluate(COVERED) or "covered for 250 ms")
+            settled = "no second frame within 2 s"
+        if settled != "clear":
+            hidden.append(page.evaluate(COVERED) or settled)
     assert hidden == [], hidden
     assert page.problems == [], page.problems
 
@@ -486,6 +501,13 @@ LOW = """(sel) => { const form = document.querySelector(sel).getBoundingClientRe
 GROW = """(id) => { const f = document.getElementById(id); f.value = Array.from({ length: 8 }, (_, n) => 'line ' + n).join('\\n');
     f.dispatchEvent(new Event('input', { bubbles: true })); }"""
 SETTLE = "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 100))))"
+# The contract before a measure of what follows the dock's height (--ask-h, which the ask box writes from its
+# ResizeObserver, and the console's dock follower): two animation frames, so the rendering update that saw the change
+# has run its observers; the deadline: both frames within 2 s. A wait in ms is not that: Playwright's WebKit ran no
+# rendering update for 360-400 ms after a state line showed (package CW, measured at 390x844 and 1440x900: --ask-h still
+# the old height 200 ms after the scroll, the footer measured under a dock no frame had shown yet).
+FRAMED = """() => new Promise((done, fail) => { setTimeout(() => fail(new Error('no two animation frames within 2 s')), 2000);
+    requestAnimationFrame(() => requestAnimationFrame(() => done())); })"""
 
 
 @pytest.mark.parametrize("size", [(390, 844), (844, 390)], ids=["phone", "sideways"])
@@ -740,6 +762,7 @@ def test_r4_on_research_the_box_stands_on_a_dock_and_nothing_is_hidden_behind_it
     def check(name):
         page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
         page.wait_for_timeout(200)
+        page.evaluate(FRAMED)
         dock, pill = rect(page, "#askForm"), rect(page, "#askForm .ask-bar")
         main = rect(page, "#main")
         text = page.evaluate("""() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('footer.foot'));
@@ -944,9 +967,9 @@ def test_b6_a_microphone_start_in_flight_cannot_go_live_after_the_lock(console, 
     guards is voice-client.mjs (that synchronous step), not lock(): it passed before lock() changed in fix round 1, and
     lock()'s own part (micOff called at once, a throw or a rejection caught) is ask_console_check.mjs's lock block."""
     page = new_page(1280, 900)
-    page.add_init_script("""(() => { const md = navigator.mediaDevices, real = md.getUserMedia.bind(md);
-        window.__gum = []; md.getUserMedia = (c) => new Promise((done, fail) => window.__gum.push(() => real(c).then(
-          (s) => { window.__stream = s; done(s); }, fail))); })()""")
+    page.add_init_script("""(() => { const md = MediaDevices.prototype, real = md.getUserMedia;   // as COUNT_CAPTURES
+        window.__gum = []; md.getUserMedia = function (c) { return new Promise((done, fail) => window.__gum.push(() => real.call(this, c).then(
+          (s) => { window.__stream = s; done(s); }, fail))); }; })()""")
     page.goto(console.url)
     landed(page)
     talk = page.locator("#askForm button.nsfv-talk")
@@ -1090,6 +1113,13 @@ ERRORS = "(() => { window.__errors = []; addEventListener('error', (e) => window
 
 
 
+# The contract after End in the confirmation's text, with its deadline: the text's own scroll is at its end within 2 s.
+# WebKit animates the key's scroll, and Playwright's WebKit draws frames only hundreds of ms apart: a fixed 200 ms after
+# the key the text was 3 px short of its end in most runs (package CW's review: 4 runs of 5, also on the source before
+# it). Resolves true at the end, false at the deadline; the measurement that follows says where the text stopped.
+END_WITHIN_2S = """() => new Promise((done) => { const t = document.getElementById('confirmText'), t0 = performance.now();
+    const look = () => { if (t.scrollTop + t.clientHeight >= t.scrollHeight - 1) done(true);
+                         else if (performance.now() - t0 > 2000) done(false); else setTimeout(look, 20); }; look(); })"""
 LONG_CONFIRM = """() => { const r = (id) => { const b = document.getElementById(id).getBoundingClientRect();
     return [b.top, b.bottom]; }; const t = document.getElementById('confirmText'), d = document.getElementById('confirmDialog');
     return { h: innerHeight, title: r('confirmTitle'), text: r('confirmText'), ok: r('confirmOk'), cancel: r('confirmCancel'),
@@ -1141,11 +1171,12 @@ def test_a_very_long_question_scrolls_inside_the_confirmation_with_its_title_and
     assert m["inner"][1] >= (1 if text_size else 3) * m["line"] - 1, ("lines of the question that show", m)
     page.keyboard.press("Shift+Tab")               # from Cancel back to the text: it is the stop before it
     expect(page.locator("#confirmText")).to_be_focused()
+    assert m["inner"][2] == 0, ("the text starts at its top, so the key is what moves it", m)
     page.keyboard.press("End")
-    page.wait_for_timeout(200)
+    reached = page.evaluate(END_WITHIN_2S)
     end = page.evaluate(LONG_CONFIRM)
-    assert end["inner"][2] > 100 and end["inner"][2] + end["inner"][1] >= end["inner"][0] - 1, ("the keyboard reaches "
-                                                                                                "the question's end", end)
+    assert reached and end["inner"][2] > 100 and end["inner"][2] + end["inner"][1] >= end["inner"][0] - 1, (
+        "the keyboard reaches the question's end within 2 s", reached, end)
     assert end["title"] == m["title"] and end["ok"] == m["ok"], ("nothing else moved", m, end)
     page.keyboard.press("Tab")
     expect(page.locator("#confirmCancel")).to_be_focused()
@@ -1246,6 +1277,7 @@ def test_n2_n3_at_the_end_of_research_the_page_s_end_stays_clear_when_the_dock_g
     page.locator("#askObjective").press("Enter")
     expect(line(page)).to_contain_text("Web access is off")
     page.wait_for_timeout(300)                                              # no scrolling here: the page follows
+    page.evaluate(FRAMED)
     grown = clear("with a state")
     assert grown[3] > rest[3], (rest, grown)
     assert page.problems == [], page.problems
@@ -1480,3 +1512,27 @@ def test_a_row_of_the_entity_s_panel_over_the_dock_is_not_covered(console, new_p
     assert after["y"] - before["y"] == 0, ("pageMoved", before, after)
     assert after["brought"] == [], ("the row lies over the dock: nothing is brought into view", after)
     assert page.evaluate("window.__errors") == [], page.evaluate("window.__errors")
+
+
+def test_a_history_answer_with_nothing_stored_says_so_and_writes_no_stray_word(research, new_page):
+    """A question about how the understanding of a topic changed, when nothing is stored on it: the plain sentence and
+    the button to research it, and nothing else. The part that is absent (the timeline) is left out; before package CW
+    the slot was filled without fill(), and the absent part was written into the page as the word "null"."""
+    web_on(research)
+    page = new_page(1280, 800)
+    page.goto(research.url)
+    landed(page)
+    nav.go(page, "research")
+    page.locator("#askObjective").fill("What has changed in your understanding of okapis?")
+    page.locator("#askBtn").click()
+    expect(line(page)).to_contain_text("no web search was made")
+    history = page.locator("#askHistory")
+    expect(history).to_be_visible()
+    expect(history).to_contain_text("No knowledge version about this topic is stored.")
+    expect(history.get_by_role("button", name="Research this on the web now")).to_be_visible()
+    expect(history.locator("table")).to_have_count(0)                      # the "nothing stored" branch, no timeline
+    loose = page.evaluate("""() => [...document.getElementById('askHistory').childNodes]
+        .filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent)""")
+    assert loose == [], ("text written straight into the history card", loose)
+    assert "null" not in history.inner_text() and "undefined" not in history.inner_text(), history.inner_text()
+    assert page.problems == [], page.problems
