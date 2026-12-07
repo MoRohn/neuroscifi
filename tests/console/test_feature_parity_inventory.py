@@ -453,7 +453,10 @@ def pocket_routes():
 
 # ---- what the product code says ----------------------------------------------------------------------------------
 JOIN_NAME = re.compile(r"""["'`]\s*\+\s*([A-Za-z_$][\w.$()?]*)\s*\+\s*["'`]""")   # "a "+name+" b" -> a ${name} b
-JOIN = re.compile(r"""["'`]\)?\s*\+\s*["'`]""")    # "a " + "b" -> a b; agentText('a ') + `b` (template first) -> a b
+JOIN = re.compile(r"""["'`]\s*\+\s*["'`]""")                                    # "a " + "b"    -> a b
+# the agent's words helper around one literal (package W): agentText('a ') + `b` -> 'a ' + `b`, so a sentence whose
+# template comes first and its values after reads as one; only the helper's own call is unwrapped, never another's
+AGENT_CALL = re.compile(r"""agentText\((['"`])((?:\\.|(?!\1)[^\\])*)\1\)""")
 
 
 def product_file(path):
@@ -477,6 +480,7 @@ def said(path):
     if path.endswith(".html"):
         text = html.unescape(re.sub(r"<[^>]+>", "", AGENT_SPAN.sub(r"\1", text)))
     else:
+        text = AGENT_CALL.sub(r"\1\2\1", text)
         text = re.sub(r"""\\(['"])""", r"\1", JOIN.sub("", JOIN_NAME.sub(r"${\1}", text)))
     return " ".join(text.split())
 

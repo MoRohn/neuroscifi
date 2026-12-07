@@ -440,8 +440,8 @@ def test_web_access_stated_off_while_it_is_off_is_kept_off(capsys, home):
     assert rows(db, state.SETTING_KIND) == said
     code, report, _ = setup(capsys, home)
     assert step(report, "web") == {"step": "web", "status": "already done", "enabled": False,
-                                   "detail": "web access is kept off, as you chose (to turn this on: nsf web config "
-                                             "--enable)"}
+                                   "detail": "web access is kept off, as you chose (to turn web access on: nsf web "
+                                             "config --enable)"}
     assert step(report, "autonomy")["status"] == "skipped"
     conn = store.open_existing(db)
     try:
@@ -702,7 +702,7 @@ def test_the_trust_sentence_is_on_the_plan_screen_only_where_upload_is_or_will_b
 
 # ---- the web and autonomy settings after a restore (owner decision 2026-11-30, "Keep current settings") -------------
 
-WEB_KEPT_OFF = "web access is kept off, as you chose (to turn this on: nsf web config --enable)"
+WEB_KEPT_OFF = "web access is kept off, as you chose (to turn web access on: nsf web config --enable)"
 
 
 def web_now(path):

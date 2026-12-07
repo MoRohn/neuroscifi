@@ -192,7 +192,7 @@ def test_a_search_address_the_owner_emptied_by_hand_stays_empty(capsys, home, co
     code, report, _ = setup(capsys, home)
     search = step(report, "search")
     assert code == 0 and search["status"] == "already done" and searxng_url(home) == ""
-    assert search["detail"].endswith("research does not use it, as you set it (use it: nsf web searxng start)")
+    assert search["detail"].endswith("research does not use it, as you chose (use it: nsf web searxng start)")
 
 
 def test_a_dry_run_says_research_would_use_the_search_engine_and_writes_nothing(capsys, home, computer, configured):

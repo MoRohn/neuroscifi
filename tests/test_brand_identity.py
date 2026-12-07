@@ -653,6 +653,9 @@ def test_the_terminal_still_says_neuroscifi():
 # The owner's answers of 2026-12-07 (D3 = b, D5 = a, D10 = b): a sentence about what the agent does uses the agent's
 # words in the terminal, in the voice check and in the figure's accessible name; "NeuroSciFi" stays the product's name.
 # The sixteen sentences held until then: each old sentence is gone and the agent's words are in its file, as written.
+# After the code review of package W, the setup_cli.py sentence about remembering the results you keep (line 1125
+# at that review) was reworded in review L7 ("uses them when making new results"), and presence.mjs moved its
+# value out of the helper's call (L2, the words unchanged): both are pinned as they are now.
 OWNER_2026_12_07 = {
     "src/neuroscifi/presence/web/presence.mjs": (
         ["Presence: ${intent.short}. Show details"],

@@ -571,7 +571,7 @@ deploy/memory/run.sh start && deploy/memory/run.sh wait   # both models; `wait` 
 nsf setup --db PATH                                        # step "memory": done
 ```
 
-`nsf setup` looks for the key file and sends each model one request with a fixed, meaningless text. When both answer it configures them for the individual and switches memory by meaning on. With the embedding model alone it switches on the ranking without the cut and says what is missing; a later run adds the reranker. Without the key file it contacts nothing and says in one line how to add the models. A memory setting you made by hand (`nsf web memory config`) is never changed: the step then reports "kept as you set it". `--no-memory` skips the step; `--memory-embed-url`, `--memory-rerank-url` and `--memory-key-file` name other places. By hand, the same result:
+`nsf setup` looks for the key file and sends each model one request with a fixed, meaningless text. When both answer it configures them for the individual and switches memory by meaning on. With the embedding model alone it switches on the ranking without the cut and says what is missing; a later run adds the reranker. Without the key file it contacts nothing and says in one line how to add the models. A memory setting you made by hand (`nsf web memory config`) is never changed: the step then reports "kept as it is, because setup did not set it". `--no-memory` skips the step; `--memory-embed-url`, `--memory-rerank-url` and `--memory-key-file` name other places. By hand, the same result:
 
 ```sh
 nsf web memory config --enable --embed-url http://127.0.0.1:18441/v1 --rerank-url http://127.0.0.1:18442/v1 \
@@ -658,7 +658,7 @@ Each default below can be reverted on its own. None needs a database change beyo
 | The memory model containers, once started | `deploy/memory/run.sh stop` | `deploy/memory/run.sh status`: "not running" |
 | One server for both memory models (`NSF_MEMORY_SERVER=single`, the default) | `NSF_MEMORY_SERVER=vllm` in `~/.config/neuroscifi/memory/memory.env`, then `deploy/memory/run.sh restart` | `deploy/memory/run.sh status`: `neuroscifi-memory-embed` and `-rerank` running |
 | The memory server without a network, its ports published by `neuroscifi-memory-ports` (`NSF_MEMORY_EGRESS=none`, the default) | `NSF_MEMORY_EGRESS=bridge` in `~/.config/neuroscifi/memory/memory.env`, then `deploy/memory/run.sh restart` | `deploy/memory/run.sh status`: `neuroscifi-memory` only, no `neuroscifi-memory-ports` |
-| The memory step of `nsf setup` | `nsf setup --no-memory` skips it; what it set is undone with `nsf web memory config --disable` | `nsf web memory`: `effect` starts with "off"; a later `nsf setup` reports "kept as you set it" |
+| The memory step of `nsf setup` | `nsf setup --no-memory` skips it; what it set is undone with `nsf web memory config --disable` | `nsf web memory`: `effect` starts with "off"; a later `nsf setup` reports "kept as it is, because setup did not set it" |
 | Idle unloading of the memory models, once the owner set a timeout | `nsf resources idle --set embed=off --set rerank=off` | `nsf resources idle`: both `timeout_s` null |
 | The memory units, once installed | `sudo systemctl disable --now neuroscifi-memory.service` (single) or `… neuroscifi-memory-embed.service neuroscifi-memory-rerank.service` (vllm) | `systemctl is-active` says inactive |
 

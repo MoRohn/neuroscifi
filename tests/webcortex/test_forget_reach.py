@@ -1674,6 +1674,55 @@ def test_a_switch_a_restore_turned_off_is_said_in_plain_words(db, tmp_path):
         assert rows and rows[0]["payload"]["said"] == said
 
 
+def start_search_line(path):
+    """What `nsf start` says of the search engine for the individual at `path` (its watcher, nothing started)."""
+    import threading
+    from neuroscifi import start_cli
+    lines = []
+    start_cli._watch(["search"], str(path), lambda name, text: lines.append(text), threading.Event(), host=object(),
+                     poll=0, seen={})
+    return lines
+
+
+@pytest.mark.parametrize("how", ["a restore", "a record that names no one", "the owner"])
+def test_nsf_start_says_why_web_access_is_off_as_setup_does(db, tmp_path, setup_run, how):
+    """Review of package W (second look): `nsf start` said "web access is off, as you chose" whenever the switch was
+    off. A restore that turned it off is not the owner's choice, and a turn-off whose record names no one does not
+    show one: `nsf start` gives setup's own reason (setup_cli._web_off), and the same words as setup's report for the
+    same individual; "as you chose" only where the owner's turn-off is recorded."""
+    state.set_config(db, {"enabled": True, "private_terms": ["Okapi Registry"]}, T0, by="owner:setup")
+    path = tmp_path / "copy.sqlite"
+    if how == "a restore":
+        archive = checkpoints.create(db, path_of(db), tmp_path / "cps", T0 + 1)
+        with store.write(db):
+            db.execute("UPDATE meta SET value=? WHERE key='webcortex'",
+                       (json.dumps(json.loads(web_row(db)) | {"private_terms": "Okapi Registry"}),))
+        checkpoints.restore(db, archive["id"], path, T0 + 2)
+    else:
+        state.set_config(db, {"enabled": False}, T0 + 1, by="" if how == "a record that names no one" else "owner:cli")
+        copied(path_of(db), path)
+    [said] = start_search_line(path)
+    assert said.startswith("the search engine is not started: web access is off"), said
+    assert ("as you chose" in said) is (how == "the owner"), said
+    if how == "a restore":
+        assert "private_terms was damaged" in said and "restore turned it off" in said, said
+    web = web_step(setup_run(path))
+    assert web["enabled"] is False and web["detail"].startswith("web access is kept off"), web
+    assert said.removeprefix("the search engine is not started: web access is off") == \
+        web["detail"].removeprefix("web access is kept off")
+    assert start_search_line(path) == [said]
+
+
+def test_nsf_start_claims_no_choice_for_web_access_never_turned_on(tmp_path):
+    """Web access never turned on (off by default; `nsf setup` turns it on): `nsf start` says it is off and how to
+    turn it on, never "as you chose"."""
+    path = tmp_path / "new.sqlite"
+    with closing(store.create(path, T0)) as new:
+        assert state.get_config(new).enabled is False
+    assert start_search_line(path) == [
+        "the search engine is not started: web access is off (to turn web access on: nsf web config --enable)"]
+
+
 @pytest.mark.parametrize("mark", ['{"done": true}', '{"done": 1.0}', '{"done": 1, "more": 1}'])
 def test_a_repair_mark_that_only_looks_done_is_owed(db, mark):
     """Review 8 (rv8 m2_marks): True and 1.0 equal 1 in Python, so a damaged mark {"done": true} read as done and a

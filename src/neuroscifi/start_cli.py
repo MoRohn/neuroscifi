@@ -100,17 +100,17 @@ def _watch(names, db, say, stop, *, host=None, poll=None, limit=None, monotonic=
         if stop.is_set():
             return
         label = stack.STACK[name].label
-        if name == "search" and db and not _web_on(db):     # `nsf web searxng start` refuses then: not tried
+        web_off = _web_off(db) if name == "search" and db else None
+        if web_off:                     # `nsf web searxng start` refuses then: not tried
             seen[name] = "skipped"
-            say(name, f"{label} is not started: web access is off, as you chose (to turn this on: nsf web config "
-                "--enable)")
+            say(name, f"{label} is not started: web access is off{web_off[0]} ({web_off[1]})")
             continue
-        if name == "search" and db and _address_emptied(db) and _stopped(name, host, db):
+        emptied = _address_emptied(db) if name == "search" and db else None
+        if emptied is not None and _stopped(name, host, db):
             # its start command writes the individual's search address whenever that is empty: an address the owner
             # emptied by hand would come back (nsf setup leaves it alone for the same reason)
             seen[name] = "skipped"
-            say(name, f"{label} is not started: research does not use it, as you set it (use it: nsf web searxng "
-                "start)")
+            say(name, f"{label} is not started: research does not use it{emptied} (use it: nsf web searxng start)")
             continue
         try:
             out = stack.ensure(name, host, db=db, consent=False, wait_ready=False, reserved=reserved)
@@ -157,34 +157,40 @@ def _watch(names, db, say, stop, *, host=None, poll=None, limit=None, monotonic=
             return
 
 
-def _web_on(db) -> bool:
-    """Whether the individual's web access is on, read through a read-only connection (the watcher changes
-    nothing); True when it cannot be told (the search engine's own start then says what is wrong)."""
+def _web_off(db) -> tuple[str, str] | None:
+    """(why, how to turn it on) while the individual's web access is off, in setup's own words (setup_cli._web_off:
+    "as you chose" only where the owner's turn-off is recorded, a restore's or a damaged value's reason where that is
+    why, else no reason), read through a read-only connection (the watcher changes nothing); None while it is on or
+    cannot be told (the search engine's own start then says what is wrong)."""
     import sqlite3
+    from .setup_cli import WEB_ON, _web_off as why_off
     from .webcortex import state
     try:
         conn = sqlite3.connect(f"{Path(db).absolute().as_uri()}?mode=ro", uri=True)
         try:
-            return bool(state.get_config(conn).enabled)
+            if state.get_config(conn).enabled:
+                return None
+            return (why_off(conn) or (None, "", WEB_ON))[1:]
         finally:
             conn.close()
     except Exception:              # an unreadable individual: not this check's to report
-        return True
+        return None
 
 
-def _address_emptied(db) -> bool:
-    """Whether the owner emptied the individual's search address by hand (setup_cli._search_left), read through a
-    read-only connection; False when it cannot be told."""
+def _address_emptied(db) -> str | None:
+    """Why the individual's search address is empty (setup_cli._why_off: ", as you chose" where the owner's change
+    is recorded, else "") when someone other than setup emptied it by hand (setup_cli._search_left), read through a
+    read-only connection; None when it is not, or cannot be told."""
     import sqlite3
-    from .setup_cli import _search_left
+    from .setup_cli import _search_left, _why_off
     try:
         conn = sqlite3.connect(f"{Path(db).absolute().as_uri()}?mode=ro", uri=True)
         try:
-            return _search_left(conn, True) == "emptied"
+            return _why_off(conn, "searxng_url") if _search_left(conn, True) == "emptied" else None
         finally:
             conn.close()
     except Exception:              # an unreadable individual: not this check's to report
-        return False
+        return None
 
 
 def _stopped(name, host, db) -> bool:

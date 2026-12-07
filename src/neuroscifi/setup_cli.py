@@ -258,13 +258,15 @@ def store_last(db, name, kind):
 
 
 def _why_off(db, name) -> str:
-    """Why a web switch setup leaves off is off, in plain words: the owner's choice, or a restore that found the
-    original's saved settings damaged (the owner did not choose it, and the damage is what to repair)."""
+    """Why setup leaves the web setting `name` as it is (a switch off, the search address empty), in plain words with
+    its leading comma: a restore that found the original's saved settings damaged (the owner did not choose it, and
+    the damage is what to repair), or the owner's choice where the record names the owner; "" where it names no one
+    or cannot be read (no choice is claimed then: the sentence says only that it is off and how to change it)."""
     damaged = _restored_off(db, name)
-    if damaged is None:
-        return "as you chose"
-    return (f"because this file was restored while {', '.join(damaged)} was damaged in the saved web settings of the "
-            "instance it was restored from, so the restore turned it off (check them: nsf web status)")
+    if damaged is not None:
+        return (f", because this file was restored while {', '.join(damaged)} was damaged in the saved web settings "
+                "of the instance it was restored from, so the restore turned it off (check them: nsf web status)")
+    return ", as you chose" if (_changed_by(db, name) or "").startswith("owner") else ""
 
 
 def _unreadable_row(db, key) -> bool:
@@ -294,22 +296,25 @@ WEB_UNREADABLE_FIX = ("check them with nsf web status; then set web access and y
                       "archive taken before the damage (nsf checkpoint list)")
 
 
+WEB_ON = "to turn web access on: nsf web config --enable"
+
+
 def _web_off(db):
     """(how it is said, why, how to change it) when setup leaves web access off, else None: the saved web settings
     cannot be read; a damaged saved value keeps it off whatever the switch says; the owner (or a restore that found
     the original's settings damaged) turned it off (review 7 L2: every step says the one true reason)."""
     if _unreadable_row(db, "webcortex"):
-        return "unreadable", "because the saved web settings cannot be read (they are damaged)", WEB_UNREADABLE_FIX
+        return "unreadable", ", because the saved web settings cannot be read (they are damaged)", WEB_UNREADABLE_FIX
     kept = _turned_off(db)
     closing, stored_on = _closing(db)
     repair = f"nsf web config --set {closing[0]}=... (nsf web status says what is wrong)" if closing else ""
     if closing and (stored_on or "enabled" not in kept):
-        return "closing", f"because the saved {', '.join(closing)} is damaged", f"repair it: {repair}"
+        return "closing", f", because the saved {', '.join(closing)} is damaged", f"repair it: {repair}"
     if "enabled" in kept and closing:       # both are true, and turning it on alone would not help (review 8 L2)
         return ("kept", f"{_why_off(db, 'enabled')}, and the saved {', '.join(closing)} is damaged",
-                f"repair it first: {repair}; then to turn this on: nsf web config --enable")
+                f"repair it first: {repair}; then turn web access on: nsf web config --enable")
     if "enabled" in kept:
-        return "kept", _why_off(db, "enabled"), "to turn this on: nsf web config --enable"
+        return "kept", _why_off(db, "enabled"), WEB_ON
     return None
 
 
@@ -353,14 +358,14 @@ def _web(report, a, db, ctx):
                   f"web status says how); repair it with nsf web config --set {closing[0]}=..., then run nsf setup "
                   "again", enabled=False)
         else:
-            _step(report, "web", "already done", f"web access is kept off, {why} ({how})", enabled=False)
+            _step(report, "web", "already done", f"web access is kept off{why} ({how})", enabled=False)
         return
     cfg = state.get_config(db) if db is not None else None
     kept = _turned_off(db) if db is not None else set()
     ctx["web_on"] = True
     want = {"enabled": True, **({} if "pocket_research" in kept else {"pocket_research": True})}
     said = "web access and Pocket research are on" if "pocket_research" not in kept else \
-        (f"web access is on; Pocket research is kept off, {_why_off(db, 'pocket_research')} (to turn this on: nsf web config "
+        (f"web access is on; Pocket research is kept off{_why_off(db, 'pocket_research')} (to turn this on: nsf web config "
          "--pocket-research)")
     row = db.execute("SELECT value FROM meta WHERE key='webcortex'").fetchone() if db is not None else None
     raw = json.loads(row[0]) if row else {}         # readable here: an unreadable row was answered above
@@ -371,7 +376,7 @@ def _web(report, a, db, ctx):
         _step(report, "web", "already done", said)
     elif a.dry_run:
         _step(report, "web", "would do", "turn on " + ("web access and Pocket research" if len(want) == 2 else
-                                                     f"web access (Pocket research is kept off "
+                                                     f"web access (Pocket research is kept off"
                                                      f"{_why_off(db, 'pocket_research')})"))
     else:
         state.set_config(db, want, time.time(), by="owner:setup")
@@ -691,7 +696,7 @@ def _memory_step(report, a, db, where):
     if touched and not ours:
         # the owner changed it by hand (nsf web memory config), or set it up before this command could: kept
         now = semantic.get_config(db)
-        _step(report, "memory", "already done", "kept as you set it (memory by meaning is "
+        _step(report, "memory", "already done", "kept as it is, because setup did not set it (memory by meaning is "
               f"{'on' if now.enabled else 'off'}); see nsf web memory, change it with nsf web memory config",
               enabled=now.enabled)
         return
@@ -892,7 +897,7 @@ def _stack_step(report, a, name, ctx):
     _service_step(report, name, _bring_up(name, a, ctx), ctx)
 
 
-SEARCH_OFF = "web access is off, {why}, so the search engine is not started ({how}, then nsf setup)"
+SEARCH_OFF = "web access is off{why}, so the search engine is not started ({how}, then nsf setup)"
 
 
 def _search_left(db, web_on) -> str | None:
@@ -923,17 +928,17 @@ def _search_step(report, a, db, ctx):
     from .webcortex.providers.searxng import CONTAINER_NAME
     left = _search_left(db, ctx.get("web_on", True))
     if left == "web_off":
-        _, why, how = ctx.get("web_off") or _web_off(db) or ("kept", "as you chose", "to turn this on: nsf web config "
-                                                                                  "--enable")
+        _, why, how = ctx.get("web_off") or _web_off(db) or ("kept", "", WEB_ON)
         _step(report, "search", "skipped", SEARCH_OFF.format(why=why, how=how))
         return
     if left == "emptied":
+        why = _why_off(db, "searxng_url")
         if stack.status("search", ctx["host"])["state"] == "ready":
-            _step(report, "search", "already done", "the search engine runs and answers; research does not use it, "
-                  "as you set it (use it: nsf web searxng start)", service="ready", searxng_url="")
+            _step(report, "search", "already done", "the search engine runs and answers; research does not use "
+                  f"it{why} (use it: nsf web searxng start)", service="ready", searxng_url="")
         else:
-            _step(report, "search", "skipped", "left as you set it: research does not use the search engine, so "
-                  "setup does not start it (use it: nsf web searxng start)", searxng_url="")
+            _step(report, "search", "skipped", f"research does not use the search engine{why}, so setup does not "
+                  "start it (use it: nsf web searxng start)", searxng_url="")
         return
     result = _bring_up("search", a, ctx)
     cfg = state.get_config(db) if db is not None else None
@@ -1010,7 +1015,7 @@ def _autonomy(report, a, db, ctx):
         _step(report, "autonomy", "skipped", f"{ctx['why']['autonomy']}: research on its own is left "
               f"{'on' if now else 'off'}" + ("" if now else " (to turn this on: nsf web autonomy enable)"), enabled=now)
         return
-    web_off = ctx.get("web_off") or ("kept", "as you chose", "to turn this on: nsf web config --enable")
+    web_off = ctx.get("web_off") or ("kept", "", WEB_ON)
     owner_off = db is not None and not _unreadable_row(db, "webcortex") and not state.get_config(db).autonomous \
         and _changed_by(db, "autonomous") not in (None, "owner:setup")
     if _unreadable_row(db, autonomy.META_KEY):      # never written over (review 7 M3)
@@ -1021,17 +1026,17 @@ def _autonomy(report, a, db, ctx):
               "web autonomy enable)", enabled=False)
     elif not ctx.get("web_on", True) and db is not None and autonomy.enabled(db):     # review 7 L2: true words
         _step(report, "autonomy", "already done", f"research on its own is switched on, but it does nothing while web "
-              f"access is off, {web_off[1]} ({web_off[2]}). {off}", enabled=False)
+              f"access is off{web_off[1]} ({web_off[2]}). {off}", enabled=False)
     elif db is not None and autonomy.enabled(db):
         _step(report, "autonomy", "already done", f"research on its own is on: {_autonomy_what(db)}. {off}",
               enabled=True)
     elif not ctx.get("web_on", True):        # never turned on while web access is off: the blocker is said first
-        _step(report, "autonomy", "skipped", f"research on its own is kept off: web access is off, {web_off[1]} "
-              f"({web_off[2]}, then nsf web autonomy enable)" + (f"; research on its own is also off, "
+        _step(report, "autonomy", "skipped", f"research on its own is kept off: web access is off{web_off[1]} "
+              f"({web_off[2]}, then nsf web autonomy enable)" + (f"; research on its own is also off"
                                                                  f"{_why_off(db, 'autonomous')}" if owner_off else ""),
               enabled=False)
     elif owner_off:     # the switch's own log, as _turned_off: a repaired row has no record of the owner's off (review 8 A)
-        _step(report, "autonomy", "already done", f"research on its own is kept off, {_why_off(db, 'autonomous')} "
+        _step(report, "autonomy", "already done", f"research on its own is kept off{_why_off(db, 'autonomous')} "
               "(to turn this on: nsf web autonomy enable)", enabled=False)
     elif a.dry_run:
         _step(report, "autonomy", "would do", f"turn on research on its own: {_autonomy_what(db)}")
@@ -1129,8 +1134,8 @@ def _files_look(db, back=False) -> dict:
         learning = words("{agent} does not remember which results you keep, as you chose (to turn remembering on: nsf "
                          "config --form-learning record)")
     elif state.get(LEARNING) == "declined":
-        learning = ("remembering which results you keep is kept off: you left it out (bring it back: nsf setup --with "
-                    "files)")
+        learning = ("remembering which results you keep is kept off: you left this out (to bring this back: nsf "
+                    "setup --with files)")
     for name in put_back:
         said = (f"the saved {name} ({raw[name]!r}) is damaged, so setup puts back the value you set: "
                 + ((upload or FILES_UPLOAD_ON) if name == UPLOAD else (learning or FILES_LEARNING_ON)))
@@ -1293,11 +1298,14 @@ def _read_only(db_path, read, default):
         return default
 
 
-def _autonomy_now(db_path) -> tuple[bool, bool, bool]:
-    """(turned off by the owner, on, web access kept off by the owner) for the plan screen (read only)."""
+def _autonomy_now(db_path) -> tuple[bool, bool, str | None]:
+    """(turned off by the owner, on, why web access is kept off (_why_off) or None while it is not) for the plan
+    screen (read only)."""
     from .webcortex import autonomy
     return _read_only(db_path, lambda db: (bool(autonomy.policy(db)["record"].get("disabled_at")),
-                                           autonomy.enabled(db), "enabled" in _turned_off(db)), (False, False, False))
+                                           autonomy.enabled(db),
+                                           _why_off(db, "enabled") if "enabled" in _turned_off(db) else None),
+                      (False, False, None))
 
 
 def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
@@ -1307,14 +1315,15 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
              "  NeuroSciFi itself: your individual, the owner console and Pocket for your phones.",
              "      Setup: " + ("will check it." if ctx["db_path"].exists() else "will set it up.")]
     looks, run = [], {}
-    search_left = _read_only(ctx["db_path"], lambda conn: _search_left(conn, "enabled" not in _turned_off(conn)),
-                             None)
+    search_left, search_why = _read_only(
+        ctx["db_path"], lambda conn: (left := _search_left(conn, "enabled" not in _turned_off(conn)),
+                                      _why_off(conn, "enabled" if left == "web_off" else "searxng_url")), (None, ""))
     for name in stack.NAMES:
         if name not in ctx["included"]:
             continue
         if name == "search" and search_left:        # decided before anything is started (_search_step)
-            why = "web access is off, as you chose" if search_left == "web_off" else \
-                "research does not use it, as you set it"
+            why = f"web access is off{search_why}" if search_left == "web_off" else \
+                f"research does not use it{search_why}"
             look = {"service": name, "state": None, "status": "skipped", "download": 0, "weights": 0, "images": {},
                     "memory": 0, "now": stack.status(name, ctx["host"])["plain"],
                     "todo": f"leaves it as it is ({why})"}
@@ -1331,7 +1340,7 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
         kept_off, on, web_off = _autonomy_now(ctx["db_path"])
         lines.append(f"  Research on its own: {_autonomy_what(None)}.")
         lines.append("      Setup: " + ("keeps it off, as you chose." if kept_off else "nothing to do, it is on."
-                                       if on else "keeps it off: web access is off, as you chose." if web_off
+                                       if on else f"keeps it off: web access is off{web_off}." if web_off is not None
                                        else "will turn it on (you can turn it off at any time)."))
     if "files" in ctx["wanted"]:
         back = bool(a.full or "files" in a.with_)

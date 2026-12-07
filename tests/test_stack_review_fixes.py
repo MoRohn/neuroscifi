@@ -248,8 +248,8 @@ def test_setup_keeps_web_access_off_when_the_owner_turned_it_off_and_then_autono
     capsys.readouterr()
     code, report, _ = setup(capsys, home, "--core")
     web = step(report, "web")
-    assert web["status"] == "already done" and web["detail"] == ("web access is kept off, as you chose (to turn this "
-                                                                 "on: nsf web config --enable)")
+    assert web["status"] == "already done" and web["detail"] == ("web access is kept off, as you chose (to turn web "
+                                                                 "access on: nsf web config --enable)")
     auto = step(report, "autonomy")
     assert auto["status"] == "skipped" and auto["detail"].startswith("research on its own is kept off: web access is "
                                                                     "off")

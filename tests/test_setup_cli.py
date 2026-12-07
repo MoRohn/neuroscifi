@@ -467,7 +467,7 @@ def test_a_memory_setting_the_owner_made_by_hand_is_never_changed(capsys, home, 
         db.close()
     seen = len(memory_models["seen"])
     step = memory_step(setup(capsys, home, "--with", "memory", *memory_models["args"])[1])   # left out before
-    assert step["status"] == "already done" and "kept as you set it (memory by meaning is off)" in step["detail"]
+    assert step["status"] == "already done" and "kept as it is, because setup did not set it (memory by meaning is off)" in step["detail"]
     settings, embed, rerank = memory_of(home)
     assert not settings.enabled and embed.model == "my-embedder" and not rerank.configured
     assert len(memory_models["seen"]) == seen             # and nothing was probed

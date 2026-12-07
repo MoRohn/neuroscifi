@@ -712,7 +712,7 @@
       "row": "console.disclose.voice-consent",
       "field": "words",
       "item": null,
-      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged.",
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged; MACHINE-WORDS-2026-12-05 (review M1: 'this computer' → 'your machine').",
       "decision": "AGENT-NAME",
       "approved_by_owner_on": "2026-12-05"
     },
@@ -736,7 +736,7 @@
       "row": "pocket.disclose.voice-consent",
       "field": "words",
       "item": null,
-      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged.",
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged; MACHINE-WORDS-2026-12-05 (review M1: 'this computer' → 'your machine').",
       "decision": "AGENT-NAME",
       "approved_by_owner_on": "2026-12-05"
     },
