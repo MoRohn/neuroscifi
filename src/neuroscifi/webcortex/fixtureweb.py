@@ -19,6 +19,8 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+from ..localserver import NoLookupBind
+
 SPECIAL = {   # hostname -> address the policy must refuse
     "internal.test": "127.0.0.1",
     "loopback6.test": "::1",
@@ -152,7 +154,7 @@ class FixtureWeb:
             def do_HEAD(self):
                 self._serve(head=True)
 
-        class Server(ThreadingHTTPServer):
+        class Server(NoLookupBind, ThreadingHTTPServer):
             def handle_error(self, request, client_address):
                 import sys
                 if isinstance(sys.exc_info()[1], ConnectionError):

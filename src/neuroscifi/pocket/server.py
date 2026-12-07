@@ -893,7 +893,10 @@ def _abort(sock):
         pass
 
 
-class PocketServer(ThreadingHTTPServer):
+from ..localserver import NoLookupBind  # noqa: E402  (below the line-pinned limits above; see tests/console inventory)
+
+
+class PocketServer(NoLookupBind, ThreadingHTTPServer):
     """Threaded server whose TLS handshake runs in the worker thread, with connection limits.
 
     Wrapping the listening socket would handshake inside accept(), so one silent TCP connection froze every client.

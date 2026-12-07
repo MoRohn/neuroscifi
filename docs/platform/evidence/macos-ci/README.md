@@ -35,7 +35,7 @@ yes-or-no facts only (for example "the answer ends in .local"), never a name the
 the 35 s and the plain `TCPServer` does not, the slow step is the reverse name lookup that `HTTPServer.server_bind`
 makes. `socket.getfqdn()` asks the network's name service for the computer's own name, so that case runs only on a
 GitHub-hosted runner; anywhere else the record says it was not run, and no call looks the own name up. The other
-three cases look up 127.0.0.1 only, as every HTTP server the tests start does, and run everywhere.
+three cases look up 127.0.0.1 only, as Python's own HTTP server does when it starts, and run everywhere.
 
 The probes that change the machine (`_common.DESTRUCTIVE`: `sudo_and_accounts`, `listener_owner`,
 `peer_credentials`, `launchd`, `bash32`) create and delete a throwaway account, use `sudo -n`, load a launchd agent
@@ -90,6 +90,24 @@ Runs from a branch that is not `main`: the repository has only `main` on GitHub 
 builder's worktree branch never runs this workflow, and the first macOS evidence of any package arrives after its
 merge. A run before the merge happens only if the lead pushes that branch: the push runs the probe job only, and
 `gh workflow run macos.yml --ref <branch>` then runs the suite on it.
+
+## Finding: the first HTTP server of a process waits 35 s for a name lookup
+
+Measured by the probe `http_server_start` on GitHub's macOS runner, run 47928308980 (milliseconds, in a fresh process
+each, the first call and the second):
+
+| case | first call in a process | second |
+|---|---|---|
+| `socket.getfqdn("127.0.0.1")` | 35 007 ms | 0.3 ms |
+| `ThreadingHTTPServer(("127.0.0.1", 0), ...)` | 35 007 ms | 0.4 ms |
+| plain `socketserver.TCPServer` | 0.1 ms | 0.0 ms |
+
+`http.server.HTTPServer.server_bind` calls `socket.getfqdn(host)` to fill `server_name`, and on that machine the
+reverse lookup is slow once per process. It was cause R1 of the first suite run (17 failures: servers that "did not
+start" within a test's limit). The product never reads `server_name` (only CGI handlers do), so its servers no longer
+look a name up: they bind through `neuroscifi.localserver.NoLookupBind` (the Pocket bridge, the console, the fixture
+web, the voice TTS wrapper), and the tests' own stub servers do the same through a session fixture in
+`tests/conftest.py`. `tests/test_no_name_lookup.py` fails when a product server asks for a name again.
 
 ## Informational until the gate is switched on
 
