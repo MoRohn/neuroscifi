@@ -98,7 +98,9 @@ def _run(args, timeout=COMMAND_TIMEOUT, *, merge=False) -> str | None:
 
 OVERFLOW_UID = 65534        # what an account outside this user namespace reads as (PrivateUsers=yes): not identifiable
 LISTEN_CACHE_SECONDS = 1.0  # one parse of the socket tables serves every check of that second (review S7)
-_LISTEN_CACHE: dict = {}    # folder -> (monotonic time, {port: [(address, uid)]} or None)
+_LISTEN_CACHE: dict = {}    # folder, or "default" -> (monotonic time, {port: [(address, uid)]} or None)
+PROC_NET = "/proc/net"
+PROC_SELF_NET = "/proc/self/net"  # where ProcSubset=pid hides /proc/net (the hardened system install's units)
 
 
 def _proc_address(text) -> str | None:
@@ -119,48 +121,68 @@ def _proc_address(text) -> str | None:
     return None
 
 
-def listening(folder="/proc/net", *, fresh=False) -> dict | None:
+def listening(folder=None, *, fresh=False) -> dict | None:
     """{port: [(local address, uid), ...]} of every listening TCP socket in this network namespace (/proc/net/tcp
-    and tcp6: state 0A), None when neither table can be read. Kept for LISTEN_CACHE_SECONDS, so the checks of one
-    memory lookup or one model call parse the tables once (`fresh` reads them again)."""
-    folder = str(folder)
+    and tcp6: state 0A), or None when the tables cannot be read. With no `folder`, PROC_NET is read and, when neither
+    table opens there, PROC_SELF_NET: the same tables seen as this process's own, which a sandbox that hides every
+    /proc entry but process folders (systemd ProcSubset=pid) leaves readable. An explicit `folder` is read alone.
+    One table does not stand for both: in the folder read, a tcp that cannot be read, a tcp6 that exists but cannot
+    be read (only a missing tcp6, a kernel without IPv6, is left out), or a table with rows of which not one parses
+    makes the reading None. Kept for LISTEN_CACHE_SECONDS, so the checks of one memory lookup or one model call
+    parse the tables once (`fresh` reads them again)."""
+    key = "default" if folder is None else str(folder)
     now = time.monotonic()
-    hit = _LISTEN_CACHE.get(folder)
+    hit = _LISTEN_CACHE.get(key)
     if not fresh and hit is not None and 0 <= now - hit[0] < LISTEN_CACHE_SECONDS:
         return hit[1]
-    table, read = {}, False
-    for name in ("tcp", "tcp6"):
-        try:
-            with open(f"{folder}/{name}", encoding="ascii", errors="replace") as fh:
-                lines = fh.read().splitlines()[1:]
-        except OSError:
-            continue
-        read = True
-        for line in lines:
-            parts = line.split()
+    result = None
+    for base in ((PROC_NET, PROC_SELF_NET) if folder is None else (key,)):
+        tables, failed = {}, {}
+        for name in ("tcp", "tcp6"):
             try:
-                if len(parts) <= 7 or parts[3] != "0A":
+                with open(f"{base}/{name}", encoding="ascii", errors="replace") as fh:
+                    tables[name] = fh.read().splitlines()[1:]
+            except OSError as exc:
+                failed[name] = exc
+        if not tables:
+            continue                                  # neither table in this folder: the next one
+        if "tcp" in failed or not isinstance(failed.get("tcp6", FileNotFoundError()), FileNotFoundError):
+            break                                     # one of the two unreadable: so is the reading
+        result = {}
+        for lines in tables.values():
+            parsed = 0
+            for line in lines:
+                parts = line.split()
+                try:
+                    if len(parts) <= 7:
+                        continue
+                    raw, port = parts[1].rsplit(":", 1)
+                    address, port, uid = _proc_address(raw), int(port, 16), int(parts[7])
+                except ValueError:
                     continue
-                raw, port = parts[1].rsplit(":", 1)
-                address = _proc_address(raw)
-                if address is not None:
-                    table.setdefault(int(port, 16), []).append((address, int(parts[7])))
-            except ValueError:
-                continue
-    result = table if read else None
-    _LISTEN_CACHE[folder] = (now, result)
+                if address is None:
+                    continue
+                parsed += 1
+                if parts[3] == "0A":
+                    result.setdefault(port, []).append((address, uid))
+            if not parsed and any(line.strip() for line in lines):
+                result = None                         # rows, and not one in the kernel's format
+                break
+        break
+    _LISTEN_CACHE[key] = (now, result)
     return result
 
 
-def listeners(port, folder="/proc/net") -> list | None:
+def listeners(port, folder=None) -> list | None:
     """[(local address, uid), ...] of the sockets listening on `port`; [] when none does, None when unreadable."""
     table = listening(folder)
     return None if table is None else list(table.get(int(port), ()))
 
 
-def listener_uids(port, folder="/proc/net") -> set[int] | None:
+def listener_uids(port, folder=None) -> set[int] | None:
     """The user ids that own a listening TCP socket on `port`, on any address; an empty set when nothing listens
-    there, None when neither table can be read. (Who would accept a given connection: accepting().)"""
+    there, None when the tables cannot be read in full (listening()). (Who would accept a given connection:
+    accepting().)"""
     found = listeners(port, folder)
     return None if found is None else {uid for _, uid in found}
 
@@ -195,15 +217,36 @@ def stranger(addresses, port, *, key_file=None, table=None, environ=None, what="
     A loopback port belongs to whoever binds it first, and a model server's port is free whenever its container is
     down. So the owner of the socket that would accept the connection is read (`table`: port -> [(address, uid)],
     default listeners()). Root (Docker's port proxy), this user and the owner of the key file are the service; a
-    process of any other account is not, and the reason names its address, port and uid. Never a refusal: nothing
-    listening, unreadable tables, any surprise while reading them, uid 65534 (an account this user namespace
-    cannot identify: neither trusted, even as the key file's owner, nor refused; so under PrivateUsers=yes the
-    check refuses nobody), and NSF_LISTENER_CHECK=0 in the environment (the owner runs the service under another
-    account on purpose)."""
+    process of any other account is not, and the reason names its address, port and uid. A refusal too: tables
+    that cannot be read in full (the table gives None or raises OSError: see listening(), which also gives None for
+    one unreadable table of the two and for a table of which not one row parses; a computer without /proc), when at
+    least one of `addresses` is an IP address, because who would get the request is then unknown. Never a refusal:
+    nothing listening, no address to send to, uid 65534 (an account this user namespace cannot identify: neither
+    trusted, even as the key file's owner, nor refused; so under PrivateUsers=yes the check refuses nobody),
+    NSF_LISTENER_CHECK=0 in the environment (the owner runs the service under another account on purpose, or
+    accepts sending without this check), and a failure of the check's own code (an injected table in the wrong
+    shape, any other exception): a failure of the check's own code is not a refusal; an unreadable table is."""
+    import ipaddress
     try:
         if (os.environ if environ is None else environ).get("NSF_LISTENER_CHECK", "").strip() == "0":
             return None
-        entries = (table or listeners)(int(port))
+        port = int(port)
+        try:
+            entries = (table or listeners)(port)
+        except OSError:
+            entries = None
+        if entries is None:
+            for candidate in addresses:
+                try:
+                    address = str(ipaddress.ip_address(str(candidate).strip("[]")))
+                except ValueError:
+                    continue
+                host = f"[{address}]" if ":" in address else address
+                return (f"who holds {host}:{port} on this computer cannot be read here (this computer's list of "
+                        "listening sockets could not be read in full: /proc/net/tcp and tcp6, or the same under "
+                        f"/proc/self/net), so nothing was sent to {what} (NSF_LISTENER_CHECK=0 if the owner accepts "
+                        "sending without this check)")
+            return None
         if not entries:
             return None
         trusted = {0, os.getuid()}

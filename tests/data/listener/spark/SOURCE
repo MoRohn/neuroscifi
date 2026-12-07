@@ -1,0 +1,21 @@
+tcp, tcp6: the kernel's line format of /proc/net/tcp and /proc/net/tcp6 as recorded on the reference host (DGX Spark,
+aarch64, little-endian; Linux 7.3) on 2026-12-05, reduced to what the parser needs. Not that host's socket table.
+Read with Python, each file once (`Path("/proc/net/tcp").read_text()`, the same for tcp6), then reduced by a script.
+
+Kept: each file's header line byte for byte, and the LISTEN rows (state 0A) of the product's own ports
+(tests/conftest.py REAL_PORTS) that were listening then: 8811, 8888, 18431 and 18432, all on 127.0.0.1 (no IPv6
+listener of those ports was recorded). For format coverage, rows that the parser must skip: three established
+connections (state 01) in tcp and one connection being opened (state 02, the only non-listening row tcp6 had) in tcp6.
+
+Replaced in every kept row, each value at its recorded width, with the kernel's spacing, trailing padding and line
+endings unchanged:
+- the slot number (sl): a running number per file;
+- in the connection rows only: both addresses with documentation addresses (192.0.2.1 .. 192.0.2.6,
+  2001:db8::1 .. 2001:db8::2, in the kernel's byte order) and both ports with invented ones (41001 .. 41008), no port
+  of anything on that host;
+- the columns the parser does not read: queues, timer, timer expiry, retransmits, timeout, the socket's memory
+  address and the trailing counters with zeros; the reference count with 1; the inode with a running number;
+- the uid column keeps what the parser reads: 0 (root) on the listeners, 1000 (this user) on the connections.
+
+expected.json: what resources.monitor.listening(<this folder>, fresh=True) returns for these two files on main
+9621082, before the /proc/self/net fallback was added: {port as a string: [[local address, uid], ...]}.

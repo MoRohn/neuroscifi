@@ -2,8 +2,12 @@
 resources.idle.listener_refusal). Second-pass review S1 and S7: the first version compared the port alone, on any
 address; trusted or refused the unidentifiable uid 65534; applied to every loopback endpoint; and parsed both socket
 tables on every request. The tables here have the kernel's own shape (/proc/net/tcp and tcp6)."""
+import importlib.util
 import ipaddress
+import json
 import os
+from pathlib import Path
+import shutil
 import socket
 import struct
 import sys
@@ -30,6 +34,13 @@ def line(n, address, port, uid, state="0A", mapped=False):
     remote = "0" * len(local)
     return (f"{n:4d}: {local}:{port:04X} {remote}:0000 {state} 00000000:00000000 00:00000000 00000000 {uid:5d}"
             f"        0 {1000 + n} 1 0000000000000000 100 0 0 10 0\n")
+
+
+# A table in the kernel's shape with what the parse must handle: loopback, other addresses, a connection (not a
+# listener), malformed rows, IPv6, the IPv6 wildcard, an IPv4-mapped listener; uid 0, this user, other accounts.
+SAMPLE_V4 = [line(0, "127.0.0.1", 18441, 0), line(1, "127.0.0.53", 53, 973), line(2, "172.17.0.1", 53, 973),
+             line(3, "127.0.0.1", 50000, ME, state="01"), "garbage\n", "   9: nonsense:zz x 0A\n"]
+SAMPLE_V6 = [line(0, "::1", 18441, STRANGER), line(1, "::", 8811, ME), line(2, "127.0.0.1", 8812, 7, mapped=True)]
 
 
 @pytest.fixture
@@ -62,9 +73,7 @@ def test_the_address_column_is_read_in_the_kernels_byte_order(proc):
     assert monitor._proc_address(kernel("::ffff:10.1.2.3")) == "10.1.2.3"
     for bad in ("", "0100007", "0100007G", "0" * 31, "0" * 33, "zz" * 16):
         assert monitor._proc_address(bad) is None
-    folder = proc([line(0, "127.0.0.1", 18441, 0), line(1, "127.0.0.53", 53, 973), line(2, "172.17.0.1", 53, 973),
-                   line(3, "127.0.0.1", 50000, ME, state="01"), "garbage\n", "   9: nonsense:zz x 0A\n"],
-                  [line(0, "::1", 18441, STRANGER), line(1, "::", 8811, ME), line(2, "127.0.0.1", 8812, 7, mapped=True)])
+    folder = proc(SAMPLE_V4, SAMPLE_V6)
     assert monitor.listening(folder) == {18441: [("127.0.0.1", 0), ("::1", STRANGER)],
                                          53: [("127.0.0.53", 973), ("172.17.0.1", 973)],
                                          8811: [("::", ME)], 8812: [("127.0.0.1", 7)]}
@@ -132,7 +141,7 @@ def test_who_is_the_service_and_the_account_that_cannot_be_identified(proc, tmp_
     assert f"uid {STRANGER})" in both and "65534" not in both
 
 
-def test_the_check_is_never_why_a_call_fails_and_the_owner_can_switch_it_off(proc):
+def test_an_unreadable_table_refuses_a_malformed_one_does_not_and_the_owner_can_switch_it_off(proc):
     held = lambda port: [("127.0.0.1", STRANGER)]                                     # noqa: E731
     assert monitor.stranger(["127.0.0.1"], 8811, table=held) is not None
     for environ in ({"NSF_LISTENER_CHECK": "0"}, {"NSF_LISTENER_CHECK": " 0 "}):
@@ -142,7 +151,11 @@ def test_the_check_is_never_why_a_call_fails_and_the_owner_can_switch_it_off(pro
 
     def broken(port):
         raise OSError("no /proc here")
-    for surprise in (broken, lambda port: None, lambda port: [], lambda port: [("x", 5)], lambda port: [(1,)],
+    for unreadable in (broken, lambda port: None):          # who holds the port cannot be known: nothing is sent
+        refusal = monitor.stranger(["127.0.0.1"], 8811, table=unreadable)
+        assert "cannot be read here" in refusal and "NSF_LISTENER_CHECK=0" in refusal
+        assert monitor.stranger(["127.0.0.1"], 8811, table=unreadable, environ={"NSF_LISTENER_CHECK": "0"}) is None
+    for surprise in (lambda port: [], lambda port: [("x", 5)], lambda port: [(1,)],    # nothing listens; malformed
                      lambda port: "text", lambda port: [("127.0.0.1", "root")]):
         assert monitor.stranger(["127.0.0.1"], 8811, table=surprise) is None
     assert monitor.stranger([], 8811, table=held) is None and monitor.stranger(["nonsense"], 8811, table=held) is None
@@ -219,3 +232,135 @@ def test_a_real_listening_socket_of_this_process_is_found_with_its_address_and_o
                 assert monitor.accepting(table[port], ["127.0.0.1"]) == {}
         finally:
             sock.close()
+
+
+# ---- /proc/net hidden (ProcSubset=pid in the hardened system install): the process's own view, /proc/self/net ------
+
+ROOT = Path(__file__).resolve().parents[1]
+RECORDED = ROOT / "tests" / "data" / "listener" / "spark"     # the reference host's tables (SOURCE says how)
+
+
+@pytest.fixture
+def hidden(tmp_path, monkeypatch):
+    """/proc/net absent, /proc/self/net the folder returned (empty until a test writes its tables), no cached parse.
+    Every read under the real /proc/ is refused meanwhile: code that stopped following these stand-ins would read
+    "unreadable" and fail on the test's own data, never print this machine's sockets."""
+    real_open = open
+
+    def guarded(path, *a, **k):
+        if str(path).startswith("/proc/"):
+            raise PermissionError(13, "the real /proc is not read in this test", str(path))
+        return real_open(path, *a, **k)
+    monkeypatch.setattr("builtins.open", guarded)
+    monkeypatch.setattr(monitor, "PROC_NET", str(tmp_path / "net"))
+    monkeypatch.setattr(monitor, "PROC_SELF_NET", str(tmp_path / "self" / "net"))
+    monkeypatch.setattr(monitor, "_LISTEN_CACHE", {})
+    folder = tmp_path / "self" / "net"
+    folder.mkdir(parents=True)
+    return folder
+
+
+def test_where_proc_net_is_hidden_the_processs_own_net_folder_is_read(hidden):
+    (hidden / "tcp").write_text(HEAD4 + line(0, "127.0.0.1", 8811, STRANGER) + line(1, "127.0.0.1", 18441, 0))
+    (hidden / "tcp6").write_text(HEAD6 + line(0, "::1", 8811, ME))
+    assert monitor.listening() == {8811: [("127.0.0.1", STRANGER), ("::1", ME)], 18441: [("127.0.0.1", 0)]}
+    assert monitor.listeners(8811) == [("127.0.0.1", STRANGER), ("::1", ME)]
+    assert monitor.listener_uids(18441) == {0}
+    assert monitor.listening(hidden.parent.parent / "net") is None          # an explicit folder: that folder only
+
+
+def test_where_proc_net_is_hidden_a_stranger_in_the_processs_own_table_is_refused(hidden):
+    (hidden / "tcp").write_text(HEAD4 + line(0, "127.0.0.1", 8811, STRANGER) + line(1, "127.0.0.1", 18441, 0))
+    (hidden / "tcp6").write_text(HEAD6 + line(0, "::1", 8811, ME))
+    refusal = monitor.stranger(["127.0.0.1"], 8811, table=None, what="the local model")
+    assert refusal.startswith(f"127.0.0.1:8811 on this computer is held by a process of another account "
+                              f"(uid {STRANGER}), not by the local model")
+    assert monitor.stranger(["::1"], 8811) is None and monitor.stranger(["127.0.0.1"], 18441) is None
+
+
+def test_when_neither_folder_can_be_read_nothing_is_sent_unless_the_owner_switched_the_check_off(hidden):
+    hidden.rmdir()
+    assert monitor.listening(fresh=True) is None and monitor.listeners(8811) is None
+    assert monitor.stranger(["127.0.0.1"], 8811, what="the local model") == (
+        "who holds 127.0.0.1:8811 on this computer cannot be read here (this computer's list of listening sockets "
+        "could not be read in full: /proc/net/tcp and tcp6, or the same under /proc/self/net), so nothing was sent "
+        "to the local model (NSF_LISTENER_CHECK=0 if the owner accepts sending without this check)")
+    assert monitor.stranger(["127.0.0.1"], 8811, environ={"NSF_LISTENER_CHECK": "0"}) is None
+    assert "who holds [::1]:8811 " in monitor.stranger(["nonsense", "[::1]", "127.0.0.1"], 8811)   # the first address
+    assert monitor.stranger([], 8811) is None and monitor.stranger(["nonsense"], 8811) is None     # nothing to send to
+
+
+def test_the_recorded_tables_of_the_reference_host_read_as_they_did_before_the_fallback(hidden):
+    expected = {int(port): [tuple(entry) for entry in entries]
+                for port, entries in json.loads((RECORDED / "expected.json").read_text()).items()}
+    assert expected and monitor.listening(RECORDED, fresh=True) == expected
+    for name in ("tcp", "tcp6"):                                 # the same files where only /proc/self/net is seen
+        shutil.copyfile(RECORDED / name, hidden / name)
+    assert monitor.listening(fresh=True) == expected
+
+
+def test_the_synthetic_tables_read_the_same_through_the_processs_own_net_folder(proc, hidden):
+    folder = proc(SAMPLE_V4 + [line(4, "0.0.0.0", 8813, 65534)], SAMPLE_V6)      # and the IPv4 wildcard, uid 65534
+    expected = monitor.listening(folder, fresh=True)
+    assert expected[8813] == [("0.0.0.0", 65534)] and expected[8811] == [("::", ME)]
+    assert expected[8812] == [("127.0.0.1", 7)] and 50000 not in expected
+    for name in ("tcp", "tcp6"):
+        shutil.copyfile(folder / name, hidden / name)
+    assert monitor.listening(fresh=True) == expected
+
+
+def test_one_readable_table_does_not_stand_for_both(proc, hidden, monkeypatch):
+    """Review L1: tcp readable and tcp6 refused would hide a stranger's dual-stack socket on [::]:8811 from a
+    connection to 127.0.0.1:8811. Only a missing tcp6 (a kernel without IPv6, so no IPv6 socket) is left out."""
+    for name, text in (("tcp", HEAD4 + line(0, "127.0.0.1", 18441, 0)), ("tcp6", HEAD6 + line(0, "::", 8811, STRANGER))):
+        (hidden / name).write_text(text)
+    folder = proc([line(0, "127.0.0.1", 18441, 0)], [line(0, "::", 8811, STRANGER)])
+    real_open = open
+
+    def refuse_tcp6(path, *a, **k):
+        if str(path).endswith("/tcp6"):
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_open(path, *a, **k)
+    monkeypatch.setattr("builtins.open", refuse_tcp6)
+    assert monitor.listening(folder, fresh=True) is None                     # an explicit folder
+    assert monitor.listening(fresh=True) is None                             # /proc/self/net
+    assert "cannot be read here" in monitor.stranger(["127.0.0.1"], 8811)
+    monkeypatch.setattr(monitor, "PROC_NET", str(folder))                    # /proc/net alike, and no fallback
+    assert monitor.listening(fresh=True) is None
+    assert "cannot be read here" in monitor.stranger(["127.0.0.1"], 8811)
+    monkeypatch.setattr("builtins.open", real_open)
+    assert monitor.listening(fresh=True) == {18441: [("127.0.0.1", 0)], 8811: [("::", STRANGER)]}
+    assert "uid " + str(STRANGER) in monitor.stranger(["127.0.0.1"], 8811)   # both read: the stranger is seen
+    (folder / "tcp6").unlink()                                               # no IPv6 in this kernel: as before
+    assert monitor.listening(fresh=True) == {18441: [("127.0.0.1", 0)]}
+    assert monitor.stranger(["127.0.0.1"], 8811) is None
+    (folder / "tcp").unlink()
+    (folder / "tcp6").write_text(HEAD6)                                      # tcp6 without tcp: unreadable
+    assert monitor.listening(folder, fresh=True) is None
+
+
+def test_a_table_of_which_not_one_row_parses_is_unreadable(proc, hidden):
+    """Review L2: rows in another format (an emulated /proc, a changed kernel) are not "nothing listens"."""
+    garbage = ["garbage\n", "   9: nonsense:zz x 0A\n",
+               "   1: 0100007F:226B 00000000:0000 0A 00000000:00000000 00:00000000 00000000  root        0 1\n"]
+    assert monitor.listening(proc(garbage), fresh=True) is None              # tcp all garbage, tcp6 header only
+    assert monitor.listening(proc([], garbage), fresh=True) is None          # and the other way round
+    mixed = proc(garbage + [line(5, "127.0.0.1", 8811, STRANGER)])           # one good row among garbage: read
+    assert monitor.listening(mixed, fresh=True) == {8811: [("127.0.0.1", STRANGER)]}
+    assert monitor.listening(proc(), fresh=True) == {}                       # headers only: nothing listens
+    (hidden / "tcp").write_text(HEAD4 + "".join(garbage))
+    (hidden / "tcp6").write_text(HEAD6)
+    assert "cannot be read here" in monitor.stranger(["127.0.0.1"], 8811)
+
+
+def test_the_probe_reports_which_tables_the_sandbox_can_read(tmp_path):
+    spec = importlib.util.spec_from_file_location("hardening_probe", ROOT / "deploy" / "systemd" / "hardening_probe.py")
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+    present = tmp_path / "tcp"
+    present.write_text(HEAD4)
+    assert probe._readable([str(present), str(tmp_path / "absent"), str(tmp_path)]) == {
+        str(present): "readable", str(tmp_path / "absent"): "refused (ENOENT)", str(tmp_path): "refused (EISDIR)"}
+    assert set(probe.READABLE) == {"/proc/net/tcp", "/proc/net/tcp6", "/proc/self/net/tcp", "/proc/self/net/tcp6",
+                                   "/proc/meminfo", "/proc/pressure/memory", "/sys/fs/cgroup/memory.pressure",
+                                   "/sys/devices/system/node/node0/meminfo"}

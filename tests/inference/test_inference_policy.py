@@ -332,6 +332,21 @@ def test_nothing_is_sent_to_a_service_port_held_by_another_accounts_process(gate
     assert "another account" in gateway.stranger()
 
 
+def test_nothing_is_sent_to_a_service_port_whose_holder_cannot_be_read(gateway, fake, managed):
+    """This computer's list of listening sockets cannot be read in full (a sandbox that hides /proc/net/tcp and
+    /proc/self/net/tcp, a computer without /proc): who would get the key and the request is unknown, so neither is
+    sent."""
+    gateway.listeners = lambda port: None
+    with pytest.raises(InferenceError) as err:
+        gateway.chat(MESSAGES, purpose="x")
+    text = str(err.value)
+    assert err.value.code == "unavailable" and f"who holds 127.0.0.1:{managed} on this computer cannot be read " \
+        "here (this computer's list of listening sockets could not be read in full: /proc/net/tcp and tcp6, or the " \
+        "same under /proc/self/net), so nothing was sent to " in text
+    assert "NSF_LISTENER_CHECK=0" in text
+    assert fake.requests == [] and fake.paths == []          # not even a connection's first line
+
+
 def test_a_listener_on_another_address_of_this_computer_is_not_a_reason_to_refuse(gateway, fake, managed):
     """Review S1: only the port was compared, so any account could turn the model off by binding the model's port
     on another address (the kernel allows that while the service holds 127.0.0.1), and a resolver on 127.0.0.53:53
@@ -353,12 +368,12 @@ def test_a_listener_on_another_address_of_this_computer_is_not_a_reason_to_refus
 def test_the_services_own_listeners_are_trusted(gateway, fake, key_file, managed):
     """Root (Docker's port proxy), this user and the owner of the key file are the service."""
     import os
-    for owners in ([0], [os.getuid()], [0, os.getuid()], [os.stat(key_file).st_uid], [], None):
-        table = None if owners is None else [("127.0.0.1", uid) for uid in owners]
+    for owners in ([0], [os.getuid()], [0, os.getuid()], [os.stat(key_file).st_uid], []):
+        table = [("127.0.0.1", uid) for uid in owners]
         gateway.listeners = lambda port, table=table: table
         assert gateway.stranger() is None
         gateway.chat(MESSAGES, purpose="x")
-    assert len(fake.requests) == 6
+    assert len(fake.requests) == 5
 
 
 def test_an_account_that_cannot_be_identified_is_neither_trusted_nor_refused(gateway, fake, managed, monkeypatch):
@@ -401,7 +416,8 @@ def test_the_owner_can_switch_the_listener_check_off(gateway, fake, managed, mon
     assert len(fake.requests) == 1
 
 
-def test_the_listener_check_reads_the_endpoints_own_port_and_never_fails_a_call(gateway, fake, managed):
+def test_the_listener_check_reads_the_endpoints_own_port_and_a_malformed_table_never_fails_a_call(gateway, fake,
+                                                                                                 managed):
     asked = []
     gateway.listeners = lambda port: asked.append(port) or []
     gateway.chat(MESSAGES, purpose="x")
@@ -409,10 +425,17 @@ def test_the_listener_check_reads_the_endpoints_own_port_and_never_fails_a_call(
 
     def broken(port):
         raise OSError("no /proc here")
-    for table in (broken, lambda port: [("not an address", 5)], lambda port: [("127.0.0.1",)], lambda port: "x"):
+    gateway.listeners = broken                               # unreadable: who would get the request is unknown
+    with pytest.raises(InferenceError) as err:
+        gateway.chat(MESSAGES, purpose="x")
+    assert err.value.code == "unavailable" and str(err.value).startswith(
+        f"who holds 127.0.0.1:{managed} on this computer cannot be read here (this computer's list of listening "
+        "sockets could not be read in full: /proc/net/tcp and tcp6, or the same under /proc/self/net), so nothing "
+        "was sent to ")
+    for table in (lambda port: [("not an address", 5)], lambda port: [("127.0.0.1",)], lambda port: "x"):
         gateway.listeners = table
         gateway.chat(MESSAGES, purpose="x")                  # the check must never be why a call fails
-    assert len(fake.requests) == 5
+    assert len(fake.requests) == 4
 
 
 def test_an_endpoint_off_this_host_is_not_asked_about_its_listener():

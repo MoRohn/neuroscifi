@@ -69,6 +69,7 @@ Results under the user manager (systemd 262), the same for console, pocket, webc
 | `CPUWeight=` | webcortex `cpu.weight` 50, checkpoint 20 |
 | **`IPAddressDeny=`/`IPAddressAllow=`** | **not enforced**: 1.1.1.1:443 and a LAN router address reachable from the console and webcortex sandboxes. The journal says "unit configures an IP firewall, but not running as root" |
 | **`ProtectProc=invisible`, `ProcSubset=pid`** | **not enforced**: pid 1 and about 700 other processes visible |
+| `ProcSubset=pid` and the `readable` rows (`/proc/net/tcp` hidden, `/proc/self/net/tcp` kept) | **cannot be shown here**: not enforced in the user-mode run, so every path reads; section 5, check 3 |
 | **`IOWeight=`, `IOSchedulingClass=`** | the io controller is not delegated to the user manager (`io.weight` absent) |
 
 ## 4. Services really run under the sandbox
@@ -126,7 +127,11 @@ sudo python3 scripts/hardened_run.py neuroscifi-console --name nsf-probe-console
   -- /usr/bin/python3 /opt/neuroscifi/hardening_probe.py \
   --allow 127.0.0.1:8766 --deny 1.1.1.1:443 --deny 192.168.1.1:80
 #    expect connect 1.1.1.1:443 and 192.168.1.1:80 "refused (EPERM)"; proc_pids_visible small and pid1_visible false
-#    (ProtectProc=invisible + ProcSubset=pid); status Uid = the neuroscifi uid
+#    (ProtectProc=invisible + ProcSubset=pid); status Uid = the neuroscifi uid;
+#    readable: /proc/net/tcp "refused (...)" (ProcSubset=pid hides it) and /proc/self/net/tcp "readable" (the
+#    listener check reads it before a key or a request goes to a model, memory or voice port: refused too would
+#    refuse every such call; Environment=NSF_LISTENER_CHECK=0 in a drop-in is the way out); /proc/meminfo
+#    "refused (...)". What the memory figures do when they cannot be read there is a separate decision, still pending.
 
 # 4. The worker reaches public addresses but not the LAN or the metadata address
 sudo python3 scripts/hardened_run.py neuroscifi-webcortex --name nsf-probe-webcortex --wait -p User=neuroscifi \
