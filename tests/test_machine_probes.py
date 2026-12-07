@@ -37,6 +37,8 @@ TOOLS = {"run_all", "junit_summary", "collect"}
 ALL = sorted(p.stem for p in PROBES.glob("*.py") if not p.stem.startswith("_") and p.stem not in TOOLS)
 SAFE = [name for name in ALL if name not in common.DESTRUCTIVE]
 SECRET = "xyz-nsf-fake-secret-value"
+REFUSAL_LEAD = ("this probe changes the machine (accounts, sudo, launchd jobs or the deploy scripts) and runs only on a "
+                "GitHub-hosted macOS runner")
 REASONS = {
     "GITHUB_ACTIONS": "GITHUB_ACTIONS is not true",
     "RUNNER_ENVIRONMENT": "RUNNER_ENVIRONMENT is not github-hosted",
@@ -321,12 +323,23 @@ def test_every_probe_has_a_main_and_prints_one_record_and_nothing_of_the_environ
     out = done.stdout
     assert SECRET not in out and "NSF_FAKE_SECRET" not in out          # never the environment
     assert set(record["machine"]) <= {"platform", "system", "machine", "python", "ImageOS", "ImageVersion"}
+    # A refusal's sentence is the program's own fixed words, and they say "runner" (GitHub's hosted account has that
+    # name). It is held to be exactly those words and then left out of the search below, which is for values READ
+    # from the machine: without this the search fails wherever the tests' own account is named "runner" (GitHub's
+    # Linux runner: the five refusals failed there on the first push).
+    searched = out
+    if record["status"] == "refused":
+        assert set(record["facts"]) == {"reason"}
+        lead, colon, listed = record["facts"]["reason"].partition(": ")
+        assert lead == REFUSAL_LEAD and colon and set(listed.split("; ")) <= set(REASONS.values()), record["facts"]
+        assert out.count(record["facts"]["reason"]) == 1
+        searched = out.replace(record["facts"]["reason"], "")
     # the whole record, `machine` included: never the account, its home or the host's name (any case)
     account = pwd.getpwuid(os.getuid())
     hosts = {n for full in (platform.node(), socket.gethostname()) for n in (full, full.split(".")[0])}
     for private in (account.pw_dir, str(tmp_path / "home"), account.pw_name, *hosts):
         if len(private) >= 4:                                         # a 1-3 letter name could match by chance
-            assert private.lower() not in out.lower(), f"{name} printed {private!r}"
+            assert private.lower() not in searched.lower(), f"{name} printed {private!r}"
     assert all(quad.startswith("127.") for quad in re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", out))
 
 
