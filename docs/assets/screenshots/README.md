@@ -6,18 +6,18 @@ colour scheme the app was given.
 
 | File (`.webp` / `.png`) | Viewport → image (px) | Caption |
 |---|---|---|
-| `hero-light`, `hero-dark` | composite → 1600 × 867 | The image under the README's header: the Presence entity on three devices, each with the same ask box (one field, a microphone icon, Send), in three different moments. The console as it first opens (nothing asked: the entity at rest and the empty box, "Ask anything…"); Pocket's Research page on a tablet while sources are read for a question (the entity in its band); Pocket's Presence page on a phone just after an answer arrived (the entity large above the box, whose line says the question is completed). The console comes from its own new individual, the tablet and the phone from one family's Spark at two moments. |
+| `hero-light`, `hero-dark` | composite → 1600 × 867 | The image under the README's header: the Presence entity on three devices, each with the same ask box (one field, a microphone icon, Send), in three different moments. The console as it first opens (nothing asked: the entity at rest and the empty box, "Ask anything…"); Pocket's Research page on a tablet while sources are read for a question (the entity in its band); Pocket's Presence page on a phone just after an answer arrived (the entity large above the box, whose line says the question is completed). The console comes from its own new individual, the tablet and the phone from one family's instance at two moments. |
 | `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console research report: its top line names the kind of research that was picked, then a model-written answer with citations and claim states (the knowledge gaps and the quoted evidence are further down the page, outside the picture); the entity beside it reads sources for the next question, whose state (Reading, with Open and Cancel) stands above the ask box at the bottom. The report is scrolled so that the top edge of the fixed ask box falls between two of its blocks, not through a line. |
-| `pocket-phone-light`, `pocket-phone-dark` | 390 × 844, touch → 780 × 1688 | Pocket on a paired phone, on its Presence page: the entity large above the ask box while the Spark reads sources for the phone's question. |
+| `pocket-phone-light`, `pocket-phone-dark` | 390 × 844, touch → 780 × 1688 | Pocket on a paired phone, on its Presence page: the entity large above the ask box while your Neuro agent reads sources for the phone's question. |
 | `pocket-tablet-light`, `pocket-tablet-dark` | 820 × 1180, touch → 1100 × 1583 | Pocket's Research page on a second device linked with the phone's hand-off code: the entity in a band under the header, the phone's first question continued here with its finished, cited report, and the empty ask box over the lower part of the page; the page is scrolled so that the box's top edge falls between two blocks of the report. |
 | `voice-light`, `voice-dark` | 1280 × 1167 → 1600 × 1459 | The top of the console's Voice page during a text-only voice session (one research question answered, a second being read): the entity large in the middle, reading sources; under it the session's controls (Microphone off, End voice session, Turn microphone on, Mute speech), the speech services' state, "Research: reading sources" and the mode choice with Text only chosen; "Type instead" fixed at the bottom returns to the ask box. The window's height is chosen so that it ends just under the mode choice. |
 | `setup-console-light`, `setup-console-dark` | 1280 × 880 → 1280 × 880 | The console's Add a phone (ADR-043), with the small entity in the header: code 1 (trust your machine) and code 2 (pair this phone), waiting for the phone. |
-| `setup-phone-light`, `setup-phone-dark` | 390 × 844, touch, iPhone user agent, full page → 640 px wide | The phone setup page that code 1 opens, with the iPhone steps, before the phone trusts the Spark. |
+| `setup-phone-light`, `setup-phone-dark` | 390 × 844, touch, iPhone user agent, full page → 640 px wide | The phone setup page that code 1 opens, with the iPhone steps, before the phone trusts your machine. |
 | `entity-alive-light`, `entity-alive-dark` (`.webp`, animated) | 640 × 560, stage region → 480 px wide, 20 fps, about 35 s | The entity morphing through the 22 Presence Cortex compositions that a state can draw, in a shuffled order, each named under it (the 23rd, "working", is a body that only composed scenes use: no state draws it, so the harness cannot show it). It ends on the composition it began with, so the loop has no jump. |
-| `omnimind-kept-light`, `omnimind-kept-dark` | 1440 × 1400 → 1600 × 1556 | OMNIMIND in the console's Made and kept view: five files the owner handed over (a table, a short report, a picture, a recording, a workbook), each with what it is, and two things NeuroSciFi made from them, each marked "Made by NeuroSciFi, not evidence". |
+| `omnimind-kept-light`, `omnimind-kept-dark` | 1440 × 1400 → 1600 × 1556 | OMNIMIND in the console's Made and kept view: five files the owner handed over (a table, a short report, a picture, a recording, a workbook), each with what it is, and two things your Neuro agent made from them, each marked "Made by NeuroSciFi, not evidence". |
 | `omnimind-table-light`, `omnimind-table-dark` | 1440 × 1100 → 1600 × 1222 | A table the owner handed over, shown as it was read (12 months, 2 columns), what was made from it, how it relates to the report ("visitors-report.md describes this", labelled the system's claim, not evidence) and the technical detail in words: one line per column and the reader's notes. |
-| `omnimind-chart-light`, `omnimind-chart-dark` | 1440 × 1100 → 1600 × 1222 | A bar chart NeuroSciFi made from that table when asked to "compare visitors by month", labelled "Made by NeuroSciFi, not evidence" and checked afterwards by an independent reader of the file. |
-| `omnimind-relate-light`, `omnimind-relate-dark` | 1440 × 1100 → 1600 × 1222 | A document NeuroSciFi made from the table and the report: its "How the sources relate" section says by measurement that the two agree (12 rows stated, 12 read), with the line that such answers are shown only, never stored. |
+| `omnimind-chart-light`, `omnimind-chart-dark` | 1440 × 1100 → 1600 × 1222 | A bar chart your Neuro agent made from that table when asked to "compare visitors by month", labelled "Made by NeuroSciFi, not evidence" and checked afterwards by an independent reader of the file. |
+| `omnimind-relate-light`, `omnimind-relate-dark` | 1440 × 1100 → 1600 × 1222 | A document your Neuro agent made from the table and the report: its "How the sources relate" section says by measurement that the two agree (12 rows stated, 12 read), with the line that such answers are shown only, never stored. |
 | `omnimind-macro-light`, `omnimind-macro-dark` | 1440 × 1100 → 1600 × 1222 | A workbook that holds a macro, called a spreadsheet workbook of 1 sheet: its only sheet is shown as a table, and its technical detail says plainly that the macro was not run and that formulas, charts and formatting are not read. |
 | `omnimind-refused-light`, `omnimind-refused-dark` | 1440 × 1100 → 1600 × 1222 | Console upload (turned on by the owner) of a picture whose markup declares an entity, which the product refuses by rule: the page says "poster.svg was not kept:" and the store's own reason. |
 
@@ -35,7 +35,7 @@ directory, from the end-to-end test helpers in `tests/e2e`:
   whose replies the script computes deterministically from the evidence each request carries; its model id is `demo-model`, so the answer says
   "Written by demo-model". The owner accepts the proposed knowledge item in Questions, then asks a second question
   whose page reads are slowed down. That task is still reading during the capture.
-- **Pocket**: `test_pocket_research_e2e.Spark` (bridge and instance with Pocket research on) with a running research
+- **Pocket**: `test_pocket_research_e2e.Spark` (the test helper's name; bridge and instance with Pocket research on) with a running research
   worker, the same model stand-in and the voice scene's in-process scripted speech engines (they report ready, as
   the speech services of a standard install do; without them the ask box's microphone is drawn crossed out, as
   unavailable), at three moments. First the phone pairs, asks a question and links the tablet
@@ -52,10 +52,11 @@ directory, from the end-to-end test helpers in `tests/e2e`:
 - **Hero**: a small local HTML page lays three captures out in plain rounded frames on the theme's page colour
   (`#F6F4F3` light, `#121011` dark) and is captured at 2400 × 1300 pixels: the console as it first opens, the
   tablet while sources are read and the phone with a delivered answer. They are three moments: the console comes
-  from its own new individual, the tablet and the phone from the Pocket scene's Spark.
+  from its own new individual, the tablet and the phone from the Pocket scene's instance.
 - **Add a phone**: the helper of `tests/e2e/test_phone_setup_e2e.py`: a bridge with a scratch CA, its setup page and
   control socket, and a console pointed at it. The codes encode that scratch instance's addresses and a one-use code
-  that expires with it.
+  that expires with it. The helper gives the instance an example host name, `mymachine.local` (`EXAMPLE_HOST`), so
+  the codes never hold this computer's name.
 - **Entity clip**: the presence gallery (`/presence/gallery`, the console's development page) of the console setup,
   motion ON. Its live harness sets one synthetic state per composition: for each name the gallery lists, the state
   the production interpreter draws it for (an activity, one of the four concepts the server may set, background
@@ -90,7 +91,11 @@ long hex id. It also fails if what a person sees in it (text, or a field's defau
 holds a sentence of the old ask box: "Question for your Spark", "Kind of research", "Let your Spark choose",
 "Submit", "Type a question to enable Submit" or "Ask a question to research" (`OLD_BOX`; tested by
 `tests/test_readme_screenshots_guard.py`). The console's Monitors form and its task tables still use "Kind of
-research" for another purpose: no picture shows them.
+research" for another purpose: no picture shows them. The two codes in the Add a phone pictures cannot be read as
+text, so the script checks the addresses they encode: the page writes out the same addresses from the same reply
+(code 1 is the setup page's address; code 2 is the app's address with the one-use code in it), and the capture fails
+if one names this computer or is anything but the example name or a loopback address (`code_hosts_check`, tested by
+the same file).
 
 ## Regenerate
 

@@ -36,13 +36,19 @@ def free_port():
         return s.getsockname()[1]
 
 
+# The scratch bridge's example host name (the README's example, never this computer's): the console's two codes
+# encode it, and scripts/ui/readme_screenshots.py refuses an Add a phone capture whose codes encode anything else
+# but loopback.
+EXAMPLE_HOST = "mymachine.local"
+
+
 class Spark:
     def __init__(self, folder: Path, monkeypatch):
         run = Path(f"/tmp/nsf-e2e-{os.getpid()}-{time.monotonic_ns() % 10**6}")
         run.mkdir(mode=0o700)
         self.run = run
         monkeypatch.setenv("XDG_RUNTIME_DIR", str(run))
-        out = tls.init(folder / "tls", ["spark.local", "127.0.0.1"], ca_dir=folder / "ca")
+        out = tls.init(folder / "tls", [EXAMPLE_HOST, "127.0.0.1"], ca_dir=folder / "ca")
         ca = folder / "neuroscifi-ca.crt"
         tls.export_ca(ca, ca_dir=folder / "ca", der=True)
         self.db = folder / "ind.sqlite"
@@ -127,7 +133,7 @@ def test_add_a_phone_from_the_console_to_a_paired_phone(spark, new_page):
     assert desk.locator("#caCheck").text_content() == desk.locator("#caPrint").text_content()
     # a phone that trusts the Spark scans code 2: the Pocket app URL with the code in its fragment (what the code
     # encodes; a camera would read it from the image)
-    app = app_url.replace("spark.local", "127.0.0.1")
+    app = app_url.replace(EXAMPLE_HOST, "127.0.0.1")
     page = phone(new_page, IPHONE, trusted=True)
     page.goto(app + "#pair=" + desk.locator("#pairCode").inner_text().replace(" ", ""))
     # The page's first statement removes it (mobile.js). Wait for that instead of reading the address at one instant:
