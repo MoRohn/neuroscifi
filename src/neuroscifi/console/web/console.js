@@ -3,7 +3,7 @@
 // The header, the menu and the router are the shared shell's (presence/web/shell.mjs), mounted by
 // presence/web/console-boot.mjs, which hands this module's hooks to it (`intercept`, `onRoute`, `attach` below).
 // The ask box on Presence and Research is the shared one (presence/web/ask.mjs), through its console adapter.
-import { mountConsoleAsk, pollFor } from './ask-console.mjs';
+import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs';
 
 // Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
 const VIEWS = ['presence', 'overview', 'teach', 'evidence', 'questions', 'research', 'autonomy', 'knowledge', 'artifacts',
@@ -182,7 +182,7 @@ function announce(text, tone = 'ok', anchor = null) {
   toastTimer = setTimeout(() => { el.textContent = ''; }, 6000);
 }
 
-const WEB_OFF_TEXT = 'Web access is off for this individual, so nothing was sent. Turn it on with “Turn on web access” to research.';
+const WEB_OFF_TEXT = 'Web access is off, so nothing was sent. To research, choose “Turn on web access”.';
 const isWebOff = (error) => error instanceof ApiError && error.status === 409 && /web access is (disabled|off)/i.test(error.message);
 
 function errorText(error) {
@@ -580,7 +580,7 @@ async function loadImagined() {
   if (!r) return;
   const counts = Object.entries(r.counts ?? {}).map(([k, n]) => `${n} ${IMAGINED_KIND[k] ?? k}`).join(', ');
   redraw($('imagined'), h('p', { class: 'sub' }, badge('Imagined, not evidence', 'neutral'),
-      ' Content the system produced itself. It is never used as evidence or knowledge, and it expires. Read-only.'),
+      agentText(' Content {agent} produced, not taken from a source. It is never used as evidence or knowledge, and it expires. Read-only.')),
     r.items?.length
       ? table('Imagined records', ['Kind', 'Question', 'Made by', 'Made', 'Checked against what happened'],
           r.items.map((x) => [IMAGINED_KIND[x.kind] ?? x.kind, x.question ?? '—', `${x.mechanism} ${x.mechanism_version}` + (x.model ? ` (${x.model})` : ''),
@@ -1873,7 +1873,7 @@ function workerMissing(t) {
 function queuedHint() {
   // R6 setup (h): the worker heartbeat (web status `worker.alive`) says plainly when none runs
   const none = web.status?.worker?.alive === false;
-  return h('p', { class: 'msg error', id: 'queuedHint' }, ...rich((none ? 'Your Spark has no research worker running, so this task waits. '
+  return h('p', { class: 'msg error', id: 'queuedHint' }, ...rich((none ? 'Your machine has no research worker running, so this task waits. '
     : 'No research worker has picked this task up yet. Is the research service running? ') +
     'Start `neuroscifi-webcortex` (or run `nsf web work`), or restart the console with `--web-worker`.'));
 }
@@ -2412,8 +2412,8 @@ function renderNodes(s) {
   const sig = JSON.stringify(s);
   if (sig === nodesSig && $('autoNodes').querySelector(':scope > p.sub')) { $('autoNodes').removeAttribute('aria-busy'); return; }   // already shown
   nodesSig = sig;
-  const out = [h('p', { class: 'sub' }, s.spark ? ['This Spark’s own fingerprint, which each device pins when it pairs: ', fp(s.spark.fingerprint)]
-    : 'This Spark’s signing key is created when Pocket first starts with this individual.')];
+  const out = [h('p', { class: 'sub' }, s.spark ? ['This machine’s own fingerprint, which each device pins when it pairs: ', fp(s.spark.fingerprint)]
+    : 'This machine’s signing key is created when Pocket first starts with this individual.')];
   if (s.pending.length) {
     out.push(h('h3', { text: 'Waiting for you' }), h('ul', { class: 'nodes', id: 'nodePending' }, s.pending.map((p, i) => {
       const id = `nodeName${i}`;
@@ -2760,11 +2760,11 @@ function wireAutonomy() {
       box.checked = false;   // stays off until the owner confirms
       $('autoSwitchWord').textContent = 'Off';
       const lim = auto.status?.autonomous?.limits ?? {};
-      const ok = await confirmAction('Let the individual research on its own?',
-        `When its worker is idle it may start investigations that its records give a reason for: up to ${lim.searches} searches, ` +
+      const ok = await confirmAction(agentText('Let {agent} research without being asked?'),
+        agentText('While idle, {agent} may start investigations for which the records give a reason: up to ' + `${lim.searches} searches, ` +
         `${lim.pages} pages, ${minutes(lim.seconds)} minutes of active time and $${two(lim.spend_usd)} a day, ${lim.concurrent} at a time, each with an ` +
-        `expected gain of at least ${auto.status?.min_gain} bits. Nothing it finds is accepted without your review, and you are notified only of ` +
-        'meaningful findings. Your decision is recorded with the time.' +
+        `expected gain of at least ${auto.status?.min_gain} bits. Nothing found this way is accepted without your review, and you are notified only of ` +
+        'meaningful findings. Your decision is recorded with the time.') +
         (auto.status?.candidates === null ? ' Web access is off, so nothing runs until you turn it on.' : ''), 'Switch on');
       box.focus();
       if (!ok) { say($('autoSwitchStatus'), 'Autonomous research stays off. Nothing was recorded.', 'ok'); return; }

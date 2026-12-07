@@ -2,6 +2,7 @@
 // Plain data and pure functions: no DOM, no imports, no storage. The menu and palette, both routers and the parity
 // checks read it; nothing else lists destinations. What a page may show is decided by the app and the server's answer
 // (`capabilities`), never by the screen: nothing here reads the viewport, the pointer or the browser's name.
+// A hint that names the agent holds its token ({agent}); shell.mjs shows and searches it through agent.mjs.
 
 export const GROUPS = Object.freeze(['Presence', 'Workspace', 'Mind', 'System']);
 export const MODES = Object.freeze(['presence', 'workspace', 'control']);
@@ -20,7 +21,7 @@ const d = (entry) => ({ count: null, ask: false, menu: true, needs: null, item: 
 
 const CONSOLE = [
   d({ id: 'presence', group: 'Presence', mode: 'presence', hash: '#presence', sections: ['home'], heading: 'h-presence',
-    label: 'Presence', hint: 'Ask, and see what it is doing now', order: 10, ask: true,
+    label: 'Presence', hint: 'Ask, and see what {agent} is doing now', order: 10, ask: true,
     keywords: ['home', 'ask', 'now', 'doing', 'start'] }),
   d({ id: 'voice', group: 'Presence', mode: 'presence', hash: '#voice', sections: ['voice'], heading: 'h-voice',
     label: 'Voice', hint: 'Talk and listen', order: 20, keywords: ['talk', 'speak', 'microphone', 'listen', 'voice check'] }),
@@ -34,14 +35,14 @@ const CONSOLE = [
     heading: 'h-artifacts', label: 'Made and kept', hint: 'Make, upload and keep things', order: 30,
     keywords: ['artifacts', 'make', 'upload', 'file', 'picture', 'table', 'document', 'kept', 'history'] }),
   d({ id: 'knowledge', group: 'Mind', mode: 'control', hash: '#knowledge', sections: ['knowledge'],
-    heading: 'h-knowledge', label: 'Knowledge', hint: 'What it has learned, and the review queue', order: 10,
+    heading: 'h-knowledge', label: 'Knowledge', hint: 'What {agent} has learned, and the review queue', order: 10,
     item: Object.freeze({ kind: 'knowledge', mode: 'workspace' }),
     keywords: ['facts', 'claims', 'learned', 'review', 'search', 'accept', 'reject'] }),
   d({ id: 'teach', group: 'Mind', mode: 'control', hash: '#teach', sections: ['teach'], heading: 'h-teach',
-    label: 'Teach & beliefs', hint: 'Teach it and see what it believes', order: 20,
+    label: 'Teach & beliefs', hint: 'Teach {agent} and review beliefs', order: 20,
     keywords: ['teach', 'beliefs', 'teach and beliefs', 'observe', 'epoch', 'match', 'decision', 'explain'] }),
   d({ id: 'evidence', group: 'Mind', mode: 'control', hash: '#evidence', sections: ['evidence'], heading: 'h-evidence',
-    label: 'Evidence', hint: 'The record behind what it believes', order: 30,
+    label: 'Evidence', hint: 'The record behind what {agent} believes', order: 30,
     keywords: ['journal', 'camera', 'partner', 'proof', 'record'] }),
   d({ id: 'graphs', group: 'Mind', mode: 'control', hash: '#graphs', sections: ['graphs'], heading: 'h-graphs',
     label: 'Graphs', hint: 'Relationship graphs and fitting jobs', order: 40,
@@ -51,13 +52,13 @@ const CONSOLE = [
     label: 'Memory log', hint: 'What was kept, decided and deleted', order: 50,
     keywords: ['memory', 'memory log', 'deleted', 'decisions', 'browse', 'forget', 'inventory', 'history'] }),
   d({ id: 'growth', group: 'Mind', mode: 'control', hash: '#growth', sections: ['growth'], heading: 'h-growth',
-    label: 'Growth', hint: 'How it is developing, what it imagined, curiosity', order: 60,
+    label: 'Growth', hint: 'How {agent} is developing, what was imagined, curiosity', order: 60,
     keywords: ['development', 'imagined', 'curiosity', 'counters', 'self'] }),
   d({ id: 'overview', group: 'System', mode: 'control', hash: '#overview', sections: ['overview'],
     heading: 'h-overview', label: 'Overview', hint: 'Health, resources and instance details', order: 10,
     keywords: ['status', 'overview', 'health', 'instance', 'writes', 'regulation', 'resources', 'providers', 'language model', 'birth'] }),
   d({ id: 'autonomy', group: 'System', mode: 'control', hash: '#autonomy', sections: ['autonomy'],
-    heading: 'h-autonomy', label: 'Autonomy', hint: 'What it may do on its own', order: 20,
+    heading: 'h-autonomy', label: 'Autonomy', hint: 'What {agent} may do without being asked', order: 20,
     keywords: ['autonomous', 'budget', 'limits', 'candidates', 'decisions', 'research nodes', 'devices', 'history'] }),
   d({ id: 'checkpoints', group: 'System', mode: 'control', hash: '#checkpoints', sections: ['checkpoints'],
     heading: 'h-checkpoints', label: 'Checkpoints', hint: 'Save and restore states', order: 30,
@@ -75,13 +76,13 @@ const CONSOLE = [
 
 const POCKET = [
   d({ id: 'presence', group: 'Presence', mode: 'presence', hash: '#presence', sections: ['home'], heading: 'h-presence',
-    label: 'Presence', hint: 'Ask, and see what your Spark is doing', order: 10, ask: true,
+    label: 'Presence', hint: 'Ask, and see what {agent} is doing', order: 10, ask: true,
     keywords: ['home', 'ask', 'now', 'doing', 'pair'] }),
   d({ id: 'voice', group: 'Presence', mode: 'presence', hash: '#voice', sections: ['voice'], heading: 'voicetitle',
-    label: 'Voice', hint: 'Talk to your Spark', order: 20, needs: 'voice', navId: 'navvoice',
+    label: 'Voice', hint: 'Talk to {agent}', order: 20, needs: 'voice', navId: 'navvoice',
     keywords: ['talk', 'speak', 'microphone', 'listen', 'voice check'] }),
   d({ id: 'research', group: 'Workspace', mode: 'workspace', hash: '#research', sections: ['research'],
-    heading: 'researchtitle', label: 'Research', hint: 'Answers from your Spark', order: 10, ask: true,
+    heading: 'researchtitle', label: 'Research', hint: 'Answers from {agent}', order: 10, ask: true,
     needs: 'research', navId: 'navresearch',
     keywords: ['ask', 'question', 'answers', 'waiting to send', 'offline', 'history'] }),
   d({ id: 'field', group: 'Workspace', mode: 'workspace', hash: '#workspace', sections: ['workspace', 'sensor', 'mark', 'review'],
@@ -94,8 +95,8 @@ const POCKET = [
     label: 'Evening review', hint: 'Review and forget what was learned today', order: 20,
     keywords: ['evening', 'review', 'forget', 'approval', 'today'] }),
   d({ id: 'spark', group: 'System', mode: 'control', hash: '#spark', sections: ['spark', 'researchnode'],
-    heading: 'h-spark', label: 'Spark', hint: 'Pairing, linked devices and notices', order: 10,
-    keywords: ['pair', 'pairing', 'code', 'spark', 'your spark', 'research node', 'notify', 'notices', 'push', 'link'] }),
+    heading: 'h-spark', label: 'Your machine', hint: 'Pairing, linked devices and notices', order: 10,
+    keywords: ['pair', 'pairing', 'code', 'machine', 'your machine', 'spark', 'your spark', 'research node', 'notify', 'notices', 'push', 'link'] }),
   d({ id: 'appearance', group: 'System', mode: 'control', hash: '#appearance', sections: ['appearance'],
     heading: 'h-appearance', label: 'Appearance', hint: 'Theme and motion', order: 20,
     keywords: ['theme', 'dark', 'light', 'motion'] }),

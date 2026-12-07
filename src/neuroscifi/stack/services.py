@@ -28,6 +28,7 @@ import subprocess
 import sys
 import time
 
+from ..agent_words import words
 from ..resources import idle, monitor
 from . import weights
 
@@ -64,7 +65,7 @@ STACK = {
                    ("vllm",), True),
     "memory": Stack("memory", "memory by meaning", "memory finds a fact asked in other words", ("embed", "rerank"),
                     True),
-    "voice": Stack("voice", "voice", "you can talk to NeuroSciFi and hear it answer", ("asr", "tts"), True),
+    "voice": Stack("voice", "voice", words("you can talk to {agent} and hear the answers"), ("asr", "tts"), True),
 }
 NAMES = tuple(STACK)
 

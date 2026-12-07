@@ -520,7 +520,7 @@ def _add_phone(a):
     print("Add a phone. Use the phone's camera; nothing to install from a store and nothing to type.\n")
     if reply.get("setup_url"):
         rows = qr_rows(reply["setup_url"])
-        print("1  Trust your Spark (once per phone): scan, then follow the steps on the phone.")
+        print("1  Trust your machine (once per phone): scan, then follow the steps on the phone.")
         if rows:
             print(qr_text(rows, color))
         print(f"   No camera? Open {reply['setup_url']} on the phone.\n")

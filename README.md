@@ -57,7 +57,7 @@ The **[34-page architecture brief](NeuroSciFi_Architecture.pdf)** (editable as [
 
 ## See it in action
 
-All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting; the picture under the header lays three of them in drawn device frames. The interface calls the host "your Spark" today, whichever machine it is (the menu entry **Spark**, "Paired with Spark"); this README quotes its words as it shows them.
+All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting; the picture under the header lays three of them in drawn device frames. The interface calls the computer that runs NeuroSciFi "your machine", whichever machine it is (the menu entry **Your machine**, "Paired with your machine"), and the one you talk to "your Neuro agent"; this README quotes its words as it shows them.
 
 **One entity, one menu.** The console and Pocket share one shell. The header holds the brain emblem (it returns to Presence), the small entity on the pages where it is not in the page itself, a chip that lights up while something needs you or a microphone, camera or sensor is on, and the menu button. The menu is compact and searchable (`Ctrl K`, `⌘ K` or `/`) and lists every page under four groups: Presence, Workspace, Mind and System. There is no permanent sidebar. Every older address still opens the page that holds it.
 
@@ -199,7 +199,7 @@ nsf setup
 
 Run it on your machine while it is on the network your phone will use. It asks at most three things:
 
-1. **Where to keep your individual**, the one file that holds everything NeuroSciFi learns and remembers. Press Enter for the usual place, or type another; for real use, choose a folder on an encrypted disk (`nsf doctor --db PATH` checks). It is asked only when nothing names the file yet.
+1. **Where to keep your individual**, the one file that holds everything your Neuro agent learns and remembers. Press Enter for the usual place, or type another; for real use, choose a folder on an encrypted disk (`nsf doctor --db PATH` checks). It is asked only when nothing names the file yet.
 2. **Whether to go ahead.** First a screen says what setup will do for each part, how much it will download, how much memory they hold and how much setup needs now, and about how long it takes. Enter means yes. Nothing is downloaded without this yes.
 3. **A Brave Search API key**, only when none is stored. Paste it (it is not shown), or press Enter to skip.
 
@@ -207,7 +207,7 @@ Then it does each step and says how it went. This is a real run on the DGX Spark
 
 ```text
 $ nsf setup
-Your individual is the one file that holds everything NeuroSciFi learns and remembers.
+Everything your Neuro agent learns and remembers is kept in one file, called your individual.
 Where should it be kept? Press Enter for the usual place (~/.local/share/neuroscifi/individual.sqlite), or type another:
 
 This is what setup will do:
@@ -220,11 +220,11 @@ This is what setup will do:
       Now: ready. Setup: nothing to do.
   Memory by meaning: memory finds a fact asked in other words.
       Now: stopped. Setup: will start it.
-  Voice: you can talk to NeuroSciFi and hear it answer.
+  Voice: you can talk to your Neuro agent and hear the answers.
       Now: ready. Setup: nothing to do.
-  Research on its own: when NeuroSciFi is idle it looks into open questions from your own records, at most 20 searches a day.
+  Research on its own: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day.
       Setup: will turn it on (you can turn it off at any time).
-  Files in, results out: you can hand files to NeuroSciFi from the console, and it remembers which results you keep. Hand over only files you trust.
+  Files in, results out: you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust.
       Setup: will turn it on (you can turn it off at any time).
 
   Nothing to download.
@@ -250,8 +250,8 @@ nsf setup: ~/.local/share/neuroscifi/individual.sqlite
    8. voice       already done    voice runs and answers
    9. brave       skipped         key missing (optional: nsf setup --brave-key-stdin, or nsf web provider set-key brave --stdin)
   10. push        skipped         optional: nsf setup --push
-  11. autonomy    done            research on its own is on: when NeuroSciFi is idle it looks into open questions from your own records, at most 20 searches a day. Turn it off: nsf web autonomy disable
-  12. files       done            you can hand files to NeuroSciFi from the console, and it remembers which results you keep. Hand over only files you trust. Turn it off: nsf config --console-artifact-upload off
+  11. autonomy    done            research on its own is on: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day. To stop this: nsf web autonomy disable
+  12. files       done            you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust. To stop this: nsf config --console-artifact-upload off
 
 NeuroSciFi is set up. Next:
   1. Start it:     nsf start
@@ -327,7 +327,7 @@ In the console, open the menu (top right, or `Ctrl K`) and choose **Add a phone*
 <td width="64%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/setup-console-dark.png">
-  <img src="docs/assets/screenshots/setup-console-light.png" alt="Console, Add a phone: the brain emblem, the small Presence entity and the menu button in the header; below, code 1 Trust your Spark and code 2 Pair this phone, side by side, waiting for the phone">
+  <img src="docs/assets/screenshots/setup-console-light.png" alt="Console, Add a phone: the brain emblem, the small Presence entity and the menu button in the header; below, code 1 Trust your machine and code 2 Pair this phone, side by side, waiting for the phone">
 </picture>
 <br><sub><b>Console · Add a phone.</b> Two codes; the page says by itself when the phone has paired.</sub>
 </td>
@@ -345,8 +345,8 @@ In the console, open the menu (top right, or `Ctrl K`) and choose **Add a phone*
    - **iPhone or iPad:** **Download certificate** → **Allow**. **Settings** → **Profile Downloaded** → **Install**. Then **Settings → General → About → Certificate Trust Settings** → switch on **NeuroSciFi**.
    - **Android:** **Download certificate**. **Settings**, search **CA certificate** → **Install a certificate → CA certificate → Install anyway** → pick `neuroscifi-ca.crt`.
 
-   The page says **This phone trusts your Spark** when it works.
-2. **Scan code 2.** Pocket opens with the pairing filled in. Tap **Pair**: the phone shows **Paired with Spark**, the console **Your phone is paired**.
+   The page says **This phone trusts your machine** when it works.
+2. **Scan code 2.** Pocket opens with the pairing filled in. Tap **Pair**: the phone shows **Paired with your machine**, the console **Your phone is paired**.
 
 Optional: add Pocket to the home screen to open it like an app (on an iPhone that will use push, pair from that icon), and keep the pairing across tab closes: menu → **Memory** → **Keep episodes on this device** → a passphrase of at least 12 characters → **Keep pairing in this vault for 24 hours**.
 
@@ -355,7 +355,7 @@ Optional: add Pocket to the home screen to open it like an app (on an iPhone tha
 
 - **Why:** Pocket talks to your machine over HTTPS with your own certificate authority, so no outside service is involved. A phone must be told once to trust it; code 1 does that. The certificate is public data and vouches only for your machine's names and addresses.
 - **Code 1** opens a plain-HTTP page that offers only that certificate, for 15 minutes. **Code 2** is Pocket's HTTPS address with a one-use pairing code (5 minutes) in the part of the link a browser never sends; Pocket removes it at once.
-- **Use a home network you trust.** Plain HTTP cannot prove where the certificate came from. To check, compare the fingerprint under **Check it is really your Spark** with the installed certificate on the phone. On a shared network, copy `neuroscifi-ca.crt` over a channel you trust and scan only code 2 ([TLS for Pocket](docs/operations/TLS.md)).
+- **Use a home network you trust.** Plain HTTP cannot prove where the certificate came from. To check, compare the fingerprint under **Check it is really your machine** with the installed certificate on the phone. On a shared network, copy `neuroscifi-ca.crt` over a channel you trust and scan only code 2 ([TLS for Pocket](docs/operations/TLS.md)).
 - **Can't scan:** "Can't scan the codes?" in the console lists both addresses and the code to type.
 - **Remove the certificate:** Android, Settings → Trusted credentials → User; iPhone, Settings → General → VPN & Device Management. Design: ADR-043 in [Architectural decisions](docs/architecture/ARCHITECTURAL_DECISIONS.md).
 
@@ -367,7 +367,7 @@ Every new device does code 1 once. Then:
 
 | To add | How |
 |---|---|
-| **Your own tablet** (same family: it sees, follows and cancels the same questions) | On the paired phone: menu → **Spark** → **Link my phone or tablet**. On the tablet: menu → **Spark**, enter the code → **Pair** (5 minutes) |
+| **Your own tablet** (same family: it sees, follows and cancels the same questions) | On the paired phone: menu → **Your machine** → **Link my phone or tablet**. On the tablet: menu → **Your machine**, enter the code → **Pair** (5 minutes) |
 | **Another person** (their own family: they see none of your questions) | Console → **Add a phone** again; they scan both codes |
 
 A family holds at most 6 devices. `nsf pocket list-pairings` shows them and `nsf pocket erase-pairing LABEL [--family]` removes one or a whole family.
@@ -395,7 +395,7 @@ This path changes nothing outside the new file: it starts no service and turns o
 <details>
 <summary><b>Manual setup (what <code>nsf setup</code> does, one command at a time)</b></summary>
 
-Replace `spark` and `192.168.1.20` with your host's name and LAN address (`ip -o addr show scope global`).
+Replace `mymachine` and `192.168.1.20` with your machine's name and LAN address (`ip -o addr show scope global`).
 
 ```sh
 export NSF_DB=/secure/nsf/individual.sqlite
@@ -403,7 +403,7 @@ nsf init                                      # refuses to overwrite an existing
 nsf web config --enable --pocket-research     # both switches
 
 P=~/.config/neuroscifi/pocket
-nsf pocket tls init --out $P/tls --name spark --name spark.local --name localhost \
+nsf pocket tls init --out $P/tls --name mymachine --name mymachine.local --name localhost \
   --name 192.168.1.20 --name 127.0.0.1
 nsf pocket tls export-ca --file $P/neuroscifi-ca.crt --der   # Android
 nsf pocket tls export-ca --file $P/neuroscifi-ca.pem         # iPhone and iPad accept either
@@ -475,7 +475,7 @@ On the DGX Spark, with the memory models stopped:
   search  ready. The search engine: research looks things up on the web through your own search engine.
   model   ready. The local model: answers and research are written on this computer.
   memory  stopped. Memory by meaning: memory finds a fact asked in other words. Run: nsf services start memory
-  voice   ready. Voice: you can talk to NeuroSciFi and hear it answer.
+  voice   ready. Voice: you can talk to your Neuro agent and hear the answers.
 ```
 
 <details>
@@ -547,7 +547,7 @@ By default one process serves both models (measured on the DGX Spark: about 4.3 
 
 ### Voice (Whisper ASR and Kokoro TTS)
 
-You can talk to NeuroSciFi and hear it answer. Setup downloads Whisper large-v3-turbo and Kokoro-82M (2.0 GB) into `~/.local/share/neuroscifi/models/whisper-large-v3-turbo` and `kokoro-82m`, builds the two images from the pinned vLLM base (`deploy/voice/run.sh build`), starts both and waits until they answer. By hand, with the weights in place:
+You can talk to your Neuro agent and hear the answers. Setup downloads Whisper large-v3-turbo and Kokoro-82M (2.0 GB) into `~/.local/share/neuroscifi/models/whisper-large-v3-turbo` and `kokoro-82m`, builds the two images from the pinned vLLM base (`deploy/voice/run.sh build`), starts both and waits until they answer. By hand, with the weights in place:
 
 ```sh
 deploy/voice/run.sh build && deploy/voice/run.sh start all

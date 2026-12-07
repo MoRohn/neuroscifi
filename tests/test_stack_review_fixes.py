@@ -716,7 +716,7 @@ def test_the_installer_checks_node_before_its_first_step(tmp_path):
     done = subprocess.run(["bash", str(ROOT / "deploy" / "install.sh"), "--dry-run", "--llm-user", "nsfmodels"],
                           capture_output=True, text=True, env={"PATH": str(bin_)})
     lines = done.stdout.splitlines()
-    warning = lines.index("# warning: node or npm not found on this host; a real run would stop here")
+    warning = lines.index("# warning: node or npm not found on this machine; a real run would stop here")
     first = next(i for i, line in enumerate(lines) if line.startswith("+ "))
     assert warning < first, done.stdout[:2000]
 

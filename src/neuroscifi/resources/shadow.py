@@ -606,7 +606,7 @@ def report(db_path, now=None, *, setting=None, window=None, floor_bytes=None) ->
                 "min": total["lead_seconds_min"], "max": total["lead_seconds_max"]}
     busy = total["not_recorded_busy"] + sum(v.get("busy", 0) for v in pending)
     statement = (f"These numbers rest on {len(with_verdicts)} day(s) with verdicts and {total['episodes']} memory "
-                 f"breach episode(s) on this host. ")
+                 f"breach episode(s) on this machine. ")
     statement += ("That is enough to read them (at least " if enough else "Not enough data yet (at least ") + \
         f"{MIN_DAYS} days and {MIN_EPISODES} breach episodes are needed); that minimum only gates reading, it is " \
         "not a decision rule. What the forecast adds is under settled.added (only where the real gate allowed). " \

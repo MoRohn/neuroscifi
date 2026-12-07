@@ -88,7 +88,7 @@ def test_the_watcher_starts_what_is_stopped_and_says_when_it_is_ready(tmp_path):
     assert [c[2:] for c in fake.commands("start")] == [["start"]] and not fake.commands("stop")
     assert not fake.commands("wait")                                    # watched, not waited for
     assert lines[:3] == [("memory", "memory by meaning is ready: memory finds a fact asked in other words"),
-                         ("voice", "voice is ready: you can talk to NeuroSciFi and hear it answer"),
+                         ("voice", "voice is ready: you can talk to your Neuro agent and hear the answers"),
                          ("search", "the search engine is ready: research looks things up on the web through your "
                                     "own search engine")]
     assert lines[3] == ("model", "the local model is ready: answers and research are written on this computer")
@@ -303,7 +303,7 @@ def test_ctrl_c_stops_the_python_services_and_leaves_the_containers(tmp_path, mo
     assert result == [0] and len(started) == 1 and started[0].signals          # the research worker was stopped
     assert [c[2:] for c in fake.commands("voice/run.sh", "start")] == [["start", "tts"]]
     assert not fake.commands("stop") and not fake.commands("restart")
-    assert "[voice] voice is ready: you can talk to NeuroSciFi and hear it answer" in seen
+    assert "[voice] voice is ready: you can talk to your Neuro agent and hear the answers" in seen
     assert seen[-1] == ("The search engine, the local model, memory by meaning and voice keep running (a cold start "
                         "of the local model takes minutes). To stop them too: nsf services stop")
     assert "Stopping NeuroSciFi…" in seen

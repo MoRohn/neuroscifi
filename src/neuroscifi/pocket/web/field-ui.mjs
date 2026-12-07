@@ -1,4 +1,5 @@
 import {checkFeatures,deviceReceipt,forecast,texture,outcomes,liveRows,vaultKey,newSalt,seal,openBox} from "./field-model.mjs";
+import { agentText } from "./presence/agent.mjs";
 const $=id=>document.getElementById(id), msg=t=>$("fieldmsg").textContent=t;
 let linkedEvidence=[],managedPair=false,pendingId=null, context={}, rows=[], prediction=null, measured=null, vault=null, epoch=0, busy=false, imageGeneration=0;
 let recording=false, sharingEpisodes=new Set(), actedAt=-1e9, historySignature=null;
@@ -59,10 +60,10 @@ function drawHistory(kept){
      if(sharingEpisodes.has(r.id))return;  // one dialog and one POST per episode while its request is in flight (UX 10, RT-B-01)
      sharingEpisodes.add(r.id);
      try{
-       if(!confirm("Share these categories, outcome and learning choice with the paired Spark for up to 24 hours?"))return;
+       if(!confirm(agentText("Share these categories, outcome and learning choice with {agent} for up to 24 hours?")))return;
        await window.pocketBridge("episode",{id:r.id,features:r.features,outcome:r.outcome,learn:r.learn});
-       msg("Spark received episode. Manage its copy under Your Spark.");await window.pocketHistory();
-     }catch(e){if(!e.revoked)msg(e.status===0?"Your Spark is unreachable. Nothing was shared; retry the same episode when it is back.":"Sharing unconfirmed. Pair or reconnect, then retry the same episode.");}
+       msg("Your machine received the episode. Manage the episode's copy under Your machine.");await window.pocketHistory();
+     }catch(e){if(!e.revoked)msg(e.status===0?"Your machine is unreachable. Nothing was shared; retry the same episode when it is back.":"Sharing unconfirmed. Pair or reconnect, then retry the same episode.");}
      finally{sharingEpisodes.delete(r.id);}
    };
    li.append(block,forget,send);$("historyLocal").append(li);
@@ -146,7 +147,7 @@ $("unlock").onclick=async()=>{
  }finally{busy=false;}
 };
 $("rememberpair").onclick=async()=>{
- if(!vault||!window.pocketToken()){msg("Open a vault and pair with your Spark first.");return;}
+ if(!vault||!window.pocketToken()){msg("Open a vault and pair with your machine first.");return;}
  const ticket=epoch,session=vault,credential=window.pocketToken();
  try{await navigator.locks.request(storageKey,async()=>{
    const box=JSON.parse(localStorage.getItem(storageKey));
@@ -160,7 +161,7 @@ $("lock").onclick=lock;
 $("wipe").onclick=async()=>{
  if(!navigator.locks)return;
  if(localStorage.getItem(storageKey)===null){msg("No local vault to erase.");return;}
- if(!confirm("Erase this browser's encrypted vault and session memory? Spark copies have separate controls."))return;
+ if(!confirm("Erase this browser's encrypted vault and session memory? Copies on your machine have separate controls."))return;
  lock();
  await navigator.locks.request(storageKey,()=>localStorage.removeItem(storageKey));msg("Local vault erased.");
 };
@@ -205,7 +206,7 @@ $("predict").onclick=async()=>{
  const ticket=epoch, features=structuredClone(context), useSpark=$("withSpark").checked;
  try{
    let all=liveRows(rows);
-   if(useSpark && !window.pocketToken()){msg("Pair with your Spark first, or turn off linked devices.");return;}
+   if(useSpark && !window.pocketToken()){msg("Pair with your machine first, or turn off linked devices.");return;}
    if(useSpark){
      const response=await window.pocketBridge("episodes",{});
      const known=new Set(all.map(x=>x.id));

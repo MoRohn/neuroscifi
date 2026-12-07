@@ -22,7 +22,7 @@ VIEW_WORDS = {"overview": "Overview", "teach": "Teach & beliefs", "evidence": "E
               "research": "Research", "autonomy": "Autonomy", "knowledge": "Knowledge", "artifacts": "Made and kept",
               "graphs": "Graphs", "checkpoints": "Checkpoints", "memory": "Memory log", "voice": "Voice",
               "phones": "Add a phone", "workspace": "Field session", "localmem": "Memory", "sensor": "Sense",
-              "evening": "Evening review", "spark": "Your Spark", "presence": "Presence", "growth": "Growth",
+              "evening": "Evening review", "spark": "Your machine", "presence": "Presence", "growth": "Growth",
               "privacy": "Privacy and web", "appearance": "Appearance"}
 MODE_WORDS = {"control": "Control mode", "workspace": "Workspace mode", "presence": "Presence mode", "all": "every mode"}
 NEW_ROUTES = {"#growth", "#presence", "#privacy"}
@@ -33,12 +33,12 @@ ROLE_WORDS = {"button": "button", "link": "link", "checkbox": "tick box", "radio
 TITLES = {"console": "Owner console", "pocket": "Pocket (phones and tablets)", "setup": "Phone setup page",
           "gallery": "Presence gallery (development page)"}
 INTRO = {
-    "console": "The owner's console on the Spark (`nsf console`, address 127.0.0.1 only). Thirteen sections behind one "
+    "console": "The owner's console on the machine (`nsf console`, address 127.0.0.1 only). Thirteen sections behind one "
                "menu, plus the header and dialogs that every section shares.",
-    "pocket": "The phone and tablet app, served by the Spark over HTTPS on the home network. One long page: the links "
+    "pocket": "The phone and tablet app, served by the machine over HTTPS on the home network. One long page: the links "
               "scroll to sections rather than open pages. 'Anyone' rows work on the device before pairing.",
     "setup": "The page the first code on Add a phone opens. It only offers the certificate that makes the phone trust "
-             "the Spark; pairing happens in Pocket.",
+             "the machine; pairing happens in Pocket.",
     "gallery": "A page for developers, opened from the console with its session key. It shows the Presence drawings; it "
                "is not part of everyday use.",
 }
@@ -134,14 +134,14 @@ md = [
     "(PRESENCE_ARCHITECTURE.md)); nothing of the redesign is built yet.",
     "",
     "**Four kinds of row.** A *destination* is something a person can do or see: a part of a page, a control, a "
-    "state such as \"Spark unreachable\", a key the page answers, or a link from one view to another. A *disclosure* "
+    "state such as \"Paired · machine unreachable\", a key the page answers, or a link from one view to another. A *disclosure* "
     "is a sentence that tells a person what leaves the device, what is recorded, what is switched on or what cannot be "
     "undone; it must stay visible next to its control. A *limit* is a number a person runs into, such as 10 questions "
     "an hour, or a timed refresh a person relies on, such as Autonomy updating itself every 15 seconds. A *recovery* "
     "sentence tells a person what to do after a failure, and where the page puts focus then. Rows also list their "
     "*live regions*: the places through which a screen reader is told what happened.",
     "",
-    "**Who:** *Owner*: you, at the Spark, using the link `nsf console` prints. *Paired device*: a phone or tablet you "
+    "**Who:** *Owner*: you, at the machine, using the link `nsf console` prints. *Paired device*: a phone or tablet you "
     "paired; it sees only what its own family of linked devices shared. *Anyone*: anyone who opens the page; nothing "
     "private is on it.",
     "",
@@ -342,7 +342,7 @@ md += [
     "",
     "## Only on the command line",
     "",
-    "No page offers these; they need the `nsf` command on the Spark. The first three are the ones the Memory log page "
+    "No page offers these; they need the `nsf` command on the machine. The first three are the ones the Memory log page "
     "itself lists under \"Only from the command line\". The rest were found by comparing every `nsf` command with what "
     "the pages can reach.",
     "",

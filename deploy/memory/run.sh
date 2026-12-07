@@ -53,7 +53,7 @@ ENV_FILE="$NSF_MEMORY_DIR/memory.secret.env"
 [[ "$NSF_MEMORY_BIND" == "127.0.0.1" || "$NSF_MEMORY_BIND" == "::1" ]] || die "NSF_MEMORY_BIND must be loopback (got $NSF_MEMORY_BIND)"
 [[ "$NSF_MEMORY_IMAGE" == *@sha256:* ]] || die "NSF_MEMORY_IMAGE must be pinned by digest"
 [[ "${NSF_MEMORY_NETWORK:-}" =~ ^([A-Za-z0-9][A-Za-z0-9_.-]{0,62})?$ ]] || die "NSF_MEMORY_NETWORK must be a docker network name or empty"
-case "${NSF_MEMORY_NETWORK:-}" in host|none) die "NSF_MEMORY_NETWORK must not be $NSF_MEMORY_NETWORK (host shares the host's network; none cannot publish the ports)" ;; esac
+case "${NSF_MEMORY_NETWORK:-}" in host|none) die "NSF_MEMORY_NETWORK must not be $NSF_MEMORY_NETWORK (host shares the machine's network; none cannot publish the ports)" ;; esac
 case "${NSF_MEMORY_SERVER:-}" in single|vllm) ;; *) die "NSF_MEMORY_SERVER must be single or vllm (got ${NSF_MEMORY_SERVER:-nothing})" ;; esac
 case "${NSF_MEMORY_EGRESS:-none}" in none|bridge) ;; *) die "NSF_MEMORY_EGRESS must be none or bridge (got $NSF_MEMORY_EGRESS)" ;; esac
 NSF_MEMORY_PORTS_CONTAINER="${NSF_MEMORY_PORTS_CONTAINER:-neuroscifi-memory-ports}"

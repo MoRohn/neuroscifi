@@ -129,7 +129,7 @@ def test_predict_with_linked_devices_requires_pairing(bridge, new_page):
     page.locator("#goal").select_option("work")
     page.locator("#withSpark").check()
     page.locator("#predict").click()
-    expect(page.locator("#fieldmsg")).to_contain_text("Pair with your Spark first")
+    expect(page.locator("#fieldmsg")).to_contain_text("Pair with your machine first")
     expect(page.locator("#guess")).to_have_text("")
 
 
@@ -383,13 +383,13 @@ def test_handoff_between_devices(bridge, new_page):
     nav.show(a, "#historyLocal")                   # kept episodes are listed under Device memory (package 3C)
     expect(a.locator("#localmem #fieldmsg")).to_be_attached()   # with the status line that reports on them
     a.get_by_role("button", name=re.compile("^Share episode")).click()
-    expect(a.locator("#fieldmsg")).to_contain_text("Spark received episode")
+    expect(a.locator("#fieldmsg")).to_contain_text("Your machine received the episode")
     expect(a.locator("#history")).to_contain_text("field episode · continued")
     b.goto(bridge.url)
     nav.go(b, "spark")
     b.locator("#code").fill(code)
     b.locator("#pairform button").click()
-    expect(b.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(b.locator("#linkstate")).to_have_text("Paired with your machine")
     expect(b.locator("#history")).to_contain_text("field episode · continued")
     b.locator("#history li").filter(has_text="field episode").get_by_role("button").click()
     expect(b.locator("#history li")).to_have_count(0)

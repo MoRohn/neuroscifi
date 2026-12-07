@@ -40,7 +40,7 @@ def test_pocket_cautions_where_pages_look_like_copies(spark, new_page, size):
     pair(page)
     ask(page)
     spark.work()
-    nav.show(page, "#refresh")             # on Your Spark (package 3C); the list is on Research
+    nav.show(page, "#refresh")             # on Your machine (package 3C); the list is on Research
     page.locator("#refresh").click()
     nav.go(page, "research")
     expect(page.locator("#researchlist")).to_contain_text("Completed")

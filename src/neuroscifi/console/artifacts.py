@@ -68,7 +68,7 @@ PNG = b"\x89PNG\r\n\x1a\n"
 EXPLORABLE = "application/vnd.neuroscifi.explorable+html"
 SVG_TYPES = ("image/svg+xml",)
 SOUND_TYPES = ("audio/wav", "audio/x-wav", "audio/wave")
-OFF = ("The console's view of what is kept and made is off for this individual. Turn it on with "
+OFF = ("The console's view of what is kept and made is off. Turn the view on with "
        "`nsf config --console-artifacts on`.")
 UPLOAD_OFF = ("Upload from the console is off: a new way for files to come in is yours to turn on, with "
               "`nsf config --console-artifact-upload on`. Until then, keep files with `nsf artifact add FILE`.")

@@ -12,7 +12,7 @@ let lost = 0;
 // when the person taps Pair, with "via": "invitation" so the Spark accepts only its own invitation from a link, never
 // a linked device's handoff code (a link cannot put this device into someone else's family). The address becomes
 // #spark, so the router (presence/pocket-boot.mjs) opens Your Spark; the code never reaches the router or the history.
-const INVITED = "This device was invited to pair with your Spark. Tap Pair to finish.";
+const INVITED = "This device was invited to pair with your machine. Tap Pair to finish.";
 function readInvite(hash) {   // undefined: no invitation in this address; null: one that holds no valid code
   if (!/^#pair=/.test(hash)) return undefined;
   const m = /^#pair=([A-Za-z0-9_-]{16,64})$/.exec(hash);
@@ -24,13 +24,13 @@ let invited = readInvite(globalThis.location?.hash ?? "") ?? null;
 // research-ui.mjs checks every research reply against it before showing anything as from your Spark.
 let spark = null;
 function showPin() {   // a bridge without research pins nothing; research-ui.mjs explains a missing pin where it matters
-  el("sparkprint").textContent = key && spark ? "Your Spark's key fingerprint, pinned when this device paired: " + spark.fingerprint : "";
+  el("sparkprint").textContent = key && spark ? "Your machine's key fingerprint, pinned when this device paired: " + spark.fingerprint : "";
   el("sparkprint").hidden = !el("sparkprint").textContent;
 }
 const shared = new Map();  // ids this tab shared since pairing: memory only, never sent anywhere
 const guards = new Set();  // one-shot actions in flight (double-tap guard), released shortly after they finish
 const paused = channel => "Learning is paused for " + channel + ". Resume it under Evening review, or share without learning.";
-const UNREACHABLE = "Your Spark is unreachable. Check that this device is on the same network and Pocket is running on your Spark.";
+const UNREACHABLE = "Your machine is unreachable. Check that this device is on the same network and Pocket is running on your machine.";
 // One status line (U-09): a plain confirmation (`transient`, "Paired.") shows for 6 seconds, longer while the focus or the pointer is in the bar (B1, holding()); errors, stops and refusals
 // stay until Dismiss (RT-B-02). A problem is never lost to a confirmation (L8): set aside (`held`), it comes back when the confirmation leaves or is dismissed, unannounced (back()); a newer problem replaces it; the success of the same action (`act`: "pair", "share", "review") ends that action's problem instead (H1). `problem`: the shown problem's action ("" none), null for no problem.
 const statusText = (text, transient = false, act = "") => { if (!text && held) return back(); if (!text || !transient) held = heldFor = ""; else if (problem !== null) [held, heldFor] = act && problem === act ? ["", ""] : [el("message").textContent, problem]; else if (act && heldFor === act) held = heldFor = "";
@@ -52,8 +52,8 @@ async function once(name, action) {
 function linkText() {
   const offline = navigator.onLine === false;
   el("linkstate").textContent = !key ? (refused ? "Not paired · pair again" : "Phone only") + (offline ? " · offline" : "")
-    : offline ? "Paired · this device is offline" : reach === "checking" ? "Checking your Spark…"
-    : reach === "down" ? "Paired · Spark unreachable" : "Paired with Spark";
+    : offline ? "Paired · this device is offline" : reach === "checking" ? "Checking your machine…"
+    : reach === "down" ? "Paired · machine unreachable" : "Paired with your machine";
   // the attention chip shows these words while they say something is wrong (presence/pocket-boot.mjs, row 6)
   el("linkstate").dataset.ok = offline || (!key && refused) || (key && reach === "down") ? "no" : "yes";
 }
@@ -77,7 +77,7 @@ function restore() {
   if (restoring) return;
   restoring = true;
   historyView().then(() => {   // api() records the outcome via reached(); a vault pairing is now confirmed too
-    if (el("pairhelp").textContent.startsWith("Your Spark did not answer")) el("pairhelp").textContent = "This tab is paired from your vault. Shared observations expire after 24 hours.";
+    if (el("pairhelp").textContent.startsWith("Your machine did not answer")) el("pairhelp").textContent = "This tab is paired from your vault. Shared observations expire after 24 hours.";
   }, () => {}).finally(() => { restoring = false; });
 }
 function stopProbing() { clearTimeout(probeTimer); probeTimer = 0; probeDelay = 0; }
@@ -86,9 +86,9 @@ function revoked() {
   if (!key) return;
   key = ""; spark = null; refused = true; shared.clear(); stopProbing(); showPin();
   el("pairform").hidden = false; el("paired").hidden = true;
-  el("pairhelp").textContent = "Your Spark no longer accepts this pairing. Enter a new code from your Spark or a linked device.";
+  el("pairhelp").textContent = "Your machine no longer accepts this pairing. Enter a new code from your machine or a linked device.";
   el("history").replaceChildren(); el("forecast").textContent = ""; el("handoff").textContent = "";
-  linkText(); statusText("Your Spark no longer accepts this pairing. Pair again.", false, "pair");
+  linkText(); statusText("Your machine no longer accepts this pairing. Pair again.", false, "pair");
   window.pocketDropPair?.(); window.pocketPushDrop?.();
   pairing(false); buttons();
 }
@@ -101,7 +101,7 @@ async function api(route, data) {
     response = await fetch("/api/" + route, {method:"POST", headers, body:JSON.stringify(data), cache:"no-store", credentials:"omit"});
   } catch {
     if (sent && sent === key) reached(false);
-    throw Object.assign(Error("Spark unreachable"), {status: 0});
+    throw Object.assign(Error("Machine unreachable"), {status: 0});
   }
   if (sent && sent === key) {
     if (response.status === 403 && route !== "pair") { revoked(); throw Object.assign(Error("Pairing refused"), {status: 403, revoked: true}); }
@@ -109,7 +109,7 @@ async function api(route, data) {
   }
   if (!response.ok) {
     const body = await Promise.resolve(response.json?.()).catch(() => ({}));
-    throw Object.assign(Error("Spark returned " + response.status), {status: response.status, code: body?.error});
+    throw Object.assign(Error("Machine returned " + response.status), {status: response.status, code: body?.error});
   }
   if ((route === "save" || route === "episode") && data.id) shared.set(data.id, route === "save" ? "forget" : "forget_episode");
   return response.json();
@@ -268,11 +268,11 @@ async function spokenActivity() {
     const available = await Recognizer.available({langs:["en-US"],processLocally:true});
     if (serial!==generation || document.hidden) return;
     if (available!=="available") {
-      stop(); statusText("Local US English pack unavailable. Tap an activity instead."); return;
+      stop(); statusText("Local US English pack unavailable. Tap an activity instead.", false, "review"); return;
     }
     const rec = new Recognizer(); run.rec=rec;
     rec.processLocally=true;
-    if (rec.processLocally!==true) { stop(); statusText("Local recognition unavailable."); return; }
+    if (rec.processLocally!==true) { stop(); statusText("Local recognition unavailable.", false, "review"); return; }
     rec.lang="en-US"; rec.continuous=false; rec.interimResults=false; rec.maxAlternatives=1;
     rec.onresult=e=>{
       if (serial!==generation || document.hidden) return;
@@ -291,10 +291,10 @@ async function spokenActivity() {
     capture(run, "mark-voice", "microphone");
     el("status").textContent="Microphone active · listening for one activity";
     rec.start();
-  } catch {if(serial===generation){stop();statusText("Local speech unavailable. Tap an activity instead.");}}
+  } catch {if(serial===generation){stop();statusText("Local speech unavailable. Tap an activity instead.", false, "review");}}
 }
 function failure(e, text, act = "") {
-  if (!e.revoked) statusText(e.status === 0 ? UNREACHABLE + " " + text : e.status === 507 ? "Your Spark has paused new writes because its storage needs attention. " + text : text, false, act);
+  if (!e.revoked) statusText(e.status === 0 ? UNREACHABLE + " " + text : e.status === 507 ? "Your machine has paused new writes because its storage needs attention. " + text : text, false, act);
 }
 async function forgetItem(r) {
   try {await api(r.episode?"forget_episode":"forget",{id:r.id}); await historyView(); el("refresh").focus();} catch (e) {failure(e, "Could not confirm deletion. Refresh and retry.");}
@@ -379,10 +379,10 @@ el("stop").onclick=()=>stop(); el("drop").onclick=()=>{review(null); rescue(el("
 document.querySelectorAll("[data-tag]").forEach(b=>b.onclick=()=>review(item("activity",b.dataset.tag)));
 // Wrong, expired or reused codes are told apart from a Spark that cannot be reached (UX 1, U-20).
 function pairFailure(e) {
-  return e.status === 0 ? "Could not reach your Spark. Check that this device is on the same network as your Spark and that Pocket is running there, then try again."
-    : e.status === 409 && e.code === "family_full" ? "That pairing already has 6 devices. Forget one of them (on that device, or on your Spark), then ask for a new code."
-    : e.status === 403 || e.status === 400 ? "That code was not accepted. Codes work once and expire after 5 minutes. Check it, or get a new code from your Spark or a linked device."
-    : "Your Spark could not pair right now (error " + e.status + "). Try again in a moment.";
+  return e.status === 0 ? "Could not reach your machine. Check that this device is on the same network as your machine and that Pocket is running there, then try again."
+    : e.status === 409 && e.code === "family_full" ? "That pairing already has 6 devices. Forget one of them (on that device, or on your machine), then ask for a new code."
+    : e.status === 403 || e.status === 400 ? "That code was not accepted. Codes work once and expire after 5 minutes. Check it, or get a new code from your machine or a linked device."
+    : "Your machine could not pair right now (error " + e.status + "). Try again in a moment.";
 }
 el("pairform").onsubmit=async e=>{
   e.preventDefault();
@@ -392,13 +392,13 @@ el("pairform").onsubmit=async e=>{
     let reply;
     const code=el("code").value.replace(/\s+/g,"");   // codes have no spaces; typed groups may
     try { reply=await api("pair",invited&&code===invited?{code,via:"invitation"}:{code}); }
-    catch (err) { statusText(pairFailure(err), false, "pair"); if (invited) { invited=null; el("code").value=""; el("spark").classList?.remove("invited"); el("pairhelp").textContent="That invitation did not work. Scan the newest code on your Spark's screen, or enter a code."; } el("code").focus?.(); return; }
+    catch (err) { statusText(pairFailure(err), false, "pair"); if (invited) { invited=null; el("code").value=""; el("spark").classList?.remove("invited"); el("pairhelp").textContent="That invitation did not work. Scan the newest code on your machine's screen, or enter a code."; } el("code").focus?.(); return; }
     key=reply.key; spark=reply.spark||null; refused=false; reach="ok"; stopProbing(); shared.clear(); el("code").value=""; el("pairform").hidden=true; el("paired").hidden=false; showPin();
     invited=null; el("spark").classList?.remove("invited");
     el("pairhelp").textContent="This tab is paired. Shared observations expire after 24 hours.";
     linkText(); buttons(); el("refresh").focus();
     try { await historyView(); statusText("Paired.", true, "pair"); }
-    catch (err) { failure(err, "Paired, but history is unavailable right now. Use Refresh history."); }
+    catch (err) { failure(err, "Paired, but history is unavailable right now. Use Refresh history.", "pair"); }
   } finally { pairingNow=false; }
 };
 el("save").onclick=async ()=>{
@@ -413,13 +413,13 @@ el("save").onclick=async ()=>{
 };
 el("refresh").onclick=()=>historyView().catch(e=>failure(e, "History will load when it answers."));
 async function forgetPairing(family) {
-  if (!confirm(family ? "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark."
+  if (!confirm(family ? "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your machine."
     : "Erase this pairing, its observations, and its learned counts?")) return;
   stop(); review(null);
   try {
     await api("unpair", family ? {family:true} : {});
     key=""; await window.pocketDropPair?.(); await window.pocketPushDrop?.(); location.reload();
-  } catch (e) {failure(e, "Could not confirm erasure. Retry or erase the pairing on your Spark.");}
+  } catch (e) {failure(e, "Could not confirm erasure. Retry or erase the pairing on your machine.");}
 }
 el("unpair").onclick=()=>once("unpair", ()=>forgetPairing(false));
 el("unpairall").onclick=()=>once("unpair", ()=>forgetPairing(true));
@@ -504,13 +504,13 @@ window.pocketSetPair=(token,pin=null)=>{
  key=token; spark=key&&pin?.alg?pin:null; shared.clear(); refused=false; reach=key?"checking":""; stopProbing(); showPin();
  el("pairform").hidden=!!key;el("paired").hidden=!key;
  linkText();
- el("pairhelp").textContent=key?"Checking the pairing kept in your vault with your Spark…":invited?INVITED:"Enter your Spark or linked-device code.";
+ el("pairhelp").textContent=key?"Checking the pairing kept in your vault with your machine…":invited?INVITED:"Enter the code from your machine or a linked device.";
  if(!key){el("history").replaceChildren();el("forecast").textContent="";el("handoff").textContent="";}
  pairing(false);
  buttons();
  if(!key)return Promise.resolve(false);
  return historyView().then(()=>{el("pairhelp").textContent="This tab is paired from your vault. Shared observations expire after 24 hours.";return true;},
-   e=>{if(e.revoked)return false;el("pairhelp").textContent="Your Spark did not answer, so this pairing is not confirmed yet. Use Refresh history when it is reachable.";return null;});
+   e=>{if(e.revoked)return false;el("pairhelp").textContent="Your machine did not answer, so this pairing is not confirmed yet. Use Refresh history when it is reachable.";return null;});
 };
 // The invitation (see INVITED): fill the code, bring the pairing card into view and wait for a tap.
 function invite() {

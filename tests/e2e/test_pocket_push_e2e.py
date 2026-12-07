@@ -129,7 +129,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     page.goto(spark.url)
     expect(page.locator("#offlinestate")).to_have_text("Offline shell ready")
     pair(page)
-    nav.go(page, "spark")            # the push switch is with the notices on Your Spark, its settings page (3C)
+    nav.go(page, "spark")            # the push switch is with the notices on Your machine, its settings page (3C)
     expect(page.locator("#pushbox")).to_be_visible()
     expect(page.locator("#pushhelp")).to_contain_text("Uses your browser vendor's push service; no question text is sent.")
     expect(page.locator("#pushhint")).to_be_hidden()
@@ -139,9 +139,9 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     assert stored(spark) == [] and page.evaluate("window.pushCalls") == []
 
     page.locator("#pushswitch").check()
-    expect(page.locator("#researchnote")).to_have_text("Push on for this device. Your Spark sends an empty push when a "
-                                                      "question finishes; the question never leaves your Spark.")
-    expect(page.locator("#pushstate")).to_have_text("Browser permission: allowed · this device is subscribed on your Spark")
+    expect(page.locator("#researchnote")).to_have_text("Push on for this device. Your machine sends an empty push when a "
+                                                      "question finishes; the question never leaves your machine.")
+    expect(page.locator("#pushstate")).to_have_text("Browser permission: allowed · this device is subscribed on your machine")
     [call] = page.evaluate("window.pushCalls")
     key = spark.bridge.server.push.public
     assert bytes(call["subscribe"]) == base64.urlsafe_b64decode(key + "=" * (-len(key) % 4)), "the Spark's VAPID key"
@@ -149,7 +149,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     assert stored(spark) == [endpoint]
 
     page.locator("#pushtest").click()
-    expect(page.locator("#researchnote")).to_have_text("Test push requested. A notification saying “Your Spark finished "
+    expect(page.locator("#researchnote")).to_have_text("Test push requested. A notification saying “Your Neuro agent finished "
                                                       "a research task” should appear within a few seconds.")
     wait(page, lambda: len(fake.requests) == 1)
     sent = fake.requests[0]
@@ -158,9 +158,9 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     assert sent["headers"]["Authorization"].startswith("vapid t=") and sent["headers"]["Authorization"].endswith(", k=" + key)
     worker = record_notifications(page)
     deliver(page, spark)   # the push service hands it to the browser
-    expect(page.locator("#researchnote")).to_have_text("A push from your Spark arrived on this device.")
+    expect(page.locator("#researchnote")).to_have_text("A push from your machine arrived on this device.")
     wait(page, lambda: worker.evaluate("self.shown.length"))
-    assert worker.evaluate("self.shown") == [{"title": "Pocket", "body": "Your Spark finished a research task.",
+    assert worker.evaluate("self.shown") == [{"title": "Pocket", "body": "Your Neuro agent finished a research task.",
                                               "tag": "pocket-push", "icon": "/icon-192.png"}]
 
     ask(page)
@@ -172,7 +172,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
 
     nav.go(page, "spark")
     page.locator("#pushswitch").uncheck()
-    expect(page.locator("#researchnote")).to_have_text("Push off. Your Spark no longer sends to this device, and this "
+    expect(page.locator("#researchnote")).to_have_text("Push off. Your machine no longer sends to this device, and this "
                                                       "browser dropped its push subscription.")
     assert stored(spark) == [] and page.evaluate("window.pushCalls.at(-1)") == {"unsubscribe": True}
     expect(page.locator("#pushtest")).to_be_disabled()
@@ -189,7 +189,7 @@ def test_unpairing_drops_the_subscription_on_the_spark_and_in_the_browser(pushin
     pair(page)
     nav.go(page, "spark")
     page.locator("#pushswitch").check()
-    expect(page.locator("#pushstate")).to_contain_text("subscribed on your Spark")
+    expect(page.locator("#pushstate")).to_contain_text("subscribed on your machine")
     assert len(stored(spark)) == 1
     nav.show(page, "#unpair")
     page.locator("#unpair").click()   # Forget this pairing and its records (the dialog is accepted)
@@ -219,14 +219,14 @@ def test_leaving_pocket_keeps_push_and_revocation_drops_it(pushing, new_page):
     expect(page.locator("#fieldmsg")).to_have_text("Pairing protected by this vault for 24 hours.")
     nav.go(page, "spark")
     page.locator("#pushswitch").check()
-    expect(page.locator("#pushstate")).to_contain_text("subscribed on your Spark")
+    expect(page.locator("#pushstate")).to_contain_text("subscribed on your machine")
     hide(page, True)    # the vault locks and the tab forgets the pairing
     expect(page.locator("#linkstate")).to_have_text("Phone only")
     assert {"unsubscribe": True} not in page.evaluate("window.pushCalls") and len(stored(spark)) == 1
     hide(page, False)
     unlock(page)        # the pairing comes back from the vault, and so does the switch
-    expect(page.locator("#linkstate")).to_have_text("Paired with Spark")
-    expect(page.locator("#pushstate")).to_have_text("Browser permission: allowed · this device is subscribed on your Spark")
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
+    expect(page.locator("#pushstate")).to_have_text("Browser permission: allowed · this device is subscribed on your machine")
     expect(page.locator("#pushswitch")).to_be_checked()
     with closing(bridge.connect(spark.bridge.server.store.path)) as db:
         [label] = [r[0] for r in db.execute("SELECT label FROM devices")]
@@ -278,7 +278,7 @@ def test_push_controls_pass_axe(pushing, new_page, size):
     pair(page)
     nav.go(page, "spark")
     page.locator("#pushswitch").check()
-    expect(page.locator("#pushstate")).to_contain_text("subscribed on your Spark")
+    expect(page.locator("#pushstate")).to_contain_text("subscribed on your machine")
     page.locator("#pushbox").scroll_into_view_if_needed()
     page.locator("#spark").screenshot(path=str(SHOTS / f"pocket-push-{size[0]}.png"))
     page.add_script_tag(path=str(AXE))
@@ -298,7 +298,7 @@ KEPT = """(() => {   // a subscription this browser kept from an earlier pairing
 
 def test_a_device_turns_push_off_without_the_vault_or_a_pairing(pushing, new_page):
     """R6 setup (g): reopened without the vault, Pocket is "Phone only" and showed no push switch, so the device had
-    to pair again to opt out. The Your Spark card now offers "Turn off push on this device" whenever this browser
+    to pair again to opt out. The Your machine card now offers "Turn off push on this device" whenever this browser
     holds a push subscription and is not paired; the Spark drops its copy at its next push (404/410)."""
     page = new_page()
     page.add_init_script(KEPT)
@@ -307,7 +307,7 @@ def test_a_device_turns_push_off_without_the_vault_or_a_pairing(pushing, new_pag
     expect(page.locator("#pushoptout")).to_be_hidden()                  # no subscription: nothing to offer
     page.evaluate("sessionStorage.setItem('kept', '1')")
     page.reload()                                                         # reopened: not paired, no vault
-    nav.go(page, "spark")                                                 # the offer is on Your Spark
+    nav.go(page, "spark")                                                 # the offer is on Your machine
     expect(page.locator("#pushoptout")).to_be_visible()
     page.get_by_role("button", name="Turn off push on this device").click()
     expect(page.locator("#pushoptoutmsg")).to_contain_text("Push is off on this device.")
@@ -322,7 +322,7 @@ def test_a_device_turns_push_off_without_the_vault_or_a_pairing(pushing, new_pag
 
 
 def test_the_push_box_leaves_with_research_when_the_spark_turns_research_off(pushing, new_page):
-    """As at HEAD, where the push box sat inside the research tasks: on Your Spark it shows only while the Spark allows
+    """As at HEAD, where the push box sat inside the research tasks: on Your machine it shows only while the Spark allows
     research, also after the Spark has refused research during the session (a 404 to a research request)."""
     spark = pushing
     page = new_page()
@@ -335,7 +335,7 @@ def test_the_push_box_leaves_with_research_when_the_spark_turns_research_off(pus
     with closing(store.connect(spark.instance)) as db:
         state.set_config(db, {"enabled": True, "pocket_research": False, "min_domain_interval": 0.0}, time.time())
     nav.go(page, "research")                       # its list is asked for again (every 10 s), and the Spark says 404
-    expect(page.locator("#researchnote")).to_have_text("Research is not available from this Spark.", timeout=20_000)
+    expect(page.locator("#researchnote")).to_have_text("Research is not available from this machine.", timeout=20_000)
     nav.go(page, "spark")
     expect(page.locator("#h-spark")).to_be_visible()
     expect(page.locator("#pushbox")).to_be_hidden()

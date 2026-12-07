@@ -21,7 +21,7 @@ POCKET = [e for e in nav.destinations() if e["app"] == "pocket"]
 CONSOLE_ONLY = sorted({e["id"] for e in nav.destinations() if e["app"] == "console"} - {e["id"] for e in POCKET})
 # What an unpaired Pocket may open: every destination but Research and Voice, which the Spark has to allow
 OPEN = [e["id"] for e in POCKET if not e["needs"]]
-NOT_ALLOWED = "Research is not available from this Spark."
+NOT_ALLOWED = "Research is not available from this machine."
 INVITE = "abcdefghijklmnop1234"
 
 VISIBLE = r"""root => {
@@ -111,7 +111,7 @@ def test_the_installed_app_s_shortcuts_and_the_pair_nudge_land_on_their_pages(br
         expect(page.locator(f"#{section}")).to_be_in_viewport()
     page.goto(bridge.url)
     landed(page, "presence")
-    page.locator("#pairnudge a[href='#spark']").click()       # "Enter it under Your Spark"
+    page.locator("#pairnudge a[href='#spark']").click()       # "Enter it under Your machine"
     landed(page, "spark")
     expect(page.locator("#code")).to_be_visible()
     expect(page.locator("#h-spark")).to_be_focused()
@@ -152,7 +152,7 @@ def test_research_asked_for_before_pairing_opens_once_the_pairing_allows_it(spar
     page.goto(at(spark.url, "/" + address))
     landed(page, "presence")
     expect(page.locator("#researchnote")).to_have_text("")
-    pair(page)                                         # on Your Spark, where pairing happens
+    pair(page)                                         # on Your machine, where pairing happens
     landed(page, "research")
     assert page.evaluate("location.hash") == "#research"
     expect(page.locator("#researchnote")).not_to_have_text(NOT_ALLOWED)
@@ -161,7 +161,7 @@ def test_research_asked_for_before_pairing_opens_once_the_pairing_allows_it(spar
 
 
 def test_a_research_request_kept_before_pairing_is_dropped_on_any_other_page(spark, new_page):
-    """The request an unpaired #research leaves behind holds only on the straight path (Presence, Your Spark, Pair).
+    """The request an unpaired #research leaves behind holds only on the straight path (Presence, Your machine, Pair).
     Gone to Memory instead, unlocking the vault there (whose saved findings let Research open) keeps the person on
     Memory."""
     first = new_page()
@@ -199,7 +199,7 @@ def test_a_research_request_kept_before_pairing_is_dropped_when_the_spark_says_n
     page = new_page()
     page.goto(at(spark.url, "/#research"))
     landed(page, "presence")
-    pair(page)                                         # on Your Spark; the Spark answers that research is off
+    pair(page)                                         # on Your machine; the Spark answers that research is off
     landed(page, "spark")
     page.locator("#menuBtn").click()
     expect(page.locator("#menu [data-dest='spark']")).to_be_visible()
@@ -262,7 +262,7 @@ def test_an_address_to_a_part_of_the_open_page_focuses_its_heading(bridge, new_p
 
 
 def test_an_unpaired_address_to_the_push_box_lands_on_spark_s_heading(bridge, new_page):
-    """/#pushbox (the push switch's place) on load, not paired: Your Spark opens, where pairing happens, and its heading
+    """/#pushbox (the push switch's place) on load, not paired: Your machine opens, where pairing happens, and its heading
     has the focus, not the page's body (the box itself is not shown, so it cannot take the focus)."""
     page = new_page()
     page.goto(at(bridge.url, "/#pushbox"))
@@ -291,7 +291,7 @@ def test_every_id_inside_a_page_routes_by_hashchange(bridge, new_page):
 
 def test_sense_and_the_notices_are_found_by_searching(bridge, new_page):
     """Sense has no menu entry of its own (decision PRESENCE-NAV-POCKET: it would open the same page as Field session):
-    searching "sense" opens Field session, where it is. Searching "notify" opens Your Spark, which holds the notices'
+    searching "sense" opens Field session, where it is. Searching "notify" opens Your machine, which holds the notices'
     switches (inventory rows pocket.research.notify and pocket.research.push, target #spark)."""
     page = new_page()
     page.goto(bridge.url)
@@ -365,7 +365,7 @@ def test_the_header_holds_only_the_brain_icon_the_chip_and_the_menu(bridge, new_
     expect(page.locator("#attention")).to_be_visible()
     expect(page.locator("#attention")).to_contain_text("Phone only · offline")
     page.locator("#attention").click()
-    page.locator("#attentionItems a", has_text="Go to Spark").click()
+    page.locator("#attentionItems a", has_text="Go to Your machine").click()
     landed(page, "spark")
     page.context.set_offline(False)
     expect(page.locator("#attention")).to_be_hidden()
@@ -451,16 +451,16 @@ def test_send_from_presence_without_visiting_research_first(spark, new_page):
     page.locator("#emblem").click()
     landed(page, "presence")
     expect(page.locator("#researchform")).to_be_visible()
-    expect(page.locator("#researchhelp")).to_be_hidden()      # the privacy sentence is on Your Spark (O27), not here
+    expect(page.locator("#researchhelp")).to_be_hidden()      # the privacy sentence is on Your machine (O27), not here
     page.locator("#objective").fill("Zephyr compiler release notes")
     page.locator("#researchsubmit").click()
     landed(page, "research")
-    expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     expect(page.locator("#researchview h3")).to_have_text("Zephyr compiler release notes")
     expect(page.locator("#researchview")).to_be_focused()
     nav.go(page, "spark")
     expect(page.locator("#researchhelp")).to_have_text(
-        "Your Spark researches the public web and reports with sources. Pocket only sends the question.")
+        "Your Neuro agent researches the public web and reports with sources. Pocket only sends the question.")
     assert page.problems == [], page.problems
 
 
@@ -480,7 +480,7 @@ def test_research_keeps_focus_and_its_last_line_clear_of_the_composer(spark, new
     """After a question is sent and answered (the composer's status line has grown it), every control of Research is
     reached by Tab with its box between the band and the composer, the task's Open and Refresh questions take a real
     click (nothing lies over them), and the report's last line scrolls above the composer. The notices' switch, on
-    Your Spark, is reached and clicked the same way."""
+    Your machine, is reached and clicked the same way."""
     w, h = size
     page = new_page(w, h, reduced_motion="reduce")
     page.goto(spark.url)
@@ -708,7 +708,7 @@ LIVE_MIC = """async ([source, holder]) => {
 @pytest.mark.parametrize("source,holder", [("voice", "client"), ("voice-check", "check")])
 def test_the_chip_turns_the_voice_microphone_off_from_another_page(spark, new_page, source, holder):
     """§6.3 row 2, "the path's own stop": a route never stops a capture, so the voice panel's microphone (or the voice
-    check's) can still be on after the person leaves Voice; the chip says "Microphone on" on Your Spark and its entry
+    check's) can still be on after the person leaves Voice; the chip says "Microphone on" on Your machine and its entry
     "Turn the microphone off" (the console's words) ends the track."""
     page = new_page()
     page.goto(spark.url)
@@ -931,7 +931,7 @@ CENTRES = """() => { const c = (sel) => { const e = document.querySelector(sel);
     const b = e.getBoundingClientRect(); return b.width ? (b.left + b.right) / 2 : null; };
   return { middle: document.documentElement.clientWidth / 2, content: c('#main'), hero: c('#stageHero'),
            band: c('#stageAdjacent'), pill: c('#researchform .ask-bar'), bar: c('#messagebar') }; }"""
-STAYS = "() => { document.getElementById('message').textContent = 'Your Spark is unreachable. Check that this device is on the same network and Pocket is running on your Spark.'; }"
+STAYS = "() => { document.getElementById('message').textContent = 'Your machine is unreachable. Check that this device is on the same network and Pocket is running on your machine.'; }"
 
 
 @pytest.mark.parametrize("direction", ["ltr", "rtl"])

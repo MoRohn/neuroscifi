@@ -561,7 +561,7 @@ def test_pocket_presence_shows_own_family_task(bridge, new_page, tmp_path):
     page.locator(".pc-toggle").click()
     expect(page.locator(".pc-status")).not_to_contain_text("another family")
     page.keyboard.press("Escape")
-    nav.go(page, "presence")                   # the composer is on Presence (package 3C); pairing is on Your Spark
+    nav.go(page, "presence")                   # the composer is on Presence (package 3C); pairing is on Your machine
     page.locator("#objective").fill("What is the Zephyr compiler?")
     page.locator("#researchsubmit").click()
     expect(root).to_have_attribute("data-activity", "waiting", timeout=15_000)

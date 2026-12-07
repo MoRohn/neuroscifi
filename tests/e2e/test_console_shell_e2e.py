@@ -318,8 +318,8 @@ def test_send_with_web_access_off_says_todays_sentence_and_keeps_the_question(co
     page.locator("#askObjective").fill(question)
     page.locator("#askObjective").press("Enter")
     # console.js's WEB_OFF_TEXT, the words a refused submit says today, on the ask box's line, where you are
-    expect(page.locator("#askStatus")).to_have_text("Web access is off for this individual, so nothing was sent. "
-                                                    "Turn it on with “Turn on web access” to research.")
+    expect(page.locator("#askStatus")).to_have_text("Web access is off, so nothing was sent. "
+                                                    "To research, choose “Turn on web access”.")
     expect(page.locator("html[data-view='presence']")).to_have_count(1)
     expect(page.locator("#askObjective")).to_have_value(question)
     expect(page.locator("#askBtn")).to_be_enabled()

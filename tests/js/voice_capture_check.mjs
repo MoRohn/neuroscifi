@@ -5,7 +5,8 @@
 // getUserMedia, the audio context and the worklet are stand-ins.
 import assert from "node:assert/strict";
 import { VoiceClient } from "../../src/neuroscifi/voice/web/voice-client.mjs";
-import { VoiceCheck } from "../../src/neuroscifi/voice/web/voice-check.mjs";
+import "./served_paths.mjs";   // voice-check.mjs imports the agent's words from /presence/ (package W)
+const { VoiceCheck } = await import("../../src/neuroscifi/voice/web/voice-check.mjs");
 
 const win = new EventTarget();
 win.isSecureContext = true;

@@ -17,12 +17,12 @@ from neuroscifi.pocket import tls  # noqa: E402
 
 LAN = "192.0.2.10"
 TRUST = "Hand over only files you trust."
-DONE = ("you can hand files to NeuroSciFi from the console, and it remembers which results you keep. Hand over only "
-        "files you trust. Turn it off: nsf config --console-artifact-upload off")
-UPLOAD_ON = ("you can hand files to NeuroSciFi from the console. Hand over only files you trust. Turn it off: nsf "
+DONE = ("you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over "
+        "only files you trust. To stop this: nsf config --console-artifact-upload off")
+UPLOAD_ON = ("you can hand files to your Neuro agent from the console. Hand over only files you trust. To stop this: nsf "
              "config --console-artifact-upload off")
-LEFT_OFF = ("handing files to NeuroSciFi from the console is left off, and remembering which results you keep is left "
-            "off")
+LEFT_OFF = ("handing files to your Neuro agent from the console is left off, and remembering which results you keep is "
+            "left off")
 
 
 def closed_url():
@@ -138,9 +138,9 @@ def test_upload_turned_off_by_hand_stays_off(capsys, home):
     code, report, _ = setup(capsys, home)
     files = step(report, "files")
     assert code == 0 and files["status"] == "already done" and files["kept"] == ["console_artifact_upload"]
-    assert files["detail"] == ("handing files to NeuroSciFi from the console is kept off as you set it (turn it on: "
-                               "nsf config --console-artifact-upload on); NeuroSciFi remembers which results you "
-                               "keep (turn it off: nsf config --form-learning off)")
+    assert files["detail"] == ("handing files to your Neuro agent from the console is kept off, as you chose (to turn "
+                               "this on: nsf config --console-artifact-upload on); your Neuro agent remembers which "
+                               "results you keep (to stop this: nsf config --form-learning off)")
     now = settings(home)
     assert now["upload"] is False and now["learning"] == "record" and len(now["log"]) == rows
 
@@ -155,10 +155,10 @@ def test_upload_turned_off_by_hand_before_the_first_setup_stays_off_and_learning
 
 
 @pytest.mark.parametrize("value, words", [
-    ("off", "NeuroSciFi does not remember which results you keep, as you set it (turn it on: nsf config "
+    ("off", "your Neuro agent does not remember which results you keep, as you chose (to turn remembering on: nsf config "
             "--form-learning record)"),
-    ("apply", "NeuroSciFi remembers which results you keep and uses what it learned when it makes one, as you set "
-              "it (only remember them: nsf config --form-learning record)")])
+    ("apply", "your Neuro agent remembers which results you keep and uses that record for each new result, as you "
+              "chose (to only remember them: nsf config --form-learning record)")])
 def test_form_learning_set_by_hand_is_kept(capsys, home, value, words):
     setup(capsys, home)
     by_hand(capsys, home, "--form-learning", value)
@@ -178,7 +178,7 @@ def test_with_the_view_turned_off_by_hand_upload_is_not_turned_on(capsys, home):
     assert files["status"] == "done" and files["kept"] == ["console_artifacts"] and files["upload"] is False
     assert files["detail"].startswith("the \"Made and kept\" view of the console is kept off as you set it, so files "
                                       "cannot be handed in there (turn it on: nsf config --console-artifacts on, then "
-                                      "nsf setup); NeuroSciFi remembers which results you keep")
+                                      "nsf setup); your Neuro agent remembers which results you keep")
     now = settings(home)
     assert now["upload"] is False and now["view"] is False and now["learning"] == "record"
     by_hand(capsys, home, "--console-artifacts", "on")             # the view back: the next setup turns upload on
@@ -190,7 +190,7 @@ def test_without_files_leaves_both_off_and_later_runs_remember_it(capsys, home):
     code, report, _ = setup(capsys, home, "--without", "files")
     files = step(report, "files")
     assert code == 0 and files["status"] == "skipped"
-    assert files["detail"] == ("--without files: handing files to NeuroSciFi from the console is left off, and "
+    assert files["detail"] == ("--without files: handing files to your Neuro agent from the console is left off, and "
                                "remembering which results you keep is left off (turn them on: nsf setup --with files)")
     assert report["without"] == ["files"] and record(home)["without"] == ["files"]
     now = settings(home)
@@ -233,14 +233,15 @@ def test_a_dry_run_changes_nothing(capsys, home):
     code, report, _ = setup(capsys, home, "--dry-run")
     files = step(report, "files")
     assert code == 0 and not (home / "ind.sqlite").exists()
-    assert files["status"] == "would do" and files["detail"] == ("let you hand files to NeuroSciFi from the console "
+    assert files["status"] == "would do" and files["detail"] == ("let you hand files to your Neuro agent from the console "
                                                                  f"and remember which results you keep. {TRUST}")
     store.create(home / "ind.sqlite", 1.0).close()
     by_hand(capsys, home, "--form-learning", "apply")
     before = settings(home)
     files = step(setup(capsys, home, "--dry-run")[1], "files")
     assert files["status"] == "would do" and files["detail"].startswith(
-        "let you hand files to NeuroSciFi from the console; NeuroSciFi remembers which results you keep and uses")
+        "let you hand files to your Neuro agent from the console; your Neuro agent remembers which results you keep and "
+        "uses")
     assert settings(home) == before
 
 
@@ -255,8 +256,8 @@ def wizard(monkeypatch, capsys, home, *extra):
 
 
 def test_the_plan_screen_has_one_plain_entry(capsys, home, monkeypatch):
-    what = ("  Files in, results out: you can hand files to NeuroSciFi from the console, and it remembers which "
-            f"results you keep. {TRUST}")
+    what = ("  Files in, results out: you can hand files to your Neuro agent from the console, and the results you keep "
+            f"are remembered. {TRUST}")
     assert wizard(monkeypatch, capsys, home) == [[what, "      Setup: will turn it on (you can turn it off at any "
                                                   "time)."]]
     assert not (home / "ind.sqlite").exists()
@@ -302,10 +303,10 @@ def damage(path, name, value):
         db.close()
 
 
-HAND_OFF = ("handing files to NeuroSciFi from the console is kept off as you set it (turn it on: nsf config "
-            "--console-artifact-upload on)")
-LEARNING_OFF = ("NeuroSciFi does not remember which results you keep, as you set it (turn it on: nsf config "
-                "--form-learning record)")
+HAND_OFF = ("handing files to your Neuro agent from the console is kept off, as you chose (to turn this on: nsf "
+            "config --console-artifact-upload on)")
+LEARNING_OFF = ("your Neuro agent does not remember which results you keep, as you chose (to turn remembering on: nsf "
+                "config --form-learning record)")
 
 
 def test_a_restore_keeps_who_set_each_setting(capsys, home):
@@ -501,7 +502,7 @@ def test_left_out_while_on_says_to_hand_over_only_trusted_files_and_records_noth
     setup(capsys, home)
     before = settings(home)
     files = step(setup(capsys, home, "--without", "files")[1], "files")
-    assert files["detail"] == ("--without files: handing files to NeuroSciFi from the console is left on, and "
+    assert files["detail"] == ("--without files: handing files to your Neuro agent from the console is left on, and "
                                f"remembering which results you keep is left on. {TRUST}")
     assert settings(home) == before
 
@@ -515,8 +516,8 @@ def test_a_damaged_value_with_the_owners_row_gets_the_owners_value_back(capsys, 
     files = step(setup(capsys, home)[1], "files")
     assert files["status"] == "done" and files["kept"] == ["console_artifact_upload"] and files["upload"] is False
     assert files["detail"] == ("the saved console_artifact_upload ('yes') is damaged, so setup puts back the value "
-                               f"you set: {HAND_OFF}; NeuroSciFi remembers which results you keep (turn it off: nsf "
-                               "config --form-learning off)")
+                               f"you set: {HAND_OFF}; your Neuro agent remembers which results you keep (to stop "
+                               "this: nsf config --form-learning off)")
     now = settings(home)
     assert now["upload"] is False and now["log"][-1][1]["by"] == "owner:setup:repair"
     files = step(setup(capsys, home)[1], "files")
@@ -680,15 +681,15 @@ def test_the_plan_screen_says_that_settings_that_cannot_be_read_need_attention(c
     store.create(home / "ind.sqlite", 1.0).close()
     unreadable(home / "ind.sqlite")
     assert wizard(monkeypatch, capsys, home) == [[
-        "  Files in, results out: you can hand files to NeuroSciFi from the console, and it remembers which results "
-        "you keep.", "      Setup: cannot read your individual's saved settings (they are damaged), so it leaves "
+        "  Files in, results out: you can hand files to your Neuro agent from the console, and the results you keep are "
+        "remembered.", "      Setup: cannot read your individual's saved settings (they are damaged), so it leaves "
         "this part as it is; it will need attention."]]
 
 
 def test_the_trust_sentence_is_on_the_plan_screen_only_where_upload_is_or_will_be_on(capsys, home, monkeypatch):
     """Finding 6 (ADR-083): "Hand over only files you trust." wherever upload is reported on, nowhere it is off."""
-    what = ("  Files in, results out: you can hand files to NeuroSciFi from the console, and it remembers which "
-            "results you keep.")
+    what = ("  Files in, results out: you can hand files to your Neuro agent from the console, and the results you keep "
+            "are remembered.")
     setup(capsys, home, "--without", "files")
     (home / "config" / "neuroscifi" / "setup.json").unlink()     # the decline in the individual still holds
     assert wizard(monkeypatch, capsys, home) == [[what, "      Setup: keeps it off: you left it out (nsf setup --with "

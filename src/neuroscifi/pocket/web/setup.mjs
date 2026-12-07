@@ -27,7 +27,7 @@ async function check() {
   clearTimeout(timer);
   if (await trusted()) {
     $('step-check').dataset.trusted = 'true';
-    $('trust').textContent = 'This phone trusts your Spark.';
+    $('trust').textContent = 'This phone trusts your machine.';
     $('next').hidden = false;
     $('closed').hidden = true;
     for (const step of document.querySelectorAll('.step:not(.final)')) step.classList.add('done');

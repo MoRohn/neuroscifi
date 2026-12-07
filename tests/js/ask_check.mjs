@@ -29,16 +29,33 @@ const before = (rel) => {
   return text;
 };
 const A = await import('../../src/neuroscifi/presence/web/ask-state.mjs');
+const { agentText } = await import('../../src/neuroscifi/presence/web/agent.mjs');
 const C = await import('../../src/neuroscifi/presence/web/ask.mjs');
 const ARCH = read('docs/ui/PRESENCE_ARCHITECTURE.md');
 const SPEC = read('docs/ui/RESPONSIVE_SPEC.md');
 const flat = (text) => text.replace(/\s+/g, ' ');
 // today's words (the console's research form and submitResearch are gone after ASK-A)
 assert.equal(BASE.COMMIT, 'db49f67', 'the stored baseline is main before ASK-A');
-const CJ = before('src/neuroscifi/console/web/console.js');
-const CH = before('src/neuroscifi/console/web/index.html');
-const PU = before('src/neuroscifi/pocket/web/research-ui.mjs');
-const PH = before('src/neuroscifi/pocket/web/index.html');
+// Package W: the computer is "your machine" and the one you talk to is "your Neuro agent" (the owner's decisions
+// MACHINE-WORDS-2026-12-05 and AGENT-NAME). The baseline is read with exactly those word changes made, longest first,
+// so every other word is still compared with db49f67's; the composer's templates are compared as they read (agentText).
+const W_WORDS = [
+  ['Web access is off for this individual, so nothing was sent. Turn it on with “Turn on web access” to research.',
+    'Web access is off, so nothing was sent. To research, choose “Turn on web access”.'],
+  ['a name from this individual’s own evidence', "a name from your Neuro agent\\'s own evidence"],   // in a '…' literal
+  ['Answered from what this individual has stored', 'Answered from what your Neuro agent has stored'],
+  ['the fingerprint on the Spark console', "the fingerprint on your machine's console"],
+  ["from the Spark's by more than", "from the machine's by more than"],
+  ['Spark unreachable. Saved findings', 'Your machine is unreachable. Saved findings'],
+  ['Question for your Spark', 'Question or objective'],
+  ['Your Spark', 'Your machine'], ['your Spark', 'your machine'], ['this Spark', 'this machine'],
+  ['No Spark key', 'No machine key'], ['Spark returned', 'Machine returned'], ['Spark unreachable', 'Machine unreachable'],
+];
+const nowW = (text) => W_WORDS.reduce((t, [was, now]) => t.split(was).join(now), text);
+const CJ = nowW(before('src/neuroscifi/console/web/console.js'));
+const CH = nowW(before('src/neuroscifi/console/web/index.html'));
+const PU = nowW(before('src/neuroscifi/pocket/web/research-ui.mjs'));
+const PH = nowW(before('src/neuroscifi/pocket/web/index.html'));
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks += 1; };
@@ -137,8 +154,8 @@ const SUBMIT_P = block(PU, '$("researchform").onsubmit=');
 const DRAIN = block(PU, 'async function drain(');
 const pExpr = (expr, names, values) => new Function(...names, `return (${expr});`)(...values);
 const P_SENT = {
-  queued: grab(SUBMIT_P, /say\("(Queued on your Spark\. [^"]*)"\)/),
-  queuedNoWorker: pExpr(grab(SUBMIT_P, /say\(("Queued on your Spark, but "[^;]*?)\);/), ['NO_WORKER'], [TODAY_P.NO_WORKER]),
+  queued: grab(SUBMIT_P, /say\("(Queued on your machine\. [^"]*)"\)/),
+  queuedNoWorker: pExpr(grab(SUBMIT_P, /say\(("Queued on your machine, but "[^;]*?)\);/), ['NO_WORKER'], [TODAY_P.NO_WORKER]),
   refusedHere: (found) => {
     const words = pExpr(grab(SUBMIT_P, /const words=(found\.map\(k=>PRIVATE_WORDS\[k\]\))/), ['found', 'PRIVATE_WORDS'], [found, TODAY_P.PRIVATE_WORDS]);
     const list = pExpr(grab(SUBMIT_P, /list=(words\.length>1\?[^;]*);/), ['words'], [words]);
@@ -162,7 +179,7 @@ const outboxRow = (r) => pExpr(OUTBOX_ROW, ['q', 'r', 'elsewhere', 'when', 'kept
 // the line names the question that waits, the last one (fix round 1 of ASK-B, C6): "Waiting to send “{question}”", and
 // how many others wait with it (fix round 2, L4): "… and {n} more"
 const waitingNow = (r, named = r, more = 0) => outboxRow(r).replace(/^Waiting to send/, `Waiting to send “${named.outbox.objective}”${more ? ` and ${more} more` : ''}`);
-const pocketError = (status, code, message = `Spark returned ${status}`) => Object.assign(new Error(message), { status, code, body: { error: code } });
+const pocketError = (status, code, message = `Machine returned ${status}`) => Object.assign(new Error(message), { status, code, body: { error: code } });
 // Pocket's count, Submit and hint for a field, a kind of research and the page's state (buttons())
 function pocketButtons(text, { mode = '', paired = true, research = true, busy = false, online = true } = {}) {
   pocketEl('objective').value = text;
@@ -426,7 +443,7 @@ const SUBMITS = [
   ...[[400, 'private_data', 'drafted'], [404, undefined, 'failed'], [200, 'unverified', 'failed'], [0, 'no_pin', 'failed'], [403, 'node_revoked', 'failed'],
     [429, 'daily_budget', 'failed'], [429, undefined, 'failed'], [507, undefined, 'paused'], [400, 'too_long', 'failed'], [403, undefined, 'failed'],
     [0, undefined, 'offline'], [502, undefined, 'failed'], [409, 'owned', 'failed'], [0, 'not_paired', 'failed']].map(([status, code, state]) =>
-    T(`Pocket ${status} ${code ?? ''}`, 'research-ui.mjs fail() (pocket/server.py:638 private_data, :641 daily_budget)', () => A.fromSubmit({ kind: 'error', status, code, message: `Spark returned ${status}` }, APP_P),
+    T(`Pocket ${status} ${code ?? ''}`, 'research-ui.mjs fail() (pocket/server.py:638 private_data, :641 daily_budget)', () => A.fromSubmit({ kind: 'error', status, code, message: `Machine returned ${status}` }, APP_P),
       [state, TODAY_P.fail(pocketError(status, code)) ?? '', status >= 500 && status !== 507 ? 'danger' : 'warn', null, null, false])),
   T('Pocket kept, out of reach', 'research-ui.mjs:894-900', () => A.fromSubmit({ kind: 'offline', kept: true }, APP_P), ['offline', P_SENT.kept({ status: 0 }), 'warn', null, null, true]),
   T('Pocket kept, unconfirmed', 'research-ui.mjs:894-900 (unverified)', () => A.fromSubmit({ kind: 'offline', kept: true, unverified: true }, APP_P),
@@ -535,7 +552,7 @@ eq(A.fromSubmit({ kind: 'error', status: 409, message: 'Web access is off becaus
 // ---- 5. every fixed sentence is today's, except the new ones named here ----------------------------------------------
 // Today's files with their string concatenations joined ('a ' +\n 'b' reads as 'a b'), searched for each sentence: its
 // fixed parts in order, its {slots} standing for whatever today's code puts there.
-const JOINED = [CJ, CH, PU, PH].map((s) => s.replace(/[`'"]\s*\+\s*[`'"]/g, '').replace(/&amp;/g, '&'));
+const JOINED = [CJ, CH, PU, PH].map((s) => s.replace(/[`'"]\s*\+\s*[`'"]/g, '').replace(/&amp;/g, '&').replace(/\\'/g, "'"));
 function inToday(template) {
   const parts = template.split(/\{\w+\}/).filter((p) => p !== '');
   if (!parts.length) return false;
@@ -583,7 +600,7 @@ for (const [path, text] of LEAVES) {
   if (path.startsWith('word.')) continue;                                      // §7.2's words, checked in section 2
   if (NEW.includes(path)) continue;
   if (COMPOSED.includes(path)) continue;
-  ok(inToday(text), `${path} is today's: ${JSON.stringify(text)}`);
+  ok(inToday(agentText(text)), `${path} is today's: ${JSON.stringify(text)}`);
 }
 for (const path of [...NEW, ...COMPOSED]) ok(LEAVES.some(([p]) => p === path), `${path} is a sentence of TEXT`);
 ok(!LEAVES.some(([p]) => p === 'both.mode') && !LEAVES.some(([, v]) => /kind of research/i.test(v)) && CH.includes('>Kind of research</label>'),
@@ -597,7 +614,7 @@ ok(PH.includes('id="researchsubmit" class="primary" disabled aria-describedby="r
 ok(CH.includes(`id="askDisclose"> ${A.TEXT.console.label.disclose}</label>`), 'the disclosure box says what today\'s says');
 ok(/id="uploadPick">choose files<\/button>/.test(CH) && A.TEXT.both.attach === 'Choose files', 'attach: today\'s upload words');
 ok(!inToday('Done. Your research will finish soon.') && !inToday('Working, step 2 of 4 · Almost there'), 'an invented sentence is caught');
-for (const k of Object.keys(A.TEXT.console.kind).filter((x) => !['other', 'none'].includes(x))) eq(TODAY_C.kindList([k]), A.TEXT.console.kind[k], `kind ${k} as kindList`);
+for (const k of Object.keys(A.TEXT.console.kind).filter((x) => !['other', 'none'].includes(x))) eq(TODAY_C.kindList([k]), agentText(A.TEXT.console.kind[k]), `kind ${k} as kindList`);
 eq(TODAY_P.PRIVATE_WORDS, { ...A.TEXT.pocket.kind }, 'Pocket\'s kinds are PRIVATE_WORDS');
 for (const mode of Object.keys(A.TEXT.console.mode).filter((m) => m !== 'none')) eq(TODAY_C.modeLabel(mode), A.TEXT.console.mode[mode], `mode ${mode} as modeLabel`);
 {
@@ -622,7 +639,7 @@ const literals = (src) => [...code(src).matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"
   ok(start > 0 && end > start, 'TEXT is one block');
   const outside = literals(src.slice(0, start) + src.slice(end));
   const MACHINE = /^[a-z][a-zA-Z0-9_]*(-[a-z0-9_]+)*$|^$|^#webEnable$|^[ _,]$/;   // keys, field names, the anchor, separators
-  eq(outside.filter((s) => !MACHINE.test(s)), [], 'ask-state.mjs has no word outside TEXT');
+  eq(outside.filter((s) => !MACHINE.test(s) && s !== './agent.mjs'), [], 'ask-state.mjs has no word outside TEXT (the agent\'s words are imported, package W)');
   const bare = (text) => text.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''").replace('/`([^`]+)`/', '');  // strings, and the console's code-span rule
   ok(!/`/.test(bare(src)), 'no template literal builds a sentence');
   const askCode = code(ASK_SRC).replace(/throw new TypeError\('[^']*'\)/g, '');   // a programming error's message
@@ -805,7 +822,7 @@ const under = (m) => (shown(m.parts.foot) ? [m.parts.count, m.parts.status].filt
   const bare = mount({ slots: {} });
   ok(bare.parts.voice === null && bare.ask.slots.voice === null, 'no voice slot without a microphone from the page');
   const p = mount({ app: 'pocket' });
-  eq(one(p.root, 'ask-field-wrap').childNodes[0].textContent, 'Question for your Spark', 'Pocket\'s label is today\'s');
+  eq(one(p.root, 'ask-field-wrap').childNodes[0].textContent, 'Question or objective', 'Pocket\'s label is today\'s');
   eq([p.parts.field.getAttribute('maxlength'), p.parts.count.getAttribute('aria-live'), p.parts.box], ['300', null, null], 'Pocket: maxlength 300, its counter not live, no override');
   eq(one(p.parts.send, 'ask-vh').textContent, 'Start research', 'Pocket\'s Send is named as the console\'s (fix round 2, part 1)');
   eq(under(p), null, 'Pocket at rest: nothing under the field (no count, no "Type a question to enable Submit.")');
@@ -921,7 +938,7 @@ for (const [name, outcome, line, app = 'console'] of [
   ['a malformed outcome', { kind: 'task', task: { status: 'queued' } }, A.TEXT.both.unknownSubmit],
   ['Pocket out of reach, not kept', { kind: 'offline', kept: false, message: '10 questions are already waiting. Remove one first.' },
     P_SENT.notKept({ message: '10 questions are already waiting. Remove one first.' }), 'pocket'],
-  ['Pocket hourly limit', { kind: 'error', status: 429, message: 'Spark returned 429' }, TODAY_P.fail(pocketError(429)), 'pocket'],
+  ['Pocket hourly limit', { kind: 'error', status: 429, message: 'Machine returned 429' }, TODAY_P.fail(pocketError(429)), 'pocket'],
 ]) {
   const m = mount({ app });
   m.answer(outcome);
@@ -1580,7 +1597,7 @@ for (const [name, outcome, line, app = 'console'] of [
 // ---- 9. no privacy sentence anywhere in the composer (owner decision O27) --------------------------------------------
 {
   const quoted = /\("(Up to 2000 characters\.[^"]+)", `index\.html:\d+`(?: at [0-9a-f]+)?\)/.exec(flat(ARCH));
-  const pocketSentence = /\("(Your Spark researches the public web[^"]+)", `research-ui\.mjs:\d+`\)/.exec(flat(ARCH));
+  const pocketSentence = /\("([^"(]*researches the public web[^"]+)", `research-ui\.mjs:\d+`\)/.exec(flat(ARCH));   // the agent's or the Spark's words
   ok(quoted && pocketSentence, 'architecture §7.1 quotes the two sentences');
   const shingles = (s) => { const w = s.toLowerCase().match(/[a-z0-9]+/g) ?? []; return w.slice(0, -3).map((_, i) => w.slice(i, i + 4).join(' ')); };
   const banned = new Set([...shingles(quoted[1]), ...shingles(pocketSentence[1])]);

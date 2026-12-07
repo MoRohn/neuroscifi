@@ -409,7 +409,7 @@ def test_the_wizard_shows_the_plan_and_no_changes_nothing(capsys, home, computer
     assert "This is what setup will do:" in out
     assert "  The local model: answers and research are written on this computer.\n      Now: not installed " \
            "(missing the weights). Setup: will download about 31 GB, then start it." in out
-    assert "  Voice: you can talk to NeuroSciFi and hear it answer.\n      Now: ready. Setup: nothing to do." in out
+    assert "  Voice: you can talk to your Neuro agent and hear the answers.\n      Now: ready. Setup: nothing to do." in out
     assert "To download: about 31 GB from the internet." in out and "Time: about " in out
     assert out.rstrip().endswith("Setup stopped. Nothing was changed.")
     assert tree(home) == {} and not pc.fake.changed_anything()

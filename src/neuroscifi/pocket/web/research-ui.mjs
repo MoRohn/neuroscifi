@@ -8,6 +8,7 @@ import {liveRows} from "./field-model.mjs";
 import * as nodeKey from "./node-key.mjs";
 import * as outbox from "./outbox.mjs";
 import {mountPocketAsk,keeps,outcomeOfError} from "./ask-pocket.mjs";
+import { agentText } from "./presence/agent.mjs";
 const $=id=>document.getElementById(id);
 const TERMINAL=["completed","partial","failed","cancelled"], STAGES=["discovering","reading","evaluating","synthesizing"];
 // Labels shared with the console (U-21): stages and statuses as the console's TASK_LABELS.
@@ -18,7 +19,7 @@ const VERDICT={supported:"Supported",disputed:"Disputed",contested:"Contested",i
 const MAX=300, MAX_BYTES=1024, MAX_SAVED_BYTES=64000, SUMMARIZE="Summarize: ";
 let research=false, paired=false, tasks=[], current=null, timer=0, generation=0, busy=false, dictation=null, savedSignature="", listSignature=null;
 let workerRunning=null;   // research_list worker_running: false says plainly that no research worker runs (R6 setup h)
-const NO_WORKER="Your Spark has no research worker running";
+const NO_WORKER="Your machine has no research worker running";
 // R6 setup (f): the list itself is refreshed every LIST_MS while the page is visible, so a question asked on another
 // linked device appears without pressing anything; a hidden page checks nothing.
 const LIST_MS=10000;
@@ -76,13 +77,13 @@ const signs=(route,data)=>SIGNED.has(route)&&!(route==="research_session"&&(data
 async function call(route,data,retry=true){
   const token=window.pocketToken?.(), pin=window.pocketSpark?.();
   if(!token)throw Object.assign(Error("Not paired"),{status:0,code:"not_paired"});  // local state, not a Spark refusal
-  if(!pin)throw Object.assign(Error("No Spark key pinned"),{status:0,code:"no_pin"});
+  if(!pin)throw Object.assign(Error("No machine key pinned"),{status:0,code:"no_pin"});
   const text=JSON.stringify(data), bytes=new TextEncoder().encode(text), nonce=nodeKey.nonce(), path="/api/"+route;
   const headers={"Content-Type":"application/json",Authorization:"Bearer "+token,"X-NSF-Nonce":nonce};
   if(signs(route,data))Object.assign(headers,await nodeKey.signedHeaders(nodeInfo,path,bytes,nonce));
   let response;const since=lost();
   try{response=await fetch(path,{method:"POST",headers,body:text,cache:"no-store",credentials:"omit"});}
-  catch{if(window.pocketToken?.()===token)window.pocketReach?.(false);throw Object.assign(Error("Spark unreachable"),{status:0});}
+  catch{if(window.pocketToken?.()===token)window.pocketReach?.(false);throw Object.assign(Error("Machine unreachable"),{status:0});}
   if(window.pocketToken?.()===token){if(response.status===403)window.pocketRefused?.();else if(since===lost())window.pocketReach?.(true);}
   const raw=new Uint8Array(await response.arrayBuffer().catch(()=>new ArrayBuffer(0)));
   const genuine=await nodeKey.verifySpark(pin,response.status,path,nonce,raw,response.headers.get("X-NSF-Spark-Signature")).catch(()=>false);
@@ -94,46 +95,46 @@ async function call(route,data,retry=true){
       await loadNode();   // the Spark's view of this node changed (enrolled, revoked): follow it
       if(retry&&body.error==="signature_required"&&signs(route,data))return call(route,data,false);
     }
-    throw Object.assign(Error("Spark returned "+response.status),{status:response.status,code:body.error,body});
+    throw Object.assign(Error("Machine returned "+response.status),{status:response.status,code:body.error,body});
   }
   return body;
 }
 function fail(e){
   if(e.code==="not_paired")return;  // the pairing was dropped here; mobile.js already says why (RT-B-08 race)
   if(e.code==="owned"&&e.body?.session&&current&&!current.saved)setSession(current.id,e.body);
-  if(e.status===404){research=false;tasks=[];if(current&&!current.saved)close();layout();say("Research is not available from this Spark.");return;}
+  if(e.status===404){research=false;tasks=[];if(current&&!current.saved)close();layout();say("Research is not available from this machine.");return;}
   // a question the Spark refused (private_data) is the ask box's own outcome: it marks the field and keeps the focus
-  say(e.code==="unverified"?"Pocket could not confirm that this reply came from your Spark, so nothing from it is shown. Check that this device is on your own network, or pair again."
-    :e.code==="no_pin"?"This pairing does not know your Spark's signing key, so Pocket cannot check its answers. Forget this pairing and pair again with a new code."
+  say(e.code==="unverified"?"Pocket could not confirm that this reply came from your machine, so nothing from it is shown. Check that this device is on your own network, or pair again."
+    :e.code==="no_pin"?"This pairing does not know your machine's signing key, so Pocket cannot check its answers. Forget this pairing and pair again with a new code."
     :NODE_TEXT[e.code]?NODE_TEXT[e.code]
-    :e.code==="daily_budget"?"Your Spark's daily research budget is used up. Nothing was queued. It renews tomorrow, or the owner can raise it."
+    :e.code==="daily_budget"?"Your machine's daily research budget is used up. Nothing was queued. It renews tomorrow, or the owner can raise it."
     :e.code==="owned"?"Another of your devices is driving this research right now. Ask it to hand it over."
     :e.code==="not_continuable"?"Only a cancelled, partial or failed question can be continued."
     :e.status===429?"Limit reached: up to 10 questions per hour from your linked devices together. Try again later."
-    :e.code==="private_data"?"Refused by your Spark: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again."
-    :e.status===507?"Your Spark has paused new research because its storage needs attention. Nothing was queued. Try again after the owner frees space."
-    :e.status===400?"Your Spark rejected that request. Keep the question within 300 characters and 1024 bytes."
-    :e.status===403?"Your Spark no longer accepts this pairing. Pair again."
-    :e.status===0?(pocketAsk.waiting()?"":"Spark unreachable. Saved findings stay readable on this device.")
-    :"Your Spark could not do that right now (error "+e.status+"). Try again in a moment.");
+    :e.code==="private_data"?"Refused by your machine: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again."
+    :e.status===507?"Your machine has paused new research because its storage needs attention. Nothing was queued. Try again after the owner frees space."
+    :e.status===400?"Your machine rejected that request. Keep the question within 300 characters and 1024 bytes."
+    :e.status===403?"Your machine no longer accepts this pairing. Pair again."
+    :e.status===0?(pocketAsk.waiting()?"":"Your machine is unreachable. Saved findings stay readable on this device.")
+    :"Your machine could not do that right now (error "+e.status+"). Try again in a moment.");
 }
 const NODE_TEXT={
-  signature_required:"Your Spark accepts this research node's changes only when signed, and this device could not sign. Check the research node section below.",
-  signature_invalid:"Your Spark refused this device's signature. Ask the owner to enrol this device again.",
-  replayed_request:"Your Spark refused a repeated request. Try again.",
-  malformed:"Your Spark refused this device's signature. Ask the owner to enrol this device again.",
-  stale_request:"Your Spark refused the request because this device's clock differs from the Spark's by more than 2 minutes. Correct the clock and try again.",
-  node_revoked:"The owner revoked this device as a research node, and your Spark deleted its key. It can still ask and read research; ask the owner to enrol it again to drive research.",
-  unknown_node:"Your Spark does not know this device's key. Ask the owner to enrol this device again.",
-  wrong_family:"Your Spark refused the request: this device's key belongs to another pairing.",
-  reenrol:"This device was enrolled as a research node before your Spark required signed requests. Enrol it again under “This device as a research node”; the owner confirms the fingerprint on the Spark console."};
+  signature_required:"Your machine accepts this research node's changes only when signed, and this device could not sign. Check the research node section below.",
+  signature_invalid:"Your machine refused this device's signature. Ask the owner to enrol this device again.",
+  replayed_request:"Your machine refused a repeated request. Try again.",
+  malformed:"Your machine refused this device's signature. Ask the owner to enrol this device again.",
+  stale_request:"Your machine refused the request because this device's clock differs from the machine's by more than 2 minutes. Correct the clock and try again.",
+  node_revoked:"The owner revoked this device as a research node, and your machine deleted its key. It can still ask and read research; ask the owner to enrol it again to drive research.",
+  unknown_node:"Your machine does not know this device's key. Ask the owner to enrol this device again.",
+  wrong_family:"Your machine refused the request: this device's key belongs to another pairing.",
+  reenrol:"This device was enrolled as a research node before your machine required signed requests. Enrol it again under “This device as a research node”; the owner confirms the fingerprint on your machine's console."};
 function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
 function safeUrl(u){try{const x=new URL(u);return x.protocol==="http:"||x.protocol==="https:"?x.href:null;}catch{return null;}}
 const pct=c=>typeof c==="number"&&isFinite(c)&&c>=0&&c<=1?Math.round(c*100)+"% confidence":null;
 const day=ts=>typeof ts==="number"&&isFinite(ts)?new Date(ts*1000).toLocaleDateString([], {year:"numeric",month:"short",day:"numeric"}):null;
 function stageText(t){
   if(t.cancel_requested&&active(t))return "Cancelling…";
-  if(t.status==="queued")return workerRunning===false?"Queued · "+NO_WORKER:"Queued · waiting for your Spark's research worker";
+  if(t.status==="queued")return workerRunning===false?"Queued · "+NO_WORKER:"Queued · waiting for your machine's research worker";
   const i=STAGES.indexOf(t.status), s=t.spent||{};
   // incremental progress: what the Spark has spent on it so far (0.7.0 research_get.spent)
   const spent=typeof s.searches==="number"&&(s.searches||s.pages)?" · "+s.searches+" searches, "+(s.pages||0)+" pages so far":"";
@@ -150,9 +151,9 @@ function layout(){
   $("researchnotify").hidden=$("researchnotifyhelp").hidden=!research||!notifiable();
   if(!research)$("pushbox").hidden=$("pushhint").hidden=true;   // the push box too, also after a refusal (fail())
   $("researchsavedbox").hidden=!saved;$("researchnode").hidden=!(research&&paired);
-  $("researchhelp").textContent=research?"Your Spark researches the public web and reports with sources. Pocket only sends the question.":
-    sharing?"Pair with your Spark to summarize the shared link. Nothing is sent before you send it yourself.":
-    "Saved findings on this device. Pair with your Spark to ask new questions.";
+  $("researchhelp").textContent=research?agentText("{Agent} researches the public web and reports with sources. Pocket only sends the question."):
+    sharing?"Pair with your machine to summarize the shared link. Nothing is sent before you send it yourself.":
+    "Saved findings on this device. Pair with your machine to ask new questions.";
   buttons();
 }
 // The request is limited in bytes, not characters (S-08): count what will actually be sent.
@@ -223,18 +224,18 @@ async function moveIntoVault(){
   finally{moving=false;drawOutbox();}
 }
 function laterNote(e){
-  return e.code==="unverified"?"Pocket could not confirm your Spark's reply. It asks again; a question is never queued twice."
-    :e.code==="not_paired"||e.code==="no_pin"?"Pair with your Spark to send it."
-    :e.status===0?"Your Spark is out of reach."
-    :e.code==="daily_budget"?"Your Spark's daily research budget is used up. Pocket tries again later."
+  return e.code==="unverified"?"Pocket could not confirm your machine's reply. It asks again; a question is never queued twice."
+    :e.code==="not_paired"||e.code==="no_pin"?"Pair with your machine to send it."
+    :e.status===0?"Your machine is out of reach."
+    :e.code==="daily_budget"?"Your machine's daily research budget is used up. Pocket tries again later."
     :e.status===429?"Up to 10 questions an hour from your linked devices together. Pocket tries again later."
-    :e.status===507?"Your Spark has paused new research until its storage is freed."
-    :e.status===404?"Research from this device is off on your Spark."
-    :e.status===403?"Your Spark no longer accepts this pairing. Pair again to send it."
-    :NODE_TEXT[e.code]||"Your Spark could not take it right now (error "+e.status+"). Pocket tries again later.";
+    :e.status===507?"Your machine has paused new research until its storage is freed."
+    :e.status===404?"Research from this device is off on your machine."
+    :e.status===403?"Your machine no longer accepts this pairing. Pair again to send it."
+    :NODE_TEXT[e.code]||"Your machine could not take it right now (error "+e.status+"). Pocket tries again later.";
 }
-const refusedNote=e=>e.code==="private_data"?"Not sent: your Spark found personal details in it. Edit it to remove them, or remove it."
-  :"Not sent: your Spark rejected it as written (at most 300 characters and 1024 bytes). Edit it or remove it.";
+const refusedNote=e=>e.code==="private_data"?"Not sent: your machine found personal details in it. Edit it to remove them, or remove it."
+  :"Not sent: your machine rejected it as written (at most 300 characters and 1024 bytes). Edit it or remove it.";
 function drawOutbox(){
   const items=allWaiting().sort((a,b)=>a.created-b.created), pin=window.pocketSpark?.(), list=$("outboxlist");
   list.replaceChildren();
@@ -242,7 +243,7 @@ function drawOutbox(){
     const q=r.outbox, li=node("li",null,"rtask"), text=node("div",q.objective);
     const elsewhere=!!pin&&q.spark!==pin.key;
     text.append(node("small",q.state==="refused"?q.note
-      :(elsewhere?"Written for the Spark of an earlier pairing; Pocket sends it only to that Spark":"Waiting to send · written "+when(r.created))
+      :(elsewhere?"Written for the machine of an earlier pairing; Pocket sends it only to that machine":"Waiting to send · written "+when(r.created))
        +" · kept on this device until "+keptUntil(outbox.until(r))+(q.note&&!elsewhere?" · "+q.note:"")));
     li.append(text);
     if(q.state==="refused"){
@@ -259,7 +260,7 @@ function drawOutbox(){
   $("researchoutbox").hidden=!items.length;
   $("outboxhelp").textContent=(vaultOpen()?"Kept in your encrypted vault on this device for up to "+outbox.OUTBOX_DAYS+" days."
     :"Kept in this tab only. Open your vault (Device memory) to keep waiting questions through a reload.")
-    +" Pocket sends them once your Spark answers, each one only once.";
+    +" Pocket sends them once your machine answers, each one only once.";
   $("outboxsend").disabled=draining||!paired||!research||!outbox.due(items,pin).length;
   $("outboxsend").textContent=draining?"Sending…":"Send now";
   layout();
@@ -271,7 +272,7 @@ function editWaiting(r){
     say("The question is back in the field. Change it, then send it again.");}).catch(e=>say(e.message));
 }
 function removeWaiting(r){
-  if(!confirm("Remove this waiting question from this device? If an earlier try already reached your Spark, it stays there."))return;
+  if(!confirm("Remove this waiting question from this device? If an earlier try already reached your machine, it stays there."))return;
   changeWaiting(rows=>rows.filter(x=>x.id!==r.id)).then(()=>say("Waiting question removed from this device.")).catch(e=>say(e.message));
 }
 function scheduleOutbox(){
@@ -311,9 +312,9 @@ async function drain(asked){
   heldBy=!later?null:later.status===0&&later.code!=="unverified"?"network":"spark";
   if(later&&(later.status===404||later.status===403))fail(later);   // research switched off or the pairing refused
   const parts=[];
-  if(sent)parts.push(sent===1?"Sent a waiting question to your Spark.":"Sent "+sent+" waiting questions to your Spark.");
-  if(gone)parts.push(gone===1?"One waiting question had already reached your Spark and was removed there since; it was not sent again."
-    :gone+" waiting questions had already reached your Spark and were removed there since; they were not sent again.");
+  if(sent)parts.push(sent===1?"Sent a waiting question to your machine.":"Sent "+sent+" waiting questions to your machine.");
+  if(gone)parts.push(gone===1?"One waiting question had already reached your machine and was removed there since; it was not sent again."
+    :gone+" waiting questions had already reached your machine and were removed there since; they were not sent again.");
   if(parts.length)say(parts.join(" "));
   drawOutbox();scheduleOutbox();
   if(sent)refresh();
@@ -413,7 +414,7 @@ function show(t,saved=false){
       ol.append(li);
     }
     view.append(ol);
-  }else if(!saved)view.append(node("p",active(t)?"The report appears here when your Spark finishes.":"No report was produced."));
+  }else if(!saved)view.append(node("p",active(t)?agentText("The report appears here when {agent} finishes."):"No report was produced."));
   if(!saved)view.append(sessionBox(t));
   const actions=node("div",null,"buttons");
   if(r&&"speechSynthesis" in window&&spoken(r).length){
@@ -504,7 +505,7 @@ function pushView(){
   const p=Notification.permission;
   if(!pushBusy)$("pushswitch").checked=pushOn;  // while busy the switch shows what was asked for
   $("pushstate").textContent="Browser permission: "+(p==="granted"?"allowed":p==="denied"?"blocked (change it in this site's browser settings)":"not asked yet")+
-    " · "+(pushOn?"this device is subscribed on your Spark":pushOld?"not subscribed (this browser still holds a push subscription from an earlier pairing; turn push on to move it here)":"not subscribed");
+    " · "+(pushOn?"this device is subscribed on your machine":pushOld?"not subscribed (this browser still holds a push subscription from an earlier pairing; turn push on to move it here)":"not subscribed");
   $("pushtest").disabled=!pushOn;
 }
 async function loadPush(){
@@ -544,19 +545,19 @@ $("pushoptoutbtn").onclick=async()=>{
   const sub=await browserSub().catch(()=>null);
   await sub?.unsubscribe().catch(()=>{});
   $("pushoptout").hidden=true;
-  $("pushoptoutmsg").textContent="Push is off on this device. Nothing more is shown here; your Spark deletes its copy "+
+  $("pushoptoutmsg").textContent="Push is off on this device. Nothing more is shown here; your machine deletes its copy "+
     "of the subscription the next time it tries to send.";
 };
 // 429 push_limit: a device turns push on (or moves it to a new push address) and asks for a test push at most 5 times
 // an hour each, so it cannot make the Spark ignore a push service's Retry-After.
 const pushLimit=e=>{const m=Math.max(1,Math.ceil((Number(e.body?.retry_after)||3600)/60));
-  return "Your Spark accepts at most 5 push changes and 5 test pushes an hour from this device. Try again in about "+m+" minute"+(m===1?"":"s")+".";};
+  return "Your machine accepts at most 5 push changes and 5 test pushes an hour from this device. Try again in about "+m+" minute"+(m===1?"":"s")+".";};
 $("pushswitch").onchange=async e=>{
   const box=e.target, g=generation;
   if(pushBusy||!push){box.checked=pushOn;return;}
   pushBusy=true;pushView();
   try{
-    if(!box.checked){await pushOff();if(g===generation)say("Push off. Your Spark no longer sends to this device, and this browser dropped its push subscription.");return;}
+    if(!box.checked){await pushOff();if(g===generation)say("Push off. Your machine no longer sends to this device, and this browser dropped its push subscription.");return;}
     let permission=Notification.permission;
     if(permission==="default"){try{permission=await Notification.requestPermission();}catch{permission="denied";}}
     if(permission!=="granted"){if(g===generation)say("Notifications are blocked for this site in your browser settings.");return;}
@@ -567,12 +568,12 @@ $("pushswitch").onchange=async e=>{
     if(g!==generation)return;
     await call("push",{action:"subscribe",endpoint:sub.endpoint});
     pushOn=true;pushOld=false;
-    say("Push on for this device. Your Spark sends an empty push when a question finishes; the question never leaves your Spark.");
+    say("Push on for this device. Your machine sends an empty push when a question finishes; the question never leaves your machine.");
   }catch(err){
     if(g!==generation)return;
-    if(err.code==="push_service"){(await browserSub().catch(()=>null))?.unsubscribe().catch(()=>{});say("Your Spark does not send to this browser's push service, so push stays off. Pocket works without it.");}
+    if(err.code==="push_service"){(await browserSub().catch(()=>null))?.unsubscribe().catch(()=>{});say("Your machine does not send to this browser's push service, so push stays off. Pocket works without it.");}
     else if(err.code==="push_limit")say(pushLimit(err));
-    else if(err.status===404){push=null;say("Your Spark does not offer push right now.");}
+    else if(err.status===404){push=null;say("Your machine does not offer push right now.");}
     else if(typeof err.status==="number")fail(err);
     else say("This browser could not set up push ("+(err.name||"error")+"), so it stays off. Pocket works without it.");
   }finally{pushBusy=false;if(g===generation)pushView();}
@@ -583,19 +584,19 @@ $("pushtest").onclick=async()=>{
   try{
     const {after}=await call("push",{action:"test"});if(g!==generation)return;
     pushTesting=true;
-    say(after>0?"Test push queued. Your Spark sends at most one push a minute to a device; this one leaves in about "+after+" s."
-      :"Test push requested. A notification saying “Your Spark finished a research task” should appear within a few seconds.");
+    say(after>0?"Test push queued. Your machine sends at most one push a minute to a device; this one leaves in about "+after+" s."
+      :"Test push requested. A notification saying “Your Neuro agent finished a research task” should appear within a few seconds.");
   }catch(e){
     if(g!==generation)return;
-    if(e.code==="not_subscribed"){pushOn=false;say("Your Spark has no push subscription for this device. Turn push on again.");}
+    if(e.code==="not_subscribed"){pushOn=false;say("Your machine has no push subscription for this device. Turn push on again.");}
     else if(e.code==="push_limit")say(pushLimit(e));
-    else if(e.status===404){push=null;say("Your Spark does not offer push right now.");}
+    else if(e.status===404){push=null;say("Your machine does not offer push right now.");}
     else fail(e);
   }finally{pushBusy=false;if(g===generation)pushView();}
 };
 navigator.serviceWorker?.addEventListener("message",e=>{
   if(e.data?.type!=="pocket-push")return;
-  if(pushTesting){pushTesting=false;say("A push from your Spark arrived on this device.");}
+  if(pushTesting){pushTesting=false;say("A push from your machine arrived on this device.");}
   refresh();
 });
 navigator.serviceWorker?.startMessages?.();
@@ -678,25 +679,25 @@ function drawNode(){
   const v=nodeInfo, out=[], act=[];
   const ask=(text)=>{const b=node("button",text);b.type="button";b.onclick=enrolNode;act.push(b);};
   const again=()=>{const b=node("button","Check again");b.type="button";b.onclick=()=>loadNode().then(()=>say(nodeInfo?.state==="enrolled"?"This device is now a research node.":"Still waiting for the owner."));act.push(b);};
-  if(!v)out.push(node("p","Checking with your Spark…"));
-  else if(v.error)out.push(node("p","Pocket could not check this device's node status with your Spark."));
+  if(!v)out.push(node("p","Checking with your machine…"));
+  else if(v.error)out.push(node("p","Pocket could not check this device's node status with your machine."));
   else if(v.state==="enrolled"&&v.mine){
     out.push(node("p","This device is the research node “"+v.label+"”. Its requests to take, hand off, continue or cancel research are signed with its own key."));
     out.push(printLine("Fingerprint: ",v.fingerprint,v.alg));
   }else if(v.pending==="attested"&&localKey&&v.pending_fingerprint===localKey.fingerprint){
-    out.push(node("p","Waiting for the owner. On the Spark console (Autonomy, Research nodes), the owner compares this fingerprint with the one listed there and enrols this device."));
+    out.push(node("p","Waiting for the owner. On your machine's console (Autonomy, Research nodes), the owner compares this fingerprint with the one listed there and enrols this device."));
     out.push(printLine("This device's fingerprint: ",localKey.fingerprint,localKey.alg));again();
   }else{
-    if(v.pending==="attested")out.push(node("p","Your Spark holds an enrolment request whose key is not this browser's. Ask again so the owner sees this device's key.","rwarn"));
-    out.push(node("p",v.state==="reenrol"?"Your Spark now requires research nodes to prove who they are. This device was enrolled before that, so it must enrol again before it can drive research."
-      :v.state==="revoked"?"The owner revoked this device as a research node, and your Spark deleted its key. It can still ask and read research."
-      :v.state==="enrolled"?"Your Spark lists this device as a research node, but this browser no longer holds its key (site data cleared?). Enrol it again."
+    if(v.pending==="attested")out.push(node("p","Your machine holds an enrolment request whose key is not this browser's. Ask again so the owner sees this device's key.","rwarn"));
+    out.push(node("p",v.state==="reenrol"?"Your machine now requires research nodes to prove who they are. This device was enrolled before that, so it must enrol again before it can drive research."
+      :v.state==="revoked"?"The owner revoked this device as a research node, and your machine deleted its key. It can still ask and read research."
+      :v.state==="enrolled"?"Your machine lists this device as a research node, but this browser no longer holds its key (site data cleared?). Enrol it again."
       :"This device is not a research node. A research node can take a research session, hand it to another of your devices and accept one. It signs those requests with a key that never leaves this browser."));
     if(!nodeKey.available())out.push(node("p","This browser cannot keep a signing key, so it cannot become a research node."));
     else ask(v.state==="none"?"Ask to enrol this device":"Enrol this device again");
   }
   const pin=window.pocketSpark?.();
-  if(pin)out.push(node("small","Your Spark's fingerprint, pinned at pairing: "+pin.fingerprint,"rconf"));
+  if(pin)out.push(node("small","Your machine's fingerprint, pinned at pairing: "+pin.fingerprint,"rconf"));
   if(act.length){const row=node("div",null,"buttons");row.append(...act);out.push(row);}
   for(const b of act)b.disabled=nodeBusy;
   body.replaceChildren(...out);
@@ -711,8 +712,8 @@ async function enrolNode(){
     const v=await call("node_enrol",{action:"attest",challenge:challenge.challenge,alg:id.alg,public_key:id.publicKey,signature});
     if(g!==generation)return;
     localKey=id;nodeInfo={...v,mine:v.fingerprint===id.fingerprint};
-    say(v.pending_fingerprint===id.fingerprint?"Enrolment requested. Ask the owner to compare the fingerprint "+id.fingerprint+" on the Spark console and enrol this device."
-      :"Your Spark recorded a different fingerprint than this device's key. Do not let the owner approve it; ask again.");
+    say(v.pending_fingerprint===id.fingerprint?"Enrolment requested. Ask the owner to compare the fingerprint "+id.fingerprint+" on your machine's console and enrol this device."
+      :"Your machine recorded a different fingerprint than this device's key. Do not let the owner approve it; ask again.");
   }catch(e){if(g===generation){if(e.code==="no_challenge"||e.code==="challenge_expired")say("The enrolment request expired. Ask again.");else fail(e);}}
   finally{nodeBusy=false;if(g===generation){drawNode();$("nodebody").querySelector(".nodeprint code, button")?.focus?.();}}
 }
@@ -785,7 +786,7 @@ async function sessionAction(id,action,to){
     if(e.body&&"you" in e.body)setSession(id,e.body);
     redrawSession(true);
     const owner=e.body?.owner;
-    const text=e.code==="not_a_node"?"This device is not enrolled as a research node, so it cannot own research. Ask to enrol it under “This device as a research node”; the owner confirms it on the Spark console."
+    const text=e.code==="not_a_node"?"This device is not enrolled as a research node, so it cannot own research. Ask to enrol it under “This device as a research node”; the owner confirms it on your machine's console."
       :e.code==="reenrol"?NODE_TEXT.reenrol
       :e.code==="no_such_node"?"No other enrolled device of your family is called “"+to+"”. Use the name your owner gave it."
       :e.code==="owned"?(action==="take"?"“"+(owner||"Another device")+"” drives this research. Ask it to hand it over."
@@ -798,12 +799,12 @@ async function sessionAction(id,action,to){
 // Continue a cancelled, partial or failed question; any device of the same family may (unless another device owns it).
 async function continueTask(id,follow=false){
   const g=generation;
-  try{const {id:next}=await call("research_continue",{id});if(g!==generation)return;if(follow)pocketAsk.track(next);say("Continued on your Spark.");await refresh();if(g===generation)await openTask(next);}
+  try{const {id:next}=await call("research_continue",{id});if(g!==generation)return;if(follow)pocketAsk.track(next);say("Continued on your machine.");await refresh();if(g===generation)await openTask(next);}
   catch(e){if(g===generation)fail(e);}
 }
 async function cancelTask(id){
   const g=generation;
-  try{const t=await call("research_cancel",{id});if(g!==generation)return;update(t);if(current?.id===id)show(t);say(t.status==="cancelled"?"Research cancelled.":"Cancel requested. Your Spark stops before its next step.");schedule();}
+  try{const t=await call("research_cancel",{id});if(g!==generation)return;update(t);if(current?.id===id)show(t);say(t.status==="cancelled"?"Research cancelled.":agentText("Cancel requested. {Agent} stops before the next step."));schedule();}
   catch(e){if(g===generation)fail(e);}
 }
 function update(t){
@@ -821,7 +822,7 @@ async function refresh(){
     // the Spark answers: send what waits, unless it said "not now" or this list was asked for before a request failed
     if(!draining&&heldBy!=="spark"&&since===lost())drain();
     // a live region: written only when its words change, so a list refreshed every 10 seconds says them once
-    const worker=workerRunning===false?NO_WORKER+": questions wait as Queued until your owner starts one on the Spark.":"";
+    const worker=workerRunning===false?NO_WORKER+": questions wait as Queued until your owner starts one on the machine.":"";
     $("researchworker").hidden=workerRunning!==false;
     if($("researchworker").textContent!==worker)$("researchworker").textContent=worker;
     if(!nodeInfo||nodeInfo.error||nodeInfo.pending==="attested")loadNode();
@@ -877,12 +878,15 @@ const dictating=on=>{window.dispatchEvent(new CustomEvent("nsf:capture",{detail:
 // recognizer has started, and a sentence of its own when it stops; the icon says the same at each step.
 const LISTENING="Microphone active · dictating on this device", STOPPED="Dictation stopped.",
   UNAVAILABLE="On-device recognition unavailable. Type your question.", REFUSED="The microphone was not allowed. Type your question.",
-  AT_LIMIT="Dictation stopped at the 300-character limit; the words after it were not added. Review the question, then send it yourself.";
+  AT_LIMIT="Dictation stopped at the 300-character limit; the words after it were not added. Review the question, then send it yourself.",
+  FULL="The question already has 300 characters, so dictation did not start. Review the question, then send it yourself.";
 // A start in flight (the on-device check before the recognizer exists): the icon shows it, named "Starting dictation";
 // a second tap, a hidden page or another page cancels it, and no recognizer is made (fix round 1 of ASK-B, C2); a check
 // that has not settled after 5 s ends by itself, as recognition that is unavailable (L5)
 let starting=null;
 const START_MS=5000;
+// the browser may neither start the recognizer nor say why (no start, no error): after 30 s the wait ends as a stop
+const LISTEN_START_MS=30000;
 function cancelStart(){if(starting){clearTimeout(starting.timer);starting=null;pocketAsk.dictating(false);}}
 // Stop listening (or starting): the line says `line` (STOPPED by default, null: the caller says it), once something stopped
 function stopDictation(line){
@@ -908,7 +912,7 @@ async function dictate(){
   if(dictation||starting){stopDictation();return;}     // a second tap: stop it, or cancel its start
   if(document.hidden)return;
   // the field already holds its 300 characters: nothing would be added, so it does not listen (L7)
-  if([...String(pocketAsk.ask.value).trim()].length>=MAX){say(AT_LIMIT);return;}
+  if([...String(pocketAsk.ask.value).trim()].length>=MAX){say(FULL);return;}
   const start=starting={};pocketAsk.dictating("starting");say("Starting dictation…");
   start.timer=setTimeout(()=>{if(starting===start){stopDictation(UNAVAILABLE);}},START_MS);
   const Recognizer=await speechGate();
@@ -920,7 +924,7 @@ async function dictate(){
   rec.lang="en-US";rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
   // still starting (the icon and the line) while the browser asks for the microphone; listening, for 15 s at most, once it has started
   dictation=rec;buttons();
-  rec.onstart=()=>{if(dictation===rec){rec.deadline=setTimeout(()=>stopDictation(),15000);say(LISTENING);dictating(true);}};
+  rec.onstart=()=>{if(dictation===rec){clearTimeout(rec.deadline);rec.deadline=setTimeout(()=>stopDictation(),15000);say(LISTENING);dictating(true);}};
   rec.onresult=e=>{
     if(dictation!==rec||document.hidden)return;
     const result=e.results[0];
@@ -939,6 +943,7 @@ async function dictate(){
   // the browser refused the microphone (the person, or a policy), or it ended with nothing heard (silence)
   rec.onerror=e=>{if(dictation===rec)stopDictation(e?.error==="not-allowed"||e?.error==="service-not-allowed"?REFUSED:STOPPED);};
   rec.onend=()=>{if(dictation===rec)stopDictation();};
+  rec.deadline=setTimeout(()=>{if(dictation===rec)stopDictation();},LISTEN_START_MS);
   try{rec.start();}catch{stopDictation("Dictation unavailable. Type your question.");}
 }
 // The ask box's Send (ask-pocket.mjs): the submit handler as before, its outcome given back for the ask box to say

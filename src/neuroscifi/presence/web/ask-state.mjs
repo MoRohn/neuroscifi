@@ -14,6 +14,7 @@
 // state word of §7.2 for the entity and the chip. Every word is in TEXT; strings from a server are shown with their
 // control and direction-changing characters made spaces (clean()), so they read in the order they are written.
 // Not to be confused with composer.mjs, which composes the entity's drawings.
+import { agentText } from './agent.mjs';
 
 export const STATES = Object.freeze(['empty', 'drafted', 'submitted', 'queued', 'running', 'awaiting_approval',
   'completed', 'failed', 'paused', 'offline', 'cancelled', 'unknown']);
@@ -68,7 +69,7 @@ export const TEXT = Object.freeze({
       jwt: 'a login token', iban: 'a bank account number (IBAN)', credit_card: 'a card number',
       mac_address: 'a device (MAC) address', ipv4: 'an IP address', ipv6: 'an IP address',
       file_path: 'a file path on this computer', private_term: 'a term you marked private',
-      evidence_root: 'a name from this individual’s own evidence', root: 'a name from this individual’s own evidence',
+      evidence_root: "a name from {agent's} own evidence", root: "a name from {agent's} own evidence",
       mixed_script: 'text that mixes alphabets (a look-alike trick)', other: 'private data ({kind})', none: 'private details' }),
     line: Object.freeze({
       working: 'Working…',
@@ -76,11 +77,11 @@ export const TEXT = Object.freeze({
       queued: 'Research queued ({mode}): “{objective}”.{read} Its progress and report appear under Report.',
       already: 'Already running — opened the existing task. Its progress and report are under Report.{read}',
       read: ' “{anaphor}” was read as {subject}, from your previous question.',
-      history: 'Answered from what this individual has stored about “{topic}”: no web search was made.',
+      history: 'Answered from what {agent} has stored about “{topic}”: no web search was made.',
       refused: 'Nothing was sent. Your question contains {kinds}. Remove personal details such as e-mail addresses, phone numbers or names you marked private, or tick “Send these details to search providers anyway”.',
       refusedEdited: 'Nothing was sent. The question you sent contains {kinds}, and you have changed it since. Send it again when it is ready.',
       refusedOther: 'Nothing was sent. The question “{question}” contains {kinds}. Tick “Send these details to search providers anyway” to send it as written, or ask it again in your own words without them.',
-      webOff: 'Web access is off for this individual, so nothing was sent. Turn it on with “Turn on web access” to research.',
+      webOff: 'Web access is off, so nothing was sent. To research, choose “Turn on web access”.',
       allowance: 'Today’s allowance for autonomous research is used up, so this proposal cannot start now. Approve it again tomorrow, or raise the daily allowance with `nsf web config`.',
       writesPaused: 'Writes are paused by regulation ({reason}), so nothing was saved. Free disk space, forget evidence or raise the limit, then try again.',
       http: '{message} (HTTP {status})',
@@ -91,7 +92,7 @@ export const TEXT = Object.freeze({
       count: '{chars} of {limit} characters',
       stopping: 'Cancel requested: the run stops before its next network request.',
       noWorker: 'No research worker has picked this task up yet. Is the research service running? Start `neuroscifi-webcortex` (or run `nsf web work`), or restart the console with `--web-worker`.',
-      workerDown: 'Your Spark has no research worker running, so this task waits. Start `neuroscifi-webcortex` (or run `nsf web work`), or restart the console with `--web-worker`.',
+      workerDown: 'Your machine has no research worker running, so this task waits. Start `neuroscifi-webcortex` (or run `nsf web work`), or restart the console with `--web-worker`.',
       workerStopped: 'The research worker running this task stopped responding. Cancel it, or resume it once the worker runs again.',
       workerError: 'This research stopped because of an error inside the research worker. Resume it to continue from its last checkpoint; sources already read are reused.',
       endedEarly: 'This research ended early ({label}).',
@@ -105,7 +106,7 @@ export const TEXT = Object.freeze({
     why: Object.freeze({ 'web-off': 'Turn on web access first.' }),
   }),
   pocket: Object.freeze({
-    label: Object.freeze({ field: 'Question for your Spark', send: 'Start research', open: 'Open', cancel: 'Cancel research',
+    label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', cancel: 'Cancel research',
       continue: 'Continue research', edit: 'Edit', remove: 'Remove', 'send-now': 'Send now' }),
     // research-ui.mjs LABEL
     task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
@@ -115,41 +116,41 @@ export const TEXT = Object.freeze({
       mac_address: 'a device (MAC) address', file_path: 'a file path' }),
     line: Object.freeze({
       sending: 'Sending your question…',
-      queued: 'Queued on your Spark. Its research worker runs it; this page follows each stage.',
-      queuedNoWorker: 'Queued on your Spark, but your Spark has no research worker running: it waits until your owner starts one.',
+      queued: 'Queued on your machine. Its research worker runs it; this page follows each stage.',
+      queuedNoWorker: 'Queued on your machine, but your machine has no research worker running: it waits until your owner starts one.',
       refusedHere: 'Nothing was sent. The question contains {kinds}. Remove personal details and send again.',
-      outOfReach: 'Your Spark is out of reach, so the question waits on this device. Pocket sends it once your Spark answers.',
-      unconfirmed: 'Pocket could not confirm your Spark\'s reply, so the question waits on this device and is asked again. It is never queued twice.',
+      outOfReach: 'Your machine is out of reach, so the question waits on this device. Pocket sends it once your machine answers.',
+      unconfirmed: 'Pocket could not confirm your machine\'s reply, so the question waits on this device and is asked again. It is never queued twice.',
       notKept: '{reason} Nothing was stored; the question is still in the field.',
       couldNotKeep: 'Could not keep the question.',
       // fail(): code first, then status (research-ui.mjs:82-103)
-      notAvailable: 'Research is not available from this Spark.',
-      unverified: 'Pocket could not confirm that this reply came from your Spark, so nothing from it is shown. Check that this device is on your own network, or pair again.',
-      noPin: 'This pairing does not know your Spark\'s signing key, so Pocket cannot check its answers. Forget this pairing and pair again with a new code.',
-      dailyBudget: 'Your Spark\'s daily research budget is used up. Nothing was queued. It renews tomorrow, or the owner can raise it.',
+      notAvailable: 'Research is not available from this machine.',
+      unverified: 'Pocket could not confirm that this reply came from your machine, so nothing from it is shown. Check that this device is on your own network, or pair again.',
+      noPin: 'This pairing does not know your machine\'s signing key, so Pocket cannot check its answers. Forget this pairing and pair again with a new code.',
+      dailyBudget: 'Your machine\'s daily research budget is used up. Nothing was queued. It renews tomorrow, or the owner can raise it.',
       owned: 'Another of your devices is driving this research right now. Ask it to hand it over.',
       notContinuable: 'Only a cancelled, partial or failed question can be continued.',
       hourly: 'Limit reached: up to 10 questions per hour from your linked devices together. Try again later.',
-      refusedBySpark: 'Refused by your Spark: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again.',
+      refusedBySpark: 'Refused by your machine: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again.',
       // the same refusal of a question the person has changed since (fix round 1 of ASK-B, C5; the console's M1)
-      refusedBySparkEdited: 'Nothing was sent. Your Spark refused the question you sent because it contains personal details, and you have changed it since. Send it again when it is ready.',
-      paused: 'Your Spark has paused new research because its storage needs attention. Nothing was queued. Try again after the owner frees space.',
-      rejected: 'Your Spark rejected that request. Keep the question within 300 characters and 1024 bytes.',
-      pairing: 'Your Spark no longer accepts this pairing. Pair again.',
-      unreachable: 'Spark unreachable. Saved findings stay readable on this device.',
-      status: 'Your Spark could not do that right now (error {status}). Try again in a moment.',
+      refusedBySparkEdited: 'Nothing was sent. Your machine refused the question you sent because it contains personal details, and you have changed it since. Send it again when it is ready.',
+      paused: 'Your machine has paused new research because its storage needs attention. Nothing was queued. Try again after the owner frees space.',
+      rejected: 'Your machine rejected that request. Keep the question within 300 characters and 1024 bytes.',
+      pairing: 'Your machine no longer accepts this pairing. Pair again.',
+      unreachable: 'Your machine is unreachable. Saved findings stay readable on this device.',
+      status: 'Your machine could not do that right now (error {status}). Try again in a moment.',
       // a tap of Send with an empty field, and a question too long to send; the count (fix round 1 of ASK-B, B4 and C8:
       // the console's words win; bytes are named only when the bytes, not the characters, are over; fix round 2, W2: the
       // instruction is said once, on the line, so the count names only the bytes)
       typeFirst: 'Type a question first.',
       shorten: 'Shorten the question to send it.',
-      offlineHere: 'This device is offline. Your question will wait here and be sent once your Spark answers.',
+      offlineHere: 'This device is offline. Your question will wait here and be sent once your machine answers.',
       count: '{chars} of {limit} characters',
       tooLongBytes: 'Too long by {over} bytes.',
       // stageText()
       cancelling: 'Cancelling…',
-      queuedTask: 'Queued · waiting for your Spark\'s research worker',
-      queuedNoWorkerTask: 'Queued · Your Spark has no research worker running',
+      queuedTask: 'Queued · waiting for your machine\'s research worker',
+      queuedNoWorkerTask: 'Queued · Your machine has no research worker running',
       step: '{label} · step {n} of 4{spent}',
       spent: ' · {searches} searches, {pages} pages so far',
       // the outbox (drawOutbox, drain, refusedNote)
@@ -157,24 +158,24 @@ export const TEXT = Object.freeze({
       waiting: 'Waiting to send',
       waitingQuestion: 'Waiting to send “{question}”',   // the question that waits, named (fix round 1 of ASK-B, C6)
       waitingMore: 'Waiting to send “{question}” and {n} more',   // and how many others wait (fix round 2, L4)
-      refusedNote: 'Not sent: your Spark rejected it as written (at most 300 characters and 1024 bytes). Edit it or remove it.',
-      sentOne: 'Sent a waiting question to your Spark.',
-      sentMany: 'Sent {n} waiting questions to your Spark.',
-      goneOne: 'One waiting question had already reached your Spark and was removed there since; it was not sent again.',
-      goneMany: '{n} waiting questions had already reached your Spark and were removed there since; they were not sent again.',
+      refusedNote: 'Not sent: your machine rejected it as written (at most 300 characters and 1024 bytes). Edit it or remove it.',
+      sentOne: 'Sent a waiting question to your machine.',
+      sentMany: 'Sent {n} waiting questions to your machine.',
+      goneOne: 'One waiting question had already reached your machine and was removed there since; it was not sent again.',
+      goneMany: '{n} waiting questions had already reached your machine and were removed there since; they were not sent again.',
       both: '{a} {b}',
     }),
     // research-ui.mjs NODE_TEXT: a research node's request refused
     node: Object.freeze({
-      signature_required: 'Your Spark accepts this research node\'s changes only when signed, and this device could not sign. Check the research node section below.',
-      signature_invalid: 'Your Spark refused this device\'s signature. Ask the owner to enrol this device again.',
-      replayed_request: 'Your Spark refused a repeated request. Try again.',
-      malformed: 'Your Spark refused this device\'s signature. Ask the owner to enrol this device again.',
-      stale_request: 'Your Spark refused the request because this device\'s clock differs from the Spark\'s by more than 2 minutes. Correct the clock and try again.',
-      node_revoked: 'The owner revoked this device as a research node, and your Spark deleted its key. It can still ask and read research; ask the owner to enrol it again to drive research.',
-      unknown_node: 'Your Spark does not know this device\'s key. Ask the owner to enrol this device again.',
-      wrong_family: 'Your Spark refused the request: this device\'s key belongs to another pairing.',
-      reenrol: 'This device was enrolled as a research node before your Spark required signed requests. Enrol it again under “This device as a research node”; the owner confirms the fingerprint on the Spark console.',
+      signature_required: 'Your machine accepts this research node\'s changes only when signed, and this device could not sign. Check the research node section below.',
+      signature_invalid: 'Your machine refused this device\'s signature. Ask the owner to enrol this device again.',
+      replayed_request: 'Your machine refused a repeated request. Try again.',
+      malformed: 'Your machine refused this device\'s signature. Ask the owner to enrol this device again.',
+      stale_request: 'Your machine refused the request because this device\'s clock differs from the machine\'s by more than 2 minutes. Correct the clock and try again.',
+      node_revoked: 'The owner revoked this device as a research node, and your machine deleted its key. It can still ask and read research; ask the owner to enrol it again to drive research.',
+      unknown_node: 'Your machine does not know this device\'s key. Ask the owner to enrol this device again.',
+      wrong_family: 'Your machine refused the request: this device\'s key belongs to another pairing.',
+      reenrol: 'This device was enrolled as a research node before your machine required signed requests. Enrol it again under “This device as a research node”; the owner confirms the fingerprint on your machine\'s console.',
     }),
     // why Send cannot work: none on Pocket, whose ask box is not shown while it cannot send (not paired, or research off
     // on the Spark; research-ui.mjs layout()), so no state showed the reason (fix round 2, W4)
@@ -205,7 +206,7 @@ function own(o, k) {
 }
 const str = (v) => (typeof v === 'string' ? v : '');
 const lookup = (table, key) => (typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : undefined);
-const fill = (template, values) => template.replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(values, k) ? String(values[k]) : m));
+const fill = (template, values) => agentText(template).replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(values, k) ? String(values[k]) : m));
 const appOf = (options) => (own(options, 'app') === 'pocket' ? 'pocket' : 'console');
 
 // A string from a server as it may be shown: control and direction-changing characters made spaces, trimmed, at most
@@ -251,7 +252,7 @@ const unknown = (from, line = TEXT.both.unknown) => model('unknown', { from, lin
 // console.js kindList: words for the kinds the privacy screen named, in its order, each once
 function kindList(kinds, app) {
   const list = (Array.isArray(kinds) ? kinds : []).filter((k) => typeof k === 'string').map(clean).filter(Boolean);
-  const words = [...new Set(list.map((k) => lookup(TEXT[app].kind, k) ?? fill(TEXT.console.kind.other, { kind: k.replaceAll('_', ' ') })))];
+  const words = [...new Set(list.map((k) => { const w = lookup(TEXT[app].kind, k); return w === undefined ? fill(TEXT.console.kind.other, { kind: k.replaceAll('_', ' ') }) : agentText(w); }))];
   if (!words.length) return TEXT.console.kind.none;
   if (words.length === 1) return words[0];
   const head = words.slice(0, -1).reduce((a, b) => fill(TEXT.both.listMore, { a, b }));

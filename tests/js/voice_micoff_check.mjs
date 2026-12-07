@@ -2,7 +2,8 @@
 // tracks ended, and then said "0 track(s) still live". It now decides from the tracks (none live, at least one
 // ended) and from frames after a short grace, and its message names the true reason.
 import assert from "node:assert/strict";
-import { VoiceCheck, micOffMessage } from "../../src/neuroscifi/voice/web/voice-check.mjs";
+import "./served_paths.mjs";   // voice-check.mjs imports the agent's words from /presence/ (package W)
+const { VoiceCheck, micOffMessage } = await import("../../src/neuroscifi/voice/web/voice-check.mjs");
 
 function rig({ inflight = [], stream = false, liveTrack = false } = {}) {
   const check = new VoiceCheck({}, {}, { surface: "console" });

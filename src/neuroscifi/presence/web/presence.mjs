@@ -9,6 +9,7 @@ import { Renderer, Player, createSvg } from './renderer.mjs';
 import { Announcer, reducedMotion, onSystemReducedMotion } from './a11y.mjs';
 import { initTheme, themePref, setThemePref, THEME_PREFS } from './theme.mjs';
 import { validateSpec } from './validator.mjs';
+import { agentText } from './agent.mjs';
 
 // Text entry only: typing into these means the owner is writing (a radio, checkbox or slider change is not typing).
 const TEXT_ENTRY = 'textarea, [contenteditable=""], [contenteditable="true"], input:not([type]), '
@@ -62,7 +63,7 @@ export class Presence {
     this.views = [this.svg];   // every SVG of this presence on the page (the main figure plus indicators)
 
     this.word = el('span', { class: 'pc-word', 'aria-hidden': 'true' }, 'Presence');
-    this.name = el('span', { class: 'pc-vh' }, 'Presence');
+    this.name = el('span', { class: 'pc-vh' }, agentText('{Agent}'));
     this.live = el('p', { id: `${id}-live`, class: 'pc-vh', 'aria-live': 'polite' });
     this.alert = el('p', { class: 'pc-vh', 'aria-live': 'assertive' });
     this.toggle = el('button', { type: 'button', class: 'pc-toggle', 'aria-expanded': 'false', 'aria-controls': `${id}-panel`,
@@ -91,7 +92,7 @@ export class Presence {
     const close = el('button', { type: 'button', class: 'pc-close', 'data-keep': true }, 'Close');
     close.addEventListener('click', () => this.collapse(true));
     this.panel = el('div', { id: `${id}-panel`, class: 'pc-panel', role: 'region', 'aria-labelledby': `${id}-head`, hidden: true },
-      el('h2', { id: `${id}-head` }, 'Presence'), this.stage, this.statusText, this.facts, settings, close);
+      el('h2', { id: `${id}-head` }, agentText('{Agent}')), this.stage, this.statusText, this.facts, settings, close);
     this.root = el('div', { class: 'nsf-presence', 'data-size': 'compact' }, this.toggle, this.live, this.alert, this.panel);
     host.replaceChildren(this.root);
     this.announcer = new Announcer(this.live, this.alert);
@@ -341,7 +342,7 @@ export class Presence {
     this.engine.dim = intent.concept === 'disconnected' || !!intent.unknown;
     this.root.dataset.activity = intent.activity;
     this.word.textContent = intent.short;
-    this.name.textContent = `Presence: ${intent.short}. Show details`;
+    this.name.textContent = agentText(`{Agent}: ${intent.short}. Show details`);
     this.announcer.say(intent.text, { assertive: intent.assertive });
     if (this.expanded) this.renderPanel();
   }

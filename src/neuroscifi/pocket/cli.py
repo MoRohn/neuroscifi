@@ -20,9 +20,9 @@ def register(sub):
                             "left by an earlier bridge is replaced")
     serve.add_argument("--instance-db", metavar="PATH",
                        help="the individual's database; with `nsf web config` pocket_research on, paired devices "
-                            "may queue and read research tasks of their own family (the Spark's worker runs them)")
+                            "may queue and read research tasks of their own family (the machine's worker runs them)")
     serve.add_argument("--push-key", metavar="PATH",
-                       help="offer Web Push to paired devices that opt in (ADR-040): the Spark's VAPID private key, "
+                       help="offer Web Push to paired devices that opt in (ADR-040): the machine's VAPID private key, "
                             "created as a new 0600 file on first start; keep it outside git (needs --instance-db and "
                             "the crypto extra)")
     serve.add_argument("--push-contact", metavar="URI",

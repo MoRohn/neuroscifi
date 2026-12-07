@@ -7,7 +7,7 @@ when nothing names it), whether to go ahead once it has shown what it will do, a
  1 individual  create it: --db, else the setup record's, else $NSF_DB, else
                ${XDG_DATA_HOME:-~/.local/share}/neuroscifi/individual.sqlite
  2 web         turn on web access and Pocket research. Kept off when you turned it off
- 3 pocket_tls  the private CA and a server certificate for this host's names and every LAN address
+ 3 pocket_tls  the private CA and a server certificate for this machine's names and every LAN address
  4 ca_export   the CA for phones, as DER (Android) and PEM (iOS), with its SHA-256 fingerprint
  5 search      the search engine (SearXNG): start it, and let research use it
  6 model       the local model (vLLM): start it, then configure it when it answers at --model-url
@@ -19,11 +19,11 @@ when nothing names it), whether to go ahead once it has shown what it will do, a
 10 push        create the Pocket push (VAPID) key, only with --push
 11 autonomy    turn on research on its own (nsf web autonomy), unless --no-autonomy. Kept off when you turned it off,
                and while web access is off
-12 files       let you hand files to NeuroSciFi from the console, and record which results you keep (nsf config
-               --console-artifact-upload on, --form-learning record; never "apply"), unless --without files. A
-               setting you changed by hand is kept as you set it; with the "Made and kept" view off, upload stays off.
-               --without files is remembered in the individual too, so it holds without the setup record. Hand over
-               only files you trust
+12 files       let you hand files to your Neuro agent from the console, and record which results you keep
+               (nsf config --console-artifact-upload on, --form-learning record; never "apply"), unless --without
+               files. A setting you changed by hand is kept as you set it; with the "Made and kept" view off, upload
+               stays off. --without files is remembered in the individual too, so it holds without the setup record.
+               Hand over only files you trust
 13 idle        only with --idle: unload the model servers when they are not used (the suggested timeouts of
                nsf resources idle)
 
@@ -56,6 +56,7 @@ import sqlite3
 import sys
 import time
 
+from .agent_words import words
 from .instance.errors import InstanceError
 
 DEFAULT_MODEL_URL = "http://127.0.0.1:8811/v1"
@@ -140,7 +141,7 @@ def register(sub):
                        help=f"local model endpoint to probe and configure (default {DEFAULT_MODEL_URL})")
     model.add_argument("--no-model", action="store_true", help="skip the model step (= --without model)")
     p.add_argument("--name", action="append", metavar="HOST",
-                   help="host name phones use (repeatable); default: this host's name and NAME.local")
+                   help="host name phones use (repeatable); default: this machine's name and NAME.local")
     p.add_argument("--ip", action="append", metavar="ADDR",
                    help="LAN address phones use (repeatable); default: every detected LAN address")
     p.add_argument("--bind", metavar="ADDR", help="address the Pocket bridge listens on (default: the first LAN "
@@ -997,13 +998,13 @@ def _autonomy_what(db) -> str:
     from .webcortex import autonomy
     searches = autonomy.policy(db)["autonomous_daily"]["searches"] if db is not None else \
         autonomy.DEFAULTS["autonomous_daily"]["searches"]
-    return (f"when NeuroSciFi is idle it looks into open questions from your own records, at most {searches} "
-            "searches a day")
+    return words("when idle, {agent} looks into open questions from your own records, ") + \
+        f"at most {searches} searches a day"
 
 
 def _autonomy(report, a, db, ctx):
     from .webcortex import autonomy, state
-    off = "Turn it off: nsf web autonomy disable"
+    off = "To stop this: nsf web autonomy disable"
     if "autonomy" not in ctx["wanted"]:
         now = db is not None and autonomy.enabled(db)
         _step(report, "autonomy", "skipped", f"{ctx['why']['autonomy']}: research on its own is left "
@@ -1043,11 +1044,11 @@ def _autonomy(report, a, db, ctx):
 
 UPLOAD, LEARNING, VIEW = "console_artifact_upload", "form_learning", "console_artifacts"
 FILES_TARGET = {UPLOAD: True, LEARNING: "record"}
-FILES_UPLOAD = "you can hand files to NeuroSciFi from the console"
-FILES_LEARNING = "it remembers which results you keep"
+FILES_UPLOAD = words("you can hand files to {agent} from the console")
+FILES_LEARNING = "the results you keep are remembered"
 FILES_TRUST = "Hand over only files you trust."
-FILES_UPLOAD_ON = f"{FILES_UPLOAD}. {FILES_TRUST} Turn it off: nsf config --console-artifact-upload off"
-FILES_LEARNING_ON = "NeuroSciFi remembers which results you keep (turn it off: nsf config --form-learning off)"
+FILES_UPLOAD_ON = f"{FILES_UPLOAD}. {FILES_TRUST} To stop this: nsf config --console-artifact-upload off"
+FILES_LEARNING_ON = words("{agent} remembers which results you keep (to stop this: nsf config --form-learning off)")
 SETUP_BY = "owner:setup"
 DECLINED_BY = "owner:setup:declined"     # the owner left the step out (--without files), recorded in the individual
 REPAIR_BY = "owner:setup:repair"         # setup put the owner's own value back over a damaged one: still the owner's
@@ -1116,17 +1117,17 @@ def _files_look(db, back=False) -> dict:
         upload = ("the \"Made and kept\" view of the console is kept off as you set it, so files cannot be handed in "
                   "there (turn it on: nsf config --console-artifacts on, then nsf setup)")
     elif state.get(UPLOAD) == "hand":
-        upload = ("handing files to NeuroSciFi from the console is kept off as you set it (turn it on: nsf config "
-                  "--console-artifact-upload on)")
+        upload = words("handing files to {agent} from the console is kept off, as you chose (to turn this on: nsf "
+                       "config --console-artifact-upload on)")
     elif state.get(UPLOAD) == "declined":
-        upload = ("handing files to NeuroSciFi from the console is kept off: you left it out (bring it back: nsf setup "
-                  "--with files)")
+        upload = words("handing files to {agent} from the console is kept off: you left this out (to bring this back: "
+                       "nsf setup --with files)")
     if state.get(LEARNING) == "hand" and (todo.get(LEARNING, now[LEARNING]) == "apply"):
-        learning = ("NeuroSciFi remembers which results you keep and uses what it learned when it makes one, as you "
-                    "set it (only remember them: nsf config --form-learning record)")
+        learning = words("{agent} remembers which results you keep and uses that record for each new result, as you "
+                         "chose (to only remember them: nsf config --form-learning record)")
     elif state.get(LEARNING) == "hand":
-        learning = ("NeuroSciFi does not remember which results you keep, as you set it (turn it on: nsf config "
-                    "--form-learning record)")
+        learning = words("{agent} does not remember which results you keep, as you chose (to turn remembering on: nsf "
+                         "config --form-learning record)")
     elif state.get(LEARNING) == "declined":
         learning = ("remembering which results you keep is kept off: you left it out (bring it back: nsf setup --with "
                     "files)")
@@ -1141,15 +1142,15 @@ def _files_look(db, back=False) -> dict:
 def _files_said(look) -> str:
     """The step's words once it is done (or found done)."""
     if look["upload"] is None and look["learning"] is None:
-        return f"{FILES_UPLOAD}, and {FILES_LEARNING}. {FILES_TRUST} Turn it off: nsf config --console-artifact-upload off"
+        return f"{FILES_UPLOAD}, and {FILES_LEARNING}. {FILES_TRUST} To stop this: nsf config --console-artifact-upload off"
     return "; ".join([look["upload"] or FILES_UPLOAD_ON, look["learning"] or FILES_LEARNING_ON])
 
 
 def _files_left(cfg) -> tuple[str, bool, bool]:
     """(the words, upload usable, form learning on) for a step that changes nothing because the owner left it out."""
     up, learn = cfg.console_artifacts and cfg.console_artifact_upload, cfg.form_learning != "off"
-    return (f"handing files to NeuroSciFi from the console is left {'on' if up else 'off'}, and remembering which "
-            f"results you keep is left {'on' if learn else 'off'}"), up, learn
+    return (words("handing files to {agent} from the console is left ") + f"{'on' if up else 'off'}, and remembering "
+            f"which results you keep is left {'on' if learn else 'off'}"), up, learn
 
 
 def _files(report, a, db, ctx):
@@ -1188,8 +1189,8 @@ def _files(report, a, db, ctx):
         _step(report, "files", "already done", _files_said(look), upload=after[UPLOAD],
               form_learning=after[LEARNING], **extra)
     elif a.dry_run:                       # nothing is written: the values as they are
-        would = " and ".join(([] if look["by"].get(UPLOAD) != SETUP_BY else ["let you hand files to NeuroSciFi from "
-                                                                              "the console"])
+        would = " and ".join(([] if look["by"].get(UPLOAD) != SETUP_BY else [words("let you hand files to {agent} from "
+                                                                                    "the console")])
                              + ([] if look["by"].get(LEARNING) != SETUP_BY else ["remember which results you keep"]))
         # upload already on (and not setup's to write): said as on, so the line says to hand over only trusted files
         upload = look["upload"] or (FILES_UPLOAD_ON if look["now"][UPLOAD] is True and UPLOAD not in look["by"]
@@ -1263,7 +1264,7 @@ def _db_path(a, interactive) -> Path:
     if not interactive:
         return default
     shown = str(default).replace(str(Path.home()), "~", 1)
-    print("Your individual is the one file that holds everything NeuroSciFi learns and remembers.")
+    print(words("Everything {agent} learns and remembers is kept in one file, called your individual."))
     try:
         answer = ASK.line(f"Where should it be kept? Press Enter for the usual place ({shown}), or type another: ")
     except EOFError:
@@ -1469,7 +1470,7 @@ def _next(report, a, paths, cert_names, fingerprint):
         "urls": urls, "setup_url": f"http://{bind}:{setup_port}/" if setup_port else None,
         "ca_file": str(paths["ca_der"]), "ca_file_pem": str(paths["ca_pem"]), "ca_sha256": fingerprint,
         "text": "in the console choose Add a phone (or run nsf add-phone) and scan its two codes with the phone's "
-                "camera: the first installs trust in your Spark once per phone, the second pairs it"}}
+                "camera: the first installs trust in your machine once per phone, the second pairs it"}}
     if bind == "127.0.0.1" and not a.bind:
         report["next"]["note"] = ("no LAN address was found, so the bridge listens on this computer only; give the "
                                   "address phones use with --ip ADDR")
@@ -1661,12 +1662,12 @@ def _print_human(report):
     print("  1. Start it:     nsf start")
     print("                   (runs the research worker, the owner console and Pocket, and opens the console)")
     print("  2. Add a phone:  in the console choose \"Add a phone\" (or run: nsf add-phone) and scan its two codes")
-    print("                   with the phone's camera. Code 1 makes the phone trust your Spark, once per phone;")
+    print("                   with the phone's camera. Code 1 makes the phone trust your machine, once per phone;")
     print("                   code 2 pairs it. No typing, no files to copy.")
     if nxt.get("note"):
         print(f"  Note: {nxt['note']}.")
     if report.get("idle_hint"):
-        print("  The model servers stay loaded while NeuroSciFi is idle. To unload them when they are not used:")
+        print(words("  The model servers stay loaded while {agent} is idle. To unload them when they are not used:"))
         print("                   nsf setup --idle")
     print("\nTo run the services separately (for example as system services), use these commands:")
     for item in nxt["commands"]:

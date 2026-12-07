@@ -365,7 +365,7 @@ def test_pocket_says_plainly_when_no_research_worker_runs(spark, devices, tmp_pa
     scheduler._beat(str(spark.instance), services.holder_id())          # a worker of this process beats
     assert spark.req("research_list", {}, a)[1]["worker_running"] is True
     status = scheduler.worker_status(str(spark.instance), now=time.time() + scheduler.HEARTBEAT_STALE + 1)
-    assert status["running"] is False and status["note"].startswith("Your Spark has no research worker running")
+    assert status["running"] is False and status["note"].startswith("Your machine has no research worker running")
     dead = subprocess.Popen(["true"])
     dead.wait()
     scheduler._beat(str(spark.instance), f"{services.host_digest()}:{dead.pid}:1:0")

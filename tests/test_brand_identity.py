@@ -47,13 +47,13 @@ WEB_PYTHON = tuple(SRC / m for m in (
     "webcortex/intent.py", "artifacts/make/documents.py", "artifacts/make/explorable.py",
     "artifacts/make/datafiles.py", "artifacts/make/raster.py", "artifacts/make/solids.py", "artifacts/make/sound.py",
     "artifacts/store.py", "self_description.py", "provenance.py"))
-# Strings of those modules that never reach a page: terminal text (O22: the terminal keeps "NeuroSciFi") and the
-# answer model's instructions (BRAND_IDENTITY.md §14, classes "terminal" and "model prompt").
+# Strings of those modules that never reach a page: terminal text (O22: the terminal keeps "NeuroSciFi" as the
+# product's name) and the answer model's instructions (BRAND_IDENTITY.md §14, classes "terminal" and "model prompt").
+# The voice check's terminal sentences name the agent, not the product, since the owner's answer D10 of 2026-12-07.
 NOT_WEB = {
     "src/neuroscifi/start_cli.py": ("NeuroSciFi is not set up yet", "NeuroSciFi is running.", "Stopping NeuroSciFi",
                                     "Pocket is not running. Start NeuroSciFi with `nsf start`",
                                     "run NeuroSciFi as `nsf setup` configured it"),
-    "src/neuroscifi/voice/selftest.py": ("NeuroSciFi will talk. After a few words", "NeuroSciFi will talk again."),
     "src/neuroscifi/webcortex/reasoning.py": ("You are the answer writer of NeuroSciFi",
                                               "NeuroSciFi adds the attribution each claim's state",
                                               "NeuroSciFi adds its own note on that"),
@@ -240,8 +240,15 @@ def expanded(strings):
             yield s, False, False
 
 
+AGENT_SPAN = re.compile(r'<span data-agent="(\{[^"{}]+\})">[^<]*</span>')
+
+
 def units_of(text, suffix):
-    """(text, inside_header, is_emblem_name) of each visible piece of a web file's or web-writing module's text."""
+    """(text, inside_header, is_emblem_name) of each visible piece of a web file's or web-writing module's text. A
+    page's agent words (`<span data-agent="{agent}">your Neuro agent</span>`) are read as their token, as the feature
+    inventory's said() reads them (package W)."""
+    if suffix == ".html":
+        text = AGENT_SPAN.sub(r"\1", text)
     if suffix in (".html", ".svg"):
         return [(t, header, emblem) for _, t, header, emblem in html_units(text)]
     if suffix in (".js", ".mjs"):
@@ -302,7 +309,8 @@ def test_the_scan_reads_every_piece_of_text():
     assert "NeuroSF · Owner console" in got["src/neuroscifi/console/web/index.html"]
     assert "Owner console · loopback only" in got["src/neuroscifi/console/web/index.html"]
     assert any("switch on NeuroSciFi" in u for u in got["src/neuroscifi/pocket/web/setup.html"])
-    assert "${mic} · NeuroSF speaking" in got["src/neuroscifi/voice/web/voice-ui.mjs"]
+    assert "${mic} · {Agent} speaking" in got["src/neuroscifi/voice/web/voice-ui.mjs"]
+    assert any(u.startswith("Talk to {agent}. Questions go through") for u in got["src/neuroscifi/console/web/index.html"])
     assert "Made by NeuroSciFi, not evidence" in got["src/neuroscifi/console/web/artifacts.mjs"]
     assert "NeuroSciFi Pocket" in got["src/neuroscifi/pocket/web/manifest.webmanifest"]
     assert "NeuroSciFi" in got["src/neuroscifi/artifacts/make/sound.py"]
@@ -638,6 +646,48 @@ def test_the_terminal_still_says_neuroscifi():
     assert "NeuroSciFi command line." in parser.format_help()                                         # nsf
     assert "run NeuroSciFi as `nsf setup` configured it" in " ".join(parser.format_help().split())    # nsf start
     assert "set up NeuroSciFi without the search engine" in " ".join(sub.choices["setup"].format_help().split())
+    # what the agent does is said with the agent's words (the owner's answer D10 of 2026-12-07), in --help too
+    assert "let you hand files to your Neuro agent from the console" in " ".join(sub.choices["setup"].format_help().split())
+
+
+# The owner's answers of 2026-12-07 (D3 = b, D5 = a, D10 = b): a sentence about what the agent does uses the agent's
+# words in the terminal, in the voice check and in the figure's accessible name; "NeuroSciFi" stays the product's name.
+# The sixteen sentences held until then: each old sentence is gone and the agent's words are in its file, as written.
+OWNER_2026_12_07 = {
+    "src/neuroscifi/presence/web/presence.mjs": (
+        ["Presence: ${intent.short}. Show details"],
+        ["agentText(`{Agent}: ${intent.short}. Show details`)"]),
+    "src/neuroscifi/voice/selftest.py": (
+        ["This is NeuroSF.", "NeuroSciFi will talk", "Stay silent until it finishes"],
+        ['words("This is {agent}. If you can hear this sentence clearly, answer yes.")',
+         'words("{Agent} will talk. After a few words, say \\"stop\\".")',
+         'words("{Agent} will talk again. Stay silent until the end.")']),
+    "src/neuroscifi/setup_cli.py": (
+        ["hand files to NeuroSciFi", "handing files to NeuroSciFi", "NeuroSciFi remembers", "NeuroSciFi does not remember",
+         "when NeuroSciFi is idle", "while NeuroSciFi is idle", "everything NeuroSciFi learns"],
+        ["12 files       let you hand files to your Neuro agent from the console, and record which results you keep",
+         'words("when idle, {agent} looks into open questions from your own records, ")',
+         'FILES_UPLOAD = words("you can hand files to {agent} from the console")',
+         'FILES_LEARNING_ON = words("{agent} remembers which results you keep (to stop this: nsf config --form-learning off)")',
+         'words("handing files to {agent} from the console is kept off, as you chose (to turn this on: nsf "',
+         'words("handing files to {agent} from the console is kept off: you left this out (to bring this back: "',
+         'words("{agent} remembers which results you keep and uses that record for each new result, as you "',
+         'words("{agent} does not remember which results you keep, as you chose (to turn remembering on: nsf "',
+         'words("handing files to {agent} from the console is left ")',
+         'words("let you hand files to {agent} from "',
+         'print(words("Everything {agent} learns and remembers is kept in one file, called your individual."))',
+         'print(words("  The model servers stay loaded while {agent} is idle. To unload them when they are not used:"))']),
+}
+
+
+def test_the_sixteen_sentences_the_owner_answered_on_2026_12_07_use_the_agents_words():
+    assert sum(len(new) for _, new in OWNER_2026_12_07.values()) == 16
+    for file, (old, new) in OWNER_2026_12_07.items():
+        text = (ROOT / file).read_text()
+        assert [w for w in old if w in text] == [], file
+        assert [w for w in new if w not in text] == [], file
+    from neuroscifi import setup_cli
+    assert "NeuroSciFi" in setup_cli.__doc__ and "your Neuro agent" in setup_cli.__doc__    # the product, the agent
 
 
 # ---- (h) the spoken name, the spoken address and the search filter (O23) -------------------------------------------
@@ -648,8 +698,11 @@ def test_the_voice_says_neuro_s_f_and_still_says_neuroscifi():
     assert engines.PHONEMES["neurosf"].startswith(engines.PHONEMES["neuroscifi"][:5])
     assert engines.speakable("This is NeuroSciFi.") == f"This is [NeuroSciFi](/{engines.PHONEMES['neuroscifi']}/)."
     from neuroscifi.voice import selftest
-    assert selftest.PHRASES[0] == "This is NeuroSF. If you can hear this sentence clearly, answer yes."
-    assert "[NeuroSF](/" in engines.speakable(selftest.PHRASES[0])
+    # the owner's answer D5 of 2026-12-07: the voice check's sentence names the agent, said as written (never "Neuro S F")
+    assert selftest.PHRASES[0] == "This is your Neuro agent. If you can hear this sentence clearly, answer yes."
+    assert engines.speakable(selftest.PHRASES[0]) == selftest.PHRASES[0]
+    assert 'words("This is {agent}. If you can hear this sentence clearly, answer yes.")' in \
+        (SRC / "voice/selftest.py").read_text()
 
 
 def test_the_spoken_address_accepts_both_names():

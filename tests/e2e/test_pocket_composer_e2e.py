@@ -71,7 +71,7 @@ def test_no_page_offers_a_kind_of_research_and_no_request_carries_one(spark, new
     nav.go(page, "presence")
     send(page, QUESTION)
     landed(page, "research")
-    expect(line(page)).to_contain_text("Queued on your Spark")       # this Spark runs no research worker of its own
+    expect(line(page)).to_contain_text("Queued on your machine")       # this Spark runs no research worker of its own
     bodies = [json.loads(raw) for route, raw in sent if route == "research_submit"]
     assert len(bodies) == 1 and set(bodies[0]) == {"objective", "request"}, bodies
     assert [t["objective"] for t in tasks(spark)] == [QUESTION]
@@ -82,14 +82,14 @@ def test_no_page_offers_a_kind_of_research_and_no_request_carries_one(spark, new
 
 OUTCOMES = [
     (429, "rate_limited", "Limit reached: up to 10 questions per hour from your linked devices together. Try again later."),
-    (429, "daily_budget", "Your Spark's daily research budget is used up. Nothing was queued. It renews tomorrow, or the "
+    (429, "daily_budget", "Your machine's daily research budget is used up. Nothing was queued. It renews tomorrow, or the "
                           "owner can raise it."),
-    (507, "writes_paused", "Your Spark has paused new research because its storage needs attention. Nothing was queued. "
+    (507, "writes_paused", "Your machine has paused new research because its storage needs attention. Nothing was queued. "
                            "Try again after the owner frees space."),
-    (400, "private_data", "Refused by your Spark: the question contains personal details such as an e-mail address, a "
+    (400, "private_data", "Refused by your machine: the question contains personal details such as an e-mail address, a "
                           "phone number or a name you marked private. Nothing was stored or searched. Remove personal "
                           "details and send again."),
-    (503, "unavailable", "Your Spark could not do that right now (error 503). Try again in a moment."),
+    (503, "unavailable", "Your machine could not do that right now (error 503). Try again in a moment."),
 ]
 
 
@@ -118,7 +118,7 @@ def test_research_off_on_the_spark_is_said_and_the_question_stays(spark, new_pag
     refuse(page, spark, 404, "not_found")
     send(page, "Zephyr compiler release notes")
     # said once where a person reads and hears it: the note (the ask box, its line and its announcer, is hidden at once)
-    expect(page.locator("#researchnote:visible, #researchmsg:visible").filter(has_text="Research is not available from this Spark.")) \
+    expect(page.locator("#researchnote:visible, #researchmsg:visible").filter(has_text="Research is not available from this machine.")) \
         .to_have_count(1)
     landed(page, "presence")                                                  # Research is closed to this device now
 
@@ -191,21 +191,21 @@ def test_queued_working_completed_then_offline_waits_and_is_sent_once(spark, new
     pair(page)
     nav.go(page, "research")
     send(page, QUESTION)
-    expect(line(page)).to_contain_text("Queued on your Spark")
+    expect(line(page)).to_contain_text("Queued on your machine")
     spark.work()
     expect(line(page)).to_have_text("Completed", timeout=45_000)
     expect(page.locator("#researchform").get_by_role("button", name="Open")).to_be_visible()
     offline(page, spark, True)
     page.locator("#objective").fill("Compare the Zephyr and Aurora compilers")
     expect(line(page)).to_have_text(
-        "This device is offline. Your question will wait here and be sent once your Spark answers.")
+        "This device is offline. Your question will wait here and be sent once your machine answers.")
     page.locator("#researchsubmit").click()
-    # the line says so (a failed poll of the page may say "Spark unreachable" over it, as #researchmsg did): the row
+    # the line says so (a failed poll of the page may say "Machine unreachable" over it, as #researchmsg did): the row
     expect(line(page)).not_to_have_text("")
     expect(page.locator("#outboxlist li")).to_contain_text("Waiting to send")
     expect(page.locator("#outboxsend")).to_be_enabled()
     offline(page, spark, False)
-    expect(line(page)).to_have_text("Sent a waiting question to your Spark.", timeout=15_000)
+    expect(line(page)).to_have_text("Sent a waiting question to your machine.", timeout=15_000)
     bodies = [json.loads(raw) for route, raw in sent if route == "research_submit"]
     assert len(bodies) == 3 and bodies[1] == bodies[2] and set(bodies[1]) == {"objective", "request"}, bodies
     assert sorted(t["objective"] for t in tasks(spark)) == sorted([QUESTION, "Compare the Zephyr and Aurora compilers"])
@@ -241,10 +241,10 @@ def test_each_change_of_the_line_is_announced_once(spark, new_page):
     expect(line(page)).to_contain_text("Nothing was sent")
     page.wait_for_timeout(1800)
     send(page, QUESTION)
-    expect(line(page)).to_contain_text("Queued on your Spark")
+    expect(line(page)).to_contain_text("Queued on your machine")
     page.wait_for_timeout(1800)
     said = page.evaluate("window.__said")
-    assert said[0].startswith("Nothing was sent") and said[-1].startswith("Queued on your Spark"), said
+    assert said[0].startswith("Nothing was sent") and said[-1].startswith("Queued on your machine"), said
     assert all(a != b for a, b in zip(said, said[1:])), said                 # never the same words twice in a row
     assert len(said) == len(set(said)), said
 
@@ -449,7 +449,7 @@ def test_nothing_focused_is_hidden_under_the_ask_box_with_its_state_line(spark, 
     pair(page)
     nav.go(page, "research")
     send(page, QUESTION)
-    expect(line(page)).to_contain_text("Queued on your Spark")
+    expect(line(page)).to_contain_text("Queued on your machine")
     page.locator("#researchtitle").focus()                                    # at once: the page may still be moving
     hidden = []
     for _ in range(60):
@@ -640,7 +640,7 @@ WIDER = """(() => { const set = () => { const e = document.documentElement; if (
     e.style.fontSizeAdjust = '0.6'; return true; };
   if (!set()) new MutationObserver((m, o) => { if (set()) o.disconnect(); }).observe(document, { childList: true }); })()"""
 # a message that stays until Dismiss (a problem's), so the bar is up for the whole walk
-STAYS = "() => { document.getElementById('message').textContent = 'Your Spark is unreachable. Check that this device is on the same network and Pocket is running on your Spark.'; }"
+STAYS = "() => { document.getElementById('message').textContent = 'Your machine is unreachable. Check that this device is on the same network and Pocket is running on your machine.'; }"
 
 
 @pytest.mark.parametrize("font", ["normal", "0.60"])
@@ -670,7 +670,7 @@ def test_nothing_focused_is_under_the_header_the_dock_or_the_message_bar(spark, 
             hit = page.evaluate(PAINTED)
             if hit:
                 hidden.append((delay, hit))
-        expect(line(page)).to_contain_text("Queued on your Spark")
+        expect(line(page)).to_contain_text("Queued on your machine")
     assert hidden == [], hidden
     assert "Cancel research" in seen, sorted(seen)
     no_errors(page)
@@ -737,7 +737,7 @@ def test_the_message_bar_stands_in_the_dock_s_column_above_it(spark, new_page, s
     pair(page)
     nav.go(page, "research")
     send(page, QUESTION)
-    expect(line(page)).to_contain_text("Queued on your Spark")
+    expect(line(page)).to_contain_text("Queued on your machine")
     page.evaluate(STAYS)
     page.wait_for_timeout(300)
     m = page.evaluate(BAR)
@@ -798,7 +798,7 @@ def contrast(a, b):
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_research_off_the_note_takes_the_pill_s_place_and_look(spark, new_page, scheme):
-    """B5: where the ask box stood, the note "Research is not available from this Spark." has the pill's surface, edge,
+    """B5: where the ask box stood, the note "Research is not available from this machine." has the pill's surface, edge,
     radius and least height, its words in the muted ink at 4.5:1 or better: the box's place is recognisable."""
     page = new_page(390, 844, color_scheme=scheme, routed=True)
     page.goto(spark.url)
@@ -808,7 +808,7 @@ def test_research_off_the_note_takes_the_pill_s_place_and_look(spark, new_page, 
     refuse(page, spark, 404, "not_found")
     send(page, "Zephyr compiler release notes")
     note = page.locator(".pocket-ask > #researchnote")
-    expect(note).to_have_text("Research is not available from this Spark.")
+    expect(note).to_have_text("Research is not available from this machine.")
     look = page.evaluate(LOOK, ".pocket-ask > #researchnote")
     assert (look["bg"], look["border"], look["radius"]) == (pill["bg"], pill["border"], pill["radius"]), (look, pill)
     assert look["least"] == pill["least"] and look["height"] >= pill["least"] - 0.5, (look, pill)
@@ -962,7 +962,7 @@ def test_a_problem_is_not_lost_to_a_confirmation(spark, new_page, ends):
     nav.go(page, "spark")
     page.locator("#code").fill("test-only")
     page.locator("#pairform button").click()
-    expect(page.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
     expect(page.locator("#message")).to_have_text("Paired.")                  # the action's only sign: shown
     if ends == "dismissed":
         page.locator("#dismiss").click()                                      # dismisses the confirmation only
@@ -998,6 +998,53 @@ def test_the_success_of_the_same_action_ends_its_problem(spark, new_page, ends):
         expect(page.locator("#message")).to_have_text("", timeout=10_000)
         page.wait_for_timeout(1500)
     expect(page.locator("#message")).to_have_text("")                                 # it stays empty
+
+
+# Speak an activity on a device whose US English pack is missing until window.__pack says "available"; the recognizer
+# then hears one label (package W, the lead's addition: the speech review's own problems are named "review")
+PACK = """(() => {
+    class Fake { constructor(){ this.processLocally = false; }
+      static async available(o){ return o.processLocally && o.langs.join() === 'en-US' ? (window.__pack || 'unavailable') : 'unavailable'; }
+      start(){ setTimeout(() => { this.onresult && this.onresult({results: [Object.assign([{transcript: 'walk'}], {isFinal: true})]});
+        this.onend && this.onend(); }, 50); }
+      abort(){} stop(){} }
+    Fake.prototype.processLocally = false;
+    window.SpeechRecognition = Fake; })()"""
+
+
+@pytest.mark.parametrize("action", ["review", "pair"])
+def test_the_success_of_the_same_action_ends_its_other_problems(spark, new_page, action):
+    """H1, for the problems that had no action's name (package W, the lead's addition): "Local US English pack
+    unavailable…" is a problem of the speech review, so "Review the suggested activity before sharing." ends it; "Paired,
+    but history is unavailable right now…" is a problem of pairing, so the next "Paired." ends it. Once the confirmation
+    is dismissed the bar stays empty: the problem, false by then, does not come back."""
+    page = new_page(routed=True)
+    page.add_init_script(PACK)
+    page.goto(spark.url)
+    if action == "review":
+        pair(page)
+        nav.show(page, "#speak")
+        page.locator("#speak").locator("xpath=..").locator("summary").click()     # its details open
+        page.locator("#speak").click()
+        expect(page.locator("#message")).to_have_text("Local US English pack unavailable. Tap an activity instead.")
+        page.evaluate("window.__pack = 'available'")
+        page.locator("#speak").click()
+        expect(page.locator("#message")).to_have_text("Review the suggested activity before sharing.")
+    else:
+        page.route("**/api/episodes", lambda r: r.fulfill(status=500, content_type="application/json",
+                                                          body=json.dumps({"error": "unavailable"})))
+        nav.go(page, "spark")
+        page.locator("#code").fill("test-only")
+        page.locator("#pairform button").click()
+        expect(page.locator("#message")).to_have_text("Paired, but history is unavailable right now. Use Refresh history.")
+        page.unroute("**/api/episodes")
+        page.evaluate("window.pocketSetPair('')")           # the pairing is gone here (as when the vault holds none)
+        spark.bridge.invite("second-code-for-w")
+        pair(page, "second-code-for-w")                       # "Paired." shows
+    page.locator("#dismiss").click()
+    expect(page.locator("#message")).to_have_text("")
+    page.wait_for_timeout(6500)                               # past the confirmation's 6 s
+    expect(page.locator("#message")).to_have_text("")         # it stays empty
 
 
 def test_shared_ends_the_share_s_failure(spark, new_page):

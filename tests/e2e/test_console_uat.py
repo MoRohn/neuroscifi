@@ -333,7 +333,7 @@ def test_queued_task_without_worker_says_so(uat, new_page):
     open_report(page, objective)
     hint = page.locator("#queuedHint")
     # R6 setup (h): no worker heartbeat, so the console says plainly that none runs
-    expect(hint).to_contain_text("Your Spark has no research worker running, so this task waits.")
+    expect(hint).to_contain_text("Your machine has no research worker running, so this task waits.")
     expect(hint.locator("code", has_text="nsf web work")).to_be_visible()
     expect(page.locator("#taskList .stalled")).to_contain_text("no worker yet")
     # U-09/S-14: the same question again is the same task, said plainly
@@ -401,7 +401,7 @@ def test_web_turned_off_elsewhere_and_writes_paused(uat, new_page):
     wstate.set_config(db, {"enabled": False}, time.time())
     db.close()
     page.locator("#askBtn").click()
-    expect(page.locator("#askStatus")).to_have_text(re.compile("^Web access is off for this individual, so nothing was sent"))
+    expect(page.locator("#askStatus")).to_have_text(re.compile("^Web access is off, so nothing was sent"))
     assert "`" not in page.locator("#askStatus").inner_text() and "HTTP" not in page.locator("#askStatus").inner_text()
     expect(page.locator("#webOff")).to_be_visible()
     # the ask box's line offers the switch; the focus stays in the field (ASK-A: Send answers web-off itself)
