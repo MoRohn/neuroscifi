@@ -9,12 +9,18 @@
   nsf services fetch [NAME...] [--yes]      download the missing weights and images, and nothing else (nothing is
                                             started, no individual is needed); asks first, or --yes
   nsf services verify [NAME...]             check every weights file in place against its pinned sha256
+  nsf services probe [NAME...] [--offline] [--out FILE]
+                                            check each running service against what NeuroSciFi needs from it
+                                            (docs/platform/SERVICE_CONTRACTS.md); starts, stops and changes
+                                            nothing; --offline leaves out the one search that reaches the internet;
+                                            --out writes the JSON report to a new file
 
 NAME is search, model, memory or voice; none means every service of the setup record's stack (all four without a
 record; none for a core install or a record of an earlier version). The individual's database (--db, else the setup
 record's, else $NSF_DB) is needed only to start the search engine and to tell a service the idle policy unloaded.
 Exit code 0: all done; 3: one needs attention; 2: an error; 130: stopped with Ctrl-C (a download continues where it
-stopped when it is run again).
+stopped when it is run again). probe: 0 every required check passed; 3 one failed; 4 nothing failed, but not
+everything could be checked.
 """
 from __future__ import annotations
 
@@ -24,7 +30,7 @@ import os
 from pathlib import Path
 import sys
 
-ACTIONS = ("status", "start", "stop", "restart", "wait", "fetch", "verify")
+ACTIONS = ("status", "start", "stop", "restart", "wait", "fetch", "verify", "probe")
 OLD_RECORD = ("this setup is from an earlier version, without the search engine, the local model, memory by meaning "
               "and voice: run `nsf setup` to add them")
 
@@ -148,12 +154,57 @@ def _act(a, names, host, db, tell) -> list[dict]:
     return out
 
 
+def _probe(a, names) -> int:
+    """`nsf services probe`: the checks of `stack.contract`, then the report (plain lines or --json) and, with --out,
+    one write of the JSON report to a file that did not exist. The checks open nothing for writing."""
+    from . import contract
+    if not names:
+        print("nsf services: nothing to check: name a service, for example nsf services probe model", file=sys.stderr)
+        return 2
+    if a.out is not None and (a.out.exists() or not a.out.parent.is_dir()):
+        print("nsf services: the file already exists" if a.out.exists() else "nsf services: the file cannot be written",
+              file=sys.stderr)
+        return 2
+    try:
+        report = contract.probe(names, offline=a.offline)
+    except KeyboardInterrupt:
+        print("\nnsf services: stopped (Ctrl-C). Nothing was changed.", file=sys.stderr)
+        return 130
+    except ValueError:
+        print("nsf services: the service rows cannot be read", file=sys.stderr)
+        return 2
+    code, problem = report["exit"], None
+    if a.out is not None:
+        try:
+            with open(a.out, "x", encoding="utf-8") as fh:
+                fh.write(json.dumps(report, indent=2, sort_keys=True) + "\n")
+        except FileExistsError:
+            problem = "the file already exists"
+        except OSError:
+            problem = "the file cannot be written"
+    if a.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print("\n".join(contract.plain(report)))
+    if problem:
+        print(f"nsf services: {problem}", file=sys.stderr)
+        return 2
+    return code
+
+
 def _main(a):
     from . import services
     from ..setup_cli import setup_record_path
+    probing = a.action == "probe"
+    if not probing and (a.out is not None or a.offline):
+        print("nsf services: --out and --offline belong to probe", file=sys.stderr)
+        return 2
+    if probing and (a.yes or a.timeout is not None or a.db is not None):
+        print("nsf services: probe takes no --yes, --timeout or --db", file=sys.stderr)
+        return 2
     found = read_record(a.record or setup_record_path())
     names = a.names or found["stack"]
-    if not names:
+    if not names and not probing:
         print(f"nsf services: {OLD_RECORD}" if found["version"] == 1 else "nsf services: this is a core install, "
               "without the stack services (nsf setup --full adds them; nsf services status NAME shows one)",
               file=sys.stderr)
@@ -162,6 +213,8 @@ def _main(a):
         print(f"nsf services: unknown service {', '.join(unknown)} (one of {', '.join(services.NAMES)})",
               file=sys.stderr)
         return 2
+    if probing:
+        return _probe(a, names)
     db = a.db or found["db"] or os.environ.get("NSF_DB") or None
     db = str(Path(db).expanduser().absolute()) if db else None
     host = services.Host()
@@ -199,10 +252,10 @@ def _main(a):
 
 def register(sub):
     p = sub.add_parser("services", help="the stack services (search engine, local model, memory by meaning, "
-                                        "voice): status, start, stop, restart, wait, fetch, verify",
+                                        "voice): status, start, stop, restart, wait, fetch, verify, probe",
                        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("action", nargs="?", default="status", choices=ACTIONS, help="status (default), start, stop, "
-                                                                               "restart, wait, fetch or verify")
+                                                                               "restart, wait, fetch, verify or probe")
     p.add_argument("names", nargs="*", metavar="NAME", help="search, model, memory or voice (default: the stack)")
     p.add_argument("--db", type=Path, help="the individual's database (default: the setup record's, else $NSF_DB)")
     p.add_argument("--record", type=Path, help="the setup record (default ~/.config/neuroscifi/setup.json)")
@@ -210,4 +263,7 @@ def register(sub):
                                                               "service (default: its own limit)")
     p.add_argument("--yes", action="store_true", help="fetch: download without asking")
     p.add_argument("--json", action="store_true", help="print the report as JSON, with the detail")
+    p.add_argument("--out", type=Path, metavar="FILE", help="probe: also write the JSON report to FILE, a file that "
+                                                            "does not exist yet")
+    p.add_argument("--offline", action="store_true", help="probe: leave out the search that reaches the internet")
     p.set_defaults(handler=_main)
