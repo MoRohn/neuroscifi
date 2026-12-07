@@ -122,6 +122,6 @@ def test_start_never_downloads(fake, capsys, tmp_path, monkeypatch):
 
 
 def test_the_help_names_the_actions():
-    assert stack_cli.ACTIONS == ("status", "start", "stop", "restart", "wait", "fetch", "verify")
+    assert stack_cli.ACTIONS == ("status", "start", "stop", "restart", "wait", "fetch", "verify", "probe")
     with pytest.raises(SystemExit):
         cli.main(["services", "--help"])

@@ -38,6 +38,7 @@ where = ["src"]
 "neuroscifi.webcortex" = ["bench/*.json", "data/*.txt", "data/*.json"]
 "neuroscifi.vendor_tufazip" = ["LICENSE", "NOTICE"]
 "neuroscifi.stack" = ["catalog.json"]
+"neuroscifi.stack.contract" = ["*.json", "reference/*.json"]
 
 [tool.ruff]
 src = ["src", "tests"]
