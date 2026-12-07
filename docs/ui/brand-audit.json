@@ -789,7 +789,7 @@
    "context": "Yes; the sentence names who receives the speech.",
    "treatment": "agent-words",
    "reason": "AGENT-NAME (the owner's words of 2026-12-05: the one you talk to is 'your Neuro agent' by default, through the agent's token; .omc/handoffs/presence/OWNER_DECISIONS.md)",
-   "change": "Before the first capture on this device: when the microphone is on, {agent} sends your speech to the speech recognition on this computer (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
+   "change": "Before the first capture on this device: when the microphone is on, {agent} sends your speech to the speech recognition on your machine (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
    "inventory_row": "console.disclose.voice-consent",
    "tests_pinning": [
     "docs/ui/feature-parity.json:10355",
@@ -811,12 +811,12 @@
    "context": "Yes; the words say who is speaking (as opposed to \"hearing you\").",
    "treatment": "agent-words",
    "reason": "AGENT-NAME (the owner's words of 2026-12-05: the one you talk to is 'your Neuro agent' by default, through the agent's token; .omc/handoffs/presence/OWNER_DECISIONS.md)",
-   "change": "${mic} · {Agent} speaking",
+   "change": "mic + agentText(' · {Agent} speaking')",
    "inventory_row": null,
    "tests_pinning": [
-    "tests/e2e/test_t4_ux.py:165",
+    "tests/e2e/test_t4_ux.py:175",
     "tests/js/voice_talk_baseline.mjs:60",
-    "tests/test_brand_identity.py:305"
+    "tests/test_brand_identity.py:312"
    ],
    "risk": "Shell cache bump.",
    "done": "built"
@@ -927,7 +927,7 @@
    "context": "Yes.",
    "treatment": "machine-words",
    "reason": "MACHINE-WORDS-2026-12-05 (the owner's words of 2026-12-05: the interface is no longer tied to one machine; the computer is 'your machine')",
-   "change": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to this computer's speech recognition to be scored and are deleted right after. Only the numbers are kept, in a report on your machine.",
+   "change": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to the speech recognition on your machine to be scored and are deleted right after. Only the numbers are kept, in a report on your machine.",
    "inventory_row": "console.disclose.voice-check",
    "tests_pinning": [
     "docs/ui/feature-parity.json:10389",

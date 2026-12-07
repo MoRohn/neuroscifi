@@ -124,7 +124,7 @@ export const TEXT = Object.freeze({
       notKept: '{reason} Nothing was stored; the question is still in the field.',
       couldNotKeep: 'Could not keep the question.',
       // fail(): code first, then status (research-ui.mjs:82-103)
-      notAvailable: 'Research is not available from this machine.',
+      notAvailable: 'Research is not available from your machine.',
       unverified: 'Pocket could not confirm that this reply came from your machine, so nothing from it is shown. Check that this device is on your own network, or pair again.',
       noPin: 'This pairing does not know your machine\'s signing key, so Pocket cannot check its answers. Forget this pairing and pair again with a new code.',
       dailyBudget: 'Your machine\'s daily research budget is used up. Nothing was queued. It renews tomorrow, or the owner can raise it.',

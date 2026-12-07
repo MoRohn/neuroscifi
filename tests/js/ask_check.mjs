@@ -48,6 +48,7 @@ const W_WORDS = [
   ["from the Spark's by more than", "from the machine's by more than"],
   ['Spark unreachable. Saved findings', 'Your machine is unreachable. Saved findings'],
   ['Question for your Spark', 'Question or objective'],
+  ['Research is not available from this Spark.', 'Research is not available from your machine.'],   // review M2
   ['Your Spark', 'Your machine'], ['your Spark', 'your machine'], ['this Spark', 'this machine'],
   ['No Spark key', 'No machine key'], ['Spark returned', 'Machine returned'], ['Spark unreachable', 'Machine unreachable'],
 ];

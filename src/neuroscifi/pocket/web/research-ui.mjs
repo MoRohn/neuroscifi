@@ -102,7 +102,7 @@ async function call(route,data,retry=true){
 function fail(e){
   if(e.code==="not_paired")return;  // the pairing was dropped here; mobile.js already says why (RT-B-08 race)
   if(e.code==="owned"&&e.body?.session&&current&&!current.saved)setSession(current.id,e.body);
-  if(e.status===404){research=false;tasks=[];if(current&&!current.saved)close();layout();say("Research is not available from this machine.");return;}
+  if(e.status===404){research=false;tasks=[];if(current&&!current.saved)close();layout();say("Research is not available from your machine.");return;}
   // a question the Spark refused (private_data) is the ask box's own outcome: it marks the field and keeps the focus
   say(e.code==="unverified"?"Pocket could not confirm that this reply came from your machine, so nothing from it is shown. Check that this device is on your own network, or pair again."
     :e.code==="no_pin"?"This pairing does not know your machine's signing key, so Pocket cannot check its answers. Forget this pairing and pair again with a new code."
@@ -822,7 +822,7 @@ async function refresh(){
     // the Spark answers: send what waits, unless it said "not now" or this list was asked for before a request failed
     if(!draining&&heldBy!=="spark"&&since===lost())drain();
     // a live region: written only when its words change, so a list refreshed every 10 seconds says them once
-    const worker=workerRunning===false?NO_WORKER+": questions wait as Queued until your owner starts one on the machine.":"";
+    const worker=workerRunning===false?NO_WORKER+": questions wait as Queued until your owner starts one on your machine.":"";
     $("researchworker").hidden=workerRunning!==false;
     if($("researchworker").textContent!==worker)$("researchworker").textContent=worker;
     if(!nodeInfo||nodeInfo.error||nodeInfo.pending==="attested")loadNode();

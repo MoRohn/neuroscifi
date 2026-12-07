@@ -209,8 +209,8 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "c579f63e9b47f3cd409127e559bdecfd3246592f913905500cd92ea796918b82",
-      "words": 2006
+      "words_sha256": "759da9a06e44bbdd5c5b0d9c3c51716760c39dd6628a4fafcd2aac1d427db1ef",
+      "words": 2007
     },
     "src/neuroscifi/pocket/web/index.html": {
       "words_sha256": "a1290bd7839b96aa1113c22c56c5e37270e33c13b1c5dfbeeebb74c2713de9a2",
@@ -10983,7 +10983,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Before the first capture on this device: when the microphone is on, {agent} sends your speech to the speech recognition on this computer (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
+      "words": "Before the first capture on this device: when the microphone is on, {agent} sends your speech to the speech recognition on your machine (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
       "beside": {
         "role": "button",
         "name": "Allow microphone"
@@ -11017,7 +11017,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to this computer's speech recognition to be scored and are deleted right after. Only the numbers are kept, in a report on your machine.",
+      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to the speech recognition on your machine to be scored and are deleted right after. Only the numbers are kept, in a report on your machine.",
       "beside": {
         "role": "button",
         "name": "Start voice check"
@@ -11084,7 +11084,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Before the first capture on this device: when the microphone is on, {agent} sends your speech to the speech recognition on this computer (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
+      "words": "Before the first capture on this device: when the microphone is on, {agent} sends your speech to the speech recognition on your machine (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
       "beside": {
         "role": "button",
         "name": "Allow microphone"
@@ -11118,7 +11118,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to this computer's speech recognition to be scored and are deleted right after. Only the numbers are kept, in a report on your machine.",
+      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to the speech recognition on your machine to be scored and are deleted right after. Only the numbers are kept, in a report on your machine.",
       "beside": {
         "role": "button",
         "name": "Start voice check"

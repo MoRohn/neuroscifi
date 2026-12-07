@@ -342,7 +342,7 @@ export class Presence {
     this.engine.dim = intent.concept === 'disconnected' || !!intent.unknown;
     this.root.dataset.activity = intent.activity;
     this.word.textContent = intent.short;
-    this.name.textContent = agentText(`{Agent}: ${intent.short}. Show details`);
+    this.name.textContent = agentText('{Agent}: ') + intent.short + '. Show details';
     this.announcer.say(intent.text, { assertive: intent.assertive });
     if (this.expanded) this.renderPanel();
   }

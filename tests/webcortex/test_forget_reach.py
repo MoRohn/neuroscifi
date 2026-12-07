@@ -1342,7 +1342,7 @@ def test_a_damaged_protection_closes_web_access_in_the_copy_as_it_does_live(db, 
     (webcortex.config.FAILS_CLOSED). The copy reads it off too, and holds the terms that can still be read together
     with the archive's, in a sound row. Review 6 M-1: `nsf setup` on the live file leaves web access off and says
     why; on the copy it keeps it off too (the copy's log says the restore turned it off because of the damage), its
-    dry run says so beforehand, and its words name the damaged setting instead of "as you set it"."""
+    dry run says so beforehand, and its words name the damaged setting instead of "as you chose"."""
     state.set_config(db, {"enabled": True, "private_terms": ["Okapi Registry"]}, T0, by="owner:setup")
     archive = checkpoints.create(db, path_of(db), tmp_path / "cps", T0 + 1)
     damaged_terms = "Mydaughter Qzq" if shape == "a single string" else {"0": "Mydaughter Qzq"}
@@ -1361,7 +1361,7 @@ def test_a_damaged_protection_closes_web_access_in_the_copy_as_it_does_live(db, 
     planned = web_step(setup_run(tmp_path / "restored.sqlite", "--dry-run"))
     done = web_step(setup_run(tmp_path / "restored.sqlite"))
     for step in (planned, done):
-        assert step["enabled"] is False and "as you set it" not in step["detail"], step
+        assert step["enabled"] is False and "as you chose" not in step["detail"], step
         assert "private_terms was damaged" in step["detail"] and "restore turned it off" in step["detail"], step
     with closing(store.connect(tmp_path / "restored.sqlite")) as copy:
         assert state.get_config(copy).enabled is False

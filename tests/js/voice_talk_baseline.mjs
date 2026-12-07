@@ -1,6 +1,6 @@
 // The words and event shapes of the voice files at commit 313c012 (before package 5C), stored so that
 // voice_talk_check.mjs compares today's files with that baseline and not with whatever HEAD is (and runs outside a git
-// checkout). Generated once from `git show 313c012:<file>`; do not edit by hand. Package W changed ten strings in
+// checkout). Generated once from `git show 313c012:<file>`; do not edit by hand. Package W changed eleven strings in
 // place, each to the words the code now writes (the agent's token, 'your machine', no 'it' for the agent).
 export const COMMIT = "313c012";
 // every string literal of 6+ characters holding a space, per file
@@ -33,7 +33,7 @@ export const SENTENCES = {
   ", value: ",
   "Microphone consent",
   ", { text: ",
-  "to the speech recognition on this computer (never to an outside service) and keeps the ",
+  "to the speech recognition on your machine (never to an outside service) and keeps the ",
   "transcript. Raw audio is not stored unless the owner turns retention on. You can turn the ",
   "microphone off at any time; capture then stops.",
   "nsfv-btn primary",
@@ -58,7 +58,7 @@ export const SENTENCES = {
   "Turn microphone off",
   "● Microphone on — hearing you",
   "● Microphone on — capturing",
-  "${mic} · {Agent} speaking",
+  " · {Agent} speaking",
   "Voice status unavailable: ${st.error}",
   "Speech recognition is unavailable, so the microphone is off. Type instead.",
   "${x.state}${x.reason && x.state !== \"ready\" ? ",
@@ -186,7 +186,7 @@ export const SENTENCES = {
   "Voice check started. Work through the steps in order.",
   "Voice check (microphone, speaker, interruptions)",
   ", { text: ",
-  "five sentences; they go to this computer's speech recognition to be scored and are deleted ",
+  "five sentences; they go to the speech recognition on your machine to be scored and are deleted ",
   "right after. Only the numbers are kept, in a report on your machine."
  ]
 };

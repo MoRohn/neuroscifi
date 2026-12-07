@@ -118,7 +118,7 @@ def test_research_off_on_the_spark_is_said_and_the_question_stays(spark, new_pag
     refuse(page, spark, 404, "not_found")
     send(page, "Zephyr compiler release notes")
     # said once where a person reads and hears it: the note (the ask box, its line and its announcer, is hidden at once)
-    expect(page.locator("#researchnote:visible, #researchmsg:visible").filter(has_text="Research is not available from this machine.")) \
+    expect(page.locator("#researchnote:visible, #researchmsg:visible").filter(has_text="Research is not available from your machine.")) \
         .to_have_count(1)
     landed(page, "presence")                                                  # Research is closed to this device now
 
@@ -800,7 +800,7 @@ def contrast(a, b):
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_research_off_the_note_takes_the_pill_s_place_and_look(spark, new_page, scheme):
-    """B5: where the ask box stood, the note "Research is not available from this machine." has the pill's surface, edge,
+    """B5: where the ask box stood, the note "Research is not available from your machine." has the pill's surface, edge,
     radius and least height, its words in the muted ink at 4.5:1 or better: the box's place is recognisable."""
     page = new_page(390, 844, color_scheme=scheme, routed=True)
     page.goto(spark.url)
@@ -810,7 +810,7 @@ def test_research_off_the_note_takes_the_pill_s_place_and_look(spark, new_page, 
     refuse(page, spark, 404, "not_found")
     send(page, "Zephyr compiler release notes")
     note = page.locator(".pocket-ask > #researchnote")
-    expect(note).to_have_text("Research is not available from this machine.")
+    expect(note).to_have_text("Research is not available from your machine.")
     look = page.evaluate(LOOK, ".pocket-ask > #researchnote")
     assert (look["bg"], look["border"], look["radius"]) == (pill["bg"], pill["border"], pill["radius"]), (look, pill)
     assert look["least"] == pill["least"] and look["height"] >= pill["least"] - 0.5, (look, pill)
@@ -1050,7 +1050,7 @@ def test_the_success_of_the_same_action_ends_its_other_problems(spark, new_page,
 
 
 def test_shared_ends_the_share_s_failure(spark, new_page):
-    """H1: "Shared." is the success of sharing, so a failed share's message ("Could not confirm sharing…") does not come
+    """H1: "Shared with your Neuro agent." is the success of sharing, so a failed share's message ("Could not confirm sharing…") does not come
     back once the confirmation has had its 6 seconds."""
     page = new_page(routed=True)
     page.goto(spark.url)
@@ -1063,7 +1063,7 @@ def test_shared_ends_the_share_s_failure(spark, new_page):
     expect(page.locator("#message")).to_have_text("Could not confirm sharing. Refresh history before retrying.")
     page.unroute("**/api/save")
     page.locator("#save").click()
-    expect(page.locator("#message")).to_have_text("Shared.")
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
     expect(page.locator("#message")).to_have_text("", timeout=10_000)                 # its 6 s over: nothing comes back
     page.wait_for_timeout(1500)
     expect(page.locator("#message")).to_have_text("")

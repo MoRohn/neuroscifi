@@ -347,7 +347,7 @@ def test_autonomy_the_owner_turned_off_stays_off(capsys, home):
     finally:
         db.close()
     auto = step(setup(capsys, home, "--core")[1], "autonomy")
-    assert auto["status"] == "already done" and "kept off as you set it" in auto["detail"]
+    assert auto["status"] == "already done" and "kept off, as you chose" in auto["detail"]
     assert autonomy_of(home)[0] is False
 
 

@@ -12,7 +12,9 @@ page file of src/neuroscifi (the acceptance folder is not read):
   nothing fails, so the list holds no stale entry;
 - Python renders a token only from a plain literal: never inside an f-string, a string whose `.format` is called, or a
   docstring (an f-string or `.format` would fill the braces first, and a docstring is never rendered);
-- the service worker (a classic script that cannot import the helper) holds no token.
+- the service worker (a classic script that cannot import the helper) holds no token;
+- a page's agent words are a `<span data-agent="{token}">` whose text is that token's default words, and the rules
+  above read a page with each such span as its token (so "the <span data-agent=…>" is caught).
 
 Each rule is proved to fire on fixture text (test_each_rule_catches_what_it_exists_to_catch)."""
 import ast
@@ -20,6 +22,7 @@ import os
 import re
 from pathlib import Path
 
+from neuroscifi.agent_words import FORMS
 from test_brand_identity import AGENT_SPAN, html_units, js_strings, py_strings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +34,7 @@ ARTICLE = re.compile(r"\bthe \{agent", re.I)
 PRONOUN = re.compile(r"\b(?:it|its|itself)\b", re.I)
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 SUFFIXES = (".py", ".mjs", ".js", ".html")
+SPAN = re.compile(r'<span data-agent="([^"]*)">([^<]*)</span>')   # a page's agent words, with what they show
 # (file, the template's start, the word, what the word points at): each pronoun after a token that is not the agent
 ALLOWED = [
     ("src/neuroscifi/console/web/console.js", " Content {agent} produced, not taken from a source.", "It / it",
@@ -64,7 +68,21 @@ def pieces(text, suffix):
     return [s for s in py_strings(text) if s]
 
 
+def span_problems(file, text):
+    """A page's agent words: every `data-agent` is a whole span of one of the four tokens, showing its default."""
+    wrong = [f"{file}: a data-agent that is not a plain span of its words" for _ in
+             range(text.count("data-agent=") - len(SPAN.findall(text)))]
+    for token, shown in SPAN.findall(text):
+        if token not in TOKENS:
+            continue        # reported by the token rule
+        if shown != FORMS["en"][token]["default"]:
+            wrong.append(f"{file}: the span of {token} shows {shown!r}, not {FORMS['en'][token]['default']!r}")
+    return wrong
+
+
 def token_problems(file, text):
+    if file.endswith(".html"):     # a page: its spans read as their tokens, as a person reads the sentence
+        text = AGENT_SPAN.sub(r"\1", text)
     wrong = [f"{file}: {m.group(0)!r} is not one of the four tokens" for m in TOKEN_LIKE.finditer(text)
              if m.group(0) not in TOKENS]
     wrong += [f"{file}: {m.group(0)!r}… (no article before the agent)" for m in ARTICLE.finditer(text)]
@@ -116,6 +134,8 @@ def scan(files):
     for file, text in files:
         suffix = Path(file).suffix
         problems += token_problems(file, text)
+        if suffix == ".html":
+            problems += span_problems(file, text)
         if suffix == ".py":
             problems += python_problems(file, text)
         hits += pronoun_hits(file, text, suffix)
@@ -150,6 +170,13 @@ def test_every_token_is_one_of_the_four_and_takes_no_article():
     assert not problems, "\n".join(problems)
 
 
+def test_each_agent_span_of_a_page_shows_its_tokens_default_words():
+    pages = [(f, text) for f, text in SOURCES if f.endswith(".html") and "data-agent=" in text]
+    assert len(pages) >= 2, [f for f, _ in pages]          # the console's and Pocket's pages hold agent words
+    problems = [p for f, text in pages for p in span_problems(f, text)]
+    assert not problems, "\n".join(problems)
+
+
 def test_no_pronoun_after_a_token_points_back_at_the_agent():
     _, hits = scan(SOURCES)
     wrong, stale = judged(hits, ALLOWED)
@@ -180,11 +207,18 @@ def test_each_rule_catches_what_it_exists_to_catch():
         ("src/neuroscifi/x/g.py", 'Y = "{agent} needs {n}".format(n=1)\n'),
         ("src/neuroscifi/x/h.py", '"""Words of {agent}."""\nZ = 1\n'),
         ("src/neuroscifi/x/web/i.mjs", "say(agentText('{Agent} found it. Read it now.'));"),
+        ("src/neuroscifi/x/web/j.html", '<p>Talk to the <span data-agent="{agent}">your Neuro agent</span>.</p>'),
+        ("src/neuroscifi/x/web/k.html", '<p>Talk to <span data-agent="{agent}">your Spark</span>.</p>'),
+        ("src/neuroscifi/x/web/l.html", '<p>Talk to <span class="x" data-agent="{agent}">your Neuro agent</span>.</p>'),
     ]
     problems, hits = scan(fixtures)
     joined = "\n".join(problems)
     assert "'{AGENT}' is not one of the four tokens" in joined and "'{agents}' is not one of the four tokens" in joined
     assert "b.mjs: 'the {agent'" in joined
+    assert "j.html: 'the {agent'" in joined
+    assert "k.html: the span of {agent} shows 'your Spark', not 'your Neuro agent'" in joined
+    assert "l.html: a data-agent that is not a plain span of its words" in joined
+    assert "d.html" not in joined                       # a right span is no problem
     assert "f.py:2: a token in an f-string" in joined
     assert "g.py:1: a token in a string whose .format is called" in joined
     assert "h.py:1: a token in a docstring" in joined

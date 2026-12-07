@@ -50,7 +50,7 @@ def share_tag(page, tag="walk", learn=True):
     page.locator(f'[data-tag="{tag}"]').click()
     page.locator("#learn").set_checked(learn)
     page.locator("#save").click()
-    expect(page.locator("#message")).to_have_text("Shared.")
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
 
 
 def erase_on_spark(bridge):
@@ -204,7 +204,7 @@ def test_focus_after_keyboard_actions(bridge, new_page):
     page.locator('[data-tag="walk"]').click()
     page.locator("#save").focus()
     page.keyboard.press("Enter")
-    expect(page.locator("#message")).to_have_text("Shared.")
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
     assert active_id(page) == "draft"
     page.locator('[data-tag="rest"]').click()
     page.locator("#drop").focus()

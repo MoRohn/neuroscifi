@@ -152,15 +152,15 @@ W_NOW = {
     ("console.disclose.phone-fingerprint", "words", None):
         "1c31d6ea8741ec9172db02133b05bed398437300088730f7cd793e75c83ee410",
     ("console.disclose.voice-consent", "words", None):
-        "1997518d0cec1836b8300c6e16b6fc1adaacead858e142ed0d24dcd937a58883",
+        "dde7b18a753a6f30ddb6dcc7568b9b988ed85b0ec4f9efa9877cb197070c9ce2",
     ("console.disclose.voice-check", "words", None):
-        "4cc2ddcf3ecd63098bca853cee393161e761dc4f7e092728034667d44ed51fe6",
+        "592ec229f9091d5f19085b9941d8839b129fa65aae4d31bb748834440a0f051d",
     ("console.disclose.voice-check-report", "words", None):
         "fe94040a2fd3d515725b4987110b415c929b7007e660395c3b1c4fee965a543a",
     ("pocket.disclose.voice-consent", "words", None):
-        "1997518d0cec1836b8300c6e16b6fc1adaacead858e142ed0d24dcd937a58883",
+        "dde7b18a753a6f30ddb6dcc7568b9b988ed85b0ec4f9efa9877cb197070c9ce2",
     ("pocket.disclose.voice-check", "words", None):
-        "4cc2ddcf3ecd63098bca853cee393161e761dc4f7e092728034667d44ed51fe6",
+        "592ec229f9091d5f19085b9941d8839b129fa65aae4d31bb748834440a0f051d",
     ("pocket.disclose.voice-check-report", "words", None):
         "fe94040a2fd3d515725b4987110b415c929b7007e660395c3b1c4fee965a543a",
     ("pocket.disclose.research", "words", None):
@@ -453,7 +453,7 @@ def pocket_routes():
 
 # ---- what the product code says ----------------------------------------------------------------------------------
 JOIN_NAME = re.compile(r"""["'`]\s*\+\s*([A-Za-z_$][\w.$()?]*)\s*\+\s*["'`]""")   # "a "+name+" b" -> a ${name} b
-JOIN = re.compile(r"""["'`]\s*\+\s*["'`]""")                                    # "a " + "b"    -> a b
+JOIN = re.compile(r"""["'`]\)?\s*\+\s*["'`]""")    # "a " + "b" -> a b; agentText('a ') + `b` (template first) -> a b
 
 
 def product_file(path):

@@ -309,7 +309,7 @@ def test_the_scan_reads_every_piece_of_text():
     assert "NeuroSF · Owner console" in got["src/neuroscifi/console/web/index.html"]
     assert "Owner console · loopback only" in got["src/neuroscifi/console/web/index.html"]
     assert any("switch on NeuroSciFi" in u for u in got["src/neuroscifi/pocket/web/setup.html"])
-    assert "${mic} · {Agent} speaking" in got["src/neuroscifi/voice/web/voice-ui.mjs"]
+    assert '· {Agent} speaking' in got["src/neuroscifi/voice/web/voice-ui.mjs"]
     assert any(u.startswith("Talk to {agent}. Questions go through") for u in got["src/neuroscifi/console/web/index.html"])
     assert "Made by NeuroSciFi, not evidence" in got["src/neuroscifi/console/web/artifacts.mjs"]
     assert "NeuroSciFi Pocket" in got["src/neuroscifi/pocket/web/manifest.webmanifest"]
@@ -656,7 +656,7 @@ def test_the_terminal_still_says_neuroscifi():
 OWNER_2026_12_07 = {
     "src/neuroscifi/presence/web/presence.mjs": (
         ["Presence: ${intent.short}. Show details"],
-        ["agentText(`{Agent}: ${intent.short}. Show details`)"]),
+        ["agentText('{Agent}: ') + intent.short + '. Show details'"]),
     "src/neuroscifi/voice/selftest.py": (
         ["This is NeuroSF.", "NeuroSciFi will talk", "Stay silent until it finishes"],
         ['words("This is {agent}. If you can hear this sentence clearly, answer yes.")',
@@ -671,7 +671,7 @@ OWNER_2026_12_07 = {
          'FILES_LEARNING_ON = words("{agent} remembers which results you keep (to stop this: nsf config --form-learning off)")',
          'words("handing files to {agent} from the console is kept off, as you chose (to turn this on: nsf "',
          'words("handing files to {agent} from the console is kept off: you left this out (to bring this back: "',
-         'words("{agent} remembers which results you keep and uses that record for each new result, as you "',
+         'words("{agent} remembers which results you keep and uses them when making new results, as you "',
          'words("{agent} does not remember which results you keep, as you chose (to turn remembering on: nsf "',
          'words("handing files to {agent} from the console is left ")',
          'words("let you hand files to {agent} from "',
@@ -697,6 +697,8 @@ def test_the_voice_says_neuro_s_f_and_still_says_neuroscifi():
     assert engines.PHONEMES["neurosf"] == "nˈʊɹO ˌɛs ˈɛf"                # neuro, then the letters S and F
     assert engines.PHONEMES["neurosf"].startswith(engines.PHONEMES["neuroscifi"][:5])
     assert engines.speakable("This is NeuroSciFi.") == f"This is [NeuroSciFi](/{engines.PHONEMES['neuroscifi']}/)."
+    # the product's spoken name in a sentence, as the voice check said it before D5: still "Neuro S F"
+    assert engines.speakable("This is NeuroSF.") == f"This is [NeuroSF](/{engines.PHONEMES['neurosf']}/)."
     from neuroscifi.voice import selftest
     # the owner's answer D5 of 2026-12-07: the voice check's sentence names the agent, said as written (never "Neuro S F")
     assert selftest.PHRASES[0] == "This is your Neuro agent. If you can hear this sentence clearly, answer yes."

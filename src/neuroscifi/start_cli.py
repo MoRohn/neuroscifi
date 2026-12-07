@@ -102,7 +102,7 @@ def _watch(names, db, say, stop, *, host=None, poll=None, limit=None, monotonic=
         label = stack.STACK[name].label
         if name == "search" and db and not _web_on(db):     # `nsf web searxng start` refuses then: not tried
             seen[name] = "skipped"
-            say(name, f"{label} is not started: web access is off, as you set it (turn it on: nsf web config "
+            say(name, f"{label} is not started: web access is off, as you chose (to turn this on: nsf web config "
                 "--enable)")
             continue
         if name == "search" and db and _address_emptied(db) and _stopped(name, host, db):

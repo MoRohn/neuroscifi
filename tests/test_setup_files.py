@@ -157,7 +157,7 @@ def test_upload_turned_off_by_hand_before_the_first_setup_stays_off_and_learning
 @pytest.mark.parametrize("value, words", [
     ("off", "your Neuro agent does not remember which results you keep, as you chose (to turn remembering on: nsf config "
             "--form-learning record)"),
-    ("apply", "your Neuro agent remembers which results you keep and uses that record for each new result, as you "
+    ("apply", "your Neuro agent remembers which results you keep and uses them when making new results, as you "
               "chose (to only remember them: nsf config --form-learning record)")])
 def test_form_learning_set_by_hand_is_kept(capsys, home, value, words):
     setup(capsys, home)
@@ -176,8 +176,8 @@ def test_with_the_view_turned_off_by_hand_upload_is_not_turned_on(capsys, home):
     by_hand(capsys, home, "--console-artifacts", "off")
     files = step(setup(capsys, home)[1], "files")
     assert files["status"] == "done" and files["kept"] == ["console_artifacts"] and files["upload"] is False
-    assert files["detail"].startswith("the \"Made and kept\" view of the console is kept off as you set it, so files "
-                                      "cannot be handed in there (turn it on: nsf config --console-artifacts on, then "
+    assert files["detail"].startswith("the \"Made and kept\" view of the console is kept off, as you chose, so files "
+                                      "cannot be handed in there (to turn this on: nsf config --console-artifacts on, then "
                                       "nsf setup); your Neuro agent remembers which results you keep")
     now = settings(home)
     assert now["upload"] is False and now["view"] is False and now["learning"] == "record"
@@ -224,7 +224,7 @@ def test_the_step_does_not_depend_on_autonomy_or_web_access(capsys, home):
     capsys.readouterr()
     code, report, _ = setup(capsys, home, "--no-autonomy")
     assert report["profile"] == "core" and step(report, "autonomy")["status"] == "skipped"
-    assert step(report, "web")["detail"].startswith("web access is kept off as you set it")
+    assert step(report, "web")["detail"].startswith("web access is kept off, as you chose")
     assert step(report, "files") == {"step": "files", "status": "done", "detail": DONE, "upload": True,
                                      "form_learning": "record", "kept": []}
 
@@ -440,8 +440,8 @@ def test_web_access_stated_off_while_it_is_off_is_kept_off(capsys, home):
     assert rows(db, state.SETTING_KIND) == said
     code, report, _ = setup(capsys, home)
     assert step(report, "web") == {"step": "web", "status": "already done", "enabled": False,
-                                   "detail": "web access is kept off as you set it; turn it on: nsf web config "
-                                             "--enable"}
+                                   "detail": "web access is kept off, as you chose (to turn this on: nsf web config "
+                                             "--enable)"}
     assert step(report, "autonomy")["status"] == "skipped"
     conn = store.open_existing(db)
     try:
@@ -702,7 +702,7 @@ def test_the_trust_sentence_is_on_the_plan_screen_only_where_upload_is_or_will_b
 
 # ---- the web and autonomy settings after a restore (owner decision 2026-11-30, "Keep current settings") -------------
 
-WEB_KEPT_OFF = "web access is kept off as you set it; turn it on: nsf web config --enable"
+WEB_KEPT_OFF = "web access is kept off, as you chose (to turn this on: nsf web config --enable)"
 
 
 def web_now(path):
@@ -739,7 +739,7 @@ def test_setup_on_a_file_restored_from_before_setup_keeps_off_what_the_owner_tur
     for name in ("web", "autonomy"):
         assert step(copy, name) == step(live, name)
     assert step(copy, "web")["detail"] == WEB_KEPT_OFF
-    assert step(copy, "autonomy")["detail"] == ("research on its own is kept off as you set it (turn it on: nsf web "
+    assert step(copy, "autonomy")["detail"] == ("research on its own is kept off, as you chose (to turn this on: nsf web "
                                                 "autonomy enable)")
     assert web_now(restored) == web_now(db)
     assert web_now(db)[:3] == (False, True, False)
@@ -807,7 +807,7 @@ def test_setup_on_a_copy_of_a_damaged_live_row_keeps_off_what_the_owner_turned_o
         assert step(planned, name)["status"] != "would do", step(planned, name)
     if damage == "one bad field":       # the copy is whole; the live file also says what is damaged (review 8 L2)
         assert step(planned, "web")["detail"] == WEB_KEPT_OFF and step(planned, "autonomy") == step(live, "autonomy")
-        assert step(live, "web")["detail"].startswith("web access is kept off as you set it, and the saved ")
+        assert step(live, "web")["detail"].startswith("web access is kept off, as you chose, and the saved ")
     if damage == "truncated":       # review 7 M3: the live row cannot be read, so setup leaves it as it is and says so
         assert step(live, "web")["status"] == "needs attention" and step(live, "web")["enabled"] is False
         assert step(planned, "web")["detail"] == WEB_KEPT_OFF and step(planned, "web")["enabled"] is False
@@ -884,7 +884,7 @@ def test_setup_leaves_memory_rows_that_cannot_be_read_as_they_are(home):
 def test_every_step_says_why_web_access_is_off_when_a_damaged_setting_keeps_it_off(capsys, home):
     """L2: web access is off only because a saved private_terms is damaged (setup had turned it on; the owner never
     turned it off). The web step, the search step and the research-on-its-own step each say that reason and its
-    repair; none says "as you set it", tells the owner to run `nsf web config --enable` (which would not help), or
+    repair; none says "as you chose", tells the owner to run `nsf web config --enable` (which would not help), or
     calls research on its own on while web access is off."""
     from types import SimpleNamespace
     db = home / "ind.sqlite"
@@ -905,7 +905,7 @@ def test_every_step_says_why_web_access_is_off_when_a_damaged_setting_keeps_it_o
         conn.close()
     search = steps["steps"][-1]
     assert search["step"] == "search" and "private_terms is damaged" in search["detail"], search
-    assert "as you set it" not in search["detail"] and "--enable" not in search["detail"]
+    assert "as you chose" not in search["detail"] and "--enable" not in search["detail"]
 
 
 # ---- review 8: what the owner turned off stays off through a damaged row and its printed repair ---------------------
@@ -962,9 +962,9 @@ def test_a_switch_the_owner_turned_off_stays_off_through_a_damaged_row_and_its_r
     code, report, _ = setup(capsys, home)
     name = {"webcortex": "web", "webcortex.autonomy": "autonomy", "config": "files"}[row]
     assert reads(db) is False, (switch, step(report, name))
-    assert "as you set it" in step(report, name)["detail"], step(report, name)
+    assert "as you chose" in step(report, name)["detail"], step(report, name)
     # the dry run plans what the run then does (web access, setup's own switch, comes back on beside Pocket research)
-    assert "as you set it" in step(planned, name)["detail"] and step(planned, name)["status"] in (
+    assert "as you chose" in step(planned, name)["detail"] and step(planned, name)["status"] in (
         step(report, name)["status"], "would do" if step(report, name)["status"] == "done" else None)
     assert code == 0, [s for s in report["steps"] if s["status"] == "needs attention"]
 
@@ -1033,7 +1033,7 @@ def test_off_as_the_owner_set_it_and_damaged_says_both_and_its_advice_works(caps
     nsf(capsys, "web", "config", "--db", db, "--disable")
     put_row(db, "webcortex", json.dumps(json.loads(raw_row(db, "webcortex")) | {"private_terms": "Okapi"}))
     detail = step(setup(capsys, home)[1], "web")["detail"]
-    assert "as you set it, and the saved private_terms is damaged" in detail, detail
+    assert "as you chose, and the saved private_terms is damaged" in detail, detail
     assert detail.index("repair it first: nsf web config --set private_terms=") < detail.index("--enable")
     nsf(capsys, "web", "config", "--db", db, "--set", 'private_terms=["Okapi"]')
     nsf(capsys, "web", "config", "--db", db, "--enable")

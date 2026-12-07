@@ -72,7 +72,7 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
                          tabindex: "-1", hidden: true,
                          onkeydown: (e) => { if (e.key === "Escape") { e.preventDefault(); closeConsent(); } } },
     h("p", { text: agentText("Before the first capture on this device: when the microphone is on, {agent} sends your speech " +
-                   "to the speech recognition on this computer (never to an outside service) and keeps the " +
+                   "to the speech recognition on your machine (never to an outside service) and keeps the " +
                    "transcript. Raw audio is not stored unless the owner turns retention on. You can turn the " +
                    "microphone off at any time; capture then stops.") }),
     h("button", { type: "button", class: "nsfv-btn primary", "data-keep": true, text: "Allow microphone",
@@ -150,7 +150,7 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
     // track ends by itself the client ends the capture through micOff, so the switch above turns off with it
     ui.indicator.dataset.on = String(s.live);
     const mic = s.live ? (s.userSpeaking ? "● Microphone on — hearing you" : "● Microphone on — capturing") : "Microphone off";
-    ui.indicator.textContent = s.speaking ? agentText(`${mic} · {Agent} speaking`) : mic;
+    ui.indicator.textContent = s.speaking ? mic + agentText(' · {Agent} speaking') : mic;
     for (const r of ui.modes.querySelectorAll("input")) r.checked = r.value === s.mode;
     ui.confirm.hidden = !s.pending;
     if (s.pending) ui.confirmText.textContent = s.pending.summary;

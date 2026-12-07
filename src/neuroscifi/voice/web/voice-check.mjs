@@ -501,7 +501,7 @@ export function mountVoiceCheck(root, transport, client, { surface }) {
 
   root.replaceChildren(h("details", { class: "nsfv-vcheck" }, h("summary", { text: "Voice check (microphone, speaker, interruptions)" }),
     h("p", { text: "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read " +
-                   "five sentences; they go to this computer's speech recognition to be scored and are deleted " +
+                   "five sentences; they go to the speech recognition on your machine to be scored and are deleted " +
                    "right after. Only the numbers are kept, in a report on your machine." }),
     start, status, list, report));
   root.__nsfCheck = check;

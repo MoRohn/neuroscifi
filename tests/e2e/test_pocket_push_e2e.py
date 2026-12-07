@@ -335,7 +335,7 @@ def test_the_push_box_leaves_with_research_when_the_spark_turns_research_off(pus
     with closing(store.connect(spark.instance)) as db:
         state.set_config(db, {"enabled": True, "pocket_research": False, "min_domain_interval": 0.0}, time.time())
     nav.go(page, "research")                       # its list is asked for again (every 10 s), and the Spark says 404
-    expect(page.locator("#researchnote")).to_have_text("Research is not available from this machine.", timeout=20_000)
+    expect(page.locator("#researchnote")).to_have_text("Research is not available from your machine.", timeout=20_000)
     nav.go(page, "spark")
     expect(page.locator("#h-spark")).to_be_visible()
     expect(page.locator("#pushbox")).to_be_hidden()

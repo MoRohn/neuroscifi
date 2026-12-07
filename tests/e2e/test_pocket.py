@@ -138,7 +138,7 @@ def share(page, tag, learn):
     page.locator(f'[data-tag="{tag}"]').click()
     page.locator("#learn").set_checked(learn)
     page.locator("#save").click()
-    expect(page.locator("#message")).to_have_text("Shared.")
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
     expect(page.locator("#draft")).to_have_text("No observation waiting.")
 
 
@@ -154,7 +154,7 @@ def test_evening_review(bridge, new_page):
     expect(page.locator("#draft")).to_contain_text("sound ·", timeout=12000)
     page.locator("#learn").check()
     page.locator("#save").click()
-    expect(page.locator("#message")).to_have_text("Shared.")
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
     expect(page.locator("#forecast")).to_contain_text("activity")
     expect(page.locator("#forecast")).to_contain_text("sound")
     expect(page.locator("#changed li")).to_have_count(2)
@@ -176,8 +176,8 @@ def test_evening_review(bridge, new_page):
     expect(page.locator("#save")).to_be_enabled()
     page.locator("#learn").uncheck()
     page.locator("#save").click()
-    expect(page.locator("#message")).to_have_text("Shared.")
-    # the explanation that was showing is not lost to the confirmation: it is back once "Shared." has had its 6 s, and
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
+    # the explanation that was showing is not lost to the confirmation: it is back once "Shared with your Neuro agent." has had its 6 s, and
     # stays (fix round 2 of ASK-B, L8)
     expect(page.locator("#message")).to_have_text(
         "Learning is paused for sound. Resume it under Evening review, or share without learning.", timeout=10_000)

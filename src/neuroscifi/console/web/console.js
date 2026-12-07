@@ -2761,10 +2761,10 @@ function wireAutonomy() {
       $('autoSwitchWord').textContent = 'Off';
       const lim = auto.status?.autonomous?.limits ?? {};
       const ok = await confirmAction(agentText('Let {agent} research without being asked?'),
-        agentText('While idle, {agent} may start investigations for which the records give a reason: up to ' + `${lim.searches} searches, ` +
+        agentText('While idle, {agent} may start investigations for which the records give a reason: up to ') + `${lim.searches} searches, ` +
         `${lim.pages} pages, ${minutes(lim.seconds)} minutes of active time and $${two(lim.spend_usd)} a day, ${lim.concurrent} at a time, each with an ` +
         `expected gain of at least ${auto.status?.min_gain} bits. Nothing found this way is accepted without your review, and you are notified only of ` +
-        'meaningful findings. Your decision is recorded with the time.') +
+        'meaningful findings. Your decision is recorded with the time.' +
         (auto.status?.candidates === null ? ' Web access is off, so nothing runs until you turn it on.' : ''), 'Switch on');
       box.focus();
       if (!ok) { say($('autoSwitchStatus'), 'Autonomous research stays off. Nothing was recorded.', 'ok'); return; }

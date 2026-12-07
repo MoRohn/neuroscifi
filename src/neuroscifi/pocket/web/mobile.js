@@ -407,7 +407,7 @@ el("save").onclick=async ()=>{
   try {
     await api("save",{...current,learn:el("learn").checked});
     if (draft===current) review(null);
-    await historyView(); statusText("Shared.", true, "share");
+    await historyView(); statusText("Shared with your Neuro agent.", true, "share");
   } catch (e) {failure(e, e.status===423 ? paused(current.channel) : e.status===0 ? "Nothing was shared; the observation is still waiting." : "Could not confirm sharing. Refresh history before retrying.", e.status===423 ? "" : "share");}
   finally {sharing=false; buttons(); rescue(draft ? el("save") : el("draft"));}
 };

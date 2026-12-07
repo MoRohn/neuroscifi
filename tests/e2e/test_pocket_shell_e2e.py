@@ -21,7 +21,7 @@ POCKET = [e for e in nav.destinations() if e["app"] == "pocket"]
 CONSOLE_ONLY = sorted({e["id"] for e in nav.destinations() if e["app"] == "console"} - {e["id"] for e in POCKET})
 # What an unpaired Pocket may open: every destination but Research and Voice, which the Spark has to allow
 OPEN = [e["id"] for e in POCKET if not e["needs"]]
-NOT_ALLOWED = "Research is not available from this machine."
+NOT_ALLOWED = "Research is not available from your machine."
 INVITE = "abcdefghijklmnop1234"
 
 VISIBLE = r"""root => {
