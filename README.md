@@ -8,8 +8,8 @@
 ![Version](https://img.shields.io/badge/version-0.7.0-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-13727%20passed-3A3437)
-![Browser](https://img.shields.io/badge/browser%20e2e-565%20passed-3A3437)
+![Tests](https://img.shields.io/badge/tests-13898%20passed-3A3437)
+![Browser](https://img.shields.io/badge/browser%20e2e-653%20passed-3A3437)
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
 
@@ -133,14 +133,14 @@ Full design: [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and
 
 ## Requirements
 
-NeuroSciFi is one product meant for more than one machine, with the same individual, the same features and the same interface on each. Today it is built, measured and tested on one machine, an NVIDIA DGX Spark. The Apple Mac Studio is being built as the second reference machine, for the same codebase; none of that work is in this repository yet. Other compatible machines are meant to follow in the same way.
+NeuroSciFi is one product meant for more than one machine, with the same individual, the same features and the same interface on each. Today it is built, measured and tested on one machine, an NVIDIA DGX Spark. The Apple Mac Studio is being built as the second reference machine, in the same codebase. Its groundwork is in this repository; what installs and runs the services on a Mac is not here yet. Other compatible machines are meant to follow in the same way.
 
-<!-- The Mac Studio row and the paragraph above state a fact as of 2026-12-05: the work has started, no macOS code is in the tree, nothing has run on a Mac Studio. Re-check both before any release and with every merge of the Mac Studio work. When the macOS code is in the tree, the lead changes the row by hand to: built for it; not yet verified on a real Mac Studio; no guarantee. -->
+<!-- The Mac Studio row and the paragraph above state a fact as of 2026-12-06: the groundwork is in the tree (.github/workflows/macos.yml, scripts/machine_probes, and three checks that refuse where macOS cannot give Linux's protection: the listener check, the file reader's memory limit, and the phone bridge's control channel, which answers no request where it cannot tell who asks); nothing that installs or runs the services on macOS is in the tree; nothing has run on a Mac Studio. Re-check both before any release and with every merge of the Mac Studio work. When the code that installs and runs the services on macOS is in the tree, the lead changes the row by hand to: built for it; not yet verified on a real Mac Studio; no guarantee. -->
 
 | Machine | Today | What it runs |
 |---|---|---|
 | **NVIDIA DGX Spark** (GB10, Linux aarch64, Blackwell sm_121, 121.9 GiB unified memory) | **Supported.** The reference machine: NeuroSciFi is built, measured and tested on it, and every measurement in this README was made on it. | The standard install: NeuroSciFi and its four [included services](#included-services) |
-| **Apple Mac Studio** (Apple Silicon) | **Being built; not in this repository yet, and not yet run on one.** It is to be the second reference machine. No macOS code is here yet and nothing has been verified on a real Mac Studio, so nothing in this README is a guarantee for it, and its requirements are not measured. | The same standard install is the aim; today, nothing |
+| **Apple Mac Studio** (Apple Silicon) | **Being built; not yet run on one.** It is to be the second reference machine. In this repository so far: a workflow that runs platform probes and the tests on GitHub's Apple Silicon machines, for information only, and checks that refuse where macOS cannot give the same protection as Linux. Not here yet: what installs and runs the four services on a Mac. Nothing has been verified on a real Mac Studio, so nothing in this README is a guarantee for it, and its requirements are not measured. | The same standard install is the aim; today, nothing |
 | **Any other computer** | Not a reference machine | The core install (Linux, Python 3.12), when it cannot run the four services (below) |
 
 **The standard install** (`nsf setup`) needs, on the DGX Spark (every figure measured there):
@@ -837,14 +837,14 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **13727 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 22 JavaScript checks pass. On the DGX Spark the tests are run folder by folder; CI runs them as 13 jobs side by side |
-| Browser end-to-end (`tests/e2e`) | **565 passed** in Chromium, in 31 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file) and has passed in every run since; the cause is not known |
+| Quality gate (`bash scripts/check.sh`) | **13898 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 23 JavaScript checks pass. On the DGX Spark the tests are run folder by folder; CI runs them as 13 jobs side by side |
+| Browser end-to-end (`tests/e2e`) | **653 passed** in Chromium, in 32 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file) and has passed in every run since; the cause is not known |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |
 | Two-account install (`scripts/two_account_check.py`) | 57 of 57 checks with two real accounts, planted-link attacks included |
 
-CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. Verified on the DGX Spark without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results)), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
+CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. A second workflow runs platform probes on GitHub's macOS machines on every push and, on `main` and every night, the same tests there; it is for information only (its probe job fails only when a probe itself breaks) and is not a check a change must pass to merge ([what it records](docs/platform/evidence/macos-ci/README.md)). Its first run, on GitHub's own macOS machine and not on a Mac Studio: 13,398 of the tests passed there, 470 did not and 52 were skipped, before any macOS work on them. Verified on the DGX Spark without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results)), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
 
 Release status: [0.7.0 release acceptance](docs/qa/V0.7.0_RELEASE_ACCEPTANCE.md). All simulated results specify their hidden variables, source graphs and assumptions in code; the reference model, the sensory front end and the graph benchmark are separate components, and their results do not amount to an integrated human-level system.
 
