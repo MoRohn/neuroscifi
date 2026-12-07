@@ -337,6 +337,14 @@ def test_every_probe_has_a_main_and_prints_one_record_and_nothing_of_the_environ
         assert lead == REFUSAL_LEAD and colon and set(listed.split("; ")) <= set(REASONS.values()), record["facts"]
         assert out.count(record["facts"]["reason"]) == 1
         searched = out.replace(record["facts"]["reason"], "")
+    # The same for a case a read-only probe did not run: its reason is one of the program's fixed sentences (it too
+    # says "runner"; this failed on GitHub's Linux runner on the push that added http_server_start). It is held to
+    # be exactly that sentence, once, and then left out of the search.
+    for case, fact in record["facts"].items():
+        if isinstance(fact, dict) and "not_run" in fact:
+            assert fact == {"answered": False, "not_run": common.HOSTED_ONLY_CASES[case]}, fact
+            assert searched.count(fact["not_run"]) == 1
+            searched = searched.replace(fact["not_run"], "")
     # the whole record, `machine` included: never the account, its home or the host's name (any case)
     account = pwd.getpwuid(os.getuid())
     hosts = {n for full in (platform.node(), socket.gethostname()) for n in (full, full.split(".")[0])}
