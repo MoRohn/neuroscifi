@@ -1,0 +1,1088 @@
+{
+ "crashed": [],
+ "date": "2026-12-05",
+ "image": {
+  "ImageOS": "macos26",
+  "ImageVersion": "20261130.0538.1"
+ },
+ "images_differ": false,
+ "machines": {
+  "macos-probes": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T13:53:27Z",
+   "hw_memsize": "7516192768",
+   "job": "probes",
+   "uname_m": "arm64"
+  },
+  "macos-suite-acceptance-1of2": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T13:58:54Z",
+   "hw_memsize": "7516192768",
+   "job": "suite acceptance-1of2",
+   "uname_m": "arm64"
+  },
+  "macos-suite-acceptance-2of2": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:03:16Z",
+   "hw_memsize": "7516192768",
+   "job": "suite acceptance-2of2",
+   "uname_m": "arm64"
+  },
+  "macos-suite-acceptance-mcs-final-1of3": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:00:27Z",
+   "hw_memsize": "7516192768",
+   "job": "suite acceptance-mcs-final-1of3",
+   "uname_m": "arm64"
+  },
+  "macos-suite-acceptance-mcs-final-2of3": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:00:29Z",
+   "hw_memsize": "7516192768",
+   "job": "suite acceptance-mcs-final-2of3",
+   "uname_m": "arm64"
+  },
+  "macos-suite-acceptance-mcs-final-3of3": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:00:59Z",
+   "hw_memsize": "7516192768",
+   "job": "suite acceptance-mcs-final-3of3",
+   "uname_m": "arm64"
+  },
+  "macos-suite-artifacts-instance": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:12:57Z",
+   "hw_memsize": "7516192768",
+   "job": "suite artifacts-instance",
+   "uname_m": "arm64"
+  },
+  "macos-suite-console-inference-presence-uat-1of2": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:15:42Z",
+   "hw_memsize": "7516192768",
+   "job": "suite console-inference-presence-uat-1of2",
+   "uname_m": "arm64"
+  },
+  "macos-suite-console-inference-presence-uat-2of2": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:16:06Z",
+   "hw_memsize": "7516192768",
+   "job": "suite console-inference-presence-uat-2of2",
+   "uname_m": "arm64"
+  },
+  "macos-suite-mcs-1of2": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:03:29Z",
+   "hw_memsize": "7516192768",
+   "job": "suite mcs-1of2",
+   "uname_m": "arm64"
+  },
+  "macos-suite-mcs-2of2": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:04:16Z",
+   "hw_memsize": "7516192768",
+   "job": "suite mcs-2of2",
+   "uname_m": "arm64"
+  },
+  "macos-suite-top-level-voice": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:16:34Z",
+   "hw_memsize": "7516192768",
+   "job": "suite top-level-voice",
+   "uname_m": "arm64"
+  },
+  "macos-suite-webcortex-1of2": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:07:01Z",
+   "hw_memsize": "7516192768",
+   "job": "suite webcortex-1of2",
+   "uname_m": "arm64"
+  },
+  "macos-suite-webcortex-2of2": {
+   "BuildVersion": "25G332",
+   "ImageOS": "macos26",
+   "ImageVersion": "20261130.0538.1",
+   "ProductName": "macOS",
+   "ProductVersion": "26.7.2",
+   "cpu_brand_string": "Apple M1 (Virtual)",
+   "date": "2026-12-05T14:09:00Z",
+   "hw_memsize": "7516192768",
+   "job": "suite webcortex-2of2",
+   "uname_m": "arm64"
+  }
+ },
+ "name": "2026-12-05-20261130.0538.1.json",
+ "only_safe": false,
+ "probes": {
+  "af_unix": {
+   "commands": [],
+   "date": "2026-12-05T13:53:42+00:00",
+   "facts": {
+    "default_tempdir_len": 48,
+    "first_refused": {
+     "error": "OSError: AF_UNIX path too long",
+     "length": 104
+    },
+    "longest_path_bytes_bind_accepts": 103,
+    "room_for_a_name_under_default_tempdir": 54,
+    "tmpdir_len": 49,
+    "tmpdir_set": true
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "af_unix",
+   "status": "ok"
+  },
+  "bash32": {
+   "commands": [
+    [
+     "/bin/bash",
+     "scripts/machine_probes/bash32.sh"
+    ]
+   ],
+   "date": "2026-12-05T13:53:43+00:00",
+   "facts": {
+    "bash_version": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin25)",
+    "exit_status": 0,
+    "print": {
+     "memory embed": {
+      "error": "run.sh: no embed model at /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/tmp.FrNY05VM0Z/home/.local/share/neuroscifi/models/qwen3-embedding-0.6b (config.json missing)",
+      "exit_status": 1,
+      "fake_docker_calls": 0,
+      "stdout_lines": 0
+     },
+     "memory rerank": {
+      "error": "run.sh: no embed model at /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/tmp.FrNY05VM0Z/home/.local/share/neuroscifi/models/qwen3-embedding-0.6b (config.json missing)",
+      "exit_status": 1,
+      "fake_docker_calls": 0,
+      "stdout_lines": 0
+     },
+     "vllm": {
+      "error": "run.sh: no model at /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/tmp.FrNY05VM0Z/home/.local/share/neuroscifi/models/qwen3-30b-a3b-instruct-2507-fp8 (config.json missing)",
+      "exit_status": 1,
+      "fake_docker_calls": 0,
+      "stdout_lines": 0
+     },
+     "voice asr": {
+      "error": "run.sh: no ASR model at /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/tmp.FrNY05VM0Z/home/.local/share/neuroscifi/models/whisper-large-v3-turbo",
+      "exit_status": 1,
+      "fake_docker_calls": 0,
+      "stdout_lines": 0
+     },
+     "voice tts": {
+      "error": "run.sh: no TTS model at /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/tmp.FrNY05VM0Z/home/.local/share/neuroscifi/models/kokoro-82m",
+      "exit_status": 1,
+      "fake_docker_calls": 0,
+      "stdout_lines": 0
+     }
+    },
+    "syntax": {
+     "memory": {
+      "error": "",
+      "exit_status": 0
+     },
+     "vllm": {
+      "error": "",
+      "exit_status": 0
+     },
+     "voice": {
+      "error": "",
+      "exit_status": 0
+     }
+    }
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "bash32",
+   "status": "ok"
+  },
+  "flock_dirfd": {
+   "commands": [],
+   "date": "2026-12-05T13:53:43+00:00",
+   "facts": {
+    "first_lock": true,
+    "second_open_blocked_while_held": true,
+    "second_open_locks_after_first_closed": true
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "flock_dirfd",
+   "status": "ok"
+  },
+  "fullfsync": {
+   "commands": [],
+   "date": "2026-12-05T13:53:43+00:00",
+   "facts": {
+    "F_FULLFSYNC_present": true,
+    "accepted": true
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "fullfsync",
+   "status": "ok"
+  },
+  "hostname": {
+   "commands": [
+    [
+     "scutil",
+     "--get",
+     "LocalHostName"
+    ]
+   ],
+   "date": "2026-12-05T13:53:43+00:00",
+   "facts": {
+    "LocalHostName": {
+     "ends_with_local": false,
+     "first_label_is_letters_digits_hyphens": true,
+     "has_dot": false,
+     "length": 61,
+     "value": "sjc22-bt150-3beb0286-f3ca-491e-8232-96b13734bff4-EA67DD090316"
+    },
+    "gethostname": {
+     "ends_with_local": true,
+     "first_label_is_letters_digits_hyphens": true,
+     "has_dot": true,
+     "length": 67,
+     "value": "sjc22-bt150-3beb0286-f3ca-491e-8232-96b13734bff4-EA67DD090316.local"
+    },
+    "gethostname_is_LocalHostName": false,
+    "gethostname_is_LocalHostName_dot_local": true,
+    "values_recorded": true
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "hostname",
+   "status": "ok"
+  },
+  "launchd": {
+   "commands": [
+    [
+     "launchctl",
+     "bootstrap",
+     "gui/501",
+     "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/nsf-launchd-duc9t_vu/exit0.plist"
+    ],
+    [
+     "launchctl",
+     "print",
+     "gui/501/com.neuroscifi.probe.launchd.exit0"
+    ],
+    [
+     "launchctl",
+     "bootout",
+     "gui/501/com.neuroscifi.probe.launchd.exit0"
+    ],
+    [
+     "launchctl",
+     "bootstrap",
+     "gui/501",
+     "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/nsf-launchd-duc9t_vu/exit1.plist"
+    ],
+    [
+     "launchctl",
+     "print",
+     "gui/501/com.neuroscifi.probe.launchd.exit1"
+    ],
+    [
+     "launchctl",
+     "bootout",
+     "gui/501/com.neuroscifi.probe.launchd.exit1"
+    ],
+    [
+     "launchctl",
+     "bootstrap",
+     "gui/501",
+     "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/nsf-launchd-duc9t_vu/sigkill.plist"
+    ],
+    [
+     "launchctl",
+     "print",
+     "gui/501/com.neuroscifi.probe.launchd.sigkill"
+    ],
+    [
+     "launchctl",
+     "bootout",
+     "gui/501/com.neuroscifi.probe.launchd.sigkill"
+    ]
+   ],
+   "date": "2026-12-05T13:55:23+00:00",
+   "facts": {
+    "KeepAlive": {
+     "SuccessfulExit": false
+    },
+    "cases": {
+     "exit0": {
+      "domain": "gui",
+      "first_start_after_bootstrap_seconds": 0.11,
+      "launchctl_print_last_exit_code": "0",
+      "launchctl_print_last_terminating_signal": null,
+      "launchctl_print_runs": "1",
+      "started_again": false,
+      "starts_at_seconds": [
+       0.0
+      ]
+     },
+     "exit1": {
+      "domain": "gui",
+      "first_start_after_bootstrap_seconds": 0.17,
+      "launchctl_print_last_exit_code": "0",
+      "launchctl_print_last_terminating_signal": null,
+      "launchctl_print_runs": "3",
+      "started_again": true,
+      "starts_at_seconds": [
+       0.0,
+       9.9,
+       20.07
+      ]
+     },
+     "sigkill": {
+      "domain": "gui",
+      "first_start_after_bootstrap_seconds": 0.16,
+      "killed_at_seconds": 0.0,
+      "launchctl_print_last_exit_code": "0",
+      "launchctl_print_last_terminating_signal": null,
+      "launchctl_print_runs": "2",
+      "started_again": true,
+      "starts_at_seconds": [
+       0.0,
+       10.11
+      ]
+     }
+    }
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "launchd",
+   "status": "ok"
+  },
+  "listener_owner": {
+   "commands": [
+    [
+     "dscl",
+     ".",
+     "-read",
+     "/Users/nsfprobe2",
+     "UniqueID"
+    ],
+    [
+     "dscl",
+     ".",
+     "-list",
+     "/Users"
+    ],
+    [
+     "sudo",
+     "-n",
+     "sysadminctl",
+     "-addUser",
+     "nsfprobe2",
+     "-password",
+     "<redacted>"
+    ],
+    [
+     "dscl",
+     ".",
+     "-read",
+     "/Users/nsfprobe2",
+     "UniqueID"
+    ],
+    [
+     "sudo",
+     "-n",
+     "/usr/bin/python3",
+     "-c",
+     "import socket, time\ns = socket.socket()\ns.bind(('127.0.0.1', 0))\ns.listen()\nprint(s.getsockname()[1], flush=True)\ntime.sleep(120)\n"
+    ],
+    [
+     "sudo",
+     "-n",
+     "-u",
+     "nsfprobe2",
+     "/usr/bin/python3",
+     "-c",
+     "import socket, time\ns = socket.socket()\ns.bind(('127.0.0.1', 0))\ns.listen()\nprint(s.getsockname()[1], flush=True)\ntime.sleep(120)\n"
+    ],
+    [
+     "lsof",
+     "-nP",
+     "-a",
+     "-iTCP",
+     "-sTCP:LISTEN",
+     "-u",
+     "501",
+     "-F",
+     "pun"
+    ],
+    [
+     "lsof",
+     "-nP",
+     "-iTCP:49192",
+     "-sTCP:LISTEN",
+     "-F",
+     "pun"
+    ],
+    [
+     "lsof",
+     "-nP",
+     "-iTCP:49193",
+     "-sTCP:LISTEN",
+     "-F",
+     "pun"
+    ],
+    [
+     "sudo",
+     "-n",
+     "sysadminctl",
+     "-deleteUser",
+     "nsfprobe2"
+    ],
+    [
+     "dscl",
+     ".",
+     "-read",
+     "/Users/nsfprobe2",
+     "UniqueID"
+    ]
+   ],
+   "date": "2026-12-05T13:55:43+00:00",
+   "facts": {
+    "libproc": {
+     "answers": "valid: the self-check found this process's own listener",
+     "self_check": true
+    },
+    "listeners": {
+     "own": {
+      "libproc_own_pids_find_it": true,
+      "lsof_by_port_exit_status": 0,
+      "lsof_by_port_lists_it": true,
+      "lsof_by_port_uid_is_owner": true,
+      "lsof_own_uid_lists_it": true,
+      "started": true
+     },
+     "root": {
+      "libproc_own_pids_find_it": false,
+      "lsof_by_port_exit_status": 1,
+      "lsof_by_port_lists_it": false,
+      "lsof_by_port_uid_is_owner": false,
+      "lsof_own_uid_lists_it": false,
+      "started": true
+     },
+     "second_account": {
+      "started": false
+     }
+    },
+    "lsof_own_uid_exit_status": 0,
+    "second_account": {
+     "created": true,
+     "deletion_confirmed": true,
+     "error": null,
+     "steps": [
+      "before: dscl -read absent, dscl -list absent",
+      "create: dscl -read present",
+      "delete: dscl -read absent"
+     ]
+    }
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "listener_owner",
+   "status": "ok"
+  },
+  "memory_facts": {
+   "commands": [
+    [
+     "sysctl",
+     "-n",
+     "hw.memsize"
+    ],
+    [
+     "sysctl",
+     "-n",
+     "vm.swapusage"
+    ],
+    [
+     "sysctl",
+     "-n",
+     "kern.memorystatus_vm_pressure_level"
+    ],
+    [
+     "vm_stat"
+    ],
+    [
+     "memory_pressure",
+     "-Q"
+    ]
+   ],
+   "date": "2026-12-05T13:55:43+00:00",
+   "facts": {
+    "memory_pressure_Q": {
+     "free_percentage": 82,
+     "returncode": 0
+    },
+    "sysctl": {
+     "hw.memsize": 7516192768,
+     "kern.memorystatus_vm_pressure_level": 1,
+     "vm.swapusage": "total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)"
+    },
+    "vm_stat": {
+     "page_size": 16384,
+     "pages": {
+      "\"Translation faults\"": 4893980,
+      "Anonymous pages": 149286,
+      "Compressions": 102338,
+      "Decompressions": 23826,
+      "File-backed pages": 219401,
+      "Pageins": 335666,
+      "Pageouts": 2416,
+      "Pages active": 184459,
+      "Pages copy-on-write": 389924,
+      "Pages free": 10553,
+      "Pages inactive": 179534,
+      "Pages occupied by compressor": 21361,
+      "Pages purgeable": 1455,
+      "Pages purged": 4480,
+      "Pages reactivated": 100984,
+      "Pages speculative": 4694,
+      "Pages stored in compressor": 71375,
+      "Pages throttled": 0,
+      "Pages wired down": 57212,
+      "Pages zero filled": 1529032,
+      "Swapins": 0,
+      "Swapouts": 0
+     }
+    }
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "memory_facts",
+   "status": "ok"
+  },
+  "metal": {
+   "commands": [],
+   "date": "2026-12-05T13:55:43+00:00",
+   "facts": {
+    "mlx": "not installed",
+    "torch": "not installed"
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "metal",
+   "status": "unsupported"
+  },
+  "numerics": {
+   "commands": [],
+   "date": "2026-12-05T13:55:44+00:00",
+   "facts": {
+    "blas": {
+     "name": "accelerate",
+     "version": "unknown"
+    },
+    "inputs": {
+     "seed": 20261205,
+     "sha256": "eb21e1b6aa217cc34862a11319d443646e36ffb555efdf4e7d68beba2d0903a4d154adf9f7dc0706961b79fcdeed54941a16767a962143258db310415d03a4fa",
+     "shape": [
+      256,
+      256
+     ]
+    },
+    "lapack": {
+     "name": "accelerate",
+     "version": "unknown"
+    },
+    "numpy": "2.3.5",
+    "products": {
+     "float32": {
+      "repeatable": true,
+      "sha256": "1a5cf17c1bdb6cf2360f45173742bb9c40a35983a3dccd3c92a6d09a9d071303"
+     },
+     "float64": {
+      "repeatable": true,
+      "sha256": "3353d8f65ab9cb25d7fa0be334299a2eef302e56f538ea078d1562ec719e36f6"
+     }
+    },
+    "simd": {
+     "baseline": [
+      "NEON",
+      "NEON_FP16",
+      "NEON_VFPV4",
+      "ASIMD"
+     ],
+     "found": [
+      "ASIMDHP"
+     ]
+    }
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "numerics",
+   "status": "ok"
+  },
+  "peer_credentials": {
+   "commands": [
+    [
+     "sudo",
+     "-n",
+     "/usr/bin/python3",
+     "-c",
+     "import socket, sys, time\nc = socket.socket(socket.AF_UNIX)\nc.connect(sys.argv[1])\ntime.sleep(20)\n",
+     "/tmp/pcs0sdczo3/s"
+    ],
+    [
+     "dscl",
+     ".",
+     "-read",
+     "/Users/nsfprobe2",
+     "UniqueID"
+    ],
+    [
+     "dscl",
+     ".",
+     "-list",
+     "/Users"
+    ],
+    [
+     "sudo",
+     "-n",
+     "sysadminctl",
+     "-addUser",
+     "nsfprobe2",
+     "-password",
+     "<redacted>"
+    ],
+    [
+     "dscl",
+     ".",
+     "-read",
+     "/Users/nsfprobe2",
+     "UniqueID"
+    ],
+    [
+     "sudo",
+     "-n",
+     "-u",
+     "nsfprobe2",
+     "/usr/bin/python3",
+     "-c",
+     "import socket, sys, time\nc = socket.socket(socket.AF_UNIX)\nc.connect(sys.argv[1])\ntime.sleep(20)\n",
+     "/tmp/pcs0sdczo3/s"
+    ],
+    [
+     "sudo",
+     "-n",
+     "sysadminctl",
+     "-deleteUser",
+     "nsfprobe2"
+    ],
+    [
+     "dscl",
+     ".",
+     "-read",
+     "/Users/nsfprobe2",
+     "UniqueID"
+    ]
+   ],
+   "date": "2026-12-05T13:56:03+00:00",
+   "facts": {
+    "LOCAL_PEERCRED_defined": true,
+    "SOL_LOCAL_defined": false,
+    "peers": {
+     "own": {
+      "LOCAL_PEERCRED": {
+       "cr_version": 0,
+       "uid_matches": true
+      },
+      "connected": true,
+      "getpeereid": {
+       "uid_matches": true
+      }
+     },
+     "root": {
+      "LOCAL_PEERCRED": {
+       "cr_version": 0,
+       "uid_matches": true
+      },
+      "connected": true,
+      "getpeereid": {
+       "uid_matches": true
+      }
+     },
+     "second_account": {
+      "connected": false,
+      "error": "TimeoutError"
+     }
+    },
+    "second_account": {
+     "created": true,
+     "deletion_confirmed": true,
+     "error": null,
+     "steps": [
+      "before: dscl -read absent, dscl -list absent",
+      "create: dscl -read present",
+      "delete: dscl -read absent"
+     ]
+    }
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "peer_credentials",
+   "status": "ok"
+  },
+  "rlimits": {
+   "commands": [
+    [
+     "python",
+     "-c",
+     "\nimport json, resource, sys\nname, limit, size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])\nwhich = getattr(resource, name)\nsoft, hard = resource.getrlimit(which)\nout = {\"before\": [soft, hard]}\nif hard != resource.RLIM_INFINITY:\n    limit = min(limit, hard)\ntry:\n    resource.setrlimit(which, (limit, hard))\nexcept (ValueError, OSError) as e:\n    out.update(accepted=False, error=f\"{type(e).__name__}: {e}\")\n    print(json.dumps(out), flush=True)\n    sys.exit(0)\nout.update(accepted=True, after=list(resource.getrlimit(which)))\nprint(json.dumps(out), flush=True)\ntry:\n    block = b\"\\x01\" * size\n    print(json.dumps({\"allocation\": \"succeeded\", \"touched_bytes\": len(block)}), flush=True)\nexcept MemoryError:\n    print(json.dumps({\"allocation\": \"MemoryError\"}), flush=True)\n",
+     "RLIMIT_AS",
+     "536870912",
+     "1073741824"
+    ],
+    [
+     "python",
+     "-c",
+     "\nimport json, resource, sys\nname, limit, size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])\nwhich = getattr(resource, name)\nsoft, hard = resource.getrlimit(which)\nout = {\"before\": [soft, hard]}\nif hard != resource.RLIM_INFINITY:\n    limit = min(limit, hard)\ntry:\n    resource.setrlimit(which, (limit, hard))\nexcept (ValueError, OSError) as e:\n    out.update(accepted=False, error=f\"{type(e).__name__}: {e}\")\n    print(json.dumps(out), flush=True)\n    sys.exit(0)\nout.update(accepted=True, after=list(resource.getrlimit(which)))\nprint(json.dumps(out), flush=True)\ntry:\n    block = b\"\\x01\" * size\n    print(json.dumps({\"allocation\": \"succeeded\", \"touched_bytes\": len(block)}), flush=True)\nexcept MemoryError:\n    print(json.dumps({\"allocation\": \"MemoryError\"}), flush=True)\n",
+     "RLIMIT_DATA",
+     "536870912",
+     "1073741824"
+    ],
+    [
+     "python",
+     "-c",
+     "\nimport json, resource, sys\nname, limit, size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])\nwhich = getattr(resource, name)\nsoft, hard = resource.getrlimit(which)\nout = {\"before\": [soft, hard]}\nif hard != resource.RLIM_INFINITY:\n    limit = min(limit, hard)\ntry:\n    resource.setrlimit(which, (limit, hard))\nexcept (ValueError, OSError) as e:\n    out.update(accepted=False, error=f\"{type(e).__name__}: {e}\")\n    print(json.dumps(out), flush=True)\n    sys.exit(0)\nout.update(accepted=True, after=list(resource.getrlimit(which)))\nprint(json.dumps(out), flush=True)\ntry:\n    block = b\"\\x01\" * size\n    print(json.dumps({\"allocation\": \"succeeded\", \"touched_bytes\": len(block)}), flush=True)\nexcept MemoryError:\n    print(json.dumps({\"allocation\": \"MemoryError\"}), flush=True)\n",
+     "RLIMIT_RSS",
+     "536870912",
+     "1073741824"
+    ]
+   ],
+   "date": "2026-12-05T13:56:03+00:00",
+   "facts": {
+    "allocation_bytes": 1073741824,
+    "limit_bytes": 536870912,
+    "limits": {
+     "RLIMIT_AS": {
+      "accepted": false,
+      "before": [
+       9223372036854775807,
+       9223372036854775807
+      ],
+      "enforced": null,
+      "error": "ValueError: current limit exceeds maximum limit",
+      "outcome": "not accepted",
+      "present": true
+     },
+     "RLIMIT_DATA": {
+      "accepted": false,
+      "before": [
+       9223372036854775807,
+       9223372036854775807
+      ],
+      "enforced": null,
+      "error": "ValueError: current limit exceeds maximum limit",
+      "outcome": "not accepted",
+      "present": true
+     },
+     "RLIMIT_RSS": {
+      "accepted": false,
+      "before": [
+       9223372036854775807,
+       9223372036854775807
+      ],
+      "enforced": null,
+      "error": "ValueError: current limit exceeds maximum limit",
+      "outcome": "not accepted",
+      "present": true
+     }
+    }
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "rlimits",
+   "status": "ok"
+  },
+  "sandbox": {
+   "commands": [
+    [
+     "/usr/bin/sandbox-exec",
+     "-p",
+     "(version 1)(allow default)(deny network*)",
+     "python",
+     "-c",
+     "\nimport socket, sys\ntry:\n    socket.create_connection((\"127.0.0.1\", int(sys.argv[1])), timeout=5).close()\n    print(\"connected\")\nexcept OSError as e:\n    print(f\"failed {type(e).__name__} errno={e.errno}\")\n",
+     "49195"
+    ],
+    [
+     "/usr/bin/sandbox-exec",
+     "-p",
+     "(version 1)(allow default)",
+     "python",
+     "-c",
+     "\nimport socket, sys\ntry:\n    socket.create_connection((\"127.0.0.1\", int(sys.argv[1])), timeout=5).close()\n    print(\"connected\")\nexcept OSError as e:\n    print(f\"failed {type(e).__name__} errno={e.errno}\")\n",
+     "49195"
+    ]
+   ],
+   "date": "2026-12-05T13:56:04+00:00",
+   "facts": {
+    "allow_default": {
+     "connect": "connected",
+     "returncode": 0
+    },
+    "deny_blocks_and_allow_connects": true,
+    "deny_network": {
+     "connect": "failed PermissionError errno=1",
+     "returncode": 0
+    },
+    "sandbox_exec_present": true
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "sandbox",
+   "status": "ok"
+  },
+  "start_method": {
+   "commands": [],
+   "date": "2026-12-05T13:56:04+00:00",
+   "facts": {
+    "available": [
+     "spawn",
+     "fork",
+     "forkserver"
+    ],
+    "default": "spawn"
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "start_method",
+   "status": "ok"
+  },
+  "sudo_and_accounts": {
+   "commands": [
+    [
+     "sudo",
+     "-n",
+     "true"
+    ],
+    [
+     "dscl",
+     ".",
+     "-read",
+     "/Users/nsfprobe2",
+     "UniqueID"
+    ],
+    [
+     "dscl",
+     ".",
+     "-list",
+     "/Users"
+    ],
+    [
+     "sudo",
+     "-n",
+     "sysadminctl",
+     "-addUser",
+     "nsfprobe2",
+     "-password",
+     "<redacted>"
+    ],
+    [
+     "dscl",
+     ".",
+     "-read",
+     "/Users/nsfprobe2",
+     "UniqueID"
+    ],
+    [
+     "sudo",
+     "-n",
+     "sysadminctl",
+     "-deleteUser",
+     "nsfprobe2"
+    ],
+    [
+     "dscl",
+     ".",
+     "-read",
+     "/Users/nsfprobe2",
+     "UniqueID"
+    ]
+   ],
+   "date": "2026-12-05T13:56:07+00:00",
+   "facts": {
+    "passwordless_sudo": true,
+    "second_account": {
+     "create_seconds": 2.912,
+     "created": true,
+     "delete_seconds": 0.457,
+     "deletion_confirmed": true,
+     "name": "nsfprobe2",
+     "steps": [
+      "before: dscl -read absent, dscl -list absent",
+      "create: dscl -read present",
+      "delete: dscl -read absent"
+     ],
+     "uid": 502
+    }
+   },
+   "machine": {
+    "ImageOS": "macos26",
+    "ImageVersion": "20261130.0538.1",
+    "machine": "arm64",
+    "platform": "macOS-26.7.2-arm64-arm-64bit",
+    "python": "3.12.10 (v3.12.10:0cc81280367, Apr  8 2025, 08:46:59) [Clang 13.0.0 (clang-1300.0.29.30)]"
+   },
+   "probe": "sudo_and_accounts",
+   "status": "ok"
+  }
+ },
+ "statuses": {
+  "af_unix": "ok",
+  "bash32": "ok",
+  "flock_dirfd": "ok",
+  "fullfsync": "ok",
+  "hostname": "ok",
+  "launchd": "ok",
+  "listener_owner": "ok",
+  "memory_facts": "ok",
+  "metal": "unsupported",
+  "numerics": "ok",
+  "peer_credentials": "ok",
+  "rlimits": "ok",
+  "sandbox": "ok",
+  "start_method": "ok",
+  "sudo_and_accounts": "ok"
+ }
+}
