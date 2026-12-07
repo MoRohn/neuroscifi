@@ -978,7 +978,10 @@ class Handler(BaseHTTPRequestHandler):
     do_PUT = do_DELETE = do_PATCH = do_POST
 
 
-class ConsoleServer(ThreadingHTTPServer):
+from ..localserver import NoLookupBind  # noqa: E402  (below the line-pinned limits above; see tests/console inventory)
+
+
+class ConsoleServer(NoLookupBind, ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, db_path, port=DEFAULT_PORT, *, token=None, clock=time.time, web_worker=False,

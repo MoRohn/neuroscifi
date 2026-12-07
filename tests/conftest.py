@@ -4,12 +4,14 @@ fixed, unpressured memory sample unless a test replaces it (tests/test_resources
 the live ones, so no test builds a keyed provider or spends a paid query unless it stores a key of its own. Pocket
 bridges started by tests put their `nsf pocket invite` control sockets under a per-session XDG_RUNTIME_DIR, never
 the owner's."""
+import http.server
 import os
 from pathlib import Path
 
 import pytest
 
 GIB = 1024 ** 3
+STDLIB_HTTP_SERVER_BIND = http.server.HTTPServer.server_bind   # read before the session fixture replaces it
 STEADY = {"total_bytes": 128 * GIB, "available_bytes": 64 * GIB, "swap_total_bytes": 0, "swap_free_bytes": 0,
           "psi": None}
 
@@ -29,6 +31,26 @@ def pytest_collection_modifyitems(config, items):
     if dropped:
         config.hook.pytest_deselected(items=dropped)
     items[:] = kept
+
+
+@pytest.fixture(scope="session", autouse=True)
+def stub_servers_skip_name_lookup():
+    """The tests' own stub servers (a plain HTTPServer or ThreadingHTTPServer) must not wait for a reverse name
+    lookup: HTTPServer.server_bind asks socket.getfqdn(host), which took 35 s once per process on GitHub's macOS
+    runner (MS-36). For the whole session HTTPServer.server_bind binds as the product's helper does
+    (neuroscifi.localserver.NoLookupBind). This hides nothing of the product: its servers carry the helper itself,
+    and the tests of that (tests/test_no_name_lookup.py) ask for `real_http_server_bind`, which puts the stdlib's
+    original server_bind back for one test, so a product server that lost the helper would look the name up there."""
+    from neuroscifi.localserver import NoLookupBind
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(http.server.HTTPServer, "server_bind", NoLookupBind.server_bind)
+        yield http.server.HTTPServer.server_bind
+
+
+@pytest.fixture
+def real_http_server_bind(stub_servers_skip_name_lookup, monkeypatch):
+    """The stdlib's own HTTPServer.server_bind (with the lookup) for the length of one test."""
+    monkeypatch.setattr(http.server.HTTPServer, "server_bind", STDLIB_HTTP_SERVER_BIND)
 
 
 @pytest.fixture(autouse=True)

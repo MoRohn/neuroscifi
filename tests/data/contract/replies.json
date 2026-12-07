@@ -1,0 +1,159 @@
+{
+ "format": "nsf-contract-replies/1",
+ "about": "What the stub servers of tests/contract_stubs.py answer, each reply with where its shape comes from. documentation: written from the API's public reference without fetching it (MS-00a replaces these with recordings from the reference machine); code: NeuroSciFi's own server, exact; recording: a reply captured from a running service.",
+ "replies": {
+  "model.models": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, GET /v1/models (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"object": "list", "data": [{"id": "qwen3-30b-a3b-instruct-2507-fp8", "object": "model", "created": 1764000000, "owned_by": "vllm", "root": "/models/qwen3-30b-a3b-instruct-2507-fp8", "parent": null, "max_model_len": 32768, "permission": []}]}
+  },
+  "model.health": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, GET /health (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 200, "headers": {}, "body": ""
+  },
+  "model.chat": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, POST /v1/chat/completions (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"id": "chatcmpl-1", "object": "chat.completion", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [{"index": 0, "message": {"role": "assistant", "content": "Ready.", "tool_calls": []}, "logprobs": null, "finish_reason": "stop", "stop_reason": null}], "usage": {"prompt_tokens": 14, "total_tokens": 17, "completion_tokens": 3, "prompt_tokens_details": {"cached_tokens": 0}}}
+  },
+  "model.chat.json": {
+   "source": {"kind": "documentation", "ref": "vLLM structured outputs, response_format json_schema (https://docs.vllm.ai/en/latest/features/structured_outputs.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"id": "chatcmpl-2", "object": "chat.completion", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [{"index": 0, "message": {"role": "assistant", "content": "{\"colour\": \"blue\"}", "tool_calls": []}, "logprobs": null, "finish_reason": "stop", "stop_reason": null}], "usage": {"prompt_tokens": 31, "total_tokens": 38, "completion_tokens": 7, "prompt_tokens_details": {"cached_tokens": 0}}}
+  },
+  "model.chat.stream": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, streamed chat completions with stream_options.include_usage (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "text/event-stream"},
+   "body": [
+    {"id": "chatcmpl-3", "object": "chat.completion.chunk", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "logprobs": null, "finish_reason": null}]},
+    {"id": "chatcmpl-3", "object": "chat.completion.chunk", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [{"index": 0, "delta": {"content": "Ready"}, "logprobs": null, "finish_reason": null}]},
+    {"id": "chatcmpl-3", "object": "chat.completion.chunk", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [{"index": 0, "delta": {"content": "."}, "logprobs": null, "finish_reason": "stop", "stop_reason": null}]},
+    {"id": "chatcmpl-3", "object": "chat.completion.chunk", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [], "usage": {"prompt_tokens": 14, "total_tokens": 17, "completion_tokens": 3}}
+   ]
+  },
+  "model.tools": {
+   "source": {"kind": "documentation", "ref": "vLLM tool calling, tool_choice auto with the hermes parser (https://docs.vllm.ai/en/latest/features/tool_calling.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"id": "chatcmpl-4", "object": "chat.completion", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [{"index": 0, "message": {"role": "assistant", "content": null, "tool_calls": [{"id": "chatcmpl-tool-1", "type": "function", "function": {"name": "knowledge_query", "arguments": "{\"topic\": \"James Webb Space Telescope\"}"}}]}, "logprobs": null, "finish_reason": "tool_calls", "stop_reason": null}], "usage": {"prompt_tokens": 402, "total_tokens": 427, "completion_tokens": 25}}
+  },
+  "model.tools.stream": {
+   "source": {"kind": "documentation", "ref": "vLLM tool calling, streamed tool call deltas (https://docs.vllm.ai/en/latest/features/tool_calling.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "text/event-stream"},
+   "body": [
+    {"id": "chatcmpl-5", "object": "chat.completion.chunk", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "logprobs": null, "finish_reason": null}]},
+    {"id": "chatcmpl-5", "object": "chat.completion.chunk", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [{"index": 0, "delta": {"tool_calls": [{"id": "chatcmpl-tool-2", "type": "function", "index": 0, "function": {"name": "knowledge_query"}}]}, "logprobs": null, "finish_reason": null}]},
+    {"id": "chatcmpl-5", "object": "chat.completion.chunk", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{\"topic\": \"James Webb Space Telescope\"}"}}]}, "logprobs": null, "finish_reason": null}]},
+    {"id": "chatcmpl-5", "object": "chat.completion.chunk", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [{"index": 0, "delta": {}, "logprobs": null, "finish_reason": "tool_calls", "stop_reason": null}]},
+    {"id": "chatcmpl-5", "object": "chat.completion.chunk", "created": 1764000000, "model": "qwen3-30b-a3b-instruct-2507-fp8", "choices": [], "usage": {"prompt_tokens": 402, "total_tokens": 427, "completion_tokens": 25}}
+   ]
+  },
+  "model.bad_request": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, a request field of the wrong type is refused with HTTP 400 (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 400, "headers": {"content-type": "application/json"},
+   "body": {"object": "error", "message": "invalid request", "type": "BadRequestError", "param": null, "code": 400}
+  },
+  "model.tokenize": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, POST /tokenize with messages (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"count": 0, "max_model_len": 32768, "tokens": [], "token_strs": null}
+  },
+  "model.metrics": {
+   "source": {"kind": "recording", "machine": "DGX Spark (GB10)", "date": "2026-11-23", "commit": "f310d91", "command": "GET /metrics of the local vLLM server, trimmed (tests/data/vllm_metrics.prom)"},
+   "status": 200, "headers": {"content-type": "text/plain; version=0.0.4"},
+   "body_file": "vllm_metrics.prom"
+  },
+  "model.unauthorised": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, --api-key: a request without the key is answered 401 (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 401, "headers": {"content-type": "application/json"},
+   "body": {"error": "Unauthorized"}
+  },
+  "memory.health": {
+   "source": {"kind": "code", "ref": "deploy/memory/server.py: Handler._handle"},
+   "status": 200, "headers": {"content-type": "application/json"}, "body": {"status": "ok"}
+  },
+  "memory.metrics": {
+   "source": {"kind": "code", "ref": "deploy/memory/server.py: Service.metrics"},
+   "status": 200, "headers": {"content-type": "text/plain; version=0.0.4"},
+   "body": "# TYPE vllm:num_requests_running gauge\nvllm:num_requests_running{server=\"neuroscifi-memory\"} 0.0\n# TYPE vllm:num_requests_waiting gauge\nvllm:num_requests_waiting{server=\"neuroscifi-memory\"} 0.0\n# TYPE vllm:request_success_total counter\nvllm:request_success_total{server=\"neuroscifi-memory\"} 12.0\n"
+  },
+  "memory.models": {
+   "source": {"kind": "code", "ref": "deploy/memory/server.py: Handler._handle"},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"object": "list", "data": [{"id": "qwen3-embedding-0.6b", "object": "model", "owned_by": "neuroscifi", "max_model_len": 8192}]}
+  },
+  "memory.embeddings": {
+   "source": {"kind": "code", "ref": "deploy/memory/server.py: embeddings"},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"object": "list", "model": "qwen3-embedding-0.6b", "data": [{"object": "embedding", "index": 0, "embedding": [0.6, -0.8, 0.0]}, {"object": "embedding", "index": 1, "embedding": [0.0, 0.6, 0.8]}], "usage": {"prompt_tokens": 18, "total_tokens": 18}}
+  },
+  "memory.rerank": {
+   "source": {"kind": "code", "ref": "deploy/memory/server.py: rerank"},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"model": "qwen3-reranker-0.6b", "usage": {"prompt_tokens": 120, "total_tokens": 120}, "results": [{"index": 0, "relevance_score": 0.9921}, {"index": 1, "relevance_score": 0.0004}]}
+  },
+  "memory.unauthorised": {
+   "source": {"kind": "code", "ref": "deploy/memory/server.py: Handler._refuse"},
+   "status": 401, "headers": {"content-type": "application/json"},
+   "body": {"error": {"message": "a valid API key is required", "type": "invalid_request_error", "code": "unauthorised"}}
+  },
+  "asr.health": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, GET /health (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 200, "headers": {}, "body": ""
+  },
+  "asr.models": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, GET /v1/models (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"object": "list", "data": [{"id": "whisper-large-v3-turbo", "object": "model", "created": 1764000000, "owned_by": "vllm", "root": "/models/whisper-large-v3-turbo", "parent": null, "max_model_len": 448, "permission": []}]}
+  },
+  "asr.transcriptions": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, POST /v1/audio/transcriptions with response_format json (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"text": ""}
+  },
+  "asr.metrics": {
+   "source": {"kind": "documentation", "ref": "vLLM production metrics, the request gauges and the success counter (https://docs.vllm.ai/en/latest/usage/metrics.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "text/plain; version=0.0.4"},
+   "body": "# TYPE vllm:num_requests_running gauge\nvllm:num_requests_running{engine=\"0\",model_name=\"whisper-large-v3-turbo\"} 0.0\n# TYPE vllm:num_requests_waiting gauge\nvllm:num_requests_waiting{engine=\"0\",model_name=\"whisper-large-v3-turbo\"} 0.0\n# TYPE vllm:request_success_total counter\nvllm:request_success_total{engine=\"0\",finished_reason=\"stop\",model_name=\"whisper-large-v3-turbo\"} 5.0\n"
+  },
+  "asr.unauthorised": {
+   "source": {"kind": "documentation", "ref": "vLLM OpenAI-compatible server, --api-key: a request without the key is answered 401 (https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)", "fetched": false},
+   "status": 401, "headers": {"content-type": "application/json"},
+   "body": {"error": "Unauthorized"}
+  },
+  "tts.health": {
+   "source": {"kind": "code", "ref": "deploy/voice/tts_server.py: Handler.do_GET"},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"status": "ready", "error": null, "device": "cuda", "sample_rate": 24000, "requests": 3, "failures": 0, "rtf": 0.05}
+  },
+  "tts.voices": {
+   "source": {"kind": "code", "ref": "deploy/voice/tts_server.py: Handler.do_GET"},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"voices": ["af_heart", "af_bella", "af_nicole", "af_sarah", "af_sky", "am_adam", "am_michael", "am_onyx", "bf_emma", "bf_isabella", "bm_george", "bm_lewis"], "default": "af_heart"}
+  },
+  "tts.speech": {
+   "source": {"kind": "code", "ref": "deploy/voice/tts_server.py: Handler.do_POST"},
+   "status": 200, "headers": {"content-type": "audio/wav"},
+   "body": "",
+   "note": "the stub writes a WAV of silence at 24000 Hz whose length follows the spoken text, with X-Synthesis-Seconds and X-Audio-Seconds"
+  },
+  "tts.unauthorised": {
+   "source": {"kind": "code", "ref": "deploy/voice/tts_server.py: Handler.do_GET"},
+   "status": 401, "headers": {"content-type": "application/json"},
+   "body": {"error": "unauthorised"}
+  },
+  "search.healthz": {
+   "source": {"kind": "documentation", "ref": "SearXNG, GET /healthz (https://docs.searxng.org/)", "fetched": false},
+   "status": 200, "headers": {"content-type": "text/plain"}, "body": "OK"
+  },
+  "search.config": {
+   "source": {"kind": "documentation", "ref": "SearXNG, GET /config (https://docs.searxng.org/dev/search_api.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"categories": ["general", "news", "it", "science"], "engines": [{"name": "duckduckgo", "categories": ["general"], "shortcut": "ddg", "enabled": true, "paging": true, "language_support": true, "safesearch": true, "time_range_support": true, "timeout": 3.0}, {"name": "wikipedia", "categories": ["general"], "shortcut": "wp", "enabled": true, "paging": false, "language_support": true, "safesearch": false, "time_range_support": false, "timeout": 3.0}], "plugins": [], "instance_name": "SearXNG", "locales": {}, "default_locale": "", "autocomplete": "", "safe_search": 0, "default_theme": "simple", "version": "2026.11.21+c6ee3e9fd", "brand": {}, "doi_resolvers": [], "default_doi_resolver": ""}
+  },
+  "search.search": {
+   "source": {"kind": "documentation", "ref": "SearXNG search API, format json (https://docs.searxng.org/dev/search_api.html)", "fetched": false},
+   "status": 200, "headers": {"content-type": "application/json"},
+   "body": {"query": "weather", "number_of_results": 0, "results": [{"url": "https://example.org/weather", "title": "Weather", "content": "Forecasts and observations.", "engine": "duckduckgo", "engines": ["duckduckgo"], "positions": [1], "score": 1.0, "category": "general", "publishedDate": null}], "answers": [], "corrections": [], "infoboxes": [], "suggestions": [], "unresponsive_engines": []}
+  }
+ }
+}
