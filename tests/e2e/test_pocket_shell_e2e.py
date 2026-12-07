@@ -636,8 +636,10 @@ def test_a_change_of_page_never_stops_hides_or_restarts_a_capture(spark, new_pag
     page.goto(spark.url)
     pair(page)
     start_listening(page)
-    page.evaluate("() => { window.__gum = 0; const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);"
-                  " navigator.mediaDevices.getUserMedia = (...a) => { window.__gum++; return g(...a); }; }")
+    # on MediaDevices.prototype: WebKit can collect navigator.mediaDevices' script wrapper, and a counter set on it with
+    # it, which would make the 0 below say nothing (test_console_composer_e2e.py COUNT_CAPTURES, package CW)
+    page.evaluate("() => { window.__gum = 0; const md = MediaDevices.prototype, g = md.getUserMedia;"
+                  " md.getUserMedia = function (...a) { window.__gum++; return g.apply(this, a); }; }")
     for dest in ALL + ["field"]:
         nav.go(page, dest)
         expect(page.locator("#attention")).to_be_visible()
