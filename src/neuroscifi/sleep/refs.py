@@ -207,6 +207,7 @@ SKIPS = (
     "forgotten",
     "already_queued",
     "refused_at_submit",
+    "held_for_reaching",
     "gate_closed",
     "not_observed",
     "not_recorded",
@@ -232,6 +233,8 @@ LINES = (
     "deficiency",
     "follow_ups",
     "guarded",
+    "known",
+    "not_run",
     "predictions",
     "sentinel",
     "m1",
@@ -303,6 +306,7 @@ KEYS_OWN = (
     "to",
     "since",
     "until",
+    "other",  # a count key for a word another module owns that this version does not know (refs.word)
     # phases
     "records",
     "kind",
@@ -487,6 +491,51 @@ VALUES = frozenset(
     + LINE_VALUES
     + KNOWLEDGE_STATES
     + ("schedule", "manual", "light", "standard", "deep", "none", "other")
+)
+# The keys a report line's `counts` may hold (report.line folds any other into `other`), each with plain words in
+# cli.COUNT_WORDS: governance.sweep's counts, the measurement core's families and checks, task and agenda states, the
+# source classes, proposal states and verdicts, and phases' own numbers
+SWEEP_KEYS = (
+    "expired",
+    "epochs",
+    "checkpoints_stale",
+    "streams_expired",
+    "consolidated",
+    "not_consolidated",
+    "imagined_expired",
+    "transcript_lines_repaired",
+)
+COUNT_KEYS = tuple(
+    dict.fromkeys(
+        MCS_FAMILIES
+        + ("measured", "not_enough", "compared")
+        + TASK_STATES
+        + ("tasks", "items_per_task", "calls", "avg_latency_ms")
+        + SWEEP_KEYS
+        + ("claim_links", "open_hypotheses", "contested_knowledge", "file_bytes", "rows", "growth")
+        + AGENDA_STATES
+        + SOURCE_KINDS
+        + SENTINEL_CHECKS
+        + ("promoted", "reverted", "active", "deficiencies")
+        + PROPOSAL_STATES
+        + VERDICTS
+        + ("other",)
+    )
+)
+# The words a report line's `word` may hold, each with plain words in one of cli's tables
+LINE_WORD_VALUES = tuple(
+    dict.fromkeys(
+        SKIPS
+        + LINE_VALUES
+        + AGENDA_STATES
+        + TASK_STATES
+        + MODES
+        + REFLECTION_LINES
+        + MCS_FAMILIES
+        + PLASTICITY_MODES
+        + CLOSE_REASONS
+        + ("none", "other")
+    )
 )
 # value shapes accepted besides the words: a cycle id, a 16-hex subject digest, a local date (a snapshot's day), and
 # who asked (request_by: "owner:<one lowercase word>", or the setting read off)

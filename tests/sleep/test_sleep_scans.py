@@ -175,24 +175,55 @@ def test_sleep_imports_no_measurement_and_no_model_and_only_literal_imports(path
 MCS_READS = {"neuroscifi.mcs.competence." + n for n in ("registry", "calibration", "retention", "EXTERNAL_FAMILIES")} \
     | {"neuroscifi.mcs.sentinel.check", "neuroscifi.mcs.status.plasticity_view"}
 ORCHESTRATOR_CALLS = {"neuroscifi.webcortex.orchestrator." + n for n in (
-    "prepare", "duplicate", "_within_task_count", "insert", "by_request", "get", "cancel")}
+    "prepare", "duplicate", "_within_task_count", "insert", "by_request", "get", "cancel", "screen")}
 
 
-def _reached(path, prefix):
-    tree = _tree(path)
-    bound = _bindings(tree, _package(path))
-    return {d for n in ast.walk(tree) if isinstance(n, ast.Attribute)
+def _reached(source, package, prefix):
+    """The dotted names below `prefix` a source reaches: attribute chains AND plain names bound by `from ... import
+    name` (S1C_REVIEW M5), aliases resolved through the imports."""
+    tree = ast.parse(source)
+    bound = _bindings(tree, package)
+    return {d for n in ast.walk(tree) if isinstance(n, (ast.Attribute, ast.Name))
             for d in [_dotted(n, bound)] if d and d.startswith(prefix) and d.count(".") > prefix.count(".")}
+
+
+def reach_violations(source, package="neuroscifi.sleep"):
+    """What rule 6 forbids sleep to reach: an MCS name outside MCS_READS, an orchestrator name outside
+    ORCHESTRATOR_CALLS, a webcortex function that launches research (submit, launch, idle, reflect, run) other than
+    recheck.submit."""
+    found = sorted(_reached(source, package, "neuroscifi.mcs.") - MCS_READS)
+    found += sorted(_reached(source, package, "neuroscifi.webcortex.orchestrator.") - ORCHESTRATOR_CALLS)
+    found += sorted(d for d in _reached(source, package, "neuroscifi.webcortex.")
+                    if d.rsplit(".", 1)[-1] in ("submit", "launch", "idle", "reflect", "run")
+                    and d != "neuroscifi.webcortex.recheck.submit" and d not in found)
+    return found
 
 
 @pytest.mark.parametrize("path", SLEEP, ids=lambda p: p.name)
 def test_sleep_reads_mcs_only_through_its_read_functions_and_queues_only_as_recheck_does(path):
-    assert _reached(path, "neuroscifi.mcs.") <= MCS_READS
-    assert _reached(path, "neuroscifi.webcortex.orchestrator.") <= ORCHESTRATOR_CALLS
-    reached = _reached(path, "neuroscifi.webcortex.")
-    assert not {d for d in reached if d.rsplit(".", 1)[-1] in ("submit", "launch", "idle", "reflect", "run")
-                and not d.startswith("neuroscifi.webcortex.recheck.submit")}, reached
+    assert reach_violations(path.read_text(), _package(path)) == []
     assert not [m for m in _modules(path) if m.startswith("neuroscifi.acceptance")]
+
+
+@pytest.mark.parametrize("source", [
+    # the reviewer's three planted calls (S1C_REVIEW M5), and their attribute forms
+    "from ..webcortex.orchestrator import submit as queue\n\ndef f(db):\n    queue(db, 'x', 0)\n",
+    "from ..webcortex.autonomy import idle\n\ndef f(db):\n    idle(db, 0)\n",
+    "from ..mcs.competence import record\n\ndef f(db):\n    record(db)\n",
+    "from ..webcortex import orchestrator\n\ndef f(db):\n    orchestrator.submit(db, 'x', 0)\n",
+    "from ..webcortex import autonomy as a\n\ndef f(db):\n    a.idle(db, 0)\n",
+    "from ..mcs import competence\n\ndef f(db):\n    competence.record(db)\n",
+    "from ..webcortex.scheduler import run\n\ndef f(db):\n    run(db)\n",
+])
+def test_the_reach_scan_catches_a_planted_call(source):
+    assert reach_violations(source)
+
+
+def test_the_reach_scan_passes_what_sleep_may_reach():
+    source = ("from ..webcortex import orchestrator, recheck\nfrom ..mcs.competence import registry\n\n"
+              "def f(db, pick, admitted, now):\n    orchestrator.prepare(db, 'x', now)\n"
+              "    recheck.submit(db, pick, admitted, now)\n    registry(db, as_of=now)\n")
+    assert reach_violations(source) == []
 
 
 @pytest.mark.parametrize("path", SLEEP, ids=lambda p: p.name)

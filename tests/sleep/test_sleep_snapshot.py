@@ -39,6 +39,20 @@ def _numbers_only(value):
     return isinstance(value, (int, float))
 
 
+def _every_number(value):
+    """Every number (and true/false) of a builder's value, nested objects kept, a record id left out: what the
+    snapshot must hold of it, so a dropped key is seen (S1C_REVIEW, test adequacy)."""
+    out = {}
+    for key, item in value.items():
+        if refs.BARE_ID_KEYS.fullmatch(key):
+            continue
+        if isinstance(item, (int, float)):
+            out[key] = item
+        elif isinstance(item, dict) and _every_number(item):
+            out[key] = _every_number(item)
+    return out
+
+
 @pytest.mark.parametrize(
     "observe", [False, True], ids=["mcs_observe_off", "mcs_observe_on"]
 )
@@ -54,13 +68,28 @@ def test_every_snapshot_field_equals_what_the_builder_it_names_returned(
     built = self_description.build(
         db, store.database_path(db), now, scope="owner", development=False
     )
-    for section, name in snapshot.FIELDS:
+    for (
+        section,
+        name,
+    ) in (
+        snapshot.FIELDS
+    ):  # every number the builder returned, under its own key, and nothing else
         value = built[section][name]["value"]
         copied = record["self_description"][f"{section}.{name}"]
-        assert copied == snapshot.numbers(value) and copied, (section, name)
-        assert all(value[k] == v for k, v in copied.items() if not isinstance(v, dict))
+        assert copied and copied == _every_number(value), (section, name)
     assert record["cycle"]["spent"] == {
         k: v for k, v in cycle.spent_now(db, row).items()
+    }
+    size = record["cycle"]["size"]
+    assert size == snapshot.size(db)
+    assert (
+        size["file_bytes"]
+        == db.execute("PRAGMA page_count").fetchone()[0]
+        * db.execute("PRAGMA page_size").fetchone()[0]
+    )
+    assert size["rows"] == {
+        t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+        for t in snapshot.SIZE_TABLES
     }
     assert record["cycle"]["agenda"] == agenda.counts(db)
     assert record["cycle"]["linked"] == {"queued": 2}
@@ -71,6 +100,19 @@ def test_every_snapshot_field_equals_what_the_builder_it_names_returned(
             f["family"]: f["n"] for f in reg["families"]
         }
         assert record["competence"]["strata"] == len(reg["strata"])
+        assert record["competence"]["measured"] == sum(
+            1 for s in reg["strata"] if "score" in s
+        )
+        assert record["competence"]["not_enough"] == sum(
+            1 for s in reg["strata"] if "status" in s
+        )
+        assert set(record["competence"]) == {
+            "families",
+            "strata",
+            "measured",
+            "not_enough",
+            "settled_by_the_system_itself",
+        }
         assert (
             record["competence"]["settled_by_the_system_itself"]
             == reg["settled_by_the_system_itself"]

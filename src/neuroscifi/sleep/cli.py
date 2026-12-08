@@ -75,39 +75,108 @@ WHY_WORDS = {
     "pause_waits": "the cycle is waiting, and the pause applies when it works again",
     "request_changed": "another request was made meanwhile, and that one applies",
 }
-# The wake report's line words (report.LINE) and the words that say why a step did nothing, in plain words
+# The wake report's words in plain words, one set of tables for the terminal and the console's Sleep card alike: the line words (refs.LINES and the reflection's sections), the words a line's `word` holds (why a
+# step did nothing, an agenda status, a close reason, VALUE_WORDS), the count keys (refs.COUNT_KEYS), the agenda's
+# kinds, the shipped verdicts, policy names and categories, the triggers, and a missing wake report by state
 LINE_WORDS = {
     "learned": "learned", "failed": "went wrong", "assumptions": "assumptions that changed",
     "missing": "still missing", "strategies": "research kinds", "deficiency": "weak spot",
-    "competence": "settled outcomes by family", "calibration": "calibration", "system_settled":
+    "competence": "how past research turned out, by kind", "calibration": "calibration", "system_settled":
     "outcomes the system settled itself", "tasks": "research tasks", "failures": "failed tasks",
     "refusals": "research refused", "verified_items": "items verified", "model_calls": "model calls",
     "swept": "records expired or consolidated", "duplicates": "duplicate links", "contradictions": "contradictions",
-    "growth": "growth since the last snapshot, in bytes", "gate": "research", "submitted": "research tasks queued",
-    "rechecked": "re-verifications queued", "harvested": "finished tasks taken in", "outcome": "agenda items",
-    "sources": "sources read", "follow_ups": "follow-up items written", "guarded": "follow-ups held back by the "
-    "limit of 2 per item", "predictions": "predictions of new hypotheses", "sentinel": "warnings of the checks",
-    "m1": "adaptation", "policies": "candidate policies", "no_candidate_supported": "no candidate policy is "
-    "supported yet", "candidate_supported": "candidate policies supported", "own_output": "own outputs recognised",
-    "retention": "strata compared between the last two snapshots", "knowledge_stale": "knowledge gone stale",
-    "knowledge_disputed": "knowledge disputed", "snapshot": "day's snapshot",
+    "growth": "size of what is stored, growth in bytes since the last snapshot", "gate": "research",
+    "submitted": "research tasks queued", "rechecked": "re-verifications queued", "harvested":
+    "finished tasks taken in", "outcome": "agenda items", "sources": "sources read", "follow_ups":
+    "follow-up items written", "guarded": "follow-ups held back by the limit of 2 per item", "known":
+    "follow-ups already on the agenda", "not_run": "phase that did not run", "predictions":
+    "predictions of new hypotheses", "sentinel": "warnings of the checks", "m1": "self-adjustment", "policies":
+    "candidate policies", "no_candidate_supported": "no candidate policy is supported yet", "candidate_supported":
+    "candidate policies supported", "own_output": "its own earlier answers recognised", "retention":
+    "comparison with the last snapshot", "knowledge_stale": "knowledge gone stale", "knowledge_disputed":
+    "knowledge disputed", "snapshot": "day’s snapshot",
 }
 SKIP_WORDS = {
     "no_worker": "no research worker is running", "unavailable": "a service could not be reached",
-    "web_off": "web access is off", "growth_bound": "the individual grew past its bound since the last snapshot",
-    "autonomy_off": "research on its own is not enabled", "allowance_spent": "today's research allowance is spent",
-    "nothing_admitted": "nothing was admitted", "cycle_budget_spent": "the cycle's budget is spent",
-    "cap_reached": "today's research cap is reached", "recheck_off": "re-verification is off",
-    "recheck_share": "today's re-verification share is spent", "forgotten": "you forgot a record it stood on",
+    "web_off": "web access is off", "growth_bound": "what is stored grew past its limit since the last snapshot",
+    "autonomy_off": "research on its own is not enabled", "allowance_spent": "today’s research allowance is spent",
+    "nothing_admitted": "nothing was admitted", "cycle_budget_spent": "the cycle’s budget is spent",
+    "cap_reached": "today’s research cap is reached", "recheck_off": "re-verification is off",
+    "recheck_share": "today’s re-verification share is spent", "forgotten": "you forgot a record it stood on",
     "already_queued": "the same research was already queued", "refused_at_submit": "the research was refused",
-    "gate_closed": "the step before it did not run", "not_observed": "measurement is off", "not_recorded": "not recorded", "not_measured": "not measured yet",
-    "open": "open", "within_bound": "within its bound", "over_bound": "over its bound", "written": "written",
+    "held_for_reaching": "the rest of today’s research places is kept for subjects nothing is known about yet",
+    "gate_closed": "the step before it did not run", "not_observed": "measurement is off",
+    "not_recorded": "not recorded", "not_measured": "not measured yet", "open": "open",
+    "within_bound": "within its limit", "over_bound": "over its limit", "written": "written",
     "refreshed": "refreshed",
 }
 AGENDA_WORDS = {
     "intent": "about to be queued", "submitted": "being researched", "kept_provisional": "kept (provisional)",
     "disputed": "disputed", "unresolved": "unresolved", "deferred": "deferred to a later cycle",
     "dropped": "not researched",
+}
+_TASK_STATE_WORDS = {
+    "queued": "waiting to start", "discovering": "searching", "reading": "reading", "evaluating": "weighing",
+    "synthesizing": "writing up", "completed": "completed", "partial": "partly done", "failed": "failed",
+    "cancelled": "cancelled",
+}
+_FAMILY_WORDS = {
+    "reading.next": "next readings", "change.alarm": "change alarms", "epoch.match": "period matches",
+    "retest.still_holds": "re-tests that still hold", "hypothesis": "hypotheses",
+}
+VALUE_WORDS = {
+    **_TASK_STATE_WORDS, **_FAMILY_WORDS,
+    "quick_lookup": "quick lookup", "deep_research": "deep research", "continuous": "continuous watch",
+    "comparative": "comparison", "scientific": "scientific reading", "technical": "technical reading",
+    "change_detection": "change watch", "fact_verification": "check a claim", "gap_resolution": "fill a gap",
+    "verified": "verified", "superseded": "replaced by a newer version", "prediction_failed": "predictions that failed",
+    "sentences_refused": "sentences refused", "changed_nothing": "research that changed nothing",
+    "recheck_marked": "marked for a re-check", "open_questions": "open questions",
+    "unsettled_past_due": "predictions past their date, not settled", "mode": "research kinds",
+    "mode_underperformed": "research kinds that did worse", "hypothesis_open": "hypotheses opened",
+    "hypothesis_supported": "hypotheses supported", "hypothesis_refuted": "hypotheses refuted",
+    "hypothesis_revised": "hypotheses revised", "hypothesis_abandoned": "hypotheses abandoned",
+    "off": "off", "shadow": "watching only", "propose": "proposing", "none": "no evidence yet",
+    "unreadable": "the verdicts could not be read", "submit": "submitted", "other": "other",
+}
+COUNT_WORDS = {
+    **_FAMILY_WORDS, **_TASK_STATE_WORDS, **AGENDA_WORDS,
+    "measured": "measured", "not_enough": "not enough data yet", "compared": "compared", "tasks": "tasks",
+    "items_per_task": "items per task", "calls": "calls", "avg_latency_ms": "average time per call (ms)",
+    "expired": "expired", "epochs": "periods expired", "checkpoints_stale": "resume points gone stale",
+    "streams_expired": "streams expired", "consolidated": "records consolidated",
+    "not_consolidated": "records left unconsolidated", "imagined_expired": "imagined records expired",
+    "transcript_lines_repaired": "transcript lines repaired", "claim_links": "conflicting statements",
+    "open_hypotheses": "open hypotheses", "contested_knowledge": "contested knowledge", "file_bytes": "bytes stored",
+    "rows": "records stored", "growth": "growth in bytes", "page": "web pages", "pdf": "PDF documents",
+    "api": "data services", "feed": "feeds", "text": "plain-text documents", "json": "data files",
+    "regret": "regret", "reversals": "reversals", "change_rate": "rate of change",
+    "registry_integrity": "record integrity", "promoted": "promoted", "reverted": "reverted", "active": "active",
+    "deficiencies": "weak spots", "drafted": "drafted", "experimenting": "being tried", "supported": "supported",
+    "unsupported": "not supported", "inconclusive": "inconclusive", "approved": "approved", "rejected": "rejected",
+    "applied": "applied", "retained": "kept", "rolled_back": "rolled back", "withdrawn": "withdrawn",
+    "ended": "ended", "harmful": "harmful", "void": "void", "not_run": "not run yet", "other": "other",
+}
+KIND_WORDS = {"question": "a question", "recheck": "a re-check", "hypothesis": "a hypothesis"}
+VERDICT_WORDS = {
+    "supported": "supported", "unsupported": "not supported", "harmful": "harmful", "inconclusive": "inconclusive",
+    "void": "void: the test could not count", "not_run": "not run yet",
+}
+POLICY_NAME_WORDS = {
+    "recheck_order": "the order of re-checks", "breadth_floor": "the least breadth of research",
+    "stop_rule": "when research stops", "agenda_continuity": "keeping the agenda from night to night",
+}
+CATEGORY_WORDS = {
+    "strategy": "a strategy", "parameter": "a setting", "procedure": "a procedure", "workflow": "a way of working",
+    "model_weights": "the model’s weights", "prompt_configuration": "how the model is asked",
+    "retrieval_policy": "how records are looked up",
+}
+TRIGGER_WORDS = {"schedule": "started by the schedule", "manual": "started by you"}
+NO_WAKE_WORDS = {
+    "open": "It has no wake report yet: the cycle is still open.",
+    "cancelled": "It has no wake report: a cancelled cycle writes none.",
+    "completed": "It has no wake report: its closing report could not be written.",
+    "missed": "It has no wake report: no cycle ran in this window.",
 }
 SETTING_WORDS = {  # config.ERRORS in plain words
     "unreadable": "the settings could not be read",
@@ -547,13 +616,20 @@ def _cmd_history(db, args, now):
     return {"cycles": rows}, lines
 
 
+def _said_word(word) -> str:
+    for table in (SKIP_WORDS, AGENDA_WORDS, CLOSE_WORDS, VALUE_WORDS):
+        if word in table:
+            return table[word]
+    return word
+
+
 def _line_words(entry) -> str:
     said = f"{entry['phase']}: {LINE_WORDS.get(entry['line'], entry['line'])} {entry['n']}"
     word = entry.get("word")
     if word:
-        said += f" ({SKIP_WORDS.get(word, AGENDA_WORDS.get(word, word))})"
+        said += f" ({_said_word(word)})"
     if entry.get("counts"):
-        said += "; " + ", ".join(f"{k} {v}" for k, v in sorted(entry["counts"].items()))
+        said += "; " + ", ".join(f"{COUNT_WORDS.get(k, k)} {v}" for k, v in sorted(entry["counts"].items()))
     if entry.get("refs"):
         said += "; " + " ".join(entry["refs"])
     return said
@@ -573,8 +649,8 @@ def _cmd_report(db, args, now):
              + (f", {CLOSE_WORDS.get(found['close_reason'], found['close_reason'])}." if found["close_reason"]
                 else ".")]
     wake = found["wake"]
-    if wake is None:
-        lines.append("It has no wake report: a cancelled or open cycle runs no closing report.")
+    if wake is None:  # by the cycle's state (S1C_REVIEW L4)
+        lines.append(NO_WAKE_WORDS.get(found["state"], NO_WAKE_WORDS["open"]))
     else:
         lines += [_line_words(entry) for entry in wake["lines"]]
     return {"report": found, "policies": report.policies()}, lines

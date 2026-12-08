@@ -2,6 +2,8 @@
 `sleep` section of self_description, present only while sleep is on."""
 
 import json
+import shutil
+import time
 
 import pytest
 
@@ -114,11 +116,11 @@ def test_nsf_sleep_report_says_each_line_in_plain_words(
     )
     assert "improve: no candidate policy is supported yet 0" in out
     assert any(
-        line.startswith("discover: research tasks queued 1 (fact_verification); task:")
+        line.startswith("discover: research tasks queued 1 (check a claim); task:")
         for line in out
     )
     assert any(
-        line.startswith("discover: sources read 1; page 1; task:") for line in out
+        line.startswith("discover: sources read 1; web pages 1; task:") for line in out
     )
     assert nsf(path, "report", "--cycle", row["id"], json_=True) == 0
     data = json.loads(capsys.readouterr().out)
@@ -170,6 +172,36 @@ def _described(db, now=T0 + 7200):
     return self_description.build(
         db, store.database_path(db), now, scope="owner", development=False
     )
+
+
+def test_with_sleep_off_self_description_is_byte_for_byte_what_it_was_without_sleep(
+    tmp_path, monkeypatch
+):
+    """S1C_REVIEW, test adequacy: the twin is byte equality. One individual, copied before sleep's setting is written,
+    so its paths and instance id are the same; the wall clock held; the setting's write bumps the state version once,
+    so the twin has one bare bump in its place."""
+    folder, pristine = tmp_path / "ind", tmp_path / "pristine"
+    folder.mkdir()
+    create(folder / "i.sqlite").close()
+    shutil.copytree(folder, pristine)
+    monkeypatch.setattr(time, "time", lambda: T0 + 7200)
+
+    def described(change):
+        shutil.rmtree(folder)
+        shutil.copytree(pristine, folder)
+        db = store.open_existing(folder / "i.sqlite")
+        change(db)
+        out = json.dumps(_described(db), sort_keys=True).encode()
+        db.close()
+        return out
+
+    def bump(db):
+        with store.write(db):
+            store.bump_state_version(db)
+
+    without = described(bump)
+    switched_off = described(lambda db: sleep_on(db, enabled=False))
+    assert b'"sleep"' not in without and switched_off == without
 
 
 def test_self_description_has_a_sleep_section_only_while_sleep_is_on(

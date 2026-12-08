@@ -403,6 +403,47 @@ def left(cycle: dict) -> dict:
     }
 
 
+def committed(db, cycle: dict) -> dict:
+    """What the cycle's linked tasks hold of its task, request and byte caps (S1C_REVIEW H1): a finished task what it
+    used, an unfinished one (queued included) the larger of what it used and its own budget (max_requests,
+    max_bytes), so tasks submitted together never hold more than the caps. A task whose usage or budget cannot be
+    read holds the whole cap."""
+    from ..webcortex import scheduler
+    from ..webcortex.types import TERMINAL_STATES
+
+    out = {"tasks": 0, "requests": 0, "bytes": 0}
+    rows = db.execute(
+        "SELECT t.status, t.usage, t.budget FROM sleep_agenda a JOIN web_tasks t ON t.id = a.task_id "
+        "WHERE a.last_cycle = ?",
+        (cycle["id"],),
+    ).fetchall()
+    for status, usage, budget in rows:
+        out["tasks"] += 1
+        try:
+            used, limits = json.loads(usage or "{}"), json.loads(budget or "{}")
+            held = {}
+            for key in ("requests", "bytes"):
+                held[key] = scheduler.traffic(used, key)
+                if status not in TERMINAL_STATES:
+                    held[key] = max(held[key], int(limits.get(f"max_{key}", 0) or 0))
+                if held[key] < 0:
+                    raise ValueError("negative_usage")
+        except Exception:  # noqa: BLE001 - what cannot be read holds everything: nothing more is submitted
+            held = {key: cycle["budget"][key] for key in ("requests", "bytes")}
+        for key in held:
+            out[key] += held[key]
+    return out
+
+
+def left_now(db, cycle: dict) -> dict:
+    """left(cycle), with the tasks, requests and bytes the cycle's linked tasks hold now (committed) taken off: what
+    the next submission may take."""
+    out, held = left(cycle), committed(db, cycle)
+    for key in ("tasks", "requests", "bytes"):
+        out[key] = max(0, min(out[key], cycle["budget"][key] - held[key]))
+    return out
+
+
 def linked_tasks(db, cycle_id) -> list[tuple]:
     """(task id, status, usage) of the research tasks the cycle submitted (sleep_agenda.task_id)."""
     return db.execute(

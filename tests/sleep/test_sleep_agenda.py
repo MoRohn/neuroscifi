@@ -200,6 +200,9 @@ def test_three_cycles_keep_one_agenda(db, monkeypatch):
     """No item again inside its cooldown; a deferred item goes back to admission with no order of its own; parents
     are kept; one subject is one item across the cycles."""
     ranked = research_on(db, monkeypatch, kids=(3, 4, 5))
+    sleep_on(
+        db, intensity="deep"
+    )  # room for three tasks of 20 MB in one cycle (the cycle's caps, S1C_REVIEW H1)
     ranked[:] = ranking(3, 4)
     cycle.advance(db, T0 + 60)  # cycle 1: 3 and 4
     t3, t4 = (t for t, *_ in tasks(db))

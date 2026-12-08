@@ -49,6 +49,7 @@ CLOSING = [
     ("close", "outcomes", "own"),
     ("close", "validate.records", "pure"),
     ("close", "validate.mcs", "pure"),
+    ("close", "policies", "pure"),
     ("close", "snapshot.read", "pure"),
     ("close", "snapshot.write", "own"),
     ("close", "report", "own"),
@@ -98,10 +99,14 @@ def submitted_event(db, task_id):
 def test_the_plan_registers_phases_a_to_f_with_their_kinds():
     assert [(s.phase, s.step, s.kind) for s in cycle.plan()] == PLAN
     assert [(s.phase, s.step, s.kind) for s in cycle.CLOSING] == CLOSING
-    assert {s.step for s in cycle.plan() if s.kind == "probed"} == {
-        s.step for s in cycle.plan() if not s.local
+    # remote: the probed steps, and the measurement core's reads (no local deadline: S1-C fix round, L5)
+    assert {s.step for s in cycle.plan() if not s.local} == {
+        s.step for s in cycle.plan() if s.kind == "probed"
+    } | {"competence"}
+    assert {s.step for s in cycle.CLOSING if not s.local} == {
+        "validate.mcs",
+        "snapshot.read",
     }
-    assert all(not s.local for s in cycle.CLOSING if s.step == "snapshot.read")
 
 
 def test_a_step_word_fits_the_submission_tag():
@@ -339,6 +344,9 @@ def test_a_subject_inside_its_cooldown_is_not_submitted_again(db, monkeypatch):
 
 def test_sleeps_tasks_are_charged_and_capped_like_any_curiosity_task(db, monkeypatch):
     research_on(db, monkeypatch, kids=(3, 4, 5))
+    sleep_on(
+        db, intensity="deep"
+    )  # the cycle's own caps (80 MB) leave room: the daily cap decides
     state.set_config(
         db, {"daily_autonomous": {"tasks": 2, "requests": 400, "bytes": 80_000_000}}, T0
     )
@@ -455,17 +463,9 @@ def test_recheck_runs_only_when_the_owner_turned_it_on_in_the_owners_order(
         ),
     )
 
-    def submit(db, pick, admitted, now):
-        return orchestrator.submit(
-            db,
-            f"verify item {pick['knowledge_id']}",
-            now,
-            mode="fact_verification",
-            origin=f"refresh:{pick['knowledge_id']}",
-        )
-
-    monkeypatch.setattr(recheck, "submit", submit)
-    cycle.advance(db, T0 + 60)
+    cycle.advance(
+        db, T0 + 60
+    )  # the owner's order stubbed; recheck.submit is the real one
     assert asked == [] and {x["word"] for x in lines_of(db, "rechecked")} == {
         "recheck_off"
     }
@@ -474,7 +474,7 @@ def test_recheck_runs_only_when_the_owner_turned_it_on_in_the_owners_order(
     )
     sleep_on(db2)
     research_on(db2, monkeypatch, kids=(3, 4, 6, 7))
-    monkeypatch.setattr(recheck, "enabled", lambda db: True)
+    state.set_config(db2, {"idle_recheck": True}, T0)
     cycle.advance(db2, T0 + 60)
     origins = [o for _, _, o, _ in tasks(db2)]
     assert origins[:2] == ["refresh:7", "refresh:6"] and asked
@@ -709,24 +709,9 @@ def test_a_crash_inside_the_submission_rolls_back_the_task_with_its_link(
 
 
 def test_a_recheck_link_lost_to_a_crash_is_repaired_by_the_probe(db, monkeypatch):
+    """With the real recheck.select and recheck.submit: the task is found again by the step's tag."""
     research_on(db, monkeypatch, kids=(3, 4, 7))
-    monkeypatch.setattr(recheck, "enabled", lambda db: True)
-    monkeypatch.setattr(
-        recheck,
-        "select",
-        lambda db, now, limit=1: {
-            "admitted": {"gate": None, "rule": "unified", "path": "recheck"},
-            "picks": [{"knowledge_id": 7, "key": "ostra basin 7"}],
-            "pool": 1,
-        },
-    )
-    monkeypatch.setattr(
-        recheck,
-        "submit",
-        lambda db, pick, admitted, now: orchestrator.submit(
-            db, "verify item 7", now, mode="fact_verification", origin="refresh:7"
-        ),
-    )
+    state.set_config(db, {"idle_recheck": True}, T0)
     real = phases._link_recheck
     monkeypatch.setattr(
         phases,
@@ -736,16 +721,19 @@ def test_a_recheck_link_lost_to_a_crash_is_repaired_by_the_probe(db, monkeypatch
     monkeypatch.setattr(cycle, "_holder", lambda: "first-process")
     with pytest.raises(Crash):
         cycle.advance(db, T0 + 60)
-    assert len(tasks(db)) == 1 and agenda.listing(db)[0]["status"] == "intent"
+    ((first, _, origin, _),) = tasks(db)
+    (intent,) = agenda.listing(db)
+    assert (
+        intent["status"] == "intent"
+        and origin == "refresh:" + intent["ref"].split(":")[1]
+    )
     monkeypatch.setattr(phases, "_link_recheck", real)
     monkeypatch.setattr(cycle, "_holder", lambda: "second-process")
-    cycle.advance(db, T0 + 60 + cycle.LEASE_SECONDS + 1)
-    refresh = [t for t, _, origin, _ in tasks(db) if origin == "refresh:7"]
-    assert len(refresh) == 1
-    item = agenda.by_digest(db, agenda.digest(db, "ostra basin 7"))
-    assert item["status"] == "submitted" and item["task"] == refs.ref(
-        "task", refresh[0]
-    )
+    out = cycle.advance(db, T0 + 60 + cycle.LEASE_SECONDS + 1)
+    assert [t for t, _, o, _ in tasks(db) if o == origin] == [first]  # not queued again
+    item = agenda.get(db, intent["id"])
+    assert item["status"] == "submitted" and item["task"] == refs.ref("task", first)
+    assert orchestrator.by_request(db, None, f"{out['cycle']}:recheck.1") == first
 
 
 # ---- forgetting ---------------------------------------------------------------------------------------------------------

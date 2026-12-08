@@ -12,7 +12,8 @@ The plan (phase, step word, kind):
   A reflect      report (pure)          reflection.report over the period since the last cycle: lines per kind
                                         with their references; deficiencies of a fixed vocabulary (DEFICIENCIES)
                  competence (pure)      mcs.competence registry and calibration, the system's own settlement apart;
-                                        `not_observed` while the owner's mcs_observe is off
+                                        `not_observed` while the owner's mcs_observe is off; no local deadline (its
+                                        reads grow with the measurement records: seconds on a large individual)
                  operations (pure)      research tasks of the period by state, refusals, verified items per task,
                                         model calls and latency from the inference ledger (read only)
   B consolidate  sweep (safe)           governance.sweep, the existing expiry and consolidation
@@ -22,26 +23,36 @@ The plan (phase, step word, kind):
                                         exceeding it ends phase C for this cycle (`growth_bound`)
   C discover     gate (pure)            web access on, a fresh worker heartbeat (`no_worker`), the growth bound
                  recheck.1-3 (probed)   only while the owner's idle_recheck is on: recheck.select (the owner's
-                                        recheck_order) and recheck.submit, each sized to what the cycle has left
-                 submit.1-12 (probed)   autonomy.admission(path="sleep"); the first admitted subject not handled in
-                                        this cycle is submitted as a `curiosity` task with the admission's mode and
-                                        request=ctx.tag, its decision event (autonomy.decision_inputs) and its agenda
-                                        link in the same transaction
+                                        recheck_order) and recheck.submit(request=ctx.tag), each sized to what the
+                                        cycle has left; the probe finds its task by that tag only
+                 submit.1-12 (probed)   autonomy.admission(path="sleep"); the first of the top ADMITTED subjects not
+                                        handled in this cycle is submitted as a `curiosity` task with the admission's
+                                        mode and request=ctx.tag, its decision event (autonomy.decision_inputs) and
+                                        its agenda link in the same transaction; the owner's allowance division is
+                                        honoured as autonomy.idle does
+                 (both)                 what the cycle has left is cycle.left_now: its caps less what its linked
+                                        tasks hold (a running task its own budget), so tasks queued together fit
                  harvest (own)          finished linked tasks become agenda outcomes; waits (cycle.Wait) while one
                                         still runs
-  D synthesise   read (pure)            hypotheses and contradictions this cycle's tasks produced
-                 write (own)            follow-up agenda items with their parent (the guard of spec 8)
-  E improve      read (pure)            sentinel.check, M1's standing (mcs.status.plasticity_view) and the shipped
-                                        verdicts (report.policies()); applies nothing
+  D synthesise   read (pure)            hypotheses and contradictions this cycle's tasks produced (kind, reference
+                                        and parent only: no subject digest is stored in a step result)
+                 write (own)            follow-up agenda items with their parent (the guard of spec 8), each key
+                                        read again from its reference inside this step's transaction
+  E improve      read (pure)            sentinel.check and M1's standing (mcs.status.plasticity_view); applies
+                                        nothing
   close          outcomes (own)         the agenda outcomes of tasks that finished before closing
   (F validate)   validate.records (pure)  the cycle's tasks by state, the own-output counter, knowledge that went
                                         stale or disputed since the last cycle, the growth bound
-                 validate.mcs (pure)    retention between the last two snapshots, sentinel findings
-                 snapshot.read (pure)   the day's snapshot record (snapshot.build)
+                 validate.mcs (pure)    retention between the last two snapshots, sentinel findings (no local
+                                        deadline, as competence)
+                 policies (pure)        the shipped verdicts (report.policies()) and the neutral improvement line,
+                                        reported under phase E, so a cycle that ends before E still has them
+                 snapshot.read (pure)   the day's snapshot record (snapshot.build; no local deadline)
                  snapshot.write (own)   the day's row of sleep_snapshots
                  report (own)           the wake report (report.build) into the cycle's report
 
-Phase F's steps are closing steps, so they run on every end path except a cancel (window end included).
+Phase F's steps are closing steps, so they run on every end path except a cancel (window end included); the wake
+report names each working phase that did not run (`not_run`, with the close reason).
 
 Services: no fresh worker heartbeat -> `skipped: no_worker` (scheduler.worker_status reads the heartbeat file
 against the wall clock). A model, search or memory service that cannot be reached (OSError, ConnectionError,
@@ -51,6 +62,7 @@ TimeoutError) -> `skipped: unavailable`; the cycle goes on.
 from __future__ import annotations
 
 from contextlib import closing
+from pathlib import Path
 import json
 import sqlite3
 
@@ -60,6 +72,7 @@ from .cycle import Step, Wait, register
 
 DAY = 86400.0
 SUBMITS = 12  # submission steps: the deep intensity's task budget (config.BUDGETS)
+ADMITTED = 5  # the subjects admission is asked for (its default), plus those this cycle already handled
 RECHECKS = 3  # re-verification steps, at most
 GROWTH_BOUND = {
     "file_bytes": 256 * 10**6,
@@ -251,7 +264,9 @@ def _model_calls(db, period) -> dict:
         if not ledger.exists():
             return _line("reflect", "model_calls", 0, word="not_recorded")
         with closing(
-            sqlite3.connect(f"file:{ledger}?mode=ro", uri=True, timeout=2)
+            sqlite3.connect(
+                Path(ledger).resolve().as_uri() + "?mode=ro", uri=True, timeout=2
+            )
         ) as led:
             n, avg = led.execute(
                 "SELECT count(*), avg(latency_ms) FROM calls WHERE at BETWEEN ? AND ?",
@@ -283,7 +298,7 @@ def _sweep(ctx) -> dict:
     counts = {
         k: v
         for k, v in swept.items()
-        if refs.allowed(k, key=True)
+        if k in refs.SWEEP_KEYS
         and isinstance(v, (int, float))
         and not isinstance(v, bool)
     }
@@ -426,7 +441,7 @@ def _stopped(ctx) -> str | None:
     gate = _done(ctx.db, ctx.cycle["id"], "discover", "gate") or {"stop": "gate_closed"}
     if gate.get("stop"):
         return gate["stop"]
-    left = cycle.left(ctx.cycle)
+    left = cycle.left_now(ctx.db, ctx.cycle)
     if left["tasks"] <= 0 or left["requests"] <= 0 or left["bytes"] <= 0:
         return "cycle_budget_spent"
     if _any_forgotten(ctx.db, ctx.cycle["id"]):
@@ -545,10 +560,49 @@ def _submitted(item, task_id, mode, line="submitted") -> dict:
     }
 
 
+def _division(db, now, cfg) -> tuple[int, int | None]:
+    """(held, refresh_room) of the owner's allowance division, computed as autonomy.idle computes them (ADR-064,
+    S1C_REVIEW M2): the places held for reaching and the room left for refreshing. (0, None) under "race" (the
+    default, which reads nothing) or when the division cannot be read (it then holds nothing, as in idle)."""
+    from ..webcortex import autonomy, scheduler
+
+    if (
+        cfg.allowance_division not in autonomy.DIVISIONS
+        or cfg.allowance_division == "race"
+    ):
+        return 0, None
+    try:
+        held = autonomy.division(db, now, cfg)["held"]
+        if not isinstance(held, int) or isinstance(held, bool) or held < 0:
+            raise TypeError("the division held no count")
+    except Exception:  # noqa: BLE001 - as idle(): a division that cannot be read holds nothing
+        return 0, None
+    room = (
+        int(cfg.daily_autonomous.get("tasks", 0))
+        - scheduler.autonomous_usage(db, now)["tasks"]
+    )
+    return held, max(0, room - held)
+
+
+def _refused(db, now, cfg, objective) -> str:
+    """Why prepare refused a submission with a ValidationError (S1C_REVIEW M4): `refused_at_submit` for a privacy
+    finding (the subject is then dropped), `allowance_spent` when what is left of the daily allowance is held by
+    running tasks, else `refused_at_submit`."""
+    from ..webcortex import orchestrator, scheduler
+
+    if orchestrator.screen(db, objective, cfg):
+        return "private"
+    if min(scheduler.autonomous_remaining(db, now, cfg).values()) < 1:
+        return "allowance_spent"
+    return "refused_at_submit"
+
+
 def _submit(ctx) -> dict:
     """One submission: the first subject autonomy.admission(path="sleep") admits, in its order, that this cycle has
-    not handled. Admission's gate, its cooldown (re-read here as the tick does) and the owner's caps decide; sleep
-    adds no order of its own."""
+    not handled. Admission's gate, its cooldown (re-read here as the tick does), the owner's allowance division (as
+    the idle path reads it) and the owner's caps decide; sleep adds no order of its own. Admission is asked for as
+    many more subjects as this cycle already handled, so the handled ones never keep its top places (S1C_REVIEW
+    L7)."""
     from ..instance.errors import Conflict, ValidationError, WritesPaused
     from ..webcortex import autonomy, orchestrator, scheduler, state
 
@@ -557,22 +611,38 @@ def _submit(ctx) -> dict:
     if why:
         return _skip(why)
     cfg = state.get_config(db)
+    held, refresh_room = _division(db, now, cfg)
+    handled = _handled(db, cycle_id)
     try:
-        admitted = autonomy.admission(db, now, path="sleep")
+        admitted = autonomy.admission(
+            db,
+            now,
+            path="sleep",
+            limit=ADMITTED + len(handled)
+            if refresh_room is None
+            else autonomy.MAX_CANDIDATES,
+        )
     except UNAVAILABLE:
         return _skip("unavailable")
     if admitted["gate"]:
         return _skip("allowance_spent" if autonomy.enabled(db) else "autonomy_off")
-    handled = _handled(db, cycle_id)
     picks = [
         p for p in admitted["chosen"] if agenda.digest(db, p["key"]) not in handled
     ]
+    if (
+        refresh_room is not None and refresh_room <= 0
+    ):  # refreshing may not take the places held for reaching
+        kept = [p for p in picks if autonomy.reaching(p)]
+        if picks and not kept:
+            return _skip("held_for_reaching")
+        picks = kept
+    picks = picks[:ADMITTED]
     if not picks:
         return _skip("nothing_admitted")
-    left = cycle.left(ctx.cycle)
+    left = cycle.left_now(db, ctx.cycle)
     screened, elsewhere = [], []
     for pick in picks:
-        cap = scheduler._over_cap(db, now, cfg)
+        cap = scheduler._over_cap(db, now, cfg, held=held)
         if cap:
             return _noting(_skip("cap_reached"), screened, elsewhere)
         if pick["key"] in autonomy._recent(
@@ -602,8 +672,13 @@ def _submit(ctx) -> dict:
             )
         except autonomy.BudgetRefused:
             return _noting(_skip("allowance_spent"), screened, elsewhere)
-        except ValidationError:  # the privacy screen: never sent anywhere
-            with store.write(db):
+        except ValidationError:
+            why = _refused(db, now, cfg, pick["objective"])
+            if (
+                why != "private"
+            ):  # held by running tasks, or refused: no item, nothing dropped
+                return _noting(_skip(why), screened, elsewhere)
+            with store.write(db):  # the privacy screen: never sent anywhere
                 item = agenda.place(
                     db, cycle_id, "question", ref, subject, now, status="dropped"
                 )
@@ -707,17 +782,22 @@ def _recheck(ctx) -> dict:
     cfg = state.get_config(db)
     if recheck.used_today(db, now) >= int(cfg.recheck_daily):
         return _skip("recheck_share", "rechecked")
-    left, base = cycle.left(ctx.cycle), cfg.budget_for("fact_verification")
+    left, base = cycle.left_now(db, ctx.cycle), cfg.budget_for("fact_verification")
     if base.max_requests > left["requests"] or base.max_bytes > left["bytes"]:
         return _skip("cycle_budget_spent", "rechecked")
-    if scheduler._over_cap(db, now, cfg):
+    held, refresh_room = _division(db, now, cfg)
+    if (
+        refresh_room is not None and refresh_room <= 0
+    ):  # a re-check refreshes: never a place held for reaching
+        return _skip("held_for_reaching", "rechecked")
+    if scheduler._over_cap(db, now, cfg, held=held):
         return _skip("cap_reached", "rechecked")
-    chosen = recheck.select(db, now, limit=RECHECKS)
+    handled = _handled(db, cycle_id)
+    chosen = recheck.select(db, now, limit=RECHECKS + len(handled))
     if chosen["admitted"]["gate"]:
         return _skip(
             "allowance_spent" if autonomy.enabled(db) else "autonomy_off", "rechecked"
         )
-    handled = _handled(db, cycle_id)
     cooling = autonomy._recent(db, now, float(autonomy.policy(db)["cooldown"]))
     picks = [
         p
@@ -738,18 +818,23 @@ def _recheck(ctx) -> dict:
     if item is None:
         return _skip("forgotten", "rechecked")
     try:
-        task = recheck.submit(db, pick, chosen["admitted"], now)
+        task = recheck.submit(db, pick, chosen["admitted"], now, request=ctx.tag)
     except Conflict:
-        with store.write(db):
-            agenda.settle(db, item, "dropped", now)
-        return _skip("already_queued", "rechecked") | {"refused": [item]}
+        why = "already_queued"
     except autonomy.BudgetRefused:
-        return _skip("allowance_spent", "rechecked")
-    except (NotFound, ValidationError, WritesPaused):
-        with store.write(db):
-            agenda.settle(db, item, "dropped", now)
-        return _skip("refused_at_submit", "rechecked") | {"refused": [item]}
-    return _link_recheck(ctx, item, task["id"])
+        why = "allowance_spent"
+    except ValidationError:
+        why = _refused(db, now, cfg, pick.get("statement") or "")
+        why = "refused_at_submit" if why == "private" else why
+    except (NotFound, WritesPaused):
+        why = "refused_at_submit"
+    else:
+        return _link_recheck(ctx, item, task["id"])
+    with store.write(
+        db
+    ):  # the intent is settled: no later step or pass can take it over (S1C_REVIEW M1)
+        agenda.settle(db, item, "dropped", now)
+    return _skip(why, "rechecked") | {"refused": [item]}
 
 
 def _link_recheck(ctx, item, task_id) -> dict:
@@ -763,6 +848,11 @@ def _link_recheck(ctx, item, task_id) -> dict:
 
 
 def _recheck_probe(ctx) -> dict | None:
+    """Did this step's re-check happen? Its mark; else the task recheck.submit queued with this step's tag (never
+    another task of the same item: S1C_REVIEW M1), linked to this cycle's intent on that item (the repair of a
+    crash between the submission and the link)."""
+    from ..webcortex import orchestrator
+
     db, cycle_id = ctx.db, ctx.cycle["id"]
     mark = _mark_of(db, cycle_id, "recheck", _number(ctx))
     if mark is not None:
@@ -772,24 +862,45 @@ def _recheck_probe(ctx) -> dict | None:
             "SELECT task_id FROM sleep_agenda WHERE id=?", (mark[2],)
         ).fetchone()[0]
         return _submitted(mark[2], task_id, "fact_verification", "rechecked")
-    pending = agenda.pending_intent(db, cycle_id, "recheck")
-    if pending is None:
+    task_id = orchestrator.by_request(db, None, ctx.tag)
+    if task_id is None:
         return None
-    kid = pending["ref"].partition(":")[2]
-    row = db.execute(
-        "SELECT id FROM web_tasks t WHERE origin=? AND created_at>=? AND NOT EXISTS (SELECT 1 FROM "
-        "sleep_agenda a WHERE a.task_id=t.id) ORDER BY created_at DESC LIMIT 1",
-        (f"refresh:{kid}", ctx.cycle["opened_at"]),
-    ).fetchone()
-    return None if row is None else _link_recheck(ctx, pending["id"], row[0])
+    origin = db.execute(
+        "SELECT origin FROM web_tasks WHERE id=?", (task_id,)
+    ).fetchone()[0]
+    kid = int(origin.partition(":")[2]) if origin.partition(":")[2].isdigit() else -1
+    with store.write(
+        db
+    ):  # the item of the task's knowledge (its intent, or placed again), held now
+        key = db.execute("SELECT key FROM web_knowledge WHERE id=?", (kid,)).fetchone()
+        item = None
+        if key is not None and _valid("knowledge", kid):
+            item = agenda.place(
+                db,
+                cycle_id,
+                "recheck",
+                refs.ref("knowledge", kid),
+                agenda.digest(db, key[0]),
+                ctx.now,
+            )
+    return (
+        _skip("forgotten", "rechecked")
+        if item is None
+        else _link_recheck(ctx, item, task_id)
+    )
 
 
 def _outcome(status, result) -> str | None:
     """The agenda outcome of a linked task in `status` (None: not finished). A cancelled task (window end, the
-    owner) is `deferred`, never an outcome."""
+    owner) is `deferred`, never an outcome. Knowledge kept (provisional), strengthened or kept as a new version
+    (superseded: S1C_REVIEW L8) is `kept_provisional`."""
     if status in ("completed", "partial"):
         found = (json.loads(result or "{}") or {}).get("consolidation") or {}
-        if found.get("provisional") or found.get("strengthened"):
+        if (
+            found.get("provisional")
+            or found.get("strengthened")
+            or found.get("superseded")
+        ):
             return "kept_provisional"
         if found.get("contested"):
             return "disputed"
@@ -848,37 +959,28 @@ def _harvest(ctx):
 
 def _synth_read(ctx) -> dict:
     """The hypotheses and the contradicted claims this cycle's tasks produced, each with the agenda item of the task
-    that produced it (its parent) and its subject's digest."""
+    that produced it (its parent). No subject digest: a step result keeps references only, and synthesise.write
+    reads each key again where it writes (S1C_REVIEW M3)."""
     db, out = ctx.db, []
     rows = db.execute(
-        "SELECT h.id, h.key, a.id FROM web_hypotheses h JOIN sleep_agenda a ON a.task_id=h.task_id "
+        "SELECT h.id, a.id FROM web_hypotheses h JOIN sleep_agenda a ON a.task_id=h.task_id "
         "WHERE a.last_cycle=? ORDER BY h.id",
         (ctx.cycle["id"],),
     ).fetchall()
-    for hid, key, parent in rows:
+    for hid, parent in rows:
         out.append(
-            {
-                "kind": "hypothesis",
-                "ref": refs.ref("hypothesis", hid),
-                "digest": agenda.digest(db, key),
-                "parent": parent,
-            }
+            {"kind": "hypothesis", "ref": refs.ref("hypothesis", hid), "parent": parent}
         )
     rows = db.execute(
-        "SELECT DISTINCT c.id, c.key, a.id FROM web_claim_links l JOIN sleep_agenda a ON "
+        "SELECT DISTINCT c.id, a.id FROM web_claim_links l JOIN sleep_agenda a ON "
         "a.task_id=l.task_id JOIN web_claims c ON c.id=l.src WHERE l.kind='contradicts' AND "
         "l.src_kind='claim' AND a.last_cycle=? ORDER BY c.id",
         (ctx.cycle["id"],),
     ).fetchall()
-    for cid, key, parent in rows:
+    for cid, parent in rows:
         if _valid("claim", cid):
             out.append(
-                {
-                    "kind": "question",
-                    "ref": refs.ref("claim", cid),
-                    "digest": agenda.digest(db, key),
-                    "parent": parent,
-                }
+                {"kind": "question", "ref": refs.ref("claim", cid), "parent": parent}
             )
     predictions = db.execute(
         "SELECT count(*) FROM web_predictions p JOIN web_hypotheses h ON h.id=p.hypothesis_id "
@@ -893,32 +995,52 @@ def _synth_write(ctx) -> dict:
         "items": [],
         "predictions": 0,
     }
-    made, guarded = [], 0
+    db, cycle_id = ctx.db, ctx.cycle["id"]
+    made, guarded, known = [], 0, 0
     for entry in read["items"]:
-        if not all(
-            isinstance(entry.get(k), str) for k in ("kind", "ref", "digest", "parent")
-        ):
+        if not all(isinstance(entry.get(k), str) for k in ("kind", "ref", "parent")):
+            continue
+        key = _key_of(
+            db, entry["ref"]
+        )  # read here, inside this step's write transaction
+        if key is None:  # forgotten since the read
+            continue
+        subject = agenda.digest(db, key)
+        if (
+            agenda.by_digest(db, subject) is not None
+        ):  # the agenda already holds this subject (S1C_REVIEW L2)
+            known += 1
+            continue
+        if not agenda.guard_allows(db, cycle_id, entry["parent"]):
+            guarded += 1
             continue
         item = agenda.follow_up(
-            ctx.db,
-            ctx.cycle["id"],
-            entry["kind"],
-            entry["ref"],
-            entry["digest"],
-            entry["parent"],
-            ctx.now,
+            db, cycle_id, entry["kind"], entry["ref"], subject, entry["parent"], ctx.now
         )
-        if item is None:
-            guarded += 1
-        else:
+        if item is not None:
             made.append(item)
     return {
         "lines": [
             _line("synthesise", "follow_ups", len(made), made),
             _line("synthesise", "guarded", guarded),
+            _line("synthesise", "known", known),
             _line("synthesise", "predictions", read.get("predictions", 0)),
         ]
     }
+
+
+def _key_of(db, ref) -> str | None:
+    """The subject key of a hypothesis or a claim reference, or None when the record is no longer held."""
+    kind, _, rid = ref.partition(":")
+    if kind == "hypothesis":
+        row = db.execute("SELECT key FROM web_hypotheses WHERE id=?", (rid,)).fetchone()
+    elif kind == "claim":
+        row = db.execute(
+            "SELECT key FROM web_claims WHERE id=? LIMIT 1", (rid,)
+        ).fetchone()
+    else:
+        row = None
+    return None if row is None else row[0]
 
 
 # ---- E. improve -----------------------------------------------------------------------------------------------------
@@ -963,27 +1085,30 @@ def _improve(ctx) -> dict:
             },
         )
     )
+    return {"lines": lines}
+
+
+def _policies(ctx) -> dict:
+    """Phase E's shipped verdicts and the neutral improvement line, read at closing (pure, cheap, no task), so they
+    are in every wake report, a window that ends during harvest included (S1C_REVIEW L3)."""
     shipped = report.policies()
     verdicts = {}
     for p in shipped["policies"]:
         verdicts[p["verdict"]] = verdicts.get(p["verdict"], 0) + 1
-    lines.append(
-        _line(
-            "improve",
-            "policies",
-            len(shipped["policies"]),
-            counts=verdicts,
-            word=refs.word(shipped["evidence"]),
-        )
-    )
     supported = shipped["supported"]
-    lines.append(
-        _line("improve", "candidate_supported", len(supported))
-        if supported
-        else _line("improve", "no_candidate_supported", 0)
-    )
     return {
-        "lines": lines,
+        "lines": [
+            _line(
+                "improve",
+                "policies",
+                len(shipped["policies"]),
+                counts=verdicts,
+                word=refs.word(shipped["evidence"]),
+            ),
+            _line("improve", "candidate_supported", len(supported))
+            if supported
+            else _line("improve", "no_candidate_supported", 0),
+        ],
         "policies": [[p["policy"], p["verdict"]] for p in shipped["policies"]],
     }
 
@@ -1122,7 +1247,9 @@ def _report(ctx) -> dict:
 # ---- the plan ---------------------------------------------------------------------------------------------------------
 
 register(Step("reflect", "report", "pure", _reflect_report))
-register(Step("reflect", "competence", "pure", _reflect_competence))
+# the measurement core's reads grow with the evidence (about 10 s at a million rows: S1-C fix round, L5); a pure step
+# that calls them has no local deadline (it reads a snapshot and holds no lock), so a large individual never fails it
+register(Step("reflect", "competence", "pure", _reflect_competence, local=False))
 register(Step("reflect", "operations", "pure", _reflect_operations))
 register(Step("consolidate", "sweep", "safe", _sweep))
 register(Step("consolidate", "lists", "pure", _lists))
@@ -1156,7 +1283,8 @@ register(Step("synthesise", "write", "own", _synth_write))
 register(Step("improve", "read", "pure", _improve))
 register(Step("close", "outcomes", "own", _outcomes))
 register(Step("close", "validate.records", "pure", _validate_records))
-register(Step("close", "validate.mcs", "pure", _validate_mcs))
+register(Step("close", "validate.mcs", "pure", _validate_mcs, local=False))
+register(Step("close", "policies", "pure", _policies))
 register(Step("close", "snapshot.read", "pure", _snapshot_read, local=False))
 register(Step("close", "snapshot.write", "own", _snapshot_write))
 register(Step("close", "report", "own", _report))

@@ -46,7 +46,8 @@ POLICY_FILE = ("data", "policy_verdicts.json")
 
 
 def line(phase, name, n=0, found=(), *, word=None, counts=None) -> dict:
-    """One report line (the module docstring's LINE)."""
+    """One report line (the module docstring's LINE). A count under a key outside refs.COUNT_KEYS is added to
+    `other`, so every count key has plain words (cli.COUNT_WORDS)."""
     out = {
         "phase": phase,
         "line": name,
@@ -56,7 +57,10 @@ def line(phase, name, n=0, found=(), *, word=None, counts=None) -> dict:
     if word is not None:
         out["word"] = word
     if counts is not None:
-        out["counts"] = counts
+        out["counts"] = {}
+        for key, value in counts.items():
+            key = key if key in refs.COUNT_KEYS else "other"
+            out["counts"][key] = out["counts"].get(key, 0) + value
     return out
 
 
@@ -118,6 +122,8 @@ def _order() -> dict:
 
 def build(db, cycle_row) -> dict:
     """The wake report of `cycle_row` (cycle.get's dict) from its step rows, its agenda items and its linked tasks."""
+    from . import cycle
+
     cycle_id = cycle_row["id"]
     order = _order()
     rows = db.execute(
@@ -144,12 +150,18 @@ def build(db, cycle_row) -> dict:
                 _empty(entry) and entry in lines
             ):  # one line per repeated skip
                 lines.append(entry)
+    reason = cycle_row["report"].get("closing") or "work_done"
+    for phase in dict.fromkeys(
+        s.phase for s in cycle.plan()
+    ):  # a working phase with no step row did not run
+        if phase not in phases:  # (S1C_REVIEW L3): said, with why the cycle closed
+            lines.append(line(phase, "not_run", 0, word=refs.word(reason)))
     lines += _outcomes(db, cycle_id)
     return {
         "version": VERSION,
         "cycle": cycle_id,
         "trigger": cycle_row["trigger"],
-        "close_reason": cycle_row["report"].get("closing") or "work_done",
+        "close_reason": reason,
         "phases": phases,
         "lines": lines,
     }
