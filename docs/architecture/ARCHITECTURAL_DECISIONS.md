@@ -9154,8 +9154,10 @@ of re-checks showed a held-out gain (ADR-060; `docs/sleep/BASELINE.md`).
 3. It is driven by the existing tick: `sleep.cycle.advance` is the first line of `scheduler.tick`, and `nsf start`
    runs `nsf sleep tick`. No new unit and no new dependency.
 4. Boundaries, each enforced by a scan test: `sleep/` reads MCS only through named read-only hooks; `mcs/`,
-   `instance/store.py` and `instance/schema.py` never import `sleep` (the pinned closure of `mcs.session` does not
-   grow); `sleep/` never imports `neuroscifi.acceptance`, writes no evidence-side table, and calls none of
+   `instance/store.py` and `instance/schema.py` never import `sleep`, so importing `mcs.session` loads no sleep
+   module. The static import walk that pins files for an MCS look already reaches `webcortex/scheduler.py`; since
+   the tick calls sleep, that walk reaches `sleep/` too, and sleep's files are pinned with the rest. `sleep/`
+   therefore imports only by literal import statements. `sleep/` never imports `neuroscifi.acceptance`, writes no evidence-side table, and calls none of
    `evidence.observe`, `knowledge.decide`, `consolidate.run`, `strategies.record`, `mcs.session.once`,
    `sentinel.enforce`. No model call in the first run.
 5. Schema 27 adds `sleep_cycles`, `sleep_steps`, `sleep_agenda` and `sleep_snapshots`. `MCS_LAST_VERSION` stays 26; a
