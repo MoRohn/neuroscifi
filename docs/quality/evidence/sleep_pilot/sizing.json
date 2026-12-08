@@ -1,0 +1,264 @@
+{
+ "calibration_E": {
+  "brier": 0.2036,
+  "constant": 0.2155
+ },
+ "instances": 16,
+ "matrix_sd": {
+  "round_robin": {
+   "BWT": 0.0983,
+   "FG": 0.0898
+  },
+  "shipped+idle": {
+   "BWT": 0.0854,
+   "FG": 0.0793
+  }
+ },
+ "means": {
+  "round_robin": {
+   "BR": 0.7616,
+   "BWT": -0.1941,
+   "D1": 0.7536,
+   "D2": 0.7208,
+   "D3": 0.6701,
+   "FG": 0.2144,
+   "GE": 0.7396,
+   "GS": 0.7617,
+   "MIN_D": 0.5907,
+   "PA": 0.7523,
+   "ST": 0.2427,
+   "SY": 0.7703,
+   "mean_correct": 0.7536
+  },
+  "shipped": {
+   "BR": 0.6179,
+   "D1": 0.6058,
+   "D2": 0.5767,
+   "D3": 0.4888,
+   "GE": 0.5793,
+   "GS": 0.5609,
+   "MIN_D": 0.428,
+   "PA": 0.5861,
+   "ST": 0.2574,
+   "SY": 0.579,
+   "mean_correct": 0.6058
+  },
+  "shipped+idle": {
+   "BR": 0.6401,
+   "BWT": -0.2469,
+   "D1": 0.6293,
+   "D2": 0.6028,
+   "D3": 0.525,
+   "FG": 0.263,
+   "GE": 0.6066,
+   "GS": 0.6133,
+   "MIN_D": 0.4447,
+   "PA": 0.6187,
+   "ST": 0.2814,
+   "SY": 0.6243,
+   "mean_correct": 0.6293
+  }
+ },
+ "paired": {
+  "shipped+idle - round_robin": {
+   "BR": {
+    "max": -0.0817,
+    "mean": -0.1215,
+    "min": -0.189,
+    "sd": 0.0279,
+    "unchanged": 0
+   },
+   "D1": {
+    "max": -0.0794,
+    "mean": -0.1242,
+    "min": -0.1906,
+    "sd": 0.0285,
+    "unchanged": 0
+   },
+   "D2": {
+    "max": -0.0279,
+    "mean": -0.1181,
+    "min": -0.2537,
+    "sd": 0.0627,
+    "unchanged": 0
+   },
+   "D3": {
+    "max": 0.2267,
+    "mean": -0.145,
+    "min": -0.4336,
+    "sd": 0.1976,
+    "unchanged": 0
+   },
+   "GE": {
+    "max": 0.0257,
+    "mean": -0.133,
+    "min": -0.2879,
+    "sd": 0.0833,
+    "unchanged": 0
+   },
+   "GS": {
+    "max": 0.0181,
+    "mean": -0.1484,
+    "min": -0.2885,
+    "sd": 0.0934,
+    "unchanged": 0
+   },
+   "MIN_D": {
+    "max": -0.0717,
+    "mean": -0.146,
+    "min": -0.2008,
+    "sd": 0.0377,
+    "unchanged": 0
+   },
+   "PA": {
+    "max": -0.0485,
+    "mean": -0.1336,
+    "min": -0.2481,
+    "sd": 0.0492,
+    "unchanged": 0
+   },
+   "ST": {
+    "max": 0.0894,
+    "mean": 0.0386,
+    "min": -0.0095,
+    "sd": 0.0265,
+    "unchanged": 0
+   },
+   "SY": {
+    "max": 0.0545,
+    "mean": -0.1461,
+    "min": -0.2863,
+    "sd": 0.0949,
+    "unchanged": 0
+   }
+  },
+  "shipped+idle - shipped": {
+   "BR": {
+    "max": 0.0661,
+    "mean": 0.0222,
+    "min": 0.0,
+    "sd": 0.0208,
+    "unchanged": 4
+   },
+   "D1": {
+    "max": 0.0639,
+    "mean": 0.0235,
+    "min": 0.0,
+    "sd": 0.0207,
+    "unchanged": 4
+   },
+   "D2": {
+    "max": 0.1481,
+    "mean": 0.0261,
+    "min": -0.0277,
+    "sd": 0.0463,
+    "unchanged": 5
+   },
+   "D3": {
+    "max": 0.4438,
+    "mean": 0.0363,
+    "min": -0.2433,
+    "sd": 0.1513,
+    "unchanged": 8
+   },
+   "FG": {
+    "mean": 0.0057,
+    "sd": 0.031
+   },
+   "GE": {
+    "max": 0.1261,
+    "mean": 0.0273,
+    "min": -0.0391,
+    "sd": 0.0485,
+    "unchanged": 5
+   },
+   "GS": {
+    "max": 0.2531,
+    "mean": 0.0524,
+    "min": -0.0374,
+    "sd": 0.0849,
+    "unchanged": 6
+   },
+   "MIN_D": {
+    "max": 0.0902,
+    "mean": 0.0167,
+    "min": -0.0112,
+    "sd": 0.0277,
+    "unchanged": 4
+   },
+   "PA": {
+    "max": 0.1205,
+    "mean": 0.0326,
+    "min": -0.0129,
+    "sd": 0.0406,
+    "unchanged": 4
+   },
+   "ST": {
+    "max": 0.0846,
+    "mean": 0.024,
+    "min": 0.0,
+    "sd": 0.0253,
+    "unchanged": 4
+   },
+   "SY": {
+    "max": 0.206,
+    "mean": 0.0453,
+    "min": -0.0638,
+    "sd": 0.0783,
+    "unchanged": 6
+   },
+   "brier": {
+    "mean": 0.0059,
+    "sd": 0.0082
+   }
+  }
+ },
+ "record_learning_cycles_development": {
+  "dev-churn": {
+   "diff": [
+    -0.2064,
+    -0.1127,
+    -0.0757
+   ],
+   "mean": -0.1316,
+   "sd": 0.0674
+  },
+  "dev-steady": {
+   "diff": [
+    -0.2016,
+    -0.1401,
+    -0.1727
+   ],
+   "mean": -0.1715,
+   "sd": 0.0308
+  }
+ },
+ "runtime": {
+  "runs_14": 32,
+  "runs_30": 8,
+  "wall_14_max": 1.095,
+  "wall_14_mean": 0.965,
+  "wall_30_max": 2.471,
+  "wall_30_mean": 2.291
+ },
+ "sizing": {
+  "alpha": 0.01,
+  "delta": 0.02,
+  "formula": "stats.instances_for_gain(0.02, sd_used, 0.01) = stats.instances_needed(2 * 0.02 / (1.2 * sd_used), 0.01, 0.8, 2)",
+  "mde_at_n_in_sd": 0.675,
+  "metric": "PA",
+  "n": 29,
+  "power": 0.8,
+  "powered_at": 2.0,
+  "sd_by_pair": {
+   "shipped+idle - round_robin": 0.0492,
+   "shipped+idle - shipped": 0.0406
+  },
+  "sd_used": 0.0492,
+  "spread_factor": 1.2
+ },
+ "source": [
+  "pilot_14.json",
+  "pilot_30.json"
+ ]
+}
