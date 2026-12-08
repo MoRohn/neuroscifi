@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "evidence": "none",
+  "policies": [
+    {"policy": "recheck_order", "category": "strategy", "verdict": "not_run"},
+    {"policy": "breadth_floor", "category": "parameter", "verdict": "not_run"},
+    {"policy": "stop_rule", "category": "procedure", "verdict": "not_run"},
+    {"policy": "agenda_continuity", "category": "workflow", "verdict": "not_run"}
+  ],
+  "model_weights": []
+}

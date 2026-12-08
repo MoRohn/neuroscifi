@@ -1,7 +1,7 @@
 """What a forget does to every table (MCS ruling R7): one rule per table of every SQLite file the product owns.
 
 The individual's own file (schema.MIGRATIONS: the core, the Web Cortex, voice, research nodes, the imagined store, the
-artifact index and MCS all live there) and each file kept beside it (the artifact bytes, the public web cache, the Pocket
+artifact index, MCS and sleep all live there) and each file kept beside it (the artifact bytes, the public web cache, the Pocket
 pairing file, the model-call ledger) are listed in RULES, one entry per table. FILES lists the files the product
 writes that are not SQLite and can carry the owner's text (logs, archives, exports, set-aside copies), one rule each. Each entry has exactly one kind (KINDS)
 and carries its evidence: the functions that do it (`by`, "module:qualname"), the functions that do the same in a
@@ -71,7 +71,7 @@ class Gap:
 
 DATABASES = {
     "individual": "The individual's own file `<name>.sqlite` (schema.MIGRATIONS: core, Web Cortex, voice, research "
-                  "nodes, imagined store, artifact index, MCS). In every checkpoint archive; a restore or rewrite replays "
+                  "nodes, imagined store, artifact index, MCS, sleep). In every checkpoint archive; a restore or rewrite replays "
                   "the live file's forgets into the copy (checkpoints._replay).",
     "artifacts": "The artifact store `<stem>.artifacts.sqlite` (artifacts/store.py): bytes, text layers and "
                  "specifications of what the index in the individual names. Never in an archive; a restore gives the "
@@ -222,6 +222,9 @@ _VOICE_NO_DANGLING = _VOICE_REACH + "test_no_reply_names_a_prompt_that_does_not_
 _VOICE_LINK_KEPT = _VOICE_REACH + "test_a_kept_reply_loses_its_link_to_a_prompt_a_later_forget_removed"
 _ROW_REMOVED = _REACH + "test_a_settings_row_the_live_file_does_not_hold_leaves_the_copy"
 _NO_RECORD_IN_COPY = _REACH + "test_a_restored_or_rewritten_copy_holds_no_pending_clean_up"
+_SLEEP = "tests/sleep/test_sleep_schema.py::"
+_SLEEP2 = "tests/sleep/test_sleep_review2.py::"
+_SLEEP_REPLAY = ("instance.governance:_premise_cascade", *_WEB_REPLAY)
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
 INDIVIDUAL = {
@@ -968,6 +971,58 @@ INDIVIDUAL = {
               _MCS_W4 + "test_an_expiry_that_catches_up_a_missed_forget_counts_each_under_its_own_word",
               _MCS_W4 + "test_a_forget_that_catches_up_a_missed_expiry_counts_each_under_its_own_word",
               "tests/mcs/test_schema_23.py::test_a_count_is_only_ever_raised_and_kept")),
+    # ---- Sleep (migration 27) ----
+    "sleep_cycles": Rule(
+        "scrub", "One row per sleep cycle (and per scheduled window that passed without one): times, fixed words, the "
+        "lease and budgets as numbers. Its report loses every string and every key that contains a reference to a "
+        "record a forget removed or to a deleted agenda item, live and in a restored copy; its counts stay (numbers, "
+        "nothing of what was forgotten). The convention: inside the sleep tables' JSON a reference is a whole string "
+        "\"<kind>:<id>\", a kind of schema.SLEEP_REF_TABLES with an id of the shape schema.SLEEP_REF_ID gives it "
+        "(digits for knowledge, hypothesis, prediction and feedback; 24 hex for a claim; a uuid for a task), or an "
+        "agenda id; object keys are fixed words, never references; the writers check every value with one helper "
+        "(sleep/refs.py). The scrub fails safe for a writer that broke it: a reference of that shape anywhere inside a "
+        "string or a key, in any case, removes it when its record is not held. A fixed word of the form "
+        "\"<kind>:<word>\" whose word cannot be an id of that kind (\"knowledge:accepted\", \"task:skipped\") is no "
+        "reference and stays. A bare id of a task or a claim (a uuid, a run of exactly 24 hex) anywhere inside a "
+        "string or a key removes it too when no such record is held; a bare integer cannot be told from a count by "
+        "any scrub: that is why the writers' helper refuses one. Only the values whose text may hold a reference are "
+        "parsed at each forget. A value the scrub cannot read (nested too deep, not JSON Python reads) "
+        "or rewrite becomes {}: the forget always wins. No value names an imagined record or an artifact (CHECK).",
+        columns=("report",), by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
+        test=(_SLEEP + "test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored",
+              _SLEEP + "test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one",
+              _SLEEP + "test_the_scrub_fails_safe_on_a_reference_inside_other_text",
+              _SLEEP + "test_the_scrub_keeps_fixed_words_shaped_like_a_reference",
+              _SLEEP + "test_a_value_the_scrub_cannot_read_or_rewrite_never_blocks_a_forget",
+              _SLEEP2 + "test_the_scrub_finds_a_bare_id_inside_any_string",
+              _SLEEP2 + "test_the_prefilter_still_reads_a_reference_hidden_by_an_escape_or_a_non_ascii_letter",
+              _SLEEP2 + "test_a_move_merges_into_the_report_as_stored_never_the_copy_read_at_the_boundary")),
+    "sleep_steps": Rule(
+        "scrub", "The step ledger of each cycle: fixed words, tries and times. Its result loses every string and key "
+        "that contains a reference to a record a forget removed, as a cycle's report does (the same convention).",
+        columns=("result",), by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
+        test=(_SLEEP + "test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored",
+              _SLEEP + "test_a_value_the_scrub_cannot_read_or_rewrite_never_blocks_a_forget",
+              _SLEEP2 + "test_a_step_result_never_stores_a_reference_forgotten_while_the_step_ran")),
+    "sleep_agenda": Rule(
+        "orphan", "The research agenda: an item whose `ref` (the record it stands on) or research task is no longer "
+        "held is deleted, and an item it led to loses the link to it. No question text is stored (it is rebuilt from "
+        "`ref`). When an item goes while its research task is held and unfinished, that task's cancel is requested "
+        "first, so it stops at its next check. Its subject_digest is an instance-salted digest of the subject's key; a partner forget relabels the "
+        "key where it stands elsewhere but never reaches this table, so the digest of a subject whose text held the "
+        "name stays and can confirm a guessed subject, name included, to whoever holds the file (gap "
+        "relabels_confirmable_by_guess).",
+        by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
+        test=(_SLEEP + "test_an_agenda_item_on_forgotten_research_goes_live_and_restored",
+              _SLEEP + "test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one",
+              _SLEEP2 + "test_forgetting_an_items_record_requests_the_cancel_of_its_unfinished_task",
+              _SLEEP2 + "test_a_cancel_that_fails_never_blocks_the_forget_and_leaves_the_stop_flag")),
+    "sleep_snapshots": Rule(
+        "scrub", "One dated copy a day of numbers, counts and ids the existing builders returned. Its record loses "
+        "every string and key that contains a reference to a record a forget removed, as a cycle's report does (the "
+        "same convention).",
+        columns=("record",), by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
+        test=(_SLEEP + "test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored",)),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
@@ -1156,6 +1211,8 @@ SETTINGS = {
     "voice_handoff": ("kept", "A microphone hand-off request, valid for a minute."),
     "webcortex.renders": ("kept", "The day's count of page renders: a budget, like the autonomy ledger, not a "
                           "choice."),
+    "sleep": ("carried", "The sleep settings (sleep/config.py): the schedule and the switches; no content of the "
+              "owner's."),
 }
 
 # Files the product writes that are not SQLite and can hold the owner's text or what was derived from it, by path
@@ -1247,7 +1304,7 @@ GAPS = {
     "relabels_confirmable_by_guess": Gap(
         tables=(("individual", "forgotten_roots"), ("individual", "web_forgotten"), ("individual", "deletion_log"),
                 ("individual", "web_knowledge"), ("individual", "meta"), ("individual", "voice_segments"),
-                ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
+                ("individual", "sleep_agenda"), ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
         survives="A relabel is a salted digest of what was forgotten: `partner:#<digest>` and `camera:#<digest>` where "
                  "a forgotten name stood (every scrubbed column, forgotten_roots, deletion_log), the suffix "
                  "` #<digest of the old key>` of a relabelled subject key (web_knowledge and every copy of the key), "

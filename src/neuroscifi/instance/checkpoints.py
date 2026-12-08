@@ -296,6 +296,8 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 #   inference, inference:embed, inference:rerank   the answer model and the memory models (inference/config.py)
 #   semantic             the memory settings (webcortex/semantic.py)
 #   semantic_setup       what `nsf setup` wrote to the memory settings, by which setup tells the owner's edits
+#   sleep                the sleep schedule and switches (sleep/config.py): no content of the owner's; a row that is
+#                        not a JSON object is left out of the copy (no row reads as sleep off)
 # Who changed each web setting last (the deletion log's web_setting rows) is carried as for CARRIED_SETTINGS: the
 # copy's log ends with the live file's last row of each (who, and whether it was a stated choice), so `nsf setup`
 # keeps off what the owner turned off. Not carried, because they are the archive's state rather than a choice:
@@ -304,7 +306,7 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 # hold), `voice_handoff` (a microphone request of a minute), `webcortex.renders` (the day's render count, a budget
 # like the autonomy ledger), and the counters, schema version and every table outside `meta`.
 CARRIED_ROWS = ("webcortex", "webcortex.autonomy", "webcortex.feeds", "voice", "inference", "inference:embed",
-                "inference:rerank", "semantic", "semantic_setup")
+                "inference:rerank", "semantic", "semantic_setup", "sleep")
 CARRIED_ROW_PREFIXES = ("voice_pref:",)
 WEB_SETTING_KIND = "web_setting"      # webcortex.state.SETTING_KIND (not imported: the instance does not need it)
 
@@ -343,7 +345,8 @@ _ROW_WORDS = {"webcortex": "web settings (web access, private terms, denied doma
               "voice": "voice settings", "inference": "answer model settings",
               "inference:embed": "memory model settings (embeddings)",
               "inference:rerank": "memory model settings (reranking)", "semantic": "memory settings",
-              "semantic_setup": "record of what setup wrote to the memory settings"}
+              "semantic_setup": "record of what setup wrote to the memory settings",
+              "sleep": "sleep settings (schedule and switches)"}
 
 
 # Review 5 H3: a damaged live row is carried FIELD BY FIELD, and the copy is never looser than what the owner has now.
@@ -447,8 +450,10 @@ def _memory_rule():
 
 
 def row_rule(key):
-    """The RowRule of a carried object row; None for the feeds (a list: _carried_feeds) and setup's memory record (a
-    record, not a choice: a damaged one is left out, so setup leaves the memory settings as they are)."""
+    """The RowRule of a carried object row; None for the feeds (a list: _carried_feeds), setup's memory record (a
+    record, not a choice: a damaged one is left out, so setup leaves the memory settings as they are) and the sleep
+    settings (an object is carried as it stands and read by sleep/config.py as the live file reads it, a damaged
+    field as off; a row that is not an object is left out, which reads as sleep off)."""
     if key == "webcortex":
         return _web_rule()
     if key == "webcortex.autonomy":

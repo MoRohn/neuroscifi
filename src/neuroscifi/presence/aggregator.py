@@ -16,6 +16,8 @@ Sources (all read-only):
 - neuroscifi.voice.state.snapshot() when that module exists (owner scope); absent -> voice "unknown", not false;
   an active voice session whose speech engines were last measured not ready (voice.state.engines) -> condition
   network_degraded, sources.voice "engines_unavailable" (R2-08)
+- the open sleep cycle (sleep/cycle.current; owner scope): while a slice holds its lease and sleep is on, its phase as
+  an existing activity (SLEEP_ACTIVITY), background, below every other background candidate (no `since`)
 
 Family scope (Pocket) sees only its own tasks and global system conditions; never another family's activity,
 the owner's questions, the voice session or this process's model calls.
@@ -210,6 +212,40 @@ def _graph_jobs(db, now):
                           "ORDER BY context LIMIT 4", (now,)).fetchall()
     except sqlite3.OperationalError:
         return []
+
+
+# Sleep (spec-sleep section 11): no new word. The open cycle's phase -> an existing activity. reflect, synthesise,
+# improve, validate and close read and count records: analyzing; consolidate sweeps and lists duplicates and
+# contradictions: consolidating; discover has none (the research path shows the tasks it submitted). The words are
+# the console Sleep card's phase words (console/web/sleep.mjs PHASE_WORDS).
+SLEEP_ACTIVITY = {"reflect": "analyzing", "consolidate": "consolidating", "synthesise": "analyzing",
+                  "improve": "analyzing", "validate": "analyzing", "close": "analyzing"}
+SLEEP_WORKING = ("running", "closing")   # paused or yielding (the owner is active): no sleep activity at all
+_SLEEP_DETAIL = {"reflect": "Sleep: looking back over the records since the last cycle",
+                 "consolidate": "Sleep: tidying the records (what expired, duplicates and contradictions)",
+                 "synthesise": "Sleep: writing follow-up questions from what was found",
+                 "improve": "Sleep: reviewing the checks and the candidate policies (nothing is applied)",
+                 "validate": "Sleep: checking what changed",
+                 "close": "Sleep: closing with the day's snapshot and the report"}
+
+
+def _sleep(db, now):
+    """The open sleep cycle as a candidate, or None: no open cycle, a cycle paused or yielding, no slice holding its
+    lease now (between slices nothing runs: the idle rules apply), a phase with no activity of its own, sleep off, or
+    sleep's tables absent or unreadable (the source is skipped)."""
+    from ..sleep import config as sleep_config, cycle as sleep_cycle
+    try:
+        row = sleep_cycle.current(db)    # one read over the index of the open cycle
+        if (row is None or row["state"] not in SLEEP_WORKING or row["phase"] not in SLEEP_ACTIVITY
+                or not row["holder"] or row["lease_until"] is None or row["lease_until"] <= now):
+            return None
+        if not sleep_config.load(db).config.enabled:
+            return None
+    except Exception:
+        return None
+    phase = row["phase"]
+    return _candidate(SLEEP_ACTIVITY[phase], subsystem="sleep", priority="background", detail=_SLEEP_DETAIL[phase],
+                      secondary=["knowledge_consolidation"] if phase == "consolidate" else [])
 
 
 _INFLIGHT_DETAIL = {"interpreting": "Interpreting your request", "executing": "Running an allow-listed tool ({purpose})"}
@@ -463,6 +499,9 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
             # every graph lease is taken for graphs.lease's default 600 s, so its start is expires - 600
             cands.append(_candidate("analyzing", subsystem="graphs", priority="foreground", since=expires - 600,
                                     detail=f"Fitting and scoring a graph for context {_short(context, 40)} ({job})"))
+        asleep = _sleep(db, now)
+        if asleep is not None:
+            cands.append(asleep)
 
     last_question = None
     if owner:

@@ -1,6 +1,6 @@
 # README screenshots
 
-Product screenshots of the owner console (including Project OMNIMIND's Made and kept view) and Pocket, for the
+Product screenshots of the owner console (including Project OMNIMIND's Made and kept view and the Sleep card) and Pocket, for the
 project README. Each still image exists as WebP and as a 256-colour PNG; the project README uses the PNG. The entity clip is an animated WebP. "light" and "dark" follow the system
 colour scheme the app was given.
 
@@ -20,6 +20,8 @@ colour scheme the app was given.
 | `omnimind-relate-light`, `omnimind-relate-dark` | 1440 × 1100 → 1600 × 1222 | A document your Neuro agent made from the table and the report: its "How the sources relate" section says by measurement that the two agree (12 rows stated, 12 read), with the line that such answers are shown only, never stored. |
 | `omnimind-macro-light`, `omnimind-macro-dark` | 1440 × 1100 → 1600 × 1222 | A workbook that holds a macro, called a spreadsheet workbook of 1 sheet: its only sheet is shown as a table, and its technical detail says plainly that the macro was not run and that formulas, charts and formatting are not read. |
 | `omnimind-refused-light`, `omnimind-refused-dark` | 1440 × 1100 → 1600 × 1222 | Console upload (turned on by the owner) of a picture whose markup declares an entity, which the product refuses by rule: the page says "poster.svg was not kept:" and the store's own reason. |
+| `console-sleep-off-light`, `console-sleep-off-dark` | 1280 × 722 (the header and the card whole) → 1280 × 722 | The console's Growth view, whose first card is Sleep, on an individual as `nsf setup` leaves it, at 08:30: sleep is off, the first window it would open if turned on (the default, 23:00 to 06:00 tonight), what a cycle does and its budget (standard: 90 minutes of work, 8 research tasks, no model calls, no money), the switch, Sleep now (not now: sleep is off) and an empty history. |
+| `console-sleep-report-light`, `console-sleep-report-dark` | 1280 × 1299 (the header and the card whole) → 1280 × 1299 | The same card at 08:30 on an individual whose sleep is on and ran last night's default window: the next window, the switch, Sleep now, the last report folded to its three plain lines (looked over the records; 2 research tasks queued, 1 kept provisional, 1 unresolved; nothing needs you), the agenda's counts, the four candidate policies, each "Not run yet", and the history. Every disclosure is closed. |
 
 ## How they are made
 
@@ -78,6 +80,20 @@ directory, from the end-to-end test helpers in `tests/e2e`:
   last capture the owner's setting `console_artifact_upload` is turned on (as `nsf config --console-artifact-upload
   on` does) and an SVG whose markup declares an entity is uploaded through the page; the store refuses it by rule.
   Artifact ids in visible text are masked as "ID".
+- **Sleep**: two scratch individuals made in the script, each as `nsf setup` leaves it (web access and research on
+  its own on, the owner's recorded enable), and a console on each whose clock reads 08:30 this morning by this
+  machine's clock. The first has sleep at its defaults, off. On the second, sleep is turned on at its defaults
+  (23:00 to 06:00 every day, this machine's time zone, standard) and last night's scheduled cycle runs through the
+  real phases, as `test_console_sleep_e2e.full_cycle` does with the sleep test kit (`tests/sleep/sleep_testkit.py`):
+  a pass every 15 minutes from 23:00; curiosity's ranking is fixed to two stale knowledge items and the research
+  worker's heartbeat is fresh. The worker is not run: before the 23:30 pass both tasks end as the worker would write
+  them (`SLEEP_ENDS`): the first with a page and a PDF read on an example host and its finding kept provisional, the
+  second with nothing it could verify (unresolved), each with its requests and bytes. The cycle then closes with
+  nothing left to do. While both consoles are captured, the background gate reads open and the answer to "does
+  something run sleep's pass" is yes, as with `nsf start` running: the script reads neither this machine's memory and
+  audio nor its timers and processes, so the card shows what an owner with `nsf start` running sees, without the
+  notice that nothing starts sleep. The card's disclosures stay closed (the capture fails if one is open), and the
+  window's height is the header and the whole card.
 
 In the still images the entity's state is never scripted. It shows what the presence endpoint reports for the seeded
 work, and the browsers emulate reduced motion, so the entity is drawn in each state's static key pose. The entity
@@ -104,7 +120,7 @@ PYTHONPATH=src python scripts/ui/readme_screenshots.py            # writes into 
 PYTHONPATH=src python scripts/ui/readme_screenshots.py --out DIR --only console,voice --keep-raw RAWDIR
 ```
 
-`--only` takes any of `hero`, `console`, `pocket`, `voice`, `setup`, `entity` and `artifacts`. `hero` also captures
+`--only` takes any of `hero`, `console`, `pocket`, `voice`, `setup`, `entity`, `artifacts` and `sleep`. `hero` also captures
 the console as it first opens and `pocket` (there is no `first` any more: the first-open capture is only the hero's
 console). A full run takes about nine minutes, five of them encoding the entity clip.
 

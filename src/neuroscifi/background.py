@@ -85,6 +85,17 @@ ACTIVITIES = {
         "kind": "cognition", "what": "a background task already running: it stops at its next stop check, "
                                      "before any further network step",
         "sites": ("neuroscifi.webcortex.orchestrator:_Run.check", "neuroscifi.webcortex.orchestrator:_Lookout.__call__")},
+    "sleep.cycle": {
+        "kind": "cognition", "what": "a sleep cycle's work inside its window (sleep/cycle.py: opening a cycle and "
+                                     "its working steps, among them phase C's research tasks, admitted by "
+                                     "autonomy.admission; off unless the owner turns sleep on)",
+        "sites": ("neuroscifi.sleep.admit:_admit", "neuroscifi.sleep.cycle:advance",
+                  "neuroscifi.sleep.phases:_submit")},
+    "sleep.close": {
+        "kind": "maintenance", "what": "closing a sleep cycle: the cancel of its unfinished research tasks is "
+                                       "requested, its agenda items are deferred, what it spent is counted; no "
+                                       "research, no model call",
+        "sites": ("neuroscifi.sleep.cycle:_slice",)},
     "tick.cache_retention": {
         "kind": "maintenance", "what": "public-cache retention by age and size (deletes only)",
         "sites": ("neuroscifi.webcortex.scheduler:_retention",)},
@@ -157,6 +168,9 @@ RUNNERS = {
                                                                "trace while the real gate decides; nothing is run",
     "neuroscifi.acceptance.cognition.adversarial:rule_runs_only_inside_admitted_consolidation":
         "benchmark (Wave 3 lane S): two timer passes (quiet on, then off) on a staged temporary individual",
+    "neuroscifi.acceptance.cognition.sleep_bench:_plant": "benchmark (sleep S2-B): a planted arm's investigation, "
+                                                          "inside the day's allowance, on a staged temporary "
+                                                          "individual",
     "neuroscifi.acceptance.cognition.cycles:Run.idle_investigations": "benchmark (Wave 3 lane V, ADR-062): the "
                                                                       "worker's idle investigation on a staged "
                                                                       "temporary individual, inside the day's "

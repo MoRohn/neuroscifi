@@ -20,7 +20,8 @@ from neuroscifi.mcs import contracts, lineage
 import _before
 import _identity_script as script
 import _w4_rows as w4
-from test_identity_w4 import ADDED_26, CHANGED_26, HERE, _objects as _objects_by_name, _rows
+from test_identity_w4 import ADDED_26, ADDED_27, CHANGED_26, HERE, _objects as _objects_by_name, _rows
+from test_schema import SLEEP_TABLES
 from test_schema_23 import COLUMNS, SOUND, T0, _at, _dump, _objects, insert, move, refused, refused_row
 
 HEAD_24 = "d91e700"           # the tree this lane started from: schema 24
@@ -75,8 +76,8 @@ def _proposal_in(db, state):
 # ---- the words and the place of the migration -------------------------------------------------------------------
 
 def test_the_words_of_migration_25_are_the_contracts_words():
-    assert schema.MCS_PAUSED_VERSION == 25 < schema.MCS_LAST_VERSION == schema.SCHEMA_VERSION \
-        == len(schema.MIGRATIONS)                                       # 26: test_schema_26
+    assert schema.MCS_PAUSED_VERSION == 25 < schema.MCS_LAST_VERSION == 26 < schema.SCHEMA_VERSION \
+        == len(schema.MIGRATIONS)                                       # 26: test_schema_26; 27: tests/sleep
     assert schema._MCS6_BASIS_OPTIONAL == contracts.PROPOSAL_BASIS_OPTIONAL_KEYS[:1] == ("paused",)
     assert schema._W6_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS
                                 and k not in contracts.PROPOSAL_BASIS_OPTIONAL_KEYS[1:]}     # (26's: test_schema_26)
@@ -185,7 +186,7 @@ def test_the_open_states_take_a_basis_update_and_the_terminal_ones_do_not(tmp_pa
         m.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:version])
         m.setattr(schema, "SCHEMA_VERSION", version)
         m.setattr(store, "SCHEMA_VERSION", version)
-        m.setattr(schema, "MCS_LAST_VERSION", version)  # (the safety copy as that software took it)
+        m.setattr(store, "SAFETY_COPY_LAST", version)  # (the safety copy as that software took it)
         db = store.create(tmp_path / "individual.sqlite", T0)
         try:
             assert db.execute("PRAGMA user_version").fetchone()[0] == version
@@ -354,7 +355,7 @@ def _w4_rows_at(path, version, monkeypatch):
         m.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:version])
         m.setattr(schema, "SCHEMA_VERSION", version)
         m.setattr(store, "SCHEMA_VERSION", version)
-        m.setattr(schema, "MCS_LAST_VERSION", version)  # (the safety copy as that software took it)
+        m.setattr(store, "SAFETY_COPY_LAST", version)  # (the safety copy as that software took it)
         old = store.open_existing(path)
         live = {"scope_digest": lineage.digest(old, "desk", "camera", "cam-a"),     # a scope that holds readings,
                 "epoch_digest": lineage.digest(old, "desk")}                       # so a restore keeps its rows
@@ -406,7 +407,7 @@ def test_a_file_holding_wave_4_rows_is_copied_and_upgraded_with_every_row_byte_i
     same = set(before) - {"checkpoints", "counters"}
     changed = {t for t in same if after[t] != before[t]}
     assert changed == ({"mcs_profiles"} if version == 23 else set())        # 24's column `by`, read as owner
-    assert set(after) == set(before)
+    assert set(after) == set(before) | set(SLEEP_TABLES)                     # (and 27's empty tables)
     with closing(sqlite3.connect(path)) as raw:                 # the statements of 25 (and on) run again: nothing
         objects = _objects(path)
         raw.executescript("BEGIN IMMEDIATE;" + ";\n".join(schema.MIGRATIONS[24:]) + ";COMMIT;")
@@ -449,7 +450,7 @@ def test_a_checkpoint_taken_at_24_verifies_and_restores_at_25_with_its_rows(tmp_
         m.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:24])
         m.setattr(schema, "SCHEMA_VERSION", 24)
         m.setattr(store, "SCHEMA_VERSION", 24)
-        m.setattr(schema, "MCS_LAST_VERSION", 24)  # (the safety copy as that software took it)
+        m.setattr(store, "SAFETY_COPY_LAST", 24)  # (the safety copy as that software took it)
         old = store.open_existing(path)
         made = checkpoints.create(old, path, checkpoints.default_dir(path), T0 + 10)
         old.close()
@@ -510,7 +511,8 @@ def test_s1_against_schema_24_differs_by_migration_25_only(tmp_path):
         ("table", "mcs_profiles"), ("trigger", "mcs_profiles_by_given"),
         ("trigger", "mcs_deficiencies_bounded_json_i"), ("trigger", "mcs_deficiencies_bounded_json_u"),
         ("trigger", "mcs_profiles_bounded_json")} | CHANGED_26
-    assert set(after) - set(before) == {("index", "mcs_holds_uncleared")} | ADDED_26 and not set(before) - set(after)
+    assert set(after) - set(before) == {("index", "mcs_holds_uncleared")} | ADDED_26 | ADDED_27 \
+        and not set(before) - set(after)
     old, new = _rows(where / "head.sqlite"), _rows(tmp_path / "s1.sqlite")
     assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
     old_meta, new_meta = dict(old["meta"]), dict(new["meta"])
@@ -527,7 +529,7 @@ def _at_24(tmp_path, monkeypatch):
     m.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:24])
     m.setattr(schema, "SCHEMA_VERSION", 24)
     m.setattr(store, "SCHEMA_VERSION", 24)
-    m.setattr(schema, "MCS_LAST_VERSION", 24)  # (the safety copy as that software took it)
+    m.setattr(store, "SAFETY_COPY_LAST", 24)  # (the safety copy as that software took it)
     return store.create(tmp_path / "at24.sqlite", T0)
 
 
@@ -627,7 +629,7 @@ def _populated_24(path, monkeypatch):
         m.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:24])
         m.setattr(schema, "SCHEMA_VERSION", 24)
         m.setattr(store, "SCHEMA_VERSION", 24)
-        m.setattr(schema, "MCS_LAST_VERSION", 24)  # (the safety copy as that software took it)
+        m.setattr(store, "SAFETY_COPY_LAST", 24)  # (the safety copy as that software took it)
         old = store.open_existing(path)
         evidence.start_epoch(old, "lab", T0)
         with store.write(old):
@@ -735,7 +737,8 @@ def test_a_populated_table_is_rebuilt_row_for_row_and_refuses_what_it_refused(tm
         assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
         assert raw.execute("SELECT name FROM sqlite_temp_master").fetchall() == []
     after = _state(path)
-    assert after[2] == before[2]                                # every table, mcs_profiles included, row for row
+    assert after[2] == before[2] | dict.fromkeys(SLEEP_TABLES, [])     # every table, mcs_profiles included, row for
+                                                                        # row (and 27's, empty)
     store.create(tmp_path / "new.sqlite", T0).close()
     fresh = _state(tmp_path / "new.sqlite")
     mcs = [r for r in after[1] if "mcs_" in r[2]]

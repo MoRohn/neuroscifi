@@ -174,16 +174,17 @@ def test_the_timer_passes_run_at_the_timers_cadence(tmp_path):
     assert spawned == []                                           # the first pass after two minutes
     clock[0] = 1120.0
     ticks.poll()
-    assert spawned == [["web", "tick", "--queue", "--db", "/x/ind.sqlite"]]       # no idle timeout: no idle pass
+    assert spawned == [["web", "tick", "--queue", "--db", "/x/ind.sqlite"],          # no idle timeout: no idle pass
+                       ["sleep", "tick", "--db", "/x/ind.sqlite"]]                  # the sleep pass always runs
     idle_set[0] = True
     for now in (1180.0, 1240.0, 1300.0):
         clock[0] = now
         ticks.poll()
-    assert spawned[1:] == [["resources", "tick", "--db", "/x/ind.sqlite"]] * 3
+    assert spawned[2:] == [["resources", "tick", "--db", "/x/ind.sqlite"]] * 3
     clock[0] = 1120.0 + 15 * 60
     ticks.poll()
-    assert spawned[-2:] == [["web", "tick", "--queue", "--db", "/x/ind.sqlite"],
-                            ["resources", "tick", "--db", "/x/ind.sqlite"]]
+    assert spawned[-3:] == [["web", "tick", "--queue", "--db", "/x/ind.sqlite"],
+                            ["resources", "tick", "--db", "/x/ind.sqlite"], ["sleep", "tick", "--db", "/x/ind.sqlite"]]
     assert said == []
     parser = cli.build_parser()
     for job in ticks.jobs:                                         # real commands, as the timers' units run them
@@ -191,11 +192,15 @@ def test_the_timer_passes_run_at_the_timers_cadence(tmp_path):
         assert str(parsed.db) == "/x/ind.sqlite"
         if job["argv"][:2] == ["web", "tick"]:
             assert parsed.queue is True                            # queued for the worker nsf start runs
+        elif job["argv"][:2] == ["sleep", "tick"]:
+            assert parsed.sleep_command == "tick" and not hasattr(parsed, "queue")
         else:
             assert job["argv"][:2] == ["resources", "tick"] and not hasattr(parsed, "queue")
     assert ticks.lines() == ["research timer pass: nsf web tick --queue --db /x/ind.sqlite, every 15 minutes",
                              "idle-unloading pass: nsf resources tick --db /x/ind.sqlite, every minute while an idle "
-                             "timeout is set"]
+                             "timeout is set",
+                             "sleep pass: nsf sleep tick --db /x/ind.sqlite, every 15 minutes (it does nothing while "
+                             "sleep is off)"]
 
 
 def test_a_failing_pass_is_one_line_and_a_running_one_is_stopped_with_the_supervisor():
@@ -215,14 +220,15 @@ def test_a_failing_pass_is_one_line_and_a_running_one_is_stopped_with_the_superv
                               "again in 15 minutes; to see it now: nsf web tick --queue --db /x/ind.sqlite")]
     clock[0] += start_cli.WEB_TICK
     ticks.poll()
-    assert len(procs) == 2 and procs[1].poll() is None
+    # the sleep pass (procs[1]) still runs, so it is not started again; the research pass runs again (procs[2])
+    assert [p.argv[0] for p in procs] == ["web", "sleep", "web"] and procs[2].poll() is None
     ticks.stop()
-    assert procs[1].terminated and len(said) == 1
+    assert procs[1].terminated and procs[2].terminated and len(said) == 1
 
 
 def test_without_a_research_worker_there_is_no_research_pass():
     ticks = start_cli._Ticks({"db": "/x", "services": [{"name": "console"}]}, print, idle_on=lambda db: True)
-    assert [job["argv"][0] for job in ticks.jobs] == ["resources"]
+    assert [job["argv"][0] for job in ticks.jobs] == ["resources", "sleep"]
 
 
 # ---- nsf start -------------------------------------------------------------------------------------------------------
@@ -236,7 +242,8 @@ def test_dry_run_lists_the_stack_services_and_the_timer_passes(tmp_path, monkeyp
         "voice: voice, started when it is not running (nsf services start voice)",
         f"research timer pass: nsf web tick --queue --db {tmp_path}/ind.sqlite, every 15 minutes",
         f"idle-unloading pass: nsf resources tick --db {tmp_path}/ind.sqlite, every minute while an idle timeout is "
-        "set"]
+        "set",
+        f"sleep pass: nsf sleep tick --db {tmp_path}/ind.sqlite, every 15 minutes (it does nothing while sleep is off)"]
     assert out.err == ""
 
 

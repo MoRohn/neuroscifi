@@ -708,24 +708,32 @@ def cancel(db, task_id, now, *, family=None) -> dict:
     """Queued -> cancelled at once; running -> cancel_requested (the run stops before its next network step). A
     task whose worker process is dead (same host, services.holder_alive) is cancelled at once."""
     with store.write(db):
-        task = state.task(db, task_id, family=family)
-        if task["status"] in TERMINAL_STATES:
-            return _public(task)
-        running = task["status"] != "queued" and _holder_running(task, now)
-        if running:
-            state.update_task(db, task_id, now, cancel_requested=1)
-            state.log_event(db, task_id, "cancel_requested", {}, now)
-        else:
-            state.update_task(db, task_id, now, status="cancelled", cancel_requested=1, finished_at=now,
-                              lease_holder=None, lease_expires_at=None,
-                              stage=None if task["stage"] == "proposed" else task["stage"])
-            reason = "cancelled before it ran" if task["status"] == "queued" or not task["lease_holder"] else \
-                "cancelled: its worker stopped responding"
-            state.log_event(db, task_id, "cancelled", {"reason": reason}, now)
-            from . import autonomy
-            autonomy.settle(db, task_id, task["usage"] or {}, task["checkpoint"] or {}, now)
-        store.bump_state_version(db)
+        cancel_within(db, task_id, now, family=family)
     return get(db, task_id, family=family)
+
+
+def cancel_within(db, task_id, now, *, family=None) -> bool:
+    """cancel's change inside the caller's write transaction (governance.purge_sleep requests the cancel of a sleep
+    task whose agenda item a forget removes, inside the forget's transaction). True when the task was not finished
+    (its cancel was requested or made); NotFound as cancel."""
+    task = state.task(db, task_id, family=family)
+    if task["status"] in TERMINAL_STATES:
+        return False
+    running = task["status"] != "queued" and _holder_running(task, now)
+    if running:
+        state.update_task(db, task_id, now, cancel_requested=1)
+        state.log_event(db, task_id, "cancel_requested", {}, now)
+    else:
+        state.update_task(db, task_id, now, status="cancelled", cancel_requested=1, finished_at=now,
+                          lease_holder=None, lease_expires_at=None,
+                          stage=None if task["stage"] == "proposed" else task["stage"])
+        reason = "cancelled before it ran" if task["status"] == "queued" or not task["lease_holder"] else \
+            "cancelled: its worker stopped responding"
+        state.log_event(db, task_id, "cancelled", {"reason": reason}, now)
+        from . import autonomy
+        autonomy.settle(db, task_id, task["usage"] or {}, task["checkpoint"] or {}, now)
+    store.bump_state_version(db)
+    return True
 
 
 # ---- execution ---------------------------------------------------------------------------------------------------
@@ -826,6 +834,7 @@ class _Run:
         if not allowed:
             raise _Paused(reason)
         self.quiet_stop()                 # read at every check, like cancel (one meta row)
+        self.sleep_stop()
         self.recheck_config()
         if self.elapsed() > self.budget.max_seconds:
             raise _OutOfTime()
@@ -839,6 +848,17 @@ class _Run:
             allowed, reason = background.allowed(self.db, "task.background_run")
             if not allowed:
                 raise _Quiet(reason)
+
+    def sleep_stop(self):
+        """A task a sleep cycle submitted may run only while its cycle lets it (sleep.admit.task_may_run: one indexed
+        lookup; a task no cycle linked reads nothing else). A refusal reads as a cancel request: the run ends
+        'cancelled' and consolidates nothing, so curiosity's futility and learning progress, which read only the
+        feedback consolidation writes (curiosity._futility, curiosity.progress), do not count it."""
+        from ..sleep import admit as sleep_admit
+        allowed, word = sleep_admit.task_may_run(self.db, self.id, self.clock())
+        if not allowed:
+            self.event("decision", {"stopped": "sleep", "reason": word})
+            raise _Cancelled()
 
     def recheck_config(self, *, force=False, defer=False):
         """Re-read the owner's web configuration (one meta row) at most every CONFIG_RECHECK seconds: web access

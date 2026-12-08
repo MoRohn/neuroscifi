@@ -8,7 +8,10 @@ embedded research worker (offline: FixtureWeb `.example` hosts + CorpusProvider,
 local deterministic OpenAI-compatible stand-in for the model (tests/inference/fake_openai.py), a Pocket bridge with a
 paired phone and a linked tablet, the Voice view with in-process scripted speech engines (no speech services), and
 the console's "Made and kept" view (OMNIMIND) on a scratch individual whose artifact store is seeded with small synthetic
-files through the functions `nsf artifact add|relate|make` call (`--only artifacts`; artifact ids are masked too).
+files through the functions `nsf artifact add|relate|make` call (`--only artifacts`; artifact ids are masked too), and
+the Growth view's Sleep card on two scratch individuals, one with sleep off and one whose sleep ran last night's
+default window through the real phases with the sleep test kit's seams (`--only sleep`; the background gate and the
+scheduler answer are fixed in this process, as the card's browser tests fix them).
 No shared service on the host is contacted. In the still images the entity's state is never set by script: it is
 whatever the presence endpoint reports for the seeded work (a slow FixtureWeb page read keeps a research task in
 "Reading"). Contexts emulate reduced motion, so the entity is drawn in each state's static key pose (deterministic
@@ -1006,6 +1009,159 @@ def omnimind(browser, tmp, raw):
     return shots
 
 
+# ---- Sleep: the Growth view's Sleep card, off and after a closed cycle ---------------------------------------------
+SLEEP_TOKEN = "readme-shots-token-" + "c" * 28
+SLEEP_WIDTH = 1280
+SLEEP_KIDS = (3, 4)           # two stale knowledge items the night researches
+SLEEP_PASS = 900.0            # a pass every 15 minutes, as `nsf start` and the tick timer run it
+# How the night's two research tasks end, as the worker would write them: the first reads a page and a PDF and its
+# finding is kept provisional; the second finds nothing it can verify (unresolved). Requests and bytes: their usage.
+SLEEP_ENDS = ({"provisional": [SLEEP_KIDS[0]], "sources": ("page", "pdf"), "requests": 9, "bytes": 1_180_000},
+              {"provisional": [], "sources": (), "requests": 6, "bytes": 310_000})
+
+
+class _Patch:
+    """The setattr half of pytest's monkeypatch, undone by `undo()`: the sleep test kit's seams (curiosity's ranking,
+    the worker heartbeat, the background gate) and the scheduler answer, set in this process, where the console runs
+    in a thread."""
+    def __init__(self):
+        self.saved = []
+
+    def setattr(self, target, name, value):
+        self.saved.append((target, name, getattr(target, name)))
+        setattr(target, name, value)
+
+    def undo(self):
+        while self.saved:
+            target, name, value = self.saved.pop()
+            setattr(target, name, value)
+
+
+def sleep_times():
+    """Last night's default window (23:00 to 06:00 by this machine's clock) and this morning at 08:30, after it."""
+    from datetime import datetime, timedelta
+    today = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+    night = (today - timedelta(days=1)).replace(hour=23)
+    morning = today.replace(hour=8, minute=30)
+    return night.timestamp(), morning.timestamp()
+
+
+def sleep_finish(db, task_id, at, *, provisional, sources, requests, bytes):
+    """A research task ends (what the worker writes; tests/sleep/sleep_testkit.py finish, at this scene's time and with
+    its usage), with its sources' kinds on example hosts."""
+    with store.write(db):
+        db.execute("UPDATE web_tasks SET status='completed', result=?, usage=? WHERE id=?",
+                   (json.dumps({"consolidation": {"provisional": provisional} if provisional else {}}),
+                    json.dumps({"requests": requests, "bytes": bytes}), task_id))
+        for n, kind in enumerate(sources):
+            url = f"https://basin-survey.example/{kind}/{n}"
+            db.execute("INSERT INTO web_sources(task_id, url, canonical_url, domain, kind, retrieved_at, "
+                       "retrieval_mode, created_at) VALUES(?, ?, ?, 'basin-survey.example', ?, ?, 'live', ?)",
+                       (task_id, url, url, kind, at, at))
+
+
+def sleep_instance(path, night, *, slept, patch):
+    """A scratch individual as `nsf setup` leaves it (web access and research on its own on, the owner's recorded
+    enable), with sleep at its defaults. With `slept`: sleep turned on and last night's scheduled cycle run through the
+    real phases (cycle.advance every 15 minutes from 23:00), as tests/e2e/test_console_sleep_e2e.py's full_cycle does
+    with the sleep test kit: two stale knowledge items are researched (curiosity's ranking fixed to them, the worker's
+    heartbeat fresh); the tasks end as SLEEP_ENDS says."""
+    import sleep_testkit as kit
+    from neuroscifi.sleep import config
+    from neuroscifi.webcortex import autonomy, curiosity, scheduler, state
+    on_at = night - 6 * 3600.0
+    with closing(store.create(path, on_at - 7 * 86400.0)) as db:
+        state.set_config(db, {"enabled": True}, on_at)
+        autonomy.enable(db, on_at)
+        if not slept:
+            return
+        config.save(db, config.SleepConfig(enabled=True), on_at, by="owner:console")
+        for kid in SLEEP_KIDS:
+            kit.knowledge(db, kid, at=on_at - 30 * 86400.0)
+        ranked = kit.ranking(*SLEEP_KIDS)
+        patch.setattr(curiosity, "rank", lambda db, now, limit=10: [dict(r) for r in ranked])
+        patch.setattr(scheduler, "worker_status", lambda *a, **k: {"running": True, "beat_at": None})
+
+        def end(n):   # before the third pass (23:30) the worker has finished both tasks
+            if n == 2:
+                for i, (task, *_) in enumerate(kit.tasks(db)):
+                    sleep_finish(db, task, night + 1500.0 + 120.0 * i, **SLEEP_ENDS[i])
+        out = kit.run_cycle(db, night, until=end, step=SLEEP_PASS)
+        if out.get("state") != "completed":
+            raise RuntimeError(f"sleep: last night's cycle did not complete: {out}")
+        found = len(kit.tasks(db))
+        if found != len(SLEEP_KIDS):
+            raise RuntimeError(f"sleep: the cycle started {found} research tasks, not {len(SLEEP_KIDS)}")
+
+
+def sleep_card(browser, tmp, raw):
+    """The console's Growth view, whose first card is Sleep, on two scratch individuals at 08:30 this morning: one with
+    sleep off (as every individual starts), one whose sleep ran last night's default window and closed, with its report
+    folded (the three summary lines; every disclosure closed). The background gate is open and the scheduler answer is
+    "something runs sleep's pass" (as with `nsf start` running): the capture reads neither this machine's memory and
+    audio nor its timers and processes."""
+    from neuroscifi.console import server as console_server
+    from neuroscifi.console.server import ConsoleServer
+    from neuroscifi.resources import policy
+    from neuroscifi.sleep import cli as sleep_cli
+    sys.path.insert(0, str(ROOT / "tests" / "sleep"))
+    night, morning = sleep_times()
+    patch = _Patch()
+    shots = {}
+    try:
+        patch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": True, "reason": None, "why": None})
+        patch.setattr(sleep_cli, "scheduler_running", lambda: True)
+        patch.setattr(console_server, "SLEEP_SCHEDULER_SECONDS", 0.0)
+        for name, slept in (("off", False), ("report", True)):
+            folder = tmp / f"sleep-{name}"
+            folder.mkdir()
+            path = folder / "owner.sqlite"
+            sleep_instance(path, night, slept=slept, patch=patch)
+            server = ConsoleServer(path, 0, token=SLEEP_TOKEN, clock=lambda: morning)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                ctx = context(browser, SLEEP_WIDTH, 900, "light")
+                page = ctx.new_page()
+                page.goto(server.url)
+                expect(page.locator("#h-presence")).to_be_visible()
+                tcr.go(page, "growth")
+                expect(page.locator("html[data-view='growth'][data-inflight='0']")).to_have_count(1)
+                card = page.locator("#growth .card").first
+                expect(card.locator("h2")).to_have_text("Sleep")
+                expect(page.locator("#sleepCard p.sleepstate")).to_contain_text(
+                    "Sleep is off." if not slept else "Sleep is on.")
+                if slept:
+                    expect(page.locator("#sleepCard")).to_contain_text("Last report")
+                expect(page.locator("#sleepCard details[open]")).to_have_count(0)
+                # the entity (small, in the header on this page) shows that nothing is being done: no step works now
+                calm = page.locator(".nsf-presence:is(" + ", ".join(f"[data-activity='{a}']" for a in FIRST_ACTIVITIES)
+                                    + ")")
+                expect(calm.first).to_be_visible(timeout=30_000)
+                if os.environ.get("NSF_SHOTS_DEBUG"):
+                    page.screenshot(path=str(raw / f"sleep-{name}-full.png"), full_page=True)
+                for theme in THEMES:
+                    page.emulate_media(color_scheme=theme)
+                    mask(page, [["#instanceId", "demo"]])
+                    # the window: the header, the card whole, and 12 px of the page under it (not the next card)
+                    page.evaluate("window.scrollTo(0, 0)")
+                    top = page.evaluate(BELOW_HEADER)
+                    box = card.bounding_box()
+                    page.set_viewport_size({"width": SLEEP_WIDTH, "height": int(top + box["height"] + 12)})
+                    card.evaluate("e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - "
+                                  + BELOW_HEADER + ")")
+                    settle(page, 700)
+                    out = raw / f"console-sleep-{name}-{theme}.png"
+                    snap(page, out, out.stem)
+                    shots[(name, theme)] = out
+                ctx.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+    finally:
+        patch.undo()
+    return shots
+
+
 # ---- hero: one product image across devices -----------------------------------------------------------------------
 HERO_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
   html, body { margin: 0; width: 1200px; height: 650px; overflow: hidden; background: %(bg)s; }
@@ -1065,7 +1221,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--only", default="",
-                    help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts (hero also "
+                    help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts,sleep (hero also "
                          "captures the console's first open and pocket)")
     ap.add_argument("--keep-raw", type=Path, help="also keep the device-scale-2 PNG captures here")
     a = ap.parse_args()
@@ -1103,6 +1259,9 @@ def main():
                 if want("artifacts"):
                     for (which, theme), path in omnimind(browser, tmp, raw).items():
                         written += encode(path, a.out, f"omnimind-{which}-{theme}", 1600)
+                if want("sleep"):
+                    for (which, theme), path in sleep_card(browser, tmp, raw).items():
+                        written += encode(path, a.out, f"console-sleep-{which}-{theme}", SLEEP_WIDTH)
                 if want("setup"):
                     for (which, theme), path in add_a_phone(browser, tmp, raw).items():
                         written += encode(path, a.out, f"setup-{which}-{theme}", 1280 if which == "console" else 640)

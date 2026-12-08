@@ -858,6 +858,9 @@ UPGRADE_LOCK = ".upgrade.lock"      # in the checkpoint folder: one upgrade at a
 # What a file holds that `nsf init` wrote and nothing else (_holds_nothing): no safety copy is needed for it.
 _BIRTH_META = {"birth", "config", "graph_rule_migration"}
 _BIRTH_TABLES = {"meta", "counters", "scoring_rules", "sqlite_sequence"}
+# The last migration the upgrade's safety copy is taken before (_checkpoint_before_mcs): schema.MCS_LAST_VERSION 26
+# for MCS, then 27 for Sleep (spec section 4). A file going from 26 to 27 gets one copy, a file older than 26 one in all.
+SAFETY_COPY_LAST = 27
 SAFETY_COPY_LASTS = ("It is short-lived: the nightly checkpoint job deletes it after the first expiry or forget, and "
                      "in any case once seven newer checkpoints exist. The lasting way back to the earlier software is "
                      "your own copy of the file from before the upgrade (docs/operations/MIGRATIONS.md, section 2).")
@@ -917,9 +920,9 @@ def _folder_problem(folder):
 
 
 def _checkpoint_before_mcs(db, path):
-    """Before an MCS migration (schema.MCS_FIRST_VERSION 22 to MCS_LAST_VERSION 26) runs on an existing individual,
-    take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take a file at 22 to 25 as it is, take a
-    checkpoint of it (checkpoints.create, into
+    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 27 (MCS's to 26, then Sleep's) runs on
+    an existing individual, take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take a file at
+    22 to 26 as it is, take a checkpoint of it (checkpoints.create, into
     checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes
     (UPGRADE_LOCK; the version is read again once it is held, so however many processes open the file at once exactly
     one copy is taken and the others find the file migrated). The owner is told on stderr before it starts (it can take
@@ -927,12 +930,12 @@ def _checkpoint_before_mcs(db, path):
     saved, no MCS migration is applied and WritesPaused says why in one sentence with both ways forward: fix
     what is wrong (make room, a folder that can be written), or repeat the command with
     NSF_MIGRATE_WITHOUT_CHECKPOINT=1.
-    One copy for a file going from 21 or older to 26, taken at 21. No copy is taken for a file already at 26 or
+    One copy for a file going from 21 or older to 27, taken at 21. No copy is taken for a file already at 27 or
     later, for one that holds only what `nsf init` wrote
     (_holds_nothing), or with that variable set to 1 (said on stderr). Returns the checkpoint's row, or None."""
     import fcntl
-    from .schema import MCS_FIRST_VERSION, MCS_LAST_VERSION
-    if db.execute("PRAGMA user_version").fetchone()[0] >= MCS_LAST_VERSION:
+    from .schema import MCS_FIRST_VERSION
+    if db.execute("PRAGMA user_version").fetchone()[0] >= SAFETY_COPY_LAST:
         return None
     path = Path(path)
     if os.environ.get(MIGRATE_WITHOUT_CHECKPOINT) == "1":
@@ -943,8 +946,8 @@ def _checkpoint_before_mcs(db, path):
     if db.execute("PRAGMA query_only").fetchone()[0] or not os.access(path, os.W_OK):
         raise WritesPaused(f"This individual cannot be upgraded to this version of NeuroSciFi because its file {path} "
                            "cannot be written; let the user that runs NeuroSciFi write it, then run the command again.")
-    at = migrate(db, until=MCS_FIRST_VERSION - 1)          # 21, or 22 to 25 for a file already there
-    if at >= MCS_LAST_VERSION or _holds_nothing(db):
+    at = migrate(db, until=MCS_FIRST_VERSION - 1)          # 21, or 22 to 26 for a file already there
+    if at >= SAFETY_COPY_LAST or _holds_nothing(db):
         return None                         # (migrate is safe across processes; open_existing applies the rest)
     from . import checkpoints       # lazy: checkpoints imports this module
     folder = checkpoints.default_dir(path)
@@ -958,7 +961,7 @@ def _checkpoint_before_mcs(db, path):
         raise _refusal(*problem, at=at)
     with open(folder / UPGRADE_LOCK, "a") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        if db.execute("PRAGMA user_version").fetchone()[0] >= MCS_LAST_VERSION:
+        if db.execute("PRAGMA user_version").fetchone()[0] >= SAFETY_COPY_LAST:
             return None                     # another process upgraded the file while this one waited
         left = checkpoints.remove_unfinished(db, path).get("left")     # what a killed upgrade left, never kept
         if left:

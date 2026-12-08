@@ -1,0 +1,283 @@
+"""The wake report of a sleep cycle (spec sections 7 and 11), the candidate policies' recorded verdicts, and the read
+functions of the CLI (`nsf sleep report`) and the console.
+
+The report is written by the closing step `close.report` into sleep_cycles.report under the key "wake" (the other
+keys of that column are the lifecycle's: seen, closing, opened_by, cancelled_by, ...). It holds counts, ids and fixed
+words only (refs.checked strict): no text of the owner's, of a page or of a model. Its shape (WAKE):
+
+  {"version": 1, "cycle": "slc_...", "trigger": "schedule|manual", "close_reason": a close reason,
+   "phases": {phase: {"done": n, "skipped": n, "failed": n, "waiting": n}},
+   "lines": [LINE, ...]}
+
+and a LINE, the one shape every line of every phase has:
+
+  {"phase": a phase word, "line": a line word (refs.LINES), "n": a number, "refs": [whole references or agenda ids],
+   optional "word": a fixed word (why it was skipped, a status, a verdict, a mode), optional "counts": {word: number}}
+
+Lines come from the step results of the cycle, in plan order (each step's result carries its own "lines"), then the
+lines the report itself reads at closing: the agenda's outcomes (line "outcome", word = status, refs = the items), the
+linked tasks by state (line "tasks", word = state, refs = the tasks) and, per finished task, the counts by source
+class its sources were stored with (line "sources", counts {page|pdf|api|feed|text|json: n}, or word not_recorded).
+A neutral improvement outcome is the normal line {"phase": "improve", "line": "no_candidate_supported", "n": 0}.
+
+A cancelled cycle runs no closing step (spec 5), so it has no "wake" report: of() and last() say so with
+"wake": None.
+
+Read functions:
+  of(db, cycle_id) -> CYCLE or None
+  last(db) -> CYCLE or None          the newest cycle that closed (completed or cancelled)
+  where CYCLE = {"cycle", "state", "trigger", "opened_at", "closed_at", "close_reason", "spent": {...},
+                 "wake": WAKE or None}
+  policies() -> {"version", "evidence", "policies": [{"policy", "category", "verdict"}], "model_weights": [],
+                 "supported": [policy words]}
+"""
+
+from __future__ import annotations
+
+import json
+from importlib import resources
+
+from . import refs
+
+VERSION = 1
+MAX_REFS = 20  # references per line
+MAX_TASK_LINES = 24  # per-task source lines in one report
+POLICY_FILE = ("data", "policy_verdicts.json")
+
+
+def line(phase, name, n=0, found=(), *, word=None, counts=None) -> dict:
+    """One report line (the module docstring's LINE). A count under a key outside refs.COUNT_KEYS is added to
+    `other`, so every count key has plain words (cli.COUNT_WORDS)."""
+    out = {
+        "phase": phase,
+        "line": name,
+        "n": n,
+        "refs": [r for r in found if refs.is_ref(r)][:MAX_REFS],
+    }
+    if word is not None:
+        out["word"] = word
+    if counts is not None:
+        out["counts"] = {}
+        for key, value in counts.items():
+            key = key if key in refs.COUNT_KEYS else "other"
+            out["counts"][key] = out["counts"].get(key, 0) + value
+    return out
+
+
+def policies() -> dict:
+    """The candidate policies and their last harness verdicts, from the file shipped in the package
+    (sleep/data/policy_verdicts.json, regenerated from committed harness evidence by a later package; today every
+    verdict is not_run). A file that cannot be read, or holds a word outside refs' vocabulary, reads as no policy
+    with evidence "unreadable": phase E then reports the neutral line."""
+    try:
+        text = (
+            resources.files("neuroscifi.sleep")
+            .joinpath(*POLICY_FILE)
+            .read_text(encoding="utf-8")
+        )
+        raw = json.loads(text)
+        listed = [
+            {"policy": p["policy"], "category": p["category"], "verdict": p["verdict"]}
+            for p in raw["policies"]
+        ]
+        if (
+            any(
+                p["verdict"] not in refs.VERDICTS
+                or not refs.allowed(p["policy"])
+                or not refs.allowed(p["category"])
+                for p in listed
+            )
+            or raw.get("model_weights") != []
+        ):
+            raise ValueError("bad_policy")
+        evidence = raw.get("evidence", "none")
+        if not refs.allowed(evidence):
+            raise ValueError("bad_policy")
+    except (OSError, ValueError, KeyError, TypeError):
+        return {
+            "version": VERSION,
+            "evidence": "unreadable",
+            "policies": [],
+            "model_weights": [],
+            "supported": [],
+        }
+    return {
+        "version": raw.get("version", VERSION),
+        "evidence": evidence,
+        "policies": listed,
+        "model_weights": [],
+        "supported": [p["policy"] for p in listed if p["verdict"] == "supported"],
+    }
+
+
+# ---- building (the closing step) ------------------------------------------------------------------------------------
+
+
+def _order() -> dict:
+    from . import cycle
+
+    steps = cycle.plan() + list(cycle.CLOSING)
+    return {(s.phase, s.step): n for n, s in enumerate(steps)}
+
+
+def build(db, cycle_row) -> dict:
+    """The wake report of `cycle_row` (cycle.get's dict) from its step rows, its agenda items and its linked tasks."""
+    from . import cycle
+
+    cycle_id = cycle_row["id"]
+    order = _order()
+    rows = db.execute(
+        "SELECT phase, step, state, reason, result FROM sleep_steps WHERE cycle_id=?",
+        (cycle_id,),
+    ).fetchall()
+    rows.sort(key=lambda r: (order.get((r[0], r[1]), len(order)), r[0], r[1]))
+    phases, lines = {}, []
+    for phase, _step, state, reason, result in rows:
+        tally = phases.setdefault(
+            phase, {"done": 0, "skipped": 0, "failed": 0, "waiting": 0}
+        )
+        value = json.loads(result or "{}")
+        if state == "done" and "skipped" in value:
+            tally["skipped"] += 1
+        elif state == "done":
+            tally["done"] += 1
+        elif state == "failed":
+            tally["failed"] += 1
+        elif reason == "waiting":
+            tally["waiting"] += 1
+        for entry in value.get("lines", []):
+            if isinstance(entry, dict) and not (
+                _empty(entry) and entry in lines
+            ):  # one line per repeated skip
+                lines.append(entry)
+    reason = cycle_row["report"].get("closing") or "work_done"
+    for phase in dict.fromkeys(
+        s.phase for s in cycle.plan()
+    ):  # a working phase with no step row did not run
+        if phase not in phases:  # (S1C_REVIEW L3): said, with why the cycle closed
+            lines.append(line(phase, "not_run", 0, word=refs.word(reason)))
+    lines += _outcomes(db, cycle_id)
+    return {
+        "version": VERSION,
+        "cycle": cycle_id,
+        "trigger": cycle_row["trigger"],
+        "close_reason": reason,
+        "phases": phases,
+        "lines": lines,
+    }
+
+
+def _empty(entry) -> bool:
+    return entry.get("n") == 0 and not entry.get("refs") and not entry.get("counts")
+
+
+def _outcomes(db, cycle_id) -> list[dict]:
+    """The agenda's outcomes, the linked tasks by state and the source classes of each finished task."""
+    out = []
+    items = db.execute(
+        "SELECT id, status FROM sleep_agenda WHERE last_cycle=? ORDER BY created_at, id",
+        (cycle_id,),
+    ).fetchall()
+    by_status = {}
+    for item, status in items:
+        by_status.setdefault(status, []).append(item)
+    for status in sorted(by_status):
+        out.append(
+            line(
+                "discover",
+                "outcome",
+                len(by_status[status]),
+                by_status[status],
+                word=status,
+            )
+        )
+    tasks = db.execute(
+        "SELECT t.id, t.status FROM sleep_agenda a JOIN web_tasks t ON t.id=a.task_id WHERE "
+        "a.last_cycle=? ORDER BY a.created_at, a.id",
+        (cycle_id,),
+    ).fetchall()
+    by_state = {}
+    for task, status in tasks:
+        by_state.setdefault(refs.word(status), []).append(refs.ref("task", task))
+    for status in sorted(by_state):
+        out.append(
+            line(
+                "discover",
+                "tasks",
+                len(by_state[status]),
+                by_state[status],
+                word=status,
+            )
+        )
+    finished = [t for t, s in tasks if s in ("completed", "partial", "failed")][
+        :MAX_TASK_LINES
+    ]
+    for task in finished:
+        classes = {}
+        for kind, n in db.execute(
+            "SELECT kind, count(*) FROM web_sources WHERE task_id=? GROUP BY kind ORDER BY kind",
+            (task,),
+        ):
+            classes[refs.word(kind)] = classes.get(refs.word(kind), 0) + n
+        found = [refs.ref("task", task)]
+        out.append(
+            line("discover", "sources", sum(classes.values()), found, counts=classes)
+            if classes
+            else line("discover", "sources", 0, found, word="not_recorded")
+        )
+    return out
+
+
+def write(db, cycle_id, holder, wake) -> bool:
+    """Store `wake` as the cycle's report["wake"], INSIDE the caller's write transaction (the closing step's): the
+    report is re-read in it and merged (no copy read earlier is written back), its references are checked as held
+    in the same transaction, and the write is fenced on the holder. False when the holder no longer holds it."""
+    from . import cycle
+
+    row = db.execute(
+        "SELECT report FROM sleep_cycles WHERE id=? AND holder=?", (cycle_id, holder)
+    ).fetchone()
+    if row is None:
+        return False
+    merged = json.loads(row[0]) | {"wake": refs.held(db, wake)}
+    return bool(
+        db.execute(
+            "UPDATE sleep_cycles SET report=? WHERE id=? AND holder=?",
+            (cycle._dumps(merged), cycle_id, holder),
+        ).rowcount
+    )
+
+
+# ---- reading ----------------------------------------------------------------------------------------------------------
+
+
+def _view(row) -> dict:
+    return {
+        "cycle": row["id"],
+        "state": row["state"],
+        "trigger": row["trigger"],
+        "opened_at": row["opened_at"],
+        "closed_at": row["closed_at"],
+        "close_reason": row["close_reason"] or None,
+        "spent": row["spent"],
+        "wake": row["report"].get("wake"),
+    }
+
+
+def of(db, cycle_id) -> dict | None:
+    """The report of one cycle (any state), or None when there is no such cycle."""
+    from . import cycle
+
+    row = cycle.get(db, cycle_id)
+    return None if row is None else _view(row)
+
+
+def last(db) -> dict | None:
+    """The report of the newest cycle that closed (completed or cancelled; missed windows are not cycles that ran)."""
+    from . import cycle
+
+    found = db.execute(
+        "SELECT id FROM sleep_cycles WHERE state IN ('completed','cancelled') ORDER BY closed_at DESC, "
+        "opened_at DESC LIMIT 1"
+    ).fetchone()
+    return None if found is None else _view(cycle.get(db, found[0]))

@@ -1,0 +1,2 @@
+{"compared": 1937, "identical": 1688, "stricter": 232, "loosened": 17, "different": 0, "by_origin": {"stricter": {"review": 24, "gap": 208}, "loosened": {"review": 6, "gap": 11}}}
+{"gap_expectations_unmet": {}}

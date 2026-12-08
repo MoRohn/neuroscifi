@@ -214,12 +214,13 @@ def used_today(db, now) -> int:
                       "json_extract(detail,'$.autonomy.recheck') IS NOT NULL", (now - DAY,)).fetchone()[0]
 
 
-def submit(db, pick, admitted, now) -> dict:
+def submit(db, pick, admitted, now, *, request=None) -> dict:
     """Queue one admitted pick: a refresh task of the item (origin 'refresh:<id>'), its due prediction linked to the
     task, its mark 'queued' (a new mark with reason 'idle' when it had none) and the marks of hypotheses resting on
     it, and the decision event the cooldown and lineage read, all in one transaction (review1 CL5). Conflict, and
     nothing written, when the item's re-verification is already queued or running (a concurrent pass; CL7).
-    Returns the task."""
+    `request`: the caller's tag, kept in the task's 'submitted' event (orchestrator.by_request finds the task by it;
+    a sleep cycle's step passes its tag, S1C_REVIEW M1). Returns the task."""
     from ..instance.errors import Conflict
     from . import autonomy, knowledge, orchestrator, premises
     kid = pick["knowledge_id"]
@@ -228,6 +229,8 @@ def submit(db, pick, admitted, now) -> dict:
         raise Conflict(f"Knowledge item {kid} is {item['status']}; refresh the current version instead")
     prepared = orchestrator.prepare(db, item["statement"], now, mode="fact_verification", origin=f"refresh:{kid}",
                                     parent=item["task_id"])
+    if request is not None:
+        prepared["request"] = request
     inputs = autonomy.decision_inputs(pick, admitted) | {"recheck": {"value": pick.get("value"),
                                                                      "p_current": pick.get("p_current"),
                                                                      "dependents": pick.get("dependents")}}

@@ -27,6 +27,7 @@ CALLS = {
     "voice/bridge.py": {"scope": "scope", "family": "None if principal.owner else principal.family"},   # short() only
     "pocket/server.py": {"scope": "'family'", "family": "digest"},       # never for a family
     "webcortex/mcp.py": {"scope": "'agent'"},                            # shows the counts
+    "sleep/snapshot.py": {"development": "False", "scope": "'owner'"},   # the dated snapshot keeps numbers only: not built
     "acceptance/cognition/selfrecord.py": {},                            # owner scope, default: not built
     "acceptance/cognition/integrated.py": {},
     "acceptance/cognition/adversarial.py": {},
