@@ -18,8 +18,14 @@ with compare-and-set on `state`):
                           a step out of retries; a pause that reached window end; a window that passed while the
                           lease of a slice that stopped mid-way was still held (interrupted)
   closing   -> completed  the closing steps are done
-  any open  -> cancelled  request `cancel`: the cancel of the cycle's unfinished tasks is requested, the lease is
-                          released; no other closing step runs
+  any open  -> cancelled  request `cancel` (also: the setting reads off or damaged at a step boundary, 16.15): the
+                          cancel of the cycle's unfinished tasks is requested, its open agenda items become
+                          `deferred` (16.14), the lease is released; no other closing step runs
+
+`interrupted`: a cycle found open (not closing) after its window or duration cap ended closes `interrupted` when it
+was not worked on near that end: the step boundary recorded before (report.seen) is missing or more than CLEAN_GAP
+before the end, or its lease was taken over from a slice that stopped (report.taken_over_at) at or after the end.
+Otherwise it closes `window_end`, `duration_cap` or (paused) `pause_ended`.
 
 A `missed` row must not look like a cycle that ran: trigger `schedule`, window_start and window_end the window's,
 opened_at = closed_at = the instant it was recorded, close_reason `missed`, phase '', report '{}', spent '{}',
@@ -34,6 +40,7 @@ slice ("lost"). A slice ends after SLICE_SECONDS of wall time, when the process'
 RESIDENT_LIMIT at a step boundary, or when there is nothing to do.
 
 Owner commands are REQUESTS (request): one short transaction writes `request`, `request_by` and `request_at`. A
+pending `cancel` is never replaced by a later request (16.15: turning sleep off cannot be undone by a pause). A
 slice reads the request at every step boundary and applies it with compare-and-set on `state` and on the request it
 read, so a request written meanwhile is never overwritten or lost. With no live holder the command applies it at
 once. A request that cannot apply in the cycle's state is cleared (a `resume` of a running cycle), except a `pause`
@@ -43,9 +50,12 @@ Steps. The working plan is the registry WORK, filled by the module named PLAN (s
 register(Step(...)); the closing steps are CLOSING (the built-in steps below, then any registered with phase
 "close"). A step names its phase, its step word, its kind and its function, and for a `probed` step its probe:
 
-  pure    reads only; its function runs inside the sleep transaction that writes its `done` row (a write by it
-          fails the try: pure_wrote)
-  own     writes only sleep tables; its writes and its `done` row are one transaction
+  pure    reads only; its function runs under a READ transaction (deferred: a snapshot, no write lock), which is
+          always rolled back; its `done` row is written in a short write afterwards. A write by it is refused (an
+          authorizer) and, however it happened, fails the try (pure_wrote)
+  own     writes only sleep tables; its writes and its `done` row are one write transaction, interrupted at
+          STEP_DEADLINE (a progress handler): it rolls back and the try records `deadline`. Python time spent
+          between its statements is not interrupted, only measured: an own step must do its work in SQL and be short
   safe    the function is safe to run twice; it runs with no transaction open, then the `done` row is written
   probed  the `started` row is written first; then the probe ("did it already happen?", over the called module's
           own records) returns the result if it did; only otherwise is the function called; then `done`
@@ -54,8 +64,18 @@ Every try first writes the step row `started` with tries + 1 (its own transactio
 followed by a resume with no second row; a step whose tries reached Step.tries (TRIES) is `failed`
 (out_of_tries) and a working step out of tries moves the cycle to closing (step_failed). A local step whose try
 took more than STEP_DEADLINE seconds fails that try (deadline) when its transaction can still be rolled back (pure,
-own); a safe or probed step's effect has happened, so its `done` row says over_deadline. A cycle with no working
-step left closes with `work_done`.
+own), and the slice ends there: a try that failed on the deadline is tried again in a later slice, never in the same
+one. A safe or probed step's effect has happened, so its `done` row says over_deadline. The slice bound is read
+before every try. A cycle with no working step left closes with `work_done`.
+
+For step authors: the lease is NOT renewed while a step runs (only at step boundaries). A step that outlasts
+LEASE_SECONDS (600 s) can be found by another process as a stopped slice: that process takes the lease over, and its
+probe may not yet see the effect the first is still producing, so the step can run twice. A remote step (`safe` or
+`probed`, local=False) must therefore finish well inside LEASE_SECONDS, or be idempotent through its probe (the
+effect is recorded before it is long, e.g. a task submitted with ctx.tag, which its probe finds).
+
+Strings inside step results, `spent` and the report are fixed words ([a-z0-9_.:-]{1,64}) or whole references
+(refs.checked(strict=True), 16.15): never free text, never the owner's words.
 
 Budgets are fixed at open (config.budget, plus `duration_minutes` = config.cap_minutes; the schema's trigger
 refuses any later change). `spent` (spent_now) holds:
@@ -132,6 +152,8 @@ CLOSE_REASONS = (
 )
 # Why a step row is what it is (sleep_steps.reason).
 STEP_REASONS = ("error", "deadline", "pure_wrote", "bad_result", "out_of_tries", "over_deadline")
+CLEAN_GAP = 1800.0  # seconds: two passes of the 15-minute schedulers; a cycle not seen this close to its end was cut
+SETTING_OFF_BY = "sleep:setting_off"  # request_by of the cancel a slice writes when the setting reads off or damaged
 LEASE_SECONDS = 600.0
 SLICE_SECONDS = 60.0  # wall time of one slice, at most (checked at each step boundary)
 STEP_DEADLINE = 5.0  # seconds a local step may take
@@ -164,6 +186,20 @@ _COLUMNS = (
 _OPEN_SQL = f"state IN ({','.join(repr(s) for s in OPEN)})"
 _FINISHED_TASK = ("completed", "partial", "failed", "cancelled")
 _monotonic = time.monotonic
+# What a pure step may not do (its authorizer): any write, schema change, attach or transaction control.
+_WRITE_ACTIONS = frozenset(
+    getattr(sqlite3, name)
+    for name in (
+        "SQLITE_INSERT", "SQLITE_UPDATE", "SQLITE_DELETE", "SQLITE_CREATE_INDEX", "SQLITE_CREATE_TABLE",
+        "SQLITE_CREATE_TEMP_INDEX", "SQLITE_CREATE_TEMP_TABLE", "SQLITE_CREATE_TEMP_TRIGGER",
+        "SQLITE_CREATE_TEMP_VIEW", "SQLITE_CREATE_TRIGGER", "SQLITE_CREATE_VIEW", "SQLITE_DROP_INDEX",
+        "SQLITE_DROP_TABLE", "SQLITE_DROP_TEMP_INDEX", "SQLITE_DROP_TEMP_TABLE", "SQLITE_DROP_TEMP_TRIGGER",
+        "SQLITE_DROP_TEMP_VIEW", "SQLITE_DROP_TRIGGER", "SQLITE_DROP_VIEW", "SQLITE_ALTER_TABLE", "SQLITE_REINDEX",
+        "SQLITE_ANALYZE", "SQLITE_ATTACH", "SQLITE_DETACH", "SQLITE_TRANSACTION", "SQLITE_SAVEPOINT",
+        "SQLITE_CREATE_VTABLE", "SQLITE_DROP_VTABLE",
+    )
+    if hasattr(sqlite3, name)
+)
 
 
 class IllegalMove(ValueError):
@@ -364,8 +400,8 @@ def spent_now(db, cycle: dict, seconds: float | None = None) -> dict:
 
 def _dumps(value) -> str:
     """The one writer of sleep's JSON columns (budget, spent, report, step results): canonical JSON of a value
-    refs.checked accepts, so every reference in it is one a forget finds."""
-    return json.dumps(refs.checked(value), sort_keys=True, separators=(",", ":"), allow_nan=False)
+    refs.checked accepts in its strict mode, so every string in it is a fixed word or a reference a forget finds."""
+    return json.dumps(refs.checked(value, strict=True), sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def _holder() -> str:
@@ -526,7 +562,14 @@ def start_now(db, now, *, by) -> dict:
 
 def write_request(db, now, word, *, by) -> str | None:
     """Write the owner's request on the open cycle INSIDE the caller's write transaction (so turning sleep off and
-    the cancel go together); the id of the cycle, or None when none is open. RuntimeError without a transaction."""
+    the cancel go together); the id of the cycle, or None when none is open. RuntimeError without a transaction. A
+    pending `cancel` is never replaced by another word (16.15): the request is then not written (request() says
+    cancel_pending)."""
+    return _write_request(db, now, word, by=by)[0]
+
+
+def _write_request(db, now, word, *, by) -> tuple[str | None, bool]:
+    """(the open cycle's id or None, whether `word` was written)."""
     if not db.in_transaction:
         raise RuntimeError("write_request needs the caller's write transaction (store.write)")
     if word not in REQUESTS:
@@ -535,13 +578,14 @@ def write_request(db, now, word, *, by) -> str | None:
         raise ValueError("bad_by")
     row = db.execute(f"SELECT id, opened_at FROM sleep_cycles WHERE {_OPEN_SQL}").fetchone()
     if row is None:
-        return None
-    db.execute(  # a clock that stepped back asks at the opening instant, never before it
-        "UPDATE sleep_cycles SET request=?, request_by=?, request_at=? WHERE id=?",
-        (word, by, max(now, row[1]), row[0]),
-    )
-    store.bump_state_version(db)
-    return row[0]
+        return None, False
+    written = db.execute(  # a clock that stepped back asks at the opening instant, never before it
+        "UPDATE sleep_cycles SET request=?, request_by=?, request_at=? WHERE id=? AND (request != 'cancel' OR ?)",
+        (word, by, max(now, row[1]), row[0], word == "cancel"),
+    ).rowcount
+    if written:
+        store.bump_state_version(db)
+    return row[0], bool(written)
 
 
 def save_settings(db, cfg, now, *, by) -> dict:
@@ -559,12 +603,13 @@ def request(db, now, word, *, by) -> dict:
     """The owner's `pause`, `resume`, `wake` or `cancel`: written in one short transaction, then applied at once
     when no live slice holds the cycle (a running slice applies it at its next step boundary). {"cycle": id or
     None, "applied": bool, "state": the state after, "reason": why not applied (no_cycle, slice_running, or the
-    refusal of a resume)}."""
+    refusal of a resume, or cancel_pending: a cancel is pending and is not replaced, the cancel is what applies)}."""
     with store.write(db):
-        cycle_id = write_request(db, now, word, by=by)
+        cycle_id, written = _write_request(db, now, word, by=by)
     if cycle_id is None:
         return {"cycle": None, "applied": False, "state": None, "reason": "no_cycle"}
-    return apply_now(db, now)
+    out = apply_now(db, now)
+    return out if written else out | {"applied": False, "reason": "cancel_pending"}
 
 
 def apply_now(db, now) -> dict:
@@ -579,8 +624,10 @@ def apply_now(db, now) -> dict:
         cycle = get(db, cycle["id"])
         asked = cycle["request"]
         cycle = _apply_request(db, cycle, holder, now)
-    finally:
-        _release(db, cycle["id"] if cycle else None, holder)
+    except BaseException:
+        _release_after_error(db, cycle["id"] if cycle else None, holder)
+        raise
+    _release(db, cycle["id"] if cycle else None, holder)
     after = get(db, cycle["id"]) if cycle else None
     applied = bool(asked) and (after is None or after["request"] == "")
     return {
@@ -635,22 +682,25 @@ def _note(db, cycle, holder, fields) -> None:
 
 def _cancel(db, cycle, holder, now, asked) -> None:
     """The owner's cancel: the cancel of the unfinished linked tasks is requested, then the cycle is cancelled and its
-    lease released, in one compare-and-set; no other closing step."""
+    lease released in one compare-and-set, and in the same transaction its open agenda items become `deferred`
+    (16.14: they go back to admission); no other closing step. report.cancelled_by keeps who asked (request_by)."""
     _cancel_tasks_of(db, cycle["id"], now)
     with store.write(db):
         if db.execute(
             "UPDATE sleep_cycles SET state='cancelled', closed_at=?, close_reason='cancelled', holder='', "
-            "lease_until=NULL, phase='', request='', request_by='', request_at=NULL, spent=? "
+            "lease_until=NULL, phase='', request='', request_by='', request_at=NULL, spent=?, report=? "
             "WHERE id=? AND holder=? AND state=? AND request=? AND request_at IS ?",
             (
                 max(now, cycle["opened_at"]),
                 _dumps(spent_now(db, cycle)),
+                _dumps(cycle["report"] | {"cancelled_by": cycle["request_by"]}),
                 cycle["id"],
                 holder,
                 cycle["state"],
                 *asked,
             ),
         ).rowcount:
+            _defer(db, cycle["id"], now)
             store.bump_state_version(db)
 
 
@@ -662,10 +712,13 @@ def _take(db, cycle, holder, now) -> str | None:
     old = cycle["holder"]
     if old != holder and _live(old, cycle["lease_until"], now):
         return "busy"
+    report = cycle["report"]
+    if old and old != holder:  # a slice that stopped: when, kept for `interrupted` (whoever takes it over)
+        report = report | {"taken_over_at": now}
     with store.write(db):
         taken = db.execute(
-            f"UPDATE sleep_cycles SET holder=?, lease_until=? WHERE id=? AND holder=? AND {_OPEN_SQL}",
-            (holder, now + LEASE_SECONDS, cycle["id"], old),
+            f"UPDATE sleep_cycles SET holder=?, lease_until=?, report=? WHERE id=? AND holder=? AND {_OPEN_SQL}",
+            (holder, now + LEASE_SECONDS, _dumps(report), cycle["id"], old),
         ).rowcount
     return None if taken else "busy"
 
@@ -678,6 +731,14 @@ def _release(db, cycle_id, holder) -> None:
             "UPDATE sleep_cycles SET holder='', lease_until=NULL WHERE id=? AND holder=?",
             (cycle_id, holder),
         )
+
+
+def _release_after_error(db, cycle_id, holder) -> None:
+    """Release on the way out of an error: a release that fails itself is logged, never raised over the error."""
+    try:
+        _release(db, cycle_id, holder)
+    except Exception as exc:  # noqa: BLE001 - the original error is the one that propagates
+        log.warning("sleep could not release its lease (%s); it expires by itself", type(exc).__name__)
 
 
 def _fenced(db, cycle_id, holder) -> dict:
@@ -754,8 +815,38 @@ def _result(value) -> dict:
     return value
 
 
+def _guard(db, began, why) -> None:
+    """Interrupt the connection's statements once the step's try has passed STEP_DEADLINE (why["word"] = deadline)."""
+
+    def handler():
+        if _monotonic() - began > STEP_DEADLINE:
+            why["word"] = "deadline"
+            return 1
+        return 0
+
+    db.set_progress_handler(handler, 1000)
+
+
+def _read_only(why):
+    """A pure step's authorizer: any write is refused (why["word"] = pure_wrote)."""
+
+    def authorizer(action, *args):
+        if action in _WRITE_ACTIONS:
+            why["word"] = "pure_wrote"
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
+
+    return authorizer
+
+
+def _unguard(db) -> None:
+    db.set_progress_handler(None, 1000)
+    db.set_authorizer(None)
+
+
 def _run_step(db, cycle, step, holder, clock) -> str:
-    """One try of `step`: "done", "retry" (the try failed; the row stays `started`) or "failed" (out of tries)."""
+    """One try of `step`: "done", "retry" (the try failed; the row stays `started`), "deadline" (the try failed on
+    STEP_DEADLINE: the slice ends) or "failed" (out of tries)."""
     cycle_id = cycle["id"]
     now = clock()
     with store.write(db):
@@ -773,15 +864,40 @@ def _run_step(db, cycle, step, holder, clock) -> str:
         )
     ctx = Context(db, cycle, now, holder, step)
     began = _monotonic()
+    why = {}
     try:
-        if step.kind in ("pure", "own"):
-            with store.write(db):
+        if step.kind == "pure":
+            db.execute("BEGIN")  # deferred: a read snapshot; the owner's writes are never blocked by it
+            try:
                 _fenced(db, cycle_id, holder)
                 before = db.total_changes
-                result = _result(step.run(ctx))
-                if step.kind == "pure" and db.total_changes != before:
+                db.set_authorizer(_read_only(why))
+                if step.local:
+                    _guard(db, began, why)
+                try:
+                    result = _result(step.run(ctx))
+                finally:
+                    _unguard(db)
+                if why.get("word") == "pure_wrote" or db.total_changes != before:
                     raise _Failed("pure_wrote")
-                if step.local and _monotonic() - began > STEP_DEADLINE:
+            finally:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+            if step.local and _monotonic() - began > STEP_DEADLINE:
+                raise _Failed("deadline")
+            with store.write(db):
+                _fenced(db, cycle_id, holder)
+                _write_step(db, cycle_id, step, "done", clock(), tries=tries, result=result)
+            return "done"
+        if step.kind == "own":
+            with store.write(db):
+                _fenced(db, cycle_id, holder)
+                _guard(db, began, why)  # it holds the write lock: always interrupted at the deadline
+                try:
+                    result = _result(step.run(ctx))
+                finally:
+                    _unguard(db)
+                if _monotonic() - began > STEP_DEADLINE:
                     raise _Failed("deadline")
                 _write_step(db, cycle_id, step, "done", clock(), tries=tries, result=result)
             return "done"
@@ -804,12 +920,12 @@ def _run_step(db, cycle, step, holder, clock) -> str:
     except LostLease:
         raise
     except Exception as exc:  # noqa: BLE001 - a failed try is recorded with a fixed word and its type is logged
-        word = exc.word if isinstance(exc, _Failed) else "error"
+        word = exc.word if isinstance(exc, _Failed) else why.get("word", "error")
         log.warning("sleep step %s.%s failed (%s)", step.phase, step.step, type(exc).__name__)
         with store.write(db):
             _fenced(db, cycle_id, holder)
             _write_step(db, cycle_id, step, "started", now, tries=tries, reason=word)
-        return "retry"
+        return "deadline" if word == "deadline" else "retry"
 
 
 # ---- the closing steps (built in) ------------------------------------------------------------------------------------
@@ -839,22 +955,26 @@ def _cancel_tasks(ctx) -> dict:
     return {"tasks": [refs.ref("task", t) for t in _cancel_tasks_of(ctx.db, ctx.cycle["id"], ctx.now)]}
 
 
-def _defer_items(ctx) -> dict:
+def _defer(db, cycle_id, now) -> list[str]:
     """The cycle's agenda items whose task did not finish (or that never got one) become `deferred`: they go back to
-    admission like any other subject (16.2)."""
-    rows = ctx.db.execute(
+    admission like any other subject (16.2). Inside the caller's transaction; the ids."""
+    rows = db.execute(
         "SELECT a.id FROM sleep_agenda a LEFT JOIN web_tasks t ON t.id = a.task_id WHERE a.last_cycle=? AND "
         "a.status IN ('intent','submitted') AND (a.task_id IS NULL OR t.id IS NULL OR "
         "t.status NOT IN ('completed','partial','failed')) ORDER BY a.created_at, a.id",
-        (ctx.cycle["id"],),
+        (cycle_id,),
     ).fetchall()
     ids = [r[0] for r in rows]
     for item in ids:
-        ctx.db.execute(
+        db.execute(
             "UPDATE sleep_agenda SET status='deferred', updated_at=max(updated_at, ?) WHERE id=?",
-            (ctx.now, item),
+            (now, item),
         )
-    return {"deferred": ids}
+    return ids
+
+
+def _defer_items(ctx) -> dict:
+    return {"deferred": _defer(ctx.db, ctx.cycle["id"], ctx.now)}
 
 
 def _total(ctx) -> dict:
@@ -876,10 +996,13 @@ CLOSING += [
 # ---- advance ---------------------------------------------------------------------------------------------------------
 
 
-def _closing_due(cycle, now, taken_over) -> str | None:
-    """Why an open cycle that is not closing must close now, or None."""
-    if now >= cycle["window_end"] or now >= ends(cycle):
-        if taken_over:
+def _closing_due(cycle, now, seen) -> str | None:
+    """Why an open cycle that is not closing must close now, or None. `seen`: the step boundary recorded before this
+    one (report.seen; None: never)."""
+    end = ends(cycle)
+    if now >= end:
+        taken = cycle["report"].get("taken_over_at")
+        if seen is None or seen < end - CLEAN_GAP or (taken is not None and taken >= end):
             return "interrupted"
         if cycle["state"] == "paused":
             return "pause_ended"
@@ -911,7 +1034,6 @@ def advance(db, now) -> dict:
     if cfg.enabled:
         out["missed"] = _record_missed(db, cfg, loaded, now)
     holder = _holder()
-    taken_over = False
     if cycle is None:
         tz, _ = window.zone(cfg.timezone)
         win = window.open_at(cfg.schedule, tz, now, not_before=last_end(db))
@@ -926,23 +1048,21 @@ def advance(db, now) -> dict:
         if opened["action"] != "opened":
             return out | {"action": "busy", "reason": opened["reason"]}
         cycle = get(db, opened["cycle"])
-    else:
-        taken_over = bool(cycle["holder"]) and cycle["holder"] != holder
-        if _take(db, cycle, holder, now) is not None:
-            return out | {"action": "busy", "cycle": cycle["id"], "state": cycle["state"]}
+    elif _take(db, cycle, holder, now) is not None:
+        return out | {"action": "busy", "cycle": cycle["id"], "state": cycle["state"]}
     out |= {"action": "worked", "cycle": cycle["id"]}
     try:
-        out = _slice(db, cycle["id"], holder, now, taken_over, out)
+        out = _slice(db, cycle["id"], holder, now, out)
     except LostLease:
         return out | {"action": "lost"}
-    except Exception:
-        _release(db, cycle["id"], holder)
+    except BaseException:  # KeyboardInterrupt and SystemExit too; a failing release never hides the error
+        _release_after_error(db, cycle["id"], holder)
         raise
     _release(db, cycle["id"], holder)
     return out
 
 
-def _slice(db, cycle_id, holder, now, taken_over, out) -> dict:
+def _slice(db, cycle_id, holder, now, out) -> dict:
     started = _monotonic()
     last = started
 
@@ -956,14 +1076,24 @@ def _slice(db, cycle_id, holder, now, taken_over, out) -> dict:
         t = now + (tick - started)
         with store.write(db):
             cycle = _fenced(db, cycle_id, holder)
+            seen = cycle["report"].get("seen")  # the boundary before this one (this slice's or an earlier one's)
             seconds = cycle["spent"].get("seconds", 0.0) + (
                 tick - last if cycle["state"] == "running" else 0.0
             )
             cycle["spent"] = spent_now(db, cycle, seconds)
+            cycle["report"] = cycle["report"] | {"seen": max(t, cycle["opened_at"])}
             db.execute(
-                "UPDATE sleep_cycles SET lease_until=?, spent=? WHERE id=? AND holder=?",
-                (t + LEASE_SECONDS, _dumps(cycle["spent"]), cycle_id, holder),
+                "UPDATE sleep_cycles SET lease_until=?, spent=?, report=? WHERE id=? AND holder=?",
+                (t + LEASE_SECONDS, _dumps(cycle["spent"]), _dumps(cycle["report"]), cycle_id, holder),
             )
+            if not config.load(db).config.enabled and cycle["request"] != "cancel":
+                # 16.15: a setting that reads off (or damaged) at a step boundary is a cancel
+                at = max(t, cycle["opened_at"])
+                db.execute(
+                    "UPDATE sleep_cycles SET request='cancel', request_by=?, request_at=? WHERE id=? AND holder=?",
+                    (SETTING_OFF_BY, at, cycle_id, holder),
+                )
+                cycle |= {"request": "cancel", "request_by": SETTING_OFF_BY, "request_at": at}
         last = tick
         out |= {"state": cycle["state"]}
         if cycle["request"]:
@@ -980,7 +1110,7 @@ def _slice(db, cycle_id, holder, now, taken_over, out) -> dict:
                 return out | {"state": cycle["state"], "reason": "resident_size"}
         state = cycle["state"]
         if state in ("running", "paused", "yielding"):
-            why = _closing_due(cycle, t, taken_over)
+            why = _closing_due(cycle, t, seen)
             if why is not None:
                 move(db, cycle, "closing", t, holder=holder, reason=why)
                 continue
@@ -1001,9 +1131,13 @@ def _slice(db, cycle_id, holder, now, taken_over, out) -> dict:
             if step is None:
                 move(db, cycle, "closing", t, holder=holder, reason="work_done")
                 continue
+            if _monotonic() - started >= SLICE_SECONDS:  # the slice bound, read before every try
+                return out | {"state": state, "reason": "slice_time"}
             done = _run_step(db, cycle, step, holder, clock)
             out["steps"].append({"step": f"{step.phase}.{step.step}", "try": done})
             ran = True
+            if done == "deadline":  # never tried again in the same slice
+                return out | {"state": state, "reason": "step_deadline"}
             if done == "failed":
                 move(db, get(db, cycle_id), "closing", clock(), holder=holder, reason="step_failed")
         elif state == "closing":
@@ -1015,6 +1149,10 @@ def _slice(db, cycle_id, holder, now, taken_over, out) -> dict:
                 move(db, cycle, "completed", t, holder=holder)
                 final = get(db, cycle_id)
                 return out | {"state": final["state"], "reason": final["close_reason"]}
+            if _monotonic() - started >= SLICE_SECONDS:
+                return out | {"state": state, "reason": "slice_time"}
             done = _run_step(db, cycle, step, holder, clock)
             out["steps"].append({"step": f"{step.phase}.{step.step}", "try": done})
             ran = True
+            if done == "deadline":
+                return out | {"state": state, "reason": "step_deadline"}

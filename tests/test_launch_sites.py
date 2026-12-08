@@ -242,6 +242,8 @@ SITES = {
     ("neuroscifi.lab.cli:_reproduce", "process"): (1, "owner", "`nsf reproduce`: runs scripts/reproduce.py"),
     ("neuroscifi.sleep.cli:_timer_enabled", "process"):
         (1, "owner", "`nsf sleep status`: `systemctl is-enabled` of the tick timer (system, then user), with a timeout"),
+    ("neuroscifi.sleep.cli:_commands", "process"):
+        (1, "owner", "`nsf sleep status` on macOS (no /proc): `ps -axo command` once, with a timeout"),
     ("neuroscifi.stack.services:_run", "process"):
         (1, "owner", "`nsf services`, `nsf setup`, `nsf start`: one docker, systemctl or deploy command, with a timeout"),
     ("neuroscifi.stack.services:wait", "loop"):

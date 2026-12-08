@@ -190,6 +190,64 @@ def test_background_and_sleep_tasks_are_not_the_owners(individual, monkeypatch):
     assert foreground.active(db, T0 + 64 + foreground.MODEL_RECENT + 1) is None
 
 
+def test_a_voice_session_counts_only_while_it_was_updated_in_the_last_ten_minutes(individual):
+    """16.16: a session left 'active' by a process that died is not the owner."""
+    db, _ = individual
+    with store.write(db):
+        db.execute("INSERT INTO voice_sessions(id,principal,device,mode,status,started_at,updated_at) "
+                   "VALUES('v1','owner','phone','text_only','active',?,?)", (T0 - 3600, T0))
+    assert foreground.active(db, T0 + foreground.VOICE_FRESH) == "voice_session"
+    assert foreground.active(db, T0 + foreground.VOICE_FRESH + 1) is None
+
+
+@pytest.mark.parametrize("purpose", ["research_kind", "memory_embed", "memory_query", "memory_rerank", "memory_pair",
+                                     "research_kind:repair"])
+def test_the_systems_own_calls_with_no_task_and_no_priority_are_not_the_owner(individual, purpose):
+    """Item 10: kind_choice (every submission, the tick's curiosity included; no task yet) and semantic's embed and
+    rerank calls (no task id, never a priority) are made by the system on its own as well."""
+    db, path = individual
+    Ledger(ledger_path(path)).record({"at": T0, "purpose": purpose, "status": "ok"})
+    assert foreground.active(db, T0 + 1) is None
+    Ledger(ledger_path(path)).record({"at": T0, "purpose": "cli_ask", "status": "ok"})
+    assert foreground.active(db, T0 + 1) == "model_call"
+
+
+def test_a_manual_start_is_not_refused_for_recent_signals_but_is_for_live_ones(individual, monkeypatch):
+    """16.16: the owner's "sleep now" is the explicit word; a live owner task, an active voice session, quiet,
+    pressure and paused writes still refuse it, and a manual cycle's own slices go on likewise."""
+    db, path = individual
+    open_gate(monkeypatch)
+    sleep_on(db)
+    now = T0 - 4 * 3600                                                       # outside every window
+    owner = _task(db, now - 60)
+    with store.write(db):
+        db.execute("UPDATE web_tasks SET status='completed' WHERE id=?", (owner,))
+    Ledger(ledger_path(path)).record({"at": now - 30, "purpose": "cli_ask", "status": "ok"})
+    assert admit.admit(db, now, need="window") == "no_window"
+    assert foreground.active(db, now) == "owner_task_recent"
+    assert admit.admit(db, now, need="manual") is None
+    steps(monkeypatch, noop())
+    opened = cycle.start_now(db, now, by="owner:test")
+    assert opened["action"] == "opened" and admit.admit(db, now + 1, need=opened["cycle"]) is None
+    live = _task(db, now + 2)
+    assert admit.admit(db, now + 3, need="manual") == "owner_task"
+    with store.write(db):
+        db.execute("UPDATE web_tasks SET status='completed' WHERE id=?", (live,))
+        db.execute("INSERT INTO voice_sessions(id,principal,device,mode,status,started_at,updated_at) "
+                   "VALUES('v1','owner','phone','text_only','active',?,?)", (now, now))
+    assert admit.admit(db, now + 4, need="manual") == "voice_session"
+    with store.write(db):
+        db.execute("UPDATE voice_sessions SET status='ended', ended_at=?", (now + 4,))
+    store.set_config(db, {"quiet": True}, now + 5)
+    assert admit.admit(db, now + 5, need="manual") == "quiet"
+    store.set_config(db, {"quiet": False}, now + 6)
+    open_gate(monkeypatch, {"allowed": False, "reason": "memory", "why": "memory"})
+    assert admit.admit(db, now + 6, need="manual") == "pressure"
+    open_gate(monkeypatch)
+    monkeypatch.setattr(store, "write_allowed", lambda db: (False, "paused"))
+    assert admit.admit(db, now + 7, need="manual") == "writes_paused"
+
+
 def test_an_unreadable_ledger_is_no_signal(individual):
     db, path = individual
     ledger_path(path).write_bytes(b"not a database at all, just bytes" * 10)

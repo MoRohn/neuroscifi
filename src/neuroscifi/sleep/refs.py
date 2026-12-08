@@ -6,11 +6,14 @@ with a kind of schema.SLEEP_REF_TABLES and an id of the shape schema.SLEEP_REF_I
 ("sla_" and 32 hex). A bare id has no shape a scrub can recognise and would outlive a forget; a reference inside a
 longer string or used as a key would take the string or the member with it. So the writers keep to one form: a
 reference is a WHOLE string, keys are fixed words, and no id stands bare. Every writer of those columns passes its
-value through checked() first (cycle._dumps).
+value through checked(value, strict=True) first (cycle._dumps): in the strict mode every string, key or value, is a
+fixed word (WORD: lowercase letters, numerals and "_.:-", 1 to 64) or a whole reference, so no free text (a subject,
+the owner's words) ever reaches those columns (16.15).
 
   ref(kind, id) -> str    the reference "<kind>:<id>"; ValueError("ref_bad_kind" | "ref_bad_id")
   is_ref(text) -> bool    whether `text` is one whole valid reference, or an agenda id
-  checked(value) -> value the value itself when it is safe to store; ValueError with one of WORDS otherwise
+  checked(value, *, strict=False) -> value
+                          the value itself when it is safe to store; ValueError with one of WORDS otherwise
 
 The id shapes of the six kinds are the schema's (schema.SLEEP_REF_ID, no second copy here): knowledge, hypothesis,
 prediction, feedback (schema.SLEEP_INTEGER_KINDS): a positive integer in decimal with no leading zero, at most 19
@@ -38,7 +41,9 @@ WORDS = (
     "too_deep",  # nesting deeper than MAX_DEPTH
     "bad_number",  # a float that is not finite
     "bad_type",  # not a dict, list, str, int, float, bool or None
+    "free_text",  # strict: a string (key or value) that is neither a fixed word (WORD) nor a whole reference
 )
+WORD = re.compile(r"[a-z0-9_.:-]{1,64}")
 _SHAPES = {kind: re.compile(SLEEP_REF_ID[kind]) for kind in KINDS}
 _UUID, _CLAIM = _SHAPES["task"], _SHAPES["claim"]
 _MARKS = tuple(f"{kind}:" for kind in KINDS)
@@ -80,13 +85,20 @@ def _string(text: str) -> None:
         raise ValueError("bare_id")
 
 
-def checked(value):
-    """`value` unchanged when every part of it is safe to store in a sleep JSON column, else ValueError (WORDS)."""
-    _walk(value, 0)
+def checked(value, *, strict: bool = False):
+    """`value` unchanged when every part of it is safe to store in a sleep JSON column, else ValueError (WORDS).
+    `strict`: every string is also a fixed word (WORD) or a whole reference (free_text otherwise); numbers, booleans
+    and null as without it."""
+    _walk(value, 0, strict)
     return value
 
 
-def _walk(value, depth: int) -> None:
+def _word(text: str, strict: bool) -> None:
+    if strict and not (WORD.fullmatch(text) or is_ref(text)):
+        raise ValueError("free_text")
+
+
+def _walk(value, depth: int, strict: bool) -> None:
     if depth > MAX_DEPTH:
         raise ValueError("too_deep")
     if value is None or isinstance(value, (bool, int)):
@@ -97,10 +109,11 @@ def _walk(value, depth: int) -> None:
         return
     if isinstance(value, str):
         _string(value)
+        _word(value, strict)
         return
     if isinstance(value, list):
         for item in value:
-            _walk(item, depth + 1)
+            _walk(item, depth + 1, strict)
         return
     if isinstance(value, dict):
         for key, item in value.items():
@@ -110,6 +123,7 @@ def _walk(value, depth: int) -> None:
                 raise ValueError("ref_key")
             if "imagined:" in key or "artifact-" in key:
                 raise ValueError("foreign_ref")
-            _walk(item, depth + 1)
+            _word(key, strict)
+            _walk(item, depth + 1, strict)
         return
     raise ValueError("bad_type")

@@ -14,8 +14,8 @@
     nsf sleep history [--limit N] the cycles, newest first, missed windows included
 
 Every command prints plain words; --json prints one JSON object instead. Exit status: 0 done; 2 refused (the
-individual cannot be read, a value is refused, nothing is open to act on, the owner said no), with one line on
-stderr. `config` and `schedule` write the setting through cycle.save_settings: turning sleep off with a cycle open
+individual cannot be read, a value is refused, nothing is open to act on, the owner said no), with one plain
+sentence on stderr; where a fixed word says why, it follows in parentheses, for scripts. `config` and `schedule` write the setting through cycle.save_settings: turning sleep off with a cycle open
 writes the cancel request in the same transaction.
 
 The commands open the individual without the graph-rule migration and run no sweep first, so `nsf sleep tick` with
@@ -66,6 +66,25 @@ WHY_WORDS = {
     "window_used": "this window already had its cycle",
     "no_cycle": "no cycle is open",
     "slice_running": "a pass is working on it; it applies at the pass's next step",
+    "cancel_pending": "the cycle is being cancelled, and nothing replaces a cancel",
+}
+SETTING_WORDS = {  # config.ERRORS in plain words
+    "unreadable": "the settings could not be read",
+    "unknown_version": "the settings have a version this software does not know",
+    "unknown_field": "the settings hold a field this software does not know",
+    "missing_field": "the settings miss a field",
+    "bad_enabled": "on or off is true or false",
+    "bad_schedule": "each day's window is HH:MM-HH:MM, or off",
+    "bad_time": "a time is a 24-hour HH:MM, like 23:00",
+    "empty_window": "a window cannot start and end at the same time",
+    "schedule_overlap": "a window that crosses midnight must end before the next day's window starts",
+    "bad_timezone": "a time zone is a name like Europe/Berlin, or system",
+    "bad_intensity": "the intensity is light, standard or deep",
+    "bad_duration": f"the longest cycle is a whole number of minutes from 1 to {config.MAX_DURATION_MINUTES}, or "
+    "intensity",
+    "bad_money": f"the money cap is a number of dollars from 0 to {config.MAX_MONEY:.0f}, in whole cents",
+    "bad_record": "who changed the setting, and when, could not be recorded",
+    "bad_config": "the settings are not complete",
 }
 CLOSE_WORDS = {
     "work_done": "nothing was left to do",
@@ -91,6 +110,11 @@ NO_SCHEDULER = (
     "Nothing on your machine starts sleep on its own: the tick timer is not enabled and nsf start is not running. "
     f"Run nsf start, or enable the timer: systemctl enable --now {TIMER}"
 )
+SCHEDULER_UNKNOWN = (
+    "This machine does not let sleep see whether something starts it on its own (it has no systemctl, and its "
+    "processes cannot be listed). Check that nsf start is running (ps -ax | grep 'nsf start'), or that a timer runs "
+    "nsf sleep tick every 15 minutes."
+)
 ON_WORDS = words(
     "Sleep is on: inside each window {agent} works through the records already held, within the budget below."
 )
@@ -107,8 +131,9 @@ class Refused(Exception):
 # ---- schedulers ---------------------------------------------------------------------------------------------------
 
 
-def _timer_enabled() -> bool:
-    """Whether the tick timer is enabled (system or user scope); False where systemctl cannot say."""
+def _timer_enabled() -> bool | None:
+    """Whether the tick timer is enabled (system or user scope); None where systemctl cannot be run at all."""
+    ran = False
     for scope in ([], ["--user"]):
         try:
             done = subprocess.run(
@@ -120,33 +145,69 @@ def _timer_enabled() -> bool:
             )
         except (OSError, subprocess.SubprocessError):
             continue
+        ran = True
         if done.returncode == 0:
             return True
-    return False
+    return False if ran else None
 
 
-def _start_running() -> bool:
-    """Whether an `nsf start` process runs on this machine (read from /proc; False where it cannot be read)."""
+def _commands() -> list[list[str]] | None:
+    """Every process's command line, split into its arguments; None where they cannot be listed. Read from /proc;
+    on macOS (no /proc) from `ps -axo command`."""
     try:
         pids = [p for p in os.listdir("/proc") if p.isdigit()]
     except OSError:
-        return False
-    for pid in pids:
-        try:
-            argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
-        except OSError:
-            continue
+        pids = []
+    if pids:
+        out = []
+        for pid in pids:
+            try:
+                argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+            except OSError:
+                continue
+            out.append([arg.decode("utf-8", "replace") for arg in argv])
+        return out
+    if sys.platform != "darwin":
+        return None
+    # Unverified on a Mac so far: `ps -axo command` prints a header, then one process's command line per line, its
+    # arguments separated by spaces (an argument holding a space is split too, which finding `nsf start` survives).
+    try:
+        done = subprocess.run(
+            ["ps", "-axo", "command"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return [line.split() for line in done.stdout.splitlines()[1:]]
+
+
+def _start_running() -> bool | None:
+    """Whether an `nsf start` process runs on this machine; None where the processes cannot be listed."""
+    commands = _commands()
+    if commands is None:
+        return None
+    for argv in commands:
         for first, second in zip(argv, argv[1:]):
-            if second == b"start" and (
-                os.path.basename(first) == b"nsf" or first == b"neuroscifi.cli"
-            ):
+            if second == "start" and (os.path.basename(first) == "nsf" or first == "neuroscifi.cli"):
                 return True
     return False
 
 
-def scheduler_running() -> bool:
-    """Whether something runs sleep's pass on its own: the tick timer enabled, or `nsf start` running."""
-    return _timer_enabled() or _start_running()
+def scheduler_running() -> bool | None:
+    """Whether something runs sleep's pass on its own: True (the tick timer enabled, or `nsf start` running), False
+    (neither), or None (the machine does not let us tell: neither systemctl nor a list of its processes)."""
+    timer = _timer_enabled()
+    if timer:
+        return True
+    started = _start_running()
+    if started:
+        return True
+    return None if timer is None and started is None else False
 
 
 # ---- words --------------------------------------------------------------------------------------------------------
@@ -219,7 +280,9 @@ def status(db, now, *, schedulers=None) -> dict:
             lines.append(f"Your request to {open_['request']} is waiting for the pass that works on it.")
     running = (schedulers or scheduler_running)()
     out["scheduler"] = running
-    if not running:
+    if running is None:
+        lines.append(SCHEDULER_UNKNOWN)
+    elif not running:
         lines.append(NO_SCHEDULER)
     out["lines"] = lines
     return out
@@ -271,7 +334,7 @@ def _span(text):
         return None
     start, sep, end = text.partition("-")
     if not sep:
-        raise Refused(f"a window is HH:MM-HH:MM or off, not {text!r}")
+        raise Refused(f"A window is HH:MM-HH:MM or off, not {text!r}.")
     return [start, end]
 
 
@@ -283,6 +346,8 @@ def _cmd_status(db, args, now):
 def _cmd_now(db, args, now):
     cfg = config.load(db).config
     budget = config.budget(cfg)
+    if not args.yes and args.json:  # a question would break the JSON: scripts say --yes
+        raise Refused("Starting a cycle asks first, and --json prints only JSON: add --yes to start it.")
     if not args.yes:
         print(
             f"A cycle started now lasts at most {config.cap_minutes(cfg)} minutes, with {_budget_words(budget)}."
@@ -292,10 +357,10 @@ def _cmd_now(db, args, now):
         except EOFError:
             answer = ""
         if answer.strip().lower() not in ("y", "yes"):
-            raise Refused("nothing was started")
+            raise Refused("Nothing was started.")
     opened = cycle.start_now(db, now, by=BY)
     if opened["action"] != "opened":
-        raise Refused(f"no cycle was started: {WHY_WORDS.get(opened['reason'], opened['reason'])}")
+        raise Refused(_because("No cycle was started", opened["reason"]))
     result = cycle.advance(db, now)
     return {"opened": opened["cycle"], "pass": result}, ["A cycle was started.", _tick_words(result)]
 
@@ -304,7 +369,9 @@ def _request(word):
     def command(db, args, now):
         out = cycle.request(db, now, word, by=BY)
         if out["cycle"] is None:
-            raise Refused("no cycle is open")
+            raise Refused("No cycle is open.")
+        if out["reason"] == "cancel_pending":
+            raise Refused(_because(f"Your request to {word} was not recorded", "cancel_pending"))
         lines = []
         if word == "wake" and out["applied"]:
             out["pass"] = cycle.advance(db, now)
@@ -319,6 +386,11 @@ def _request(word):
         return out, lines
 
     return command
+
+
+def _because(said: str, word: str) -> str:
+    """A refusal: the plain sentence, then the fixed word in parentheses (for scripts)."""
+    return f"{said}: {WHY_WORDS.get(word, SETTING_WORDS.get(word, 'it was refused'))} ({word})."
 
 
 def _cmd_tick(db, args, now):
@@ -364,7 +436,7 @@ def _cmd_config(db, args, now):
             try:
                 changes["duration_minutes"] = int(args.duration)
             except ValueError:
-                raise Refused("--duration is a whole number of minutes, or `intensity`") from None
+                raise Refused("--duration is a whole number of minutes, or `intensity`.") from None
     if args.money is not None:
         changes["money_cap"] = args.money
     if not changes:
@@ -372,7 +444,19 @@ def _cmd_config(db, args, now):
     try:
         new = config.SleepConfig(**{**_fields(cfg), **changes})
     except ValidationError as error:
-        raise Refused(f"the setting is refused: {error}") from None
+        raise Refused(_because("The setting is refused", str(error))) from None
+    if args.zone is not None and args.zone != window.SYSTEM:
+        _, warning = window.zone(args.zone)
+        if warning == window.NO_ZONE_DATABASE:  # a zone this machine cannot use is refused, never read as UTC
+            raise Refused(
+                f"Your machine has no time-zone database, so the time zone {args.zone} cannot be used and was not "
+                f"saved. Use --zone system ({warning})."
+            )
+        if warning is not None:
+            raise Refused(
+                f"The time zone {args.zone} is not known on your machine, so it was not saved. Name another, like "
+                f"Europe/Berlin, or system ({warning})."
+            )
     return _save(db, new, now)
 
 
@@ -398,12 +482,12 @@ def _cmd_schedule(db, args, now):
     for item in args.day or ():
         day, sep, text = item.partition("=")
         if not sep or day not in window.DAYS:
-            raise Refused(f"--day is DAY=HH:MM-HH:MM or DAY=off with DAY one of {', '.join(window.DAYS)}")
+            raise Refused(f"--day is DAY=HH:MM-HH:MM or DAY=off with DAY one of {', '.join(window.DAYS)}.")
         rows[day] = _span(text)
     try:
         new = config.SleepConfig(**{**_fields(cfg), "schedule": config.schedule_from_json(rows)})
     except ValidationError as error:
-        raise Refused(f"the schedule is refused: {error}") from None
+        raise Refused(_because("The schedule is refused", str(error))) from None
     return _save(db, new, now)
 
 

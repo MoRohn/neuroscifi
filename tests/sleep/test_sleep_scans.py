@@ -20,26 +20,113 @@ FORBIDDEN_CALLS = {("evidence", "observe"), ("knowledge", "decide"), ("consolida
 # The one function per file that may turn a value into JSON text: cycle._dumps (through refs.checked) for the three
 # JSON columns; config.dump and config.budget_digest for the setting row; the CLI's --json output (it writes nothing).
 JSON_WRITERS = {"cycle.py": {"_dumps"}, "config.py": {"dump", "budget_digest"}, "cli.py": {"_handler", "run"}}
+FORBIDDEN_MODULES = {module for module, _ in FORBIDDEN_CALLS}
+SQL_CALLS = ("execute", "executemany", "executescript")
 
 
 def _tree(path):
     return ast.parse(path.read_text(), filename=str(path))
 
 
+def _package(path):
+    return "neuroscifi." + ".".join(path.relative_to(SRC).parent.parts) if path.parent != SRC else "neuroscifi"
+
+
+def _base(node, package):
+    """The module an ImportFrom reads from, relative imports resolved against `package`."""
+    if not node.level:
+        return node.module or ""
+    parts = package.split(".")
+    return ".".join(parts[:len(parts) - node.level + 1] + ([node.module] if node.module else []))
+
+
 def _imports(path):
     """Every module a file imports (relative imports resolved), with the names it takes from each."""
     out = []
-    package = "neuroscifi." + ".".join(path.relative_to(SRC).parent.parts) if path.parent != SRC else "neuroscifi"
     for node in ast.walk(_tree(path)):
         if isinstance(node, ast.Import):
             out += [(alias.name, None) for alias in node.names]
         elif isinstance(node, ast.ImportFrom):
-            base = node.module or ""
-            if node.level:
-                parts = package.split(".")
-                base = ".".join(parts[:len(parts) - node.level + 1] + ([node.module] if node.module else []))
-            out += [(base, alias.name) for alias in node.names]
+            out += [(_base(node, _package(path)), alias.name) for alias in node.names]
     return out
+
+
+def _bindings(tree, package):
+    """Each name an import binds -> the dotted path it stands for (aliases resolved: `import a.b as c` binds c to
+    a.b, `import a.b` binds a to a, `from a import b as c` binds c to a.b)."""
+    bound = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                bound[alias.asname or alias.name.split(".")[0]] = alias.name if alias.asname else \
+                    alias.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                bound[alias.asname or alias.name] = f"{_base(node, package)}.{alias.name}"
+    return bound
+
+
+def _dotted(node, bound):
+    """The dotted path an expression names through the imports (attribute chains and getattr with a literal name
+    followed), or None."""
+    if isinstance(node, ast.Name):
+        return bound.get(node.id)
+    if isinstance(node, ast.Attribute):
+        base = _dotted(node.value, bound)
+        return f"{base}.{node.attr}" if base else None
+    if _is_getattr(node) and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
+        base = _dotted(node.args[0], bound)
+        return f"{base}.{node.args[1].value}" if base else None
+    return None
+
+
+def _is_getattr(node):
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr" \
+        and len(node.args) >= 2
+
+
+def _forbidden(dotted):
+    parts = dotted.split(".")
+    return parts[-1] == "set_config" or tuple(parts[-2:]) in FORBIDDEN_CALLS
+
+
+def _literal_sql(node):
+    """A string literal, an f-string, or a concatenation of those: SQL whose words are all in the source."""
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, str)
+    if isinstance(node, ast.JoinedStr):
+        return True
+    return isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add) and _literal_sql(node.left) \
+        and _literal_sql(node.right)
+
+
+def violations(source, package="neuroscifi.sleep"):
+    """What section 3 forbids in one file of sleep/: a call of FORBIDDEN_CALLS or set_config however it is reached
+    (an import of it, an alias, an attribute chain, getattr with a literal name, getattr with a computed name on a
+    forbidden module), and SQL passed to execute/executemany/executescript that is not a literal (so the table scan
+    cannot miss a table). Each as "line: what"."""
+    tree = ast.parse(source)
+    bound = _bindings(tree, package)
+    found = [f"{node.lineno}: imports {path}" for node in ast.walk(tree)
+             if isinstance(node, (ast.Import, ast.ImportFrom))
+             for name, path in _bindings(ast.Module(body=[node], type_ignores=[]), package).items()
+             if _forbidden(path)]
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            dotted = _dotted(node, bound)
+            if node.attr == "set_config" or dotted and _forbidden(dotted):
+                found.append(f"{node.lineno}: calls {dotted or node.attr}")
+        elif _is_getattr(node):
+            dotted = _dotted(node, bound)
+            target = _dotted(node.args[0], bound)
+            if dotted and _forbidden(dotted):
+                found.append(f"{node.lineno}: calls {dotted}")
+            elif not dotted and target and target.split(".")[-1] in FORBIDDEN_MODULES:
+                found.append(f"{node.lineno}: getattr with a computed name on {target}")
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in SQL_CALLS:
+            if not node.args or not _literal_sql(node.args[0]):
+                found.append(f"{node.lineno}: {node.func.attr} of SQL that is not a literal")
+    return found
 
 
 def _modules(path):
@@ -86,19 +173,10 @@ def test_sleep_writes_only_its_own_tables_and_never_with_insert_or_replace(path)
 
 
 @pytest.mark.parametrize("path", SLEEP, ids=lambda p: p.name)
-def test_sleep_calls_none_of_the_forbidden_functions(path):
-    tree = _tree(path)
+def test_sleep_calls_none_of_the_forbidden_functions_and_passes_only_literal_sql(path):
     taken = {n for m, n in _imports(path) if n}
     assert "set_config" not in taken and not {name for _, name in FORBIDDEN_CALLS} & taken
-    bound = {}
-    for m, n in _imports(path):
-        bound[n or m.split(".")[0]] = f"{m}.{n}" if n else m
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Attribute):
-            assert node.attr != "set_config", f"{path.name}:{node.lineno}"
-            if isinstance(node.value, ast.Name) and node.value.id in bound:
-                module = bound[node.value.id].rsplit(".", 1)[-1]
-                assert (module, node.attr) not in FORBIDDEN_CALLS, f"{path.name}:{node.lineno}"
+    assert violations(path.read_text(), _package(path)) == []
 
 
 @pytest.mark.parametrize("path", SLEEP, ids=lambda p: p.name)
@@ -114,17 +192,37 @@ def test_json_text_is_made_only_by_the_one_writer_of_each_file(path):
             assert function.name in allowed, f"{path.name}: {function.name} makes JSON text"
     if path.name == "cycle.py":
         writer = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_dumps")
-        assert "refs.checked(value)" in ast.unparse(writer)
+        assert "refs.checked(value, strict=True)" in ast.unparse(writer)
     if path.name == "cli.py":
         assert not SQL_WRITE.search(path.read_text())                     # it prints JSON; it writes no SQL
 
 
-def test_the_scans_catch_a_forbidden_call(tmp_path):
-    bad = tmp_path / "bad.py"
-    bad.write_text("from ..mcs import sentinel\n\ndef f(db, now):\n    sentinel.enforce(db, [], now)\n")
-    tree = ast.parse(bad.read_text())
-    found = [(n.value.id, n.attr) for n in ast.walk(tree) if isinstance(n, ast.Attribute)]
-    assert ("sentinel", "enforce") in found and ("sentinel", "enforce") in FORBIDDEN_CALLS
+@pytest.mark.parametrize("source", [
+    # the reviewer's two planted violations
+    "from ..webcortex import strategies as strat\n\ndef f(db):\n    strat.record(db)\n",
+    "def f(db):\n    table = 'web_feedback'\n    db.execute('UPDATE ' + table + \" SET effect='x'\")\n",
+    # and the other ways to reach a forbidden function or hide a table
+    "from ..mcs import sentinel\n\ndef f(db, now):\n    sentinel.enforce(db, [], now)\n",
+    "import neuroscifi.webcortex.strategies as s\n\ndef f(db):\n    s.record(db)\n",
+    "import neuroscifi.webcortex.strategies\n\ndef f(db):\n    neuroscifi.webcortex.strategies.record(db)\n",
+    "from .. import webcortex\n\ndef f(db):\n    webcortex.strategies.record(db)\n",
+    "from ..webcortex.strategies import record as keep\n\ndef f(db):\n    keep(db)\n",
+    "from ..webcortex import strategies\n\ndef f(db):\n    getattr(strategies, 'record')(db)\n",
+    "from ..webcortex import strategies\n\ndef f(db, name):\n    getattr(strategies, name)(db)\n",
+    "from .. import webcortex\n\ndef f(db):\n    getattr(webcortex, 'consolidate').run(db)\n",
+    "def f(db, sql):\n    db.executescript(sql)\n",
+    "def f(db, rows):\n    db.executemany(f'INSERT INTO sleep_steps VALUES (?)' if rows else rows, rows)\n",
+])
+def test_the_scans_catch_a_planted_violation(source):
+    """The self-test calls the real scan (violations) on planted source."""
+    assert violations(source)
+
+
+def test_the_scan_passes_clean_source():
+    source = ("from ..webcortex import strategies as strat\nfrom . import refs\n\ndef f(db):\n"
+              "    strat.top(db)\n    refs.checked({})\n    db.execute('SELECT 1 FROM ' + 'meta')\n"
+              "    db.execute(f'SELECT {1}')\n")
+    assert violations(source) == []
 
 
 # ---- sleep/refs.py ----------------------------------------------------------------------------------------------------------
@@ -196,3 +294,26 @@ def test_checked_allows_references_words_and_counts_and_limits_the_depth():
     assert refs.checked(deep) is deep
     with pytest.raises(ValueError, match="too_deep"):
         refs.checked([deep])
+
+
+@pytest.mark.parametrize("value", [
+    {"subject": "Is my divorce lawyer cheating me? see knowledge 12"},
+    {"note": "a plain sentence: with a colon"},
+    ["Work_Done"],
+    {"Subject": 1},
+    {"x" * 65: 1},
+    {"word": ""},
+])
+def test_checked_strict_refuses_free_text_in_values_and_keys(value):
+    """16.15: every string in a step result, `spent` or a report is a fixed word or a whole reference."""
+    assert "free_text" in refs.WORDS
+    with pytest.raises(ValueError, match="free_text"):
+        refs.checked(value, strict=True)
+
+
+def test_checked_strict_allows_fixed_words_references_and_plain_values():
+    value = {"tasks": [f"task:{TASK}", "knowledge:3", "sla_" + "b" * 32], "reason": "work_done",
+             "step": "close.spent", "accepted": 3, "share": 0.5, "on": True, "none": None, "x" * 64: "y" * 64}
+    assert refs.checked(value, strict=True) is value
+    with pytest.raises(ValueError, match="bare_id"):                      # the other rules still hold
+        refs.checked([CLAIM], strict=True)

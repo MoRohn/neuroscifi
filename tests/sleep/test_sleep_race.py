@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import time
 
 import pytest
 
@@ -52,6 +53,52 @@ def test_two_real_processes_racing_to_open_make_exactly_one_cycle(tmp_path):
         assert db.execute("SELECT state, close_reason FROM sleep_cycles").fetchone() == ("completed", "work_done")
         assert db.execute("SELECT count(*) FROM sleep_steps WHERE step='wait'").fetchone()[0] == 1
     finally:
+        db.close()
+
+
+OWNER = """
+import sys, time
+from pathlib import Path
+from neuroscifi.instance import store
+go, done = Path(sys.argv[2]), Path(sys.argv[3])
+while not go.exists():
+    time.sleep(0.005)
+time.sleep(2.0)                                   # 2 s into the pure step
+db = store.connect(sys.argv[1])
+began = time.monotonic()
+store.set_config(db, {"quiet": False}, float(sys.argv[4]))
+done.write_text(str(time.monotonic() - began))
+"""
+
+
+def test_a_long_pure_step_never_blocks_an_owner_write_in_another_process(tmp_path, monkeypatch):
+    """16.17 item 1, the reviewer's probe: a pure step of up to 12 s (it ends as soon as the owner's write is done);
+    a second PROCESS's write 2 s in succeeds promptly, because the step holds a read snapshot, not the write lock."""
+    path = tmp_path / "individual.sqlite"
+    db = create(path)
+    open_gate(monkeypatch)
+    sleep_on(db)
+    go, done = tmp_path / "go", tmp_path / "done"
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
+    owner = subprocess.Popen([sys.executable, "-c", OWNER, str(path), str(go), str(done), str(T0 + 62)], env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    def reads_for_twelve_seconds(ctx):
+        ctx.db.execute("SELECT count(*) FROM meta").fetchone()               # the snapshot is taken
+        go.write_text("")
+        until = time.monotonic() + 12.0
+        while not done.exists() and time.monotonic() < until:
+            time.sleep(0.01)
+        return {}
+    steps(monkeypatch, noop(run=reads_for_twelve_seconds, local=False))
+    try:
+        out = cycle.advance(db, T0 + 60)
+        _, err = owner.communicate(timeout=60)
+        assert owner.returncode == 0, err
+        assert float(done.read_text()) < 1.0                                  # promptly, not after the step
+        assert out["steps"][0] == {"step": "reflect.count", "try": "done"}
+    finally:
+        owner.kill()
         db.close()
 
 

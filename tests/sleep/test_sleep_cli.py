@@ -2,12 +2,15 @@
 setting and each time-zone warning; the commands and their exit status."""
 from datetime import timezone
 import json
+import os
+import subprocess
 
 import pytest
 
 from neuroscifi import cli
 from neuroscifi.instance import store
 from neuroscifi.sleep import cli as sleep_cli, config, cycle, window
+from neuroscifi.webcortex import services
 from sleep_testkit import BY, T0, W_END, create, noop, open_gate, sleep_on, steps
 
 
@@ -134,6 +137,35 @@ def test_status_says_when_nothing_runs_sleep_on_its_own(individual, capsys, monk
     assert sleep_cli.status(db, T0, schedulers=lambda: True)["scheduler"] is True
 
 
+def test_status_says_it_cannot_tell_when_the_machine_does_not_let_it(individual, capsys, monkeypatch):
+    """Item 7: neither /proc nor systemctl: never "nothing is running"."""
+    db, path, _ = individual
+    monkeypatch.setattr(sleep_cli, "scheduler_running", lambda: None)
+    assert nsf(path, "status") == 0
+    lines = said(capsys)[0].splitlines()
+    assert sleep_cli.SCHEDULER_UNKNOWN in lines and sleep_cli.NO_SCHEDULER not in lines
+
+
+def test_scheduler_running_is_none_without_proc_and_systemctl(monkeypatch):
+    def no_proc(path):
+        raise FileNotFoundError(path)
+
+    def no_program(*args, **kwargs):
+        raise FileNotFoundError("systemctl")
+    monkeypatch.setattr(sleep_cli.os, "listdir", no_proc)
+    monkeypatch.setattr(sleep_cli.subprocess, "run", no_program)
+    monkeypatch.setattr(sleep_cli.sys, "platform", "freebsd14")
+    assert (sleep_cli._timer_enabled(), sleep_cli._start_running(), sleep_cli.scheduler_running()) == \
+        (None, None, None)
+    monkeypatch.setattr(sleep_cli.sys, "platform", "darwin")             # macOS: ps lists the processes
+    listing = "COMMAND\n/sbin/launchd\n/usr/local/bin/python3 /Users/me/.venv/bin/nsf start\n"
+    monkeypatch.setattr(sleep_cli.subprocess, "run", lambda argv, **kw: subprocess.CompletedProcess(
+        argv, 0 if argv[0] == "ps" else 1, listing, ""))
+    assert sleep_cli._start_running() is True and sleep_cli.scheduler_running() is True
+    listing = "COMMAND\n/sbin/launchd\n"
+    assert sleep_cli._start_running() is False and sleep_cli.scheduler_running() is False
+
+
 def test_scheduler_running_asks_the_timer_then_the_processes(monkeypatch):
     monkeypatch.setattr(sleep_cli, "_timer_enabled", lambda: False)
     monkeypatch.setattr(sleep_cli, "_start_running", lambda: True)
@@ -204,8 +236,32 @@ def test_config_and_schedule_set_and_show_the_settings(individual, capsys):
     assert nsf(path, "config", "--duration", "zero") == 2
     assert said(capsys)[1].startswith("nsf sleep config: --duration is a whole number of minutes")
     assert nsf(path, "schedule", "--day", "someday=01:00-02:00") == 2
+    assert said(capsys)[1].strip().endswith("with DAY one of mon, tue, wed, thu, fri, sat, sun.")
     assert nsf(path, "config", "--zone", "not a zone") == 2
-    assert "the setting is refused: bad_timezone" in said(capsys)[1]
+    assert said(capsys)[1].strip() == ("nsf sleep config: The setting is refused: a time zone is a name like "
+                                       "Europe/Berlin, or system (bad_timezone).")
+    assert nsf(path, "schedule", "--day", "mon=25:00-02:00") == 2
+    assert said(capsys)[1].strip() == ("nsf sleep schedule: The schedule is refused: a time is a 24-hour HH:MM, "
+                                       "like 23:00 (bad_time).")
+
+
+def test_config_refuses_a_zone_the_machine_does_not_know(individual, capsys):
+    """Item 8: never saved to be read as UTC; window.zone's warning says why."""
+    db, path, _ = individual
+    sleep_on(db)
+    before = config.load(db)
+    assert nsf(path, "config", "--zone", "Mars/Olympus_Mons") == 2
+    assert said(capsys)[1].strip() == ("nsf sleep config: The time zone Mars/Olympus_Mons is not known on your "
+                                       "machine, so it was not saved. Name another, like Europe/Berlin, or system "
+                                       "(zone_unknown).")
+    assert config.load(db) == before
+    assert nsf(path, "config", "--zone", "Europe/Berlin") == 0 and config.load(db).config.timezone == "Europe/Berlin"
+
+
+def test_every_refusal_word_has_plain_words():
+    from neuroscifi.sleep import admit
+    assert set(admit.REFUSALS) | {"cycle_open", "window_used", "no_cycle", "cancel_pending"} <= set(sleep_cli.WHY_WORDS)
+    assert set(config.ERRORS) == set(sleep_cli.SETTING_WORDS)
 
 
 def test_config_off_cancels_the_open_cycle(individual, capsys, monkeypatch):
@@ -225,7 +281,7 @@ def test_now_states_the_budget_asks_and_starts(individual, capsys, monkeypatch):
     out, err = said(capsys)
     assert out.startswith("A cycle started now lasts at most 90 minutes, with at most 90 minutes of work, 8 research "
                           "tasks, 400 requests and 40 MB, no model call and no money.")
-    assert err.strip() == "nsf sleep now: nothing was started"
+    assert err.strip() == "nsf sleep now: Nothing was started."
     monkeypatch.setattr("builtins.input", lambda prompt: "y")
     assert nsf(path, "now") == 0
     assert said(capsys)[0].splitlines()[-2:] == ["A cycle was started.", "The cycle is completed: nothing was left "
@@ -236,14 +292,42 @@ def test_now_states_the_budget_asks_and_starts(individual, capsys, monkeypatch):
 def test_now_refused_says_why(individual, capsys):
     db, path, _ = individual
     assert nsf(path, "now", "--yes") == 2
-    assert said(capsys)[1].strip() == "nsf sleep now: no cycle was started: sleep is off"
+    assert said(capsys)[1].strip() == "nsf sleep now: No cycle was started: sleep is off (sleep_off)."
+
+
+def test_now_json_without_yes_never_prompts_into_the_json(individual, capsys, monkeypatch):
+    db, path, _ = individual
+    sleep_on(db)
+
+    def asked(prompt):
+        raise AssertionError("asked")
+    monkeypatch.setattr("builtins.input", asked)
+    assert nsf(path, "now", json_=True) == 2
+    out, err = said(capsys)
+    assert out == "" and err.strip() == ("nsf sleep now: Starting a cycle asks first, and --json prints only JSON: "
+                                         "add --yes to start it.")
+    assert cycle.current(db) is None
+    assert nsf(path, "now", "--yes", json_=True) == 0 and json.loads(said(capsys)[0])["opened"]
 
 
 @pytest.mark.parametrize("word", ["wake", "pause", "resume", "cancel"])
 def test_a_request_with_no_cycle_open_is_refused(individual, capsys, word):
     _, path, _ = individual
     assert nsf(path, word) == 2
-    assert said(capsys)[1].strip() == f"nsf sleep {word}: no cycle is open"
+    assert said(capsys)[1].strip() == f"nsf sleep {word}: No cycle is open."
+
+
+def test_a_request_after_a_pending_cancel_is_refused_in_plain_words(individual, capsys, monkeypatch):
+    db, path, _ = individual
+    cid = _open(db, monkeypatch)
+    with store.write(db):
+        db.execute("UPDATE sleep_cycles SET holder=?, lease_until=? WHERE id=?",
+                   (f"{services.host_digest()}:{os.getpid()}:1:0", T0 + 600, cid))
+        cycle.write_request(db, T0 + 61, "cancel", by=BY)
+    assert nsf(path, "pause") == 2
+    assert said(capsys)[1].strip() == ("nsf sleep pause: Your request to pause was not recorded: the cycle is being "
+                                       "cancelled, and nothing replaces a cancel (cancel_pending).")
+    assert cycle.get(db, cid)["request"] == "cancel"
 
 
 def test_wake_closes_the_cycle_and_says_why(individual, capsys, monkeypatch):

@@ -10,7 +10,9 @@ order:
                      (need "manual", the owner's "sleep now", is the grant itself: no window is asked for)
   3. quiet           background.allowed(db, "sleep.cycle"): the owner's quiet holds cognition
   4. owner_task, owner_task_recent, voice_session, model_call
-                     foreground.active: the owner is using the individual (its own word)
+                     foreground.active: the owner is using the individual (its own word). For need "manual" and
+                     for a manual cycle's own slices, owner_task_recent and model_call are not asked (16.16: the
+                     owner's "sleep now" is the explicit word; a live owner task and a voice session still refuse)
   5. audio, pressure policy.background_gate(record=True): audio is active; or memory pressure or the forecast
   6. writes_paused   store.write_allowed: instance regulation pauses writes
   7. budget_spent    need a cycle id: one of the cycle's budgets is spent (cycle.over)
@@ -85,7 +87,8 @@ def _admit(db, now, need) -> str | None:
             return "window_over"
     if not background.allowed(db, "sleep.cycle")[0]:
         return "quiet"
-    signal = foreground.active(db, now)
+    manual = need == "manual" or (row is not None and row["trigger"] == "manual")
+    signal = foreground.active(db, now, recent=not manual)
     if signal is not None:
         return signal
     gate = policy.background_gate(policy.db_file(db), record=True)
