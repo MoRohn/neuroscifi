@@ -7,6 +7,7 @@ individual.
   python scripts/bench_sleep.py run --split development --n 60 --set breadth_floor=0.1 --out tune.json
   python scripts/bench_sleep.py verdict --record dev.json --out dev_verdict.json
   python scripts/bench_sleep.py size --record dev.json
+  python scripts/bench_sleep.py carry --record tune_a.json --record tune_b.json
   python scripts/bench_sleep.py run --split held_out_1 --n N --development-verdict dev_verdict.json --out ho1.json
   python scripts/bench_sleep.py run --split held_out_2 --n N --development-verdict dev_verdict.json \
       --held-out-1-verdict ho1_verdict.json --out ho2.json
@@ -17,20 +18,27 @@ the thresholds, the generator, the splits, the seed sets, the preregistration an
 its fallback statement, then one row per instance and arm (sleep_bench.run_instance). Instances are the split's
 seeds in ascending order, each on every world of its family, the first n of them. On development every candidate
 value an S+ arm runs at (the registered candidate value, or `--set name=value` within its bounds) is first appended
-to the tuning ledger (`--tuning-ledger`; at most six values per candidate; preregistration 4); on a held-out set a
-`--set` value must already be logged there.
+to the tuning ledger (`--tuning-ledger`; at most six values per candidate; preregistration 4). `carry` appends,
+before any spend line, one `carry` line per candidate: the development best by PA among the given development
+records (same instances, cycles and reading). On a held-out set every candidate runs at its carried value only (or,
+without a carry line, at the registered value), read from the committed tuning ledger.
 
 A held-out set opens only through sleep_bench.open_held_out, before any world is generated: the committed seed
-ledger's spend line (written by the lead in S2-D, never here; any other `--ledger` is refused), a clean tree at the
-spend line's commit, the spend line's arms and n, the development verdict (P-13 supported, P-14 harmful, at least n
-complete instances, its record named by SHA-256) and, for held_out_2, a held_out_1 verdict at the same n that
-supported a candidate. The held-out record keeps the development verdict's reading.
+ledger's spend line (written by the lead in S2-D, never here; any other `--ledger` is refused; the ledger must begin
+with every entry committed at HEAD, and the set must have no result line), a clean tree at the spend line's commit,
+the spend line's arms and n, the development verdict (P-13 supported, P-14 harmful, at least n complete instances,
+its record named by SHA-256, its reading computed, not given) and, for held_out_2, a held_out_1 verdict at the same n
+that supported a candidate. The held-out record keeps the development verdict's reading. After a held-out run,
+whatever happened to it, the run appends the set's `result` line to the seed ledger (the record's SHA-256, or
+"failed"); the lead commits it. A process killed outright (SIGKILL) writes no line: the lead appends "failed".
 
 `verdict` refuses a record whose digests are not the pinned ones, and `--reading` on a held-out record. It prints
 the failures, the reading and the fallback statement, the known differences, the label, the registered sentence and
 the phase table first, then the words: H1 intact, degraded, inconclusive or void (never "supported"); H2 and the
 planted arms supported, unsupported, harmful, inconclusive, not_exercised (reported as "not supported: not exercised
-by this world") or void. `size` is Part 2's n (sleep_worlds.instances_required over every sized condition, with the
+by this world") or void; then, beside B-GROW, the growth by table (S0 - E, each S+ arm - S0) and phase C's outcomes
+per sleep arm (measured), with the measured reason of a candidate harmful through B-GROW alone that never acted.
+`size` is Part 2's n (sleep_worlds.instances_required over every sized condition, with the
 registered floor and ceiling, even). `policies` prints (or writes to `--out`) the file sleep's phase E reads
 (sleep/data/policy_verdicts.json, report.policies()'s shape): supported only from a held-out look replicated on
 held_out_2 at the same n; not_run for every policy without a held-out look.
@@ -104,13 +112,15 @@ def _json_safe(value):
     return value
 
 
-def write(value, out) -> None:
+def write(value, out) -> str:
+    """Write `value` as JSON to `out` (stdout when None); returns the text written."""
     text = json.dumps(_json_safe(value), indent=1, sort_keys=False) + "\n"
     if out:
         Path(out).write_text(text)
         print(f"wrote {out}")
     else:
         sys.stdout.write(text)
+    return text
 
 
 def _arms(text: str) -> tuple:
@@ -150,21 +160,130 @@ def logged(path) -> list:
     )
 
 
-def tuning_refusal(split, carried, path) -> str | None:
+def _carries(lines) -> dict:
+    """{candidate: [values]} of the tuning ledger's `carry` lines."""
+    out = {}
+    for line in lines:
+        if line.get("event") == "carry":
+            out.setdefault(line.get("candidate"), []).append(line.get("value"))
+    return out
+
+
+def tuning_refusal(split, values, path) -> str | None:
     """None when the values may run; else why not. Development: a candidate that already has six distinct logged
-    values cannot take a seventh. A held-out set: every value must already be logged."""
+    values cannot take a seventh. A held-out set (`values`: every value its arms run, values_run): the committed
+    tuning ledger only, and each value the one its candidate's carry line names (the development best by PA,
+    written before the spend; section 4), or the registered candidate value where there is no carry line."""
     lines = logged(path)
-    for name, value in carried.items():
+    if split in sleep_splits.HELD_OUT:
+        if Path(path).resolve() != TUNING.resolve():
+            return f"a held-out look reads the committed tuning ledger ({_relative(str(TUNING))}) only"
+        carries = _carries(lines)
+        for name, value in values.items():
+            if len(carries.get(name, [])) > 1:
+                return f"{name} has more than one carry line"
+            want = carries.get(name, [sleep_arms.CANDIDATES[name]["candidate"]])[0]
+            if value != want:
+                return (
+                    f"{name}={value!r} is not its carried value {want!r} ("
+                    + (
+                        "its carry line"
+                        if name in carries
+                        else "no carry line: the registered value"
+                    )
+                    + "); on a held-out set only the carried value runs (section 4)"
+                )
+        return None
+    for name, value in values.items():
         seen = []
         for line in lines:
-            if line.get("candidate") == name and line.get("value") not in seen:
+            if (
+                line.get("event") != "carry"
+                and line.get("candidate") == name
+                and line.get("value") not in seen
+            ):
                 seen.append(line.get("value"))
-        if split in sleep_splits.HELD_OUT:
-            if value not in seen:
-                return f"{name}={value!r} was never logged on development; a held-out look runs logged values only"
-        elif value not in seen and len(seen) >= sleep_arms.CARRY_LIMIT:
+        if value not in seen and len(seen) >= sleep_arms.CARRY_LIMIT:
             return f"{name} already has {sleep_arms.CARRY_LIMIT} logged values; no seventh (preregistration 4)"
     return None
+
+
+def carry_lines(records, path, commit) -> list:
+    """The `carry` line of each candidate the development records (`[(name, sha256, record)]`) ran at a logged value:
+    the value whose S+ arm has the highest mean PA over the records' instances (all the same instances, cycles and
+    reading); ties go to the registered candidate value, then to the value logged first. Refused (SystemExit) after
+    any spend line in the seed ledger, for a candidate that already has a carry line, or for a value never logged."""
+    ledger = json.loads(sleep_bench.LEDGER.read_text())
+    if any(e.get("event") == "spend" for e in ledger.get("entries", [])):
+        raise SystemExit(
+            "refused: the seed ledger holds a spend line; carry lines are written before any spend"
+        )
+    shape = {
+        (
+            r["split"],
+            r["cycles"],
+            r.get("reading"),
+            tuple((i["world"], i["seed"]) for i in r["instances"]),
+        )
+        for _, _, r in records
+    }
+    if len(shape) != 1 or next(iter(shape))[0] != "development":
+        raise SystemExit(
+            "refused: carry compares development records of the same instances, cycles and reading only"
+        )
+    reading = next(iter(shape))[2]
+    lines = logged(path)
+    carried = _carries(lines)
+    out = []
+    for name, c in sleep_arms.CANDIDATES.items():
+        arm, tried = f"S+:{name}", []
+        for label, sha, r in records:
+            if arm not in r["arms"] or name not in (r.get("values") or {}):
+                continue
+            rows = [i["arms"][arm] for i in r["instances"]]
+            if any("failed" in x for x in rows):
+                raise SystemExit(f"refused: {arm} failed on an instance of {label}")
+            pa = sum(x["figures"][reading]["measures"]["PA"] for x in rows) / len(rows)
+            tried.append(
+                {"value": r["values"][name], "PA": pa, "record": label, "sha256": sha}
+            )
+        if not tried:
+            continue
+        if name in carried:
+            raise SystemExit(f"refused: {name} already has a carry line")
+        values = [t["value"] for t in tried]
+        if len(set(map(json.dumps, values))) != len(values):
+            raise SystemExit(f"refused: {name} ran at one value in two records")
+        order = [
+            x.get("value")
+            for x in lines
+            if x.get("event") != "carry" and x.get("candidate") == name
+        ]
+        if any(v not in order for v in values):
+            raise SystemExit(
+                f"refused: a value of {name} was never logged on development"
+            )
+        top = max(t["PA"] for t in tried)
+        best = sorted(
+            (t for t in tried if t["PA"] == top),
+            key=lambda t: (t["value"] != c["candidate"], order.index(t["value"])),
+        )[0]
+        out.append(
+            {
+                "event": "carry",
+                "at": datetime.datetime.now(datetime.UTC).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
+                ),
+                "commit": commit,
+                "split": "development",
+                "candidate": name,
+                "value": best["value"],
+                "by": "the development best by PA (section 4)",
+                "reading": reading,
+                "tried": tried,
+            }
+        )
+    return out
 
 
 def log_values(carried, path, commit) -> None:
@@ -208,8 +327,13 @@ def _file_sha(path) -> str:
 def cmd_run(args, argv) -> int:
     arms = _arms(args.arms)
     carried = _settings(args.set)
+    values = values_run(arms, carried)
     opened = None
     if args.split in sleep_splits.HELD_OUT:
+        why = tuning_refusal(args.split, values, args.tuning_ledger)
+        if why is not None:
+            print(f"refused: {why}", file=sys.stderr)
+            return 2
         try:
             opened = sleep_bench.open_held_out(
                 args.split,
@@ -226,18 +350,30 @@ def cmd_run(args, argv) -> int:
         except sleep_bench.HeldOutRefused as exc:
             print(f"refused: {exc}", file=sys.stderr)
             return 2
-    why = tuning_refusal(args.split, carried, args.tuning_ledger) if carried else None
-    if why is not None:
-        print(f"refused: {why}", file=sys.stderr)
-        return 2
-    tree = _commit()
-    values = values_run(arms, carried)
-    if values and args.split == "development":
-        why = tuning_refusal(args.split, values, args.tuning_ledger)
+    elif carried or values:
+        why = tuning_refusal(args.split, carried | values, args.tuning_ledger)
         if why is not None:
             print(f"refused: {why}", file=sys.stderr)
             return 2
+    tree = _commit()
+    if values and args.split == "development":
         log_values(values, args.tuning_ledger, tree["commit"])
+    sha = "failed"
+    try:
+        text = write(_record(args, argv, arms, carried, values, tree, opened), args.out)
+        sha = hashlib.sha256(text.encode()).hexdigest()
+    finally:  # section 9: a held-out set is held to one run, whatever happened to it
+        if opened is not None:
+            line = sleep_bench.record_result(opened, sha)
+            print(
+                f"ledger: result {line['sha256']} appended for {opened.split}",
+                file=sys.stderr,
+            )
+    return 0
+
+
+def _record(args, argv, arms, carried, values, tree, opened) -> dict:
+    """The run's record: every instance of the split's first n, every arm."""
     started = time.perf_counter()
     rows = []
     for spec, seed in sleep_bench.instances(args.split, args.n):
@@ -304,8 +440,7 @@ def cmd_run(args, argv) -> int:
     record["fallback"] = sleep_bench.fallback_statement(
         record["reading"], sleep_bench.link_share(record)
     )
-    write(record, args.out)
-    return 0
+    return record
 
 
 def _load(path):
@@ -328,9 +463,44 @@ def top_lines(out) -> list:
     if fb["not_measurable"]:
         lines.append(f"not measurable: {', '.join(fb['not_measurable'])}")
     lines += [f"known difference: {d}" for d in out["known_differences"]]
+    lines.append(out["rotation"])
     lines.append(f"label: {out['label']}")
     lines.append(f"sentence: {out['sentence']}")
     lines += out["phase_table"]
+    return lines
+
+
+def _signed(x, unit="") -> str:
+    return "n/a" if x is None else f"{x:+.1f}{unit}"
+
+
+def growth_lines(out) -> list:
+    """Beside B-GROW, measured: its value per arm, the growth by table per cycle (S0 - E, each S+ arm - S0), phase
+    C's outcomes per sleep arm, and the measured reason of a candidate harmful through B-GROW alone."""
+    g = out["growth"]
+    lines = [f"B-GROW (file growth per cycle against E; margin {g['margin']}):"]
+    for arm, b in g["B-GROW"].items():
+        lines.append(f"  {arm}: {b['estimate']} [{b['lower']}, {b['upper']}]")
+    lines.append(
+        f"growth by table, mean per cycle, measured (bytes from {g['bytes_from']}):"
+    )
+    for pair, d in g["by_table"].items():
+        if d is None:
+            continue
+        lines.append(f"  {pair}: file {_signed(d['file_bytes'], ' B')}")
+        lines += [
+            f"    {name}: {_signed(x['rows'])} rows, {_signed(x['bytes'], ' B')}"
+            for name, x in d["tables"].items()
+        ]
+    lines.append("phase C, summed over the complete instances, measured:")
+    for arm, pc in out["phase_c"].items():
+        counts = ", ".join(f"{k} {n}" for k, n in pc["outcomes"].items()) or "no step"
+        lines.append(
+            f"  {arm}: {counts}; tasks queued {pc['tasks_queued']}; withheld {pc['withheld']}, reordered "
+            f"{pc['reordered']}; settings-log rows {pc['settings_rows']} ({pc['settings_bytes']} B of values); "
+            f"acted on {pc['acted_instances']} of {pc['instances']} instances"
+        )
+    lines += list(out["measured_reasons"].values())
     return lines
 
 
@@ -351,6 +521,8 @@ def cmd_verdict(args, argv) -> int:
         print(line)
     for name, word in sleep_bench.words(out).items():
         print(f"{name}: {word}")
+    for line in growth_lines(out):
+        print(line)
     if args.out:
         write(out, args.out)
     return 0
@@ -369,6 +541,17 @@ def cmd_size(args, argv) -> int:
     print(out["note"])
     if args.out:
         write(out, args.out)
+    return 0
+
+
+def cmd_carry(args, argv) -> int:
+    records = [(Path(p).name, _file_sha(p), _load(p)) for p in args.record]
+    lines = carry_lines(records, args.tuning_ledger, _commit()["commit"])
+    with Path(args.tuning_ledger).open("a") as fh:
+        for line in lines:
+            fh.write(json.dumps(line) + "\n")
+    for line in lines:
+        print(f"carry {line['candidate']}={line['value']!r}")
     return 0
 
 
@@ -413,6 +596,9 @@ def main(argv=None) -> int:
     s.add_argument("--record", required=True)
     s.add_argument("--reading", choices=("all", "fallback"))
     s.add_argument("--out")
+    c = sub.add_parser("carry")
+    c.add_argument("--record", action="append", required=True)
+    c.add_argument("--tuning-ledger", default=str(TUNING))
     q = sub.add_parser("policies")
     q.add_argument("--held-out-1-verdict")
     q.add_argument("--held-out-2-verdict")
@@ -424,6 +610,7 @@ def main(argv=None) -> int:
         "run": cmd_run,
         "verdict": cmd_verdict,
         "size": cmd_size,
+        "carry": cmd_carry,
         "policies": cmd_policies,
     }[args.cmd](args, argv)
 

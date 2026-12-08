@@ -66,7 +66,6 @@ MAX_SLICES = 50
 # ---- what the thresholds file registers, read from it (never restated) ------------------------------------------------
 
 REGISTERED = json.loads(THRESHOLDS.read_text())
-_ALPHA = REGISTERED["statistics"]["alpha"]
 
 
 def _two_sided(text: str) -> float:
@@ -77,42 +76,81 @@ def _two_sided(text: str) -> float:
     return 1.0 - float(alpha)
 
 
-if (
-    _ALPHA["gain_sides"] != 2
-    or _ALPHA["non_inferiority_one_sided"] != _ALPHA["budget_one_sided"]
-):
-    raise ValueError("the thresholds file's levels are not the ones this harness reads")
-# Gains: two-sided 1 - alpha.first on development and held_out_1, the replication's level on held_out_2
-GAIN_LEVEL = {
-    "development": 1.0 - _ALPHA["first"],
-    "held_out_1": 1.0 - _ALPHA["first"],
-    "held_out_2": _two_sided(_ALPHA["replication_gain"]),
-}
-# Non-inferiority and budget: each bound one-sided alpha, so a two-sided interval at 1 - 2 alpha
-SIDED_LEVEL = 1.0 - 2 * _ALPHA["non_inferiority_one_sided"]
-PLANTED_CONDITIONS = list(REGISTERED["planted"]["P-13"]["conditions"])
-if REGISTERED["planted"]["P-14"]["conditions"] != PLANTED_CONDITIONS:
-    raise ValueError("P-13 and P-14 register different conditions")
-FALLBACK = REGISTERED["metrics"]["PA"]["fallback"]
-LINK_FLOOR = FALLBACK["link_floor"]
+def registered_values(reg) -> dict:
+    """The levels, lists and bounds this harness reads, built from a thresholds dict (the module's constants are this
+    of the thresholds file); ValueError when the dict registers levels this harness does not read."""
+    alpha = reg["statistics"]["alpha"]
+    if (
+        alpha["gain_sides"] != 2
+        or alpha["non_inferiority_one_sided"] != alpha["budget_one_sided"]
+    ):
+        raise ValueError(
+            "the thresholds file's levels are not the ones this harness reads"
+        )
+    planted = list(reg["planted"]["P-13"]["conditions"])
+    if reg["planted"]["P-14"]["conditions"] != planted:
+        raise ValueError("P-13 and P-14 register different conditions")
+    void_if = re.fullmatch(
+        r"more than n / (\d+) instances are dropped", reg["instances"]["void_if"]
+    )
+    n = reg["statistics"]["n"]
+    part2 = re.search(r"\(H2: ([^;]+); H1: ([^;]+); durable: ", n["part_2"])
+    if void_if is None or part2 is None:
+        raise ValueError("the thresholds file's void rule or Part 2 list is not read")
+    return {
+        # gains: two-sided 1 - alpha.first on development and held_out_1, the replication's level on held_out_2
+        "GAIN_LEVEL": {
+            "development": 1.0 - alpha["first"],
+            "held_out_1": 1.0 - alpha["first"],
+            "held_out_2": _two_sided(alpha["replication_gain"]),
+        },
+        # non-inferiority and budget: each bound one-sided alpha, so a two-sided interval at 1 - 2 alpha
+        "SIDED_LEVEL": 1.0 - 2 * alpha["non_inferiority_one_sided"],
+        "PLANTED_CONDITIONS": planted,
+        "FALLBACK": reg["metrics"]["PA"]["fallback"],
+        "LINK_FLOOR": reg["metrics"]["PA"]["fallback"]["link_floor"],
+        # more than n / DROP_DIVISOR dropped instances void the look
+        "DROP_DIVISOR": int(void_if.group(1)),
+        "N_FLOOR": int(n["floor"]),
+        "N_CEILING": int(n["ceiling"]),
+        "SIZED": {
+            "H2": tuple(part2.group(1).split(", ")),
+            "H1": tuple(part2.group(2).split(", ")),
+        },
+    }
+
+
+_VALUES = registered_values(REGISTERED)
+GAIN_LEVEL = _VALUES["GAIN_LEVEL"]
+SIDED_LEVEL = _VALUES["SIDED_LEVEL"]
+PLANTED_CONDITIONS = _VALUES["PLANTED_CONDITIONS"]
+FALLBACK = _VALUES["FALLBACK"]
+LINK_FLOOR = _VALUES["LINK_FLOOR"]
+DROP_DIVISOR = _VALUES["DROP_DIVISOR"]
+N_FLOOR, N_CEILING = _VALUES["N_FLOOR"], _VALUES["N_CEILING"]
+SIZED = _VALUES["SIZED"]
 NOT_MEASURABLE = ("D2", "D3", "SY (chains)", "GE (chains)", "GS (chains)")
-_VOID_IF = re.fullmatch(
-    r"more than n / (\d+) instances are dropped", REGISTERED["instances"]["void_if"]
-)
-DROP_DIVISOR = int(
-    _VOID_IF.group(1)
-)  # more than n / DROP_DIVISOR dropped instances void the look
-_N = REGISTERED["statistics"]["n"]
-N_FLOOR, N_CEILING = int(_N["floor"]), int(_N["ceiling"])
-_PART2 = re.search(r"\(H2: ([^;]+); H1: ([^;]+); durable: ", _N["part_2"])
-SIZED = {
-    "H2": tuple(_PART2.group(1).split(", ")),
-    "H1": tuple(_PART2.group(2).split(", ")),
-}
-# Section 3's known difference of the harness's sleep from scheduled sleep (the reviewer's ruling: start_now)
+# Section 3: how the harness's sleep differs from scheduled sleep. The rows and bytes the harness's own writes add
+# stay in file growth (B-GROW and COST are registered measures); each S+ row reports them (sleep.acted
+# settings_rows, settings_bytes) and the verdict lists them per arm (phase_c).
 KNOWN_DIFFERENCES = (
     "manual start: the recent-owner-activity rules do not apply; trigger = manual",
+    "worker heartbeat: the research worker's status reads as running in every sleep arm (the vehicle runs the "
+    "queued tasks itself); a read, it adds no row",
+    "settings log: the recheck_order connector sets the owner's idle_recheck and recheck_order for the cycle and "
+    "restores them, four settings-log (deletion_log) rows per cycle; they count in file growth",
 )
+# N6: what the value "rotation" runs (webcortex.recheck's own order), said in the verdict
+ROTATION_WORDS = (
+    'rotation: recheck_order "rotation" is the product\'s rotation (webcortex.recheck), ordered by last look (a '
+    "refresh, a re-check, a curiosity task or a verification), the items not looked at for one TTL or more first, "
+    'longest-waiting first; not "verified" alone, as section 4\'s paraphrase reads'
+)
+NEVER_ACTED = (
+    "measured reason (not a second verdict): {arm} reads harmful through B-GROW alone, and on every complete "
+    "instance its phase C queued no task and withheld or reordered no subject"
+)
+READING_COMPUTED = "this record's E held-link share against the link floor"
 
 E_MECHANISMS = vehicle.idle_configurations()["shipped+idle"]
 N_MECHANISMS = vehicle.idle_configurations()["reference:no-loop"]
@@ -441,7 +479,9 @@ def _phase_c(db, row, decisions):
                 candidate admission did not offer, never opens its gate, and changes neither its limit nor the
                 allowance (the submission still goes through the orchestrator's own count)
     A pick is in the breadth group when its key holds the stem of one of the group's subject names (keys are stems:
-    webcortex.text.stem). Yields what it did: {"recheck": bool, "calls", "withheld", "reordered", "group_first"}."""
+    webcortex.text.stem). Yields what it did: {"recheck": bool, "calls", "withheld", "reordered", "group_first",
+    "settings_rows", "settings_bytes"} (the last two filled when the cycle has closed: the settings-log rows the
+    recheck settings wrote and the length of their values, a lower bound of their bytes on disk)."""
     from ...sleep import agenda
     from ...webcortex import autonomy, state, text
 
@@ -451,6 +491,8 @@ def _phase_c(db, row, decisions):
         "withheld": 0,
         "reordered": 0,
         "group_first": 0,
+        "settings_rows": 0,
+        "settings_bytes": 0,
     }
     park = set(decisions.get("park") or ())
     first = {d: n for n, d in enumerate(decisions.get("first") or ())}
@@ -464,6 +506,20 @@ def _phase_c(db, row, decisions):
                 "idle_recheck": cfg.idle_recheck,
                 "recheck_order": cfg.recheck_order,
             }
+            mark = db.execute(
+                "SELECT coalesce(max(rowid), 0) FROM deletion_log"
+            ).fetchone()[0]
+
+            def logged():
+                # the settings-log rows the set and the restore wrote (KNOWN_DIFFERENCES), and their values' bytes
+                acted["settings_rows"], acted["settings_bytes"] = db.execute(
+                    "SELECT count(*), coalesce(sum(length(target_kind) + length(target_id) + "
+                    "length(requested_at) + length(effects)), 0) FROM deletion_log WHERE rowid > ? "
+                    "AND target_kind = ? AND json_extract(effects, '$.by') = ?",
+                    (mark, state.SETTING_KIND, BY),
+                ).fetchone()
+
+            stack.callback(logged)  # registered first: it runs after the restore
             state.set_config(
                 db,
                 {"idle_recheck": True, "recheck_order": "rotation"},
@@ -722,6 +778,87 @@ def _vehicle_row(world, out, stats, *, reads=None) -> dict:
     return row
 
 
+def tables(db) -> dict:
+    """Rows and bytes by table (section 5, COST: row growth), and the file's bytes: {"tables": {name: {"rows",
+    "bytes"}}, "file_bytes", "free_bytes", "bytes_from"}. Bytes are SQLite's dbstat (the pages of each table and its
+    indexes); without dbstat, bytes are None and bytes_from says so (the file's bytes stay)."""
+    import sqlite3
+
+    owner = dict(db.execute("SELECT name, tbl_name FROM sqlite_master"))
+    out = {}
+    for (name,) in db.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND sql NOT LIKE 'CREATE VIRTUAL%'"
+    ).fetchall():
+        try:
+            rows = db.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]
+        except sqlite3.Error:
+            rows = None
+        out[name] = {"rows": rows, "bytes": None}
+    try:
+        for name, size in db.execute(
+            "SELECT name, sum(pgsize) FROM dbstat GROUP BY name"
+        ):
+            slot = out.setdefault(owner.get(name, name), {"rows": None, "bytes": None})
+            slot["bytes"] = (slot["bytes"] or 0) + size
+        source = "dbstat"
+    except sqlite3.Error:
+        source = "rows only: SQLite's dbstat is not available here"
+    page = db.execute("PRAGMA page_size").fetchone()[0]
+    return {
+        "tables": out,
+        "file_bytes": db.execute("PRAGMA page_count").fetchone()[0] * page,
+        "free_bytes": db.execute("PRAGMA freelist_count").fetchone()[0] * page,
+        "bytes_from": source,
+    }
+
+
+def _growth(start, end) -> dict:
+    """end - start by table (only the tables that changed), with the file's and the free pages' growth: the
+    record's `by_table` (rows and bytes over the run; the verdict divides by the cycles)."""
+
+    def minus(a, b):
+        return None if a is None or b is None else a - b
+
+    names = set(start["tables"]) | set(end["tables"])
+    zero = {"rows": 0, "bytes": 0}
+    changed = {}
+    for name in sorted(names):
+        a, b = start["tables"].get(name, zero), end["tables"].get(name, zero)
+        d = {k: minus(b[k], a[k]) for k in ("rows", "bytes")}
+        if d["rows"] or d["bytes"]:
+            changed[name] = d
+    return {
+        "tables": changed,
+        "file_bytes": end["file_bytes"] - start["file_bytes"],
+        "free_bytes": end["free_bytes"] - start["free_bytes"],
+        "bytes_from": end["bytes_from"],
+    }
+
+
+@contextmanager
+def _measured_tables():
+    """The vehicle's own score() and summary(), wrapped: tables() at the first score (series[0], where the vehicle's
+    file growth starts) and at the summary (its end). Yields the dict they fill."""
+    held = {}
+    score, summary = vehicle.Run.score, vehicle.Run.summary
+
+    def scored(self, report):
+        out = score(self, report)
+        if len(self.series) == 1:
+            held["start"] = tables(self.db)
+        return out
+
+    def summed(self):
+        held["end"] = tables(self.db)
+        return summary(self)
+
+    with (
+        mock.patch.object(vehicle.Run, "score", scored),
+        mock.patch.object(vehicle.Run, "summary", summed),
+    ):
+        yield held
+
+
 def run_vehicle_arm(arm, spec, seed, world, stats, *, carried=None) -> dict:
     """One vehicle arm on one instance: the vehicle's summary scored (a row of the record)."""
     mechanisms = set(N_MECHANISMS if arm == "N" else E_MECHANISMS)
@@ -742,6 +879,7 @@ def run_vehicle_arm(arm, spec, seed, world, stats, *, carried=None) -> dict:
     with ExitStack() as stack:
         if sleep_hook is not None:
             stack.enter_context(_sleep_environment(sleep_hook))
+        measured = stack.enter_context(_measured_tables())
         out = vehicle.run_world(
             spec,
             seed,
@@ -750,6 +888,7 @@ def run_vehicle_arm(arm, spec, seed, world, stats, *, carried=None) -> dict:
             harness=harness,
         )
     row = _vehicle_row(world, out, stats, reads=planted.reads if planted else None)
+    row["by_table"] = _growth(measured["start"], measured["end"])
     if sleep_hook is not None:
         row["sleep"]["reads"] = sleep_hook.count.n
     # Z-TRUTH: reads of the harness world by the arm's code that it does not declare
@@ -992,18 +1131,7 @@ def conditions(record, cand, complete, stats, *, reading, which, look_level):
                 SIDED_LEVEL,
             )
         elif kind == "budget":
-            pairs = {
-                f"{i['world']}/{i['seed']}": (
-                    i["arms"][cand]["file_bytes_growth_per_cycle"],
-                    i["arms"]["E"]["file_bytes_growth_per_cycle"],
-                )
-                for i in complete
-            }
-            r = stats.ratio_bounds(pairs, level=SIDED_LEVEL, side="two")
-            out[name] = {
-                "estimate": r["estimate"],
-                "lower": r["lower"] if r["bounded"] else None,
-                "upper": r["upper"] if r["bounded"] else None,
+            out[name] = _growth_ratio(complete, cand, stats) | {
                 "margin": spec["margin"],
                 "direction": "lower",
                 "kind": "budget",
@@ -1202,7 +1330,7 @@ def reading_of(record, reading=None) -> tuple[str, str]:
     share = link_share(record)
     return (
         "fallback" if share is not None and share < LINK_FLOOR else "all"
-    ), "this record's E held-link share against the link floor"
+    ), READING_COMPUTED
 
 
 def fallback_statement(reading, share) -> dict:
@@ -1321,7 +1449,41 @@ def verdict(record, rule, stats, *, reading=None) -> dict:
         "complete": len(complete),
         "void_by_drops": len(dropped) * DROP_DIVISOR > len(insts),
         "digests": {k: record["digests"][k] for k in sorted(record["digests"])},
+        "rotation": ROTATION_WORDS,
     }
+    # measured facts beside B-GROW (section 5, COST): growth by table, S0 - E and each S+ arm - S0; phase C's outcomes
+    sleeping = [a for a in SLEEP_ARMS if a in arms]
+    out["growth"] = {
+        "margin": REGISTERED["hypotheses"]["H2"]["conditions"]["B-GROW"]["margin"],
+        # measured whatever the words (a void look still shows it): each sleep arm's file growth against E's
+        "B-GROW": {
+            a: _growth_ratio(complete, a, stats)
+            for a in sleeping
+            if "E" in arms
+            and complete
+            and all(
+                "file_bytes_growth_per_cycle" in i["arms"].get(x, {})
+                for i in complete
+                for x in (a, "E")
+            )
+        },
+        "by_table": {
+            f"{a} - {b}": table_differences(complete, a, b)
+            for a, b in [("S0", "E")] + [(s, "S0") for s in sleeping if s != "S0"]
+            if a in arms and b in arms
+        },
+    }
+    out["growth"]["bytes_from"] = next(
+        (
+            r["by_table"]["bytes_from"]
+            for i in complete
+            for r in i["arms"].values()
+            if "by_table" in r
+        ),
+        None,
+    )
+    out["phase_c"] = phase_c(complete, sleeping)
+    out["measured_reasons"] = {}
     missing = [
         c
         for c, present in (
@@ -1391,7 +1553,7 @@ def verdict(record, rule, stats, *, reading=None) -> dict:
             for a in sleep_arms.H2_ARMS
             if a in arms
         }
-        return out
+        return _growth_words(out)
     measured = {}
     ctrl = controls(
         record,
@@ -1511,6 +1673,21 @@ def verdict(record, rule, stats, *, reading=None) -> dict:
             }
     out["described"] = _described(complete, stats, reading, look_level)
     out["S0_vs_E"] = differences(complete)
+    return _growth_words(out)
+
+
+def _growth_words(out) -> dict:
+    """The measured reason (NEVER_ACTED) for a candidate that reads harmful through B-GROW alone while its phase C
+    never acted; the word stays."""
+    for arm, v in (out.get("H2") or {}).items():
+        pc = out["phase_c"].get(arm)
+        if (
+            v.get("verdict") == "harmful"
+            and v.get("decided_by") == ["B-GROW"]
+            and pc
+            and pc["acted_instances"] == 0
+        ):
+            out["measured_reasons"][arm] = NEVER_ACTED.format(arm=arm)
     return out
 
 
@@ -1526,6 +1703,105 @@ def _beside(complete, arm, other, stats, reading, level) -> dict | None:
     d = _paired(complete, arm, other, reading, "PA")
     low, high = _bounds(stats, d, level)
     return {"PA": {"mean": statistics.fmean(d), "lower": low, "upper": high}}
+
+
+def _growth_ratio(complete, cand, stats) -> dict:
+    """B-GROW's quantity: the ratio of sums of `cand`'s file growth per cycle to E's over the complete instances,
+    with its two-sided interval at SIDED_LEVEL (stats.ratio_bounds); bounds None when unbounded."""
+    pairs = {
+        f"{i['world']}/{i['seed']}": (
+            i["arms"][cand]["file_bytes_growth_per_cycle"],
+            i["arms"]["E"]["file_bytes_growth_per_cycle"],
+        )
+        for i in complete
+    }
+    r = stats.ratio_bounds(pairs, level=SIDED_LEVEL, side="two")
+    return {
+        "estimate": r["estimate"],
+        "lower": r["lower"] if r["bounded"] else None,
+        "upper": r["upper"] if r["bounded"] else None,
+    }
+
+
+def table_differences(complete, a, b) -> dict | None:
+    """`a` - `b` of the growth by table (the rows' `by_table`), per cycle, mean over the complete instances on which
+    both ran: {"tables": {name: {"rows", "bytes"}} (the tables that differ, largest bytes first; "(free pages)" the
+    file's free pages), "file_bytes": the file growth's difference}; None when either has no `by_table`."""
+    pairs = [
+        (i["arms"][a], i["arms"][b])
+        for i in complete
+        if all(x in i["arms"] and "by_table" in i["arms"][x] for x in (a, b))
+    ]
+    if not pairs:
+        return None
+    sums, file = {}, 0.0
+    for x, y in pairs:
+        n = len(x["tasks_per_cycle"]) or 1
+        for sign, r in ((1, x), (-1, y)):
+            grown = dict(r["by_table"]["tables"])
+            grown["(free pages)"] = {"rows": 0, "bytes": r["by_table"]["free_bytes"]}
+            for name, d in grown.items():
+                slot = sums.setdefault(name, {"rows": 0.0, "bytes": 0.0})
+                for k in ("rows", "bytes"):
+                    slot[k] = (
+                        None
+                        if d[k] is None or slot[k] is None
+                        else slot[k] + sign * d[k] / n
+                    )
+            file += sign * r["by_table"]["file_bytes"] / n
+    mean = {
+        name: {k: None if v is None else v / len(pairs) for k, v in d.items()}
+        for name, d in sums.items()
+    }
+    kept = {name: d for name, d in mean.items() if d["rows"] or d["bytes"]}
+    return {
+        "tables": dict(
+            sorted(kept.items(), key=lambda kv: (-abs(kv[1]["bytes"] or 0), kv[0]))
+        ),
+        "file_bytes": file / len(pairs),
+        "instances": len(pairs),
+    }
+
+
+def phase_c(complete, arms) -> dict:
+    """Phase C's outcomes per sleep arm, summed over the complete instances (measured, from the cycles' own step
+    rows): {"outcomes": {"submit:<word>"/"recheck:<word>": n}, "tasks_queued", "withheld", "reordered",
+    "settings_rows", "settings_bytes", "acted_instances": instances on which it queued a task or withheld or
+    reordered a subject, "instances"}."""
+    out = {}
+    for arm in arms:
+        rows = [
+            i["arms"][arm]
+            for i in complete
+            if arm in i["arms"] and "sleep" in i["arms"][arm]
+        ]
+        if not rows:
+            continue
+        outcomes = _summed({"x": r["sleep"]["discover"]} for r in rows).get("x", {})
+        acted = _summed({"x": r["sleep"]["acted"]} for r in rows).get("x", {})
+
+        def queued(r):
+            return sum(
+                n for k, n in r["sleep"]["discover"].items() if k.endswith(":queued")
+            )
+
+        out[arm] = {
+            "outcomes": dict(sorted(outcomes.items())),
+            "tasks_queued": sum(queued(r) for r in rows),
+            "withheld": acted.get("withheld", 0),
+            "reordered": acted.get("reordered", 0),
+            "settings_rows": acted.get("settings_rows", 0),
+            "settings_bytes": acted.get("settings_bytes", 0),
+            "acted_instances": sum(
+                1
+                for r in rows
+                if queued(r)
+                or r["sleep"]["acted"].get("withheld")
+                or r["sleep"]["acted"].get("reordered")
+            ),
+            "instances": len(rows),
+        }
+    return out
 
 
 def differences(complete) -> list:
@@ -1697,12 +1973,46 @@ def _git(*args) -> str | None:
         return None
 
 
+def _ledger_name() -> str:
+    return str(LEDGER.relative_to(ROOT)) if LEDGER.is_relative_to(ROOT) else LEDGER.name
+
+
+def record_result(opened, sha256) -> dict:
+    """Append the look's `result` line to the seed ledger (LEDGER) after a held-out run, whatever happened to it:
+    `sha256` the record's SHA-256, or "failed" (section 9: one run per held-out set; open_held_out refuses the set
+    from then on). The file is appended to as text, so every earlier line stays byte for byte."""
+    line = {
+        "event": "result",
+        "set": opened.split,
+        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "seeds": list(opened.seeds),
+        "sha256": sha256,
+    }
+    text = LEDGER.read_text()
+    before = json.loads(text)
+    entries = before.get("entries") or []
+    end = "\n  ]\n}\n"
+    if entries and text.endswith(end):
+        new = text[: -len(end)] + ",\n    " + json.dumps(line) + end
+    else:
+        new = json.dumps(before | {"entries": entries + [line]}, indent=2) + "\n"
+    if json.loads(new).get("entries") != entries + [line]:
+        raise RuntimeError("the result line could not be appended to the ledger")
+    LEDGER.write_text(new)
+    return line
+
+
 def tree() -> dict:
-    """{"commit": HEAD or None, "dirty": [paths with uncommitted changes, relative to the checkout]}."""
+    """{"commit": HEAD, "dirty": [paths with uncommitted changes or untracked, relative to the checkout]};
+    HeldOutRefused when git cannot say (a tree it cannot read is never read as clean)."""
     head = _git("rev-parse", "HEAD")
-    status = _git("status", "--porcelain") or ""
+    status = _git("status", "--porcelain", "--untracked-files=all")
+    if head is None or status is None:
+        raise HeldOutRefused(
+            "git could not read the tree (rev-parse or status failed): a held-out look runs committed code only"
+        )
     return {
-        "commit": head.strip() if head else None,
+        "commit": head.strip(),
         "dirty": sorted(
             line[3:].strip() for line in status.splitlines() if line.strip()
         ),
@@ -1739,13 +2049,15 @@ def open_held_out(
     ledger_path=None,
 ) -> _Opened:
     """The gate of a held-out look (section 9), checked before any world is generated; HeldOutRefused otherwise:
-    - the committed ledger only (LEDGER): a `spend` entry for the set with no `result` after it, its seeds the
-      first n/2 of the set in ascending order, n twice its seeds, `arms` the spend line's arms, and its digests
-      the files' now;
+    - the committed ledger only (LEDGER), beginning with every entry committed at HEAD unchanged and in order: a
+      `spend` entry for the set and no `result` entry for it (the script appends one after every held-out run), its
+      seeds the first n/2 of the set in ascending order, n twice its seeds, `arms` the spend line's arms, and its
+      digests the files' now;
     - a clean tree (the ledger alone may hold the uncommitted spend line) at the spend line's commit (or at a
       later commit that changed the ledger alone);
     - the development verdict: development, P-13 supported and P-14 harmful, at least n complete instances, its
-      record named by SHA-256, its digests the files' now; its reading is the look's;
+      record named by SHA-256, its digests the files' now, its reading computed (READING_COMPUTED, never given by
+      hand); its reading is the look's;
     - held_out_2 only after held_out_1: a held_out_1 verdict at the same n, named by its record's SHA-256, with H2
       supported for at least one candidate (the replication of a supported result)."""
     if split not in sleep_splits.HELD_OUT:
@@ -1755,6 +2067,18 @@ def open_held_out(
             "only the committed ledger (docs/quality/evidence/sleep_seed_ledger.json) opens a held-out set"
         )
     ledger = json.loads(LEDGER.read_text())
+    ledger_name = _ledger_name()
+    committed = _git("show", f"HEAD:{ledger_name}")
+    if committed is None:
+        raise HeldOutRefused(
+            f"the committed ledger could not be read (git show HEAD:{ledger_name})"
+        )
+    kept = json.loads(committed).get("entries", [])
+    if ledger.get("entries", [])[: len(kept)] != kept:
+        raise HeldOutRefused(
+            "the ledger does not begin with every committed entry, unchanged and in order: entries are appended, "
+            "never edited or removed"
+        )
     entries = [e for e in ledger.get("entries", []) if e.get("set") == split]
     spends = [k for k, e in enumerate(entries) if e.get("event") == "spend"]
     if not spends:
@@ -1762,9 +2086,9 @@ def open_held_out(
             f"{split} has no spend line in the ledger; only the look's spend entry (S2-D) opens it"
         )
     spend = entries[spends[-1]]
-    if any(e.get("event") == "result" for e in entries[spends[-1] + 1 :]):
+    if any(e.get("event") == "result" for e in entries):
         raise HeldOutRefused(
-            f"{split} was already scored: its spend line has a result entry"
+            f"{split} was already scored: the ledger holds a result entry for it (one run per held-out set)"
         )
     seeds = list(spend.get("seeds") or [])
     if not seeds or seeds != sorted(sleep_splits.SEEDS[split])[: len(seeds)]:
@@ -1784,9 +2108,6 @@ def open_held_out(
     ):
         if spend.get(key) != now[key]:
             raise HeldOutRefused(f"the spend line's {key} does not match the file now")
-    ledger_name = (
-        str(LEDGER.relative_to(ROOT)) if LEDGER.is_relative_to(ROOT) else LEDGER.name
-    )
     state = tree()
     others = [p for p in state["dirty"] if p != ledger_name]
     if state["commit"] is None or others:
@@ -1822,6 +2143,11 @@ def open_held_out(
     dev_sha = _verdict_named(dev, "development verdict")
     if dev.get("reading") not in ("all", "fallback"):
         raise HeldOutRefused("the development verdict holds no reading")
+    if dev.get("reading_from") != READING_COMPUTED:
+        raise HeldOutRefused(
+            f"the development verdict's reading came from {dev.get('reading_from')!r}, not from {READING_COMPUTED} "
+            "(section 5): a reading given by hand is not carried to a held-out look"
+        )
     first = None
     if split == "held_out_2":
         first = held_out_1_verdict
