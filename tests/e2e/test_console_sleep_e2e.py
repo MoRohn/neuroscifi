@@ -373,6 +373,36 @@ def test_the_disclosure_edits_schedule_intensity_and_duration(on, new_page):
     assert not [p for p in page.problems if "400" not in p], page.problems
 
 
+def zone_notice(page, said):
+    """S3A M6: a zone notice says what is wrong and what to do in plain words; the terminal command is only behind
+    its "Technical detail"."""
+    notice = page.locator("#sleepCard div[data-field='settings.zone_warning']")
+    expect(notice.locator("p.sub").first).to_have_text("Attention " + said)
+    assert "nsf" not in notice.locator("p.sub").first.inner_text()
+    tech = notice.locator("details.tech")
+    expect(tech.locator("summary")).to_have_attribute("aria-label", "Technical detail: the time zone")
+    expect(tech.locator("code")).to_be_hidden()
+    tech.locator("summary").click()
+    expect(tech.locator("p.sub")).to_have_text(
+        "In a terminal, with your own zone in place of Europe/Berlin: nsf sleep config --zone Europe/Berlin")
+    expect(tech.locator("code")).to_have_text("nsf sleep config --zone Europe/Berlin")
+    assert bindings(page)["unbound"] == []
+
+
+def test_a_machine_that_names_no_zone_is_said_plainly(on, monkeypatch, new_page):
+    def unnamed():
+        raise window._NotSet()
+    monkeypatch.setattr(window, "_system", unnamed)
+    with closing(store.open_existing(on.path)) as db:
+        config.save(db, config.SleepConfig(enabled=True, timezone="system"), NOW - 60, by="owner:test")
+    page = new_page(1280, 900, **CONTEXT)
+    open_growth(page, on)
+    assert on.record(page)["settings"]["zone_warning"] == "zone_not_set"
+    zone_notice(page, "Your machine names no time zone, so the window is read in UTC (23:00 means 23:00 UTC). To have "
+                      "it read in your own time, name your time zone for sleep: how is under Technical detail.")
+    assert not page.problems, page.problems
+
+
 def test_the_warnings_are_said_plainly(on, new_page):
     page = new_page(1280, 900, **CONTEXT)
     with closing(store.open_existing(on.path)) as db:     # a zone this machine does not know (saved by hand)
@@ -380,8 +410,9 @@ def test_the_warnings_are_said_plainly(on, new_page):
     open_growth(page, on)
     rec = on.record(page)
     assert rec["settings"]["zone_warning"] == "zone_unknown" and rec["scheduler"] is False
-    expect(page.locator("#sleepCard p[data-field='settings.zone_warning']")).to_contain_text(
-        "The time zone you named is not known on your machine, so the window is read in UTC")
+    zone_notice(page, "The time zone you named is not known on your machine, so the window is read in UTC (23:00 means "
+                      "23:00 UTC). To have it read in your own time, name a time zone your machine knows: how is under "
+                      "Technical detail.")
     notice = page.locator("#sleepCard div[data-field='scheduler']")
     expect(notice.locator("p.sub").first).to_have_text("Attention " + NO_SCHEDULER)
     tech = notice.locator("details.tech")
@@ -861,8 +892,8 @@ def test_a_waiting_cycle_and_a_resume_that_waits_say_why(on, fixed, new_page):
     expect(page.locator("#sleepCard p.sleepstate")).to_have_text(
         f"Waiting A cycle is waiting, because {cli.WHY_WORDS['quiet']}.")
     with closing(store.open_existing(on.path)) as db, store.write(db):
-        db.execute("UPDATE sleep_cycles SET state='paused', report=json_set(report, '$.waiting', 'writes_paused') "
-                   "WHERE id=?", (opened,))
+        db.execute("UPDATE sleep_cycles SET state='paused', report=json_set(report, '$.waiting', 'writes_paused'), "
+                   "request='resume', request_by='owner:test', request_at=? WHERE id=?", (on.clock[0], opened))
     nav.go(page, "memory")
     nav.go(page, "growth")
     settle(page)
@@ -966,6 +997,44 @@ def test_a_cycle_that_opens_or_closes_by_itself_is_announced_once(on, fixed, new
     on.post(page, "cancel")
     page.clock.run_for(16_000)
     expect(live).to_have_text(f"The sleep cycle ended: {W['states']['cancelled']}, because {W['close']['cancelled']}.")
+    assert not page.problems, page.problems
+
+
+def test_a_poll_that_lands_after_a_command_never_redraws_the_older_record(on, fixed, new_page):
+    """VAL_CODE 6: a poll read sent before the owner's cancel, its answer (the cycle still running) held back and
+    let through after the cancel was drawn: the card keeps the cancel's record, and the next poll says nothing (the
+    owner's own cancel is not announced again as a cycle that ended by itself)."""
+    fixed["scheduler"] = True
+    page = new_page(1280, 900, **CONTEXT)
+    page.clock.install()
+    on.post(page, "now")
+    open_growth(page, on)
+    old = on.record(page)
+    held = []
+
+    def hold(route):
+        if route.request.method == "GET" and not held:
+            held.append(route)
+        else:
+            route.continue_()
+    page.route("**/api/sleep", hold)
+    page.clock.run_for(16_000)                     # the poll's read goes out and is held
+    expect(page.locator("html[data-inflight='1']")).to_have_count(1)
+    assert len(held) == 1
+    page.locator("#sleepCancel").click()
+    live = page.locator("#sleepStatus")
+    expect(live).to_have_text("The cycle is cancelled.")
+    expect(page.locator("#sleepCard p.sleepstate")).to_contain_text("No cycle is open now.")
+    held[0].fulfill(json=old)                      # the older record lands last
+    expect(page.locator("html[data-inflight='0']")).to_have_count(1)
+    expect(page.locator("#sleepCard p.sleepstate")).to_contain_text("No cycle is open now.")
+    expect(page.locator("#sleepCancel")).to_have_count(0)
+    expect(live).to_have_text("The cycle is cancelled.")
+    page.unroute("**/api/sleep")
+    page.clock.run_for(16_000)                     # a fresh poll: the same record as drawn, nothing said
+    expect(page.locator("html[data-inflight='0']")).to_have_count(1)
+    expect(page.locator("#sleepCard p.sleepstate")).to_contain_text("No cycle is open now.")
+    expect(live).to_have_text("The cycle is cancelled.")
     assert not page.problems, page.problems
 
 

@@ -3361,7 +3361,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 184
+        "line": 187
       },
       "label": "What turning sleep on will do",
       "capability": "Told, while sleep is off, what a cycle does and the budget of each: minutes of work, research tasks, no model calls and no money (the next window is on the line above).",
@@ -3395,7 +3395,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 74
+        "line": 77
       },
       "label": "Sleep's research and the daily allowance",
       "capability": "Told that research during sleep is charged to the daily allowance for autonomous research and runs only while autonomous research is on, and that nothing is applied without you.",
@@ -3431,7 +3431,7 @@
         "view": "growth",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 639
+        "line": 654
       },
       "label": "Turning sleep on",
       "capability": "Told, before sleep is turned on, the next window, the budget of each cycle, that research is charged to the daily allowance for autonomous research, that nothing is applied without you, and that the decision is recorded.",
@@ -3473,7 +3473,7 @@
         "view": "growth",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 603
+        "line": 618
       },
       "label": "Starting a sleep cycle now",
       "capability": "Told, before a cycle is started now, how long it may last and its whole budget (minutes of work, research tasks, requests, downloads, no model calls, no money), that research is charged to the daily allowance, that nothing is applied without you and that Wake ends it at any time.",
@@ -3515,7 +3515,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 415
+        "line": 423
       },
       "label": "What a candidate policy's result means",
       "capability": "Told, under the candidate policies, that none has been tested yet and each shows the terminal's word for a result not run yet until test runs have recorded evidence for it, and that nothing is applied without you.",
@@ -3583,7 +3583,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 73
+        "line": 76
       },
       "label": "Why a woken cycle stays closing",
       "capability": "Told, while a cycle is closing and nothing on your machine runs sleep, that the pass that ends it does not run until nsf start runs or the sleep timer is turned on.",
@@ -3617,7 +3617,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 67
+        "line": 70
       },
       "label": "Nothing starts sleep on your machine",
       "capability": "Told, while sleep is on or a cycle is open and nothing on your machine runs sleep's pass, that no cycle will run, and what starts it: nsf start, or the sleep timer turned on.",
@@ -3651,7 +3651,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 69
+        "line": 72
       },
       "label": "Sleep cannot tell what starts it",
       "capability": "Told, when your machine does not let sleep see whether anything runs its pass, that it cannot tell and what to do if no cycle ever runs.",
@@ -3685,7 +3685,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 70
+        "line": 73
       },
       "label": "Sleep researches nothing while autonomous research is off",
       "capability": "Told, while sleep is on and autonomous research is off, that a cycle researches nothing and only works through the records, and where to turn autonomous research on.",
@@ -3719,7 +3719,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 62
+        "line": 65
       },
       "label": "Your machine names no time zone",
       "capability": "Told, when the windows are read in your machine's zone and it names none, that they are read in UTC and how to name one.",
@@ -3737,8 +3737,8 @@
         "mode": "control",
         "route": "#growth"
       },
-      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_warnings_are_said_plainly",
-      "words": "Your machine names no time zone, so the window is read in UTC (23:00 means 23:00 UTC). Name one: `nsf sleep config --zone Europe/Berlin`",
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_a_machine_that_names_no_zone_is_said_plainly",
+      "words": "Your machine names no time zone, so the window is read in UTC (23:00 means 23:00 UTC). To have it read in your own time, name your time zone for sleep: how is under Technical detail.",
       "beside": {
         "role": "checkbox",
         "name": "Sleep"
@@ -3753,7 +3753,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 63
+        "line": 66
       },
       "label": "Your machine has no time-zone database",
       "capability": "Told, when your machine has no time-zone database, that the windows are read in UTC.",
@@ -3787,7 +3787,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 64
+        "line": 67
       },
       "label": "The time zone you named is not known",
       "capability": "Told, when the saved time zone is not known on your machine, that the windows are read in UTC and how to name another.",
@@ -3806,7 +3806,7 @@
         "route": "#growth"
       },
       "check": "tests/e2e/test_console_sleep_e2e.py::test_the_warnings_are_said_plainly",
-      "words": "The time zone you named is not known on your machine, so the window is read in UTC (23:00 means 23:00 UTC). Name another: `nsf sleep config --zone Europe/Berlin`",
+      "words": "The time zone you named is not known on your machine, so the window is read in UTC (23:00 means 23:00 UTC). To have it read in your own time, name a time zone your machine knows: how is under Technical detail.",
       "beside": {
         "role": "checkbox",
         "name": "Sleep"
@@ -3821,7 +3821,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 66
+        "line": 69
       },
       "label": "Your saved sleep settings were damaged",
       "capability": "Told, when the saved sleep settings cannot be read, that sleep is off, the defaults are shown, and turning sleep on saves the settings shown.",

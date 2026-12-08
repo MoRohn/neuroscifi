@@ -58,10 +58,13 @@ const SETTING_WORDS = {
   zone_unknown: 'that time zone is not known on your machine', no_zone_database: 'your machine has no time-zone database',
   zone_not_set: 'your machine names no time zone', no_change: 'nothing was changed',
 };
+// A zone that cannot be used: [what is wrong and what to do, in plain words; the terminal command, under "Technical
+// detail", or null]. The card has no field for the zone, so naming one is done in a terminal.
+const ZONE_COMMAND = 'In a terminal, with your own zone in place of Europe/Berlin: `nsf sleep config --zone Europe/Berlin`';
 const ZONE_WORDS = {
-  zone_not_set: 'Your machine names no time zone, so the window is read in UTC (23:00 means 23:00 UTC). Name one: `nsf sleep config --zone Europe/Berlin`',
-  no_zone_database: 'Your machine has no time-zone database, so the window is read in UTC (23:00 means 23:00 UTC).',
-  zone_unknown: 'The time zone you named is not known on your machine, so the window is read in UTC (23:00 means 23:00 UTC). Name another: `nsf sleep config --zone Europe/Berlin`',
+  zone_not_set: ['Your machine names no time zone, so the window is read in UTC (23:00 means 23:00 UTC). To have it read in your own time, name your time zone for sleep: how is under Technical detail.', ZONE_COMMAND],
+  no_zone_database: ['Your machine has no time-zone database, so the window is read in UTC (23:00 means 23:00 UTC).', null],
+  zone_unknown: ['The time zone you named is not known on your machine, so the window is read in UTC (23:00 means 23:00 UTC). To have it read in your own time, name a time zone your machine knows: how is under Technical detail.', ZONE_COMMAND],
 };
 const DAMAGED = 'Your saved sleep settings were damaged, so sleep is off and the defaults are shown. Turning sleep on saves the settings shown below.';
 const NO_SCHEDULER = 'Nothing on your machine starts sleep by itself yet, so no cycle will run. Run `nsf start`, or ask whoever set up your machine to turn on the sleep timer.';
@@ -72,7 +75,7 @@ const AUTONOMY_OFF = 'Autonomous research is off, so sleep researches nothing: a
 const NOT_RUN_NOW = 'A cycle is open, but nothing on your machine runs it now.';
 const NO_PASS = 'Nothing on your machine runs that pass now, so it stays closing until nsf start runs or the sleep timer is turned on.';
 const ALLOWANCE = 'Research during sleep is charged to the daily allowance for autonomous research, so it runs only while autonomous research is on. Nothing is applied without you: what research finds stays provisional, and no setting changes.';
-const s = { ctx: null, rec: null, sig: '', dirty: false, timer: null, main: null, fold: null };
+const s = { ctx: null, rec: null, sig: '', dirty: false, timer: null, main: null, fold: null, draws: 0 };
 const $ = (id) => document.getElementById(id);
 const status = () => $('sleepStatus');
 const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -189,7 +192,12 @@ function attentionLines(rec) {
   const out = [];
   const st = rec.settings;
   if (st.problem) out.push(attention('settings.problem', DAMAGED));
-  if (st.zone_warning) out.push(attention('settings.zone_warning', ZONE_WORDS[st.zone_warning] ?? 'The window is read in UTC.'));
+  if (st.zone_warning) {
+    const [said, how] = ZONE_WORDS[st.zone_warning] ?? ['The window is read in UTC.', null];
+    out.push(how === null ? attention('settings.zone_warning', said)
+      : bound('settings.zone_warning', 'div', {}, attention('settings.zone_warning', said),
+        technical('the time zone', bound('settings.zone_warning', 'p', { class: 'sub' }, ...richBound('settings.zone_warning', how)))));
+  }
   if (rec.enabled || rec.cycle) {
     if (rec.scheduler === false) {
       out.push(bound('scheduler', 'div', {}, attention('scheduler', NO_SCHEDULER),
@@ -519,16 +527,22 @@ function mount(slot) {
   s.dirty = false;
 }
 
-function draw(rec) {
+// Every draw is counted. A read (GET) passes the count it was sent at: when the card was drawn since, its record may
+// be older than the one shown (a poll in flight across a command), so it is dropped and the next poll reads again.
+// A command's own answer always draws: it is the record after the owner's command. True when the record was drawn.
+function draw(rec, sent = null) {
+  if (sent !== null && sent !== s.draws) return false;
+  s.draws += 1;
   const slot = $('sleepCard');
   mount(slot);
   slot.removeAttribute('aria-busy');
   s.rec = rec;
   const sig = JSON.stringify(rec);
-  if (sig === s.sig) return;
+  if (sig === s.sig) return true;
   s.ctx.redraw(s.main, mainBlock(rec));
   if (!s.dirty) s.ctx.redraw(s.fold, foldBlock(rec));
   s.sig = sig;
+  return true;
 }
 
 // A cycle that opened or closed by itself (seen by a poll, not by the owner's own command) is said once, in the
@@ -554,9 +568,9 @@ function schedulePoll() {
     if (s.ctx.view() !== 'growth') return;
     if (!document.hidden && !s.ctx.offline()) {
       try {
-        const before = s.rec, rec = await s.ctx.api('GET', '/api/sleep');
-        draw(rec);
-        const text = changed(before, rec);
+        const sent = s.draws, rec = await s.ctx.api('GET', '/api/sleep');
+        const before = s.rec;   // the record drawn now, which a command may have drawn while this read was out
+        const text = draw(rec, sent) ? changed(before, rec) : null;
         if (text) { status().textContent = text; status().className = 'msg ok'; }
       } catch { /* read again at the next poll */ }
     }
@@ -566,8 +580,8 @@ function schedulePoll() {
 
 export async function show(ctx) {
   s.ctx = ctx;
-  const rec = await ctx.load('sleep', [$('sleepCard')], () => ctx.api('GET', '/api/sleep'));
-  if (rec) draw(rec);
+  const sent = s.draws, rec = await ctx.load('sleep', [$('sleepCard')], () => ctx.api('GET', '/api/sleep'));
+  if (rec) draw(rec, sent);
   schedulePoll();
 }
 
@@ -579,7 +593,8 @@ async function post(path, body, said) {
     return await s.ctx.api('POST', path, body);
   } catch (error) {
     if (error instanceof s.ctx.ApiError && (error.status === 409 || error.status === 400)) {
-      s.ctx.api('GET', '/api/sleep').then(draw).catch(() => {});
+      const sent = s.draws;
+      s.ctx.api('GET', '/api/sleep').then((rec) => draw(rec, sent)).catch(() => {});
       throw new s.ctx.ApiError(0, `${said}: ${why(error.message)}.`);
     }
     throw error;

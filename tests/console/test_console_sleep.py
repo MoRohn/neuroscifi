@@ -400,6 +400,22 @@ def test_pause_resume_and_cancel(sleepy):
     assert out["sleep"]["history"][0]["close_reason"] == "cancelled"
 
 
+def test_a_resume_that_waited_says_why_only_while_it_is_pending(sleepy, monkeypatch):
+    """VAL_CODE 5: pause, a resume refused (quiet), the resume applied, pause again: the cycle's "why" is the waiting
+    reason only while its request is resume, never the old reason the report still keeps."""
+    from neuroscifi.sleep import admit
+    assert sleepy.post("/api/sleep/config", {"enabled": True})[0] == 200
+    sleepy.ok("POST", "/api/sleep/now", {})
+    sleepy.ok("POST", "/api/sleep/pause", {})
+    with monkeypatch.context() as m:
+        m.setattr(admit, "admit", lambda *a, **k: "quiet")
+        waits = sleepy.ok("POST", "/api/sleep/resume", {})["sleep"]["cycle"]
+    assert (waits["state"], waits["request"], waits["why"]) == ("paused", "resume", "quiet")
+    assert sleepy.ok("POST", "/api/sleep/resume", {})["sleep"]["state"] == "running"
+    again = sleepy.ok("POST", "/api/sleep/pause", {})["sleep"]["cycle"]
+    assert (again["state"], again["request"], again["why"]) == ("paused", None, None)
+
+
 def test_turning_sleep_off_cancels_the_open_cycle(sleepy):
     assert sleepy.post("/api/sleep/config", {"enabled": True})[0] == 200
     opened = sleepy.ok("POST", "/api/sleep/now", {})["result"]["cycle"]

@@ -127,8 +127,10 @@ def _step(db, cycle_id) -> dict | None:
 
 def _cycle(db, row) -> dict:
     report = row["report"]
+    # a refused resume's reason stays in the report: it is said only while that resume is still pending
     why = (
-        report.get("yielding") if row["state"] == "yielding" else report.get("waiting")
+        report.get("yielding") if row["state"] == "yielding"
+        else report.get("waiting") if row["request"] == "resume" else None
     )
     return {
         "id": row["id"],
