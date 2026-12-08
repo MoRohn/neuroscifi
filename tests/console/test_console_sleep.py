@@ -1,0 +1,333 @@
+"""The console's sleep routes (S3-A; docs/sleep spec section 11) over real HTTP, on a scratch individual with an injected
+clock: GET /api/sleep (sleep/view.py record, field by field), POST /api/sleep/now, /wake, /pause, /resume, /cancel and
+/config, their refusals and fixed words, the token and origin rules, and the owner's sequence off -> on -> now -> wake.
+The background gate and the scheduler check are fixed (monkeypatched): the tests never read the machine's audio,
+memory, timer or processes."""
+import json
+import threading
+
+import pytest
+
+from neuroscifi.console import server
+from neuroscifi.instance import store
+from neuroscifi.resources import policy
+from neuroscifi.sleep import cli, config, cycle, refs, view, window
+
+from test_console_api import TOKEN, Client
+
+DAY0 = 1_799_971_200.0  # 2027-01-15 00:00 UTC, a Friday
+T0 = DAY0 + 12 * 3600.0  # noon UTC: outside the window below
+UTC_NIGHT = {day: ["23:00", "06:00"] for day in window.DAYS}
+ROUTES = ("now", "wake", "pause", "resume", "cancel", "config")
+KEYS = {"enabled", "state", "cycle", "window", "settings", "budget", "budgets", "spent", "scheduler", "refusal",
+        "autonomy_on", "history", "report", "agenda", "policies"}
+
+
+@pytest.fixture
+def fixed(monkeypatch):
+    """The background gate open (recording which `record` each call asked for) and no scheduler on the machine."""
+    calls = []
+
+    def gate(*args, **kwargs):
+        calls.append(kwargs.get("record"))
+        return {"allowed": True, "reason": None, "why": None}
+    monkeypatch.setattr(policy, "background_gate", gate)
+    monkeypatch.setattr(cli, "scheduler_running", lambda: False)
+    return calls
+
+
+@pytest.fixture
+def sleepy(tmp_path, fixed):
+    path = tmp_path / "s.sqlite"
+    store.create(path, DAY0 - 86400.0).close()
+    clock = [T0]
+    srv = server.ConsoleServer(path, 0, token=TOKEN, clock=lambda: clock[0])
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    client = Client(srv, path)
+    client.clock, client.gate = clock, fixed
+    yield client
+    srv.shutdown()
+    srv.server_close()
+
+
+def dump(db):
+    """Every row of every table, for comparing an individual before and after."""
+    tables = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE "
+                                       "'sqlite_%' ORDER BY name")]
+    return {t: sorted(json.dumps(list(r), default=repr) for r in db.execute(f"SELECT * FROM {t}")) for t in tables}
+
+
+def strings(value, path=""):
+    """(path, string) of every string in a record."""
+    if isinstance(value, str):
+        return [(path, value)]
+    if isinstance(value, dict):
+        return [x for k, v in value.items() for x in [(f"{path}.{k}", k)] + strings(v, f"{path}.{k}")]
+    if isinstance(value, list):
+        return [x for i, v in enumerate(value) for x in strings(v, f"{path}[{i}]")]
+    return []
+
+
+def words_only(rec):
+    """Every string is a fixed word, an instant's digits or an id (refs.WORD); the owner's zone name is the one
+    exception, and it holds only what config allows in a zone."""
+    for where, text in strings(rec):
+        if where == ".settings.timezone":
+            continue
+        assert refs.WORD.fullmatch(text), (where, text)
+
+
+# ---- the record ---------------------------------------------------------------------------------------------------
+
+def test_the_record_of_a_new_individual_field_by_field(tmp_path, fixed):
+    path = tmp_path / "v.sqlite"
+    db = store.create(path, DAY0 - 86400.0)
+    try:
+        before = dump(db)
+        rec = view.record(db, T0)
+        assert dump(db) == before          # reading only: not one row written
+    finally:
+        db.close()
+    assert set(rec) == KEYS
+    cfg = config.SleepConfig()
+    assert rec["enabled"] is False and rec["state"] == "off" and rec["cycle"] is None and rec["spent"] is None
+    assert rec["settings"] == {"schedule": config.schedule_to_json(cfg.schedule), "timezone": "system",
+                               "zone_warning": window.zone("system")[1], "intensity": "standard",
+                               "duration_minutes": None, "cap_minutes": 90, "money_cap": 0.0, "problem": None,
+                               "set_by": None, "set_at": None}
+    assert rec["settings"]["schedule"] == UTC_NIGHT          # the default: every night, 23:00 to 06:00
+    assert rec["budget"] == config.budget(cfg) | {"duration_minutes": 90}
+    assert rec["budget"]["model_calls"] == 0 and rec["budget"]["money"] == 0.0
+    assert set(rec["budgets"]) == set(config.INTENSITIES)
+    assert [rec["budgets"][k]["minutes"] for k in ("light", "standard", "deep")] == [30, 90, 240]
+    assert rec["scheduler"] is False
+    assert rec["refusal"] == "sleep_off"
+    assert rec["autonomy_on"] is False
+    assert rec["history"] == []
+    assert rec["report"] is None and rec["agenda"] is None and rec["policies"] is None
+    assert set(rec["window"]) == {"open", "next"} and rec["window"]["next"] is not None
+    assert fixed == []       # sleep off refuses before the gate is asked
+    words_only(rec)
+
+
+def test_the_record_with_a_cycle_open_field_by_field(tmp_path, fixed):
+    path = tmp_path / "v.sqlite"
+    db = store.create(path, DAY0 - 86400.0)
+    try:
+        config.save(db, config.SleepConfig(enabled=True, timezone="UTC",
+                                           schedule=config.schedule_from_json(UTC_NIGHT)), T0 - 60, by="owner:test")
+        idle = view.record(db, T0)
+        assert idle["state"] == "idle" and idle["refusal"] is None and idle["cycle"] is None
+        assert fixed == [False]   # the display asks the gate without recording
+        assert idle["window"] == {"open": None, "next": {"start": DAY0 + 23 * 3600.0, "end": DAY0 + 30 * 3600.0}}
+        assert idle["settings"]["set_by"] == "owner:test" and idle["settings"]["set_at"] == T0 - 60
+        assert idle["settings"]["zone_warning"] is None
+        opened = cycle.start_now(db, T0, by="owner:test")
+        rec = view.record(db, T0 + 30)
+    finally:
+        db.close()
+    c = rec["cycle"]
+    assert rec["state"] == "running" and rec["refusal"] == "cycle_open"
+    assert c == {"id": opened["cycle"], "state": "running", "phase": None, "step": None, "trigger": "manual",
+                 "opened_at": T0, "window_start": T0, "window_end": T0 + 90 * 60.0, "ends_at": T0 + 90 * 60.0,
+                 "request": None, "request_by": None, "request_at": None, "why": None, "intensity": "standard",
+                 "budget": rec["budget"]}
+    assert rec["spent"] == {"seconds": 0.0, "tasks": 0, "requests": 0, "bytes": 0, "model_calls": 0, "money": 0.0}
+    assert [h["id"] for h in rec["history"]] == [c["id"]]
+    assert rec["history"][0] == {"id": c["id"], "trigger": "manual", "state": "running", "opened_at": T0,
+                                      "window_start": T0, "window_end": T0 + 5400.0, "closed_at": None,
+                                      "close_reason": None, "spent": rec["history"][0]["spent"]}
+    words_only(rec)
+
+
+def test_a_damaged_setting_reads_as_off_with_its_word(tmp_path, fixed):
+    path = tmp_path / "v.sqlite"
+    db = store.create(path, DAY0 - 86400.0)
+    try:
+        with store.write(db):
+            db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('sleep', '{nope')")
+        rec = view.record(db, T0)
+    finally:
+        db.close()
+    assert rec["enabled"] is False and rec["state"] == "off" and rec["settings"]["problem"] in config.ERRORS
+    words_only(rec)
+
+
+# ---- the routes ---------------------------------------------------------------------------------------------------
+
+def test_get_returns_the_record_and_takes_no_query(sleepy):
+    rec = sleepy.ok("GET", "/api/sleep")
+    assert set(rec) == KEYS and rec["state"] == "off"
+    assert sleepy.get("/api/sleep?x=1")[0] == 400
+
+
+def test_every_route_needs_the_token_the_host_and_the_origin(sleepy):
+    port = sleepy.port
+    assert sleepy.get("/api/sleep", token=None)[0] == 403
+    assert sleepy.get("/api/sleep", token="wrong")[0] == 403
+    assert sleepy.call("GET", "/api/sleep", headers={"Host": f"evil.example:{port}"})[0] == 403
+    for word in ROUTES:
+        route = f"/api/sleep/{word}"
+        body = {"enabled": True} if word == "config" else {}
+        assert sleepy.post(route, body, token=None)[0] == 403
+        assert sleepy.call("POST", route, body, headers={"Origin": "http://evil.example"})[0] == 403
+        assert sleepy.call("POST", route, body, headers={"Host": f"127.0.0.1:{port + 1}"})[0] == 403
+        assert sleepy.get(route)[0] in (404, 405)       # a command is never a GET
+    assert sleepy.ok("GET", "/api/sleep")["enabled"] is False     # nothing above changed anything
+
+
+def test_the_commands_take_an_empty_body_only(sleepy):
+    for word in ROUTES[:-1]:
+        status, data = sleepy.post(f"/api/sleep/{word}", {"x": 1})
+        assert status == 400 and "x" in data["error"]
+
+
+def test_refusals_say_their_fixed_word_with_409(sleepy):
+    assert sleepy.post("/api/sleep/now") == (409, {"error": "sleep_off"})
+    for word in ("wake", "pause", "resume", "cancel"):
+        assert sleepy.post(f"/api/sleep/{word}") == (409, {"error": "no_cycle"})
+    assert sleepy.post("/api/sleep/config", {"enabled": True})[0] == 200
+    assert sleepy.post("/api/sleep/now")[0] == 200
+    assert sleepy.post("/api/sleep/now") == (409, {"error": "cycle_open"})
+    rec = sleepy.ok("GET", "/api/sleep")
+    assert rec["refusal"] == "cycle_open" and len(rec["history"]) == 1
+
+
+def test_a_refused_admission_is_its_word(sleepy, monkeypatch):
+    assert sleepy.post("/api/sleep/config", {"enabled": True})[0] == 200
+    monkeypatch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": False, "reason": "x", "why": "audio"})
+    assert sleepy.ok("GET", "/api/sleep")["refusal"] == "audio"
+    assert sleepy.post("/api/sleep/now") == (409, {"error": "audio"})
+    assert sleepy.ok("GET", "/api/sleep")["cycle"] is None
+
+
+def test_a_request_a_pass_holds_is_recorded_and_a_second_cancel_is_refused(sleepy, monkeypatch):
+    assert sleepy.post("/api/sleep/config", {"enabled": True})[0] == 200
+    opened = sleepy.ok("POST", "/api/sleep/now", {})["result"]["cycle"]
+    held = {"cycle": opened, "applied": False, "state": "running", "reason": "slice_running"}
+    monkeypatch.setattr(cycle, "apply_now", lambda db, now: dict(held))
+    out = sleepy.ok("POST", "/api/sleep/cancel", {})
+    assert out["result"] == held
+    assert out["sleep"]["cycle"]["request"] == "cancel" and out["sleep"]["cycle"]["request_by"] == "owner:console"
+    assert sleepy.ok("POST", "/api/sleep/cancel", {})["result"] == held      # a cancel again is a cancel
+    for word in ("wake", "pause", "resume"):                                  # nothing replaces a cancel
+        assert sleepy.post(f"/api/sleep/{word}") == (409, {"error": "cancel_pending"})
+    assert sleepy.ok("GET", "/api/sleep")["cycle"]["request"] == "cancel"
+
+
+def test_the_owners_sequence_off_on_now_wake(sleepy):
+    """Off, then on (recorded with the time and "owner:console"), then Sleep now, then Wake; the scheduler's pass
+    (cycle.advance, as `nsf start` or the tick timer runs it) then closes the cycle, and history shows it."""
+    c = sleepy
+    rec = c.ok("GET", "/api/sleep")
+    assert rec["state"] == "off" and rec["refusal"] == "sleep_off"
+    c.clock[0] = T0 + 10
+    on = c.ok("POST", "/api/sleep/config", {"enabled": True})
+    assert on["result"] == {"cancel": None}
+    assert on["sleep"]["enabled"] is True and on["sleep"]["state"] == "idle" and on["sleep"]["refusal"] is None
+    assert on["sleep"]["settings"]["set_by"] == "owner:console" and on["sleep"]["settings"]["set_at"] == T0 + 10
+    c.clock[0] = T0 + 20
+    now = c.ok("POST", "/api/sleep/now", {})
+    assert now["result"]["action"] == "opened"
+    assert now["sleep"]["state"] == "running" and now["sleep"]["cycle"]["trigger"] == "manual"
+    assert now["sleep"]["cycle"]["opened_at"] == T0 + 20 and now["sleep"]["cycle"]["ends_at"] == T0 + 20 + 5400.0
+    c.clock[0] = T0 + 30
+    woke = c.ok("POST", "/api/sleep/wake", {})
+    assert woke["result"] == {"cycle": now["result"]["cycle"], "applied": True, "state": "closing", "reason": None}
+    assert woke["sleep"]["state"] == "closing" and woke["sleep"]["cycle"]["request"] is None
+    db = store.open_existing(c.path)
+    try:
+        cycle.advance(db, T0 + 40)
+    finally:
+        db.close()
+    after = c.ok("GET", "/api/sleep")
+    assert after["state"] == "idle" and after["cycle"] is None and after["spent"] is None
+    [past] = after["history"]
+    assert past["id"] == now["result"]["cycle"] and past["state"] == "completed" and past["close_reason"] == "wake"
+    words_only(after)
+
+
+def test_pause_resume_and_cancel(sleepy):
+    assert sleepy.post("/api/sleep/config", {"enabled": True})[0] == 200
+    sleepy.ok("POST", "/api/sleep/now", {})
+    assert sleepy.ok("POST", "/api/sleep/pause", {})["sleep"]["state"] == "paused"
+    assert sleepy.ok("POST", "/api/sleep/resume", {})["sleep"]["state"] == "running"
+    out = sleepy.ok("POST", "/api/sleep/cancel", {})
+    assert out["result"]["state"] == "cancelled" and out["sleep"]["state"] == "idle"
+    assert out["sleep"]["history"][0]["close_reason"] == "cancelled"
+
+
+def test_turning_sleep_off_cancels_the_open_cycle(sleepy):
+    assert sleepy.post("/api/sleep/config", {"enabled": True})[0] == 200
+    opened = sleepy.ok("POST", "/api/sleep/now", {})["result"]["cycle"]
+    off = sleepy.ok("POST", "/api/sleep/config", {"enabled": False})
+    assert off["result"]["cancel"]["cycle"] == opened and off["result"]["cancel"]["state"] == "cancelled"
+    assert off["sleep"]["state"] == "off" and off["sleep"]["cycle"] is None
+
+
+# ---- the settings -------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("body, word", [
+    ({"enabled": "yes"}, "bad_enabled"),
+    ({"enabled": 1}, "bad_enabled"),
+    ({"schedule": {"mon": ["23:00", "06:00"]}}, "bad_schedule"),
+    ({"schedule": "nightly"}, "bad_schedule"),
+    ({"schedule": UTC_NIGHT | {"mon": ["23:00"]}}, "bad_schedule"),
+    ({"schedule": UTC_NIGHT | {"mon": ["24:00", "06:00"]}}, "bad_time"),
+    ({"schedule": UTC_NIGHT | {"mon": ["7:00", "08:00"]}}, "bad_time"),
+    ({"schedule": UTC_NIGHT | {"mon": ["08:00", "08:00"]}}, "empty_window"),
+    ({"schedule": UTC_NIGHT | {"tue": ["01:00", "08:00"]}}, "schedule_overlap"),
+    ({"timezone": ""}, "bad_timezone"),
+    ({"timezone": "../etc"}, "bad_timezone"),
+    ({"timezone": "Nowhere/Atlantis"}, "zone_unknown"),
+    ({"intensity": "huge"}, "bad_intensity"),
+    ({"duration_minutes": 0}, "bad_duration"),
+    ({"duration_minutes": 1441}, "bad_duration"),
+    ({"duration_minutes": 1.5}, "bad_duration"),
+    ({"duration_minutes": "60"}, "bad_duration"),
+    ({"duration_minutes": True}, "bad_duration"),
+    ({"money_cap": -1}, "bad_money"),
+    ({"money_cap": 0.001}, "bad_money"),
+    ({}, "no_change"),
+])
+def test_a_refused_setting_says_its_word_and_saves_nothing(sleepy, body, word):
+    before = sleepy.ok("GET", "/api/sleep")
+    assert sleepy.post("/api/sleep/config", body) == (400, {"error": word})
+    assert sleepy.ok("GET", "/api/sleep") == before
+    assert word in config.ERRORS or word in window.WARNINGS or word == "no_change"
+
+
+def test_an_unknown_setting_is_refused(sleepy):
+    status, data = sleepy.post("/api/sleep/config", {"enabled": True, "colour": "grey"})
+    assert status == 400 and "colour" in data["error"]
+    assert sleepy.ok("GET", "/api/sleep")["enabled"] is False
+
+
+def test_settings_merge_onto_the_saved_ones(sleepy):
+    week = UTC_NIGHT | {"sat": None, "sun": ["22:30", "05:00"]}
+    out = sleepy.ok("POST", "/api/sleep/config", {"schedule": week, "timezone": "UTC", "intensity": "deep",
+                                                    "duration_minutes": 120})
+    st = out["sleep"]["settings"]
+    assert st["schedule"] == week and st["timezone"] == "UTC" and st["intensity"] == "deep"
+    assert st["duration_minutes"] == 120 and st["cap_minutes"] == 120 and out["sleep"]["enabled"] is False
+    assert out["sleep"]["budget"] == config.budget(config.SleepConfig(intensity="deep")) | {"duration_minutes": 120}
+    on = sleepy.ok("POST", "/api/sleep/config", {"enabled": True})["sleep"]
+    assert on["settings"]["schedule"] == week and on["settings"]["intensity"] == "deep" and on["enabled"] is True
+    back = sleepy.ok("POST", "/api/sleep/config", {"duration_minutes": None, "timezone": "system"})["sleep"]
+    assert back["settings"]["duration_minutes"] is None and back["settings"]["cap_minutes"] == 240
+    assert back["settings"]["timezone"] == "system"
+    assert sleepy.ok("POST", "/api/sleep/config", {"money_cap": 2.5})["sleep"]["settings"]["money_cap"] == 2.5
+
+
+def test_a_window_open_now_is_in_the_record(sleepy):
+    sleepy.ok("POST", "/api/sleep/config", {"enabled": True, "timezone": "UTC", "schedule": UTC_NIGHT})
+    sleepy.clock[0] = DAY0 + 23.5 * 3600.0
+    rec = sleepy.ok("GET", "/api/sleep")
+    assert rec["window"]["open"] == {"start": DAY0 + 23 * 3600.0, "end": DAY0 + 30 * 3600.0}
+    assert rec["window"]["next"]["start"] >= rec["window"]["open"]["end"]
+
+
+def test_the_asset_is_served(sleepy):
+    status, headers, body = sleepy.call("GET", "/sleep.mjs", token=None)
+    assert status == 200 and headers["Content-Type"].startswith("text/javascript")
+    assert b"export async function show" in body

@@ -1,0 +1,138 @@
+"""What the console shows of sleep (spec section 11): ONE record, built only by reading. GET /api/sleep returns it and
+the console's Sleep card (console/web/sleep.mjs) draws every element from it.
+
+record(db, now) -> {
+  "enabled":    the setting is on (a damaged setting reads as off)
+  "state":      "off" or "idle" (no open cycle; the setting off or on), else the open cycle's state
+                (running, paused, yielding, closing)
+  "cycle":      None, or the open cycle: {"id", "state", "phase" (None between phases), "step" (None, or the last
+                step row begun: {"phase", "step", "state"}), "trigger" (schedule or manual), "opened_at",
+                "window_start", "window_end", "ends_at" (window end or duration cap, the earlier), "request"
+                (None or the pending word: pause, resume, wake, cancel), "request_by", "request_at", "why" (None, or
+                why it yields, or why a resume waits: an admit.REFUSALS word), "intensity", "budget" (fixed at open)}
+  "window":     {"open": None or {"start", "end"} of a window open now, "next": None or {"start", "end"}}
+  "settings":   {"schedule" ({"mon": ["23:00", "06:00"], ..., "sun": null}), "timezone", "zone_warning" (None or a
+                window.WARNINGS word: the window is read in UTC), "intensity", "duration_minutes" (None: the
+                intensity's minutes), "cap_minutes", "money_cap", "problem" (None or a config.ERRORS word: the saved
+                row is damaged and reads as off), "set_by", "set_at"}
+  "budget":     the budget of a cycle under the settings (config.budget, with "duration_minutes" = cap_minutes)
+  "budgets":    the fixed table: {"light" | "standard" | "deep": that intensity's budget under the settings}
+  "spent":      None, or what the open cycle has spent (cycle.spent_now: seconds, tasks, requests, bytes,
+                model_calls, money)
+  "scheduler":  True, False or None: something runs sleep's pass on its own (cli.scheduler_running)
+  "refusal":    None, or what refuses the owner's "sleep now" right now: "cycle_open", or admit's word
+  "autonomy_on": autonomous research is on (sleep's research is charged to its daily allowance and needs it)
+  "history":    the last HISTORY cycles, newest first (missed windows included): {"id", "trigger", "state",
+                "opened_at", "window_start", "window_end", "closed_at", "close_reason" (None while open), "spent"}
+  "report", "agenda", "policies": None (the last report, the agenda and the candidate policies come in round 2)
+}
+
+Every string is a fixed word, an instant's digits ("23:00"), an id, or the owner's saved zone name; never free text.
+Nothing here writes: the admission is asked with record=False (the background gate records no shadow observation).
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from . import admit, cli, config, cycle, window
+
+HISTORY = 10  # cycles shown, newest first
+
+
+def _span(win) -> dict | None:
+    return None if win is None else {"start": win.start, "end": win.end}
+
+
+def _step(db, cycle_id) -> dict | None:
+    row = db.execute(
+        "SELECT phase, step, state FROM sleep_steps WHERE cycle_id=? ORDER BY started_at DESC LIMIT 1",
+        (cycle_id,),
+    ).fetchone()
+    return None if row is None else {"phase": row[0], "step": row[1], "state": row[2]}
+
+
+def _cycle(db, row) -> dict:
+    report = row["report"]
+    why = (
+        report.get("yielding") if row["state"] == "yielding" else report.get("waiting")
+    )
+    return {
+        "id": row["id"],
+        "state": row["state"],
+        "phase": row["phase"] or None,
+        "step": _step(db, row["id"]),
+        "trigger": row["trigger"],
+        "opened_at": row["opened_at"],
+        "window_start": row["window_start"],
+        "window_end": row["window_end"],
+        "ends_at": cycle.ends(row),
+        "request": row["request"] or None,
+        "request_by": row["request_by"] or None,
+        "request_at": row["request_at"],
+        "why": why if isinstance(why, str) else None,
+        "intensity": row["intensity"],
+        "budget": row["budget"],
+    }
+
+
+def _past(row) -> dict:
+    return {
+        "id": row["id"],
+        "trigger": row["trigger"],
+        "state": row["state"],
+        "opened_at": row["opened_at"],
+        "window_start": row["window_start"],
+        "window_end": row["window_end"],
+        "closed_at": row["closed_at"],
+        "close_reason": row["close_reason"] or None,
+        "spent": row["spent"],
+    }
+
+
+def record(db, now) -> dict:
+    """The record the console shows (module docstring). Reads only."""
+    from ..webcortex import autonomy
+
+    loaded = config.load(db)
+    cfg = loaded.config
+    tz, warning = window.zone(cfg.timezone)
+    used = cycle.last_end(db)
+    open_ = cycle.current(db)
+    budget = config.budget(cfg) | {"duration_minutes": config.cap_minutes(cfg)}
+    return {
+        "enabled": cfg.enabled,
+        "state": open_["state"] if open_ else ("idle" if cfg.enabled else "off"),
+        "cycle": None if open_ is None else _cycle(db, open_),
+        "window": {
+            "open": _span(window.open_at(cfg.schedule, tz, now, not_before=used)),
+            "next": _span(window.next_window(cfg.schedule, tz, now, not_before=used)),
+        },
+        "settings": {
+            "schedule": config.schedule_to_json(cfg.schedule),
+            "timezone": cfg.timezone,
+            "zone_warning": warning,
+            "intensity": cfg.intensity,
+            "duration_minutes": cfg.duration_minutes,
+            "cap_minutes": config.cap_minutes(cfg),
+            "money_cap": cfg.money_cap,
+            "problem": loaded.problem,
+            "set_by": loaded.set_by,
+            "set_at": loaded.set_at,
+        },
+        "budget": budget,
+        "budgets": {
+            name: config.budget(replace(cfg, intensity=name))
+            for name in config.INTENSITIES
+        },
+        "spent": None if open_ is None else cycle.spent_now(db, open_),
+        "scheduler": cli.scheduler_running(),
+        "refusal": "cycle_open"
+        if open_
+        else admit.admit(db, now, need="manual", record=False),
+        "autonomy_on": autonomy.enabled(db),
+        "history": [_past(row) for row in cycle.history(db, HISTORY)],
+        "report": None,
+        "agenda": None,
+        "policies": None,
+    }

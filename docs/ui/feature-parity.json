@@ -209,8 +209,8 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "759da9a06e44bbdd5c5b0d9c3c51716760c39dd6628a4fafcd2aac1d427db1ef",
-      "words": 2007
+      "words_sha256": "405889838d8075b6fffcf9777321b6340f471588b956a08dee8f5e67abaf4ac4",
+      "words": 2009
     },
     "src/neuroscifi/pocket/web/index.html": {
       "words_sha256": "a1290bd7839b96aa1113c22c56c5e37270e33c13b1c5dfbeeebb74c2713de9a2",
@@ -3218,6 +3218,273 @@
       "kind": "destination",
       "scripted": [],
       "check": null
+    },
+    {
+      "id": "console.growth.sleep",
+      "app": "console",
+      "kind": "destination",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 442
+      },
+      "label": "Sleep",
+      "capability": "See whether sleep is off, on or in a cycle, its next window, the phase it is in and its last cycles; turn sleep on (after confirming) or off, start a cycle now (after confirming its budget), wake it, pause, resume or cancel it, and change its weekly windows, intensity and longest cycle.",
+      "note": "The first card of Growth, drawn by sleep.mjs (loaded on the first visit) from GET /api/sleep only. Turning sleep off cancels an open cycle. Neither the card nor its routes run the cycle: the scheduler (nsf start or the tick timer) does, and the card says plainly when neither runs.",
+      "controls": [
+        "h-sleep",
+        "sleepCard",
+        "sleepStatus"
+      ],
+      "scripted": [
+        {
+          "role": "checkbox",
+          "name": "Sleep",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Sleep now",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Wake",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Pause",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Resume",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Cancel the cycle",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "disclosure",
+          "name": "Schedule, intensity and budget",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "checkbox",
+          "name": "Sleep on {day}",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "textbox",
+          "name": "{day}: from",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "textbox",
+          "name": "{day}: until",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "combobox",
+          "name": "Intensity",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "spinbutton",
+          "name": "Longest cycle (minutes)",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Save",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Undo changes",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        }
+      ],
+      "api": [
+        "GET /api/sleep",
+        "POST /api/sleep/config",
+        "POST /api/sleep/now",
+        "POST /api/sleep/wake",
+        "POST /api/sleep/pause",
+        "POST /api/sleep/resume",
+        "POST /api/sleep/cancel"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [
+        "network"
+      ],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_sleep_now_asks_with_the_budget_and_wake_does_not",
+      "announces": [
+        {
+          "region": "sleepStatus",
+          "in": "src/neuroscifi/console/web/index.html",
+          "match": "id=\"sleepStatus\"",
+          "says": "the outcome of an action under “Sleep”: Working…, the result, or the refusal in plain words with its fixed word"
+        }
+      ]
+    },
+    {
+      "id": "console.disclose.sleep-off",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 146
+      },
+      "label": "What turning sleep on will do",
+      "capability": "Told, while sleep is off, what a cycle does and the budget of each: minutes of work, research tasks, no model calls and no money (the next window is on the line above).",
+      "note": "Drawn from the record's budget; the allowance sentence (console.disclose.sleep-allowance) follows it.",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_card_is_first_in_growth_and_says_what_turning_sleep_on_will_do",
+      "words": "When sleep is on, {agent} works through the records already held, inside each window and within a fixed budget a cycle: at most ${b.minutes} minutes of work and ${b.tasks} research tasks, no model calls and ${money(b.money)}.",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "while sleep is off and no cycle is open, in the Sleep card"
+    },
+    {
+      "id": "console.disclose.sleep-allowance",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 64
+      },
+      "label": "Sleep's research and the daily allowance",
+      "capability": "Told that research during sleep is charged to the daily allowance for autonomous research and runs only while autonomous research is on, and that nothing is applied without you.",
+      "note": "Said under the off explanation and again in the dialog that asks before sleep is turned on.",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [
+        "network"
+      ],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_card_is_first_in_growth_and_says_what_turning_sleep_on_will_do",
+      "words": "Research during sleep is charged to the daily allowance for autonomous research, so it runs only while autonomous research is on. Nothing is applied without you: what research finds stays provisional, and no setting changes.",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "while sleep is off and no cycle is open, in the Sleep card, and in the dialog that asks before sleep is turned on"
+    },
+    {
+      "id": "console.disclose.sleep-on",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "confirmDialog",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 367
+      },
+      "label": "Turning sleep on",
+      "capability": "Told, before sleep is turned on, the next window, the budget of each cycle, that research is charged to the daily allowance for autonomous research, that nothing is applied without you, and that the decision is recorded.",
+      "note": "Asked in the confirmation dialog before anything is saved; turning sleep off asks nothing.",
+      "controls": [],
+      "scripted": [
+        {
+          "role": "button",
+          "name": "Turn on",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        }
+      ],
+      "api": [
+        "POST /api/sleep/config"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [
+        "network"
+      ],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_switch_asks_before_turning_on_and_turns_off_at_once",
+      "words": "Inside each window, {agent} works through the records already held. Next window: ${spanText(rec, w, 'none is set')}. Each cycle has ${budgetWords(rec)}. ${ALLOWANCE} Your decision is recorded with the time.",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "in the dialog that asks before sleep is turned on"
+    },
+    {
+      "id": "console.disclose.sleep-now",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "confirmDialog",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 344
+      },
+      "label": "Starting a sleep cycle now",
+      "capability": "Told, before a cycle is started now, how long it may last and its whole budget (minutes of work, research tasks, requests, downloads, no model calls, no money), that research is charged to the daily allowance, that nothing is applied without you and that Wake ends it at any time.",
+      "note": "When nothing on your machine runs sleep, the dialog also says the cycle waits until something does.",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "POST /api/sleep/now"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [
+        "network"
+      ],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_sleep_now_asks_with_the_budget_and_wake_does_not",
+      "words": "A cycle started now lasts at most ${rec.budget.duration_minutes} minutes, with ${budgetWords(rec)}. Research during sleep is charged to the daily allowance for autonomous research. Nothing is applied without you, and Wake ends the cycle at any time.",
+      "beside": {
+        "role": "button",
+        "name": "Sleep now"
+      },
+      "shows": "in the dialog that asks before a sleep cycle is started now"
     },
     {
       "id": "console.autonomy",

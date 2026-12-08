@@ -52,17 +52,18 @@ NEEDS = ("window", "manual")  # or the id of an open cycle
 TASK_STOPS = ("sleep_window_over", "sleep_paused", "sleep_closing", "sleep_closed")
 
 
-def admit(db, now, *, need) -> str | None:
+def admit(db, now, *, need, record=True) -> str | None:
     """None when sleep may work now for `need` ("window": open a scheduled cycle; "manual": the owner's "sleep now";
-    a cycle id: go on with that open cycle), else the first refusal (REFUSALS). Never raises."""
+    a cycle id: go on with that open cycle), else the first refusal (REFUSALS). Never raises. `record` False: the
+    background gate records nothing (policy.background_gate(record=False), as a display reads it: sleep/view.py)."""
     try:
-        return _admit(db, now, need)
+        return _admit(db, now, need, record)
     except Exception as exc:  # noqa: BLE001 - an exception refuses; its type is logged, never its message
         log.warning("sleep admission failed (%s); it refuses", type(exc).__name__)
         return "admit_error"
 
 
-def _admit(db, now, need) -> str | None:
+def _admit(db, now, need, record) -> str | None:
     from .. import background
     from ..instance import store
     from ..resources import policy
@@ -91,7 +92,7 @@ def _admit(db, now, need) -> str | None:
     signal = foreground.active(db, now, recent=not manual)
     if signal is not None:
         return signal
-    gate = policy.background_gate(policy.db_file(db), record=True)
+    gate = policy.background_gate(policy.db_file(db), record=record)
     if not gate["allowed"]:
         return "audio" if gate.get("why") == "audio" else "pressure"
     if not store.write_allowed(db)[0]:

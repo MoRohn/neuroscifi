@@ -473,3 +473,17 @@ svg.qr .qr-fg { fill: var(--qr-dark); }
   .art-item { padding: 8px 10px; gap: 4px 8px; }
   .art-item > .badge { grid-column: 2; justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* The Growth view's Sleep card (sleep.mjs): a day of the schedule on one row (on, from, to), and a time field's focus
+   ring while its hour or minute part holds the focus (the part is inside the field, so :focus-visible is not set). */
+.sleepday { display: grid; grid-template-columns: 9rem 10rem max-content 10rem; justify-content: start; gap: var(--sp-2); align-items: center; }
+.sleepday label.check { margin: 0; }
+.sleepform input[type="time"]:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
+#sleepCard .sleepform input[type="number"] { max-width: 10rem; }
+.sleepstate { margin: 0 0 var(--sp-2); }
+.sleepoff { max-width: var(--measure); }
+@media (max-width: 640px) {
+  .sleepday { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sleepday label.check { grid-column: 1 / -1; }
+  .sleepday > span { display: none; }
+}

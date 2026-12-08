@@ -461,7 +461,7 @@ async function loadOverview() {
 // ---- Growth: development counters, what it imagined, curiosity (PRESENCE_ARCHITECTURE §3.2) ------------------------
 
 async function loadGrowth() {
-  loadImagined();
+  loadImagined(); loadSleep();
   const r = await load('growth', ['development', 'curiosityList'].map($),
     () => Promise.all([api('GET', '/api/inventory'), api('GET', '/api/web/status')]));
   if (!r) return;
@@ -2516,14 +2516,14 @@ function autoStateBlock(s) {
 
 // A budget as segmented meters: solid = used, hatched = held by tasks still running (their allowance), rest = left.
 function meter(scope, key, name, unit, values) {
-  const { used, limit, held = 0, left, free = false } = values;
+  const { used, limit, held = 0, left, free = false, foot: said = null } = values;   // said: the footer's own words
   // as autonomy._exhausted: fewer than one search, page or second left (spend: nothing left)
   const out = limit <= 0 || (unit === 'usd' ? left <= 0 : left < 1) ? 'out' : left / limit < 0.2 ? 'low' : 'ok';
   const pctOf = (x) => (limit > 0 ? Math.max(0, Math.min(100, (x / limit) * 100)) : 0);
   const usedBar = h('span', { class: 'used' }), heldBar = h('span', { class: 'held' });
   usedBar.style.width = `${pctOf(used)}%`;
   heldBar.style.width = `${Math.min(100 - pctOf(used), pctOf(held))}%`;
-  const foot = [free ? (out === 'out' ? 'No free slot: new investigations wait' : `${amount(left, unit)} free`) : out === 'out' ? 'None left today' : `${amount(left, unit)} left`];
+  const foot = said ? [said] : [free ? (out === 'out' ? 'No free slot: new investigations wait' : `${amount(left, unit)} free`) : out === 'out' ? 'None left today' : `${amount(left, unit)} left`];
   if (held > 0) foot.push(`${amount(held, unit)} held by running tasks`);
   return h('li', { class: 'meter', 'data-key': key, 'data-state': out },
     h('div', { class: 'meterhead' }, h('span', { class: 'metername', id: `m-${scope}-${key}`, text: name }),
@@ -3533,3 +3533,12 @@ addEventListener('DOMContentLoaded', () => {
   $('lockedText').textContent = SHELL_MISSING_TEXT;
   document.querySelector('#locked .hint')?.setAttribute('hidden', '');
 }, { once: true });
+
+// The Growth view's Sleep card (console/web/sleep.mjs; GET /api/sleep): loaded on first visit, with this page's helpers,
+// as "Made and kept" is. Defined here at the end so that no line above it moves.
+function loadSleep() {
+  const ctx = { api, load, act, fill, redraw, empty, table, technical, kv, badge, rich, errorText, confirmAction, meter, agentText,
+                ApiError, h, view: () => state.view, offline: () => state.offline };
+  import('/sleep.mjs').then((m) => m.show(ctx))
+    .catch((error) => { fill($('sleepCard'), h('p', { class: 'msg error', text: `The Sleep card could not load: ${errorText(error)}` })); });
+}

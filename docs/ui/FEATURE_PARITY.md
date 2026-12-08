@@ -52,12 +52,12 @@ Everything NeuroSciFi's web pages let a person do, tell a person, or hold a pers
 
 | Where | Destinations | Disclosures | Limits | After a failure | Live regions |
 |---|---|---|---|---|---|
-| Owner console | 105 | 43 | 16 | 14 | 52 |
+| Owner console | 106 | 47 | 16 | 14 | 53 |
 | Pocket (phones and tablets) | 62 | 26 | 25 | 60 | 14 |
 | Phone setup page | 4 | 3 | 1 | 1 | 1 |
 | Presence gallery (development page) | 5 | 0 | 0 | 0 | 2 |
 | Only on the command line | 19 | — | — | — | — |
-| **All 384 rows** | **195** | **72** | **42** | **75** | **69** |
+| **All 389 rows** | **196** | **76** | **42** | **75** | **70** |
 
 Live regions are counted once each, under the app whose row records them first; the voice panel's and the Presence figure's regions belong to rows of both the console and Pocket.
 
@@ -109,6 +109,7 @@ The owner's console on the machine (`nsf console`, address 127.0.0.1 only). Thir
 | **Provider health**<br>`console.research.providers` | Research · `console/web/index.html:177` | See how each search provider did in recent research, without contacting any of them. | Owner | — | Read only. | System · Control mode · `#overview` |
 | **Language model**<br>`console.research.llm` | Research · `console/web/index.html:180` | See the state of the local language model that writes summaries from the collected evidence. | Owner | — | Read only; opening it asks the model's server for its state. | System · Control mode · `#overview` |
 | **Curiosity**<br>`console.research.curiosity` | Growth · `console/web/index.html:447` | See what NeuroSciFi would look into next, ranked by how much it expects to learn for the cost. | Owner | — | Read only; making proposals is command line only. | Mind · Control mode · `#growth` (new) |
+| **Sleep**<br>`console.growth.sleep` | Growth · `console/web/index.html:442` | See whether sleep is off, on or in a cycle, its next window, the phase it is in and its last cycles; turn sleep on (after confirming) or off, start a cycle now (after confirming its budget), wake it, pause, resume or cancel it, and change its weekly windows, intensity and longest cycle. | Owner | reaches the web | The first card of Growth, drawn by sleep.mjs (loaded on the first visit) from GET /api/sleep only. Turning sleep off cancels an open cycle. Neither the card nor its routes run the cycle: the scheduler (nsf start or the tick timer) does, and the card says plainly when neither runs. Without an id: “Sleep” (tick box); “Sleep now” (button); “Wake” (button); “Pause” (button); “Resume” (button); “Cancel the cycle” (button); “Schedule, intensity and budget” (fold); “Sleep on {day}” (tick box); “{day}: from” (text field); “{day}: until” (text field); “Intensity” (list); “Longest cycle (minutes)” (number field); “Save” (button); “Undo changes” (button). | Mind · Control mode · `#growth` (new) |
 | **Autonomy**<br>`console.autonomy` | Autonomy · `console/web/index.html:185` | Open the page about research NeuroSciFi starts on its own: its switch, daily limits, budgets, candidates, decisions and research nodes. | Owner | — | — | System · Control mode · `#autonomy` |
 | **Owner switch**<br>`console.autonomy.switch` | Autonomy · `console/web/index.html:190` | Switch autonomous research on (after confirming) or off; both are recorded with who did it and when. | Owner | reaches the web | Switching off stops new investigations at once. | System · Control mode · `#autonomy` |
 | **Daily limits**<br>`console.autonomy.limits` | Autonomy · `console/web/index.html:197` | Set the daily limits for autonomous research and for your own research (searches, pages, time, spending, work at the same time) and the smallest expected gain worth researching. | Owner | — | — | System · Control mode · `#autonomy` |
@@ -271,6 +272,10 @@ Sentences that tell a person what leaves the device, what is recorded, what is s
 
 | Disclosure | Where it is today | The words today | When it shows | Must stay beside | Who | Goes to |
 |---|---|---|---|---|---|---|
+| **What turning sleep on will do**<br>`console.disclose.sleep-off` | Growth · `console/web/sleep.mjs:146` | “When sleep is on, {agent} works through the records already held, inside each window and within a fixed budget a cycle: at most … minutes of work and … research tasks, no model calls and ….” | while sleep is off and no cycle is open, in the Sleep card | the tick box “Sleep” | Owner | Mind · Control mode · `#growth` (new) |
+| **Sleep's research and the daily allowance**<br>`console.disclose.sleep-allowance` | Growth · `console/web/sleep.mjs:64` | “Research during sleep is charged to the daily allowance for autonomous research, so it runs only while autonomous research is on. Nothing is applied without you: what research finds stays provisional, and no setting changes.” | while sleep is off and no cycle is open, in the Sleep card, and in the dialog that asks before sleep is turned on | the tick box “Sleep” | Owner | Mind · Control mode · `#growth` (new) |
+| **Turning sleep on**<br>`console.disclose.sleep-on` | Growth · `console/web/sleep.mjs:367` | “Inside each window, {agent} works through the records already held. Next window: …. Each cycle has …. … Your decision is recorded with the time.” | in the dialog that asks before sleep is turned on | the tick box “Sleep” | Owner | Mind · Control mode · `#growth` (new) |
+| **Starting a sleep cycle now**<br>`console.disclose.sleep-now` | Growth · `console/web/sleep.mjs:344` | “A cycle started now lasts at most … minutes, with …. Research during sleep is charged to the daily allowance for autonomous research. Nothing is applied without you, and Wake ends the cycle at any time.” | in the dialog that asks before a sleep cycle is started now | the button “Sleep now” | Owner | Mind · Control mode · `#growth` (new) |
 | **Questions go to search providers**<br>`console.disclose.ask` | Privacy and web · `console/web/index.html:454` | “Up to 2000 characters. Do not include private names, e-mail addresses or other personal details: the question is sent to search providers.” | while Privacy and web is open | `h-askprivacy` | Owner | System · Control mode · `#privacy` (new) |
 | **Sending personal details anyway**<br>`console.disclose.ask-anyway` | Research · `presence/web/ask-state.mjs:100` | “Your question contains {kinds}. If you continue, the question is sent as written to search providers and to the sites they return, which may log it. This is recorded as your authorisation for this question only.” | in the dialog that asks before a question that holds personal details is sent | the tick box “Send these details to search providers anyway” | Owner | Presence · Presence mode · `#presence` (new) |
 | **Sending the page's own question with personal details anyway**<br>`console.disclose.ask-anyway-named` | Research · `presence/web/ask-state.mjs:101` | “The question “{question}” contains {kinds}. If you continue, it is sent as written to search providers and to the sites they return, which may log it. This is recorded as your authorisation for this question only.” | in the dialog that asks before a question that holds personal details is sent | the tick box “Send these details to search providers anyway” | Owner | Presence · Presence mode · `#presence` (new) |
@@ -504,6 +509,7 @@ The elements through which a screen reader is told what happened without moving 
 | `webSettingsStatus` | `console/web/index.html` | the outcome of an action under “Web settings”: Working…, the result, or the error and what to do next | `console.research.web-settings` |
 | `taskStatusMsg` | `console/web/index.html` | the outcome of an action under “Research history”: Working…, the result, or the error and what to do next | `console.research.history` |
 | `monitorStatus` | `console/web/index.html` | the outcome of an action under “Monitors”: Working…, the result, or the error and what to do next | `console.research.monitors` |
+| `sleepStatus` | `console/web/index.html` | the outcome of an action under “Sleep”: Working…, the result, or the refusal in plain words with its fixed word | `console.growth.sleep` |
 | `autoLive` | `console/web/index.html` | the autonomy budgets that moved since the last refresh | `console.autonomy` |
 | `autoSwitchStatus` | `console/web/index.html` | the outcome of an action under “Owner switch”: Working…, the result, or the error and what to do next | `console.autonomy.switch` |
 | `autoLimitsStatus` | `console/web/index.html` | the outcome of an action under “Daily limits”: Working…, the result, or the error and what to do next | `console.autonomy.limits` |
@@ -684,7 +690,7 @@ The visible words of each application page, pinned as a digest in `page_words` (
 
 | Page | Words | Digest (first 16 characters) |
 |---|---|---|
-| `console/web/index.html` | 2007 | `759da9a06e44bbdd` |
+| `console/web/index.html` | 2009 | `405889838d8075b6` |
 | `pocket/web/index.html` | 696 | `a1290bd7839b96aa` |
 | `pocket/web/setup.html` | 377 | `e06997b3a4f9ed16` |
 | `presence/web/gallery.html` | 122 | `9c78e59ea7fd1bab` |

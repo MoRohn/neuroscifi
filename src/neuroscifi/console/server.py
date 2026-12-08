@@ -56,6 +56,7 @@ from . import artifacts as artifact_view  # noqa: E402
 ASSETS["/artifacts.mjs"] = ("artifacts.mjs", "text/javascript; charset=utf-8")
 # the console's adapter for the shared ask box (PRESENCE_ARCHITECTURE §7.3)
 ASSETS["/ask-console.mjs"] = ("ask-console.mjs", "text/javascript; charset=utf-8")
+ASSETS["/sleep.mjs"] = ("sleep.mjs", "text/javascript; charset=utf-8")   # the Growth view's Sleep card (GET /api/sleep)
 # The Workspace presenter (PRESENCE package 5B; docs/ui/PRESENCE_ARCHITECTURE.md section 8): its registry and styles.
 ASSETS["/workspace.mjs"] = ("workspace.mjs", "text/javascript; charset=utf-8")
 ASSETS["/workspace.css"] = ("workspace.css", "text/css; charset=utf-8")
@@ -678,6 +679,65 @@ def _presence_scene(c, p, q, b):
     return routes.console_scene(c, b)
 
 
+# ---- Sleep (docs/sleep; spec section 11): the record the Growth view's Sleep card shows, and the owner's commands -----
+# A refusal is 409 with its fixed word as the error (a refused owner action, as POST /api/web/monitors while web
+# access is off); a setting that is refused is 400 with config's fixed word. Neither route runs a pass of the cycle:
+# the request is recorded (and applied at once when no pass holds the cycle), and the scheduler does the work.
+SLEEP_BY = "owner:console"
+SLEEP_SETTINGS = ("enabled", "schedule", "timezone", "intensity", "duration_minutes", "money_cap")
+
+
+def _sleep(c, p, q, b):
+    from ..sleep import view
+    _query(q, ())
+    return view.record(c.db, c.now)
+
+
+def _sleep_now(c, p, q, b):
+    from ..instance.errors import Conflict
+    from ..sleep import cycle, view
+    _fields(b)
+    opened = cycle.start_now(c.db, c.now, by=SLEEP_BY)
+    if opened["action"] != "opened":
+        raise Conflict(opened["reason"])
+    return {"result": opened, "sleep": view.record(c.db, c.now)}
+
+
+def _sleep_request(word):
+    def handler(c, p, q, b):
+        from ..instance.errors import Conflict
+        from ..sleep import cycle, view
+        _fields(b)
+        out = cycle.request(c.db, c.now, word, by=SLEEP_BY)
+        if out["cycle"] is None or out["reason"] == "cancel_pending":
+            raise Conflict(out["reason"])
+        return {"result": out, "sleep": view.record(c.db, c.now)}
+    return handler
+
+
+def _sleep_config(c, p, q, b):
+    """Any of SLEEP_SETTINGS, merged onto the saved settings (the defaults when the saved row is damaged), checked as
+    `nsf sleep config` checks them: a value config refuses is refused with its word, and so is a zone your machine
+    does not know (window.WARNINGS: never read as UTC). Turning sleep off with a cycle open cancels it (save_settings)."""
+    from ..sleep import config, cycle, view, window
+    _fields(b, (), SLEEP_SETTINGS)
+    if not b:
+        raise ValidationError("no_change")
+    cfg = config.load(c.db).config
+    fields = {"enabled": cfg.enabled, "schedule": cfg.schedule, "timezone": cfg.timezone, "intensity": cfg.intensity,
+              "duration_minutes": cfg.duration_minutes, "money_cap": cfg.money_cap}
+    changes = dict(b)
+    if "schedule" in changes:
+        changes["schedule"] = config.schedule_from_json(changes["schedule"])
+    new = config.SleepConfig(**(fields | changes))
+    if "timezone" in b and new.timezone != window.SYSTEM:
+        _, warning = window.zone(new.timezone)
+        if warning is not None:
+            raise ValidationError(warning)
+    out = cycle.save_settings(c.db, new, c.now, by=SLEEP_BY)
+    return {"result": {"cancel": out["cancel"]}, "sleep": view.record(c.db, c.now)}
+
+
 def _phones_invite(c, p, q, b):
     """Add a phone (ADR-043): a new one-use invitation from the running Pocket bridge, with its two QR codes.
     {"renew": true}: the view's automatic renewal, which does not reopen the setup page's certificate window."""
@@ -734,6 +794,10 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("GET", "phones/invite", _phones_status),
     ("GET", "presence", _presence),
     ("POST", "presence/scene", _presence_scene),
+    ("GET", "sleep", _sleep),
+    ("POST", "sleep/now", _sleep_now),
+    *(("POST", f"sleep/{word}", _sleep_request(word)) for word in ("wake", "pause", "resume", "cancel")),
+    ("POST", "sleep/config", _sleep_config),
     ("GET", "web/status", _web_status),
     ("POST", "web/config", _web_config_set),
     ("GET", "web/autonomy", _web_autonomy),
