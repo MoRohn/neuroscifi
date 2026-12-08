@@ -8,8 +8,8 @@
 ![Version](https://img.shields.io/badge/version-0.7.0-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-13898%20passed-3A3437)
-![Browser](https://img.shields.io/badge/browser%20e2e-654%20passed-3A3437)
+![Tests](https://img.shields.io/badge/tests-15263%20collected-3A3437)
+![Browser](https://img.shields.io/badge/browser%20e2e-717%20collected-3A3437)
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
 
@@ -52,6 +52,7 @@ Web research enters memory only as dated, cited evidence that passes verificatio
 | 🧾 **Governed forgetting** | `nsf forget` cascades through every derived record, in-memory indexes included, and a checkpoint restore replays every forget, so forgotten records do not come back. |
 | 📂 **Files in, results out** | Project OMNIMIND: hand over a file and your Neuro agent says what it is and what it could read, in a guarded child process with hard limits. Ask for a result and it decides the form (a chart, a diagram, a document, a table, a sound, a solid or words), makes it, has an independent reader check the bytes, and keeps it marked "Made by NeuroSciFi, not evidence". On in the standard install: the commands work in any individual, and `nsf setup` turns on handing files over from the console page ([below](#files-in-results-out-project-omnimind)). |
 | 🔬 **Measured cognitive mechanisms** | Project Cognitive Genesis: an internal-state record, a self-description with each field's source and age (`nsf self`), exact what-if and forecast commands on a private copy (`nsf imagine`), a monitoring record per research answer, knowledge premises and re-check marks. They are on by default only where they record or display; whatever would change research, answers or beliefs is off until the owner turns it on. Four waves were measured, the last two also once on withheld worlds ([overview](docs/genesis/README.md), [Wave 1](docs/genesis/WAVE1.md), [Wave 4](docs/genesis/WAVE4.md)). |
+| 🧪 **Metaplastic Cognitive System** | MCS: with observation on (`nsf mcs observe on`; off by default, and it changes nothing your Neuro agent decides), change alarms, earlier-setup questions and your answers are recorded and scored against what later happened (`nsf mcs status`). Its first mechanism, which would tune how much a reading moves a belief from that scope's own record, is built and off on every individual: switching it on needs a verified, replicated result of a preregistered look, and no look has been run. No improvement is claimed ([overview](docs/mcs/README.md)). |
 | 🩺 **Health checks** | `nsf doctor` checks dependencies, file modes, WAL mode, schema, integrity, free space, disk encryption and swap. |
 
 The **[34-page architecture brief](NeuroSciFi_Architecture.pdf)** (editable as [`Architecture.md`](Architecture.md)) covers reanalyses of human brain and behavioural data, controlled simulations, CPU benchmarks, the TufaZip evaluation, the DGX Spark plan and the mobile field runtime.
@@ -147,7 +148,7 @@ Full design: [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and
 
 NeuroSciFi is one product meant for more than one machine, with the same individual, the same features and the same interface on each. Today it is built, measured and tested on one machine, an NVIDIA DGX Spark. The Apple Mac Studio is being built as the second reference machine, in the same codebase. Its groundwork is in this repository; what installs and runs the services on a Mac is not here yet. Other compatible machines are meant to follow in the same way.
 
-<!-- The Mac Studio row and the paragraph above state a fact as of 2026-12-06: the groundwork is in the tree (.github/workflows/macos.yml, scripts/machine_probes, and three checks that refuse where macOS cannot give Linux's protection: the listener check, the file reader's memory limit, and the phone bridge's control channel, which answers no request where it cannot tell who asks); nothing that installs or runs the services on macOS is in the tree; nothing has run on a Mac Studio. Re-check both before any release and with every merge of the Mac Studio work. Maintainer note: when the code that installs and runs the services on macOS is in the tree, change the row by hand to: built for it; not yet verified on a real Mac Studio; no guarantee. -->
+<!-- The Mac Studio row and the paragraph above state a fact as of 2026-12-08 (re-checked after the Mac Studio merges of 2026-12-07): the groundwork is in the tree (.github/workflows/macos.yml, scripts/machine_probes, and three checks that refuse where macOS cannot give Linux's protection: the listener check, the file reader's memory limit, and the phone bridge's control channel, which answers no request where it cannot tell who asks); nothing that installs or runs the services on macOS is in the tree; nothing has run on a Mac Studio. Re-check both before any release and with every merge of the Mac Studio work. Maintainer note: when the code that installs and runs the services on macOS is in the tree, change the row by hand to: built for it; not yet verified on a real Mac Studio; no guarantee. -->
 
 | Machine | Today | What it runs |
 |---|---|---|
@@ -267,7 +268,10 @@ nsf setup: ~/.local/share/neuroscifi/individual.sqlite
 
 NeuroSciFi is set up. Next:
   1. Start it:     nsf start
+                   (runs the research worker, the owner console and Pocket, and opens the console)
   2. Add a phone:  in the console choose "Add a phone" (or run: nsf add-phone) and scan its two codes
+                   with the phone's camera. Code 1 makes the phone trust your machine, once per phone;
+                   code 2 pairs it. No typing, no files to copy.
 ```
 
 On a terminal, each service shows one line while it is checked and started, updated in place; the three lines above are the last state each one leaves; the search engine has no files to check and leaves none. Measured on the DGX Spark, 2026-11-29: this run took 31 seconds, with the weights on disk and three of the four services already running; a second `nsf setup --yes` took under a second and changed nothing; `nsf start` then reported all four services ready, and Ctrl-C left them running; a research question asked through that individual completed in 15 s, with the answer written by the local model.
@@ -479,6 +483,7 @@ nsf services start [NAME...]     # start what is stopped (never downloads, and s
 nsf services stop [NAME...]      # stop
 nsf services restart [NAME...]   # stop, then start
 nsf services wait [NAME...]      # wait until each answers (--timeout S)
+nsf services probe [NAME...]     # check each running service against what NeuroSciFi needs from it; changes nothing
 ```
 
 On the DGX Spark, with the memory models stopped:
@@ -652,7 +657,9 @@ An event expires after 7 days unless promoted (`nsf promote`), and what a learni
 | `nsf voice health\|settings\|transcripts\|forget\|sweep\|selftest` | Voice Cortex |
 | `nsf resources [status\|idle\|tick\|unload\|load\|wake]` | Pressure, scheduling and idle unloading |
 | `nsf sleep status\|now\|wake\|pause\|resume\|cancel\|tick\|schedule\|config\|report\|history\|agenda` | [Sleep](#sleep): its switch, windows and intensity, a cycle started, woken, paused, resumed or cancelled, its report, history and agenda |
-| `nsf services [status\|start\|stop\|restart\|wait\|fetch\|verify] [NAME…]` | The four included services: the search engine, the local model, memory by meaning, voice |
+| `nsf services [status\|start\|stop\|restart\|wait\|fetch\|verify\|probe] [NAME…]` | The four included services: the search engine, the local model, memory by meaning, voice ([what is needed from each](docs/platform/SERVICE_CONTRACTS.md)) |
+| `nsf mcs status\|predictions\|competencies\|observe\|mode\|proposals\|…` | The [Metaplastic Cognitive System](docs/mcs/README.md): what it has measured, its observation switch (off by default), and the tuning it would propose for your approval (off) |
+| `nsf quiet on\|off\|status` | One switch for everything done unasked |
 | `nsf acceptance --all` | The first-release milestones as labelled simulations |
 | `nsf doctor --db FILE [--path PATH]` | Dependencies, permissions, WAL, integrity, free space, encryption |
 | `nsf import-legacy OLD.sqlite` | Import a prototype `live.py` database |
@@ -709,6 +716,8 @@ Sleep gives your Neuro agent a night of its own. Inside a window you choose (by 
 4. **Notes follow-ups.** The hypotheses, predictions and contradictions that the night's research produced go on its agenda, so a later night can take them up.
 5. **Lists candidate policies.** Four other ways to choose, order or stop research are listed with their recorded results. Today each reads "not run yet", and none is applied.
 6. **Checks and reports.** What the night's research ended as, what went stale or disputed, a dated snapshot of the day's numbers, and the report.
+
+**Sleep, research on its own and MCS.** Sleep's research is research on its own, admitted by the same rules and charged to the same allowance. Sleep reads what the [Metaplastic Cognitive System](docs/mcs/README.md) has measured (while MCS observation is off, its report says "measurement is off") and reports the standing of MCS's first mechanism; it never changes an MCS setting.
 
 **In the console.** Open the menu → **Growth** (under Mind). The **Sleep** card comes first.
 
@@ -783,7 +792,7 @@ Both pictures are the real console on seeded scratch instances ([how they are ma
   - No held-out test has been made.
 - **Not run:** nothing has run on macOS, and no week-long or month-long run on a live individual exists yet.
 
-Details: [overview](docs/sleep/README.md) · [operations](docs/sleep/OPERATIONS.md) · [known limitations](docs/sleep/KNOWN_LIMITATIONS.md) · [architecture](docs/sleep/ARCHITECTURE.md) · [preregistration](docs/sleep/PREREGISTRATION.md).
+Details: [overview](docs/sleep/README.md) · [operations](docs/sleep/OPERATIONS.md) · [known limitations](docs/sleep/KNOWN_LIMITATIONS.md) · [architecture](docs/sleep/ARCHITECTURE.md) · [preregistration](docs/sleep/PREREGISTRATION.md) · [results](docs/sleep/RESULTS.md).
 
 ## Files in, results out (Project OMNIMIND)
 
@@ -923,8 +932,10 @@ OPENBLAS_NUM_THREADS=1 python -m neuroscifi.lab.profile_device --device cpu
 | `neuroscifi.lab.source_groups` | Independent readout noise versus persistent calibration faults |
 | `neuroscifi.lab.graph_bench` | Weight updates and edge exchanges under a fixed edge budget in perturbed linear worlds |
 | `neuroscifi.lab.human_counts` | Two choice contrasts recalculated from published counts of infant behaviour |
-| `neuroscifi.legacy_live` | Persistent binary model with event IDs, calibration epochs and instrument roots |
-| `neuroscifi.lab.profile_device` | FP32 recurrent rollout probe against NumPy; CUDA mode (NVIDIA GPUs only) can use CuPy |
+| `neuroscifi.lab.graph_compression_bench` | Graph packing chosen on validation data and scored on unseen trajectories |
+| `neuroscifi.lab.context_recall` | Choosing a saved graph from past observations alone, with no environment label |
+
+The second command above, `neuroscifi.lab.profile_device`, is not one of the eight: it is an FP32 recurrent rollout probe against NumPy, and its CUDA mode (NVIDIA GPUs only) can use CuPy.
 
 </details>
 
@@ -943,14 +954,14 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **13898 passed**, 22 skipped (live-service and platform tests, opt-in benchmark runs); the 23 JavaScript checks pass. On the DGX Spark the tests are run folder by folder; CI runs them as 13 jobs side by side |
-| Browser end-to-end (`tests/e2e`) | **654 passed** in Chromium, in 32 files, each run alone; a test aborted by a change of the host's network is run once more and named. Not run in this pass: the two voice files, which use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file) and has passed in every run since; the cause is not known |
+| Quality gate (`bash scripts/check.sh`) | **15263 tests** in the suite (collected on 2026-12-08), some skipped unless asked for (live-service and platform tests, opt-in benchmark runs); the 24 JavaScript checks pass. On the DGX Spark the tests are run folder by folder; CI runs them as 13 jobs side by side |
+| Browser end-to-end (`tests/e2e`) | **717 tests** in Chromium, in 36 files (collected on 2026-12-08; 2 tests for WebKit only are left out), each file run alone; a test aborted by a change of the host's network is run once more and named. The two voice files use the running speech services. One Pocket shell test failed once in an earlier pass (once in five runs of its file); the cause is not known. The same tests can run in Playwright's WebKit, in a container; that is not Safari ([Testing](docs/operations/TESTING.md)) |
 | Acceptance scenarios | 7 of 7 pass ([pre-registered](docs/quality/PREREGISTRATION_D1.md) D-1 redesign) |
 | Reproduction | 8 of 8 analyses within tolerance |
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |
 | Two-account install (`scripts/two_account_check.py`) | 57 of 57 checks with two real accounts, planted-link attacks included |
 
-CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. A second workflow runs platform probes on GitHub's macOS machines on every push, and the same tests there every night and when started by hand; it is for information only (its probe job fails only when a probe itself breaks) and is not a check a change must pass to merge ([what it records](docs/platform/evidence/macos-ci/README.md)). Its first run, on GitHub's own macOS machine and not on a Mac Studio: 13,398 of the tests passed there, 470 did not and 52 were skipped, before any macOS work on them. Verified on the DGX Spark without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results)), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
+CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. A second workflow runs platform probes on GitHub's macOS machines on every push, and the same tests there every night and when started by hand; it is for information only (its probe job fails only when a probe itself breaks) and is not a check a change must pass to merge ([what it records](docs/platform/evidence/macos-ci/README.md)). Its first run, on GitHub's own macOS machine and not on a Mac Studio: 13,398 of the tests passed there, 470 did not and 52 were skipped, before any macOS work on them. Verified on the DGX Spark without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak that passed its six checks on 2026-11-22 ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results); in two reruns on 2026-12-07 its heap-growth check failed and the other five passed, [Sleep baseline](docs/sleep/BASELINE.md) finding 1), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
 
 Release status: [0.7.0 release acceptance](docs/qa/V0.7.0_RELEASE_ACCEPTANCE.md). All simulated results specify their hidden variables, source graphs and assumptions in code; the reference model, the sensory front end and the graph benchmark are separate components, and their results do not amount to an integrated human-level system.
 
@@ -968,6 +979,8 @@ neuroscifi/
 │   ├── presence/        Presence Cortex: state aggregator and renderer
 │   ├── resources/       memory and GPU monitoring, scheduling policy, idle unloading
 │   ├── sleep/           sleep: windows, budgets, the resumable cycle and its phases, agenda, report
+│   ├── mcs/             Metaplastic Cognitive System: prediction ledger, competence, the first mechanism (off)
+│   ├── stack/           the four included services: pinned weights catalog, fetch, start, status, contract probe
 │   ├── console/         loopback owner console
 │   ├── pocket/          phone bridge, private CA, push and web client
 │   ├── lab/             deterministic research analyses and benchmarks
@@ -995,13 +1008,13 @@ neuroscifi/
 | **Knowledge** | [Claim verification](docs/knowledge/CLAIM_VERIFICATION.md) · [Knowledge evolution](docs/knowledge/KNOWLEDGE_EVOLUTION.md) · [Continual learning](docs/knowledge/CONTINUAL_LEARNING.md) |
 | **Autonomy** | [Research policy](docs/autonomy/RESEARCH_POLICY.md) |
 | **Voice** | [Cognitive voice bridge](docs/voice/COGNITIVE_VOICE_BRIDGE.md) · [Streaming and transcripts](docs/voice/STREAMING_AND_TRANSCRIPTS.md) · [Voice validation](docs/voice/VOICE_VALIDATION.md) · [Voice UAT](docs/voice/VOICE_UAT_RESULTS.md) |
-| **Presence** | [Architecture](docs/presence/PRESENCE_CORTEX_ARCHITECTURE.md) · [Visual design](docs/presence/VISUAL_DESIGN_SYSTEM.md) · [State mapping](docs/presence/COGNITIVE_STATE_MAPPING.md) · [Accessibility](docs/presence/ACCESSIBILITY.md) |
-| **Operations** | [Runbook](docs/operations/RUNBOOK.md) · [Pocket guide](mobile/README.md) · [TLS for Pocket](docs/operations/TLS.md) · [Environment](docs/operations/ENVIRONMENT.md) · [Migrations](docs/operations/MIGRATIONS.md) · [Hardening verification](docs/operations/HARDENING_VERIFICATION.md) · [Testing](docs/operations/TESTING.md) |
+| **Presence** | [Architecture](docs/presence/PRESENCE_CORTEX_ARCHITECTURE.md) · [Visual design](docs/presence/VISUAL_DESIGN_SYSTEM.md) · [State mapping](docs/presence/COGNITIVE_STATE_MAPPING.md) · [Accessibility](docs/presence/ACCESSIBILITY.md) · [Shell architecture](docs/ui/PRESENCE_ARCHITECTURE.md) · [Responsive spec](docs/ui/RESPONSIVE_SPEC.md) · [Design system](docs/ui/DESIGN_SYSTEM.md) |
+| **Operations** | [Runbook](docs/operations/RUNBOOK.md) · [Pocket guide](mobile/README.md) · [TLS for Pocket](docs/operations/TLS.md) · [Environment](docs/operations/ENVIRONMENT.md) · [Migrations](docs/operations/MIGRATIONS.md) · [Hardening verification](docs/operations/HARDENING_VERIFICATION.md) · [Testing](docs/operations/TESTING.md) · [Service contracts](docs/platform/SERVICE_CONTRACTS.md) |
 | **Engineering review** | [Overview](docs/acceleration/README.md) · [Engineering plan](docs/acceleration/ENGINEERING_PLAN.md) · [Performance](docs/acceleration/PERFORMANCE.md) · [Regression report](docs/acceleration/REGRESSION_REPORT.md) · [Verification report](docs/acceleration/VERIFICATION_REPORT.md) · [NVIDIA assessment](docs/acceleration/NVIDIA_ASSESSMENT.md) |
 | **Cognitive Genesis** | [Overview](docs/genesis/README.md) · [Architecture audit](docs/genesis/COGNITIVE_ARCHITECTURE_AUDIT.md) · [Research assessment](docs/genesis/RESEARCH_ASSESSMENT.md) · [Gap matrix](docs/genesis/COGNITIVE_GAP_MATRIX.md) · [Roadmap](docs/genesis/IMPLEMENTATION_ROADMAP.md) · [Wave 0](docs/genesis/WAVE0.md) · [Cognitive benchmark](docs/quality/COGNITIVE_BENCHMARK.md) |
 | **Project OMNIMIND** | [Overview](docs/omnimind/README.md) · [Capability audit](docs/omnimind/CAPABILITY_AUDIT.md) · [Architecture](docs/omnimind/ARTIFACT_ARCHITECTURE.md) · [Benchmarks](docs/omnimind/BENCHMARKS.md) · [Runbook](docs/omnimind/RUNBOOK.md) · [Final report](docs/omnimind/FINAL_REPORT.md) |
-| **Metaplastic Cognitive System** (design and baseline; nothing switched on) | [Overview](docs/mcs/README.md) · [Architecture audit](docs/mcs/COGNITIVE_ARCHITECTURE_AUDIT.md) · [Research assessment](docs/mcs/RESEARCH_ASSESSMENT.md) · [Capability matrix](docs/mcs/CAPABILITY_MATRIX.md) · [Architecture](docs/mcs/ARCHITECTURE.md) · [Evaluation plan](docs/mcs/EVALUATION_PLAN.md) · [Preregistration](docs/mcs/PREREGISTRATION.md) · [Baseline](docs/mcs/BASELINE.md) · [Forget rules](docs/mcs/FORGET_RULES.md) · [Known limitations](docs/mcs/KNOWN_LIMITATIONS.md) |
-| **Sleep** (off by default; not shown to make your Neuro agent better) | [Overview](docs/sleep/README.md) · [Operations](docs/sleep/OPERATIONS.md) · [Known limitations](docs/sleep/KNOWN_LIMITATIONS.md) · [Architecture](docs/sleep/ARCHITECTURE.md) · [Research assessment](docs/sleep/RESEARCH_ASSESSMENT.md) · [Capability matrix](docs/sleep/CAPABILITY_MATRIX.md) · [Preregistration](docs/sleep/PREREGISTRATION.md) · [Baseline](docs/sleep/BASELINE.md) |
+| **Metaplastic Cognitive System** (the prediction ledger and the first mechanism built; the mechanism off, no look run) | [Overview](docs/mcs/README.md) · [Architecture audit](docs/mcs/COGNITIVE_ARCHITECTURE_AUDIT.md) · [Research assessment](docs/mcs/RESEARCH_ASSESSMENT.md) · [Capability matrix](docs/mcs/CAPABILITY_MATRIX.md) · [Architecture](docs/mcs/ARCHITECTURE.md) · [Evaluation plan](docs/mcs/EVALUATION_PLAN.md) · [Preregistration](docs/mcs/PREREGISTRATION.md) · [Baseline](docs/mcs/BASELINE.md) · [Forget rules](docs/mcs/FORGET_RULES.md) · [Known limitations](docs/mcs/KNOWN_LIMITATIONS.md) |
+| **Sleep** (off by default; not shown to make your Neuro agent better) | [Overview](docs/sleep/README.md) · [Operations](docs/sleep/OPERATIONS.md) · [Known limitations](docs/sleep/KNOWN_LIMITATIONS.md) · [Architecture](docs/sleep/ARCHITECTURE.md) · [Research assessment](docs/sleep/RESEARCH_ASSESSMENT.md) · [Capability matrix](docs/sleep/CAPABILITY_MATRIX.md) · [Preregistration](docs/sleep/PREREGISTRATION.md) · [Baseline](docs/sleep/BASELINE.md) · [Results](docs/sleep/RESULTS.md) |
 | **QA and research** | [0.7.0 release acceptance](docs/qa/V0.7.0_RELEASE_ACCEPTANCE.md) · [Release decisions](docs/qa/RELEASE_DECISIONS.md) · [Known limitations](docs/qa/KNOWN_LIMITATIONS.md) · [Acceptance criteria](docs/quality/ACCEPTANCE_CRITERIA.md) · [Research workflow](research/README.md) |
 
 ## License
