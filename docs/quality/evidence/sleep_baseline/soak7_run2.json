@@ -1,0 +1,225 @@
+{
+  "checks": {
+    "budget": "ok",
+    "decisions": "ok",
+    "drift": "ok",
+    "growth": "heap grew 2153613 bytes on the last day (median 188166)",
+    "leases": "ok",
+    "reset": "ok"
+  },
+  "days": {
+    "2026-11-23": {
+      "autonomous": {
+        "pages": 28,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 71,
+      "user": {
+        "pages": 54,
+        "searches": 18,
+        "seconds": 36.0
+      },
+      "user_tasks": 8
+    },
+    "2026-11-24": {
+      "autonomous": {
+        "pages": 27,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 4,
+      "ticks": 96,
+      "user": {
+        "pages": 54,
+        "searches": 25,
+        "seconds": 44.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-25": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-26": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 59,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-27": {
+      "autonomous": {
+        "pages": 27,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-28": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-29": {
+      "autonomous": {
+        "pages": 27,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-30": {
+      "autonomous": {
+        "pages": 27,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 25,
+      "user": {
+        "pages": 16,
+        "searches": 4,
+        "seconds": 8.0
+      },
+      "user_tasks": 2
+    }
+  },
+  "decisions": {
+    "enabled": 1,
+    "inputs": 39,
+    "no meaningful finding: no notification": 39,
+    "refused": 1640
+  },
+  "events": 4973,
+  "faults": {
+    "crashed_task": [
+      {
+        "at": "2026-11-25T12:15:46+00:00",
+        "task_id": "33222ba0-c3e8-4076-bb1c-b33d174d9311"
+      }
+    ],
+    "page_outage_end": 1,
+    "page_outage_start": 1,
+    "provider_search_failures": 16,
+    "worker_crash": 1
+  },
+  "growth": {
+    "db_bytes_end_of_day": {
+      "2026-11-23": 2159412,
+      "2026-11-24": 3856004,
+      "2026-11-25": 5448780,
+      "2026-11-26": 5637211,
+      "2026-11-27": 8124196,
+      "2026-11-28": 10392867,
+      "2026-11-29": 8717980,
+      "2026-11-30": 11694628
+    },
+    "db_growth_per_day": [
+      1696592,
+      1592776,
+      188431,
+      2486985,
+      2268671,
+      -1674887,
+      2976648
+    ],
+    "heap_end_of_day": {
+      "2026-11-23": 26546308,
+      "2026-11-24": 26752293,
+      "2026-11-25": 26901917,
+      "2026-11-26": 28023757,
+      "2026-11-27": 28211923,
+      "2026-11-28": 28330510,
+      "2026-11-29": 28470557,
+      "2026-11-30": 30624170
+    },
+    "heap_growth_per_day": [
+      205985,
+      149624,
+      1121840,
+      188166,
+      118587,
+      140047,
+      2153613
+    ],
+    "rss_kB": {
+      "first": 135800,
+      "last": 147668,
+      "max": 147668
+    }
+  },
+  "limits": {
+    "concurrent": 2,
+    "pages": 60,
+    "searches": 20,
+    "seconds": 1800.0,
+    "spend_usd": 1.0
+  },
+  "owner_questions": 21,
+  "simulated": {
+    "days": 7,
+    "end": "2026-11-30T06:01:58+00:00",
+    "start": "2026-11-23T06:00:00+00:00",
+    "wall_seconds": 140.8
+  },
+  "tasks": {
+    "by_origin": {
+      "console": 21,
+      "curiosity": 39,
+      "monitor": 56
+    },
+    "by_status": {
+      "completed": 111,
+      "failed": 3,
+      "partial": 1,
+      "queued": 1
+    },
+    "total": 116
+  },
+  "worker_starts": 9
+}

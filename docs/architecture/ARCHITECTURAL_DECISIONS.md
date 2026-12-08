@@ -9118,3 +9118,235 @@ one writer; the figures say nothing about questions written another way.
 
 `nsf web config --set kind_choice=false`. Nothing else depends on the setting; tasks already recorded keep their
 `choice`.
+
+# ADR-110 Sleep is an orchestrator outside the Metaplastic Cognitive System; what of ADR-093 it supersedes, row by row. R (H for the schema)
+
+Status: accepted (design), 2026-12-07, on branch `cognitive-sleep`; not merged. The owner's directive of 2026-12-07
+("Autonomous Cognitive Sleep System") orders it. Design: `docs/sleep/ARCHITECTURE.md`; coverage of the directive:
+`docs/sleep/CAPABILITY_MATRIX.md`. Extends ADR-084 and ADR-093; supersedes two rows of ADR-093 and no other.
+
+## Context
+
+The directive asks for a scheduler that turns authorised off-hours into resumable cycles of reflection,
+consolidation, research, synthesis, controlled self-improvement and validation, and says: "Extend the existing
+Metaplastic Cognitive System (MCS), cognitive architecture, memory systems, predictive mechanisms, executive control
+and autonomous learning capabilities. Do not create an isolated research agent or parallel cognitive architecture."
+Two earlier decisions stand in the way of a literal reading. ADR-084: MCS is not an agent loop and holds no model
+call. ADR-093 defers, "until a mechanism is supported and replicated", among other things "a job runner with leases;
+a background session and its timer; ... the console view, the Pocket summary and voice sentences", and refuses "a
+control path from the console or Pocket". No mechanism has been supported since (`docs/mcs/KNOWN_LIMITATIONS.md` §10).
+The measured record is negative: at an equal allowance the shipped loop scored below a blind rotation, and no order
+of re-checks showed a held-out gain (ADR-060; `docs/sleep/BASELINE.md`).
+
+## Decision
+
+1. Sleep is a package of its own, `src/neuroscifi/sleep/`, outside `mcs/`. A sleep **cycle** is a persisted,
+   resumable pass over six phases inside an authorised local-time window (default 23:00 to 06:00), within fixed
+   budgets, that gives way to the owner. It is an orchestrator: every phase calls a module that already exists
+   (`reflection.report`, `governance.sweep`, `autonomy.admission`, `orchestrator.submit`, the competence registry,
+   `sentinel.check`, `self_description.build`). It owns its schedule, its cycle and step records, a research agenda,
+   dated snapshots of numbers the existing builders return, and a report. It owns no knowledge, no evidence and no
+   authority.
+2. **With its defaults a cycle changes no rule by which the individual learns.** Its research is what the existing
+   admission rule admits, in that rule's order, as tasks of the existing origin `curiosity`, charged to the existing
+   daily allowance and held by every list that treats research as autonomous. Sleep adds no origin, no cooldown and
+   no order of its own.
+3. It is driven by the existing tick: `sleep.cycle.advance` is the first line of `scheduler.tick`, and `nsf start`
+   runs `nsf sleep tick`. No new unit and no new dependency.
+4. Boundaries, each enforced by a scan test: `sleep/` reads MCS only through named read-only hooks; `mcs/`,
+   `instance/store.py` and `instance/schema.py` never import `sleep` (the pinned closure of `mcs.session` does not
+   grow); `sleep/` never imports `neuroscifi.acceptance`, writes no evidence-side table, and calls none of
+   `evidence.observe`, `knowledge.decide`, `consolidate.run`, `strategies.record`, `mcs.session.once`,
+   `sentinel.enforce`. No model call in the first run.
+5. Schema 27 adds `sleep_cycles`, `sleep_steps`, `sleep_agenda` and `sleep_snapshots`. `MCS_LAST_VERSION` stays 26; a
+   new constant `SAFETY_COPY_LAST = 27` drives the safety copy before the migration. Every table has a forget rule.
+6. Sleep ships **off**, with no setup step. Permission to work is a window or the owner's "sleep now"; inactivity
+   alone is never permission. The quiet switch holds every phase except closing, which is maintenance and can
+   always finish.
+
+**What of ADR-093 is superseded, and by which line of the directive:**
+
+| ADR-093 row | Now | The directive's line |
+|---|---|---|
+| "a job runner with leases" | superseded for sleep's cycle only: one cycle at a time, the lease pattern of `web_tasks`, held during a slice | section 2: "concurrency protection", "idempotency", "restart recovery" |
+| "a background session and its timer" | superseded for sleep's cycle only. MCS's own session (`mcs.session.once`) still has no background run and sleep never calls it | section 2: "a persistent, reliable and fully configurable cognitive sleep scheduler" |
+| "the console view" | superseded for a Sleep card in the Growth view | section 6: the "Sleep and Cognitive Development" interface |
+| "a control path from the console or Pocket" | superseded for sleep's own commands from the console (sleep now, wake, pause, resume, cancel, settings). No control path for MCS; nothing from Pocket | section 2: "manual start, pause, resume, cancel and wake" |
+| "the Pocket summary and voice sentences" | stands | - |
+| "propensity logging of re-test choices" | stands | - |
+| "a child process with namespaces for experiments" | stands (see ADR-112) | - |
+| "stored rows for the fourteen attribution classes", "the integrated experiments" | stand | - |
+| Contextual and strategy bandits; weight adaptation; self-modifying code; a learner that reaches its evaluator | stand (ADR-112) | - |
+| "A new Presence word, a seventh MCP tool" | stand: sleep maps to existing activities and adds no MCP tool | - |
+
+## Alternatives rejected
+
+- **A sleep phase inside `mcs/`.** It would put a scheduler, research submissions and later model calls inside the
+  package ADR-084 keeps free of them, and would grow the pinned closure of `mcs.session`.
+- **A separate research agent with its own queue, budget and memory.** The directive forbids it, and it would escape
+  the lists (budget, quiet, privacy, the adaptation guard) that hold autonomous research today.
+- **A new task origin `sleep`.** The first design had one; the review showed it escaped every list that names
+  autonomous origins. Tasks are `curiosity` and are linked to their cycle by `sleep_agenda.task_id`.
+
+## Consequences
+
+A cycle with the defaults does little that the tick's idle path does not already do, by design: it adds the
+window, the lifecycle, the agenda and the report. It differs from the idle path in three ways by construction:
+linked tasks are stopped at window end, a per-cycle task cap applies, and unfinished items are deferred. Any gain
+has to come from a candidate policy measured in the harness (ADR-112, ADR-113). A file at schema 27 is refused by
+older software.
+
+## Rollback
+
+The behaviour: turn sleep off (`nsf sleep config`, or the console switch); an open cycle is cancelled and closed.
+The data format: restore the safety copy taken before migration 27.
+
+# ADR-111 "Replay" in sleep means re-reading stored records and re-running frozen cases; nothing generated is evidence. R
+
+Status: accepted (design), 2026-12-07, on branch `cognitive-sleep`. Applies ADR-049 and ADR-087 to the directive of
+2026-12-07. Assessment: `docs/sleep/RESEARCH_ASSESSMENT.md`.
+
+## Context
+
+The directive names "hippocampal replay and generative replay", "sleep-dependent memory consolidation" and
+"complementary learning systems" and asks for "functional computational mechanisms rather than superficial
+neuroscience-inspired terminology". In the literature replay strengthens a memory by presenting it again, and
+generative replay presents samples a model produced. In this system a belief or a piece of knowledge is computed
+from evidence rows, each with a source. Presenting a stored or generated item again as an observation would count
+one source twice, or count the system's own output as a source. ADR-049 (nothing imagined is ever evidence) and
+ADR-087 (no replay of evidence into beliefs or knowledge) forbid both.
+
+## Decision
+
+1. In sleep, **replay** means two things only: (a) re-reading stored records to recompute derived records and lists
+   (the existing sweep; the duplicate and contradiction lists; the snapshot); (b) in the benchmark harness,
+   re-running frozen past cases under a champion and a challenger, as regression testing.
+2. No sleep phase writes an evidence-side row, raises a support count, or calls `evidence.observe`,
+   `knowledge.decide` or `consolidate.run`. What a sleep cycle's research adds is exactly what any research task
+   adds, through the existing path and its quarantine of page text.
+3. **Generative replay is not built.** Reasons: it has no counterpart in a learner without trained weights; its
+   demonstrated use is against forgetting in networks, which this store does not suffer; and its output would be
+   model-written text entering the evidence side.
+4. A hypothesis counts only through the settlement of its dated prediction against an external outcome.
+5. Consolidation in the first run reads and lists: nothing is merged, compressed or archived. Deduplication that
+   merges records waits for the owner (requirement B-09 is reported as not built).
+
+## Consequences
+
+The directive's "memory consolidation" is delivered as bookkeeping whose effect is measurable (staleness found,
+contradictions listed, retention between snapshots) and not as a mechanism that changes what is believed. This is
+stated in the report and in `docs/sleep/KNOWN_LIMITATIONS.md`.
+
+## Rollback
+
+A later record can add a mechanism that changes derived records, after a preregistered harness result (ADR-113).
+The evidence-side rule (ADR-049, ADR-087) is not this record's to lift.
+
+# ADR-112 Self-improvement in sleep: candidate policies, verdicts only from the harness, nothing applies itself. R
+
+Status: accepted (design), 2026-12-07, on branch `cognitive-sleep`. Applies ADR-089 and ADR-093 to the directive of
+2026-12-07. Pending owner decisions: `.omc/autopilot/decisions-pending.md` D-S1 (may anything apply itself) and D-S4
+(weights and code).
+
+## Context
+
+The directive's phase E asks for "controlled recursive self-improvement": champion against challenger, isolated
+experiments, and "autonomous promotion only for authorised, reversible, low-risk" changes, with a system that
+"cannot modify its own boundaries or evaluators". The standing rules say: a mechanism without a preregistered
+measured gain stays off; a look never turns anything on; the owner adopts every change; no weight adaptation; no
+self-modifying code; no learner reaches its evaluator, budgets or thresholds. The arithmetic of the assessment
+applies: a choice made once per cycle needs thousands of cycles to test in real time, so on a live individual no
+in-product experiment can reach a verdict within months.
+
+## Decision
+
+1. Every alternative way of choosing, ordering, stopping or allocating is a **candidate policy**: a named, fixed
+   alternative with one parameter, bounds, a default equal to shipped behaviour, and a report category (strategy,
+   retrieval policy, procedure, parameter, workflow, prompt configuration; "model weights" exists and is always
+   empty). First candidates: the order of re-verification, a breadth floor, a stop rule for items that never
+   resolve, agenda continuity.
+2. Candidates live in the harness (`acceptance/cognition/`) first. One enters the product (`sleep/policies.py`)
+   only after it is supported there.
+3. **A verdict comes only from the harness** (`supported | unsupported | harmful | inconclusive | void`, the
+   existing rule), on generated worlds, with the criterion and thresholds committed first. The product cannot
+   import the harness. Phase E reads the sentinel's check and the list of recorded verdicts shipped with the
+   package, and applies nothing. "No candidate is supported" is a normal report line.
+4. **Nothing applies itself in the first run.** Promotion = the owner sets the policy. No risk classes, no
+   authorisation list and no promotion path exist yet, because nothing can reach them; the owner's answer to D-S1
+   opens that work.
+5. Nothing is computed "in shadow" on the owner's individual, and no choice probabilities are logged there.
+6. The fixed budget table, the admission thresholds, the sentinel, the harness and its thresholds are outside
+   every policy. `sleep/` writes no setting; only the owner's command and the console's settings route do.
+7. No weight adaptation and no code change by the system, now or as a candidate. The assessment rejects weight
+   updates for facts on the published evidence.
+
+## Alternatives rejected
+
+- **In-product shadow experiments on the live individual.** They cannot reach a verdict at one choice per night,
+  and they are the propensity logging ADR-093 defers.
+- **A bandit over strategies.** ADR-093: about 1,500 rewarded decisions per arm.
+- **Launching the harness from phase E in the first run.** It needs the isolated child process ADR-093 defers; it
+  is the later wave, after D-S1.
+
+## Consequences
+
+The first run delivers the path a change would take (candidate, harness comparison, verdict, owner's switch) and
+demonstrations with planted candidates, one good and one bad, labelled as planted. It does not deliver a system
+that improves itself. Second-order and third-order learning in the directive's sense are reported as not shown.
+
+## Rollback
+
+Not applicable: nothing acts. A later record may open a self-applied class after the owner's decision.
+
+# ADR-113 How sleep is judged: arms at an equal allowance, the blind rotation and the shipped system as primary comparators, seeds spent once. R
+
+Status: accepted (design), 2026-12-07, on branch `cognitive-sleep`. Protocol: `docs/sleep/PREREGISTRATION.md` and
+`docs/quality/evidence/sleep_thresholds.json`, committed before the first mechanism package and before any sleep arm
+runs. Baseline: `docs/sleep/BASELINE.md` at `a9e03be`. Pending owner decision: D-S5 (evidence from real use and a
+sealed draw).
+
+## Context
+
+The directive asks for a versioned baseline before changes, independent evaluations, a three-way comparison
+(the existing system, acquisition only, full sleep) at comparable budgets, thresholds before experiments, 7, 14
+and 30-day observations, and no fabricated results. Its success criterion is a measured, durable improvement, not
+activity. Earlier programmes showed how a comparison against the shipped system alone misleads: the shipped loop
+is itself below a blind rotation at equal allowance, so "better than shipped" can still be worse than doing
+nothing clever.
+
+## Decision
+
+1. **Vehicle**: the learning-cycles harness (one cycle = one day with a daily allowance) with a sleep step between
+   its run and its scoring. With the step absent the committed baseline must reproduce with 0 differing leaves.
+2. **Arms at an equal allowance**: E, the shipped system with idle investigation on; K, the allowance spent on
+   investigation only; S0, sleep with its defaults; S+, sleep with one candidate policy at a time and with all
+   together; R, the blind rotation. These carry the directive's three-way comparison (E, K, S).
+3. **Primary comparators: R and E.** No claim that a sleep arm beats the existing system is made without the R row
+   beside it.
+4. **S0 is not E.** By construction S0 differs in three ways: tasks linked to a cycle are stopped at window end; a
+   per-cycle task cap applies; unfinished items are deferred and go back to admission. The preregistration states
+   the expected size of the difference; it is reported, not assumed away.
+5. **What cannot move by construction is said beforehand.** With the defaults, the reflecting, synthesising,
+   improving and validating phases read and report; the result lists, for each phase, which metric it can change.
+6. **Instruments**: generated worlds with several domains, multi-hop facts, change over time and probes with
+   generator truth; a task-by-time matrix (learning efficiency, forward and backward transfer, forgetting);
+   resource use per cycle. No model grades anything. Reasoning with the local model is not measured in the first run.
+7. **Seeds**: pilot, development and held-out ranges are frozen first. A held-out set is marked spent in a ledger
+   by a line written before scoring and is reported once. Later packages use development seeds only. Every agent
+   that builds can read the generator: that limit is printed with every result. A sealed draw needs the owner.
+8. **Controls**: a no-op must not be supported; a planted gain must be found; a cheater that reads generator truth
+   must be caught or impossible. Planted good and bad candidates are labelled as planted.
+9. **Horizons**: accelerated runs of 14 cycles, 30 if the runtime allows. On a live individual `sleep_snapshots`
+   keeps one dated row a day and `scripts/sleep_longitudinal.py` prints "not run" for a horizon without data.
+10. Records that came through Brave search are excluded from every count (Brave's terms).
+
+## Consequences
+
+With its defaults the first run cannot show anything toward the directive's success criterion; only a harness
+comparison of a candidate policy can, and its result is recorded whatever it is. The 7, 14 and 30-day observations
+on a live individual are not run until calendar time has passed with sleep on.
+
+## Rollback
+
+The protocol is a document and a thresholds file; a change to either after a run is a new version with a new
+ledger line, never an edit in place.

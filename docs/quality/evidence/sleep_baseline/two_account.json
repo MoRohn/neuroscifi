@@ -1,0 +1,783 @@
+{
+ "checks": [
+  {
+   "check": "the service account creates the individual privately",
+   "ok": true,
+   "detail": {
+    "db": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o600"
+    },
+    "resources": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o700"
+    },
+    "marker": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o600"
+    }
+   }
+  },
+  {
+   "check": "before the grant the idle account cannot tell whether a task runs",
+   "ok": true,
+   "detail": {
+    "tasks": null,
+    "wal": false
+   }
+  },
+  {
+   "check": "deploy/install.sh --idle-access runs as root",
+   "ok": true,
+   "detail": "is in the docker group, which equals root here.\n== polkit rule /etc/polkit-1/rules.d/49-neuroscifi-idle.rules: nsfops may start and stop the model services' units\n\n== done\nnsfops reads /var/lib/neuroscifi/instance.sqlite and shares /var/lib/neuroscifi/instance.sqlite.resources with neuroscifi.\nA session of nsfops that is already open keeps its old groups; the units read them when they next start.\n"
+  },
+  {
+   "check": "the state folder lets the group pass, not list",
+   "ok": true,
+   "detail": {
+    "/var/lib/neuroscifi": "959:958 710",
+    "/var/lib/neuroscifi/instance.sqlite": "959:958 640",
+    "/var/lib/neuroscifi/instance.sqlite.resources": "959:958 2770",
+    "/var/lib/neuroscifi-wake": "1001:958 3770",
+    "/var/lib/neuroscifi/secret.txt": "959:958 600",
+    "/var/lib/neuroscifi/instance.sqlite.resources/idle-used-asr": "959:958 660"
+   }
+  },
+  {
+   "check": "the database is readable by the group and nothing more",
+   "ok": true,
+   "detail": {
+    "/var/lib/neuroscifi": "959:958 710",
+    "/var/lib/neuroscifi/instance.sqlite": "959:958 640",
+    "/var/lib/neuroscifi/instance.sqlite.resources": "959:958 2770",
+    "/var/lib/neuroscifi-wake": "1001:958 3770",
+    "/var/lib/neuroscifi/secret.txt": "959:958 600",
+    "/var/lib/neuroscifi/instance.sqlite.resources/idle-used-asr": "959:958 660"
+   }
+  },
+  {
+   "check": "the resources folder is setgid and group-writable",
+   "ok": true,
+   "detail": {
+    "/var/lib/neuroscifi": "959:958 710",
+    "/var/lib/neuroscifi/instance.sqlite": "959:958 640",
+    "/var/lib/neuroscifi/instance.sqlite.resources": "959:958 2770",
+    "/var/lib/neuroscifi-wake": "1001:958 3770",
+    "/var/lib/neuroscifi/secret.txt": "959:958 600",
+    "/var/lib/neuroscifi/instance.sqlite.resources/idle-used-asr": "959:958 660"
+   }
+  },
+  {
+   "check": "a file that was in it is migrated",
+   "ok": true,
+   "detail": {
+    "/var/lib/neuroscifi": "959:958 710",
+    "/var/lib/neuroscifi/instance.sqlite": "959:958 640",
+    "/var/lib/neuroscifi/instance.sqlite.resources": "959:958 2770",
+    "/var/lib/neuroscifi-wake": "1001:958 3770",
+    "/var/lib/neuroscifi/secret.txt": "959:958 600",
+    "/var/lib/neuroscifi/instance.sqlite.resources/idle-used-asr": "959:958 660"
+   }
+  },
+  {
+   "check": "the request folder is the idle account's, for the service group, sticky",
+   "ok": true,
+   "detail": {
+    "/var/lib/neuroscifi": "959:958 710",
+    "/var/lib/neuroscifi/instance.sqlite": "959:958 640",
+    "/var/lib/neuroscifi/instance.sqlite.resources": "959:958 2770",
+    "/var/lib/neuroscifi-wake": "1001:958 3770",
+    "/var/lib/neuroscifi/secret.txt": "959:958 600",
+    "/var/lib/neuroscifi/instance.sqlite.resources/idle-used-asr": "959:958 660"
+   }
+  },
+  {
+   "check": "another file of the service account keeps its mode",
+   "ok": true,
+   "detail": {
+    "/var/lib/neuroscifi": "959:958 710",
+    "/var/lib/neuroscifi/instance.sqlite": "959:958 640",
+    "/var/lib/neuroscifi/instance.sqlite.resources": "959:958 2770",
+    "/var/lib/neuroscifi-wake": "1001:958 3770",
+    "/var/lib/neuroscifi/secret.txt": "959:958 600",
+    "/var/lib/neuroscifi/instance.sqlite.resources/idle-used-asr": "959:958 660"
+   }
+  },
+  {
+   "check": "the idle account is in the service group",
+   "ok": true,
+   "detail": [
+    "nsfops",
+    "neuroscifi"
+   ]
+  },
+  {
+   "check": "a second run changes nothing",
+   "ok": true,
+   "detail": {
+    "/var/lib/neuroscifi": "959:958 710",
+    "/var/lib/neuroscifi/instance.sqlite": "959:958 640",
+    "/var/lib/neuroscifi/instance.sqlite.resources": "959:958 2770",
+    "/var/lib/neuroscifi-wake": "1001:958 3770",
+    "/var/lib/neuroscifi/secret.txt": "959:958 600",
+    "/var/lib/neuroscifi/instance.sqlite.resources/idle-used-asr": "959:958 660"
+   }
+  },
+  {
+   "check": "the polkit rule names the idle account and the model units only",
+   "ok": true,
+   "detail": "written"
+  },
+  {
+   "check": "a symbolic link the service account planted makes the installer refuse, and changes nothing it points at",
+   "ok": true,
+   "detail": {
+    "exit": 1,
+    "said": [
+     "refused: /var/lib/neuroscifi/planted.sqlite-wal is a symbolic link; nothing is done to it or to where it points",
+     "refused: /var/lib/neuroscifi/planted.sqlite.resources is a symbolic link; nothing is done to it or to where it points",
+     "install.sh: a step inside /var/lib/neuroscifi was refused (above); nothing there was done as root. The steps before it stay applied. Look at what neuroscifi keeps there, then run: sudo bash deploy/install.sh --idle-access --idle-user nsfops --db /var/lib/neuroscifi/planted.sqlite"
+    ],
+    "before": {
+     "/mnt/victim-db": "0:0 600",
+     "/mnt/victim-wal": "0:0 600",
+     "/mnt/victim-resources": "0:0 755",
+     "/mnt/victim-inner": "0:0 600",
+     "/mnt/victim-hard": "0:0 600"
+    },
+    "after": {
+     "/mnt/victim-db": "0:0 600",
+     "/mnt/victim-wal": "0:0 600",
+     "/mnt/victim-resources": "0:0 755",
+     "/mnt/victim-inner": "0:0 600",
+     "/mnt/victim-hard": "0:0 600"
+    }
+   }
+  },
+  {
+   "check": "the refusal says the earlier steps stay applied and how to run it again",
+   "ok": true,
+   "detail": [
+    "refused: /var/lib/neuroscifi/planted.sqlite.resources is a symbolic link; nothing is done to it or to where it points",
+    "install.sh: a step inside /var/lib/neuroscifi was refused (above); nothing there was done as root. The steps before it stay applied. Look at what neuroscifi keeps there, then run: sudo bash deploy/install.sh --idle-access --idle-user nsfops --db /var/lib/neuroscifi/planted.sqlite"
+   ]
+  },
+  {
+   "check": "links inside the shared folder are passed over: the installer's run over its files changes no target",
+   "ok": true,
+   "detail": {
+    "exit": 0,
+    "hard link made": false,
+    "after": {
+     "/mnt/victim-db": "0:0 600",
+     "/mnt/victim-wal": "0:0 600",
+     "/mnt/victim-resources": "0:0 755",
+     "/mnt/victim-inner": "0:0 600",
+     "/mnt/victim-hard": "0:0 600"
+    }
+   }
+  },
+  {
+   "check": "the service account still cannot read the root-only file or write the root folder",
+   "ok": true,
+   "detail": "cat: /mnt/victim-db: Permission denied\n"
+  },
+  {
+   "check": "a step that a race slipped past the check is refused by the kernel (it runs as the service account)",
+   "ok": true,
+   "detail": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "check": "the service account's steps run with no controlling terminal, in a session of their own, stdin /dev/null",
+   "ok": true,
+   "detail": {
+    "exit": 0,
+    "tty": "0",
+    "sid": "645271",
+    "installer_sid": "645260",
+    "stdin": "/dev/null"
+   }
+  },
+  {
+   "check": "files changing under the installer are reported as such, never as a refusal",
+   "ok": true,
+   "detail": {
+    "runs": 6,
+    "changed": 6,
+    "wrong": []
+   }
+  },
+  {
+   "check": "a run of the installer for the full stack keeps the entrance and the units' request folder",
+   "ok": true,
+   "detail": [
+    "# a two-account arrangement is installed (/var/lib/neuroscifi-wake or /etc/polkit-1/rules.d/49-neuroscifi-idle.rules exists): it is kept",
+    "+ install -d -m 0710 -o neuroscifi -g neuroscifi /var/lib/neuroscifi",
+    "+ sed -e 's#/opt/neuroscifi#/opt/neuroscifi#g' -e 's#/usr/bin/node #/usr/bin/node #' -e 's#^ReadWritePaths=%S/neuroscifi$#ReadWritePaths=%S/neuroscifi -/var/lib/neuroscifi-wake#' /tmp/claude-1000/sb/deploy/systemd/neuroscifi-pocket.service > /mnt/units/neuroscifi-pocket.service (mode 0644)",
+    "+ sed -e 's#/opt/neuroscifi#/opt/neuroscifi#g' -e 's#/usr/bin/node #/usr/bin/node #' -e 's#^ReadWritePaths=%S/neuroscifi$#ReadWritePaths=%S/neuroscifi -/var/lib/neuroscifi-wake#' /tmp/claude-1000/sb/deploy/systemd/neuroscifi-console.service > /mnt/units/neuroscifi-console.service (mode 0644)",
+    3
+   ]
+  },
+  {
+   "check": "a run of the installer for the core keeps the entrance and the units' request folder",
+   "ok": true,
+   "detail": [
+    "# a two-account arrangement is installed (/var/lib/neuroscifi-wake or /etc/polkit-1/rules.d/49-neuroscifi-idle.rules exists): it is kept",
+    "+ install -d -m 0710 -o neuroscifi -g neuroscifi /var/lib/neuroscifi",
+    "+ sed -e 's#/opt/neuroscifi#/opt/neuroscifi#g' -e 's#/usr/bin/node #/usr/bin/node #' -e 's#^ReadWritePaths=%S/neuroscifi$#ReadWritePaths=%S/neuroscifi -/var/lib/neuroscifi-wake#' /tmp/claude-1000/sb/deploy/systemd/neuroscifi-pocket.service > /mnt/units/neuroscifi-pocket.service (mode 0644)",
+    "+ sed -e 's#/opt/neuroscifi#/opt/neuroscifi#g' -e 's#/usr/bin/node #/usr/bin/node #' -e 's#^ReadWritePaths=%S/neuroscifi$#ReadWritePaths=%S/neuroscifi -/var/lib/neuroscifi-wake#' /tmp/claude-1000/sb/deploy/systemd/neuroscifi-console.service > /mnt/units/neuroscifi-console.service (mode 0644)",
+    3
+   ]
+  },
+  {
+   "check": "the idle account cannot list the state folder",
+   "ok": true,
+   "detail": {
+    "ok": false,
+    "error": "PermissionError"
+   }
+  },
+  {
+   "check": "the idle account cannot read another file in it",
+   "ok": true,
+   "detail": {
+    "ok": false,
+    "error": "PermissionError"
+   }
+  },
+  {
+   "check": "the idle account cannot write the database",
+   "ok": true,
+   "detail": {
+    "ok": false,
+    "error": "OperationalError"
+   }
+  },
+  {
+   "check": "the idle account cannot create a file beside it",
+   "ok": true,
+   "detail": {
+    "ok": false,
+    "error": "PermissionError"
+   }
+  },
+  {
+   "check": "a third account cannot enter the state folder",
+   "ok": true,
+   "detail": {
+    "ok": false,
+    "error": "PermissionError"
+   }
+  },
+  {
+   "check": "the idle account counts a running task while the service account has the database open",
+   "ok": true,
+   "detail": {
+    "tasks": 1,
+    "wal": true
+   }
+  },
+  {
+   "check": "the idle pass unloads nothing while the task runs",
+   "ok": true,
+   "detail": {
+    "blockers": [
+     "1 research task(s) running"
+    ],
+    "enabled": true,
+    "decision": {
+     "action": "none",
+     "why": "1 research task(s) running",
+     "idle_s": 218853924.1
+    }
+   }
+  },
+  {
+   "check": "the idle account reads a database nobody has open (no write-ahead log beside it)",
+   "ok": true,
+   "detail": {
+    "tasks": 0,
+    "wal": false
+   }
+  },
+  {
+   "check": "the path SearXNG's command took before cannot start it as the idle account (it opens the database to write)",
+   "ok": true,
+   "detail": {
+    "exit": 2,
+    "calls": [],
+    "result": "nsf: database error: attempt to write a readonly database",
+    "unchanged": true
+   }
+  },
+  {
+   "check": "as the idle account a first start runs SearXNG, writes nothing, and names the owner's one command",
+   "ok": true,
+   "detail": {
+    "exit": 0,
+    "calls": [
+     [
+      "start",
+      8888
+     ]
+    ],
+    "result": {
+     "configured": null,
+     "database": "read only (this account may not write it; nothing was written)",
+     "note": "SearXNG runs, but this individual does not use it yet: the database's owner runs once  nsf web config --db /var/lib/neuroscifi/instance.sqlite --set 'searxng_url=\"http://127.0.0.1:8888\"'",
+     "started": true
+    },
+    "unchanged": true
+   }
+  },
+  {
+   "check": "with searxng_url set by the service account and the database open, the idle account starts it on that port and writes nothing",
+   "ok": true,
+   "detail": {
+    "exit": 0,
+    "calls": [
+     [
+      "start",
+      18888
+     ]
+    ],
+    "result": {
+     "database": "read only (this account may not write it; nothing was written)",
+     "started": true
+    },
+    "unchanged": true
+   }
+  },
+  {
+   "check": "the idle account's stop and status read the port and write nothing",
+   "ok": true,
+   "detail": {
+    "stop": {
+     "exit": 0,
+     "calls": [
+      [
+       "stop",
+       18888
+      ]
+     ],
+     "result": {
+      "database": "read only (this account may not write it; nothing was written)",
+      "stopped": true
+     },
+     "unchanged": true
+    },
+    "status": {
+     "exit": 0,
+     "calls": [],
+     "result": {
+      "database": "read only (this account may not write it; nothing was written)",
+      "searxng": {
+       "configured": true,
+       "container": {
+        "running": false
+       },
+       "url": "http://127.0.0.1:18888"
+      }
+     },
+     "unchanged": true
+    }
+   }
+  },
+  {
+   "check": "SearXNG's health probe, which records what it finds, stays with the service account",
+   "ok": true,
+   "detail": {
+    "exit": 2,
+    "calls": [],
+    "result": "nsf: `nsf web searxng health` reads and records provider health in the instance database, which this account may only read: run it as the account that owns /var/lib/neuroscifi/instance.sqlite (deploy/install.sh: neuroscifi)",
+    "unchanged": true
+   }
+  },
+  {
+   "check": "the idle account still cannot write the database or create a file beside it",
+   "ok": true,
+   "detail": {
+    "list": {
+     "ok": false,
+     "error": "PermissionError"
+    },
+    "secret": {
+     "ok": false,
+     "error": "PermissionError"
+    },
+    "write_db": {
+     "ok": false,
+     "error": "OperationalError"
+    },
+    "create": {
+     "ok": false,
+     "error": "PermissionError"
+    },
+    "conf": {
+     "ok": true,
+     "value": []
+    }
+   }
+  },
+  {
+   "check": "what the idle account writes is the group's to read and write",
+   "ok": true,
+   "detail": {
+    "idle.json": {
+     "uid": 1001,
+     "gid": 958,
+     "mode": "0o660"
+    },
+    "idle-events.jsonl": {
+     "uid": 1001,
+     "gid": 958,
+     "mode": "0o660"
+    },
+    "idle.lock": {
+     "uid": 1001,
+     "gid": 958,
+     "mode": "0o660"
+    },
+    "idle-events.lock": {
+     "uid": 1001,
+     "gid": 958,
+     "mode": "0o660"
+    }
+   }
+  },
+  {
+   "check": "the service account reads the policy's settings and events",
+   "ok": true,
+   "detail": {
+    "loaded": null,
+    "inflight": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o640"
+    },
+    "timeouts": {
+     "vllm": 60.0,
+     "asr": null,
+     "tts": null,
+     "searxng": null,
+     "embed": null,
+     "rerank": null
+    },
+    "events": 2,
+    "marker": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o660"
+    },
+    "lock": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o660"
+    },
+    "beacon": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o640"
+    },
+    "history": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o640"
+    },
+    "marker_age": 0.001617431640625
+   }
+  },
+  {
+   "check": "what the service account writes is the group's to read, and to write where both accounts write it",
+   "ok": true,
+   "detail": {
+    "loaded": null,
+    "inflight": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o640"
+    },
+    "timeouts": {
+     "vllm": 60.0,
+     "asr": null,
+     "tts": null,
+     "searxng": null,
+     "embed": null,
+     "rerank": null
+    },
+    "events": 2,
+    "marker": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o660"
+    },
+    "lock": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o660"
+    },
+    "beacon": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o640"
+    },
+    "history": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o640"
+    },
+    "marker_age": 0.001617431640625
+   }
+  },
+  {
+   "check": "a use is marked now",
+   "ok": true,
+   "detail": 0.001617431640625
+  },
+  {
+   "check": "a service used a moment ago stays loaded",
+   "ok": true,
+   "detail": {
+    "blockers": [],
+    "enabled": true,
+    "decision": {
+     "action": "none",
+     "why": "used 0 s ago (unloads after 1 min idle)",
+     "idle_s": 0.1
+    }
+   }
+  },
+  {
+   "check": "the idle pass unloads a service nobody used for longer than its timeout",
+   "ok": true,
+   "detail": {
+    "blockers": [],
+    "enabled": true,
+    "decision": {
+     "action": "unload",
+     "why": "idle 60 min (timeout 1 min)",
+     "event": {
+      "at": 1796694326.57,
+      "service": "vllm",
+      "action": "unload",
+      "reason": "idle 60 min (timeout 1 min)",
+      "by": "idle policy",
+      "ok": true,
+      "seconds": 0.0,
+      "shape": "docker"
+     }
+    }
+   }
+  },
+  {
+   "check": "the service account sees that the policy unloaded it",
+   "ok": true,
+   "detail": {
+    "unloaded": true,
+    "state": "unloaded",
+    "session": false,
+    "used": true
+   }
+  },
+  {
+   "check": "the service account leaves a wake request",
+   "ok": true,
+   "detail": {
+    "state": "loading",
+    "request": {
+     "uid": 959,
+     "gid": 958,
+     "mode": "0o600"
+    },
+    "entries": {
+     "ok": true,
+     "value": [
+      "vllm.wake"
+     ]
+    }
+   }
+  },
+  {
+   "check": "the service account cannot remove another account's entry",
+   "ok": true,
+   "detail": {
+    "ok": false,
+    "error": "PermissionError"
+   }
+  },
+  {
+   "check": "a third account cannot enter the request folder",
+   "ok": true,
+   "detail": {
+    "ok": false,
+    "error": "PermissionError"
+   }
+  },
+  {
+   "check": "the idle account serves the request and reloads the service",
+   "ok": true,
+   "detail": {
+    "served": [
+     {
+      "request": "other",
+      "action": "ignored",
+      "why": "not a service of the idle policy"
+     },
+     {
+      "service": "vllm",
+      "action": "load",
+      "why": "on demand: wake request"
+     }
+    ],
+    "left": [],
+    "host": {
+     "running": true,
+     "calls": [
+      "stop",
+      "start",
+      "wait"
+     ]
+    }
+   }
+  },
+  {
+   "check": "the service account sees it loaded again",
+   "ok": true,
+   "detail": {
+    "unloaded": false,
+    "state": "loaded",
+    "session": false,
+    "used": true
+   }
+  },
+  {
+   "check": "`nsf resources tick` runs as the idle account and can tell whether a task runs",
+   "ok": true,
+   "detail": {
+    "exit": 0,
+    "result": {
+     "blockers": [],
+     "decisions": {
+      "vllm": {
+       "action": "none",
+       "why": "not loaded"
+      }
+     },
+     "enabled": true,
+     "level": "ok"
+    }
+   }
+  },
+  {
+   "check": "`nsf resources wake` runs as the idle account and clears the request folder",
+   "ok": true,
+   "detail": {
+    "exit": 0,
+    "result": {
+     "served": [
+      {
+       "action": "ignored",
+       "request": "nothing",
+       "why": "not a service of the idle policy"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "check": "the same command run by the service account on the empty folder serves nothing and fails nothing",
+   "ok": true,
+   "detail": {
+    "exit": 0,
+    "result": {
+     "served": []
+    }
+   }
+  },
+  {
+   "check": "a third account's listener is refused",
+   "ok": true,
+   "detail": {
+    "refusal": "127.0.0.1:44993 on this computer is held by a process of another account (uid 1002), not by the local model: nothing was sent to it (NSF_LISTENER_CHECK=0 if that account runs the service on purpose)",
+    "uid": 959
+   }
+  },
+  {
+   "check": "the service account's own listener is accepted",
+   "ok": true,
+   "detail": {
+    "refusal": null,
+    "uid": 959
+   }
+  },
+  {
+   "check": "root's listener (Docker's port proxy) is accepted",
+   "ok": true,
+   "detail": {
+    "refusal": null,
+    "uid": 959
+   }
+  },
+  {
+   "check": "the idle account's listener is refused without its key file",
+   "ok": true,
+   "detail": {
+    "refusal": "127.0.0.1:44993 on this computer is held by a process of another account (uid 1001), not by the local model: nothing was sent to it (NSF_LISTENER_CHECK=0 if that account runs the service on purpose)",
+    "uid": 959
+   }
+  },
+  {
+   "check": "the key file owner's listener is accepted",
+   "ok": true,
+   "detail": {
+    "refusal": null,
+    "uid": 959
+   }
+  },
+  {
+   "check": "the code imports and reads its settings as a uid without an account and without HOME",
+   "ok": true,
+   "detail": {
+    "uid": 4242,
+    "home": null,
+    "key_path": "None",
+    "ports": 18441,
+    "services": [
+     "asr",
+     "embed",
+     "rerank",
+     "searxng",
+     "tts",
+     "vllm"
+    ],
+    "artifacts": {
+     "max_bytes": 67108864,
+     "form_learning": "off",
+     "approved": [],
+     "generators": 30,
+     "readers": 66
+    }
+   }
+  },
+  {
+   "check": "the artifacts package imports and reads its settings there too (form learning off, no adapter approved)",
+   "ok": true,
+   "detail": {
+    "max_bytes": 67108864,
+    "form_learning": "off",
+    "approved": [],
+    "generators": 30,
+    "readers": 66
+   }
+  }
+ ],
+ "passed": 57,
+ "failed": 0
+}
