@@ -694,7 +694,7 @@ Pages are read four at a time, with identical outcomes to one at a time; a cance
 Sleep gives your Neuro agent a night of its own. Inside a window you choose (by default 23:00 to 06:00 every day, by your machine's clock), it works through what it already holds: it looks back over its recent work, tidies its records, researches and re-checks only what its existing rules for research on its own already admit, within the same daily allowance, notes what to follow up, and writes a short report for the morning.
 
 - **It is off until you turn it on.** `nsf setup` does not turn it on.
-- **Sleep itself makes no model call and spends no money.** A research task it starts is ordinary research on its own, done by the research worker the usual way.
+- **Sleep itself makes no model call, and spends no money unless you set a money cap for the deep intensity.** A research task it starts is ordinary research on its own, done by the research worker the usual way.
 - **Nothing it finds is applied by itself.** What its research finds stays provisional, as with all research on its own, and no setting changes.
 - **It gives way to you.** When you ask your Neuro agent something, or a voice session is open, the night's work stops at its next step and goes on at a later pass. Quiet (`nsf quiet on`) and a machine short of memory stop it too.
 
@@ -711,7 +711,7 @@ Sleep gives your Neuro agent a night of its own. Inside a window you choose (by 
 
 - **The switch** turns sleep on. It asks you to confirm, and says the next window and the budget first.
 - **Sleep now** starts a cycle at once. Sleep must be on, and it states the budget and asks first.
-- **Wake** ends the open cycle; it still writes its report. **Pause**, **Resume** and **Cancel the cycle** are beside it when they apply. A cancelled cycle writes no report, and its research tasks are cancelled.
+- **Wake** ends the open cycle; its report is written at the next pass. **Pause**, **Resume** and **Cancel the cycle** are beside it when they apply. A cancelled cycle writes no report, and its research tasks are cancelled.
 - **The last report** opens with three plain lines: what it looked over, what it researched, and whether anything needs you. The whole report is behind one disclosure.
 - **Under the report:** the agenda, the candidate policies with their results, and the history of cycles. A window that passed with no cycle while sleep was on shows as missed.
 - **Schedule, intensity and budget** sets the window for each day, the intensity and the longest cycle.
@@ -761,7 +761,7 @@ Minutes of work count only the time sleep itself is working. A cycle also ends w
 
 Both pictures are the real console on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)): the night's research ran through sleep's real steps, and the research worker's results were written in for the picture.
 
-**What runs it.** Sleep has no process of its own: a pass every 15 minutes opens, continues and closes its cycles, so a night starts within 15 minutes of its window opening. `nsf start` always runs that pass, which does nothing while sleep is off. On a system installed with `deploy/install.sh`, the research timer runs it once you enable it (`sudo systemctl enable --now neuroscifi-webcortex-tick.timer`). When neither runs, the card says "Nothing on your machine starts sleep by itself yet, so no cycle will run", and `nsf sleep status` says so too.
+**What runs it.** Sleep has no process of its own: a pass every 15 minutes opens, continues and closes its cycles, so a night usually starts within about 15 minutes of its window opening. If you are using your machine, quiet is on, or memory is short, it starts later, and a window that passes with no cycle is recorded as missed. `nsf start` always runs that pass, which does nothing while sleep is off. On a system installed with `deploy/install.sh`, the research timer runs it once you enable it (`sudo systemctl enable --now neuroscifi-webcortex-tick.timer`). When neither runs, the card says "Nothing on your machine starts sleep by itself yet, so no cycle will run", and `nsf sleep status` says so too.
 
 **What has been shown, and what has not.**
 

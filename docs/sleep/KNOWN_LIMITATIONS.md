@@ -209,6 +209,27 @@ so it made no research task.
 
 ## 6. Found by the reviews and left
 
+Left by the final reviews:
+
+- **After a forget, counts and times stay in sleep's records.** Step results, reports, agenda counts and snapshots
+  keep, for example, "submitted: 1" and when. They show that something was researched and how it ended, never what.
+  The forget rules do not list this as a gap; it is one.
+- **Sleep's history has no retention.** `sleep_cycles`, `sleep_steps` and `sleep_agenda` only grow, so the cost of
+  a forget grows with them (section 4). A bound needs a schema change.
+- **A re-check takes a whole fact-check budget.** A submitted task takes a share of what the cycle has left; a
+  re-check still needs its whole budget (20 MB) to fit, so with re-checks on, one re-check can use all of a light
+  cycle's data. Changing it means changing the research code outside sleep.
+- **The step ledger decides the file-growth result.** The 12 submission steps and 3 re-check steps each write a row
+  every cycle, even when the first already said the allowance is spent: 36 rows and about 15 kB a cycle
+  (RESULTS.md section 3). Collapsing them would change the measurement, so it belongs to a new registration (D-S10).
+- **Presence can show a dead process's cycle** as working until its lease runs out (up to 600 seconds).
+- **The held-out gate's second mark is kept in this clone only.** A fresh clone, or history rewritten before the
+  result is committed, gets around it. The second held-out set trusts the first set's verdict file rather than
+  recomputing it.
+- **The demonstration's first part** removes its scratch folder only when the run succeeds.
+- **Sleep's own source files `cycle.py`, `admit.py`, `refs.py`** are not in the formatter's layout (they pass the
+  linter); they were left to keep the fixes' diff readable.
+
 - **A partner forget does not reach the agenda's subject digest.** `sleep_agenda.subject_digest` is an
   instance-salted 16-hex digest of the subject's key. A forget of a partner relabels the key where it stands
   elsewhere but never reaches this table, so whoever holds the file can confirm a guessed subject, name included
@@ -252,11 +273,17 @@ so it made no research task.
 
 ## 7. Not verified
 
-- **Reviews after fix rounds.** When this file was written, the lead's log recorded no second independent review of
-  the S1-C fix round, the lifecycle fix round (S1-FIX), the Presence mapping (S3-B), the demonstration (S1-D), the
-  harness's third round or the console card's fix round. The final validation reviews are the lead's, at the merge.
-- **The full regression suite, the one-command collection and `tests/acceptance/test_mcs_final.py`** are not
-  recorded as run on this commit (row R-21; the lead runs them before the merge).
+- **Reviews after fix rounds.** Three final reviews (architecture, security, code) read the whole branch, the
+  earlier fix rounds included, and each approved with fixes. Those fixes are in the tree (a cycle reaches its
+  advertised task count; the stored report can no longer wedge a cycle; money, the stop flag, tagged tasks, the
+  held-out gate, the demonstration's cleanup, the card's stale reason and redraw). **The fixes themselves have had no
+  further independent review**: they rest on their own tests, each shown to fail before its fix.
+- **The full regression suite** (every folder but the browser tests, in chunks), the one-command collection
+  (15,239 tests) and `tests/acceptance/test_mcs_final.py` (331 passed) were run on the commit before the final
+  reviews' fixes. Two tests failed there: one that reads a local notes file (not sleep's; section 8) and the table
+  of callers of the self-description builder, which did not list sleep's snapshot (fixed). After the fixes only the
+  affected parts were run again: the sleep, console and Presence tests, the evaluation vehicle's tests, the Sleep
+  card's browser tests and the guards. The whole suite was not repeated on the final tree.
 - **WebKit** was not run for the Sleep card, in either fix round; its browser tests ran in Chromium only.
 - **macOS**: everything is unverified, including how `nsf sleep status` finds `nsf start` (it uses `ps -axo command`
   there). A Mac that sleeps through the window records `missed` (D-S2).

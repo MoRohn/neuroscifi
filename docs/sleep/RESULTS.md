@@ -19,13 +19,15 @@ words. Where a paragraph is a reading and not a measurement, it says
    existing system, could show one.
 2. **The candidates could not act.** In the registered vehicle the existing
    system spends the day's research allowance before the sleep step. Over 60
-   instances and 14 cycles, default sleep's research phase ended
-   `allowance_spent` 10,068 times and `nothing_admitted` 12 times, and queued
-   **0** tasks. Three of the four candidates (`breadth_floor`, `stop_rule`,
+   instances and 14 cycles, of default sleep's 10,080 submission steps
+   10,068 ended `allowance_spent` and 12 `nothing_admitted`: it queued **0**
+   tasks. Three of the four candidates (`breadth_floor`, `stop_rule`,
    `agenda_continuity`) acted on 0 of 60 instances. `recheck_order` queued 1
    re-check, on 1 of 60 instances.
 3. **H2 was not tested on held-out.** Because of item 2 a held-out run could
-   only repeat "not exercised", so neither held-out set was opened. Both stay
+   not test what the candidates do: three would read "not exercised" again,
+   and the other two could only repeat a word decided by file growth. So
+   neither held-out set was opened. Both stay
    unspent for a new registration. The policy list the product ships
    (`src/neuroscifi/sleep/data/policy_verdicts.json`) reads `not_run` for all
    four, with evidence `none`.
@@ -41,6 +43,11 @@ words. Where a paragraph is a reading and not a measurement, it says
    gain measure: condition G-R reads "worse than the comparator, shown" for
    every candidate. A gain of the minimum useful size (0.02) over the existing
    system and over default sleep is excluded for every candidate.
+   **The existing system is behind the rotation by the same amount**: E − R is
+   −0.117, interval [−0.130, −0.104], the same figure as default sleep − R,
+   and default sleep − E is exactly 0. The gap comes from the existing
+   admission order, which sleep uses unchanged. It is not something sleep
+   added, and not something sleep repaired.
 7. **Most chain metrics are not measurable in these worlds.** The existing
    system's held-link share is 0.012 against the link floor 0.5, so the
    registered fallback reading applies: D2, D3 and the chains of SY, GE and GS
@@ -54,9 +61,9 @@ words. Where a paragraph is a reading and not a measurement, it says
 | Tree | commit `a83408b`, clean |
 | Instances | 60 development instances, both worlds; 60 complete, 0 dropped |
 | Arms | E (existing system), K, N, O, R (blind rotation), S0 (default sleep), six S+ arms (four candidates, `all`, `noop`), two planted controls, the cheater |
-| Wall time | 18 min 44 s on the Linux reference machine |
+| Wall time | 18 min 42 s (the record's `wall_seconds.total`, 1122.2) on the Linux reference machine |
 | Reading | fallback (computed from this record) |
-| Size for a confirmatory run | n = 30 (`sleep_dev_14_size.json`) |
+| Size for a confirmatory run | n = 30 (`sleep_dev_14_size.json`): the registered floor. It was computed from zero variance, because no candidate acted, so it says nothing about the size a run needs once candidates do act |
 | Harness failures | 0 |
 
 Evidence, under `docs/quality/evidence/`:
@@ -91,10 +98,17 @@ system (bytes from SQLite's `dbstat`): the file grows by 22,504 B more.
 | Table | Rows | Bytes |
 |---|---|---|
 | `sleep_steps` | +36.0 | +14,838 |
-| `sleep_cycles` | +2.4 | +6,481 |
+| `sleep_cycles` | +2.4 | +6,480 |
 | `sleep_snapshots` | +1.0 | +1,463 |
 | `meta` | 0 | −585 |
 | every knowledge table together | 0 | under +40 |
+| `imagined` / `imagined_forgotten` | −1.0 / +1.0 | 0 |
+| `deletion_log` | +0.5 | 0 |
+| free pages | | +293 |
+
+The last three rows are the sweep: phase B expires records at a different
+moment than the existing system does. It is a measured difference and moves no
+metric.
 
 Interpretation: the growth is sleep's own record of what it did, mostly the
 step ledger (36 steps a cycle), plus `missed` rows for windows with no cycle.
@@ -142,7 +156,21 @@ daily allowance, or a different place in the day). Either needs a new
 registration and one of the two unspent held-out sets. See
 [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
-## 7. Not run
+## 7. After the run
+
+The run was made on commit `a83408b`. The final reviews' fixes came after it
+and changed the research phase: each task now takes a share of the cycle's
+budget, reaching subjects are admitted under the reserve and yield divisions,
+and paid research is refused beyond the cycle's money. The run was **not
+repeated** on the final tree. Interpretation: in this run default sleep queued
+no task and three candidates never acted, so those changes had nothing to act
+on; the one re-check that `recheck_order` queued goes through the re-check
+path, which the fixes did not change. That is a reading, not a measurement.
+
+The held-out gate was also hardened after the run (a set is marked opened
+before any world is generated). No held-out set has been opened.
+
+## 8. Not run
 
 - No held-out run; no ledger spend line.
 - No 7, 14 or 30-day observation on a live individual.
