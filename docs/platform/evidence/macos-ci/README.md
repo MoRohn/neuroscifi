@@ -76,8 +76,12 @@ How the suite runs, so that the runner's own noise does not count as a failure:
 
 - The venv is made from the interpreter `actions/setup-python` installed (its `python-path` output), and
   `machine.json` records that interpreter's `sys.version`.
-- Temporary folders are short: `--basetemp=/tmp/nsf` and `TMPDIR=/tmp`, because macOS accepts a local socket path of
-  at most 103 bytes and the default folder left too little room.
+- Temporary folders are short and have the account's own group: a step makes `/tmp/n` (`chgrp "$(id -gn)"`), and the
+  suite runs with `--basetemp=/tmp/n/b` and `TMPDIR=/tmp/n`. macOS accepts a local socket path of at most 103 bytes and
+  the default folder left too little room. Seen: once the suite ran under `/tmp`, five tests that compare a mode or a
+  group failed, and the set-group bit was gone. Our reading of the cause: on macOS a new entry takes the group of the
+  folder it is made in, and `/tmp` has a group the account is not in. The probe `tmp_group` checks this reading and its
+  record is the evidence. The answer is not in yet.
 - The JUnit file carries the output of failing tests (pytest's `junit_logging=all` with
   `junit_log_passing_tests=False`, on the suite step's command line only). A test that fails in a fixture has no
   output element of its own: what it printed is inside its error text. The summary prints names and counts only,

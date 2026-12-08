@@ -186,12 +186,12 @@ def sigterm():
 
 
 def test_the_probes_are_the_briefs_and_five_of_them_change_the_machine():
-    """MS-05's fifteen, and MS-15.0's http_server_start (the 35 s server start of the first macOS run), which reads
-    only."""
+    """MS-05's fifteen, MS-15.0's http_server_start (the 35 s server start of the first macOS run) and MS-15.1's
+    tmp_group (the group of a new folder in the temporary folder), which read only."""
     assert set(ALL) == {"rlimits", "flock_dirfd", "af_unix", "fullfsync", "start_method", "numerics", "memory_facts",
                         "sandbox", "metal", "hostname", "sudo_and_accounts", "listener_owner", "peer_credentials",
-                        "launchd", "bash32", "http_server_start"}
-    assert len(ALL) == 16
+                        "launchd", "bash32", "http_server_start", "tmp_group"}
+    assert len(ALL) == 17
     assert set(common.DESTRUCTIVE) == {"sudo_and_accounts", "listener_owner", "peer_credentials", "launchd", "bash32"}
     assert probe_text("bash32", "sh") and probe_text("bash32_guard", "sh")
 
@@ -209,7 +209,7 @@ def test_run_probe_refuses_a_destructive_probe_with_a_path_that_finds_commands(n
 STARTS_PROCESSES = {"run_probe", "run_tool", "bash_guard", "run_bash32_unset", "run_all", "start_fake",
                     "test_every_macos_job_first_records_its_machine_as_valid_json"}
 NAMES_PROBE_FILES = {"<module>", "probe_text", "run_probe", "run_tool", "bash_guard", "run_bash32_unset",
-                     "fake_folder", "run_all", "start_fake"}
+                     "fake_folder", "run_all", "start_fake", "chmod_shim"}
 IMPORTS = {"ast", "importlib.util", "json", "os", "platform", "pwd", "re", "shutil", "signal", "socket", "subprocess",
            "sys", "time", "pathlib", "types", "pytest"}
 SUBPROCESS_DATA = {"PIPE", "DEVNULL", "STDOUT", "TimeoutExpired"}
@@ -289,6 +289,30 @@ def _problems(tree: ast.Module) -> list:
             dicts[0].keys or stores:
         problems.append("run_bash32_unset's environment is not PATH and HOME alone")
     return problems
+
+
+def chmod_shim(tmp_path: Path) -> Path:
+    """A folder with a sitecustomize that makes os.chmod raise EPERM for a set-group mode, for a child's PYTHONPATH."""
+    shim = empty_folder(tmp_path, "shim")
+    (shim / "sitecustomize.py").write_text(
+        "import os\nreal = os.chmod\n\n\ndef chmod(path, mode, *args, **kwargs):\n"
+        "    if mode & 0o2000:\n        raise PermissionError(1, 'refused')\n"
+        "    return real(path, mode, *args, **kwargs)\n\n\nos.chmod = chmod\n")
+    return shim
+
+
+def test_tmp_group_still_prints_its_record_when_chmod_answers_with_an_error(tmp_path):
+    """A system may refuse the set-group chmod instead of dropping the bit silently. The child process gets
+    chmod_shim's folder on PYTHONPATH, so os.chmod raises EPERM for a set-group mode: the probe records the errno name and still
+    measures the other facts."""
+    shim = chmod_shim(tmp_path)
+    record, _ = run_probe("tmp_group", probe_env(tmp_path, PYTHONPATH=str(shim)))
+    assert record["status"] == "ok"
+    for scenario in ("in_the_temp_folder_as_it_comes", "after_chown_to_the_effective_group"):
+        facts = record["facts"][scenario]
+        assert facts["chmod_2770_error"] == "EPERM" and "set_group_bit_stays_after_chmod_2770" not in facts, facts
+        assert isinstance(facts["file_has_the_folders_group"], bool)
+        assert isinstance(facts["folder_group_is_the_temp_folders_group"], bool)
 
 
 def test_no_test_reaches_a_probe_but_through_the_listed_helpers():

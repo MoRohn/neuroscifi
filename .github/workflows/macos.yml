@@ -194,20 +194,28 @@ jobs:
         run: echo "NSF_CHROMIUM=$(.venv/bin/python -c 'from playwright.sync_api import sync_playwright as p; m = p().start(); print(m.chromium.executable_path); m.stop()')" >> "$GITHUB_ENV"
       # $PYTEST_ARGS is unquoted: several paths, and tests/test_*.py is a glob.
       # Short temporary folders: macOS binds a local socket path of at most 103 bytes (probe af_unix), and under the
-      # default folder (/private/var/folders/...) pytest's own folders made them 124 to 158 bytes. pytest resolves
-      # --basetemp, so tests see /private/tmp/nsf (16 bytes); the longest path of the 18 tests that failed for it in
-      # the first run becomes 92 bytes. TMPDIR=/tmp shortens what tests make with tempfile; /tmp is a link, as the
-      # default /var/folders/... is (/var links to /private/var), so no comparison of resolved paths changes.
+      # default folder (/private/var/folders/...) pytest's own folders made them 124 to 158 bytes. The suite gets its
+      # own folder /tmp/n, so tests see /private/tmp/n/b (16 bytes, pytest resolves the link); the longest path of the
+      # 18 tests that failed for it in the first run becomes 92 bytes. TMPDIR=/tmp/n shortens what tests make with
+      # tempfile; /tmp is a link, as the default /var/folders/... is (/var links to /private/var), so no comparison
+      # of resolved paths changes.
+      # Its own group. Seen: once the suite ran under /tmp, five tests that compare a mode or a group failed, and the
+      # set-group bit was gone. Our reading of the cause, not yet measured: on macOS a new entry takes the group of the
+      # folder it is made in, and /tmp has a group the account is not in. The step below gives /tmp/n the account's
+      # own group, as the default folder had it. The probe tmp_group checks the reading and its record is the
+      # evidence. The answer is not in yet.
       # The JUnit file carries what a FAILING test printed (and a skipped one); a passing test's output stays out.
+      - name: make the suite's own short folder, with the account's own group
+        run: mkdir -p /tmp/n && chgrp "$(id -gn)" /tmp/n && chmod 700 /tmp/n
       - name: the suite (informational until MACOS_SUITE_GATES is "1")
         continue-on-error: ${{ env.MACOS_SUITE_GATES != '1' }}
         timeout-minutes: 80   # below the job's 90: a hung test ends this step, not the job (see the head comment)
-        run: .venv/bin/python -m pytest -q $PYTEST_ARGS --junitxml="$JUNIT" --basetemp=/tmp/nsf -o junit_logging=all -o junit_log_passing_tests=False
+        run: .venv/bin/python -m pytest -q $PYTEST_ARGS --junitxml="$JUNIT" --basetemp=/tmp/n/b -o junit_logging=all -o junit_log_passing_tests=False
         env:
           PYTEST_ARGS: ${{ matrix.args }}
           NSF_TEST_SLICE: ${{ matrix.slice }}
           JUNIT: junit-${{ matrix.id }}.xml
-          TMPDIR: /tmp
+          TMPDIR: /tmp/n
       - uses: actions/upload-artifact@v4
         if: always()
         with:
