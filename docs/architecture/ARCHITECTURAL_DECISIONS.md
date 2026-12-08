@@ -9323,9 +9323,11 @@ nothing clever.
    together; R, the blind rotation. These carry the directive's three-way comparison (E, K, S).
 3. **Primary comparators: R and E.** No claim that a sleep arm beats the existing system is made without the R row
    beside it.
-4. **S0 is not E.** By construction S0 differs in three ways: tasks linked to a cycle are stopped at window end; a
-   per-cycle task cap applies; unfinished items are deferred and go back to admission. The preregistration states
-   the expected size of the difference; it is reported, not assumed away.
+4. **S0 is not E.** By construction S0 differs at least in these ways: tasks linked to a cycle are stopped at
+   window end; a per-cycle task cap applies; unfinished items are deferred and go back to admission. The
+   preregistration lists every source of difference (in the vehicle also the moment of the extra admission pass
+   and the sweep) and the expected size; a difference is reported, not assumed away. A candidate is credited only
+   with what it adds over S0.
 5. **What cannot move by construction is said beforehand.** With the defaults, the reflecting, synthesising,
    improving and validating phases read and report; the result lists, for each phase, which metric it can change.
 6. **Instruments**: generated worlds with several domains, multi-hop facts, change over time and probes with
