@@ -54,7 +54,7 @@ def read(path) -> dict:
     path = Path(path)
     if not path.is_file():
         raise SystemExit(f"{path}: no such individual file")
-    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         tables = _tables(db)
         days = []
         if "sleep_snapshots" in tables:

@@ -38,9 +38,12 @@ anything there (measured on development instances; the S2-B round-2 report).
 the tests): no module of src outside that package may import it (tests/webcortex/test_background.py).
 """
 
+import fcntl
+import gzip
 import hashlib
 import json
 import math
+import os
 import re
 import statistics
 import subprocess
@@ -57,6 +60,9 @@ ARMS_FILE = Path(__file__).resolve().parent / "sleep_arms.py"
 THRESHOLDS = ROOT / "docs" / "quality" / "evidence" / "sleep_thresholds.json"
 PREREGISTRATION = ROOT / "docs" / "sleep" / "PREREGISTRATION.md"
 LEDGER = ROOT / "docs" / "quality" / "evidence" / "sleep_seed_ledger.json"
+# where each opening of a held-out set is also kept, outside the working tree (a checkout of the ledger does not
+# remove it): None is git's common directory, so every worktree of this clone shares it
+MARKS = None
 WORLDS_FILE = Path(sw.__file__).resolve()
 SPLITS_FILE = Path(sleep_splits.__file__).resolve()
 SCHEMA = "neuroscifi/sleep/bench/v1"
@@ -1955,13 +1961,16 @@ class HeldOutRefused(Exception):
 class _Opened:
     """What open_held_out() found: the set, its spend line's seeds and arms, the development verdict's reading."""
 
-    def __init__(self, split, seeds, arms, reading, development, held_out_1):
+    def __init__(
+        self, split, seeds, arms, reading, development, held_out_1, commit=None
+    ):
         self.split, self.seeds, self.arms = split, tuple(seeds), tuple(arms)
         self.reading, self.development, self.held_out_1 = (
             reading,
             development,
             held_out_1,
         )
+        self.commit = commit
 
 
 def _git(*args) -> str | None:
@@ -1977,17 +1986,9 @@ def _ledger_name() -> str:
     return str(LEDGER.relative_to(ROOT)) if LEDGER.is_relative_to(ROOT) else LEDGER.name
 
 
-def record_result(opened, sha256) -> dict:
-    """Append the look's `result` line to the seed ledger (LEDGER) after a held-out run, whatever happened to it:
-    `sha256` the record's SHA-256, or "failed" (section 9: one run per held-out set; open_held_out refuses the set
-    from then on). The file is appended to as text, so every earlier line stays byte for byte."""
-    line = {
-        "event": "result",
-        "set": opened.split,
-        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "seeds": list(opened.seeds),
-        "sha256": sha256,
-    }
+def _append(line) -> dict:
+    """Append `line` to the seed ledger's entries as text (every earlier byte stays), written to a file beside it,
+    flushed to the disk and renamed over it (a kill leaves the old ledger or the new one, never half of one)."""
     text = LEDGER.read_text()
     before = json.loads(text)
     entries = before.get("entries") or []
@@ -1997,8 +1998,100 @@ def record_result(opened, sha256) -> dict:
     else:
         new = json.dumps(before | {"entries": entries + [line]}, indent=2) + "\n"
     if json.loads(new).get("entries") != entries + [line]:
-        raise RuntimeError("the result line could not be appended to the ledger")
-    LEDGER.write_text(new)
+        raise RuntimeError(
+            f"the {line['event']} line could not be appended to the ledger"
+        )
+    part = LEDGER.with_name(LEDGER.name + ".part")
+    with part.open("w") as fh:
+        fh.write(new)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(part, LEDGER)
+    folder = os.open(LEDGER.parent, os.O_RDONLY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
+    return line
+
+
+def record_result(opened, sha256) -> dict:
+    """Append the look's `result` line to the seed ledger (LEDGER) after a held-out run, whatever happened to it:
+    `sha256` the record's SHA-256, or "failed" (section 9: one run per held-out set; open_held_out refuses the set
+    from then on). The file is appended to as text, so every earlier line stays byte for byte."""
+    return _append(
+        {
+            "event": "result",
+            "set": opened.split,
+            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "seeds": list(opened.seeds),
+            "sha256": sha256,
+        }
+    )
+
+
+def _marks() -> Path:
+    """The file that keeps every opening of a held-out set outside the working tree (MARKS)."""
+    if MARKS is not None:
+        return Path(MARKS)
+    common = _git("rev-parse", "--git-common-dir")
+    if common is None or not common.strip():
+        raise HeldOutRefused(
+            "git could not say where its directory is (rev-parse --git-common-dir): a held-out look runs in a "
+            "git checkout only"
+        )
+    return (ROOT / common.strip()).resolve() / "neuroscifi-sleep-held-out-opened.jsonl"
+
+
+def _marked(fh, split) -> bool:
+    """Whether the marks file (open, at its start) names `split`; a line it cannot read counts as a mark."""
+    for raw in fh.read().splitlines():
+        if not raw.strip():
+            continue
+        try:
+            if json.loads(raw).get("set") in (split, None):
+                return True
+        except (ValueError, AttributeError):
+            return True
+    return False
+
+
+def _opened_before(split) -> str | None:
+    """The refusal when this clone has opened `split` before (its mark, outside the working tree); else None."""
+    path = _marks()
+    if not path.exists():
+        return None
+    with path.open() as fh:
+        if not _marked(fh, split):
+            return None
+    return (
+        f"{split} was opened before in this clone ({path.name} in git's directory keeps every opening; a checkout of "
+        "the ledger does not remove it): the set is spent. Put its opened and result lines back in the ledger, "
+        "commit it, and never run the set again"
+    )
+
+
+def _mark_opened(opened) -> dict:
+    """Before any world is generated: the opening's mark (outside the tree) and its `opened` line in the seed
+    ledger, each flushed to the disk, under a lock on the marks file (two runs at once: the second is refused)."""
+    line = {
+        "event": "opened",
+        "set": opened.split,
+        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "seeds": list(opened.seeds),
+        "arms": list(opened.arms),
+        "commit": opened.commit,
+        "development_record_sha256": opened.development["record_sha256"],
+    }
+    with _marks().open("a+") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        fh.seek(0)
+        if _marked(fh, opened.split):
+            raise HeldOutRefused(_opened_before(opened.split))
+        fh.write(json.dumps(line) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+        _append(line)
     return line
 
 
@@ -2039,27 +2132,109 @@ def _verdict_named(v, what) -> str:
     return sha
 
 
-def open_held_out(
+def _history(ledger_name, spend) -> None:
+    """Each committed version of the ledger along HEAD's first parents, from the first that holds `spend` to HEAD's,
+    begins with the version before it (HeldOutRefused otherwise: a commit removed or edited an entry)."""
+    revs = _git("rev-list", "--first-parent", "--reverse", "HEAD", "--", ledger_name)
+    if revs is None:
+        raise HeldOutRefused(
+            f"the ledger's history could not be read (git rev-list HEAD -- {ledger_name})"
+        )
+    versions = []
+    for rev in revs.split():
+        try:
+            versions.append(
+                json.loads(_git("show", f"{rev}:{ledger_name}")).get("entries", [])
+            )
+        except (TypeError, ValueError, AttributeError):
+            raise HeldOutRefused(
+                f"the ledger committed at {rev[:12]} could not be read: every committed version since the spend "
+                "line's is checked"
+            ) from None
+    since = next((k for k, v in enumerate(versions) if spend in v), None)
+    if since is None:
+        raise HeldOutRefused(
+            "the spend line is in no committed version of the ledger along HEAD's history"
+        )
+    for older, newer in zip(versions[since:], versions[since + 1 :]):
+        if newer[: len(older)] != older:
+            raise HeldOutRefused(
+                "a commit since the spend line's removed or edited a ledger entry: every committed version of the "
+                "ledger must begin with the one before it (entries are appended, never edited or removed)"
+            )
+
+
+def _development_record(path, sha) -> dict:
+    """The development record the verdict names: a .json or .json.gz file whose unpacked bytes have SHA-256 `sha`."""
+    if path is None:
+        raise HeldOutRefused(
+            "no development record was given: give the record the development verdict names (--development-record)"
+        )
+    path = Path(path)
+    if not path.name.endswith((".json", ".json.gz")):
+        raise HeldOutRefused("the development record is a .json or .json.gz file")
+    try:
+        data = path.read_bytes()
+        if path.name.endswith(".gz"):
+            data = gzip.decompress(data)
+    except (OSError, EOFError) as exc:
+        raise HeldOutRefused(
+            f"the development record could not be read ({type(exc).__name__})"
+        ) from None
+    if hashlib.sha256(data).hexdigest() != sha:
+        raise HeldOutRefused(
+            "the development record is not the one the development verdict names (the SHA-256 of its unpacked "
+            "bytes is not record_sha256)"
+        )
+    try:
+        record = json.loads(data)
+    except ValueError:
+        raise HeldOutRefused("the development record is not JSON") from None
+    if not isinstance(record, dict) or record.get("split") != "development":
+        raise HeldOutRefused("the development record is not a development record")
+    return record
+
+
+def open_held_out(split, n, arms, *, rule, stats, **kwargs) -> _Opened:
+    """The gate of a held-out look (section 9; check_held_out), then, before it returns and so before any world can
+    be generated, the opening's mark outside the tree and its `opened` line in the seed ledger, each flushed to the
+    disk: from then on the set is refused, whether the run ends, fails or is killed."""
+    opened = check_held_out(split, n, arms, rule=rule, stats=stats, **kwargs)
+    _mark_opened(opened)
+    return opened
+
+
+def check_held_out(
     split,
     n,
     arms,
     *,
     development_verdict,
+    rule,
+    stats,
+    development_record=None,
     held_out_1_verdict=None,
     ledger_path=None,
 ) -> _Opened:
-    """The gate of a held-out look (section 9), checked before any world is generated; HeldOutRefused otherwise:
+    """The gate of a held-out look (section 9), checked before any world is generated; HeldOutRefused otherwise.
+    It writes nothing (open_held_out marks the opening):
     - the committed ledger only (LEDGER), beginning with every entry committed at HEAD unchanged and in order: a
-      `spend` entry for the set and no `result` entry for it (the script appends one after every held-out run), its
-      seeds the first n/2 of the set in ascending order, n twice its seeds, `arms` the spend line's arms, and its
-      digests the files' now;
-    - a clean tree (the ledger alone may hold the uncommitted spend line) at the spend line's commit (or at a
-      later commit that changed the ledger alone);
+      `spend` entry for the set, itself committed at HEAD, and no `opened` or `result` entry for the set (open_held_out
+      appends the first, the script the second); no mark of an earlier opening of the set in this clone (MARKS);
+      every committed version of the ledger since the commit that added the spend line beginning with the version
+      before it; the spend line's seeds the first n/2 of the set in ascending order, n twice its seeds, `arms` the
+      spend line's arms, and its digests the files' now;
+    - a clean tree (the ledger alone may differ) at the spend line's commit (or at a later commit that changed the
+      ledger alone);
     - the development verdict: development, P-13 supported and P-14 harmful, at least n complete instances, its
       record named by SHA-256, its digests the files' now, its reading computed (READING_COMPUTED, never given by
-      hand); its reading is the look's;
+      hand);
     - held_out_2 only after held_out_1: a held_out_1 verdict at the same n, named by its record's SHA-256, with H2
-      supported for at least one candidate (the replication of a supported result)."""
+      supported for at least one candidate (the replication of a supported result);
+    - the development record the verdict names (`development_record`, .json or .json.gz, the SHA-256 of its unpacked
+      bytes record_sha256): its verdict recomputed (verdict(), with `rule` and `stats`) gives P-13 supported, P-14
+      harmful and at least n complete instances, and the given verdict's words, complete count, reading and its
+      source are the recomputed ones. The recomputed reading is the look's."""
     if split not in sleep_splits.HELD_OUT:
         raise ValueError(f"{split!r} is not a held-out set")
     if ledger_path is not None and Path(ledger_path).resolve() != LEDGER.resolve():
@@ -2090,6 +2265,20 @@ def open_held_out(
         raise HeldOutRefused(
             f"{split} was already scored: the ledger holds a result entry for it (one run per held-out set)"
         )
+    if any(e.get("event") == "opened" for e in entries):
+        raise HeldOutRefused(
+            f"{split} was opened before: the ledger holds an opened entry for it (a run that was killed, or whose "
+            "result line was lost). The set is spent: commit the ledger as it stands and never run the set again"
+        )
+    before = _opened_before(split)
+    if before is not None:
+        raise HeldOutRefused(before)
+    if spend not in kept:
+        raise HeldOutRefused(
+            f"{split}'s spend line is not committed at HEAD: commit the ledger with the spend line (git add "
+            f"{ledger_name}, then git commit), and run the look from that commit"
+        )
+    _history(ledger_name, spend)
     seeds = list(spend.get("seeds") or [])
     if not seeds or seeds != sorted(sleep_splits.SEEDS[split])[: len(seeds)]:
         raise HeldOutRefused(
@@ -2166,22 +2355,58 @@ def open_held_out(
             raise HeldOutRefused(
                 "held_out_1 supported no candidate: there is nothing to replicate"
             )
+    # the verdict's fields are not taken on trust: it is recomputed from the record it names
+    record = _development_record(development_record, dev_sha)
+    try:
+        again = verdict(record, rule, stats)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HeldOutRefused(
+            f"the development verdict could not be recomputed from its record ({type(exc).__name__}: {exc})"
+        ) from None
+    redone = words(again)
+    if (
+        redone.get("S+:planted-good") != "supported"
+        or redone.get("S+:planted-bad") != "harmful"
+        or again["complete"] < n
+    ):
+        raise HeldOutRefused(
+            f"recomputed from its record, the development verdict has P-13 {redone.get('S+:planted-good')}, P-14 "
+            f"{redone.get('S+:planted-bad')} and {again['complete']} complete instances: no held-out look is run "
+            f"at n={n} (section 4)"
+        )
+    differ = [
+        name
+        for name, given, real in (
+            ("words", got, redone),
+            ("complete", dev["complete"], again["complete"]),
+            ("reading", dev["reading"], again["reading"]),
+            ("reading_from", dev.get("reading_from"), again["reading_from"]),
+        )
+        if given != real
+    ]
+    if differ:
+        raise HeldOutRefused(
+            "the development verdict is not the one its record gives (recomputed from the record it names; "
+            f"differs in: {', '.join(differ)})"
+        )
     return _Opened(
         split,
         seeds,
         arms,
-        dev["reading"],
-        {"record_sha256": dev_sha, "reading": dev["reading"]},
+        again["reading"],
+        {"record_sha256": dev_sha, "reading": again["reading"]},
         None if first is None else {"record_sha256": first["record_sha256"]},
+        state["commit"],
     )
 
 
 def held_out_refusal(split, n, arms, **kwargs) -> str | None:
-    """None when open_held_out() opens the set (development and pilot need nothing); else its words."""
+    """None when the gate would open the set (check_held_out; development and pilot need nothing); else its words.
+    Nothing is written."""
     if split not in sleep_splits.HELD_OUT:
         return None
     try:
-        open_held_out(split, n, arms, **kwargs)
+        check_held_out(split, n, arms, **kwargs)
     except HeldOutRefused as exc:
         return str(exc)
     return None

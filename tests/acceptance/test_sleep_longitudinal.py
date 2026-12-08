@@ -126,6 +126,20 @@ def test_thirty_days_report_every_window_over_its_own_days(tmp_path, capsys):
         ) == (30 - h, 29)
 
 
+def test_a_path_with_a_question_mark_or_a_hash_is_opened_read_only_as_itself(
+    tmp_path, capsys
+):
+    """Security N7: the path is made a file: URI (a `?` or `#` in it is quoted), so no other file is opened, and
+    none is created."""
+    folder = tmp_path / "a?b#c"
+    folder.mkdir()
+    path = _individual(folder, 7)
+    out = _run(path, capsys)
+    assert "snapshots: 7" in out
+    assert len(longitudinal.read(path)["days"]) == 7
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a?b#c"]
+
+
 def test_a_missing_file_is_refused(tmp_path):
     with pytest.raises(SystemExit):
         longitudinal.read(tmp_path / "nothing.sqlite")

@@ -8,9 +8,10 @@ individual.
   python scripts/bench_sleep.py verdict --record dev.json --out dev_verdict.json
   python scripts/bench_sleep.py size --record dev.json
   python scripts/bench_sleep.py carry --record tune_a.json --record tune_b.json
-  python scripts/bench_sleep.py run --split held_out_1 --n N --development-verdict dev_verdict.json --out ho1.json
+  python scripts/bench_sleep.py run --split held_out_1 --n N --development-verdict dev_verdict.json \
+      --development-record dev.json.gz --out ho1.json
   python scripts/bench_sleep.py run --split held_out_2 --n N --development-verdict dev_verdict.json \
-      --held-out-1-verdict ho1_verdict.json --out ho2.json
+      --development-record dev.json.gz --held-out-1-verdict ho1_verdict.json --out ho2.json
   python scripts/bench_sleep.py policies --held-out-1-verdict ho1_verdict.json --held-out-2-verdict ho2_verdict.json
 
 `run` writes one JSON record: the failures first, the command (relative paths), the tree's commit, the digests of
@@ -23,14 +24,18 @@ before any spend line, one `carry` line per candidate: the development best by P
 records (same instances, cycles and reading). On a held-out set every candidate runs at its carried value only (or,
 without a carry line, at the registered value), read from the committed tuning ledger.
 
-A held-out set opens only through sleep_bench.open_held_out, before any world is generated: the committed seed
-ledger's spend line (written by the lead in S2-D, never here; any other `--ledger` is refused; the ledger must begin
-with every entry committed at HEAD, and the set must have no result line), a clean tree at the spend line's commit,
-the spend line's arms and n, the development verdict (P-13 supported, P-14 harmful, at least n complete instances,
-its record named by SHA-256, its reading computed, not given) and, for held_out_2, a held_out_1 verdict at the same n
-that supported a candidate. The held-out record keeps the development verdict's reading. After a held-out run,
-whatever happened to it, the run appends the set's `result` line to the seed ledger (the record's SHA-256, or
-"failed"); the lead commits it. A process killed outright (SIGKILL) writes no line: the lead appends "failed".
+A held-out set opens only through sleep_bench.open_held_out, before any world is generated: the seed ledger's spend
+line (written by the lead in S2-D, never here, and committed before the run; any other `--ledger` is refused; the
+ledger must begin with every entry committed at HEAD, each committed version since the spend line's must begin with
+the one before it, and the set must have no opened or result line, nor a mark of an earlier opening in git's
+directory), a clean tree at the spend line's commit, the spend line's arms and n, the development verdict (P-13
+supported, P-14 harmful, at least n complete instances, its record named by SHA-256, its reading computed, not
+given), recomputed from that record (`--development-record`, .json or .json.gz) and equal to it, and, for held_out_2,
+a held_out_1 verdict at the same n that supported a candidate. The held-out record keeps the recomputed reading.
+Before the first world, the gate appends the set's `opened` line to the seed ledger and a mark to git's directory,
+each flushed to the disk; after the run, whatever happened to it, the run appends the set's `result` line (the
+record's SHA-256, or "failed"). The lead commits both lines. A run killed outright leaves the opened line alone: the
+set is spent all the same (the lead commits the ledger as it stands).
 
 `verdict` refuses a record whose digests are not the pinned ones, and `--reading` on a held-out record. It prints
 the failures, the reading and the fallback statement, the known differences, the label, the registered sentence and
@@ -339,9 +344,12 @@ def cmd_run(args, argv) -> int:
                 args.split,
                 args.n,
                 arms,
+                rule=rule,
+                stats=stats,
                 development_verdict=_load(args.development_verdict)
                 if args.development_verdict
                 else None,
+                development_record=args.development_record,
                 held_out_1_verdict=_load(args.held_out_1_verdict)
                 if args.held_out_1_verdict
                 else None,
@@ -355,11 +363,11 @@ def cmd_run(args, argv) -> int:
         if why is not None:
             print(f"refused: {why}", file=sys.stderr)
             return 2
-    tree = _commit()
-    if values and args.split == "development":
-        log_values(values, args.tuning_ledger, tree["commit"])
     sha = "failed"
-    try:
+    try:  # from the opened line on: a held-out run ends with its result line
+        tree = _commit()
+        if values and args.split == "development":
+            log_values(values, args.tuning_ledger, tree["commit"])
         text = write(_record(args, argv, arms, carried, values, tree, opened), args.out)
         sha = hashlib.sha256(text.encode()).hexdigest()
     finally:  # section 9: a held-out set is held to one run, whatever happened to it
@@ -587,6 +595,7 @@ def main(argv=None) -> int:
     r.add_argument("--ledger")  # held-out: only the committed ledger is accepted
     r.add_argument("--tuning-ledger", default=str(TUNING))
     r.add_argument("--development-verdict")
+    r.add_argument("--development-record")  # the record the development verdict names
     r.add_argument("--held-out-1-verdict")
     v = sub.add_parser("verdict")
     v.add_argument("--record", required=True)

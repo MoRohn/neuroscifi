@@ -116,13 +116,24 @@ def host() -> dict:
 
 
 class Record:
-    """The checks of one part: each with its name, pass / fail and the facts measured."""
+    """The checks of one part: each with its name, pass / fail, the conditions it was judged on (each held or not)
+    and the facts measured."""
 
     def __init__(self):
         self.checks = []
+        self.conditions = None
+
+    def expect(self, conditions: dict) -> tuple[bool, str | None]:
+        """expect(), the conditions kept for the next check added."""
+        self.conditions = {name: bool(held) for name, held in conditions.items()}
+        return expect(conditions)
 
     def add(self, name, passed, facts, *, why=None):
-        entry = {"name": name, "passed": bool(passed), "facts": facts}
+        entry = {"name": name, "passed": bool(passed)}
+        if self.conditions is not None:
+            entry["conditions"] = self.conditions
+            self.conditions = None
+        entry["facts"] = facts
         if not passed and why:
             entry["failed_because"] = why
         self.checks.append(entry)
@@ -420,7 +431,7 @@ def check_scheduled(rec, work):
     snap = snapshot.get(db, snapshot.day_of(db, row)) if row else None
     rc, lines = nsf(path, passes[-1]["t"] + 60, "sleep", "report")
     rc_status, status_lines = nsf(path, passes[-1]["t"] + 60, "sleep", "status")
-    ok, why = expect(
+    ok, why = rec.expect(
         {
             "no cycle before the window": before.get("action") == "no_window"
             and len(rows) == 1,
@@ -580,7 +591,7 @@ def check_continuity(rec, work):
     }
     four = [(at, p) for at, k, p in asked if k == "ostra basin 4"]
     item4 = after_night[0].get("knowledge:4")
-    ok, why = expect(
+    ok, why = rec.expect(
         {
             "three cycles, all completed": len(rows) == 3
             and all(c["state"] == "completed" for c in rows),
@@ -727,7 +738,7 @@ def check_interruption(rec, work):
         db, 0, first=1, before=lambda n, t: finish_all(db) if n >= 2 else None
     )
     final = cycle.get(db, row["id"])
-    ok, why = expect(
+    ok, why = rec.expect(
         {
             "the owner's task arrived inside a step": bool(owner),
             "the cycle yielded at the next step boundary": first.get("state")
@@ -899,12 +910,19 @@ def check_kill(rec, work):
             "passes_to_close": 1 + len(later),
         }
         db.close()
-    ok, why = expect(
+    ok, why = rec.expect(
         {
             f"killed at a step {k}: taken over and finished once": v
             for k, v in good.items()
         }
-        | {"both kills ran": len(good) == 2}
+        | {
+            # each child reached its step and was held there when it was killed
+            "both kills ran": [f.get("child_stopped_after") for f in facts.values()]
+            == [
+                "discover.submit.1 done",
+                "discover.submit.2 effect, before its done row",
+            ]
+        }
     )
     rec.add("kill_and_restart", ok, facts, why=why)
 
@@ -951,7 +969,7 @@ def check_starters(rec, work):
     ).fetchone()
     actions = sorted(s.get("sleep", {}).get("action", "error") for s in said)
     starts = [s.get("started") for s in said if s.get("started")]
-    ok, why = expect(
+    ok, why = rec.expect(
         {
             "both processes ran the pass": len(starts) == 2,
             "exactly one worked": actions.count("worked") == 1,
@@ -1007,7 +1025,7 @@ def check_quiet(rec, work):
     ).fetchone()
     wake = report.of(db, row["id"])
     snap = snapshot.get(db, snapshot.day_of(db, row))
-    ok, why = expect(
+    ok, why = rec.expect(
         {
             "quiet before the window: no cycle opened": held["action"] == "refused"
             and held["reason"] == "quiet"
@@ -1165,7 +1183,7 @@ def check_commands(rec, work):
     conds["every command exited 0"] = all(
         s["exit"] == 0 for f in facts.values() for s in f["said"]
     )
-    ok, why = expect(conds)
+    ok, why = rec.expect(conds)
     rec.add("owner_commands", ok, facts, why=why)
     db.close()
 
@@ -1222,7 +1240,7 @@ def check_off(rec, work):
         t: len(seen["sleep_off"].get(t, []))
         for t in ("sleep_cycles", "sleep_steps", "sleep_agenda", "sleep_snapshots")
     }
-    ok, why = expect(
+    ok, why = rec.expect(
         {
             "the passes did work to compare": len(
                 seen["sleep_off"].get("web_tasks", [])
@@ -1338,27 +1356,36 @@ def check_measurements(rec, work, quick):
         stderr=subprocess.PIPE,
         text=True,
     )
-    ready = work / "c9b.json.ready"
-    deadline = time.monotonic() + MARKER_WAIT
-    while not ready.exists() and time.monotonic() < deadline and proc.poll() is None:
-        time.sleep(0.02)
     windows = []
-    for day in range(1, 1 + nights):
+    try:  # the writer stops however the night loop ends
+        ready = work / "c9b.json.ready"
+        deadline = time.monotonic() + MARKER_WAIT
+        while (
+            not ready.exists() and time.monotonic() < deadline and proc.poll() is None
+        ):
+            time.sleep(0.02)
+        for day in range(1, 1 + nights):
 
-        def worked(n, t):
-            if n == 1:
-                finish_all(db)
+            def worked(n, t):
+                if n == 1:
+                    finish_all(db)
 
-        for n in range(NIGHT_PASSES):
-            t = night_start(day) + n * PASS
-            worked(n, t)
-            began = time.time()
-            res = tick(db, t)
-            windows.append((began, time.time()))
-            if res.get("state") in ("completed", "cancelled"):
-                break
-    stop.write_text("stop")
-    proc.communicate(timeout=120)
+            for n in range(NIGHT_PASSES):
+                t = night_start(day) + n * PASS
+                worked(n, t)
+                began = time.time()
+                res = tick(db, t)
+                windows.append((began, time.time()))
+                if res.get("state") in ("completed", "cancelled"):
+                    break
+    finally:
+        stop.write_text("stop")
+        try:
+            proc.communicate(timeout=120)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            raise
     during = json.loads(out_during.read_text()) if out_during.exists() else []
     overlapping = [
         d for s, d in during if any(a <= s + d and s <= b for a, b in windows)
@@ -1376,7 +1403,14 @@ def check_measurements(rec, work, quick):
         "SELECT count(*) FROM sleep_cycles WHERE state='completed'"
     ).fetchone()[0]
     longest = max(overlapping) if overlapping else None
-    ok, why = expect(
+    # the growth measured holds the completed cycle's own rows (its cycle row, its step rows), and it queued tasks
+    own_growth = (
+        first["state"] == "completed"
+        and added.get("sleep_cycles", {}).get("rows") == 1
+        and added.get("sleep_steps", {}).get("rows", 0) > 0
+        and first["spent"]["tasks"] > 0
+    )
+    ok, why = rec.expect(
         {
             "every registered step was measured": all(
                 v["n"] > 0
@@ -1387,7 +1421,7 @@ def check_measurements(rec, work, quick):
             "the longest owner write while a cycle worked stayed under one second": longest
             is not None
             and longest < 1.0,
-            "one cycle's growth was measured, with no task but the cycle's": bool(added)
+            "one cycle's growth was measured, with no task but the cycle's": own_growth
             and not_the_cycles == 0,
         }
     )
@@ -1459,6 +1493,8 @@ def writer(path, stop, out, seconds):
 def run_child(a):
     from neuroscifi.instance import store
 
+    # a child stops for good once the demonstration that started it is gone
+    parent = os.getppid()
     if a.child == "writer":
         from neuroscifi.instance import evidence
 
@@ -1468,6 +1504,8 @@ def run_child(a):
         Path(a.out + ".ready").write_text("ready")
         out, n = [], 0
         while not Path(a.stop).exists():
+            if os.getppid() != parent:
+                return 1
             began_wall, began = time.time(), time.perf_counter()
             evidence.observe(
                 db,
@@ -1510,7 +1548,11 @@ def run_child(a):
 
     def hold(after):
         marker.write_text(json.dumps({"after": after, "pid": os.getpid()}) + "\n")
-        time.sleep(3600)
+        deadline = time.monotonic() + 3600
+        while time.monotonic() < deadline:
+            if os.getppid() != parent:
+                os._exit(1)
+            time.sleep(0.2)
 
     if a.where == "boundary":
         real = cycle._run_step
@@ -1540,8 +1582,45 @@ def run_child(a):
 # ---- Part 2: the real clock and the real `nsf start` -------------------------------------------------------------------
 
 
+# seconds Part 2 waits for `nsf start`'s process group after SIGINT, then after SIGKILL
+STOP_WAIT = (60.0, 10.0)
+
+
+def stop_group(proc) -> None:
+    """SIGINT to the process group `proc` leads (`nsf start` and what it spawned), then SIGKILL to what is left;
+    nothing when the group is gone."""
+    if proc is None:
+        return
+    for sig, wait in zip((signal.SIGINT, signal.SIGKILL), STOP_WAIT):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            return
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline:
+            proc.poll()  # the leader, once it has exited, leaves the group
+            try:
+                os.killpg(proc.pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.1)
+
+
 def part2(rec, scratch: Path) -> dict:
+    """Part 2 in its scratch root; on every way out (an error, a timeout, Ctrl-C) `nsf start`'s process group is
+    stopped (stop_group) and the root removed."""
     root = Path(tempfile.mkdtemp(prefix="p2", dir=scratch))
+    held = {}
+    try:
+        return _part2(rec, root, held)
+    finally:
+        stop_group(held.get("proc"))
+        if held.get("log") is not None:
+            held["log"].close()
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def _part2(rec, root: Path, held: dict) -> dict:
     home = root / "h"
     data = root / "d"
     for d in (home, data, home / ".config" / "neuroscifi"):
@@ -1619,9 +1698,9 @@ def part2(rec, scratch: Path) -> dict:
     launch_at = start - 90.0
     while time.time() < launch_at:
         time.sleep(0.2)
-    log = (root / "start.log").open("w")
+    log = held["log"] = (root / "start.log").open("w")
     launched = time.time()
-    proc = subprocess.Popen(
+    proc = held["proc"] = subprocess.Popen(
         [sys.executable, "-P", "-m", "neuroscifi.cli", "start", "--no-browser"],
         env=env,
         cwd=root,
@@ -1713,7 +1792,7 @@ def part2(rec, scratch: Path) -> dict:
     except ValueError:
         scheduler_said = None
     cycle_row = closed_row
-    ok, why = expect(
+    ok, why = rec.expect(
         {
             "nsf init, schedule and config exited 0": all(s["exit"] == 0 for s in said),
             "web access stays off": web_on is False,
@@ -1789,7 +1868,6 @@ def part2(rec, scratch: Path) -> dict:
         "nsf_start_killed": killed,
     }
     rec.add("real_clock_nsf_start", ok, facts, why=why)
-    shutil.rmtree(root, ignore_errors=True)
     return facts
 
 
@@ -1905,6 +1983,7 @@ def main(argv=None) -> int:
             except Exception as error:  # noqa: BLE001 - a check that raises is a failed check, recorded
                 import traceback
 
+                rec.conditions = None  # none was judged
                 rec.add(
                     name,
                     False,
@@ -1925,6 +2004,7 @@ def main(argv=None) -> int:
         except Exception as error:  # noqa: BLE001
             import traceback
 
+            rec.conditions = None  # none was judged
             rec.add(
                 "real_clock_nsf_start",
                 False,

@@ -6,6 +6,7 @@ planted controls end as registered on a small development run and the cheater is
 through its gate, before anything is generated; Part 2's sizing; the policy file is the one phase E reads.
 Development seeds only; no held-out world is generated, loaded or scored."""
 
+import gzip
 import hashlib
 import importlib.util
 import json
@@ -1107,19 +1108,36 @@ def _spend(split, seeds, **over):
     )
 
 
+_DEV = {}  # the development record and its verdict the gate is given (the `dev` fixture)
+
+
+@pytest.fixture(scope="module")
+def dev_record(tmp_path_factory):
+    """A synthetic development record (no world), on disk as .json, and its verdict as the script writes it: named
+    by the SHA-256 of the record's bytes."""
+    rec = record()
+    text = json.dumps(rec)
+    path = tmp_path_factory.mktemp("dev") / "dev.json"
+    path.write_text(text)
+    out = sb.verdict(rec, rule, stats)
+    return types.SimpleNamespace(
+        path=path,
+        text=text,
+        sha=hashlib.sha256(text.encode()).hexdigest(),
+        verdict={"failures": out.pop("failures"), "record": path.name}
+        | {"record_sha256": hashlib.sha256(text.encode()).hexdigest()}
+        | out,
+    )
+
+
+@pytest.fixture
+def dev(dev_record, monkeypatch):
+    monkeypatch.setitem(_DEV, "record", dev_record)
+    return dev_record
+
+
 def _dev(**over):
-    return {
-        "split": "development",
-        "planted": {
-            "S+:planted-good": {"verdict": "supported"},
-            "S+:planted-bad": {"verdict": "harmful"},
-        },
-        "complete": 60,
-        "record_sha256": "a" * 64,
-        "digests": sb.digests(),
-        "reading": "fallback",
-        "reading_from": sb.READING_COMPUTED,
-    } | over
+    return json.loads(json.dumps(_DEV["record"].verdict)) | over
 
 
 def _first(split, k=2):
@@ -1127,37 +1145,73 @@ def _first(split, k=2):
 
 
 @pytest.fixture
-def gate(tmp_path, monkeypatch):
-    """A scratch ledger standing in for the committed one (its version at HEAD: `committed`), a tree at the spend
-    line's commit, and no world."""
+def gate(tmp_path, monkeypatch, dev):
+    """A scratch ledger standing in for the committed one (`history`: its committed versions along HEAD's history,
+    oldest first, HEAD's the last), a tree at the spend line's commit, a scratch marks file, and no world."""
     _never_generate(monkeypatch)
     path = tmp_path / "sleep_seed_ledger.json"
-    state = {
-        "commit": "c0ffee",
-        "dirty": [],
-        "diff": "",
-        "committed": json.dumps({"entries": []}),
-    }
+    state = {"commit": "c0ffee", "dirty": [], "diff": "", "history": []}
     monkeypatch.setattr(sb, "LEDGER", path)
+    monkeypatch.setattr(sb, "MARKS", tmp_path / "marks.jsonl")
     monkeypatch.setattr(
         sb, "tree", lambda: {"commit": state["commit"], "dirty": state["dirty"]}
     )
-    monkeypatch.setattr(
-        sb, "_git", lambda *a: state["committed"] if a[0] == "show" else state["diff"]
+
+    def git(*a):
+        hist = state["history"]
+        if a[0] == "rev-list":
+            return (
+                None if hist is None else "".join(f"v{k}\n" for k in range(len(hist)))
+            )
+        if a[0] == "show":
+            rev = a[1].split(":")[0]
+            if hist is None:
+                return None
+            if rev == "HEAD":
+                return hist[-1] if hist else json.dumps({"entries": []})
+            return hist[int(rev[1:])]
+        return state["diff"]
+
+    monkeypatch.setattr(sb, "_git", git)
+
+    def write(entries, commit=True):
+        """The working ledger; with `commit`, also the only committed version (a fresh history)."""
+        path.write_text(json.dumps({"entries": entries}))
+        if commit:
+            state["history"] = [json.dumps({"entries": entries})]
+
+    def commit(entries):
+        """One more committed version on top of the history."""
+        state["history"].append(json.dumps({"entries": entries}))
+
+    return types.SimpleNamespace(
+        path=path,
+        state=state,
+        write=write,
+        commit=commit,
+        marks=tmp_path / "marks.jsonl",
     )
 
-    def write(entries):
-        path.write_text(json.dumps({"entries": entries}))
 
-    return types.SimpleNamespace(path=path, state=state, write=write)
+def _gate_kwargs(**kw):
+    return {
+        "development_verdict": _dev(),
+        "development_record": _DEV["record"].path,
+        "rule": rule,
+        "stats": stats,
+    } | kw
 
 
 def _why(split="held_out_1", n=4, arms=ARMS, **kw):
-    return sb.held_out_refusal(split, n, arms, **({"development_verdict": _dev()} | kw))
+    return sb.held_out_refusal(split, n, arms, **_gate_kwargs(**kw))
+
+
+def _open(split="held_out_1", n=4, arms=ARMS, **kw):
+    return sb.open_held_out(split, n, arms, **_gate_kwargs(**kw))
 
 
 def test_the_committed_ledger_has_no_spend_line_and_a_scratch_ledger_opens_nothing(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, dev
 ):
     _never_generate(monkeypatch)
     assert "no spend line" in _why()
@@ -1196,13 +1250,24 @@ def test_the_held_out_gate_opens_only_on_its_spend_line_a_clean_tree_and_a_full_
 ):
     first = _first("held_out_1")
     gate.write([_spend("held_out_1", first)])
-    opened = sb.open_held_out("held_out_1", 4, ARMS, development_verdict=_dev())
+    assert _why() is None
+    assert gate.path.read_text() == json.dumps(
+        {"entries": [_spend("held_out_1", first)]}
+    )
+    opened = _open()
     assert (opened.split, list(opened.seeds), opened.reading) == (
         "held_out_1",
         first,
-        "fallback",
+        "all",
     )
-    assert opened.development == {"record_sha256": "a" * 64, "reading": "fallback"}
+    assert opened.development == {"record_sha256": _DEV["record"].sha, "reading": "all"}
+    # opening appends the opened line and a mark outside the tree; the dry check above wrote nothing
+    assert [e["event"] for e in json.loads(gate.path.read_text())["entries"]] == [
+        "spend",
+        "opened",
+    ]
+    assert len(gate.marks.read_text().splitlines()) == 1
+    gate.marks.unlink()
     cases = {
         "already scored": [
             _spend("held_out_1", first),
@@ -1286,6 +1351,8 @@ def _held_out_run(tmp_path, *extra):
             ",".join(ARMS),
             "--development-verdict",
             str(dev),
+            "--development-record",
+            str(_DEV["record"].path),
             "--out",
             str(tmp_path / "held.json"),
             *extra,
@@ -1293,17 +1360,29 @@ def _held_out_run(tmp_path, *extra):
     )
 
 
-def test_a_held_out_set_is_held_to_one_run_end_to_end(gate, tmp_path, capsys):
+def test_a_held_out_set_is_held_to_one_run_end_to_end(
+    gate, tmp_path, capsys, monkeypatch
+):
     """N1: the gate opens, the run fails at its first world (harness_world raises here: no held-out world is ever
     generated), and the run appends the set's result line, "failed", in its `finally`; the same spend line then
     opens nothing."""
     first = _first("held_out_1")
     gate.write([_spend("held_out_1", first)])
+    seen = []
+
+    def first_world(*a, **k):
+        # what the ledger holds when the first world would be generated
+        seen.append([e["event"] for e in json.loads(gate.path.read_text())["entries"]])
+        raise AssertionError("a world was generated")
+
+    monkeypatch.setattr(sw, "harness_world", first_world)
     with pytest.raises(AssertionError, match="a world was generated"):
         _held_out_run(tmp_path)
+    assert seen == [["spend", "opened"]]
     entries = json.loads(gate.path.read_text())["entries"]
     assert entries[0] == _spend("held_out_1", first)
-    assert entries[1] | {"at": None} == {
+    assert entries[1]["event"] == "opened" and entries[1]["seeds"] == first
+    assert entries[2] | {"at": None} == {
         "event": "result",
         "set": "held_out_1",
         "at": None,
@@ -1318,14 +1397,107 @@ def test_a_held_out_set_is_held_to_one_run_end_to_end(gate, tmp_path, capsys):
         json.loads(gate.path.read_text())["entries"] == entries
     )  # a refusal writes nothing
     # removing the result line again does not reopen the set once it is committed
-    gate.state["committed"] = json.dumps({"entries": entries})
-    gate.write(entries[:1])
+    gate.commit(entries)
+    gate.write(entries[:1], commit=False)
     assert "does not begin with every committed entry" in _why()
-    gate.write([{"event": "pilot_run", "set": "pilot", "edited": True}] + entries)
+    gate.write(
+        [{"event": "pilot_run", "set": "pilot", "edited": True}] + entries, commit=False
+    )
     assert "does not begin with every committed entry" in _why()
-    gate.state["committed"] = None  # git cannot show the committed ledger
-    gate.write(entries[:1])
+    gate.write(entries[:1], commit=False)
+    gate.state["history"] = None  # git cannot show the committed ledger
     assert "could not be read" in _why()
+
+
+def test_a_killed_held_out_run_or_a_checkout_of_its_ledger_never_opens_the_set_again(
+    gate, tmp_path, capsys
+):
+    """Security N1 / code 1: the gate appends the opened line (and a mark in git's directory) before it returns; a
+    run killed after that leaves no result line, and the set stays refused; a `git checkout` of the ledger drops the
+    uncommitted opened line, and the mark still refuses; the spend line must be committed at HEAD."""
+    first = _first("held_out_1")
+    gate.write([_spend("held_out_1", first)])
+    _open()  # the run is killed (SIGKILL) right after the gate: no result line
+    entries = json.loads(gate.path.read_text())["entries"]
+    assert [e["event"] for e in entries] == ["spend", "opened"]
+    assert entries[1]["commit"] == "c0ffee"
+    assert entries[1]["development_record_sha256"] == _DEV["record"].sha
+    assert "was opened before: the ledger holds an opened entry" in _why()
+    assert _held_out_run(tmp_path) == 2
+    assert "opened before" in capsys.readouterr().err
+    assert json.loads(gate.path.read_text())["entries"] == entries
+    # `git checkout` of the ledger: the uncommitted opened line is gone, the mark outside the tree is not
+    gate.write(entries[:1], commit=False)
+    assert "opened before in this clone" in _why()
+    with pytest.raises(sb.HeldOutRefused, match="opened before in this clone"):
+        _open()
+    assert json.loads(gate.path.read_text())["entries"] == entries[:1]
+    # a spend line written but not committed opens nothing, and the refusal says what to do
+    gate.marks.unlink()
+    gate.state["history"] = []
+    why = _why()
+    assert why.startswith(
+        "held_out_1's spend line is not committed at HEAD: commit the ledger with the spend line (git add "
+    ), why
+    assert not gate.marks.exists()
+
+
+def test_a_commit_that_removed_a_ledger_line_or_a_verdict_its_record_does_not_give_opens_nothing(
+    gate, tmp_path
+):
+    """Code 7: every committed version of the ledger since the spend line's commit begins with the one before it;
+    the development verdict is recomputed from the record it names (.json or .json.gz, the SHA-256 of the unpacked
+    bytes), and a field that is not the recomputed one is refused."""
+    first = _first("held_out_1")
+    pilot = {"event": "pilot_run", "set": "pilot"}
+    spend = _spend("held_out_1", first)
+    result = {"event": "result", "set": "held_out_1", "sha256": "failed"}
+    gate.write([pilot, spend])
+    gate.commit([pilot, spend, result])
+    gate.commit([pilot, spend])  # a commit that removed the result line
+    assert "removed or edited a ledger entry" in _why()
+    # a version before the spend line's commit is not checked
+    gate.state["history"] = [
+        json.dumps({"entries": [pilot | {"old": True}]}),
+        json.dumps({"entries": [pilot, spend]}),
+    ]
+    assert _why() is None
+    gate.commit([pilot | {"edited": True}, spend])
+    gate.write([pilot | {"edited": True}, spend], commit=False)
+    assert "removed or edited a ledger entry" in _why()
+    gate.write([spend])
+    assert _why() is None
+    # the record the verdict names, packed or not
+    packed = tmp_path / "dev.json.gz"
+    packed.write_bytes(gzip.compress(_DEV["record"].text.encode()))
+    assert _why(development_record=packed) is None
+    other = tmp_path / "other.json"
+    other.write_text(_DEV["record"].text + "\n")
+    assert "not the one the development verdict names" in _why(development_record=other)
+    plain = tmp_path / "dev.txt"
+    plain.write_text(_DEV["record"].text)
+    assert ".json or .json.gz" in _why(development_record=plain)
+    assert "no development record" in _why(development_record=None)
+    # the verdict's fields edited by hand: the recomputed verdict refuses them
+    assert "differs in: complete" in _why(development_verdict=_dev(complete=60))
+    assert "differs in: reading" in _why(development_verdict=_dev(reading="fallback"))
+    edited = _dev()
+    edited["H1"]["outcome"] = "degraded"  # the record gives intact
+    assert "differs in: words" in _why(development_verdict=edited)
+    # a record whose planted control fails: refused from the recomputed words, whatever the verdict says
+    bad = json.dumps(record(good=0.0))
+    failing = tmp_path / "failing.json"
+    failing.write_text(bad)
+    why = _why(
+        development_verdict=_dev(
+            record_sha256=hashlib.sha256(bad.encode()).hexdigest()
+        ),
+        development_record=failing,
+    )
+    assert why.startswith(
+        "recomputed from its record, the development verdict has P-13 "
+    ), why
+    assert "no held-out look is run" in why and not gate.marks.exists()
 
 
 def test_a_successful_held_out_run_appends_its_records_sha256(
@@ -1395,7 +1567,7 @@ def test_run_instance_refuses_a_held_out_instance_without_the_gate(gate):
     with pytest.raises(sb.HeldOutRefused, match="open_held_out"):
         sb.run_instance(dev_spec, seed, ["E"], stats)
     gate.write([_spend("held_out_1", _first("held_out_1"))])
-    opened = sb.open_held_out("held_out_1", 4, ARMS, development_verdict=_dev())
+    opened = _open()
     with pytest.raises(sb.HeldOutRefused, match="not the spend line's"):
         sb.run_instance(dev_spec, seed, ["K"], stats, opened=opened)
     with pytest.raises(sb.HeldOutRefused):
