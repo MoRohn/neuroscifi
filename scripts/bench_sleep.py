@@ -7,32 +7,40 @@ individual.
   python scripts/bench_sleep.py run --split development --n 60 --set breadth_floor=0.1 --out tune.json
   python scripts/bench_sleep.py verdict --record dev.json --out dev_verdict.json
   python scripts/bench_sleep.py size --record dev.json
-  python scripts/bench_sleep.py policies --record held.json --verdict held_verdict.json --out PATH
-  python scripts/bench_sleep.py run --split held_out_1 --n N --development-verdict dev_verdict.json --out held.json
+  python scripts/bench_sleep.py run --split held_out_1 --n N --development-verdict dev_verdict.json --out ho1.json
+  python scripts/bench_sleep.py run --split held_out_2 --n N --development-verdict dev_verdict.json \
+      --held-out-1-verdict ho1_verdict.json --out ho2.json
+  python scripts/bench_sleep.py policies --held-out-1-verdict ho1_verdict.json --held-out-2-verdict ho2_verdict.json
 
-`run` writes one JSON record: the command (relative paths), the tree's commit, the digests of the thresholds, the
-generator, the splits, the seed sets, the preregistration and the arm module, the failures first, then one row per
-instance and arm (sleep_bench.run_instance). Instances are the split's seeds in ascending order, each on every world
-of its family, the first n of them. `--set name=value` runs a candidate at another value within its bounds: on
-development the value is first appended to the tuning ledger (at most six values per candidate; preregistration 4);
-on a held-out set the value must already be logged there.
+`run` writes one JSON record: the failures first, the command (relative paths), the tree's commit, the digests of
+the thresholds, the generator, the splits, the seed sets, the preregistration and the arm module, the reading and
+its fallback statement, then one row per instance and arm (sleep_bench.run_instance). Instances are the split's
+seeds in ascending order, each on every world of its family, the first n of them. On development every candidate
+value an S+ arm runs at (the registered candidate value, or `--set name=value` within its bounds) is first appended
+to the tuning ledger (`--tuning-ledger`; at most six values per candidate; preregistration 4); on a held-out set a
+`--set` value must already be logged there.
 
-A held-out set is refused unless the seed ledger already holds its spend line (written by the lead in S2-D, never
-here) and the development verdict given shows P-13 supported and P-14 harmful (sleep_bench.held_out_refusal); the
-refusal happens before any world is generated.
+A held-out set opens only through sleep_bench.open_held_out, before any world is generated: the committed seed
+ledger's spend line (written by the lead in S2-D, never here; any other `--ledger` is refused), a clean tree at the
+spend line's commit, the spend line's arms and n, the development verdict (P-13 supported, P-14 harmful, at least n
+complete instances, its record named by SHA-256) and, for held_out_2, a held_out_1 verdict at the same n that
+supported a candidate. The held-out record keeps the development verdict's reading.
 
-`verdict` applies the registered rule (sleep_bench.verdict: judge_h1 for H1, rule.decide for H2 and the planted
-arms) and prints the words: H1 intact, degraded, inconclusive or void (never "supported"); H2 and the planted arms
-supported, unsupported, harmful, inconclusive, not_exercised (reported as "not supported: not exercised by this
-world") or void. `size` is Part 2's n (sleep_worlds.instances_required over every sized condition; floor 30,
-ceiling 200, even). `policies` writes what sleep's phase E lists: each candidate's verdict word and the evidence
-file's name, or not_run when no record is given.
+`verdict` refuses a record whose digests are not the pinned ones, and `--reading` on a held-out record. It prints
+the failures, the reading and the fallback statement, the known differences, the label, the registered sentence and
+the phase table first, then the words: H1 intact, degraded, inconclusive or void (never "supported"); H2 and the
+planted arms supported, unsupported, harmful, inconclusive, not_exercised (reported as "not supported: not exercised
+by this world") or void. `size` is Part 2's n (sleep_worlds.instances_required over every sized condition, with the
+registered floor and ceiling, even). `policies` prints (or writes to `--out`) the file sleep's phase E reads
+(sleep/data/policy_verdicts.json, report.policies()'s shape): supported only from a held-out look replicated on
+held_out_2 at the same n; not_run for every policy without a held-out look.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -46,11 +54,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from neuroscifi.acceptance.cognition import sleep_arms, sleep_bench, sleep_splits  # noqa: E402
 from neuroscifi.acceptance.mcs import rule, stats  # noqa: E402
 
-LEDGER = ROOT / "docs" / "quality" / "evidence" / "sleep_seed_ledger.json"
 TUNING = ROOT / "docs" / "quality" / "evidence" / "sleep_tuning_ledger.jsonl"
-POLICY_VERDICTS = (
-    ROOT / "src" / "neuroscifi" / "sleep" / "data" / "policy_verdicts.json"
-)
 SPLITS = ("development",) + sleep_splits.HELD_OUT
 
 
@@ -188,42 +192,65 @@ def log_values(carried, path, commit) -> None:
             )
 
 
+def values_run(arms, carried) -> dict:
+    """The value each candidate runs at in these arms: the carried one, else the registered candidate value."""
+    out = {}
+    for name, c in sleep_arms.CANDIDATES.items():
+        if f"S+:{name}" in arms or "S+:all" in arms:
+            out[name] = carried.get(name, c["candidate"])
+    return out
+
+
+def _file_sha(path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
 def cmd_run(args, argv) -> int:
     arms = _arms(args.arms)
     carried = _settings(args.set)
+    opened = None
     if args.split in sleep_splits.HELD_OUT:
-        ledger = json.loads(Path(args.ledger).read_text())
-        dev = (
-            json.loads(Path(args.development_verdict).read_text())
-            if args.development_verdict
-            else None
-        )
-        spends = [
-            e
-            for e in ledger.get("entries", [])
-            if e.get("set") == args.split and e.get("event") == "spend"
-        ]
-        seeds = list(spends[-1].get("seeds") or []) if spends else []
-        why = sleep_bench.held_out_refusal(args.split, seeds, ledger, dev)
-        if why is None and args.n != 2 * len(seeds):
-            why = f"--n {args.n} is not twice the spend line's {len(seeds)} seeds"
-        if why is not None:
-            print(f"refused: {why}", file=sys.stderr)
+        try:
+            opened = sleep_bench.open_held_out(
+                args.split,
+                args.n,
+                arms,
+                development_verdict=_load(args.development_verdict)
+                if args.development_verdict
+                else None,
+                held_out_1_verdict=_load(args.held_out_1_verdict)
+                if args.held_out_1_verdict
+                else None,
+                ledger_path=args.ledger,
+            )
+        except sleep_bench.HeldOutRefused as exc:
+            print(f"refused: {exc}", file=sys.stderr)
             return 2
     why = tuning_refusal(args.split, carried, args.tuning_ledger) if carried else None
     if why is not None:
         print(f"refused: {why}", file=sys.stderr)
         return 2
     tree = _commit()
-    if carried and args.split == "development":
-        log_values(carried, args.tuning_ledger, tree["commit"])
+    values = values_run(arms, carried)
+    if values and args.split == "development":
+        why = tuning_refusal(args.split, values, args.tuning_ledger)
+        if why is not None:
+            print(f"refused: {why}", file=sys.stderr)
+            return 2
+        log_values(values, args.tuning_ledger, tree["commit"])
     started = time.perf_counter()
     rows = []
     for spec, seed in sleep_bench.instances(args.split, args.n):
         t = time.perf_counter()
         rows.append(
             sleep_bench.run_instance(
-                spec, seed, arms, stats, cycles=args.cycles, carried=carried
+                spec,
+                seed,
+                arms,
+                stats,
+                cycles=args.cycles,
+                carried=carried,
+                opened=opened,
             )
         )
         print(
@@ -251,6 +278,7 @@ def cmd_run(args, argv) -> int:
         "cycles": args.cycles,
         "arms": list(arms),
         "carried": carried,
+        "values": values,
         "digests": sleep_bench.digests(),
         "label": "in synthetic worlds driven through the real modules; the generator family is readable by "
         "every agent",
@@ -262,6 +290,20 @@ def cmd_run(args, argv) -> int:
         },
         "instances": rows,
     }
+    if (
+        opened is not None
+    ):  # section 5: a held-out look reads as its development verdict decided
+        record["reading"], record["reading_from"] = (
+            opened.reading,
+            "the development verdict",
+        )
+        record["development_verdict"] = opened.development
+        record["held_out_1_verdict"] = opened.held_out_1
+    else:
+        record["reading"], record["reading_from"] = sleep_bench.reading_of(record)
+    record["fallback"] = sleep_bench.fallback_statement(
+        record["reading"], sleep_bench.link_share(record)
+    )
     write(record, args.out)
     return 0
 
@@ -270,10 +312,43 @@ def _load(path):
     return json.loads(Path(path).read_text())
 
 
+def top_lines(out) -> list:
+    """What the verdict output says first: failures, the reading and the fallback statement, the known differences,
+    the label, the registered sentence and the phase table."""
+    lines = [f"failures: {len(out['failures'])}"]
+    lines += [
+        f"  {f['world']}/{f['seed']} {f['arm']}: {f['failed']}" for f in out["failures"]
+    ]
+    fb = out["fallback"]
+    lines.append(
+        f"reading: {out['reading']} (from {out['reading_from']}; E's held-link share "
+        f"{fb['E_held_link_share']}, link floor {fb['link_floor']})"
+    )
+    lines.append(f"fallback: {fb['statement']}")
+    if fb["not_measurable"]:
+        lines.append(f"not measurable: {', '.join(fb['not_measurable'])}")
+    lines += [f"known difference: {d}" for d in out["known_differences"]]
+    lines.append(f"label: {out['label']}")
+    lines.append(f"sentence: {out['sentence']}")
+    lines += out["phase_table"]
+    return lines
+
+
 def cmd_verdict(args, argv) -> int:
     record = _load(args.record)
-    out = sleep_bench.verdict(record, rule, stats, reading=args.reading)
-    out = {"record": Path(args.record).name, "command": command(argv)} | out
+    try:
+        out = sleep_bench.verdict(record, rule, stats, reading=args.reading)
+    except ValueError as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    out = {
+        "failures": out.pop("failures"),
+        "record": Path(args.record).name,
+        "record_sha256": _file_sha(args.record),
+        "command": command(argv),
+    } | out
+    for line in top_lines(out):
+        print(line)
     for name, word in sleep_bench.words(out).items():
         print(f"{name}: {word}")
     if args.out:
@@ -285,7 +360,7 @@ def cmd_size(args, argv) -> int:
     record = _load(args.record)
     if record["split"] != "development":
         raise SystemExit("Part 2's n is sized on a development record only")
-    reading = args.reading or sleep_bench.verdict(record, rule, stats)["reading"]
+    reading = sleep_bench.reading_of(record, args.reading)[0]
     out = sleep_bench.size(record, stats, reading=reading) | {
         "reading": reading,
         "record": Path(args.record).name,
@@ -298,14 +373,17 @@ def cmd_size(args, argv) -> int:
 
 
 def cmd_policies(args, argv) -> int:
-    verdict = _load(args.verdict) if args.verdict else None
-    if verdict is not None and verdict.get("record") != Path(args.record or "").name:
-        raise SystemExit("--verdict must be the verdict of --record")
-    out = {
-        "schema": "neuroscifi/sleep/policy_verdicts/v1",
-        "command": command(argv),
-        "policies": sleep_bench.policy_verdicts(verdict, args.record),
-    }
+    looks = {}
+    for key, path in (
+        ("held_out_1", args.held_out_1_verdict),
+        ("held_out_2", args.held_out_2_verdict),
+    ):
+        looks[key] = (_load(path), _file_sha(path)) if path else None
+    try:
+        out = sleep_bench.policy_verdicts(**looks)
+    except ValueError as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
     write(out, args.out)
     return 0
 
@@ -323,9 +401,10 @@ def main(argv=None) -> int:
     r.add_argument("--arms", default="all")
     r.add_argument("--set", action="append")
     r.add_argument("--out")
-    r.add_argument("--ledger", default=str(LEDGER))
+    r.add_argument("--ledger")  # held-out: only the committed ledger is accepted
     r.add_argument("--tuning-ledger", default=str(TUNING))
     r.add_argument("--development-verdict")
+    r.add_argument("--held-out-1-verdict")
     v = sub.add_parser("verdict")
     v.add_argument("--record", required=True)
     v.add_argument("--reading", choices=("all", "fallback"))
@@ -335,9 +414,9 @@ def main(argv=None) -> int:
     s.add_argument("--reading", choices=("all", "fallback"))
     s.add_argument("--out")
     q = sub.add_parser("policies")
-    q.add_argument("--record")
-    q.add_argument("--verdict")
-    q.add_argument("--out", default=str(POLICY_VERDICTS))
+    q.add_argument("--held-out-1-verdict")
+    q.add_argument("--held-out-2-verdict")
+    q.add_argument("--out")
     args = p.parse_args(argv)
     if args.cmd == "run" and args.n < 1:
         raise SystemExit("--n must be at least 1")

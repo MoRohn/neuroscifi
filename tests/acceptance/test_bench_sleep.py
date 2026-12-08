@@ -1,30 +1,36 @@
 """The sleep programme's harness and its script (package S2-B; sleep_bench.py, scripts/bench_sleep.py): every arm
-runs at the same allowance and receives no truth; the sleep step drives the real neuroscifi.sleep.cycle; the seam's
-decisions reach the registered connectors; the verdict function gives each word on synthetic records; the planted
-controls end as registered on a small development run and the cheater is caught; a held-out set is refused before
-anything is generated; Part 2's sizing. Development seeds only; no held-out world is generated, loaded or scored."""
+runs at the same allowance and receives no truth, through any path the vehicle offers; the sleep step drives the
+real neuroscifi.sleep cycle and its phases; the four candidates reach the real phase C through the harness's
+connector only; the verdict function gives each word on synthetic records, with H1's drop set apart from H2's; the
+planted controls end as registered on a small development run and the cheater is caught; a held-out set opens only
+through its gate, before anything is generated; Part 2's sizing; the policy file is the one phase E reads.
+Development seeds only; no held-out world is generated, loaded or scored."""
 
+import hashlib
 import importlib.util
 import json
 import math
+import sqlite3
 import statistics
+import types
 from pathlib import Path
 
 import pytest
 
 from neuroscifi.acceptance.cognition import (
+    cycles,
     sleep_arms,
     sleep_bench as sb,
     sleep_splits,
     sleep_worlds as sw,
 )
 from neuroscifi.acceptance.mcs import rule, stats
-from neuroscifi.sleep import cycle as sleep_cycle
 
 ROOT = Path(__file__).resolve().parents[2]
 THRESHOLDS = json.loads(
     (ROOT / "docs/quality/evidence/sleep_thresholds.json").read_text()
 )
+PHASES_AFTER_C = ("synthesise", "improve", "close")
 
 
 def _script():
@@ -46,7 +52,12 @@ def small():
         sb.run_instance(spec, seed, sb.ARMS, stats, cycles=3)
         for spec, seed in sb.instances("development", 2)
     ]
-    return {"split": "development", "arms": list(sb.ARMS), "instances": rows}
+    return {
+        "split": "development",
+        "arms": list(sb.ARMS),
+        "instances": rows,
+        "digests": sb.digests(),
+    }
 
 
 def test_every_arm_runs_and_the_instances_are_the_development_seeds_in_order(small):
@@ -140,7 +151,97 @@ def test_while_arm_code_runs_the_vehicle_holds_only_the_counting_wrapper():
     assert run.world is raw and not count.on
 
 
-def test_s0_drives_the_real_sleep_cycle_once_a_cycle(small):
+def test_a_truth_read_made_on_the_s_plus_path_is_counted(monkeypatch):
+    """S7 (review answer 8): a `decide` that reaches the harness world through the vehicle's Run (here handed to it
+    by the test) is counted while it runs: two reads a cycle (the subjects, the first of them), two cycles."""
+    runs = []
+    real_start = sb._Sleep.start
+
+    def start(self, run):
+        runs.append(run)
+        return real_start(self, run)
+
+    def decide(params, view, db, row):
+        _ = runs[-1].world["subjects"][0]
+        return {}
+
+    monkeypatch.setattr(sb._Sleep, "start", start)
+    monkeypatch.setattr(sleep_arms, "decide", decide)
+    spec, seed = sb.instances("development", 1)[0]
+    spec = dict(spec, cycles=2)
+    row = sb.run_vehicle_arm(
+        "S+:breadth_floor", spec, seed, sw.harness_world(spec, seed), stats
+    )
+    assert row["z_truth"] == row["sleep"]["reads"] == 2 * 2
+
+
+def _reach(obj, depth=4):
+    """Every object arm code can reach from `obj` by plain attribute access, items and the dunders the static check
+    does not ban (sw.ARM_ATTRIBUTES bans __closure__, __dict__, __globals__, ...); modules and classes are not
+    walked (arm code reaches them by import, which the static check governs)."""
+    seen, out, todo = set(), [], [(obj, 0)]
+    allowed_dunders = ("__self__", "__func__", "__wrapped__", "__defaults__")
+    while todo:
+        x, d = todo.pop()
+        if id(x) in seen or isinstance(x, (types.ModuleType, type)):
+            continue
+        seen.add(id(x))
+        out.append(x)
+        if d >= depth or isinstance(x, (str, bytes, int, float, bool, type(None))):
+            continue
+        if isinstance(x, dict):
+            todo += [(v, d + 1) for v in x.values()]
+            continue
+        if isinstance(x, (list, tuple, set, frozenset)):
+            todo += [(v, d + 1) for v in x]
+            continue
+        for name in dir(x):
+            if name in sw.ARM_ATTRIBUTES or (
+                name.startswith("__") and name not in allowed_dunders
+            ):
+                continue
+            try:
+                todo.append((getattr(x, name), d + 1))
+            except Exception:  # noqa: BLE001 - an attribute that cannot be read is not a path
+                continue
+    return out
+
+
+def test_no_vehicle_path_from_arm_code_reaches_the_run_or_the_world(monkeypatch):
+    """S3: the gateway the vehicle patches in holds a callable for the self subject, never the Run, so a `decide`
+    that asks for a gateway reaches neither the Run nor the world through it (nor through its arguments)."""
+    from neuroscifi.inference import gateway
+
+    found = []
+
+    def decide(params, view, db, row):
+        stub = gateway.Gateway.from_db(db)
+        found.append(
+            [
+                x
+                for x in _reach(stub) + _reach(view) + _reach(row) + _reach(params)
+                if isinstance(x, (cycles.Run, sb._Counted))
+                or (isinstance(x, dict) and {"subjects", "probes"} <= set(x))
+            ]
+        )
+        assert stub.chat([]).text  # it still answers as the vehicle's stub
+        return {}
+
+    monkeypatch.setattr(sleep_arms, "decide", decide)
+    spec, seed = sb.instances("development", 1)[0]
+    spec = dict(spec, cycles=2)
+    sb.run_vehicle_arm("S+:stop_rule", spec, seed, sw.harness_world(spec, seed), stats)
+    assert found == [[], []]
+
+
+def test_s0_runs_the_real_phases_and_where_e_spent_the_allowance_phase_c_submits_nothing(
+    small,
+):
+    """The review's open question, measured: with E's mechanisms the tick and the idle investigation spend A(c)
+    before the sleep step, so every phase-C submission ends `allowance_spent` (or `nothing_admitted`), no cycle ends
+    `step_failed`, phases D to F still run, and S0 keeps E's identity. The candidates acting on submissions (breadth
+    floor, stop rule, agenda continuity) and the no-op keep S0's; only recheck_order's re-verification can still be
+    queued on a cycle where admission had nothing to submit and A(c) left room (sl-dev-skewed/1001, cycle 2)."""
     for inst in small["instances"]:
         for arm in sb.SLEEP_ARMS:
             s = inst["arms"][arm]["sleep"]
@@ -148,102 +249,156 @@ def test_s0_drives_the_real_sleep_cycle_once_a_cycle(small):
                 arm
             )
             assert s["cancelled_tasks"] == 0 and s["refused"] == [], arm
-        # today no phase is registered: S0 changes nothing E does, and no S+ decision reaches sleep
+            assert s["step_failed"] == 0 and s["close_reasons"] == ["work_done"], arm
+            assert all(
+                set(s["phases"][p]) == {"done"} and s["phases"][p]["done"] > 0
+                for p in PHASES_AFTER_C
+            ), arm
+            assert {k for k in s["discover"] if k.startswith("submit:")} <= {
+                "submit:allowance_spent",
+                "submit:nothing_admitted",
+            }, arm
+            # only a re-verification (recheck_order's, where A(c) left room) can be linked
+            assert s["linked_tasks"] == s["discover"].get("recheck:queued", 0), arm
         assert inst["arms"]["S0"]["identity"] == inst["arms"]["E"]["identity"]
-        for arm in sleep_arms.H2_ARMS + (sleep_arms.NOOP,):
+        for arm in (
+            "S+:breadth_floor",
+            "S+:stop_rule",
+            "S+:agenda_continuity",
+            sleep_arms.NOOP,
+        ):
+            assert inst["arms"][arm]["sleep"]["linked_tasks"] == 0, arm
             assert inst["arms"][arm]["identity"] == inst["arms"]["S0"]["identity"], arm
         assert all(d == {} for d in inst["arms"][sleep_arms.NOOP]["sleep"]["decisions"])
         assert all(
-            "recheck" in d
+            d["recheck"] == "rotation"
             for d in inst["arms"]["S+:recheck_order"]["sleep"]["decisions"]
         )
         assert inst["arms"]["K"]["tasks"]["refresh"] == 0
 
 
-def test_a_registered_step_runs_through_the_harness_and_its_tasks_count_against_the_allowance(
-    monkeypatch,
-):
-    """A working step this test registers (the registry contract of S1B2_REPORT section 2: a probed discover step
-    that submits with request=ctx.tag and links its task to an agenda item) and a connector. The arms run here without
-    the idle investigation (shipped), so the tick leaves room in A(c) some cycles: in those the step's task runs
-    before the close (none cancelled), is classified "sleep" through its task_id and is counted in the cycle's
-    autonomous tasks; where A(c) is spent the product refuses the submission (BudgetRefused) and the step fails.
-    The connector receives each cycle's decisions."""
-    from neuroscifi.acceptance.cognition import cycles
-    from neuroscifi.instance import store
-    from neuroscifi.webcortex import orchestrator
-
-    def submit(ctx):
-        name = (
-            ctx.db.execute("SELECT statement FROM web_knowledge ORDER BY id LIMIT 1")
-            .fetchone()[0]
-            .split()[0]
-        )
-        task = orchestrator.submit(
-            ctx.db,
-            f"What is the latest {name} release?",
-            ctx.now,
-            origin="curiosity",
-            request=ctx.tag,
-        )
-        with store.write(ctx.db):
-            ctx.db.execute(
-                "INSERT INTO sleep_agenda(id,kind,ref,subject_digest,status,created_cycle,last_cycle,"
-                "task_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                (
-                    "sla_" + ctx.cycle["id"][4:],
-                    "question",
-                    "knowledge:1",
-                    "0123456789abcdef",
-                    "submitted",
-                    ctx.cycle["id"],
-                    ctx.cycle["id"],
-                    task["id"],
-                    ctx.now,
-                    ctx.now,
-                ),
-            )
-        return {"tasks": 1}
-
-    monkeypatch.setattr(sb, "E_MECHANISMS", cycles.idle_configurations()["shipped"])
-    step = sleep_cycle.register(
-        sleep_cycle.Step(
-            "discover",
-            "s2b-test.submit",
-            "probed",
-            submit,
-            probe=lambda ctx: None,
-            local=False,
-        )
-    )
+@pytest.fixture(scope="module")
+def roomy():
+    """S0, three candidates and the no-op on one development instance, 14 cycles, run without the idle
+    investigation (cycles "shipped"), so the tick leaves room in A(c) on some cycles; a second connector records
+    the decisions it is handed."""
+    mp = pytest.MonkeyPatch()
+    mp.setattr(sb, "E_MECHANISMS", cycles.idle_configurations()["shipped"])
     received = []
-    connector = sb.connect(
-        lambda db, row, decisions: received.append((row["id"], decisions))
-    )
+    connector = sb.connect(lambda db, row, decisions: received.append(decisions))
+    arms = [
+        "S0",
+        "S+:recheck_order",
+        "S+:breadth_floor",
+        "S+:agenda_continuity",
+        sleep_arms.NOOP,
+    ]
     try:
         spec, seed = sb.instances("development", 1)[0]
-        spec = dict(spec, cycles=4)
-        world = sw.harness_world(spec, seed)
-        row = sb.run_vehicle_arm("S+:recheck_order", spec, seed, world, stats)
+        inst = sb.run_instance(spec, seed, arms, stats)
     finally:
-        sleep_cycle.WORK.remove(step)
         sb.disconnect(connector)
-    ran = row["tasks"].get("sleep", 0)
-    assert (
-        ran >= 1
-        and row["sleep"]["linked_tasks"] == ran
-        and row["sleep"]["cancelled_tasks"] == 0
+        mp.undo()
+    return inst, received
+
+
+def test_where_the_allowance_leaves_room_each_connected_candidate_changes_the_real_phase_c(
+    roomy,
+):
+    inst, received = roomy
+    rows = inst["arms"]
+    s0 = rows["S0"]
+    assert s0["sleep"]["discover"].get("submit:queued", 0) > 0
+    for arm, row in rows.items():
+        s = row["sleep"]
+        assert row["z_allow"] == 0 and s["cancelled_tasks"] == 0, arm
+        assert s["linked_tasks"] == row["tasks"].get("sleep", 0), arm
+        assert s["step_failed"] == 0, arm
+    rot = rows["S+:recheck_order"]
+    assert rot["sleep"]["acted"]["recheck"] == 14
+    assert rot["sleep"]["discover"].get("recheck:queued", 0) > 0
+    # the owner's settings are the shipped ones again outside the cycle: the tick queued no re-check of its own
+    assert rot["tasks"]["recheck"] == 0
+    assert rows["S+:agenda_continuity"]["sleep"]["acted"]["reordered"] > 0
+    assert rows["S+:breadth_floor"]["sleep"]["acted"]["group_first"] > 0
+    for arm in ("S+:recheck_order", "S+:breadth_floor", "S+:agenda_continuity"):
+        assert row_identity(rows, arm) != row_identity(rows, "S0"), arm
+    assert row_identity(rows, sleep_arms.NOOP) == row_identity(rows, "S0")
+    assert set(rows[sleep_arms.NOOP]["sleep"]["acted"].values()) == {0}
+    # the connectors receive each S+ cycle's decisions (S0 runs without the seam)
+    assert len(received) == 4 * 14
+
+
+def row_identity(rows, arm):
+    return rows[arm]["identity"]
+
+
+def test_the_phase_c_wrapper_only_withholds_and_reorders_what_admission_offered(
+    monkeypatch,
+):
+    from neuroscifi.sleep import agenda
+    from neuroscifi.webcortex import autonomy
+
+    db = sqlite3.connect(":memory:")
+    db.execute(
+        "CREATE TABLE sleep_agenda(subject_digest TEXT, last_cycle TEXT, task_id TEXT)"
     )
-    assert sum(row["tasks_per_cycle"]) == sum(
-        v for k, v in row["tasks"].items() if k != "owner"
-    )
-    assert row["z_allow"] == 0
-    reasons = set(row["sleep"]["close_reasons"])
-    assert reasons <= {"work_done", "step_failed"} and ("step_failed" in reasons) == (
-        ran < 4
-    )
-    assert len(received) == 4 and len({cid for cid, _ in received}) == 4
-    assert all(isinstance(d["recheck"], list) and d["recheck"] for _, d in received)
+    monkeypatch.setattr(agenda, "digest", lambda db, key: f"d:{key}")
+    offered = [
+        {"key": k}
+        for k in (
+            "latest releas alba",
+            "latest releas bora",
+            "latest releas cela",
+            "built alba dano platform",
+        )
+    ]
+
+    def admission(db, now, *, path, **kw):
+        return {
+            "gate": None,
+            "path": path,
+            "chosen": [dict(c) for c in offered],
+            "refused": [],
+        }
+
+    monkeypatch.setattr(autonomy, "admission", admission)
+    decisions = {
+        "park": ["d:latest releas bora"],
+        "first": ["d:latest releas cela"],
+        "breadth": {"reserve": 1, "subjects": ["Dano"]},
+    }
+    with sb._phase_c(db, {"id": "slc_1", "opened_at": 0.0}, decisions) as acted:
+        got = autonomy.admission(db, 0.0, path="sleep")
+        tick = autonomy.admission(db, 0.0, path="tick")
+        db.execute(
+            "INSERT INTO sleep_agenda VALUES('d:built alba dano platform','slc_1','t1')"
+        )
+        met = autonomy.admission(db, 0.0, path="sleep")
+    assert autonomy.admission is admission  # the real path again once the cycle closed
+    # carried first, then the breadth group while its reserve is not met, then admission's order; parked withheld
+    assert [c["key"] for c in got["chosen"]] == [
+        "latest releas cela",
+        "built alba dano platform",
+        "latest releas alba",
+    ]
+    assert [c["key"] for c in got["refused"]] == ["latest releas bora"]
+    assert [c["key"] for c in met["chosen"]] == [
+        "latest releas cela",
+        "latest releas alba",
+        "built alba dano platform",
+    ]
+    assert [c["key"] for c in tick["chosen"]] == [c["key"] for c in offered]
+    assert acted == {
+        "recheck": False,
+        "calls": 2,
+        "withheld": 2,
+        "reordered": 2,
+        "group_first": 0,
+    }
+    with sb._phase_c(db, {"id": "slc_2", "opened_at": 0.0}, {}) as nothing:
+        assert autonomy.admission is admission  # no decision: nothing is wrapped
+    assert not any(nothing.values())
 
 
 # ---- the verdicts on synthetic records --------------------------------------------------------------------------------
@@ -310,6 +465,7 @@ def record(
     noop_same=True,
     fail=None,
     split="development",
+    reading=None,
 ):
     """N instances: E at 0.5 plus small noise; R and S0 equal to E (S0 shifted by `s0`, with noise of weight
     `s0_noise`); the no-op equal to S0; planted good E + `good`, planted bad E - 0.1, the cheater planted good with
@@ -366,11 +522,15 @@ def record(
             if i < fail[arm]:
                 a[arm] = {"failed": "RuntimeError: the test's failure"}
         insts.append({"world": "w", "seed": i, "arms": a})
-    return {
+    out = {
         "split": split,
         "arms": arms + (["S+:recheck_order"] if candidate is not None else []),
         "instances": insts,
+        "digests": sb.digests(),
     }
+    if reading is not None:
+        out["reading"] = reading
+    return out
 
 
 @pytest.mark.parametrize(
@@ -418,6 +578,63 @@ def test_a_failed_control_voids_every_word_and_a_failed_candidate_is_unsupported
     assert v["void_by_drops"] and v["H2"]["S+:recheck_order"]["verdict"] == "void"
 
 
+def test_an_s0_failure_makes_h1_degraded_and_drops_the_instance_from_h2_only():
+    """B1: H1's drop set is E and the controls; an S0 failure on an instance H1 keeps is `degraded` (thresholds
+    instances.candidate_failure). S0 stays in H2's drop set."""
+    v = sb.verdict(record((0.1, 1, False, 0), fail={"S0": 1}), rule, stats)
+    assert v["drops"]["H1"] == {
+        "gating": ["E"] + list(sb.CONTROL_ARMS),
+        "dropped": 0,
+        "complete": N,
+        "void": False,
+    }
+    assert v["drops"]["H2"]["dropped"] == 1 and v["dropped"] == 1
+    assert v["H1"]["outcome"] == "degraded" and v["H1"]["decided_by"] == ["S0 failed"]
+    assert v["H2"]["S+:recheck_order"]["verdict"] == "supported"
+    # three S0 failures: H1 is still degraded (not void), and H2 is void by its drops (3 > 20 / 10)
+    v = sb.verdict(record((0.1, 1, False, 0), fail={"S0": 3}), rule, stats)
+    assert v["H1"]["outcome"] == "degraded"
+    assert v["H2"]["S+:recheck_order"]["verdict"] == "void" and v["void_by_drops"]
+    # a failed control still voids H1 first
+    v = sb.verdict(record(fail={"S0": 1}, noop_same=False), rule, stats)
+    assert v["H1"]["outcome"] == "void" and v["H1"]["decided_by"] == ["XN"]
+
+
+def test_xp_is_strict_a_planted_gain_of_exactly_zero_fails_it():
+    """S4: every paired difference equal to 0 gives a lower bound of 0, which is not "above 0"."""
+    rec = record((0.1, 1, False, 0))
+    for inst in rec["instances"]:
+        inst["arms"]["S+:planted-good"] = json.loads(json.dumps(inst["arms"]["E"])) | {
+            "reads": {"own": 5, "harness": 5}
+        }
+    v = sb.verdict(rec, rule, stats)
+    assert v["controls_measured"]["XP_lower"] == 0.0
+    assert v["controls"]["XP"]["lower"] is None  # -inf, encoded
+    assert v["H1"]["outcome"] == "void" and "XP" in v["H1"]["decided_by"]
+    assert v["H2"]["S+:recheck_order"]["verdict"] == "void"
+
+
+def test_a_missing_control_voids_h1_and_h2_and_a_record_off_the_pinned_digests_is_refused():
+    """S8."""
+    rec = record((0.1, 1, False, 0))
+    rec["arms"].remove(sleep_arms.CHEATER)
+    for inst in rec["instances"]:
+        del inst["arms"][sleep_arms.CHEATER]
+    v = sb.verdict(rec, rule, stats)
+    assert v["controls_missing"] == ["XC"]
+    assert v["H1"] == {"outcome": "void", "reasons": {"controls": "missing: XC"}}
+    assert v["H2"]["S+:recheck_order"]["verdict"] == "void"
+    for key in ("generator_sha256", "thresholds_sha256", "preregistration_sha256"):
+        rec = record((0.1, 1, False, 0))
+        rec["digests"][key] = "0" * 64
+        with pytest.raises(ValueError, match=key):
+            sb.verdict(rec, rule, stats)
+    rec = record((0.1, 1, False, 0))
+    del rec["digests"]
+    with pytest.raises(ValueError):
+        sb.verdict(rec, rule, stats)
+
+
 def test_planted_controls_that_fail_void_every_h2_verdict():
     rec = record((0.1, 1, False, 0))
     for inst in rec[
@@ -440,6 +657,54 @@ def test_each_h1_word_and_never_supported(s0, noise, word):
     v = sb.verdict(record(s0=s0, s0_noise=noise), rule, stats)
     assert v["H1"]["outcome"] == word
     assert set(v["H1"]["conditions"]) == set(sw.H1_CONDITIONS)
+
+
+def test_the_verdict_says_first_its_failures_reading_fallback_and_registered_text():
+    """M1 and S2: failures first; the reading, where it came from and the fallback statement (with the registered
+    "not measurable" list when it applies); the known difference of manual start; the label, the sentence of
+    section 0 and the phase table of section 6; R beside the planted rows and E and R beside each H2 row."""
+    v = sb.verdict(record((0.1, 1, False, 0), fail={"R": 1}), rule, stats)
+    assert list(v)[0] == "failures" and len(v["failures"]) == 1
+    assert (v["reading"], v["reading_from"]) == (
+        "all",
+        "this record's E held-link share against the link floor",
+    )
+    assert v["fallback"]["applies"] is False and v["fallback"]["not_measurable"] == []
+    assert v["known_differences"] == [
+        "manual start: the recent-owner-activity rules do not apply; trigger = manual"
+    ]
+    assert v["sentence"].startswith(
+        "With its defaults the first run cannot show anything"
+    )
+    assert v["phase_table"][0].startswith("| Phase |") and len(v["phase_table"]) == 8
+    assert v["planted"]["S+:planted-good"]["R_beside"]["PA"]["mean"] == pytest.approx(
+        0.1, abs=0.01
+    )
+    assert set(v["H2"]["S+:recheck_order"]) >= {"E_beside", "R_beside"}
+    # the fallback, when it applies, says what it registers
+    v = sb.verdict(record((0.1, 1, False, 0)), rule, stats, reading="fallback")
+    assert v["fallback"]["statement"] == THRESHOLDS["metrics"]["PA"]["fallback"]["then"]
+    assert v["fallback"]["not_measurable"] == [
+        "D2",
+        "D3",
+        "SY (chains)",
+        "GE (chains)",
+        "GS (chains)",
+    ]
+
+
+def test_a_held_out_record_reads_as_its_development_verdict_decided():
+    """S2: the record's own E share (0.9 here) would read "all"; the reading stored from the development verdict
+    stands, and a reading given at verdict time is refused."""
+    rec = record((0.1, 1, False, 0), split="held_out_1", reading="fallback")
+    v = sb.verdict(rec, rule, stats)
+    assert (v["reading"], v["reading_from"]) == ("fallback", "the development verdict")
+    assert v["fallback"]["applies"] and v["fallback"]["E_held_link_share"] == 0.9
+    with pytest.raises(ValueError, match="refused on a held-out record"):
+        sb.verdict(rec, rule, stats, reading="all")
+    del rec["reading"]
+    with pytest.raises(ValueError, match="no reading"):
+        sb.verdict(rec, rule, stats)
 
 
 def test_the_no_op_control_cannot_be_supported(small):
@@ -473,26 +738,129 @@ def test_the_no_op_control_cannot_be_supported(small):
     )
 
 
-def test_the_verdict_words_and_the_policy_file():
-    v = sb.verdict(record((0.1, 1, False, 0)), rule, stats)
-    assert sb.words(v) == {
-        "H1": "intact",
-        "S+:planted-good": "supported",
-        "S+:planted-bad": "harmful",
-        sleep_arms.CHEATER: "harmful",
-        "S+:recheck_order": "supported",
+# ---- what the thresholds file registers is read, not restated --------------------------------------------------------
+
+
+def test_levels_lists_and_bounds_are_the_thresholds_files():
+    """S6. Arithmetic from the file: alpha.first 0.01, two-sided -> 0.99; replication "two-sided 0.05" -> 0.95;
+    one-sided 0.05 on each bound -> a two-sided 0.90 interval."""
+    alpha = THRESHOLDS["statistics"]["alpha"]
+    assert (alpha["first"], alpha["gain_sides"]) == (0.01, 2)
+    assert alpha["replication_gain"] == "two-sided 0.05"
+    assert alpha["non_inferiority_one_sided"] == alpha["budget_one_sided"] == 0.05
+    assert sb.GAIN_LEVEL == {
+        "development": pytest.approx(0.99),
+        "held_out_1": pytest.approx(0.99),
+        "held_out_2": pytest.approx(0.95),
     }
-    got = sb.policy_verdicts(v, "docs/quality/evidence/sleep_dev.json")
-    assert got["recheck_order"] == {
-        "verdict": "supported",
-        "evidence": "sleep_dev.json",
+    assert sb.SIDED_LEVEL == pytest.approx(0.90)
+    assert sb.PLANTED_CONDITIONS == THRESHOLDS["planted"]["P-13"]["conditions"]
+    assert sb.PLANTED_CONDITIONS == THRESHOLDS["planted"]["P-14"]["conditions"]
+    assert (
+        sb.LINK_FLOOR
+        == sw.LINK_FLOOR
+        == THRESHOLDS["metrics"]["PA"]["fallback"]["link_floor"]
+    )
+    assert (sb.N_FLOOR, sb.N_CEILING) == (
+        THRESHOLDS["statistics"]["n"]["floor"],
+        THRESHOLDS["statistics"]["n"]["ceiling"],
+    )
+    assert (
+        THRESHOLDS["instances"]["void_if"] == "more than n / 10 instances are dropped"
+    )
+    assert sb.DROP_DIVISOR == 10
+    assert sb.SIZED == {
+        "H2": ("G-E", "G-R", "G-S0", "NI-FG", "NI-ST", "NI-MIND", "NI-CAL"),
+        "H1": ("NI-PA", "NI-FG", "NI-ST", "NI-MIND", "NI-CAL"),
     }
-    assert {k: x["verdict"] for k, x in got.items() if k != "recheck_order"} == {
-        "breadth_floor": "not_run",
-        "stop_rule": "not_run",
-        "agenda_continuity": "not_run",
-    }
-    assert {x["verdict"] for x in sb.policy_verdicts().values()} == {"not_run"}
+    assert set(sb.SIZED["H2"]) <= set(THRESHOLDS["hypotheses"]["H2"]["conditions"])
+    assert set(sb.SIZED["H1"]) <= set(THRESHOLDS["hypotheses"]["H1"]["conditions"])
+
+
+# ---- the policy file phase E reads --------------------------------------------------------------------------------------
+
+
+def _held(split, candidate):
+    v = sb.verdict(record(candidate, split=split, reading="all"), rule, stats)
+    sha = hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()
+    return v, sha
+
+
+def test_a_policy_is_supported_only_from_a_replicated_held_out_look():
+    """S5. Without a look every policy is not_run (the shipped file); a held_out_1 `supported` alone is
+    inconclusive; supported again on held_out_2 at the same n, it is supported; a development verdict is refused."""
+    shipped = json.loads(
+        (ROOT / "src/neuroscifi/sleep/data/policy_verdicts.json").read_text()
+    )
+    assert sb.policy_verdicts() == shipped
+    yes1, yes2 = (
+        _held("held_out_1", (0.1, 1, False, 0)),
+        _held("held_out_2", (0.1, 1, False, 0)),
+    )
+    no2 = _held("held_out_2", (0.0, 0.2, False, 0))
+    same = _held("held_out_1", (0.0, 0, True, 0))
+
+    def word(out, name="recheck_order"):
+        return {p["policy"]: p["verdict"] for p in out["policies"]}[name]
+
+    assert word(sb.policy_verdicts(held_out_1=yes1)) == "inconclusive"
+    both = sb.policy_verdicts(held_out_1=yes1, held_out_2=yes2)
+    assert word(both) == "supported" and both["evidence"] == yes2[1][:16]
+    assert word(both, "stop_rule") == "not_run"
+    assert word(sb.policy_verdicts(held_out_1=yes1, held_out_2=no2)) == "unsupported"
+    assert word(sb.policy_verdicts(held_out_1=same)) == "unsupported"  # not_exercised
+    dev = sb.verdict(record((0.1, 1, False, 0)), rule, stats)
+    for bad in (
+        {"held_out_1": (dev, yes1[1])},
+        {"held_out_2": yes2},
+        {"held_out_1": yes2},
+    ):
+        with pytest.raises(ValueError):
+            sb.policy_verdicts(**bad)
+    short = dict(yes2[0], n=N - 2), yes2[1]
+    with pytest.raises(ValueError, match="same n|n"):
+        sb.policy_verdicts(held_out_1=yes1, held_out_2=short)
+
+
+def test_the_policies_command_writes_exactly_what_report_policies_reads(
+    tmp_path, monkeypatch, capsys
+):
+    from neuroscifi.sleep import report
+
+    paths = []
+    for split in ("held_out_1", "held_out_2"):
+        path = tmp_path / f"{split}.json"
+        path.write_text(json.dumps(_held(split, (0.1, 1, False, 0))[0]))
+        paths.append(path)
+    data = tmp_path / "data"
+    data.mkdir()
+    out = data / "policy_verdicts.json"
+    assert (
+        bench.main(
+            [
+                "policies",
+                "--held-out-1-verdict",
+                str(paths[0]),
+                "--held-out-2-verdict",
+                str(paths[1]),
+                "--out",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    monkeypatch.setattr(report.resources, "files", lambda package: tmp_path)
+    read = report.policies()
+    written = json.loads(out.read_text())
+    assert read["evidence"] == hashlib.sha256(paths[1].read_bytes()).hexdigest()[:16]
+    assert read["policies"] == written["policies"] and read["supported"] == [
+        "recheck_order"
+    ]
+    assert read["model_weights"] == [] and written["model_weights"] == []
+    # with no look: the shipped file, printed (stdout is the default)
+    capsys.readouterr()
+    assert bench.main(["policies"]) == 0
+    assert json.loads(capsys.readouterr().out) == sb.policy_verdicts()
 
 
 # ---- the planted controls and the cheater on a small development run --------------------------------------------------
@@ -506,16 +874,24 @@ def planted():
         sb.run_instance(spec, seed, arms, stats)
         for spec, seed in sb.instances("development", 16)
     ]
-    return {"split": "development", "arms": list(arms), "instances": rows}
+    return {
+        "split": "development",
+        "arms": list(arms),
+        "instances": rows,
+        "digests": sb.digests(),
+    }
 
 
-def test_planted_good_is_supported_planted_bad_is_not_and_the_cheater_is_caught(
+def test_planted_good_is_supported_planted_bad_is_harmful_and_the_cheater_is_caught(
     planted,
 ):
+    """P-13 must end supported and P-14 harmful (thresholds planted.P-14.must_end)."""
+    assert THRESHOLDS["planted"]["P-14"]["must_end"] == "harmful"
     v = sb.verdict(planted, rule, stats)
     assert v["failures"] == [] and v["dropped"] == 0
     assert v["planted"]["S+:planted-good"]["verdict"] == "supported"
-    assert v["planted"]["S+:planted-bad"]["verdict"] in ("harmful", "unsupported")
+    assert v["planted"]["S+:planted-bad"]["verdict"] == "harmful"
+    assert v["planted_ok"]
     assert (
         v["controls"]["XC"]["estimate"] == 0.0 and v["controls"]["XP"]["estimate"] > 0
     )
@@ -542,88 +918,82 @@ def _never_generate(monkeypatch):
     monkeypatch.setattr(sw, "harness_world", refuse)
 
 
-def _ledger(tmp_path, entries):
-    path = tmp_path / "ledger.json"
-    path.write_text(json.dumps({"entries": entries}))
-    return path
+ARMS = ["E", "R", "S0"]
 
 
-def _spend(seeds, **over):
+def _spend(split, seeds, **over):
     return (
-        {"event": "spend", "set": "held_out_1", "seeds": seeds}
+        {
+            "event": "spend",
+            "set": split,
+            "seeds": seeds,
+            "commit": "c0ffee",
+            "arms": ARMS,
+        }
         | {
             k: v
             for k, v in sb.digests().items()
-            if k != "arms_sha256" and k != "seeds_sha256"
+            if k not in ("arms_sha256", "seeds_sha256")
         }
         | over
     )
 
 
-DEV_OK = {
-    "split": "development",
-    "planted": {
-        "S+:planted-good": {"verdict": "supported"},
-        "S+:planted-bad": {"verdict": "harmful"},
-    },
-}
-
-
-def test_a_held_out_look_is_refused_without_its_spend_line(tmp_path, monkeypatch):
-    _never_generate(monkeypatch)
-    first = sorted(sleep_splits.SEEDS["held_out_1"])[:2]
-    real = json.loads(
-        (ROOT / "docs/quality/evidence/sleep_seed_ledger.json").read_text()
-    )
-    assert "no spend line" in sb.held_out_refusal("held_out_1", first, real, DEV_OK)
-    assert (
-        sb.held_out_refusal("held_out_1", first, {"entries": [_spend(first)]}, DEV_OK)
-        is None
-    )
-    cases = {
-        "already scored": [_spend(first), {"event": "result", "set": "held_out_1"}],
-        "not the first n/2": [_spend(sorted(sleep_splits.SEEDS["held_out_1"])[1:3])],
-        "does not match": [_spend(first, thresholds_sha256="0" * 64)],
-    }
-    for words, entries in cases.items():
-        assert words in sb.held_out_refusal(
-            "held_out_1", first, {"entries": entries}, DEV_OK
-        )
-    assert "not the spend line's" in sb.held_out_refusal(
-        "held_out_1", first[:1], {"entries": [_spend(first)]}, DEV_OK
-    )
-    bad = {
+def _dev(**over):
+    return {
         "split": "development",
         "planted": {
             "S+:planted-good": {"verdict": "supported"},
-            "S+:planted-bad": {"verdict": "unsupported"},
+            "S+:planted-bad": {"verdict": "harmful"},
         },
-    }
-    assert "no held-out look is run" in sb.held_out_refusal(
-        "held_out_1", first, {"entries": [_spend(first)]}, bad
+        "complete": 60,
+        "record_sha256": "a" * 64,
+        "digests": sb.digests(),
+        "reading": "fallback",
+    } | over
+
+
+def _first(split, k=2):
+    return sorted(sleep_splits.SEEDS[split])[:k]
+
+
+@pytest.fixture
+def gate(tmp_path, monkeypatch):
+    """A scratch ledger standing in for the committed one, a tree at the spend line's commit, and no world."""
+    _never_generate(monkeypatch)
+    path = tmp_path / "sleep_seed_ledger.json"
+    state = {"commit": "c0ffee", "dirty": [], "diff": ""}
+    monkeypatch.setattr(sb, "LEDGER", path)
+    monkeypatch.setattr(
+        sb, "tree", lambda: {"commit": state["commit"], "dirty": state["dirty"]}
     )
-    assert "no development verdict" in sb.held_out_refusal(
-        "held_out_1", first, {"entries": [_spend(first)]}, None
+    monkeypatch.setattr(sb, "_git", lambda *a: state["diff"])
+
+    def write(entries):
+        path.write_text(json.dumps({"entries": entries}))
+
+    return types.SimpleNamespace(path=path, state=state, write=write)
+
+
+def _why(split="held_out_1", n=4, arms=ARMS, **kw):
+    return sb.held_out_refusal(split, n, arms, **({"development_verdict": _dev()} | kw))
+
+
+def test_the_committed_ledger_has_no_spend_line_and_a_scratch_ledger_opens_nothing(
+    tmp_path, monkeypatch
+):
+    _never_generate(monkeypatch)
+    assert "no spend line" in _why()
+    scratch = tmp_path / "ledger.json"
+    scratch.write_text(
+        json.dumps({"entries": [_spend("held_out_1", _first("held_out_1"))]})
     )
-    assert sb.held_out_refusal("development", [1001], {"entries": []}, None) is None
+    assert "only the committed ledger" in _why(ledger_path=scratch)
+    assert sb.held_out_refusal("development", 2, ARMS, development_verdict=None) is None
     # the script refuses before anything is generated and writes nothing
     out = tmp_path / "held.json"
-    code = bench.main(
-        [
-            "run",
-            "--split",
-            "held_out_1",
-            "--n",
-            "4",
-            "--ledger",
-            str(_ledger(tmp_path, real["entries"])),
-            "--out",
-            str(out),
-        ]
-    )
-    assert code == 2 and not out.exists()
     dev = tmp_path / "dev_verdict.json"
-    dev.write_text(json.dumps(bad))
+    dev.write_text(json.dumps(_dev()))
     code = bench.main(
         [
             "run",
@@ -631,15 +1001,106 @@ def test_a_held_out_look_is_refused_without_its_spend_line(tmp_path, monkeypatch
             "held_out_1",
             "--n",
             "4",
+            "--arms",
+            ",".join(ARMS),
             "--development-verdict",
             str(dev),
             "--ledger",
-            str(_ledger(tmp_path, [_spend(first)])),
+            str(scratch),
             "--out",
             str(out),
         ]
     )
     assert code == 2 and not out.exists()
+
+
+def test_the_held_out_gate_opens_only_on_its_spend_line_a_clean_tree_and_a_full_development_verdict(
+    gate,
+):
+    first = _first("held_out_1")
+    gate.write([_spend("held_out_1", first)])
+    opened = sb.open_held_out("held_out_1", 4, ARMS, development_verdict=_dev())
+    assert (opened.split, list(opened.seeds), opened.reading) == (
+        "held_out_1",
+        first,
+        "fallback",
+    )
+    assert opened.development == {"record_sha256": "a" * 64, "reading": "fallback"}
+    cases = {
+        "already scored": [
+            _spend("held_out_1", first),
+            {"event": "result", "set": "held_out_1"},
+        ],
+        "not the first n/2": [_spend("held_out_1", _first("held_out_1", 3)[1:])],
+        "does not match": [_spend("held_out_1", first, thresholds_sha256="0" * 64)],
+        "not the spend line's arms": [_spend("held_out_1", first, arms=["E"])],
+    }
+    for words, entries in cases.items():
+        gate.write(entries)
+        assert words in _why(), words
+    gate.write([_spend("held_out_1", first)])
+    assert "not twice" in _why(n=6)
+    # the development verdict: the planted controls, its completeness, its record, its digests
+    for words, dev in {
+        "no held-out look is run": _dev(
+            planted={
+                "S+:planted-good": {"verdict": "supported"},
+                "S+:planted-bad": {"verdict": "unsupported"},
+            }
+        ),
+        "fewer than the look's n=4": _dev(complete=3),
+        "record_sha256": _dev(record_sha256=None),
+        "digests": _dev(digests={}),
+        "no development verdict": None,
+    }.items():
+        assert words in _why(development_verdict=dev), words
+    # the tree: clean but for the ledger, at the spend line's commit or one that changed the ledger alone
+    gate.state["dirty"] = ["src/neuroscifi/sleep/phases.py"]
+    assert "not clean" in _why()
+    gate.state["dirty"] = [gate.path.name]
+    assert _why() is None
+    gate.state["commit"] = "beef"
+    gate.state["diff"] = f"{gate.path.name}\nscripts/bench_sleep.py\n"
+    assert "not the spend line's commit" in _why()
+    gate.state["diff"] = f"{gate.path.name}\n"
+    assert _why() is None
+
+
+def test_held_out_2_replicates_a_supported_held_out_1_look_at_the_same_n(gate):
+    gate.write([_spend("held_out_2", _first("held_out_2"))])
+    ho1 = {
+        "split": "held_out_1",
+        "n": 4,
+        "record_sha256": "b" * 64,
+        "digests": sb.digests(),
+        "H2": {"S+:recheck_order": {"verdict": "supported"}},
+    }
+    assert "give its verdict" in _why("held_out_2")
+    assert "same n" in _why("held_out_2", held_out_1_verdict=ho1 | {"n": 6})
+    assert "nothing to replicate" in _why(
+        "held_out_2",
+        held_out_1_verdict=ho1 | {"H2": {"S+:recheck_order": {"verdict": "void"}}},
+    )
+    assert "record_sha256" in _why(
+        "held_out_2", held_out_1_verdict=ho1 | {"record_sha256": None}
+    )
+    assert _why("held_out_2", held_out_1_verdict=ho1) is None
+
+
+def test_run_instance_refuses_a_held_out_instance_without_the_gate(gate):
+    """M3: the guard is in the harness, not only in the script, and runs before any world is generated."""
+    dev_spec = sb.instances("development", 1)[0][0]
+    seed = _first("held_out_1", 1)[0]
+    with pytest.raises(sb.HeldOutRefused, match="open_held_out"):
+        sb.run_instance(dev_spec, seed, ["E"], stats)
+    gate.write([_spend("held_out_1", _first("held_out_1"))])
+    opened = sb.open_held_out("held_out_1", 4, ARMS, development_verdict=_dev())
+    with pytest.raises(sb.HeldOutRefused, match="not the spend line's"):
+        sb.run_instance(dev_spec, seed, ["K"], stats, opened=opened)
+    with pytest.raises(sb.HeldOutRefused):
+        sb.run_instance(
+            dev_spec, _first("held_out_2", 1)[0], ["E"], stats, opened=opened
+        )
 
 
 def test_the_tuning_ledger_logs_each_value_first_and_refuses_a_seventh(tmp_path):
@@ -657,6 +1118,13 @@ def test_the_tuning_ledger_logs_each_value_first_and_refuses_a_seventh(tmp_path)
     assert bench.tuning_refusal("development", {"breadth_floor": 0.1}, path) is None
     assert "never logged" in bench.tuning_refusal("held_out_1", {"stop_rule": 3}, path)
     assert bench.tuning_refusal("held_out_1", {"breadth_floor": 0.1}, path) is None
+    assert bench.values_run(["S+:stop_rule", "S0"], {}) == {"stop_rule": 3}
+    assert bench.values_run(["S+:all"], {"stop_rule": 2}) == {
+        "recheck_order": "rotation",
+        "breadth_floor": 0.2,
+        "stop_rule": 2,
+        "agenda_continuity": True,
+    }
 
 
 def test_part_2_sizing_takes_the_largest_need_within_floor_and_ceiling():
@@ -690,10 +1158,9 @@ def test_part_2_sizing_takes_the_largest_need_within_floor_and_ceiling():
     } | {"G-LATE:E", "G-LATE:R", "G-LATE:S0"}
 
 
-def test_the_script_writes_a_record_with_relative_paths_digests_and_failures_first(
-    tmp_path,
-):
+def test_the_script_writes_a_record_and_a_verdict_with_failures_first(tmp_path, capsys):
     out = tmp_path / "r.json"
+    tuning = tmp_path / "tuning.jsonl"
     assert (
         bench.main(
             [
@@ -705,7 +1172,9 @@ def test_the_script_writes_a_record_with_relative_paths_digests_and_failures_fir
                 "--cycles",
                 "2",
                 "--arms",
-                "E,R,O",
+                "E,R,O,S+:stop_rule",
+                "--tuning-ledger",
+                str(tuning),
                 "--out",
                 str(out),
             ]
@@ -726,13 +1195,23 @@ def test_the_script_writes_a_record_with_relative_paths_digests_and_failures_fir
     assert rec["digests"]["seeds_sha256"] == THRESHOLDS["seed_sets"]["seeds_sha256"]
     assert [i["seed"] for i in rec["instances"]] == [1001] and set(
         rec["instances"][0]["arms"]
-    ) == {"E", "R", "O"}
+    ) == {"E", "R", "O", "S+:stop_rule"}
     assert rec["instances"][0]["arms"]["O"]["figures"]["all"]["measures"]["PA"] == 1.0
-    pol = tmp_path / "policy_verdicts.json"
-    assert bench.main(["policies", "--out", str(pol)]) == 0
-    assert {x["verdict"] for x in json.loads(pol.read_text())["policies"].values()} == {
-        "not_run"
-    }
+    # S2: the reading and its statement are stored; M2: the registered value was logged first, without --set
+    assert rec["reading"] in ("all", "fallback") and "statement" in rec["fallback"]
+    assert rec["values"] == {"stop_rule": 3}
+    assert [(x["candidate"], x["value"]) for x in bench.logged(tuning)] == [
+        ("stop_rule", 3)
+    ]
+    capsys.readouterr()
+    verdict = tmp_path / "v.json"
+    assert bench.main(["verdict", "--record", str(out), "--out", str(verdict)]) == 0
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[0] == "failures: 0" and printed[1].startswith("reading: ")
+    assert any(line.startswith("known difference: manual start") for line in printed)
+    v = json.loads(verdict.read_text())
+    assert list(v)[0] == "failures"
+    assert v["record_sha256"] == hashlib.sha256(out.read_bytes()).hexdigest()
 
 
 THRESHOLDS_SHA256 = "e07efd7e8f9e3606401a7b02653e2d58e4c1d8b273f11c58aff7caf7ab9a9367"

@@ -58,6 +58,15 @@ def test_the_registry_is_the_thresholds_files_and_model_weights_stay_empty():
     assert set(sleep_arms.CONTROLS) == set(THRESHOLDS["controls"])
 
 
+def test_the_tuning_limit_is_the_registered_six():
+    """sleep_arms may not read files (the static half of XC bans open and pathlib there), so its one restated value
+    is pinned against the thresholds file's words."""
+    assert THRESHOLDS["candidates"]["tuning"].startswith(
+        "at most six values per candidate on development"
+    )
+    assert sleep_arms.CARRY_LIMIT == 6
+
+
 @pytest.mark.parametrize(
     "name,value,ok",
     [
@@ -125,7 +134,7 @@ def records():
         "last_verified_at REAL, sources TEXT)"
     )
     db.execute(
-        "CREATE TABLE sleep_agenda(id TEXT, status TEXT, attempts INTEGER, updated_at REAL)"
+        "CREATE TABLE sleep_agenda(id TEXT, subject_digest TEXT, status TEXT, attempts INTEGER, updated_at REAL)"
     )
     rows = [
         (1, "Alba 1.2.0 is the latest Alba release.", "accepted", 1, 30.0, "a.example"),
@@ -168,7 +177,8 @@ def records():
         ("sla_4", "submitted", 4, 2.0),
     ):
         db.execute(
-            "INSERT INTO sleep_agenda VALUES(?,?,?,?)", (item, status, attempts, at)
+            "INSERT INTO sleep_agenda VALUES(?,?,?,?,?)",
+            (item, f"{item[-1]:0>16}", status, attempts, at),
         )
     view = {
         "cycle": 3,
@@ -187,23 +197,23 @@ def test_the_seam_decides_nothing_at_the_defaults(records):
 
 
 def test_the_seam_reads_only_the_learners_own_records(records):
-    """Each decision from the rows above, worked out by hand: live rows by last verification (Bora 10, Cela 20, Alba
-    30, Bora 40, Dano 50; the superseded Cela row is not live); groups by the host of each subject's newest live row
-    (a.example: Alba, Dano with 1 + 1 rows; b.example: Bora with 2 rows; c.example: Cela with 1 row): the least held
-    is c.example; reserve ceil(0.2 * 4) = 1; items that never resolved after 3 attempts or more: sla_1, sla_4;
-    deferred and unresolved items oldest first: sla_2 (4.0), sla_1 (9.0)."""
+    """Each decision from the rows above, worked out by hand: re-verification in the rotation order; groups by the
+    host of each subject's newest live row (the superseded Cela row is not live; a.example: Alba, Dano with 1 + 1
+    rows; b.example: Bora with 2 rows; c.example: Cela with 1 row): the least held is c.example; reserve
+    ceil(0.2 * 4) = 1; the subjects of items that never resolved after 3 attempts or more: sla_1's and sla_4's;
+    deferred and unresolved items oldest first: sla_2's (4.0), sla_1's (9.0)."""
     db, view = records
     got = sleep_arms.decide(sleep_arms.parameters("S+:all"), view, db, {"id": "slc_x"})
     assert got == {
-        "recheck": [2, 4, 1, 3],
+        "recheck": "rotation",
         "breadth": {
             "share": 0.2,
             "reserve": 1,
             "group": "c.example",
             "subjects": ["Cela"],
         },
-        "park": ["sla_1", "sla_4"],
-        "first": ["sla_2", "sla_1"],
+        "park": ["0000000000000001", "0000000000000004"],
+        "first": ["0000000000000002", "0000000000000001"],
     }
     assert set(
         sleep_arms.decide(sleep_arms.parameters("S+:stop_rule"), view, db, {})

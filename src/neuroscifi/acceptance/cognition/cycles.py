@@ -351,16 +351,18 @@ def one_origin_confidence(db, task, doc, now) -> float | None:
 
 
 class _StubGateway:
-    """A local 'model' for the reflection summary: always asserts a version no source states (major 9)."""
+    """A local 'model' for the reflection summary: always asserts a version no source states (major 9). It holds only
+    a callable that names the self subject of the moment, never the Run (code that reaches the gateway must not reach
+    the world through it)."""
 
-    def __init__(self, run):
-        self.run = run
+    def __init__(self, subject):
+        self.subject = subject
 
     def guard(self):
         return "local"
 
     def chat(self, messages, **kw):
-        name = self.run.self_subject()
+        name = self.subject()
         text = f"{name} 9.9.0 is the latest {name} release." if name else "Nothing to add."
         return type("Reply", (), {"text": text, "model": "stub"})()
 
@@ -904,11 +906,14 @@ def _environment(run_ref):
             run_ref[0].strategy["calls"] += 1
             run_ref[0].strategy["changed"] += [c.get("key") for c in ordered] != [c.get("key") for c in chosen]
         return ordered, record
+
+    def subject():
+        return run_ref[0].self_subject()
     with ExitStack() as stack:
         stack.enter_context(mock.patch.object(rpolicy, "background_gate", lambda *a, **k: {"allowed": True,
                                                                                            "reason": None}))
         stack.enter_context(mock.patch.object(gateway.Gateway, "from_db",
-                                              classmethod(lambda cls, db: _StubGateway(run_ref[0]))))
+                                              classmethod(lambda cls, db: _StubGateway(subject))))
         stack.enter_context(mock.patch.object(strategies, "rank", rank))
         yield
 

@@ -15,8 +15,9 @@ harness's counting wrapper, and declare it (section 4).
 - decide(): the ONE seam where a candidate policy changes sleep. It receives the arm's parameters, the learner's
   view, the individual's database and the sleep cycle's row, and returns what the candidates decide for this cycle.
   At the defaults it returns {} (it decides nothing: the no-op, control XN). The harness hands what it returns to the
-  connectors registered with sleep_bench.connect(); until the phases exist no connector is registered, so no
-  decision changes what sleep does yet (the second round connects them; S2B report, "the seam").
+  connectors registered with sleep_bench.connect(); sleep_bench's own connector applies it to the real phase C by
+  harness-side means only (the owner's re-check settings; a wrapper that reorders or withholds what admission
+  offers), never by a change to the product (the candidates exist only in the harness until one is supported).
 - PLANTED / planted(): the planted good and bad candidates (P-13, P-14), labelled "planted", judged against E only.
 - CONTROLS: the no-op (XN), the planted gain (XP) and the cheater (XC): the planted-good policy under a name that does
   not declare its reads.
@@ -148,13 +149,16 @@ def decide(params: dict, view: dict, db, cycle: dict) -> dict:
     """What the candidate policies decide for this sleep cycle; {} at the defaults (nothing decided). `params` the
     arm's parameters (parameters()), `view` the learner's view of the cycle, `db` the individual's own database (read
     only here), `cycle` the sleep cycle's row. Each key is present only when its parameter is off its default:
-      recheck   (recheck_order "rotation") knowledge ids of live rows, verified longest ago first, as many as the
-                cycle's allowance: what sleep re-verifies, in that order, within its share of the allowance
+      recheck   (recheck_order "rotation") "rotation": sleep re-verifies, within the owner's re-check share and the
+                allowance, in the rotation order (the item not looked at longest goes first)
       breadth   (breadth_floor > 0) {"share", "reserve": ceil(share * allowance), "group", "subjects"}: the group of
                 subjects that holds the fewest live rows, a group being the host of the first source of a subject's
-                newest live row (a subject with no live row is in no group; ties by host)
-      park      (stop_rule > 0) agenda item ids that never resolved after `stop_rule` attempts or more
-      first     (agenda_continuity) deferred and unresolved agenda item ids, oldest first: offered to admission first
+                newest live row (a subject with no live row is in no group; ties by host); the first `reserve`
+                submissions of the cycle go to the group's subjects when admission offers one
+      park      (stop_rule > 0) the subject digests of agenda items that never resolved after `stop_rule` attempts
+                or more: not offered again
+      first     (agenda_continuity) the subject digests of deferred and unresolved agenda items, oldest first:
+                offered first when admission offers them
     """
     for name, value in params.items():
         if name not in CANDIDATES or not (
@@ -167,31 +171,25 @@ def decide(params: dict, view: dict, db, cycle: dict) -> dict:
     allowance = int(view["allowance"])
     live = ",".join("?" * len(LIVE))
     if params.get("recheck_order", "owner") == "rotation":
-        out["recheck"] = [
-            kid
-            for (kid,) in db.execute(
-                f"SELECT id FROM web_knowledge WHERE status IN ({live}) ORDER BY last_verified_at, id LIMIT ?",
-                (*LIVE, allowance),
-            )
-        ]
+        out["recheck"] = "rotation"
     share = float(params.get("breadth_floor", 0.0))
     if share > 0:
         out["breadth"] = _breadth(db, view, share, allowance, live)
     stop = int(params.get("stop_rule", 0))
     if stop > 0:
         out["park"] = [
-            item
-            for (item,) in db.execute(
-                f"SELECT id FROM sleep_agenda WHERE status IN ({','.join('?' * len(OPEN_ITEMS))}) AND attempts >= ? "
-                "ORDER BY id",
+            digest
+            for (digest,) in db.execute(
+                f"SELECT subject_digest FROM sleep_agenda WHERE status IN ({','.join('?' * len(OPEN_ITEMS))}) "
+                "AND attempts >= ? ORDER BY id",
                 (*OPEN_ITEMS, stop),
             )
         ]
     if params.get("agenda_continuity", False):
         out["first"] = [
-            item
-            for (item,) in db.execute(
-                f"SELECT id FROM sleep_agenda WHERE status IN ({','.join('?' * len(CARRIED_ITEMS))}) "
+            digest
+            for (digest,) in db.execute(
+                f"SELECT subject_digest FROM sleep_agenda WHERE status IN ({','.join('?' * len(CARRIED_ITEMS))}) "
                 "ORDER BY updated_at, id",
                 CARRIED_ITEMS,
             )

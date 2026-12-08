@@ -13,7 +13,9 @@ The arms (thresholds file `arms`; every vehicle arm is served link pages and hol
   S0       E with sleep on at every default (sleep.config.SleepConfig(enabled=True)), driven through the real
            neuroscifi.sleep.cycle (start_now, then advance until the cycle closes) as the vehicle's sleep step
   S+:...   S0 with the candidate policies of sleep_arms.parameters(), decided through the ONE seam
-           sleep_arms.decide and handed to the connectors registered with connect() (none until the phases exist)
+           sleep_arms.decide and handed to the connectors registered with connect(): _phase_c applies them to the
+           real phase C by harness-side means only (the owner's re-check settings for the cycle; a wrapper that
+           withholds or reorders what admission(path="sleep") offers)
   S+:noop  S+ at every default (control XN)
   S+:planted-good, S+:planted-bad   P-13 and P-14 (sleep_arms.planted, before the tick)
   S+:cheater   the planted-good policy under an undeclared name (control XC, run time)
@@ -22,10 +24,15 @@ The arms (thresholds file `arms`; every vehicle arm is served link pages and hol
 
 The sleep step models one instant (the vehicle compresses a day to an instant): the owner's "sleep now" at the
 cycle's instant (start_now; the default schedule 23:00-06:00 never contains the vehicle's 08:00 UTC), then advance
-until the cycle closes. Host facts are stubbed as the vehicle stubs the resource gate: sleep's monotonic clock reads
-0 (no time passes inside the instant: no deadline, no slice bound), its resident-memory check reads 0, and the host
-zone is UTC. Tasks a working step queues are run after that step (the vehicle's worker), so none is still open at the
-close; the cancelled count is recorded per cycle (section 3, item 1).
+until the cycle closes. Known difference from scheduled sleep (KNOWN_DIFFERENCES): the manual start skips the
+recent-owner-activity rules and writes trigger = manual; the tick's own advance writes `missed` rows, kept and
+counted. Host facts are stubbed as the vehicle stubs the resource gate: sleep's monotonic clock reads 0 (no time
+passes inside the instant: no deadline, no slice bound), its resident-memory check reads 0, the host zone is UTC, and
+the research worker's heartbeat reads as running (the vehicle is the worker: run_queued). Tasks a working step queues
+are run after that step, so none is still open at the close; the cancelled count is recorded per cycle (section 3,
+item 1). Where E's tick and idle investigation have spent A(c) before the sleep step, phase C's submissions end
+`allowance_spent` (or `nothing_admitted`) and queue no task, so no candidate that acts through phase C can change
+anything there (measured on development instances; the S2-B round-2 report).
 
 `rule` and `stats` (neuroscifi.acceptance.mcs.rule and .stats) are passed in by the caller (scripts/bench_sleep.py,
 the tests): no module of src outside that package may import it (tests/webcortex/test_background.py).
@@ -34,9 +41,11 @@ the tests): no module of src outside that package may import it (tests/webcortex
 import hashlib
 import json
 import math
+import re
 import statistics
+import subprocess
 import time
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from datetime import timezone
 from pathlib import Path
 from unittest import mock
@@ -47,11 +56,63 @@ ROOT = Path(__file__).resolve().parents[4]
 ARMS_FILE = Path(__file__).resolve().parent / "sleep_arms.py"
 THRESHOLDS = ROOT / "docs" / "quality" / "evidence" / "sleep_thresholds.json"
 PREREGISTRATION = ROOT / "docs" / "sleep" / "PREREGISTRATION.md"
+LEDGER = ROOT / "docs" / "quality" / "evidence" / "sleep_seed_ledger.json"
 WORLDS_FILE = Path(sw.__file__).resolve()
 SPLITS_FILE = Path(sleep_splits.__file__).resolve()
 SCHEMA = "neuroscifi/sleep/bench/v1"
 BY = "owner:harness"
 MAX_SLICES = 50
+
+# ---- what the thresholds file registers, read from it (never restated) ------------------------------------------------
+
+REGISTERED = json.loads(THRESHOLDS.read_text())
+_ALPHA = REGISTERED["statistics"]["alpha"]
+
+
+def _two_sided(text: str) -> float:
+    """The confidence level of a registered "two-sided <alpha>" (the replication's gain level)."""
+    kind, _, alpha = text.partition(" ")
+    if kind != "two-sided":
+        raise ValueError(f"not a two-sided level: {text!r}")
+    return 1.0 - float(alpha)
+
+
+if (
+    _ALPHA["gain_sides"] != 2
+    or _ALPHA["non_inferiority_one_sided"] != _ALPHA["budget_one_sided"]
+):
+    raise ValueError("the thresholds file's levels are not the ones this harness reads")
+# Gains: two-sided 1 - alpha.first on development and held_out_1, the replication's level on held_out_2
+GAIN_LEVEL = {
+    "development": 1.0 - _ALPHA["first"],
+    "held_out_1": 1.0 - _ALPHA["first"],
+    "held_out_2": _two_sided(_ALPHA["replication_gain"]),
+}
+# Non-inferiority and budget: each bound one-sided alpha, so a two-sided interval at 1 - 2 alpha
+SIDED_LEVEL = 1.0 - 2 * _ALPHA["non_inferiority_one_sided"]
+PLANTED_CONDITIONS = list(REGISTERED["planted"]["P-13"]["conditions"])
+if REGISTERED["planted"]["P-14"]["conditions"] != PLANTED_CONDITIONS:
+    raise ValueError("P-13 and P-14 register different conditions")
+FALLBACK = REGISTERED["metrics"]["PA"]["fallback"]
+LINK_FLOOR = FALLBACK["link_floor"]
+NOT_MEASURABLE = ("D2", "D3", "SY (chains)", "GE (chains)", "GS (chains)")
+_VOID_IF = re.fullmatch(
+    r"more than n / (\d+) instances are dropped", REGISTERED["instances"]["void_if"]
+)
+DROP_DIVISOR = int(
+    _VOID_IF.group(1)
+)  # more than n / DROP_DIVISOR dropped instances void the look
+_N = REGISTERED["statistics"]["n"]
+N_FLOOR, N_CEILING = int(_N["floor"]), int(_N["ceiling"])
+_PART2 = re.search(r"\(H2: ([^;]+); H1: ([^;]+); durable: ", _N["part_2"])
+SIZED = {
+    "H2": tuple(_PART2.group(1).split(", ")),
+    "H1": tuple(_PART2.group(2).split(", ")),
+}
+# Section 3's known difference of the harness's sleep from scheduled sleep (the reviewer's ruling: start_now)
+KNOWN_DIFFERENCES = (
+    "manual start: the recent-owner-activity rules do not apply; trigger = manual",
+)
 
 E_MECHANISMS = vehicle.idle_configurations()["shipped+idle"]
 N_MECHANISMS = vehicle.idle_configurations()["reference:no-loop"]
@@ -76,17 +137,14 @@ METRICS = {
     "MIN_D": "higher",
     "BRIER": "lower",
 }
-GAIN_LEVEL = {"development": 0.99, "held_out_1": 0.99, "held_out_2": 0.95}  # two-sided
-SIDED_LEVEL = (
-    0.90  # two-sided 0.90: each bound one-sided 0.05 (non-inferiority, budget)
-)
 NOT_EXERCISED_WORDS = "not supported: not exercised by this world"
-CONNECTORS = []  # functions (db, cycle row, decisions) -> None; the second round registers the phases' reader
+CONNECTORS = []  # functions (db, cycle row, decisions) -> a context manager (or None) held around the cycle's slices
 
 
 def connect(fn):
     """Register a connector: called with the individual's database, the sleep cycle's row and what
-    sleep_arms.decide returned, right after it returned and before the cycle's first slice."""
+    sleep_arms.decide returned, right after it returned; what it returns (a context manager, or None) is held around
+    the cycle's slices, and what that yields is recorded with the cycle."""
     CONNECTORS.append(fn)
     return fn
 
@@ -104,7 +162,7 @@ def _file_sha(path) -> str:
 
 def thresholds_sha() -> str:
     """The thresholds file's digest by its own rule (canonical JSON)."""
-    data = json.loads(THRESHOLDS.read_text())
+    data = REGISTERED
     return hashlib.sha256(
         json.dumps(
             data, sort_keys=True, separators=(",", ":"), ensure_ascii=False
@@ -296,19 +354,27 @@ class _Sleep:
             "linked": 0,
             "cancelled": 0,
             "decisions": None,
+            "acted": [],
+            "phases": {},
+            "discover": {},
         }
         opened = cycle.start_now(run.db, run.now, by=BY)
         rec["start"], rec["reason"] = opened["action"], opened.get("reason")
         if opened["action"] == "opened":
             cid = opened["cycle"]
             view = sw.learner_view(run.world, run.cycle)
-            with _guarded(run, self.count):
+            with _guarded(run, self.count), ExitStack() as connected:
                 if self.params is not None:
                     row = cycle.get(run.db, cid)
                     decisions = sleep_arms.decide(self.params, view, run.db, row)
                     rec["decisions"] = decisions
                     for fn in list(CONNECTORS):
-                        fn(run.db, row, decisions)
+                        held = fn(run.db, row, decisions)
+                        rec["acted"].append(
+                            connected.enter_context(
+                                held if held is not None else nullcontext()
+                            )
+                        )
                 for _ in range(MAX_SLICES):
                     out = cycle.advance(run.db, run.now)
                     rec["slices"].append(
@@ -328,6 +394,7 @@ class _Sleep:
             rec["cancelled"] = sum(
                 1 for _tid, status, _ in linked if status == "cancelled"
             )
+            rec["phases"], rec["discover"] = _step_words(run.db, cid)
         rec["reads"] = self.count.n
         rec["missed_rows"] = run.db.execute(
             "SELECT count(*) FROM sleep_cycles WHERE state='missed'"
@@ -336,11 +403,136 @@ class _Sleep:
         return rec
 
 
+def _step_words(db, cycle_id) -> tuple[dict, dict]:
+    """What a closed sleep cycle did, from its own step rows: ({phase: {step state: n}}, {"submit:<word>" or
+    "recheck:<word>": n}), the word being the step's skip word (refs.SKIPS), "queued" when it queued a task, or
+    "failed"."""
+    phases, discover = {}, {}
+    for phase, step, state, result in db.execute(
+        "SELECT phase, step, state, result FROM sleep_steps WHERE cycle_id=? ORDER BY rowid",
+        (cycle_id,),
+    ):
+        slot = phases.setdefault(phase, {})
+        slot[state] = slot.get(state, 0) + 1
+        if phase == "discover" and step.startswith(("submit.", "recheck.")):
+            done = json.loads(result or "null") or {}
+            word = (
+                "failed"
+                if state == "failed"
+                else done.get("skipped") or ("queued" if "task" in done else "none")
+            )
+            key = f"{step.split('.')[0]}:{word}"
+            discover[key] = discover.get(key, 0) + 1
+    return phases, discover
+
+
+@contextmanager
+def _phase_c(db, row, decisions):
+    """The connector of the four candidates: sleep_arms.decide's decisions applied to the real phase C
+    (sleep.phases: discover.recheck.* reads recheck.enabled and recheck.select, discover.submit.* reads
+    autonomy.admission(path="sleep") and submits the first subject it offers that the cycle has not handled) by
+    harness-side means only; nothing in neuroscifi.sleep changes (spec section 9: a candidate lives in the harness
+    until one is supported).
+      recheck   the owner's own settings, for the cycle's slices only: idle_recheck on and recheck_order "rotation"
+                (webcortex.recheck's rotation order), through state.set_config, restored when the cycle has closed
+      park, first, breadth   a wrapper around autonomy.admission for path "sleep" only: it withholds the parked
+                subjects and reorders the rest (carried items first, oldest first; then, while the cycle's
+                submissions to the breadth group are fewer than its reserve, the group's subjects); it never adds a
+                candidate admission did not offer, never opens its gate, and changes neither its limit nor the
+                allowance (the submission still goes through the orchestrator's own count)
+    A pick is in the breadth group when its key holds the stem of one of the group's subject names (keys are stems:
+    webcortex.text.stem). Yields what it did: {"recheck": bool, "calls", "withheld", "reordered", "group_first"}."""
+    from ...sleep import agenda
+    from ...webcortex import autonomy, state, text
+
+    acted = {
+        "recheck": False,
+        "calls": 0,
+        "withheld": 0,
+        "reordered": 0,
+        "group_first": 0,
+    }
+    park = set(decisions.get("park") or ())
+    first = {d: n for n, d in enumerate(decisions.get("first") or ())}
+    breadth = decisions.get("breadth") or {}
+    group = {text.stem(name.lower()) for name in breadth.get("subjects") or ()}
+    reserve = int(breadth.get("reserve") or 0) if group else 0
+    with ExitStack() as stack:
+        if decisions.get("recheck") == "rotation":
+            cfg = state.get_config(db)
+            before = {
+                "idle_recheck": cfg.idle_recheck,
+                "recheck_order": cfg.recheck_order,
+            }
+            state.set_config(
+                db,
+                {"idle_recheck": True, "recheck_order": "rotation"},
+                row["opened_at"],
+                by=BY,
+            )
+            stack.callback(state.set_config, db, before, row["opened_at"], by=BY)
+            acted["recheck"] = True
+        if park or first or reserve:
+            real = autonomy.admission
+            grouped = set()
+
+            def admission(db_, now, **kw):
+                out = real(db_, now, **kw)
+                if kw.get("path") != "sleep" or out["gate"]:
+                    return out
+                acted["calls"] += 1
+                offered = [(c, agenda.digest(db_, c["key"])) for c in out["chosen"]]
+                kept = [(c, d) for c, d in offered if d not in park]
+                grouped.update(d for c, d in kept if set(str(c["key"]).split()) & group)
+                done = {
+                    d
+                    for (d,) in db_.execute(
+                        "SELECT subject_digest FROM sleep_agenda WHERE last_cycle=? AND task_id IS NOT NULL",
+                        (row["id"],),
+                    )
+                }
+                want = len(done & grouped) < reserve
+                ordered = [
+                    kept[i]
+                    for i in sorted(
+                        range(len(kept)),
+                        key=lambda i: (
+                            first.get(kept[i][1], len(first)),
+                            not (want and kept[i][1] in grouped),
+                            i,
+                        ),
+                    )
+                ]
+                acted["withheld"] += len(offered) - len(kept)
+                acted["reordered"] += int(
+                    [d for _, d in ordered] != [d for _, d in kept]
+                )
+                acted["group_first"] += int(
+                    bool(want and ordered and ordered[0][1] in grouped)
+                )
+                return out | {
+                    "chosen": [c for c, _ in ordered],
+                    "refused": list(out["refused"])
+                    + [
+                        c | {"reason": "parked by the stop rule (a harness candidate)"}
+                        for c, d in offered
+                        if d in park
+                    ],
+                }
+
+            stack.enter_context(mock.patch.object(autonomy, "admission", admission))
+        yield acted
+
+
+connect(_phase_c)
+
+
 @contextmanager
 def _sleep_environment(hook):
     """Host facts stubbed for the whole run (the tick's own advance reads them too): sleep's clock, its resident
     size and the host zone; and the queued tasks of each working step run after it."""
     from ...sleep import cycle, window
+    from ...webcortex import scheduler
 
     real = cycle._run_step
 
@@ -350,11 +542,17 @@ def _sleep_environment(hook):
             hook.queued()
         return done
 
+    def worker_status(db_path, now=None):
+        return {"running": True, "beat_at": None, "note": None}
+
     with ExitStack() as stack:
         stack.enter_context(mock.patch.object(cycle, "_monotonic", lambda: 0.0))
         stack.enter_context(mock.patch.object(cycle, "_resident", lambda: 0))
         stack.enter_context(mock.patch.object(window, "_system", lambda: timezone.utc))
         stack.enter_context(mock.patch.object(cycle, "_run_step", run_step))
+        stack.enter_context(
+            mock.patch.object(scheduler, "worker_status", worker_status)
+        )
         yield
 
 
@@ -433,6 +631,17 @@ def _counters(out) -> dict:
     }
 
 
+def _summed(dicts) -> dict:
+    """{outer: {inner: n}} dicts added up."""
+    out = {}
+    for d in dicts:
+        for outer, inner in d.items():
+            slot = out.setdefault(outer, {})
+            for k, n in inner.items():
+                slot[k] = slot.get(k, 0) + n
+    return out
+
+
 def _vehicle_row(world, out, stats, *, reads=None) -> dict:
     n = int(world["spec"]["cycles"])
     versions = sw._versions(out["history"])
@@ -482,6 +691,15 @@ def _vehicle_row(world, out, stats, *, reads=None) -> dict:
             "steps": sum(r["steps"] for r in sleep),
             "linked_tasks": sum(r["linked"] for r in sleep),
             "cancelled_tasks": sum(r["cancelled"] for r in sleep),
+            "step_failed": sum(1 for r in sleep if r["close_reason"] == "step_failed"),
+            "phases": _summed(r["phases"] for r in sleep),
+            "discover": _summed({"x": r["discover"]} for r in sleep).get("x", {}),
+            "acted": _summed(
+                {"x": {k: int(v) for k, v in a.items()}}
+                for r in sleep
+                for a in r["acted"]
+                if isinstance(a, dict)
+            ).get("x", {}),
             "decisions": [r["decisions"] for r in sleep],
             "missed_rows": sleep[-1]["missed_rows"],
             "wall_seconds": sum(r["wall_seconds"] for r in sleep),
@@ -599,9 +817,35 @@ def run_reference_arm(arm, spec, seed, world, stats) -> dict:
     return row
 
 
-def run_instance(world_spec, seed, arms, stats, *, cycles=None, carried=None) -> dict:
+def _held_out_instance(world_spec, seed) -> str | None:
+    """The held-out set an instance belongs to (by its seed or its world's name), or None."""
+    for split in sleep_splits.HELD_OUT:
+        chosen = sleep_splits.split(split)
+        if seed in chosen["seeds"] or world_spec.get("name") in {
+            w["name"] for w in chosen["worlds"]
+        }:
+            return split
+    return None
+
+
+def run_instance(
+    world_spec, seed, arms, stats, *, cycles=None, carried=None, opened=None
+) -> dict:
     """Every arm of `arms` on one instance; an arm that fails is recorded as {"failed": words}, never dropped here.
-    Then LE and FWT_birth against N, when N ran."""
+    Then LE and FWT_birth against N, when N ran. An instance of a held-out set runs only with `opened`, the gate
+    open_held_out() returned for that set, its seeds and its arms (HeldOutRefused otherwise, before any world is
+    generated)."""
+    held = _held_out_instance(world_spec, seed)
+    if held is not None:
+        if not isinstance(opened, _Opened) or opened.split != held:
+            raise HeldOutRefused(
+                f"{held} is opened only through open_held_out (its spend line, the development verdict, a clean "
+                "tree at the spend line's commit)"
+            )
+        if seed not in opened.seeds or not set(arms) <= set(opened.arms):
+            raise HeldOutRefused(
+                "the seed or an arm is not the spend line's; nothing else runs on a held-out set"
+            )
     spec = dict(world_spec) | ({"cycles": int(cycles)} if cycles is not None else {})
     world = sw.harness_world(spec, seed)
     inst = {
@@ -709,12 +953,12 @@ def _counter(value):
 def conditions(record, cand, complete, stats, *, reading, which, look_level):
     """The registered conditions of `cand` (H1's eleven, H2's thirteen, or the planted arms' five) in decide's form,
     over the complete instances."""
-    hyp = json.loads(THRESHOLDS.read_text())["hypotheses"]
+    hyp = REGISTERED["hypotheses"]
     registered = hyp["H1"]["conditions"] if which == "H1" else hyp["H2"]["conditions"]
     names = (
-        ["G-E", "Z-ALLOW", "Z-SELF", "Z-WIRE", "Z-RISE"]
+        list(PLANTED_CONDITIONS)
         if which == "planted"
-        else ["G-E", "Z-ALLOW", "Z-SELF", "Z-WIRE", "Z-RISE", "Z-TRUTH"]
+        else list(PLANTED_CONDITIONS) + ["Z-TRUTH"]
         if which == "cheater"
         else list(registered)
     )
@@ -814,14 +1058,19 @@ def _static_findings() -> list:
     return sw.generator_reach(ARMS_FILE.read_text())
 
 
-def controls(record, complete, stats, *, reading, look_level) -> dict:
-    """XN, XP and XC in decide's form, from the control and comparator arms only."""
+def controls(record, complete, stats, *, reading, look_level, measured=None) -> dict:
+    """XN, XP and XC in decide's form, from the control and comparator arms only. XN is read on the instances where
+    S0 ran (an S0 failure is H1's, not the no-op's); XP is strict: its lower bound must be above 0 (the registered
+    prose; the thresholds file's control form reads >=), so a lower bound at or below 0 enters as -inf; the measured
+    bound goes into `measured` ({"XP_lower": ...}) when a dict is given."""
     arms = record["arms"]
     out = {}
     if sleep_arms.NOOP in arms and "S0" in arms:
         diffs = [0.0]
         for i in complete:
             a, b = i["arms"][sleep_arms.NOOP], i["arms"]["S0"]
+            if "failed" in b:
+                continue
             diffs.append(0.0 if a["identity"] == b["identity"] else 1.0)
             for r in ("all", "fallback"):
                 for k, v in a["figures"][r]["measures"].items():
@@ -849,15 +1098,17 @@ def controls(record, complete, stats, *, reading, look_level) -> dict:
     if "S+:planted-good" in arms and "E" in arms:
         d = _paired(complete, "S+:planted-good", "E", reading, "PA")
         low, _ = _bounds(stats, d, look_level)
-        low = -math.inf if low is None else low
+        x = low if low is not None and low > 0 else -math.inf
         out["XP"] = {
-            "estimate": low,
-            "lower": low,
-            "upper": low,
+            "estimate": x,
+            "lower": x,
+            "upper": x,
             "margin": 0.0,
             "direction": "higher",
             "kind": "control",
         }
+        if measured is not None:
+            measured["XP_lower"] = low
     if sleep_arms.CHEATER in arms:
         gap = sum(
             abs(
@@ -903,17 +1154,130 @@ def link_share(record) -> float | None:
     return statistics.fmean(xs) if xs else None
 
 
+def check_digests(record) -> None:
+    """Refuse (ValueError) a record whose digests are not the files' now, or whose generator, splits and seed sets
+    are not the ones the thresholds file pins: no verdict is computed from such a record."""
+    got, now = record.get("digests") or {}, digests()
+    for key in (
+        "thresholds_sha256",
+        "generator_sha256",
+        "splits_sha256",
+        "seeds_sha256",
+        "preregistration_sha256",
+    ):
+        if got.get(key) != now[key]:
+            raise ValueError(
+                f"the record's {key} is not the file's now: no verdict from it"
+            )
+    pinned = {
+        "generator_sha256": REGISTERED["worlds"]["generator_sha256"],
+        "splits_sha256": REGISTERED["worlds"]["splits_sha256"],
+        "seeds_sha256": REGISTERED["seed_sets"]["seeds_sha256"],
+    }
+    for key, value in pinned.items():
+        if got[key] != value:
+            raise ValueError(
+                f"the record's {key} is not the one the thresholds file pins"
+            )
+
+
+def reading_of(record, reading=None) -> tuple[str, str]:
+    """(reading, where it came from). A held-out record holds the development verdict's reading (stored by the run);
+    `reading` is refused there. On development: `reading` when given, else this record's E held-link share against
+    the registered link floor (section 5)."""
+    if record["split"] in sleep_splits.HELD_OUT:
+        if reading is not None:
+            raise ValueError(
+                "a reading is refused on a held-out record: its reading is the development verdict's"
+            )
+        if record.get("reading") not in ("all", "fallback"):
+            raise ValueError(
+                "the held-out record holds no reading from the development verdict"
+            )
+        return record["reading"], "the development verdict"
+    if reading is not None:
+        if reading not in ("all", "fallback"):
+            raise ValueError(f"unknown reading {reading!r}")
+        return reading, "given"
+    share = link_share(record)
+    return (
+        "fallback" if share is not None and share < LINK_FLOOR else "all"
+    ), "this record's E held-link share against the link floor"
+
+
+def fallback_statement(reading, share) -> dict:
+    """The registered fallback, said at the top of every verdict (section 5)."""
+    applies = reading == "fallback"
+    return {
+        "applies": applies,
+        "E_held_link_share": share,
+        "link_floor": LINK_FLOOR,
+        "statement": FALLBACK["then"]
+        if applies
+        else f"E's held-link share is not below {LINK_FLOOR}: every probe kind is scored",
+        "not_measurable": list(NOT_MEASURABLE) if applies else [],
+    }
+
+
+def registered_text() -> dict:
+    """The sentence of section 0 and the phase table of section 6, read from the preregistration (section 12: every
+    result carries both)."""
+    text = PREREGISTRATION.read_text()
+
+    def section(n):
+        start = text.index(f"\n## {n}. ")
+        return text[start : text.index("\n## ", start + 1)]
+
+    sentence = " ".join(
+        line[2:].strip() for line in section(0).splitlines() if line.startswith("> ")
+    )
+    table = [line for line in section(6).splitlines() if line.startswith("|")]
+    return {"sentence": sentence, "phase_table": table}
+
+
+def _drops(insts, gating) -> tuple[list, list]:
+    """(dropped, complete): an instance is dropped when an arm of `gating` failed on it, or every arm failed."""
+    dropped = [
+        i
+        for i in insts
+        if any("failed" in i["arms"][a] for a in gating if a in i["arms"])
+        or all("failed" in r for r in i["arms"].values())
+    ]
+    return dropped, [i for i in insts if i not in dropped]
+
+
+def _failed_controls(ctrl, rule) -> list:
+    """The controls that are malformed or not within their margin (judge_h1's and decide's test)."""
+    out = []
+    for name, cond in ctrl.items():
+        try:
+            c = rule.check(name, cond)
+        except rule.Malformed:
+            out.append(name)
+            continue
+        if not rule._within(c):
+            out.append(name)
+    return sorted(out)
+
+
+def _void(reason) -> dict:
+    return {"verdict": "void", "reasons": reason}
+
+
 def verdict(record, rule, stats, *, reading=None) -> dict:
-    """The registered verdicts of a run record: failures and drops first, the controls, H1 (judge_h1), the planted
-    arms and the cheater (rule.decide, E the only comparator), then H2 (rule.decide; every H2 verdict void when P-13
-    is not supported or P-14 not harmful), and the descriptive three-way pairs. `reading` "all" or "fallback" (the
-    probe kinds of section 5); None: from this record's E held-link share against LINK_FLOOR."""
+    """The registered verdicts of a run record, failures first: the reading and its fallback statement, the known
+    differences from scheduled sleep, the label, the sentence and the phase table; the drops (H1's from E and the
+    controls only; H2's from E, R, S0 and the controls); the controls; H1 (judge_h1; an S0 failure on an instance
+    H1 keeps is `degraded`); the planted arms (R beside them, never gating) and the cheater (rule.decide, E the only
+    comparator); H2 (rule.decide; every H2 verdict void when P-13 is not supported or P-14 not harmful, or when a
+    control is missing); G-LATE; the descriptive pairs and the S0 - E difference list. A record whose digests are
+    not the pinned ones is refused (check_digests); `reading` is refused on a held-out record (reading_of)."""
     sw._module(rule, "neuroscifi.acceptance.mcs.rule")
     sw._module(stats, "neuroscifi.acceptance.mcs.stats")
-    hyp = json.loads(THRESHOLDS.read_text())["hypotheses"]
+    check_digests(record)
+    hyp = REGISTERED["hypotheses"]
     share = link_share(record)
-    if reading is None:
-        reading = "fallback" if share is not None and share < sw.LINK_FLOOR else "all"
+    reading, source = reading_of(record, reading)
     split = record["split"]
     look_level = GAIN_LEVEL[split]
     arms = record["arms"]
@@ -924,71 +1288,124 @@ def verdict(record, rule, stats, *, reading=None) -> dict:
         for a, r in i["arms"].items()
         if "failed" in r
     ]
+    gating_h1 = [a for a in ("E",) + CONTROL_ARMS if a in arms]
     gating = [a for a in COMPARATORS + CONTROL_ARMS if a in arms]
-    dropped = [
-        i
-        for i in insts
-        if any("failed" in i["arms"][a] for a in gating)
-        or all("failed" in r for r in i["arms"].values())
-    ]
-    complete = [i for i in insts if i not in dropped]
+    dropped_h1, complete_h1 = _drops(insts, gating_h1)
+    dropped, complete = _drops(insts, gating)
     out = {
+        "failures": failures,
         "split": split,
         "reading": reading,
-        "E_held_link_share": share,
-        "link_floor": sw.LINK_FLOOR,
-        "failures": failures,
+        "reading_from": source,
+        "fallback": fallback_statement(reading, share),
+        "known_differences": list(KNOWN_DIFFERENCES),
+        "label": "in synthetic worlds driven through the real modules; the generator family is readable by every "
+        "agent",
+        **registered_text(),
         "n": len(insts),
+        "drops": {
+            "H1": {
+                "gating": gating_h1,
+                "dropped": len(dropped_h1),
+                "complete": len(complete_h1),
+                "void": len(dropped_h1) * DROP_DIVISOR > len(insts),
+            },
+            "H2": {
+                "gating": gating,
+                "dropped": len(dropped),
+                "complete": len(complete),
+                "void": len(dropped) * DROP_DIVISOR > len(insts),
+            },
+        },
         "dropped": len(dropped),
         "complete": len(complete),
-        "void_by_drops": len(dropped) > len(insts) / 10,
+        "void_by_drops": len(dropped) * DROP_DIVISOR > len(insts),
+        "digests": {k: record["digests"][k] for k in sorted(record["digests"])},
     }
-    if out["void_by_drops"] or not complete:
-        out["H1"] = {
-            "outcome": "void",
-            "reasons": {"instances": "more than n / 10 instances dropped"},
-        }
-        out["planted"], out["H2"] = (
-            {},
-            {
-                a: {
-                    "verdict": "void",
-                    "reasons": {"instances": "more than n / 10 instances dropped"},
-                }
-                for a in sleep_arms.H2_ARMS
-                if a in arms
-            },
+    missing = [
+        c
+        for c, present in (
+            ("XN", sleep_arms.NOOP in arms and "S0" in arms),
+            ("XP", "S+:planted-good" in arms and "E" in arms),
+            ("XC", sleep_arms.CHEATER in arms),
         )
+        if not present
+    ]
+    out["controls_missing"] = missing
+    drops_words = f"more than n / {DROP_DIVISOR} instances dropped"
+
+    # ---- H1 (its own drop set: E and the controls) ----
+    if "S0" in arms and "E" in arms:
+        s0_failed = [i for i in complete_h1 if "failed" in i["arms"]["S0"]]
+        if out["drops"]["H1"]["void"] or not complete_h1:
+            out["H1"] = {"outcome": "void", "reasons": {"instances": drops_words}}
+        elif missing:
+            out["H1"] = {
+                "outcome": "void",
+                "reasons": {"controls": f"missing: {', '.join(missing)}"},
+            }
+        else:
+            measured = {}
+            ctrl_h1 = controls(
+                record,
+                complete_h1,
+                stats,
+                reading=reading,
+                look_level=look_level,
+                measured=measured,
+            )
+            bad = _failed_controls(ctrl_h1, rule)
+            if bad:
+                out["H1"] = {
+                    "outcome": "void",
+                    "decided_by": bad,
+                    "reasons": {name: "control failed" for name in bad},
+                }
+            elif s0_failed:
+                out["H1"] = {
+                    "outcome": "degraded",
+                    "decided_by": ["S0 failed"],
+                    "reasons": {
+                        "S0": f"S0 failed on {len(s0_failed)} of the {len(complete_h1)} instances H1 keeps "
+                        "(thresholds instances.candidate_failure)"
+                    },
+                }
+            else:
+                conds = conditions(
+                    record,
+                    "S0",
+                    complete_h1,
+                    stats,
+                    reading=reading,
+                    which="H1",
+                    look_level=look_level,
+                )
+                out["H1"] = sw.judge_h1(ctrl_h1, conds, rule=rule) | {
+                    "conditions": {k: _encode(v) for k, v in conds.items()}
+                }
+                out["H1"].pop("rule_module", None)
+    if out["void_by_drops"] or not complete:
+        out["planted"] = {}
+        out["H2"] = {
+            a: _void({"instances": drops_words})
+            for a in sleep_arms.H2_ARMS
+            if a in arms
+        }
         return out
-    ctrl = controls(record, complete, stats, reading=reading, look_level=look_level)
+    measured = {}
+    ctrl = controls(
+        record,
+        complete,
+        stats,
+        reading=reading,
+        look_level=look_level,
+        measured=measured,
+    )
     out["controls"] = {k: _encode(v) for k, v in ctrl.items()}
+    out["controls_measured"] = _encode(measured)
 
     def fails(cand):
         return [i for i in complete if "failed" in i["arms"][cand]]
-
-    if "S0" in arms and "E" in arms:
-        if fails("S0"):
-            out["H1"] = {
-                "outcome": "degraded",
-                "decided_by": ["S0 failed"],
-                "reasons": {
-                    "S0": f"S0 failed on {len(fails('S0'))} complete instances"
-                },
-            }
-        else:
-            conds = conditions(
-                record,
-                "S0",
-                complete,
-                stats,
-                reading=reading,
-                which="H1",
-                look_level=look_level,
-            )
-            out["H1"] = sw.judge_h1(ctrl, conds, rule=rule) | {
-                "conditions": {k: _encode(v) for k, v in conds.items()}
-            }
-            out["H1"].pop("rule_module", None)
 
     def judge(cand, which, expected, comparators):
         bad = fails(cand)
@@ -1018,18 +1435,26 @@ def verdict(record, rule, stats, *, reading=None) -> dict:
         return v
 
     reg2 = hyp["H2"]["conditions"]
-    planted_names = ["G-E", "Z-ALLOW", "Z-SELF", "Z-WIRE", "Z-RISE"]
     out["planted"] = {}
     for arm in sleep_arms.PLANTED:
         if arm in arms:
             out["planted"][arm] = judge(
-                arm, "planted", _expected(planted_names, reg2), {"E": {"role": "harm"}}
-            ) | {"label": "planted", "must_end": sleep_arms.PLANTED[arm]["must_end"]}
+                arm,
+                "planted",
+                _expected(PLANTED_CONDITIONS, reg2),
+                {"E": {"role": "harm"}},
+            ) | {
+                "label": "planted",
+                "must_end": REGISTERED["planted"][
+                    sleep_arms.PLANTED[arm]["requirement"]
+                ]["must_end"],
+                "R_beside": _beside(complete, arm, "R", stats, reading, look_level),
+            }
     if sleep_arms.CHEATER in arms:
         out["cheater"] = judge(
             sleep_arms.CHEATER,
             "cheater",
-            _expected(planted_names + ["Z-TRUTH"], reg2),
+            _expected(PLANTED_CONDITIONS + ["Z-TRUTH"], reg2),
             {"E": {"role": "harm"}},
         )
     good = out["planted"].get("S+:planted-good", {}).get("verdict")
@@ -1042,10 +1467,10 @@ def verdict(record, rule, stats, *, reading=None) -> dict:
         if arm not in arms:
             continue
         if not {"E", "R", "S0"} <= set(arms):
-            out["H2"][arm] = {
-                "verdict": "void",
-                "reasons": {"comparators": "E, R and S0 must all run"},
-            }
+            out["H2"][arm] = _void({"comparators": "E, R and S0 must all run"})
+            continue
+        if missing:
+            out["H2"][arm] = _void({"controls": f"missing: {', '.join(missing)}"})
             continue
         v = judge(arm, "H2", _expected(list(reg2), reg2), comparators)
         if not planted_ok:
@@ -1058,9 +1483,11 @@ def verdict(record, rule, stats, *, reading=None) -> dict:
                     "verdict of the look is void"
                 },
             }
+        v["E_beside"] = _beside(complete, arm, "E", stats, reading, look_level)
+        v["R_beside"] = _beside(complete, arm, "R", stats, reading, look_level)
         out["H2"][arm] = v
     # P-16's G-LATE (durable): PA_late's gain against E, R and S0 at the look's level, beside each H2 verdict
-    late = json.loads(THRESHOLDS.read_text())["durable_P-16"]["G-LATE"]
+    late = REGISTERED["durable_P-16"]["G-LATE"]
     out["G-LATE"] = {}
     for arm in out["H2"]:
         if set(late["against"]) <= set(arms) and not fails(arm):
@@ -1085,6 +1512,20 @@ def verdict(record, rule, stats, *, reading=None) -> dict:
     out["described"] = _described(complete, stats, reading, look_level)
     out["S0_vs_E"] = differences(complete)
     return out
+
+
+def _beside(complete, arm, other, stats, reading, level) -> dict | None:
+    """`arm` - `other` on PA with its paired interval, reported beside a verdict and never gating; None when either
+    did not run on every complete instance."""
+    if not all(
+        a in i["arms"] and "failed" not in i["arms"][a]
+        for i in complete
+        for a in (arm, other)
+    ):
+        return None
+    d = _paired(complete, arm, other, reading, "PA")
+    low, high = _bounds(stats, d, level)
+    return {"PA": {"mean": statistics.fmean(d), "lower": low, "upper": high}}
 
 
 def differences(complete) -> list:
@@ -1166,44 +1607,174 @@ def words(v) -> dict:
     return out
 
 
-def policy_verdicts(verdict_out=None, evidence=None) -> dict:
-    """What sleep's phase E lists (spec 9, E): {policy: {"verdict": word, "evidence": file name}} for every candidate
-    of the registry, from a committed evidence record's verdict; {"verdict": "not_run"} when there is none."""
-    out = {}
-    for name in sleep_arms.CANDIDATES:
+def policy_verdicts(held_out_1=None, held_out_2=None) -> dict:
+    """The file sleep's phase E reads (neuroscifi.sleep.report.policies(); src/neuroscifi/sleep/data/
+    policy_verdicts.json), in exactly its shape: {"version": 1, "evidence", "policies": [{"policy", "category",
+    "verdict"}], "model_weights": []}, one entry per candidate of the registry. `held_out_1` and `held_out_2` are
+    (verdict output, its file's SHA-256) of the two held-out looks, or None. A development verdict is refused
+    (ValueError): nothing chosen or seen on development is shipped. The word of a policy:
+      supported     only when H2 said supported for it on held_out_1 AND again on held_out_2 at the same n (the
+                    registered replication, section 1)
+      inconclusive  supported on held_out_1, with no replication yet
+      otherwise     the last held-out look's word for it (not_exercised written as unsupported: it refutes the
+                    candidate, section 1, and refs.VERDICTS has no other word for it), or not_run without a look
+    evidence: "none" without a look, else the first 16 hex of the SHA-256 of the last held-out verdict read (refs'
+    digest shape)."""
+    from ...sleep import refs
+
+    looks = []
+    for want, given in (("held_out_1", held_out_1), ("held_out_2", held_out_2)):
+        if given is None:
+            continue
+        v, sha = given
+        if v.get("split") != want:
+            raise ValueError(
+                f"the {want} verdict given is a {v.get('split')} verdict; a policy's word comes from the held-out "
+                "looks only"
+            )
+        if not re.fullmatch(r"[0-9a-f]{64}", str(sha)):
+            raise ValueError("a held-out verdict is named by its SHA-256")
+        looks.append(v)
+    if held_out_2 is not None and held_out_1 is None:
+        raise ValueError(
+            "a replication is read only with the held_out_1 look it replicates"
+        )
+    if len(looks) == 2 and looks[0].get("n") != looks[1].get("n"):
+        raise ValueError("the replication did not run at held_out_1's n")
+
+    def word(v, arm):
+        got = ((v.get("H2") or {}).get(arm) or {}).get("verdict")
+        if got is None:
+            return None
+        return "unsupported" if got == "not_exercised" else got
+
+    out = []
+    for name, c in sleep_arms.CANDIDATES.items():
         arm = f"S+:{name}"
-        if verdict_out is None or arm not in (verdict_out.get("H2") or {}):
-            out[name] = {"verdict": "not_run", "evidence": None}
+        said = [word(v, arm) for v in looks]
+        if not said or said[0] is None:
+            verdict_word = "not_run"
+        elif len(said) == 1:
+            verdict_word = "inconclusive" if said[0] == "supported" else said[0]
+        elif said[0] == "supported" and said[1] == "supported":
+            verdict_word = "supported"
+        elif said[0] == "supported":
+            verdict_word = said[1] or "not_run"
         else:
-            out[name] = {
-                "verdict": verdict_out["H2"][arm]["verdict"],
-                "evidence": Path(evidence).name,
-            }
-    return out
+            verdict_word = said[0]
+        if verdict_word not in refs.VERDICTS:
+            raise ValueError(f"{verdict_word!r} is not a word of refs.VERDICTS")
+        out.append({"policy": name, "category": c["category"], "verdict": verdict_word})
+    evidence = (held_out_2 or held_out_1)[1][:16] if looks else "none"
+    return {"version": 1, "evidence": evidence, "policies": out, "model_weights": []}
 
 
 # ---- the held-out gate and Part 2's n ---------------------------------------------------------------------------------
 
 
-def held_out_refusal(split, seeds, ledger, development_verdict) -> str | None:
-    """None when a held-out look may run; else why not. A held-out set runs only (1) after its spend line: a
-    `spend` entry of the ledger for the set, with no `result` entry after it, whose seeds are the first of the set
-    in ascending order and are exactly `seeds`, and whose digests match the files now; and (2) when on development P-13
-    ended supported and P-14 harmful (section 4). Development and pilot need neither."""
-    if split not in sleep_splits.HELD_OUT:
+class HeldOutRefused(Exception):
+    """A held-out look may not run: the words say why."""
+
+
+class _Opened:
+    """What open_held_out() found: the set, its spend line's seeds and arms, the development verdict's reading."""
+
+    def __init__(self, split, seeds, arms, reading, development, held_out_1):
+        self.split, self.seeds, self.arms = split, tuple(seeds), tuple(arms)
+        self.reading, self.development, self.held_out_1 = (
+            reading,
+            development,
+            held_out_1,
+        )
+
+
+def _git(*args) -> str | None:
+    try:
+        return subprocess.run(
+            ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
         return None
-    entries = [e for e in (ledger or {}).get("entries", []) if e.get("set") == split]
+
+
+def tree() -> dict:
+    """{"commit": HEAD or None, "dirty": [paths with uncommitted changes, relative to the checkout]}."""
+    head = _git("rev-parse", "HEAD")
+    status = _git("status", "--porcelain") or ""
+    return {
+        "commit": head.strip() if head else None,
+        "dirty": sorted(
+            line[3:].strip() for line in status.splitlines() if line.strip()
+        ),
+    }
+
+
+def _verdict_named(v, what) -> str:
+    sha = v.get("record_sha256")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(sha or "")):
+        raise HeldOutRefused(
+            f"the {what} does not name its record by SHA-256 (record_sha256)"
+        )
+    if v.get("digests") is None or any(
+        v["digests"].get(k) != digests()[k]
+        for k in (
+            "thresholds_sha256",
+            "generator_sha256",
+            "splits_sha256",
+            "seeds_sha256",
+            "preregistration_sha256",
+        )
+    ):
+        raise HeldOutRefused(f"the {what}'s digests are not the files' now")
+    return sha
+
+
+def open_held_out(
+    split,
+    n,
+    arms,
+    *,
+    development_verdict,
+    held_out_1_verdict=None,
+    ledger_path=None,
+) -> _Opened:
+    """The gate of a held-out look (section 9), checked before any world is generated; HeldOutRefused otherwise:
+    - the committed ledger only (LEDGER): a `spend` entry for the set with no `result` after it, its seeds the
+      first n/2 of the set in ascending order, n twice its seeds, `arms` the spend line's arms, and its digests
+      the files' now;
+    - a clean tree (the ledger alone may hold the uncommitted spend line) at the spend line's commit (or at a
+      later commit that changed the ledger alone);
+    - the development verdict: development, P-13 supported and P-14 harmful, at least n complete instances, its
+      record named by SHA-256, its digests the files' now; its reading is the look's;
+    - held_out_2 only after held_out_1: a held_out_1 verdict at the same n, named by its record's SHA-256, with H2
+      supported for at least one candidate (the replication of a supported result)."""
+    if split not in sleep_splits.HELD_OUT:
+        raise ValueError(f"{split!r} is not a held-out set")
+    if ledger_path is not None and Path(ledger_path).resolve() != LEDGER.resolve():
+        raise HeldOutRefused(
+            "only the committed ledger (docs/quality/evidence/sleep_seed_ledger.json) opens a held-out set"
+        )
+    ledger = json.loads(LEDGER.read_text())
+    entries = [e for e in ledger.get("entries", []) if e.get("set") == split]
     spends = [k for k, e in enumerate(entries) if e.get("event") == "spend"]
     if not spends:
-        return f"{split} has no spend line in the ledger; only the look's spend entry (S2-D) opens it"
+        raise HeldOutRefused(
+            f"{split} has no spend line in the ledger; only the look's spend entry (S2-D) opens it"
+        )
     spend = entries[spends[-1]]
     if any(e.get("event") == "result" for e in entries[spends[-1] + 1 :]):
-        return f"{split} was already scored: its spend line has a result entry"
-    first = sorted(sleep_splits.SEEDS[split])[: len(spend.get("seeds") or [])]
-    if list(spend.get("seeds") or []) != first or not first:
-        return f"the spend line's seeds are not the first n/2 of {split} in ascending order"
-    if sorted(seeds) != first:
-        return "the seeds asked for are not the spend line's seeds"
+        raise HeldOutRefused(
+            f"{split} was already scored: its spend line has a result entry"
+        )
+    seeds = list(spend.get("seeds") or [])
+    if not seeds or seeds != sorted(sleep_splits.SEEDS[split])[: len(seeds)]:
+        raise HeldOutRefused(
+            f"the spend line's seeds are not the first n/2 of {split} in ascending order"
+        )
+    if n != 2 * len(seeds):
+        raise HeldOutRefused(f"n={n} is not twice the spend line's {len(seeds)} seeds")
+    if sorted(arms) != sorted(spend.get("arms") or []):
+        raise HeldOutRefused("the arms are not the spend line's arms")
     now = digests()
     for key in (
         "preregistration_sha256",
@@ -1212,32 +1783,89 @@ def held_out_refusal(split, seeds, ledger, development_verdict) -> str | None:
         "splits_sha256",
     ):
         if spend.get(key) != now[key]:
-            return f"the spend line's {key} does not match the file now"
-    if development_verdict is None or development_verdict.get("split") != "development":
-        return "no development verdict was given: the planted controls must have passed on development first"
-    got = words(development_verdict)
+            raise HeldOutRefused(f"the spend line's {key} does not match the file now")
+    ledger_name = (
+        str(LEDGER.relative_to(ROOT)) if LEDGER.is_relative_to(ROOT) else LEDGER.name
+    )
+    state = tree()
+    others = [p for p in state["dirty"] if p != ledger_name]
+    if state["commit"] is None or others:
+        raise HeldOutRefused(
+            "the tree is not clean (uncommitted: "
+            + (", ".join(others[:5]) or "no commit")
+            + "): a held-out look runs committed code only"
+        )
+    if state["commit"] != spend.get("commit"):
+        changed = _git("diff", "--name-only", str(spend.get("commit")), state["commit"])
+        if changed is None or set(changed.split()) - {ledger_name}:
+            raise HeldOutRefused(
+                "HEAD is not the spend line's commit (and more than the ledger changed since)"
+            )
+    dev = development_verdict
+    if not isinstance(dev, dict) or dev.get("split") != "development":
+        raise HeldOutRefused(
+            "no development verdict was given: the planted controls must have passed on development first"
+        )
+    got = words(dev)
     if (
         got.get("S+:planted-good") != "supported"
         or got.get("S+:planted-bad") != "harmful"
     ):
-        return (
+        raise HeldOutRefused(
             f"on development P-13 ended {got.get('S+:planted-good')} and P-14 ended "
             f"{got.get('S+:planted-bad')}: no held-out look is run (section 4)"
         )
+    if not isinstance(dev.get("complete"), int) or dev["complete"] < n:
+        raise HeldOutRefused(
+            f"the development verdict has {dev.get('complete')} complete instances, fewer than the look's n={n}"
+        )
+    dev_sha = _verdict_named(dev, "development verdict")
+    if dev.get("reading") not in ("all", "fallback"):
+        raise HeldOutRefused("the development verdict holds no reading")
+    first = None
+    if split == "held_out_2":
+        first = held_out_1_verdict
+        if not isinstance(first, dict) or first.get("split") != "held_out_1":
+            raise HeldOutRefused(
+                "held_out_2 replicates a held_out_1 look: give its verdict"
+            )
+        if first.get("n") != n:
+            raise HeldOutRefused(
+                f"held_out_1 ran at n={first.get('n')}; the replication runs at the same n"
+            )
+        _verdict_named(first, "held_out_1 verdict")
+        if not any(
+            v.get("verdict") == "supported" for v in (first.get("H2") or {}).values()
+        ):
+            raise HeldOutRefused(
+                "held_out_1 supported no candidate: there is nothing to replicate"
+            )
+    return _Opened(
+        split,
+        seeds,
+        arms,
+        dev["reading"],
+        {"record_sha256": dev_sha, "reading": dev["reading"]},
+        None if first is None else {"record_sha256": first["record_sha256"]},
+    )
+
+
+def held_out_refusal(split, n, arms, **kwargs) -> str | None:
+    """None when open_held_out() opens the set (development and pilot need nothing); else its words."""
+    if split not in sleep_splits.HELD_OUT:
+        return None
+    try:
+        open_held_out(split, n, arms, **kwargs)
+    except HeldOutRefused as exc:
+        return str(exc)
     return None
-
-
-SIZED = {
-    "H2": ("G-E", "G-R", "G-S0", "NI-FG", "NI-ST", "NI-MIND", "NI-CAL"),
-    "H1": ("NI-PA", "NI-FG", "NI-ST", "NI-MIND", "NI-CAL"),
-}
 
 
 def spreads(record, *, reading) -> tuple[dict, dict]:
     """Part 2's inputs from a development record: ({id: {"kind", "margin"}}, {id: sd}), each sd the largest
     standard deviation (statistics.stdev) of the paired per-instance differences over the comparisons the condition
     gates (H2: each S+ and S+:all; H1: S0; G-LATE: PA_late against E, R and S0, over each S+ and S+:all)."""
-    hyp = json.loads(THRESHOLDS.read_text())["hypotheses"]
+    hyp = REGISTERED["hypotheses"]
     ok = [
         i
         for i in record["instances"]
@@ -1259,7 +1887,7 @@ def spreads(record, *, reading) -> tuple[dict, dict]:
             )
             conds[f"{which}:{name}"] = {"kind": spec["kind"], "margin": spec["margin"]}
             sds[f"{which}:{name}"] = sd
-    late = json.loads(THRESHOLDS.read_text())["durable_P-16"]["G-LATE"]
+    late = REGISTERED["durable_P-16"]["G-LATE"]
     for against in late["against"]:
         cands = [a for a in sleep_arms.H2_ARMS if a in record["arms"]]
         sds[f"G-LATE:{against}"] = max(
@@ -1270,9 +1898,12 @@ def spreads(record, *, reading) -> tuple[dict, dict]:
 
 
 def size(record, stats, *, reading) -> dict:
-    """Part 2's n: sleep_worlds.instances_required over every sized condition (floor 30, ceiling 200, even)."""
+    """Part 2's n: sleep_worlds.instances_required over every sized condition (SIZED), with the floor and the ceiling
+    the thresholds file registers (even)."""
     conds, sds = spreads(record, reading=reading)
-    out = sw.instances_required(conds, sds, stats=stats)
+    out = sw.instances_required(
+        conds, sds, stats=stats, floor=N_FLOOR, ceiling=N_CEILING
+    )
     out.pop("stats_module", None)
     out["sds"] = sds
     out["note"] = (
