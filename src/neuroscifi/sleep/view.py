@@ -19,7 +19,8 @@ record(db, now) -> {
   "budgets":    the fixed table: {"light" | "standard" | "deep": that intensity's budget under the settings}
   "spent":      None, or what the open cycle has spent (cycle.spent_now: seconds, tasks, requests, bytes,
                 model_calls, money)
-  "scheduler":  True, False or None: something runs sleep's pass on its own (cli.scheduler_running)
+  "scheduler":  True, False or None: something runs sleep's pass on its own (cli.scheduler_running; None also when
+                that check fails in any way)
   "refusal":    None, or what refuses the owner's "sleep now" right now: "cycle_open", or admit's word
   "autonomy_on": autonomous research is on (sleep's research is charged to its daily allowance and needs it)
   "history":    the last HISTORY cycles, newest first (missed windows included): {"id", "trigger", "state",
@@ -36,7 +37,11 @@ record(db, now) -> {
   "words":      the plain words `nsf sleep` says for these fixed words, the CLI's own tables (sleep/cli.py), so the
                 card and the terminal never drift apart: {"states", "why", "close", "lines", "skips", "agenda"}, and
                 "skipped": the refs.SKIPS words that mean a step did not do its work (not the three "not measured"
-                words, which say a measure is missing)
+                words, which say a measure is missing), "unmeasured": those three; and, once sleep/cli.py has them,
+                "counts", "kinds", "verdicts", "policies", "categories", "triggers"
+  "offsets":    {an instant's whole seconds: the zone of the windows' offset from UTC at it, in minutes} for every
+                instant above that the card shows, so it draws each as the wall time of the windows' zone (the
+                machine's own for "system"), whatever the browser's zone
 }
 
 Every string outside "words" is a fixed word, an instant's digits ("23:00"), an id, a whole reference, or the owner's
@@ -47,6 +52,7 @@ asked with record=False (the background gate records no shadow observation).
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime
 
 from . import admit, agenda, cli, config, cycle, refs, report, window
 
@@ -67,6 +73,44 @@ WORDS = {
     "skipped": [word for word in refs.SKIPS if word not in NOT_MEASURED],
     "unmeasured": list(NOT_MEASURED),
 }
+# The terminal's further tables: the words for a report line's count keys and value words, the agenda's kinds, the
+# verdicts, the candidate policies' names and categories, the triggers, and what a cycle with no wake report says (by
+# its state). One table serves the terminal and the card.
+WORDS["counts"] = cli.COUNT_WORDS
+WORDS["values"] = cli.VALUE_WORDS
+WORDS["kinds"] = cli.KIND_WORDS
+WORDS["verdicts"] = cli.VERDICT_WORDS
+WORDS["policies"] = cli.POLICY_NAME_WORDS
+WORDS["categories"] = cli.CATEGORY_WORDS
+WORDS["triggers"] = cli.TRIGGER_WORDS
+WORDS["no_wake"] = cli.NO_WAKE_WORDS
+
+
+def scheduler() -> bool | None:
+    """cli.scheduler_running, and None (sleep cannot tell) when that fails in any way: the record never fails for it."""
+    try:
+        return cli.scheduler_running()
+    except Exception:  # noqa: BLE001 - an unknown answer, never an error: the card says sleep cannot tell
+        return None
+
+
+def _offsets(rec, tz) -> dict:
+    """{whole seconds of each instant the card shows, as a string: the zone of the windows' offset from UTC then, in
+    minutes}: the card draws every instant as the wall time of the windows' zone (the machine's own for "system"),
+    whatever zone the browser that shows it is in."""
+    c, w, r = rec["cycle"], rec["window"], rec["report"]
+    instants = [x[k] for x in (w["open"], w["next"]) if x for k in ("start", "end")]
+    instants += [c[k] for k in ("opened_at", "ends_at")] if c else []
+    instants += [x[k] for x in rec["history"] for k in ("window_start", "window_end")]
+    instants += [r[k] for k in ("opened_at", "closed_at")] if r else []
+    out = {}
+    for t in instants:
+        if isinstance(t, (int, float)):
+            offset = datetime.fromtimestamp(int(t), tz).utcoffset()
+            out[str(int(t))] = (
+                int(offset.total_seconds() // 60) if offset is not None else 0
+            )
+    return out
 
 
 def _span(win) -> dict | None:
@@ -149,8 +193,9 @@ def _agenda(db) -> dict | None:
     return {"counts": counts, "items": agenda.listing(db, limit=AGENDA_SHOWN)}
 
 
-def record(db, now) -> dict:
-    """The record the console shows (module docstring). Reads only."""
+def record(db, now, *, running=scheduler) -> dict:
+    """The record the console shows (module docstring). Reads only. `running`: what tells whether something runs
+    sleep's pass (the console passes the answer it keeps for a minute)."""
     from ..webcortex import autonomy
 
     loaded = config.load(db)
@@ -159,7 +204,7 @@ def record(db, now) -> dict:
     used = cycle.last_end(db, now)
     open_ = cycle.current(db)
     budget = config.budget(cfg) | {"duration_minutes": config.cap_minutes(cfg)}
-    return {
+    rec = {
         "enabled": cfg.enabled,
         "state": open_["state"] if open_ else ("idle" if cfg.enabled else "off"),
         "cycle": None if open_ is None else _cycle(db, open_),
@@ -185,7 +230,7 @@ def record(db, now) -> dict:
             for name in config.INTENSITIES
         },
         "spent": None if open_ is None else cycle.spent_now(db, open_),
-        "scheduler": cli.scheduler_running(),
+        "scheduler": running(),
         "refusal": "cycle_open"
         if open_
         else admit.admit(db, now, need="manual", record=False),
@@ -196,3 +241,5 @@ def record(db, now) -> dict:
         "policies": report.policies(),
         "words": WORDS,
     }
+    rec["offsets"] = _offsets(rec, tz)
+    return rec

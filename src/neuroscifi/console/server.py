@@ -685,33 +685,47 @@ def _presence_scene(c, p, q, b):
 # the request is recorded (and applied at once when no pass holds the cycle), and the scheduler does the work.
 SLEEP_BY = "owner:console"
 SLEEP_SETTINGS = ("enabled", "schedule", "timezone", "intensity", "duration_minutes", "money_cap")
+SLEEP_SCHEDULER_SECONDS = 60.0   # how long the answer "does something run sleep's pass" is kept (two systemctl calls)
+
+
+def _sleep_record(c):
+    """The sleep record (sleep/view.py), with the scheduler's answer kept for SLEEP_SCHEDULER_SECONDS per console: the
+    card polls every 15 s and every command replies with the record, and the check may take seconds on a slow
+    systemd. view.scheduler never raises (an exception there reads as None: sleep cannot tell)."""
+    from ..sleep import view
+    kept = getattr(c.server, "sleep_scheduler", None)
+    t = time.monotonic()
+    if kept is None or t - kept[0] >= SLEEP_SCHEDULER_SECONDS:
+        kept = (t, view.scheduler())
+        if c.server is not None:
+            c.server.sleep_scheduler = kept
+    return view.record(c.db, c.now, running=lambda: kept[1])
 
 
 def _sleep(c, p, q, b):
-    from ..sleep import view
     _query(q, ())
-    return view.record(c.db, c.now)
+    return _sleep_record(c)
 
 
 def _sleep_now(c, p, q, b):
     from ..instance.errors import Conflict
-    from ..sleep import cycle, view
+    from ..sleep import cycle
     _fields(b)
     opened = cycle.start_now(c.db, c.now, by=SLEEP_BY)
     if opened["action"] != "opened":
         raise Conflict(opened["reason"])
-    return {"result": opened, "sleep": view.record(c.db, c.now)}
+    return {"result": opened, "sleep": _sleep_record(c)}
 
 
 def _sleep_request(word):
     def handler(c, p, q, b):
         from ..instance.errors import Conflict
-        from ..sleep import cycle, view
+        from ..sleep import cycle
         _fields(b)
         out = cycle.request(c.db, c.now, word, by=SLEEP_BY)
         if out["cycle"] is None or out["reason"] == "cancel_pending":
             raise Conflict(out["reason"])
-        return {"result": out, "sleep": view.record(c.db, c.now)}
+        return {"result": out, "sleep": _sleep_record(c)}
     return handler
 
 
@@ -719,7 +733,7 @@ def _sleep_config(c, p, q, b):
     """Any of SLEEP_SETTINGS, merged onto the saved settings (the defaults when the saved row is damaged), checked as
     `nsf sleep config` checks them: a value config refuses is refused with its word, and so is a zone your machine
     does not know (window.WARNINGS: never read as UTC). Turning sleep off with a cycle open cancels it (save_settings)."""
-    from ..sleep import config, cycle, view, window
+    from ..sleep import config, cycle, window
     _fields(b, (), SLEEP_SETTINGS)
     if not b:
         raise ValidationError("no_change")
@@ -735,7 +749,7 @@ def _sleep_config(c, p, q, b):
         if warning is not None:
             raise ValidationError(warning)
     out = cycle.save_settings(c.db, new, c.now, by=SLEEP_BY)
-    return {"result": {"cancel": out["cancel"]}, "sleep": view.record(c.db, c.now)}
+    return {"result": {"cancel": out["cancel"]}, "sleep": _sleep_record(c)}
 
 
 def _phones_invite(c, p, q, b):
@@ -1069,6 +1083,7 @@ class ConsoleServer(NoLookupBind, ThreadingHTTPServer):
         self.clock = clock
         self.post_busy_ms = POST_BUSY_MS
         self.sweep_lock, self.last_sweep = threading.Lock(), float("-inf")
+        self.sleep_scheduler = None   # (when read, the answer): _sleep_record keeps it a minute
         self.worker_stop, self.worker = threading.Event(), None
         super().__init__((BIND, port), Handler)
         self.worker_options = {"clock": clock, **(worker_options or {})}

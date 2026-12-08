@@ -25,8 +25,12 @@ DAY0 = 1_799_971_200.0  # 2027-01-15 00:00 UTC, a Friday
 T0 = DAY0 + 12 * 3600.0  # noon UTC: outside the window below
 UTC_NIGHT = {day: ["23:00", "06:00"] for day in window.DAYS}
 ROUTES = ("now", "wake", "pause", "resume", "cancel", "config")
+# the terminal's further tables the record serves once sleep/cli.py has them: (record key, cli name)
+TERMINAL_TABLES = (("counts", "COUNT_WORDS"), ("values", "VALUE_WORDS"), ("kinds", "KIND_WORDS"),
+                   ("verdicts", "VERDICT_WORDS"), ("policies", "POLICY_NAME_WORDS"), ("categories", "CATEGORY_WORDS"),
+                   ("triggers", "TRIGGER_WORDS"), ("no_wake", "NO_WAKE_WORDS"))
 KEYS = {"enabled", "state", "cycle", "window", "settings", "budget", "budgets", "spent", "scheduler", "refusal",
-        "autonomy_on", "history", "report", "agenda", "policies", "words"}
+        "autonomy_on", "history", "report", "agenda", "policies", "words", "offsets"}
 
 
 @pytest.fixture
@@ -82,10 +86,14 @@ def words_only(rec):
         if where == ".settings.timezone":
             continue
         assert refs.WORD.fullmatch(text), (where, text)
-    assert rec["words"] == {"states": cli.STATE_WORDS, "why": cli.WHY_WORDS, "close": cli.CLOSE_WORDS,
-                            "lines": cli.LINE_WORDS, "skips": cli.SKIP_WORDS, "agenda": cli.AGENDA_WORDS,
-                            "skipped": [w for w in refs.SKIPS if w not in view.NOT_MEASURED],
-                            "unmeasured": ["not_observed", "not_recorded", "not_measured"]}
+    served = {"states": cli.STATE_WORDS, "why": cli.WHY_WORDS, "close": cli.CLOSE_WORDS, "lines": cli.LINE_WORDS,
+              "skips": cli.SKIP_WORDS, "agenda": cli.AGENDA_WORDS,
+              "skipped": [w for w in refs.SKIPS if w not in view.NOT_MEASURED],
+              "unmeasured": ["not_observed", "not_recorded", "not_measured"]}
+    served |= {key: vars(cli)[name] for key, name in TERMINAL_TABLES}
+    assert rec["words"] == served
+    assert all(isinstance(k, str) and isinstance(v, str) for table in rec["words"].values()
+               if isinstance(table, dict) for k, v in table.items())
 
 
 # ---- the record ---------------------------------------------------------------------------------------------------
@@ -466,3 +474,90 @@ def test_the_asset_is_served(sleepy):
     status, headers, body = sleepy.call("GET", "/sleep.mjs", token=None)
     assert status == 200 and headers["Content-Type"].startswith("text/javascript")
     assert b"export async function show" in body
+
+
+# ---- the review's fixes (S3A_REVIEW): the scheduler's answer, the zone of the instants, GET's authority ----------
+
+def test_the_scheduler_answer_is_kept_a_minute_per_console(sleepy, monkeypatch):
+    asked = []
+    monkeypatch.setattr(cli, "scheduler_running", lambda: asked.append(1) or True)
+    assert sleepy.ok("GET", "/api/sleep")["scheduler"] is True
+    assert sleepy.ok("GET", "/api/sleep")["scheduler"] is True
+    assert sleepy.post("/api/sleep/config", {"enabled": True})[1]["sleep"]["scheduler"] is True
+    assert asked == [1]                         # one check for the poll, the next poll and a command's reply
+    monkeypatch.setattr(server, "SLEEP_SCHEDULER_SECONDS", 0.0)
+    monkeypatch.setattr(cli, "scheduler_running", lambda: asked.append(2) or False)
+    assert sleepy.ok("GET", "/api/sleep")["scheduler"] is False
+    assert asked == [1, 2]                      # once the minute is over, it is asked again
+
+
+@pytest.mark.parametrize("error", [RuntimeError, ValueError, KeyError, PermissionError])
+def test_a_scheduler_check_that_fails_reads_as_unknown_never_an_error(sleepy, monkeypatch, error):
+    def broken():
+        raise error("systemd said something odd")
+    monkeypatch.setattr(cli, "scheduler_running", broken)
+    status, rec = sleepy.get("/api/sleep")
+    assert status == 200 and rec["scheduler"] is None
+    assert view.scheduler() is None
+
+
+def test_a_get_with_a_foreign_origin_is_refused(sleepy):
+    assert sleepy.call("GET", "/api/sleep", headers={"Origin": "http://evil.example"})[0] == 403
+    assert sleepy.call("GET", "/api/sleep", headers={"Origin": f"http://127.0.0.1:{sleepy.port}"})[0] == 200
+
+
+def test_a_get_against_the_real_gate_in_shadow_mode_writes_nothing(tmp_path, monkeypatch):
+    """The real background gate (only its machine readings fixed), with predictive regulation in shadow mode: the
+    record asks it without recording, so not one row changes and the shadow recorder is never called."""
+    from neuroscifi.resources import monitor, shadow
+    monkeypatch.setattr(cli, "scheduler_running", lambda: False)
+    monkeypatch.setattr(monitor, "sample", lambda *a, **k: {"level": "ok", "reasons": []})
+    monkeypatch.setattr(policy, "audio_active", lambda *a, **k: False)
+    monkeypatch.setattr(policy, "predictive_mode", lambda db_path: "shadow")
+    observed = []
+    monkeypatch.setattr(shadow, "observe", lambda *a, **k: observed.append(a))
+    path = tmp_path / "g.sqlite"
+    db = store.create(path, DAY0 - 86400.0)
+    try:
+        config.save(db, config.SleepConfig(enabled=True, timezone="UTC"), T0 - 60, by="owner:test")
+        assert policy.predictive_shadow(path)
+        before = dump(db)
+        recs = [view.record(db, T0 + i) for i in range(3)]
+        assert dump(db) == before
+    finally:
+        db.close()
+    assert observed == [] and all(r["refusal"] is None for r in recs)   # the gate was asked, and allowed
+    policy.background_gate(path, record=True)
+    assert len(observed) == 1                    # the same gate, asked to record, does record: the probe can fail
+
+
+def test_every_instant_shown_carries_the_offset_of_the_windows_zone(tmp_path, fixed, monkeypatch):
+    """With "system", the machine's own zone (here New York, whatever the browser's): the offset at each instant."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    monkeypatch.setenv("TZ", "America/New_York")
+    path = tmp_path / "z.sqlite"
+    db = store.create(path, DAY0 - 86400.0)
+    try:
+        config.save(db, config.SleepConfig(enabled=True, timezone="system"), T0 - 60, by="owner:test")
+        cycle.start_now(db, T0, by="owner:test")
+        rec = view.record(db, T0 + 30)
+    finally:
+        db.close()
+    shown = [rec["window"]["next"]["start"], rec["window"]["next"]["end"], rec["cycle"]["opened_at"],
+             rec["cycle"]["ends_at"], rec["history"][0]["window_start"], rec["history"][0]["window_end"]]
+    york = ZoneInfo("America/New_York")
+    for t in shown:
+        assert rec["offsets"][str(int(t))] == datetime.fromtimestamp(t, york).utcoffset().total_seconds() // 60 == -300
+    assert set(rec["offsets"]) == {str(int(t)) for t in shown}
+    words_only(rec)
+
+
+def test_turning_sleep_off_while_a_pass_works_cancels_at_its_next_step(sleepy, monkeypatch):
+    assert sleepy.post("/api/sleep/config", {"enabled": True})[0] == 200
+    opened = sleepy.ok("POST", "/api/sleep/now", {})["result"]["cycle"]
+    held = {"cycle": opened, "applied": False, "state": "running", "reason": "slice_running"}
+    monkeypatch.setattr(cycle, "apply_now", lambda db, now: dict(held))
+    off = sleepy.ok("POST", "/api/sleep/config", {"enabled": False})
+    assert off["result"]["cancel"] == held                  # not cancelled yet: the card says "at its next step"
+    assert off["sleep"]["enabled"] is False and off["sleep"]["cycle"]["request"] == "cancel"

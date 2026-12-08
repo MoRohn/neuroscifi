@@ -3230,7 +3230,7 @@
         "line": 442
       },
       "label": "Sleep",
-      "capability": "See whether sleep is off, on or in a cycle, its next window, the phase it is in and its last cycles; read the last cycle's report (each phase's lines in plain words with their counts, what was not done and why, the records behind each line, and the steps under Technical detail), the agenda of research (its counts by status and its newest items) and the candidate policies with their recorded results; turn sleep on (after confirming) or off, start a cycle now (after confirming its budget), wake it, pause, resume or cancel it, and change its weekly windows, intensity and longest cycle.",
+      "capability": "See whether sleep is off, on or in a cycle, its next window, the phase it is in and its last cycles; read the last cycle's report as three plain lines (what was looked over, what was researched and kept, what needs you), with the whole report (each phase's lines in plain words with their counts and, behind Record ids, the records behind them) in one disclosure and its steps under Technical detail; the agenda of research (its counts by status, its items under Technical detail) and the candidate policies with their recorded results; turn sleep on (after confirming) or off, start a cycle now (after confirming its budget), wake it, pause, resume or cancel it, and change its weekly windows, intensity and longest cycle.",
       "note": "The first card of Growth, drawn by sleep.mjs (loaded on the first visit) from GET /api/sleep only. Turning sleep off cancels an open cycle. Neither the card nor its routes run the cycle: the scheduler (nsf start or the tick timer) does, and the card says plainly when neither runs.",
       "controls": [
         "h-sleep",
@@ -3270,13 +3270,18 @@
         },
         {
           "role": "disclosure",
-          "name": "Details: {line}",
+          "name": "The whole report",
           "in": "src/neuroscifi/console/web/sleep.mjs"
         },
         {
           "role": "disclosure",
-          "name": "Technical detail",
-          "in": "src/neuroscifi/console/web/console.js"
+          "name": "Record ids: {line}",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "disclosure",
+          "name": "Technical detail: {what}",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
         },
         {
           "role": "disclosure",
@@ -3356,7 +3361,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 153
+        "line": 184
       },
       "label": "What turning sleep on will do",
       "capability": "Told, while sleep is off, what a cycle does and the budget of each: minutes of work, research tasks, no model calls and no money (the next window is on the line above).",
@@ -3390,7 +3395,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 68
+        "line": 74
       },
       "label": "Sleep's research and the daily allowance",
       "capability": "Told that research during sleep is charged to the daily allowance for autonomous research and runs only while autonomous research is on, and that nothing is applied without you.",
@@ -3426,7 +3431,7 @@
         "view": "growth",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 502
+        "line": 639
       },
       "label": "Turning sleep on",
       "capability": "Told, before sleep is turned on, the next window, the budget of each cycle, that research is charged to the daily allowance for autonomous research, that nothing is applied without you, and that the decision is recorded.",
@@ -3468,13 +3473,19 @@
         "view": "growth",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 466
+        "line": 603
       },
       "label": "Starting a sleep cycle now",
       "capability": "Told, before a cycle is started now, how long it may last and its whole budget (minutes of work, research tasks, requests, downloads, no model calls, no money), that research is charged to the daily allowance, that nothing is applied without you and that Wake ends it at any time.",
       "note": "When nothing on your machine runs sleep, the dialog also says the cycle waits until something does.",
       "controls": [],
-      "scripted": [],
+      "scripted": [
+        {
+          "role": "button",
+          "name": "Sleep now",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        }
+      ],
       "api": [
         "POST /api/sleep/now"
       ],
@@ -3504,10 +3515,10 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 307
+        "line": 415
       },
       "label": "What a candidate policy's result means",
-      "capability": "Told, under the candidate policies, that none has been tested yet and each shows not run until test runs have recorded evidence for it, and that nothing is applied without you.",
+      "capability": "Told, under the candidate policies, that none has been tested yet and each shows the terminal's word for a result not run yet until test runs have recorded evidence for it, and that nothing is applied without you.",
       "note": "The results are the ones the packaged list of candidate policies records; when that list cannot be read the card says so and shows none.",
       "controls": [],
       "scripted": [],
@@ -3523,7 +3534,7 @@
         "route": "#growth"
       },
       "check": "tests/e2e/test_console_sleep_e2e.py::test_the_agenda_and_the_policies_are_drawn_from_the_record",
-      "words": "None has been tested yet: each shows “not run” until test runs have recorded evidence for it. Nothing is applied without you.",
+      "words": "None has been tested yet: each shows “${words().verdicts.not_run}” until test runs have recorded evidence for it. Nothing is applied without you.",
       "beside": {
         "role": "checkbox",
         "name": "Sleep"
@@ -3537,11 +3548,11 @@
       "current": {
         "view": "growth",
         "section": "sleepCard",
-        "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 272
+        "file": "src/neuroscifi/sleep/cli.py",
+        "line": 177
       },
       "label": "Why a cancelled cycle has no report",
-      "capability": "Told, when the last cycle was cancelled, that it wrote no report because a cancelled cycle runs no closing steps.",
+      "capability": "Told, when the last cycle was cancelled, in the terminal's words, that it has no wake report because a cancelled cycle writes none.",
       "note": "The cycle's times, how it was started and what it spent are still shown.",
       "controls": [],
       "scripted": [],
@@ -3557,7 +3568,7 @@
         "route": "#growth"
       },
       "check": "tests/e2e/test_console_sleep_e2e.py::test_the_empty_states_are_true",
-      "words": "This cycle was cancelled, so it wrote no report: a cancelled cycle runs no closing steps.",
+      "words": "It has no wake report: a cancelled cycle writes none.",
       "beside": {
         "role": "checkbox",
         "name": "Sleep"
@@ -3572,10 +3583,10 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 67
+        "line": 73
       },
       "label": "Why a woken cycle stays closing",
-      "capability": "Told, while a cycle is closing and nothing on your machine runs sleep, that the pass that ends it does not run until nsf start runs or the tick timer is enabled.",
+      "capability": "Told, while a cycle is closing and nothing on your machine runs sleep, that the pass that ends it does not run until nsf start runs or the sleep timer is turned on.",
       "note": "The console never runs a pass itself; on a closing cycle it offers only Cancel the cycle.",
       "controls": [],
       "scripted": [],
@@ -3591,12 +3602,250 @@
         "route": "#growth"
       },
       "check": "tests/e2e/test_console_sleep_e2e.py::test_a_closing_cycle_says_nothing_runs_the_pass_that_ends_it",
-      "words": "Nothing on your machine runs that pass now, so it stays closing until nsf start runs or the tick timer is enabled.",
+      "words": "Nothing on your machine runs that pass now, so it stays closing until nsf start runs or the sleep timer is turned on.",
       "beside": {
         "role": "button",
         "name": "Cancel the cycle"
       },
       "shows": "while a cycle is closing and nothing on your machine runs sleep, in the Sleep card and after Wake"
+    },
+    {
+      "id": "console.disclose.sleep-no-scheduler",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 67
+      },
+      "label": "Nothing starts sleep on your machine",
+      "capability": "Told, while sleep is on or a cycle is open and nothing on your machine runs sleep's pass, that no cycle will run, and what starts it: nsf start, or the sleep timer turned on.",
+      "note": "The command that turns on the timer is behind Technical detail; a running cycle is then said to be open but not running, never working.",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_warnings_are_said_plainly",
+      "words": "Nothing on your machine starts sleep by itself yet, so no cycle will run. Run `nsf start`, or ask whoever set up your machine to turn on the sleep timer.",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "while sleep is on or a cycle is open and nothing on your machine runs sleep, in the Sleep card"
+    },
+    {
+      "id": "console.disclose.sleep-scheduler-unknown",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 69
+      },
+      "label": "Sleep cannot tell what starts it",
+      "capability": "Told, when your machine does not let sleep see whether anything runs its pass, that it cannot tell and what to do if no cycle ever runs.",
+      "note": "The Sleep now and Turn on dialogs say the same.",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_when_sleep_cannot_tell_what_runs_it_the_card_says_so",
+      "words": "Sleep cannot tell whether anything starts it on your machine. If no cycle ever runs, start `nsf start`.",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "while sleep is on or a cycle is open and sleep cannot tell what runs it, in the Sleep card"
+    },
+    {
+      "id": "console.disclose.sleep-autonomy-off",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 70
+      },
+      "label": "Sleep researches nothing while autonomous research is off",
+      "capability": "Told, while sleep is on and autonomous research is off, that a cycle researches nothing and only works through the records, and where to turn autonomous research on.",
+      "note": "Sleep's research is charged to its daily allowance.",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_warnings_are_said_plainly",
+      "words": "Autonomous research is off, so sleep researches nothing: a cycle only works through the records. Turn autonomous research on under Autonomy.",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "while sleep is on and autonomous research is off, in the Sleep card"
+    },
+    {
+      "id": "console.disclose.sleep-zone-not-set",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 62
+      },
+      "label": "Your machine names no time zone",
+      "capability": "Told, when the windows are read in your machine's zone and it names none, that they are read in UTC and how to name one.",
+      "note": "One of the three zone notices (window.WARNINGS).",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_warnings_are_said_plainly",
+      "words": "Your machine names no time zone, so the window is read in UTC (23:00 means 23:00 UTC). Name one: `nsf sleep config --zone Europe/Berlin`",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "when your machine names no time zone, in the Sleep card"
+    },
+    {
+      "id": "console.disclose.sleep-no-zone-database",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 63
+      },
+      "label": "Your machine has no time-zone database",
+      "capability": "Told, when your machine has no time-zone database, that the windows are read in UTC.",
+      "note": "One of the three zone notices (window.WARNINGS).",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_warnings_are_said_plainly",
+      "words": "Your machine has no time-zone database, so the window is read in UTC (23:00 means 23:00 UTC).",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "when your machine has no time-zone database, in the Sleep card"
+    },
+    {
+      "id": "console.disclose.sleep-zone-unknown",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 64
+      },
+      "label": "The time zone you named is not known",
+      "capability": "Told, when the saved time zone is not known on your machine, that the windows are read in UTC and how to name another.",
+      "note": "One of the three zone notices (window.WARNINGS).",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_warnings_are_said_plainly",
+      "words": "The time zone you named is not known on your machine, so the window is read in UTC (23:00 means 23:00 UTC). Name another: `nsf sleep config --zone Europe/Berlin`",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "when the saved time zone is not known on your machine, in the Sleep card"
+    },
+    {
+      "id": "console.disclose.sleep-damaged",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 66
+      },
+      "label": "Your saved sleep settings were damaged",
+      "capability": "Told, when the saved sleep settings cannot be read, that sleep is off, the defaults are shown, and turning sleep on saves the settings shown.",
+      "note": "The damaged row's fixed word is not in the sentence.",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_damaged_settings_are_said_truly_without_their_word",
+      "words": "Your saved sleep settings were damaged, so sleep is off and the defaults are shown. Turning sleep on saves the settings shown below.",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "when the saved sleep settings cannot be read, in the Sleep card"
     },
     {
       "id": "console.autonomy",

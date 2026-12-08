@@ -488,6 +488,8 @@ svg.qr .qr-fg { fill: var(--qr-dark); }
 .sleeplines > li { margin: 2px 0; max-width: var(--measure); }
 .sleepdetails summary { font-size: var(--fs-sm); }
 .sleeprefs code { overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.sleepsum { margin: var(--sp-1) 0; max-width: var(--measure); }
+.sleepwhole { margin: var(--sp-2) 0; }
 @media (max-width: 640px) {
   .sleepday { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .sleepday label.check { grid-column: 1 / -1; }
