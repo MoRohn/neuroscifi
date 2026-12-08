@@ -3230,7 +3230,7 @@
         "line": 442
       },
       "label": "Sleep",
-      "capability": "See whether sleep is off, on or in a cycle, its next window, the phase it is in and its last cycles; turn sleep on (after confirming) or off, start a cycle now (after confirming its budget), wake it, pause, resume or cancel it, and change its weekly windows, intensity and longest cycle.",
+      "capability": "See whether sleep is off, on or in a cycle, its next window, the phase it is in and its last cycles; read the last cycle's report (each phase's lines in plain words with their counts, what was not done and why, the records behind each line, and the steps under Technical detail), the agenda of research (its counts by status and its newest items) and the candidate policies with their recorded results; turn sleep on (after confirming) or off, start a cycle now (after confirming its budget), wake it, pause, resume or cancel it, and change its weekly windows, intensity and longest cycle.",
       "note": "The first card of Growth, drawn by sleep.mjs (loaded on the first visit) from GET /api/sleep only. Turning sleep off cancels an open cycle. Neither the card nor its routes run the cycle: the scheduler (nsf start or the tick timer) does, and the card says plainly when neither runs.",
       "controls": [
         "h-sleep",
@@ -3267,6 +3267,16 @@
           "role": "button",
           "name": "Cancel the cycle",
           "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "disclosure",
+          "name": "Details: {line}",
+          "in": "src/neuroscifi/console/web/sleep.mjs"
+        },
+        {
+          "role": "disclosure",
+          "name": "Technical detail",
+          "in": "src/neuroscifi/console/web/console.js"
         },
         {
           "role": "disclosure",
@@ -3346,7 +3356,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 146
+        "line": 153
       },
       "label": "What turning sleep on will do",
       "capability": "Told, while sleep is off, what a cycle does and the budget of each: minutes of work, research tasks, no model calls and no money (the next window is on the line above).",
@@ -3380,7 +3390,7 @@
         "view": "growth",
         "section": "sleepCard",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 64
+        "line": 68
       },
       "label": "Sleep's research and the daily allowance",
       "capability": "Told that research during sleep is charged to the daily allowance for autonomous research and runs only while autonomous research is on, and that nothing is applied without you.",
@@ -3416,7 +3426,7 @@
         "view": "growth",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 367
+        "line": 502
       },
       "label": "Turning sleep on",
       "capability": "Told, before sleep is turned on, the next window, the budget of each cycle, that research is charged to the daily allowance for autonomous research, that nothing is applied without you, and that the decision is recorded.",
@@ -3458,7 +3468,7 @@
         "view": "growth",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/sleep.mjs",
-        "line": 344
+        "line": 466
       },
       "label": "Starting a sleep cycle now",
       "capability": "Told, before a cycle is started now, how long it may last and its whole budget (minutes of work, research tasks, requests, downloads, no model calls, no money), that research is charged to the daily allowance, that nothing is applied without you and that Wake ends it at any time.",
@@ -3485,6 +3495,108 @@
         "name": "Sleep now"
       },
       "shows": "in the dialog that asks before a sleep cycle is started now"
+    },
+    {
+      "id": "console.disclose.sleep-policies",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 307
+      },
+      "label": "What a candidate policy's result means",
+      "capability": "Told, under the candidate policies, that none has been tested yet and each shows not run until test runs have recorded evidence for it, and that nothing is applied without you.",
+      "note": "The results are the ones the packaged list of candidate policies records; when that list cannot be read the card says so and shows none.",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_agenda_and_the_policies_are_drawn_from_the_record",
+      "words": "None has been tested yet: each shows “not run” until test runs have recorded evidence for it. Nothing is applied without you.",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "when sleep is on or a cycle has run and no candidate policy has recorded evidence, in the Sleep card"
+    },
+    {
+      "id": "console.disclose.sleep-cancelled",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 272
+      },
+      "label": "Why a cancelled cycle has no report",
+      "capability": "Told, when the last cycle was cancelled, that it wrote no report because a cancelled cycle runs no closing steps.",
+      "note": "The cycle's times, how it was started and what it spent are still shown.",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_the_empty_states_are_true",
+      "words": "This cycle was cancelled, so it wrote no report: a cancelled cycle runs no closing steps.",
+      "beside": {
+        "role": "checkbox",
+        "name": "Sleep"
+      },
+      "shows": "when the last cycle was cancelled, under Last report in the Sleep card"
+    },
+    {
+      "id": "console.disclose.sleep-closing",
+      "app": "console",
+      "kind": "disclosure",
+      "current": {
+        "view": "growth",
+        "section": "sleepCard",
+        "file": "src/neuroscifi/console/web/sleep.mjs",
+        "line": 67
+      },
+      "label": "Why a woken cycle stays closing",
+      "capability": "Told, while a cycle is closing and nothing on your machine runs sleep, that the pass that ends it does not run until nsf start runs or the tick timer is enabled.",
+      "note": "The console never runs a pass itself; on a closing cycle it offers only Cancel the cycle.",
+      "controls": [],
+      "scripted": [],
+      "api": [
+        "GET /api/sleep"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_console_sleep_e2e.py::test_a_closing_cycle_says_nothing_runs_the_pass_that_ends_it",
+      "words": "Nothing on your machine runs that pass now, so it stays closing until nsf start runs or the tick timer is enabled.",
+      "beside": {
+        "role": "button",
+        "name": "Cancel the cycle"
+      },
+      "shows": "while a cycle is closing and nothing on your machine runs sleep, in the Sleep card and after Wake"
     },
     {
       "id": "console.autonomy",

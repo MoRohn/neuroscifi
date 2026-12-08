@@ -7,9 +7,15 @@ decorative: every element is bound to a field of the record, and nothing changes
 
 The background gate and the scheduler check are fixed in this process (the console runs in a thread of it): the tests
 never read the machine's audio, memory, timer or processes. The windows are in UTC and the page runs in UTC, so the
-times the card shows are computed here independently."""
+times the card shows are computed here independently.
+
+Round 2: the last report (grouped by phase, each line in the terminal's words, its references behind "Details", the
+steps under "Technical detail"), the agenda and the candidate policies, drawn from a full cycle run with the sleep test
+kit (tests/sleep/sleep_testkit.py), and their true empty states: sleep on with no cycle closed, a cycle that admitted
+nothing, a cancelled cycle (no report), and measures that were not observed or not recorded."""
 from contextlib import closing
 from datetime import datetime, timezone
+import sys
 import threading
 from pathlib import Path
 
@@ -23,10 +29,16 @@ from neuroscifi.instance import store
 from neuroscifi.resources import policy
 from neuroscifi.sleep import cli, config, window
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sleep"))
+import sleep_testkit as kit  # noqa: E402
+
 TOKEN = "e2e-sleep-token-" + "s" * 32
 DAY0 = 1_799_971_200.0  # 2027-01-15 00:00 UTC, a Friday
 NOW = DAY0 + 12 * 3600.0  # noon: no window open
 CONTEXT = {"timezone_id": "UTC", "locale": "en-GB"}
+NO_PASS = ("Nothing on your machine runs that pass now, so it stays closing until nsf start runs or the tick timer is "
+           "enabled.")
+AFTER = kit.T0 + 3 * 3600.0  # the test kit's window (08:00 to 10:00 UTC) is over: the cycle closed
 
 # Every element of the card has a bound element at or above it, and each binding names a field of the record; the
 # card's two wrappers (what is shown, and the disclosure) are the only elements without one.
@@ -44,11 +56,16 @@ BINDINGS = """() => {
 
 
 class SleepConsole:
-    def __init__(self, folder, clock, *, on=False):
+    def __init__(self, folder, clock, *, on=False, prepare=None):
+        """`prepare(db)`: the individual is made by it instead (a full cycle with the test kit)."""
         self.path = Path(folder) / "owner.sqlite"
         self.clock = clock
-        with closing(store.create(self.path, DAY0 - 86400.0)) as db:
-            config.save(db, config.SleepConfig(enabled=on, timezone="UTC"), DAY0 - 3600.0, by="owner:test")
+        if prepare is None:
+            with closing(store.create(self.path, DAY0 - 86400.0)) as db:
+                config.save(db, config.SleepConfig(enabled=on, timezone="UTC"), DAY0 - 3600.0, by="owner:test")
+        else:
+            with closing(kit.create(self.path)) as db:
+                prepare(db)
         self.server = ConsoleServer(self.path, 0, token=TOKEN, clock=lambda: clock[0])
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = self.server.url
@@ -90,6 +107,37 @@ def on(tmp_path, fixed):
     c.close()
 
 
+def full_cycle(monkeypatch, kids=(3, 4)):
+    """A full scheduled cycle with the sleep test kit: research for `kids`; the first task ends with a page and a pdf
+    and kept knowledge, the others with no source recorded."""
+    def prepare(db):
+        kit.sleep_on(db)
+        kit.research_on(db, monkeypatch, kids=kids)
+
+        def end(n):
+            if n == 1:
+                for i, (task, *_) in enumerate(kit.tasks(db)):
+                    kit.finish(db, task, consolidation={"provisional": [kids[0]]} if i == 0 else None,
+                               sources=("page", "pdf") if i == 0 else ())
+        kit.run_cycle(db, kit.T0 + 60, until=end)
+    return prepare
+
+
+@pytest.fixture
+def slept(tmp_path, fixed, monkeypatch):
+    c = SleepConsole(tmp_path, [AFTER], prepare=full_cycle(monkeypatch))
+    yield c
+    c.close()
+
+
+@pytest.fixture
+def idle_cycle(tmp_path, fixed, monkeypatch):
+    """A cycle that admitted nothing (no knowledge to research): it closes with nothing left to do."""
+    c = SleepConsole(tmp_path, [AFTER], prepare=full_cycle(monkeypatch, kids=()))
+    yield c
+    c.close()
+
+
 def when(t):
     """An instant as the card writes it (and `nsf sleep status`): "Fri 15 Jan 23:00", in UTC here."""
     return datetime.fromtimestamp(t, timezone.utc).strftime("%a %d %b %H:%M")
@@ -111,7 +159,7 @@ def field(rec, path):
     """The value at a data-field path of the record (KeyError when the record has no such field)."""
     value = rec
     for key in path.split("."):
-        value = value[key]
+        value = value[int(key)] if isinstance(value, list) else value[key]
     return value
 
 
@@ -141,7 +189,7 @@ def test_the_card_is_first_in_growth_and_says_what_turning_sleep_on_will_do(off,
     expect(page.locator("#sleepSwitch")).not_to_be_checked()
     expect(page.locator("#sleepNow")).to_be_disabled()
     expect(page.locator("#sleepNowWhy")).to_have_text("Not now: sleep is off.")
-    for place in ("report", "agenda", "policies"):          # null: nothing at all, no placeholder
+    for place in ("report", "agenda", "policies"):          # off and nothing ever ran: the card stays short
         box = page.locator(f"#sleepCard [data-place='{place}']")
         expect(box).to_be_hidden()
         assert box.evaluate("e => e.childElementCount === 0 && e.textContent === ''")
@@ -226,7 +274,7 @@ def test_sleep_now_asks_with_the_budget_and_wake_does_not(on, new_page):
     page.locator(".sleepcard").screenshot(path=str(SHOTS / "console-sleep-on.png"))
     page.locator("#sleepWake").click()                               # no question
     expect(page.locator("#confirmDialog")).to_be_hidden()
-    expect(page.locator("#sleepStatus")).to_have_text("The cycle is closing: the next pass ends it.")
+    expect(page.locator("#sleepStatus")).to_have_text("The cycle is closing: the next pass ends it. " + NO_PASS)
     assert on.record(page)["state"] == "closing"
     expect(page.locator("#sleepCard [data-field='state']")).to_contain_text("Closing")
     expect(page.locator("#sleepWake")).to_have_count(0)
@@ -243,10 +291,10 @@ def test_pause_and_resume_follow_the_state(on, new_page):
     expect(page.locator("#sleepResume")).to_be_visible()
     expect(page.locator("#sleepPause")).to_have_count(0)
     page.locator("#sleepResume").click()
-    expect(page.locator("#sleepStatus")).to_have_text("The cycle is asleep.")
+    expect(page.locator("#sleepStatus")).to_have_text("The cycle is working again.")
     page.locator("#sleepCancel").click()
     expect(page.locator("#sleepStatus")).to_have_text("The cycle is cancelled.")
-    expect(page.locator("#sleepCard [data-field='history']")).to_contain_text("Cancelled: it was cancelled")
+    expect(page.locator("#sleepCard [data-field='history']")).to_contain_text("Cancelled: you cancelled it")
     assert on.record(page)["cycle"] is None
     assert not page.problems, page.problems
 
@@ -309,6 +357,192 @@ def test_the_warnings_are_said_plainly(on, new_page):
     assert window.WARNINGS and not page.problems, page.problems
 
 
+# ---- the last report, the agenda and the candidate policies -------------------------------------------------------
+
+def line(page, rec, name, **match):
+    """The card's item for the report line `name` (the first whose fields match), and that line."""
+    lines = rec["report"]["wake"]["lines"]
+    [n] = [i for i, x in enumerate(lines) if x["line"] == name and all(x.get(k) == v for k, v in match.items())][:1]
+    return page.locator(f"#sleepCard [data-field='report.wake.lines.{n}']"), lines[n]
+
+
+def own_text(item):
+    """An item's own sentence, without its Details."""
+    return item.evaluate("e => e.firstChild.textContent")
+
+
+def test_the_last_report_is_drawn_from_the_record_grouped_by_phase(slept, new_page):
+    page = new_page(1280, 900, **CONTEXT)
+    open_growth(page, slept)
+    rec = slept.record(page)
+    r, wake = rec["report"], rec["report"]["wake"]
+    place = page.locator("#sleepCard [data-place='report']")
+    expect(place).to_be_visible()
+    expect(place.locator("[data-field='report.closed_at']")).to_have_text(
+        f"The cycle of {when(r['opened_at'])} to {when(r['closed_at'])}, started by the schedule. "
+        "Completed: nothing was left to do.")
+    expect(place.locator("[data-field='report.spent']")).to_have_text(
+        f"Work: {r['spent']['seconds'] / 60:.1f} minutes, 2 research tasks, {r['spent']['requests']} requests."
+        if r["spent"]["seconds"] >= 60 else f"Work: under a minute, 2 research tasks, {r['spent']['requests']} requests.")
+    # the groups, in the order of the phases, each headed by what the phase does
+    assert place.locator("h4").all_inner_texts() == [
+        "Looking back over the records since the last cycle",
+        "Tidying the records: what expired, duplicates and contradictions",
+        "Researching what the records give a reason to look into",
+        "Writing follow-up questions from what was found",
+        "Reviewing the checks and the candidate policies (nothing is applied)",
+        "Checking what changed", "Closing: the day’s snapshot and the report"]
+    for phase, t in wake["phases"].items():          # each phase's steps, counted from the record
+        parts = [f"{n} {w}" for n, w in [(t["done"], "done"), (t["skipped"], "did nothing (said below)"),
+                                         (t["failed"], "failed"), (t["waiting"], "waiting")] if n]
+        expect(place.locator(f"[data-field='report.wake.phases.{phase}'] > p.sub")).to_have_text(
+            f"Steps: {', '.join(parts)}." if parts else "No step ran.")
+    assert place.locator("li[data-field^='report.wake.lines.']").count() == len(wake["lines"])
+    # each line in the terminal's words with its count; a skipped step with its reason; not measured said plainly
+    for name, match, said in [
+            ("gate", {}, "Research: open."),
+            ("rechecked", {}, "Re-verifications queued: not done, because re-verification is off."),
+            ("submitted", {"n": 1}, "Research tasks queued: 1 (fact verification)."),
+            ("competence", {}, "Settled outcomes by family: measurement is off."),
+            ("model_calls", {}, "Model calls: not recorded."),
+            ("sources", {"word": "not_recorded"}, "Sources read: not recorded."),
+            ("sources", {"n": 2}, "Sources read: 2."),
+            ("no_candidate_supported", {}, "No candidate policy is supported yet."),
+            ("snapshot", {}, "Day's snapshot: written.")]:
+        item, _ = line(page, rec, name, **match)
+        assert own_text(item) == said, (name, own_text(item))
+    # the references and counts behind a disclosure, closed until opened
+    item, sources = line(page, rec, "sources", n=2)
+    details = item.locator("details")
+    expect(details).not_to_have_attribute("open", "")
+    details.locator("summary").click()
+    expect(details.locator("p.sub")).to_have_text("page 1, pdf 1")
+    item, submitted = line(page, rec, "submitted", n=1)
+    item.locator("summary").click()
+    assert item.locator("ul.sleeprefs code").all_inner_texts() == submitted["refs"]
+    # the steps, under Technical detail
+    tech = place.locator("details.tech")
+    tech.locator("summary").click()
+    expect(tech.locator("[data-field='report.cycle']")).to_have_text(r["cycle"])
+    rows = tech.locator("[data-field='report.steps'] tbody tr")
+    expect(rows).to_have_count(len(r["steps"]))
+    recheck = next(i for i, x in enumerate(r["steps"]) if x["step"] == "recheck.1")
+    assert rows.nth(recheck).locator("td").all_inner_texts() == ["discover.recheck.1", "done", "recheck_off", "1"]
+    assert not page.problems, page.problems
+
+
+def test_the_agenda_and_the_policies_are_drawn_from_the_record(slept, new_page):
+    page = new_page(1280, 900, **CONTEXT)
+    open_growth(page, slept)
+    rec = slept.record(page)
+    a = rec["agenda"]
+    counts = [f"{cli.AGENDA_WORDS[k][0].upper()}{cli.AGENDA_WORDS[k][1:]}: {n}" for k, n in a["counts"].items() if n]
+    expect(page.locator("#sleepCard [data-field='agenda.counts']")).to_have_text(", ".join(counts) + ".")
+    rows = page.locator("#sleepCard [data-field='agenda.items'] tbody tr")
+    expect(rows).to_have_count(len(a["items"]))
+    for i, x in enumerate(a["items"]):
+        assert rows.nth(i).locator("td").all_inner_texts() == [
+            x["id"], "question", cli.AGENDA_WORDS[x["status"]], str(x["attempts"]), x["ref"], x["task"], "—"]
+    p = page.locator("#sleepCard [data-place='policies']")
+    expect(p.locator("[data-field='policies.supported']")).to_have_text("No candidate policy has a supported result yet.")
+    expect(p.locator("[data-field='policies.evidence']")).to_contain_text("each shows “not run” until test runs have")
+    expect(p.locator("tbody tr")).to_have_count(len(rec["policies"]["policies"]))
+    assert [r.locator("td").all_inner_texts() for r in p.locator("tbody tr").all()] == [
+        ["The order of re-checks", "strategy", "not run"], ["The least breadth of research", "setting", "not run"],
+        ["When to stop researching", "procedure", "not run"],
+        ["Carrying the agenda from one cycle to the next", "workflow", "not run"]]
+    expect(p.locator("[data-field='policies.model_weights']")).to_have_text("None of them changes the model’s weights.")
+    assert not page.problems, page.problems
+
+
+def test_the_empty_states_are_true(on, new_page):
+    page = new_page(1280, 900, **CONTEXT)
+    open_growth(page, on)                           # on, no cycle closed yet
+    rec = on.record(page)
+    assert rec["report"] is None and rec["agenda"] is None
+    expect(page.locator("#sleepCard [data-place='report']")).to_contain_text(
+        "No cycle has closed yet, so there is no report.")
+    expect(page.locator("#sleepCard [data-place='agenda']")).to_contain_text(
+        "The agenda is empty: no research has been planned yet.")
+    expect(page.locator("#sleepCard [data-place='policies'] tbody tr")).to_have_count(4)
+    on.post(page, "now")                            # a cancelled cycle: its report has no wake part
+    on.post(page, "cancel")
+    nav.go(page, "memory")
+    nav.go(page, "growth")
+    settle(page)
+    rec = on.record(page)
+    assert rec["report"]["state"] == "cancelled" and rec["report"]["wake"] is None
+    expect(page.locator("#sleepCard [data-field='report.wake']")).to_have_text(
+        "This cycle was cancelled, so it wrote no report: a cancelled cycle runs no closing steps.")
+    expect(page.locator("#sleepCard [data-field='report.close_reason']")).to_have_text("Cancelled: you cancelled it.")
+    expect(page.locator("#sleepCard [data-place='report'] h4")).to_have_count(0)
+    assert not page.problems, page.problems
+
+
+def test_a_cycle_that_admitted_nothing_says_so(idle_cycle, new_page):
+    page = new_page(1280, 900, **CONTEXT)
+    open_growth(page, idle_cycle)
+    rec = idle_cycle.record(page)
+    assert rec["agenda"] is None and rec["report"]["close_reason"] == "work_done"
+    expect(page.locator("#sleepCard [data-field='report.close_reason']")).to_have_text(
+        "Completed: nothing was left to do.")
+    item, _ = line(page, rec, "submitted")
+    assert own_text(item) == "Research tasks queued: not done, because nothing was admitted."
+    expect(page.locator("#sleepCard [data-place='agenda']")).to_contain_text(
+        "The agenda is empty: no research has been planned yet.")
+    assert not page.problems, page.problems
+
+
+def test_policies_that_cannot_be_read_are_said_so(on, new_page, monkeypatch):
+    from neuroscifi.sleep import report
+    monkeypatch.setattr(report, "POLICY_FILE", ("data", "no_such_file.json"))
+    page = new_page(1280, 900, **CONTEXT)
+    open_growth(page, on)
+    assert on.record(page)["policies"]["evidence"] == "unreadable"
+    expect(page.locator("#sleepCard [data-place='policies'] [data-field='policies.evidence']")).to_have_text(
+        "The list of candidate policies could not be read, so none is shown.")
+    expect(page.locator("#sleepCard [data-place='policies'] table")).to_have_count(0)
+    assert not page.problems, page.problems
+
+
+def test_a_closing_cycle_says_nothing_runs_the_pass_that_ends_it(on, new_page):
+    page = new_page(1280, 900, **CONTEXT)
+    on.post(page, "now")
+    on.post(page, "wake")
+    open_growth(page, on)
+    assert on.record(page)["state"] == "closing" and on.record(page)["scheduler"] is False
+    expect(page.locator("#sleepCard [data-field='state'] [data-field='scheduler']")).to_have_text(
+        "A cycle is closing: its research tasks are stopped and what it spent is counted. The next pass ends it. "
+        + NO_PASS)
+    # nothing is offered whose answer would be untrue: on a closing cycle only Cancel applies
+    assert page.locator("#sleepCard [aria-label='Sleep commands'] button").all_inner_texts() == ["Cancel the cycle"]
+    assert not page.problems, page.problems
+
+
+def test_the_report_is_reached_from_the_keyboard_and_bound_to_the_record(slept, new_page):
+    page = new_page(1280, 900, **CONTEXT)
+    open_growth(page, slept)
+    controls = tab_walk(page)
+    assert controls.count("SUMMARY") >= 3          # Details of the lines and Technical detail are on the path
+    item, _ = line(page, slept.record(page), "sources", n=2)
+    item.locator("summary").focus()
+    page.keyboard.press("Enter")
+    expect(item.locator("details")).to_have_attribute("open", "")
+    page.keyboard.press("Space")
+    expect(item.locator("details")).not_to_have_attribute("open", "")
+    page.evaluate("Promise.all(document.getElementById('sleepCard').getAnimations({ subtree: true }).map(a => a.finished))")
+    rec = slept.record(page)
+    out = page.evaluate(BINDINGS)
+    assert out["unbound"] == [], out["unbound"]
+    for path in out["fields"]:
+        field(rec, path)
+    assert {"report.closed_at", "report.close_reason", "report.spent", "report.wake", "report.steps", "report.cycle",
+            "agenda.counts", "agenda.items", "policies.supported", "policies.evidence", "policies.policies",
+            "policies.model_weights", "report.wake.phases.discover"} <= set(out["fields"])
+    assert len([f for f in out["fields"] if f.startswith("report.wake.lines.")]) == len(rec["report"]["wake"]["lines"])
+    assert not page.problems, page.problems
+
+
 # ---- the keyboard path --------------------------------------------------------------------------------------------
 
 def focus_ring(page):
@@ -317,14 +551,12 @@ def focus_ring(page):
         return { id: e.id, tag: e.tagName, outline: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 }; }""")
 
 
-def test_every_control_is_reached_and_operated_from_the_keyboard(on, new_page):
-    page = new_page(1280, 900, **CONTEXT)
-    on.post(page, "now")
-    open_growth(page, on)
-    page.locator(".sleepcard details.sleepfold").evaluate("e => e.open = true")
-    controls = page.evaluate("""() => [...document.querySelectorAll(
+def tab_walk(page):
+    """Tab from the card's heading to past its end: every control of the card, in order, each with a visible focus."""
+    reachable = """() => [...document.querySelectorAll(
         '#sleepCard :is(button, input, select, summary, [tabindex="0"])')]
-        .filter(e => !e.disabled && e.offsetParent !== null).map(e => e.id || e.tagName)""")
+        .filter(e => !e.disabled && e.checkVisibility())"""
+    controls = page.evaluate(f"({reachable})().map(e => e.id || e.tagName)")
     page.locator("#h-sleep").evaluate("e => { e.tabIndex = -1; e.focus(); }")
     seen = []
     for _ in range(len(controls) * 3):
@@ -333,18 +565,28 @@ def test_every_control_is_reached_and_operated_from_the_keyboard(on, new_page):
         if not page.evaluate("document.getElementById('sleepCard').contains(document.activeElement)"):
             break
         assert ring["outline"], ring              # the focus is visible on every control of the card
-        if not seen or seen[-1] != (ring["id"] or ring["tag"]):    # a time field's hour and minute are one control
-            seen.append(ring["id"] or ring["tag"])
-    assert seen == controls, (seen, controls)
+        at = page.evaluate(f"({reachable})().indexOf(document.activeElement)")
+        if not seen or seen[-1] != at:            # a time field's hour and minute are one control
+            seen.append(at)
+    assert seen == list(range(len(controls))), (seen, controls)
+    return controls
+
+
+def test_every_control_is_reached_and_operated_from_the_keyboard(on, new_page):
+    page = new_page(1280, 900, **CONTEXT)
+    on.post(page, "now")
+    open_growth(page, on)
+    page.locator(".sleepcard details.sleepfold").evaluate("e => e.open = true")
+    tab_walk(page)
     page.locator("#sleepPause").focus()          # operated from the keyboard: Pause, then Resume, then Wake
     page.keyboard.press("Enter")
     expect(page.locator("#sleepStatus")).to_have_text("The cycle is paused.")
     page.locator("#sleepResume").focus()
     page.keyboard.press("Space")
-    expect(page.locator("#sleepStatus")).to_have_text("The cycle is asleep.")
+    expect(page.locator("#sleepStatus")).to_have_text("The cycle is working again.")
     page.locator("#sleepWake").focus()
     page.keyboard.press("Enter")
-    expect(page.locator("#sleepStatus")).to_have_text("The cycle is closing: the next pass ends it.")
+    expect(page.locator("#sleepStatus")).to_have_text("The cycle is closing: the next pass ends it. " + NO_PASS)
     page.locator("#sleepSwitch").focus()          # the switch: Space asks, Escape keeps it on... (it is on: off now)
     page.keyboard.press("Space")
     expect(page.locator("#sleepStatus")).to_have_text("Sleep is off, and the open cycle was cancelled.")
@@ -426,11 +668,14 @@ def test_the_card_is_polled_and_redrawn_only_when_the_record_changes(on, new_pag
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("size", [(390, 844), (1280, 900)], ids=["phone", "desktop"])
-def test_sleep_axe(on, new_page, size, theme):
+@pytest.mark.parametrize("state", ["off", "running", "report"])
+def test_sleep_axe(request, new_page, size, theme, state):
+    owner = request.getfixturevalue({"off": "off", "running": "on", "report": "slept"}[state])
     page = new_page(*size, bypass_csp=True, **CONTEXT)   # only so axe can be injected
     page.add_init_script(f"localStorage.setItem('nsf.theme', '{theme}')")
-    on.post(page, "now")
-    open_growth(page, on)
+    if state == "running":
+        owner.post(page, "now")
+    open_growth(page, owner)
     page.locator(".sleepcard details").evaluate_all("els => els.forEach(e => e.open = true)")
     page.add_script_tag(path=str(AXE))
     scan = """axe.run(document.querySelector('.sleepcard'),{resultTypes:['violations']}).then(r =>
@@ -438,7 +683,11 @@ def test_sleep_axe(on, new_page, size, theme):
     bad = [v for v in page.evaluate(scan) if v["impact"] in ("serious", "critical")]
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     SHOTS.mkdir(exist_ok=True)
-    page.locator(".sleepcard").screenshot(path=str(SHOTS / f"console-sleep-{theme}-{size[0]}.png"))
+    page.locator(".sleepcard").screenshot(path=str(SHOTS / f"console-sleep-{state}-{theme}-{size[0]}.png"))
+    if state != "running":
+        assert bad == [], bad
+        assert not page.problems, page.problems
+        return
     page.locator("#sleepWake").click()
     page.locator(".sleepcard label.switch").click()        # off at once
     expect(page.locator("#sleepSwitch")).not_to_be_checked()

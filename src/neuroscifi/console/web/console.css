@@ -482,6 +482,12 @@ svg.qr .qr-fg { fill: var(--qr-dark); }
 #sleepCard .sleepform input[type="number"] { max-width: 10rem; }
 .sleepstate { margin: 0 0 var(--sp-2); }
 .sleepoff { max-width: var(--measure); }
+.sleepplace h4 { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-md); }
+.sleepplace .sleepphase > .sub { margin: 0 0 var(--sp-1); }
+.sleeplines, .sleeprefs { margin: 0; padding-inline-start: var(--sp-4); }
+.sleeplines > li { margin: 2px 0; max-width: var(--measure); }
+.sleepdetails summary { font-size: var(--fs-sm); }
+.sleeprefs code { overflow-wrap: anywhere; font-size: var(--fs-sm); }
 @media (max-width: 640px) {
   .sleepday { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .sleepday label.check { grid-column: 1 / -1; }

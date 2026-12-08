@@ -24,20 +24,49 @@ record(db, now) -> {
   "autonomy_on": autonomous research is on (sleep's research is charged to its daily allowance and needs it)
   "history":    the last HISTORY cycles, newest first (missed windows included): {"id", "trigger", "state",
                 "opened_at", "window_start", "window_end", "closed_at", "close_reason" (None while open), "spent"}
-  "report", "agenda", "policies": None (the last report, the agenda and the candidate policies come in round 2)
+  "report":     None (no cycle has closed yet), or the newest cycle that closed, completed or cancelled (report.last:
+                {"cycle", "state", "trigger", "opened_at", "closed_at", "close_reason", "spent", "wake"}; "wake" is the
+                wake report, None for a cancelled cycle, which runs no closing step) with "steps": that cycle's step
+                rows in the order they began, [{"phase", "step", "state", "reason" (None or a fixed word), "skipped"
+                (None or the refs.SKIPS word a done step gave for doing nothing), "tries"}]
+  "agenda":     None (the agenda holds no item), or {"counts": agenda.counts, "items": the newest AGENDA_SHOWN items
+                (agenda.listing)}
+  "policies":   the candidate policies and their recorded verdicts (report.policies); never None: when the packaged
+                file cannot be read it is {"evidence": "unreadable", "policies": [], "supported": [], ...}
+  "words":      the plain words `nsf sleep` says for these fixed words, the CLI's own tables (sleep/cli.py), so the
+                card and the terminal never drift apart: {"states", "why", "close", "lines", "skips", "agenda"}, and
+                "skipped": the refs.SKIPS words that mean a step did not do its work (not the three "not measured"
+                words, which say a measure is missing)
 }
 
-Every string is a fixed word, an instant's digits ("23:00"), an id, or the owner's saved zone name; never free text.
-Nothing here writes: the admission is asked with record=False (the background gate records no shadow observation).
+Every string outside "words" is a fixed word, an instant's digits ("23:00"), an id, a whole reference, or the owner's
+saved zone name; never free text. "words" holds only the CLI's fixed tables. Nothing here writes: the admission is
+asked with record=False (the background gate records no shadow observation).
 """
 
 from __future__ import annotations
 
 from dataclasses import replace
 
-from . import admit, cli, config, cycle, window
+from . import admit, agenda, cli, config, cycle, refs, report, window
 
 HISTORY = 10  # cycles shown, newest first
+AGENDA_SHOWN = 20  # agenda items shown, newest first
+NOT_MEASURED = (
+    "not_observed",
+    "not_recorded",
+    "not_measured",
+)  # a missing measure, not a step that did nothing
+WORDS = {
+    "states": cli.STATE_WORDS,
+    "why": cli.WHY_WORDS,
+    "close": cli.CLOSE_WORDS,
+    "lines": cli.LINE_WORDS,
+    "skips": cli.SKIP_WORDS,
+    "agenda": cli.AGENDA_WORDS,
+    "skipped": [word for word in refs.SKIPS if word not in NOT_MEASURED],
+    "unmeasured": list(NOT_MEASURED),
+}
 
 
 def _span(win) -> dict | None:
@@ -90,6 +119,36 @@ def _past(row) -> dict:
     }
 
 
+def _steps(db, cycle_id) -> list[dict]:
+    return [
+        {
+            "phase": r[0],
+            "step": r[1],
+            "state": r[2],
+            "reason": r[3] or None,
+            "skipped": r[4] if isinstance(r[4], str) else None,
+            "tries": r[5],
+        }
+        for r in db.execute(
+            "SELECT phase, step, state, reason, json_extract(result, '$.skipped'), tries FROM sleep_steps "
+            "WHERE cycle_id=? ORDER BY started_at, phase, step",
+            (cycle_id,),
+        ).fetchall()
+    ]
+
+
+def _report(db) -> dict | None:
+    last = report.last(db)
+    return None if last is None else last | {"steps": _steps(db, last["cycle"])}
+
+
+def _agenda(db) -> dict | None:
+    counts = agenda.counts(db)
+    if not any(counts.values()):
+        return None
+    return {"counts": counts, "items": agenda.listing(db, limit=AGENDA_SHOWN)}
+
+
 def record(db, now) -> dict:
     """The record the console shows (module docstring). Reads only."""
     from ..webcortex import autonomy
@@ -132,7 +191,8 @@ def record(db, now) -> dict:
         else admit.admit(db, now, need="manual", record=False),
         "autonomy_on": autonomy.enabled(db),
         "history": [_past(row) for row in cycle.history(db, HISTORY)],
-        "report": None,
-        "agenda": None,
-        "policies": None,
+        "report": _report(db),
+        "agenda": _agenda(db),
+        "policies": report.policies(),
+        "words": WORDS,
     }

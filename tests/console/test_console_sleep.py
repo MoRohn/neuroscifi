@@ -2,8 +2,11 @@
 clock: GET /api/sleep (sleep/view.py record, field by field), POST /api/sleep/now, /wake, /pause, /resume, /cancel and
 /config, their refusals and fixed words, the token and origin rules, and the owner's sequence off -> on -> now -> wake.
 The background gate and the scheduler check are fixed (monkeypatched): the tests never read the machine's audio,
-memory, timer or processes."""
+memory, timer or processes. The record's last report, agenda and candidate policies (S3-A round 2) are checked against
+the rows of a full cycle run with the sleep test kit (tests/sleep/sleep_testkit.py)."""
 import json
+from pathlib import Path
+import sys
 import threading
 
 import pytest
@@ -11,16 +14,19 @@ import pytest
 from neuroscifi.console import server
 from neuroscifi.instance import store
 from neuroscifi.resources import policy
-from neuroscifi.sleep import cli, config, cycle, refs, view, window
+from neuroscifi.sleep import agenda, cli, config, cycle, refs, report, view, window
 
 from test_console_api import TOKEN, Client
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sleep"))
+import sleep_testkit as kit  # noqa: E402
 
 DAY0 = 1_799_971_200.0  # 2027-01-15 00:00 UTC, a Friday
 T0 = DAY0 + 12 * 3600.0  # noon UTC: outside the window below
 UTC_NIGHT = {day: ["23:00", "06:00"] for day in window.DAYS}
 ROUTES = ("now", "wake", "pause", "resume", "cancel", "config")
 KEYS = {"enabled", "state", "cycle", "window", "settings", "budget", "budgets", "spent", "scheduler", "refusal",
-        "autonomy_on", "history", "report", "agenda", "policies"}
+        "autonomy_on", "history", "report", "agenda", "policies", "words"}
 
 
 @pytest.fixture
@@ -69,12 +75,17 @@ def strings(value, path=""):
 
 
 def words_only(rec):
-    """Every string is a fixed word, an instant's digits or an id (refs.WORD); the owner's zone name is the one
-    exception, and it holds only what config allows in a zone."""
-    for where, text in strings(rec):
+    """Every string is a fixed word, an instant's digits, an id or a whole reference (refs.WORD); the owner's zone name
+    is one exception, and it holds only what config allows in a zone; "words" is the other, and it is exactly the
+    CLI's fixed tables."""
+    for where, text in strings({k: v for k, v in rec.items() if k != "words"}):
         if where == ".settings.timezone":
             continue
         assert refs.WORD.fullmatch(text), (where, text)
+    assert rec["words"] == {"states": cli.STATE_WORDS, "why": cli.WHY_WORDS, "close": cli.CLOSE_WORDS,
+                            "lines": cli.LINE_WORDS, "skips": cli.SKIP_WORDS, "agenda": cli.AGENDA_WORDS,
+                            "skipped": [w for w in refs.SKIPS if w not in view.NOT_MEASURED],
+                            "unmeasured": ["not_observed", "not_recorded", "not_measured"]}
 
 
 # ---- the record ---------------------------------------------------------------------------------------------------
@@ -104,7 +115,12 @@ def test_the_record_of_a_new_individual_field_by_field(tmp_path, fixed):
     assert rec["refusal"] == "sleep_off"
     assert rec["autonomy_on"] is False
     assert rec["history"] == []
-    assert rec["report"] is None and rec["agenda"] is None and rec["policies"] is None
+    assert rec["report"] is None and rec["agenda"] is None       # no cycle closed, no agenda item
+    assert rec["policies"] == report.policies() and rec["policies"]["evidence"] == "none"
+    assert [(p["policy"], p["verdict"]) for p in rec["policies"]["policies"]] == [
+        ("recheck_order", "not_run"), ("breadth_floor", "not_run"), ("stop_rule", "not_run"),
+        ("agenda_continuity", "not_run")]
+    assert rec["policies"]["supported"] == [] and rec["policies"]["model_weights"] == []
     assert set(rec["window"]) == {"open", "next"} and rec["window"]["next"] is not None
     assert fixed == []       # sleep off refuses before the gate is asked
     words_only(rec)
@@ -151,6 +167,125 @@ def test_a_damaged_setting_reads_as_off_with_its_word(tmp_path, fixed):
         db.close()
     assert rec["enabled"] is False and rec["state"] == "off" and rec["settings"]["problem"] in config.ERRORS
     words_only(rec)
+
+
+# ---- the last report, the agenda and the candidate policies, against the rows of a full cycle ----------------------
+
+@pytest.fixture
+def slept(tmp_path, monkeypatch, fixed):
+    """One full scheduled cycle with the sleep test kit: two research tasks, the first ends with two sources (a page and
+    a pdf) and kept knowledge, the second with no source recorded."""
+    db = kit.create(tmp_path / "k.sqlite")
+    kit.sleep_on(db)
+    kit.research_on(db, monkeypatch)
+
+    def end(n):
+        if n == 1:
+            for i, (task, *_) in enumerate(kit.tasks(db)):
+                kit.finish(db, task, consolidation={"provisional": [3]} if i == 0 else None,
+                           sources=("page", "pdf") if i == 0 else ())
+    kit.run_cycle(db, kit.T0 + 60, until=end)
+    yield db
+    db.close()
+
+
+def test_the_record_holds_the_last_report_the_agenda_and_the_policies_of_the_rows(slept):
+    db = slept
+    before = dump(db)
+    rec = view.record(db, kit.T0 + 3 * 3600)
+    assert dump(db) == before
+    [row] = cycle.history(db)
+    r = rec["report"]
+    assert r == report.last(db) | {"steps": r["steps"]}
+    assert r["cycle"] == row["id"] and r["state"] == "completed" and r["close_reason"] == "work_done"
+    assert r["closed_at"] == row["closed_at"] and r["spent"] == row["spent"]
+    assert r["wake"] == row["report"]["wake"]
+    steps = db.execute("SELECT phase, step, state, reason, result, tries FROM sleep_steps WHERE cycle_id=? "
+                       "ORDER BY started_at, phase, step", (row["id"],)).fetchall()
+    assert r["steps"] == [{"phase": p, "step": s, "state": st, "reason": why or None,
+                           "skipped": json.loads(result).get("skipped"), "tries": tries}
+                          for p, s, st, why, result, tries in steps]
+    assert {"phase": "discover", "step": "recheck.1", "state": "done", "reason": None, "skipped": "recheck_off",
+            "tries": 1} in r["steps"]
+    lines = r["wake"]["lines"]
+    assert {line["phase"] for line in lines} == {"reflect", "consolidate", "discover", "synthesise", "improve",
+                                                 "validate", "close"}
+    assert {"phase": "improve", "line": "no_candidate_supported", "n": 0, "refs": []} in lines   # the neutral outcome
+    assert {"phase": "reflect", "line": "competence", "n": 0, "refs": [], "word": "not_observed"} in lines
+    [no_source] = [x for x in lines if x["line"] == "sources" and x.get("word") == "not_recorded"]
+    [counted] = [x for x in lines if x["line"] == "sources" and "counts" in x]
+    assert counted["counts"] == {"page": 1, "pdf": 1} and counted["n"] == 2
+    items = db.execute("SELECT id, kind, ref, status, attempts, task_id FROM sleep_agenda ORDER BY updated_at DESC, "
+                       "id").fetchall()
+    assert rec["agenda"]["counts"] == agenda.counts(db)
+    assert sum(rec["agenda"]["counts"].values()) == len(items) == 2
+    assert [(x["id"], x["kind"], x["ref"], x["status"], x["attempts"], x["task"]) for x in rec["agenda"]["items"]] == [
+        (i, k, ref, st, a, f"task:{t}") for i, k, ref, st, a, t in items]
+    assert {x["status"] for x in rec["agenda"]["items"]} == {"kept_provisional", "unresolved"}
+    assert no_source["refs"][0] in {x["task"] for x in rec["agenda"]["items"]}
+    assert rec["policies"] == report.policies() and rec["policies"]["supported"] == []
+    words_only(rec)
+
+
+def test_the_agenda_is_bounded_and_newest_first(slept, monkeypatch):
+    monkeypatch.setattr(view, "AGENDA_SHOWN", 1)
+    rec = view.record(slept, kit.T0 + 3 * 3600)
+    assert len(rec["agenda"]["items"]) == 1 and sum(rec["agenda"]["counts"].values()) == 2
+    assert rec["agenda"]["items"] == agenda.listing(slept, limit=1)
+
+
+def test_a_cancelled_cycle_is_the_last_report_with_no_wake_part(tmp_path, fixed):
+    db = kit.create(tmp_path / "c.sqlite")
+    try:
+        kit.sleep_on(db)
+        opened = cycle.start_now(db, kit.T0 - 600, by="owner:test")
+        cycle.request(db, kit.T0 - 590, "cancel", by="owner:test")
+        rec = view.record(db, kit.T0 - 500)
+    finally:
+        db.close()
+    r = rec["report"]
+    assert r["cycle"] == opened["cycle"] and r["state"] == "cancelled" and r["close_reason"] == "cancelled"
+    assert r["wake"] is None and r["steps"] == []
+    assert rec["agenda"] is None
+    words_only(rec)
+
+
+def test_a_cycle_that_admitted_nothing_has_a_report_and_no_agenda(tmp_path, monkeypatch, fixed):
+    db = kit.create(tmp_path / "n.sqlite")
+    try:
+        kit.sleep_on(db)
+        kit.research_on(db, monkeypatch, kids=())
+        kit.run_cycle(db, kit.T0 + 60)
+        rec = view.record(db, kit.T0 + 3 * 3600)
+    finally:
+        db.close()
+    r = rec["report"]
+    assert r["state"] == "completed" and r["close_reason"] == "work_done" and rec["agenda"] is None
+    assert {"phase": "discover", "line": "submitted", "n": 0, "refs": [], "word": "nothing_admitted"} in r["wake"]["lines"]
+    assert "nothing_admitted" in rec["words"]["skipped"] and "not_observed" not in rec["words"]["skipped"]
+    words_only(rec)
+
+
+def test_policies_that_cannot_be_read_say_so_and_are_never_null(tmp_path, fixed, monkeypatch):
+    monkeypatch.setattr(report, "POLICY_FILE", ("data", "no_such_file.json"))
+    db = store.create(tmp_path / "p.sqlite", DAY0 - 86400.0)
+    try:
+        rec = view.record(db, T0)
+    finally:
+        db.close()
+    assert rec["policies"] == {"version": report.VERSION, "evidence": "unreadable", "policies": [], "model_weights": [],
+                               "supported": []}
+
+
+def test_the_route_serves_the_same_report(slept, monkeypatch):
+    srv = server.ConsoleServer(store.database_path(slept), 0, token=TOKEN, clock=lambda: kit.T0 + 3 * 3600)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        got = Client(srv, store.database_path(slept)).ok("GET", "/api/sleep")
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert got == json.loads(json.dumps(view.record(slept, kit.T0 + 3 * 3600)))
 
 
 # ---- the routes ---------------------------------------------------------------------------------------------------
