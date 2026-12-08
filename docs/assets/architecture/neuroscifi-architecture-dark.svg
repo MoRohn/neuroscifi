@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1040" width="1200" height="1040" role="img" aria-labelledby="arch-title arch-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1264" width="1200" height="1264" role="img" aria-labelledby="arch-title arch-desc">
 <title id="arch-title">NeuroSciFi system architecture</title>
-<desc id="arch-desc">NeuroSciFi runs on one host, your machine; it is built and tested on an NVIDIA DGX Spark, and the Apple Mac Studio is being built as a second reference machine and has not yet run. Behind the diagram, faint and large, is the NeuroSciFi brain icon. Clients on the left: the Pocket PWA on phones and tablets (HTTPS through a local CA, pairing families, signed node keys, opt-in Web Push); on every screen, the Presence entity and one ask box, "Ask anything…" with a microphone; the owner's console on loopback with a session token; the nsf command line and MCP; voice through the microphone and speaker of the console or Pocket; and your files, handed over on the console page or with nsf artifact. On the host, the Presence Cortex makes the entity follow real activity only. The Pocket bridge, console server, nsf process, Autonomy, Sleep and the Voice Cortex bridge all submit to one orchestrator (privacy screen, web switch, budgets), so a typed, spoken or Pocket question takes the same path. Autonomy and Sleep are started by your machine, not by a question, through one admission and one daily allowance. Autonomy is on in the standard install (20 searches, 60 pages, 30 minutes and $1 a day); Sleep is off until you turn it on (a night window, six parts and a report, no model call, and no finding applied by itself). Web Cortex, on in the standard install, runs intent, discovery, safe fetch with robots.txt and an honest User-Agent, extraction, claims, verification with six states, synthesis, word sense with other senses set aside, and consolidation. When a question arrives without a kind of research, the orchestrator asks the local model, through the inference gateway, to pick one. For the answer, only verified evidence goes to the inference gateway, whose local vLLM model writes it and whose evidence guard checks every sentence; the cited report goes back to the console, voice or Pocket, and an empty Web Push can wake Pocket. Verified claims become knowledge candidates, hypotheses and predictions, and enter the individual only when the owner accepts them. The individual is one SQLite file, to be kept on an encrypted disk (advised): beliefs, evidence, epochs, graphs, knowledge, transcripts and checkpoints, and the self-description that nsf self shows. Beside it: a resource scheduler; MCS, whose competence is scored only on outcomes the system did not produce, with observing and adapting off; and Files in, results out (OMNIMIND, on), which reads a file in a guarded child process with hard limits, has an independent reader check each result, marks results as never evidence and keeps them beside the individual. Loopback-only local services: vLLM on port 8811, memory by meaning on 18441 and 18442, a sandboxed Chromium for bounded news rendering, Whisper ASR on 18431, Kokoro TTS on 18432 and SearXNG on 8888, in Docker. Only screened queries, page fetches and empty pushes leave the host, to the public web, structured APIs (arXiv, OpenAlex, Crossref, PubMed, PyPI, npm, OSV, GitHub, Wikipedia), the optional keyed Brave Search API and the browser push services.</desc>
+<desc id="arch-desc">NeuroSciFi runs on one host, your machine, which holds the individual and runs every service; only screened searches, page fetches and empty pushes go out; it is built and tested on an NVIDIA DGX Spark, and the Apple Mac Studio is being built as a second reference machine and has not yet run on one. Behind the diagram, large and faint, is the NeuroSciFi brain icon: its two hemispheres, their folds and the links between them. Clients, on the left, are where you ask: Pocket, the app on phones and tablets over HTTPS, paired with a one-use code; every screen, with the Presence entity and one ask box, "Ask anything…", with a microphone; the console, the owner's page in a local browser; nsf, the command line, with MCP tools for other AI apps; voice, spoken and heard in the console or Pocket, one device at a time; and your files, handed over in the console or with nsf artifact. On the host, the Pocket bridge on port 8765 pairs phones and tablets, checks what they send, signs every reply and sends the empty push. The Presence Cortex shows what your Neuro agent is really doing, never invented activity. The console server on 127.0.0.1:8766 serves the console with a session token made at each start. The nsf command works on the individual's file directly, and nsf web mcp serves tools over stdio to the AI app that starts it. Research on its own (on in the standard install) explores open questions your own records raise, within a daily cap of 20 searches, 60 pages, 30 minutes and $1. Sleep (off until you turn it on) looks back, tidies, reports and researches what the admission rules allow, within the same daily allowance, in a night window you set; Sleep itself makes no model call, and it applies nothing by itself. Research on its own and Sleep start by themselves, not from a question, and share one admission and one daily allowance. The Voice Cortex puts spoken questions on the same path as text, speaks the answer back and lets you interrupt. All of them reach one orchestrator, with a privacy screen, a web switch and budgets. Web Cortex (on in the standard install) finds, reads and checks sources: intent plans the search and looks in memory first; discovery finds sources with SearXNG, structured APIs and Brave; safe fetch obeys robots.txt and names itself honestly; extraction pulls out the text and quarantines injected text; claims are dated, cited and untrusted; verification tests each claim against independent sources; synthesis builds a cited report from the sources' words; word sense keeps the senses of a word apart; consolidation passes on only verified claims, as knowledge candidates. When you name no kind of research, the model picks one. Only verified evidence reaches the inference gateway: the local model writes the answer, and the evidence guard checks each sentence's citations, claim states and numbers and refuses what it cannot confirm; each answer says whether a model or a template wrote it. The cited answer comes back to the console, voice or Pocket, and an empty push wakes Pocket, which then fetches the signed answer. Knowledge evolution holds versioned knowledge and hypotheses with testable predictions, scored for calibration, and nothing enters the individual until you accept it. The individual is one SQLite file and the single authority: beliefs, evidence, epochs, graphs, knowledge, transcripts and checkpoints; it decides to act, observe, ask or defer, and describes itself with nsf self. Beside it: the resource scheduler, which keeps one pressure level from memory and GPU, puts audio first and unloads idle services only if you opt in; MCS, which scores competence only on outcomes it did not produce itself, with its observing and adapting off; and Files in, results out (OMNIMIND, on in the standard install), which reads your file in a guarded child process within hard limits, has an independent reader check every result, and keeps results beside the individual, never as evidence. Loopback only, in Docker with digest-pinned images: vLLM on port 8811 with the local model, Qwen3-30B-A3B FP8; memory by meaning on 18441 and 18442; a Chromium sandbox that renders news pages; voice, with Whisper hearing on 18431 and Kokoro speaking on 18432; and SearXNG on 8888, your own search engine. Only screened search queries, page fetches with an honest User-Agent and empty pushes leave the host, to the browser push services, the Brave Search API with your own key (30 queries a day by default), structured APIs (arXiv, OpenAlex, Crossref, PubMed, PyPI, npm, OSV, GitHub, Wikipedia) and the public web. The individual, your files, audio, transcripts, keys and model weights stay on the host, and remote inference stays off unless you allow it. An encrypted disk is advised for the individual, checkpoints, weights and Docker data.</desc>
 <style>
 text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Liberation Sans","Noto Sans",sans-serif;fill:#E6EDF3}
 .mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
 .bg{fill:#0D1117}
 .h1{font-size:22px;font-weight:700}
-.sub{font-size:13px;fill:#9DA7B3}
-.meta,.lbls,.cb,.pillt,.askt{font-size:12px;fill:#9DA7B3}
-.lbl{font-size:12px;font-weight:700;letter-spacing:.08em;fill:#9DA7B3}
+.sub{font-size:13px;fill:#AEB6C1}
+.meta,.lbls,.cb,.pillt,.askt{font-size:12px;fill:#AEB6C1}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.08em;fill:#AEB6C1}
 .ct{font-size:14px;font-weight:700}
 .cs{font-size:13px;font-weight:700}
 .ci{font-size:12px}
@@ -24,6 +24,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 .core{fill:#1E2150;stroke:#818CF8;stroke-width:2}
 .gw{fill:#161B22;stroke:#818CF8;stroke-width:1.75}
 .note{fill:#161B22;stroke:#30363D;stroke-width:1}
+.brace{fill:none;stroke:#6E7681;stroke-width:1.25}
 .rail{fill:#191C45;stroke:#818CF8;stroke-width:1.25}
 .railt,.sub-i{font-size:12px;font-weight:700;fill:#A5B4FC}
 .railt{letter-spacing:.06em}
@@ -45,17 +46,22 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 .b-q{fill:#818CF8}.b-a{fill:#22C55E}.b-o{fill:#E879F9}.b-e{fill:#22D3EE}.b-n{fill:#9DA7B3}
 .bt{font-size:12px;font-weight:700;fill:#0D1117}
 .t-q,.t-a,.t-o,.t-e,.t-n{font-size:12px;font-weight:600}
-.t-q{fill:#A5B4FC}.t-a{fill:#22C55E}.t-o{fill:#E879F9}.t-e{fill:#22D3EE}.t-n{fill:#9DA7B3}
+.t-q{fill:#A5B4FC}.t-a{fill:#22C55E}.t-o{fill:#E879F9}.t-e{fill:#22D3EE}.t-n{fill:#AEB6C1}
 .hatch{stroke:#818CF8;stroke-width:1.4}
 .lock{fill:#9DA7B3;stroke:#9DA7B3}
 .dbtop{fill:#1E2150;stroke:#818CF8;stroke-width:1.5}
 .dbbody{fill:url(#luks);stroke:#818CF8;stroke-width:1.5}
 .sw{fill:#161B22;stroke-width:1.5}
 .sw-spark{stroke:#818CF8}.sw-loc{stroke:#3FB950;stroke-dasharray:2 3}.sw-ext{stroke:#6E7681;stroke-dasharray:8 5}
-.wm{mix-blend-mode:screen;filter:url(#wm-soft)}
+.wm{mix-blend-mode:screen}
 .wm-s0{stop-color:#22D3EE}.wm-s1{stop-color:#818CF8}.wm-s2{stop-color:#E879F9}
-.wm-hemi{fill:url(#wm-grad);fill-opacity:.17;stroke:url(#wm-grad);stroke-opacity:.07;stroke-width:4;stroke-linejoin:round}
-.wm-folds{fill:none;stroke:url(#wm-grad);stroke-width:4;stroke-linecap:round;opacity:.06}
+.wm-l0{stop-color:#06B6D4}.wm-l1{stop-color:#6366F1}.wm-l2{stop-color:#D946EF}
+.wm-hemi{fill:url(#wm-grad);stroke:url(#wm-grad);stroke-width:12;stroke-dasharray:0 337.7 194.5 1;opacity:.08}
+.wm-edge,.wm-cleft{fill:none;stroke:url(#wm-line);stroke-width:.9;stroke-linejoin:round}
+.wm-edge{stroke-opacity:.26;stroke-dasharray:337.7 200}
+.wm-cleft{stroke-opacity:.05;stroke-dasharray:0 337.7 194.5 1}
+.wm-folds{fill:none;stroke:url(#wm-line);stroke-width:.8;stroke-linecap:round;opacity:.18}
+.wm-links{fill:none;stroke:url(#wm-line);stroke-width:.55;stroke-linecap:round;opacity:.06}
 </style>
 <defs>
 <marker id="ah-q" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0.6L10 5L0 9.4z" class="m-q"/></marker>
@@ -67,433 +73,475 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <pattern id="luks" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" class="hatch"/></pattern>
 <symbol id="lock" viewBox="0 0 12 14"><path d="M3.2 6.2V4.4a2.8 2.8 0 0 1 5.6 0v1.8" fill="none" stroke-width="1.6"/><rect x="1" y="6" width="10" height="7.4" rx="1.6" stroke="none"/></symbol>
 <linearGradient id="wm-grad" x1="20" y1="20" x2="236" y2="236" gradientUnits="userSpaceOnUse"><stop offset="0" class="wm-s0"/><stop offset="0.5" class="wm-s1"/><stop offset="1" class="wm-s2"/></linearGradient>
-<filter id="wm-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.5"/></filter>
+<linearGradient id="wm-line" x1="20" y1="20" x2="236" y2="236" gradientUnits="userSpaceOnUse"><stop offset="0" class="wm-l0"/><stop offset="0.5" class="wm-l1"/><stop offset="1" class="wm-l2"/></linearGradient>
 <path id="wm-hemi" d="M122.0 30.0 C121.8 30.0 121.3 30.0 120.9 29.9 C120.6 29.8 120.1 29.6 119.7 29.4 C119.3 29.3 118.8 29.1 118.3 28.8 C117.8 28.6 117.3 28.4 116.8 28.1 C116.2 27.8 115.7 27.5 115.1 27.2 C114.6 26.8 114.0 26.5 113.4 26.1 C112.9 25.8 112.3 25.4 111.7 25.1 C111.1 24.7 110.5 24.4 109.8 24.1 C109.2 23.8 108.5 23.5 107.9 23.3 C107.3 23.0 106.6 22.8 105.9 22.7 C105.3 22.5 104.6 22.4 104.0 22.4 C103.3 22.3 102.7 22.3 102.1 22.3 C101.4 22.4 100.8 22.5 100.2 22.6 C99.6 22.7 99.0 22.8 98.4 23.0 C97.8 23.1 97.2 23.3 96.6 23.5 C96.0 23.7 95.4 23.9 94.8 24.0 C94.2 24.2 93.6 24.4 93.0 24.5 C92.4 24.7 91.8 24.8 91.2 24.9 C90.5 25.0 89.9 25.1 89.3 25.2 C88.7 25.2 88.1 25.3 87.4 25.3 C86.8 25.3 86.1 25.3 85.5 25.3 C84.9 25.3 84.2 25.2 83.6 25.2 C82.9 25.2 82.3 25.1 81.6 25.1 C81.0 25.1 80.4 25.1 79.7 25.1 C79.1 25.1 78.5 25.2 77.9 25.2 C77.3 25.3 76.7 25.4 76.1 25.5 C75.5 25.7 74.9 25.8 74.3 26.0 C73.7 26.3 73.2 26.5 72.6 26.8 C72.1 27.1 71.6 27.4 71.1 27.8 C70.6 28.2 70.1 28.6 69.6 29.0 C69.2 29.4 68.7 29.8 68.3 30.3 C67.9 30.7 67.4 31.2 67.0 31.7 C66.6 32.1 66.2 32.6 65.8 33.0 C65.4 33.5 65.0 33.9 64.6 34.4 C64.2 34.8 63.8 35.2 63.4 35.5 C63.0 35.9 62.6 36.3 62.2 36.6 C61.7 36.9 61.3 37.2 60.8 37.5 C60.4 37.8 59.9 38.1 59.4 38.4 C58.9 38.6 58.4 38.9 57.8 39.1 C57.3 39.3 56.7 39.6 56.2 39.8 C55.6 40.1 55.0 40.3 54.5 40.5 C53.9 40.8 53.3 41.0 52.8 41.3 C52.2 41.6 51.7 41.9 51.2 42.2 C50.6 42.6 50.1 42.9 49.7 43.3 C49.2 43.7 48.7 44.1 48.3 44.5 C47.9 44.9 47.6 45.4 47.2 45.9 C46.9 46.4 46.6 46.9 46.4 47.5 C46.1 48.0 45.9 48.6 45.7 49.2 C45.6 49.7 45.4 50.3 45.3 50.9 C45.2 51.6 45.1 52.2 45.0 52.8 C44.9 53.4 44.9 54.0 44.8 54.6 C44.7 55.3 44.7 55.9 44.6 56.5 C44.5 57.1 44.4 57.7 44.3 58.2 C44.2 58.8 44.1 59.4 43.9 59.9 C43.8 60.5 43.6 61.0 43.4 61.5 C43.1 62.1 42.9 62.6 42.5 63.1 C42.2 63.6 41.9 64.0 41.5 64.5 C41.1 65.0 40.7 65.5 40.3 66.0 C39.9 66.4 39.4 66.9 39.0 67.4 C38.5 67.9 38.0 68.3 37.6 68.9 C37.1 69.4 36.6 69.9 36.2 70.4 C35.8 70.9 35.4 71.5 35.0 72.1 C34.7 72.6 34.4 73.2 34.1 73.9 C33.9 74.5 33.7 75.1 33.5 75.8 C33.4 76.4 33.4 77.1 33.3 77.8 C33.3 78.5 33.4 79.2 33.5 79.9 C33.6 80.6 33.7 81.3 33.9 82.0 C34.1 82.7 34.3 83.4 34.5 84.1 C34.7 84.9 34.9 85.6 35.0 86.3 C35.2 87.0 35.4 87.7 35.5 88.4 C35.6 89.1 35.7 89.7 35.7 90.4 C35.7 91.1 35.6 91.7 35.5 92.4 C35.4 93.0 35.2 93.6 35.0 94.3 C34.8 94.9 34.5 95.5 34.2 96.2 C33.9 96.8 33.5 97.4 33.1 98.0 C32.7 98.7 32.3 99.3 31.9 99.9 C31.5 100.6 31.1 101.2 30.8 101.8 C30.4 102.5 30.1 103.1 29.8 103.8 C29.5 104.4 29.2 105.1 29.1 105.8 C28.9 106.4 28.8 107.1 28.8 107.8 C28.7 108.5 28.8 109.2 28.8 109.9 C28.9 110.5 29.1 111.2 29.3 111.9 C29.5 112.6 29.8 113.3 30.1 114.0 C30.4 114.6 30.7 115.3 31.0 116.0 C31.3 116.7 31.7 117.3 32.0 118.0 C32.3 118.7 32.6 119.3 32.8 120.0 C33.0 120.7 33.2 121.3 33.4 122.0 C33.5 122.6 33.6 123.3 33.6 124.0 C33.7 124.6 33.6 125.3 33.5 126.0 C33.4 126.6 33.2 127.3 33.0 128.0 C32.8 128.7 32.6 129.3 32.3 130.0 C32.1 130.7 31.7 131.4 31.5 132.1 C31.2 132.8 30.9 133.4 30.6 134.1 C30.4 134.8 30.1 135.5 29.9 136.2 C29.7 136.9 29.6 137.6 29.5 138.2 C29.4 138.9 29.4 139.6 29.4 140.2 C29.5 140.9 29.6 141.5 29.7 142.2 C29.9 142.8 30.1 143.5 30.4 144.1 C30.7 144.7 31.0 145.4 31.4 146.0 C31.7 146.6 32.1 147.2 32.5 147.8 C32.9 148.5 33.3 149.1 33.7 149.7 C34.0 150.3 34.4 150.9 34.7 151.5 C35.1 152.1 35.4 152.7 35.6 153.3 C35.8 153.9 36.0 154.5 36.2 155.2 C36.3 155.8 36.4 156.4 36.4 157.0 C36.5 157.7 36.5 158.3 36.4 158.9 C36.3 159.6 36.2 160.2 36.1 160.9 C36.0 161.5 35.8 162.2 35.7 162.9 C35.5 163.5 35.3 164.2 35.2 164.9 C35.0 165.5 34.8 166.2 34.7 166.9 C34.6 167.6 34.5 168.2 34.4 168.9 C34.4 169.5 34.4 170.2 34.4 170.8 C34.5 171.4 34.6 172.1 34.7 172.7 C34.9 173.3 35.1 173.9 35.3 174.4 C35.6 175.0 35.9 175.6 36.2 176.1 C36.6 176.6 37.0 177.2 37.4 177.7 C37.8 178.2 38.2 178.7 38.7 179.2 C39.1 179.6 39.6 180.1 40.1 180.6 C40.5 181.0 41.0 181.5 41.4 182.0 C41.8 182.4 42.2 182.9 42.6 183.3 C43.0 183.8 43.4 184.3 43.7 184.8 C44.0 185.2 44.3 185.7 44.5 186.3 C44.8 186.8 45.0 187.3 45.1 187.8 C45.3 188.4 45.5 188.9 45.6 189.5 C45.7 190.1 45.8 190.7 45.9 191.3 C45.9 191.9 46.0 192.5 46.1 193.1 C46.1 193.7 46.2 194.4 46.3 195.0 C46.3 195.6 46.4 196.2 46.5 196.8 C46.6 197.4 46.7 198.1 46.9 198.6 C47.1 199.2 47.3 199.8 47.5 200.3 C47.7 200.9 48.0 201.4 48.3 201.9 C48.6 202.4 48.9 202.9 49.3 203.3 C49.6 203.7 50.0 204.1 50.5 204.5 C50.9 204.9 51.4 205.3 51.8 205.6 C52.3 205.9 52.8 206.2 53.3 206.5 C53.8 206.8 54.4 207.1 54.9 207.4 C55.4 207.6 56.0 207.9 56.5 208.1 C57.0 208.4 57.6 208.6 58.1 208.9 C58.6 209.1 59.1 209.4 59.6 209.6 C60.1 209.9 60.6 210.2 61.0 210.4 C61.5 210.7 61.9 211.0 62.3 211.4 C62.8 211.7 63.2 212.1 63.6 212.4 C64.0 212.8 64.3 213.2 64.7 213.6 C65.1 214.0 65.4 214.5 65.8 214.9 C66.1 215.4 66.5 215.9 66.8 216.4 C67.2 216.9 67.6 217.4 67.9 217.9 C68.3 218.4 68.7 218.9 69.1 219.4 C69.5 219.9 69.9 220.4 70.4 220.8 C70.8 221.3 71.3 221.7 71.8 222.1 C72.3 222.5 72.8 222.9 73.3 223.2 C73.8 223.5 74.4 223.8 75.0 224.1 C75.6 224.3 76.2 224.5 76.8 224.7 C77.4 224.9 78.0 225.0 78.6 225.1 C79.2 225.2 79.9 225.3 80.5 225.4 C81.1 225.4 81.7 225.5 82.3 225.5 C82.9 225.5 83.5 225.6 84.1 225.6 C84.7 225.6 85.3 225.6 85.9 225.7 C86.5 225.7 87.1 225.7 87.6 225.8 C88.2 225.9 88.8 226.0 89.3 226.1 C89.9 226.2 90.4 226.3 91.0 226.4 C91.5 226.5 92.1 226.7 92.6 226.9 C93.1 227.0 93.7 227.2 94.2 227.4 C94.8 227.6 95.3 227.8 95.8 228.0 C96.4 228.2 96.9 228.4 97.5 228.6 C98.0 228.8 98.6 229.0 99.1 229.1 C99.7 229.3 100.2 229.5 100.8 229.6 C101.3 229.7 101.9 229.8 102.4 229.9 C103.0 229.9 103.5 230.0 104.1 230.0 C104.6 230.0 105.2 230.0 105.8 229.9 C106.3 229.8 106.9 229.7 107.5 229.5 C108.1 229.4 108.7 229.2 109.3 229.0 C109.8 228.8 110.4 228.5 111.0 228.3 C111.5 228.0 112.1 227.8 112.6 227.5 C113.2 227.2 113.7 227.0 114.3 226.7 C114.8 226.4 115.3 226.2 115.8 225.9 C116.3 225.7 116.8 225.5 117.3 225.3 C117.8 225.1 118.2 224.9 118.7 224.7 C119.1 224.6 119.6 224.4 120.0 224.3 C120.3 224.2 120.7 224.1 121.1 224.0 C121.4 224.0 121.8 224.0 122.0 224.0 C122.2 224.0 122.0 224.0 122.0 224.0 C123.5 170 123.5 90 122 30 Z"/>
 </defs>
-<rect class="bg" width="1200" height="1040"/>
+<rect class="bg" width="1200" height="1264"/>
 <g id="header">
-<text x="24" y="40" class="h1">NeuroSciFi architecture</text>
-<text x="24" y="62" class="sub">One individual in one SQLite file is the single authority. A typed, spoken or Pocket question takes the same path.</text>
-<text x="1176" y="36" class="meta" text-anchor="end">v0.7.0 · built and tested on NVIDIA DGX Spark (GB10)</text>
+<text x="24" y="36" class="h1">NeuroSciFi architecture</text>
+<text x="24" y="58" class="sub">Everything runs on your machine; only screened searches, page fetches and empty pushes go out.</text>
+<text x="24" y="75" class="sub">One individual, in one SQLite file, is the single authority, and every question takes the same path.</text>
+<text x="1176" y="36" class="meta" text-anchor="end">v0.7.0 · NVIDIA DGX Spark (GB10): built and tested on it</text>
 <text x="1176" y="54" class="meta" text-anchor="end">Apple Mac Studio: being built, not yet run on one</text>
 </g>
 <g id="layers">
-<rect x="24" y="100" width="150" height="820" rx="14" class="k-cli"/>
+<rect x="24" y="100" width="154" height="1032" rx="14" class="k-cli"/>
 <circle cx="40" cy="118" r="4" class="dot-cli"/><text x="50" y="122" class="lbl">CLIENTS</text>
-<rect x="190" y="100" width="758" height="820" rx="14" class="k-spark"/>
-<circle cx="206" cy="118" r="4" class="dot-spark"/><text x="216" y="122" class="lbl">ONE HOST</text>
-<use href="#lock" x="500" y="109" width="12" height="14" class="lock"/>
-<text x="518" y="122" class="lbls">Encrypted disk advised: the individual, checkpoints, weights, Docker data</text>
-<rect x="972" y="100" width="204" height="820" rx="14" class="k-ext"/>
+<text x="36" y="138" class="lbls">where you ask</text>
+<rect x="188" y="100" width="760" height="1032" rx="14" class="k-spark"/>
+<circle cx="204" cy="118" r="4" class="dot-spark"/><text x="214" y="122" class="lbl">ONE HOST</text>
+<text x="202" y="138" class="lbls">your machine: it holds the individual and runs every service</text>
+<use href="#lock" x="520" y="109" width="12" height="14" class="lock"/>
+<text x="538" y="122" class="lbls">Encrypted disk advised: the individual, checkpoints, weights, Docker data</text>
+<rect x="972" y="100" width="204" height="1032" rx="14" class="k-ext"/>
 <circle cx="988" cy="118" r="4" class="dot-ext"/><text x="998" y="122" class="lbl">EXTERNAL</text>
 <text x="984" y="138" class="lbls">outside the trust boundary</text>
 </g>
 <g id="clients">
 <g id="client-pocket" class="bx">
-<rect x="34" y="160" width="130" height="116" rx="8" class="card"/>
-<text x="45" y="182" class="ct">Pocket PWA</text>
-<text x="45" y="199" class="cb">phone · tablet</text>
-<text x="45" y="214" class="cb">HTTPS · local CA</text>
-<text x="45" y="229" class="cb">pairing family</text>
-<text x="45" y="244" class="cb">signed node key</text>
-<text x="45" y="259" class="cb">Web Push opt-in</text>
+<rect x="32" y="160" width="138" height="118" rx="8" class="card"/>
+<text x="42" y="182" class="ct">Pocket</text>
+<text x="42" y="200" class="cb">the app on phones</text>
+<text x="42" y="216" class="cb">and tablets, over</text>
+<text x="42" y="232" class="cb">HTTPS; paired with</text>
+<text x="42" y="248" class="cb">a one-use code</text>
 </g>
 <g id="client-screen" class="bx">
-<rect x="34" y="288" width="130" height="76" rx="8" class="card"/>
-<text x="45" y="309" class="ct">Every screen</text>
-<circle cx="148" cy="304" r="7" class="ent-o"/>
-<circle cx="148" cy="304" r="2.6" class="ent-i"/>
-<rect x="42" y="317" width="114" height="22" rx="11" class="ask"/>
-<text x="53" y="332" class="askt">Ask anything…</text>
-<rect x="139.5" y="321" width="5" height="8.5" rx="2.5" class="mic"/>
-<path d="M137 326.5a5 5 0 0 0 10 0M142 331.5v3" class="mic"/>
-<text x="45" y="356" class="cb">entity · one ask box</text>
+<rect x="32" y="290" width="138" height="102" rx="8" class="card"/>
+<text x="42" y="312" class="ct">Every screen</text>
+<circle cx="154" cy="307" r="7" class="ent-o"/>
+<circle cx="154" cy="307" r="2.6" class="ent-i"/>
+<rect x="40" y="322" width="122" height="22" rx="11" class="ask"/>
+<text x="51" y="337" class="askt">Ask anything…</text>
+<rect x="145.5" y="326" width="5" height="8.5" rx="2.5" class="mic"/>
+<path d="M143 331.5a5 5 0 0 0 10 0M148 336.5v3" class="mic"/>
+<text x="42" y="364" class="cb">the Presence entity</text>
+<text x="42" y="380" class="cb">and one ask box</text>
 </g>
 <g id="client-console" class="bx">
-<rect x="34" y="376" width="130" height="60" rx="8" class="card"/>
-<text x="45" y="398" class="ct">Console</text>
-<text x="45" y="415" class="cb">owner's browser</text>
-<text x="45" y="430" class="cb">loopback · token</text>
+<rect x="32" y="404" width="138" height="102" rx="8" class="card"/>
+<text x="42" y="426" class="ct">Console</text>
+<text x="42" y="444" class="cb">the owner's page, in</text>
+<text x="42" y="460" class="cb">a local browser</text>
 </g>
 <g id="client-cli" class="bx">
-<rect x="34" y="448" width="130" height="46" rx="8" class="card"/>
-<text x="45" y="470" class="ct">CLI <tspan class="mono">nsf</tspan> · MCP</text>
-<text x="45" y="487" class="cb">local process</text>
+<rect x="32" y="518" width="138" height="102" rx="8" class="card"/>
+<text x="42" y="540" class="ct"><tspan class="mono">nsf</tspan> · MCP</text>
+<text x="42" y="558" class="cb">the command line,</text>
+<text x="42" y="574" class="cb">and MCP tools for</text>
+<text x="42" y="590" class="cb">other AI apps</text>
 </g>
-<text x="36" y="576" class="cb">Started by your</text>
-<text x="36" y="591" class="cb">machine, not by a</text>
-<text x="36" y="606" class="cb">question: one admission</text>
-<text x="36" y="621" class="cb">and one daily allowance</text>
+<text x="36" y="731" class="cb">Research on its own</text>
+<text x="36" y="746" class="cb">and Sleep start by</text>
+<text x="36" y="761" class="cb">themselves, not from</text>
+<text x="36" y="776" class="cb">a question, and share</text>
+<text x="36" y="791" class="cb">one admission and</text>
+<text x="36" y="806" class="cb">one daily allowance</text>
+<path d="M162 646H168V884H162M168 765H174" class="brace"/>
 <g id="client-voice" class="bx">
-<rect x="34" y="706" width="130" height="116" rx="8" class="card"/>
-<text x="45" y="728" class="ct">Voice</text>
-<text x="45" y="745" class="cb">mic and speaker</text>
-<text x="45" y="760" class="cb">in the console or</text>
-<text x="45" y="775" class="cb">in Pocket (HTTPS)</text>
-<text x="45" y="790" class="cb">one capture lease</text>
-<text x="45" y="805" class="cb">barge-in</text>
+<rect x="32" y="904" width="138" height="102" rx="8" class="card"/>
+<text x="42" y="926" class="ct">Voice</text>
+<text x="42" y="944" class="cb">speak and listen</text>
+<text x="42" y="960" class="cb">in the console or</text>
+<text x="42" y="976" class="cb">in Pocket, on one</text>
+<text x="42" y="992" class="cb">device at a time</text>
 </g>
 <g id="client-files" class="bx">
-<rect x="34" y="838" width="130" height="60" rx="8" class="card"/>
-<text x="45" y="860" class="ct">Your files</text>
-<text x="45" y="877" class="cb">console page or</text>
-<text x="45" y="892" class="cb"><tspan class="mono">nsf artifact</tspan></text>
+<rect x="32" y="1018" width="138" height="102" rx="8" class="card"/>
+<text x="42" y="1040" class="ct">Your files</text>
+<text x="42" y="1058" class="cb">hand them over in</text>
+<text x="42" y="1074" class="cb">the console, or with</text>
+<text x="42" y="1090" class="cb"><tspan class="mono">nsf artifact</tspan></text>
 </g>
 </g>
 <g id="interfaces">
 <g id="pocket-bridge" class="bx">
-<rect x="202" y="160" width="148" height="116" rx="8" class="card"/>
-<text x="213" y="182" class="ct">Pocket bridge</text>
-<text x="213" y="199" class="cb"><tspan class="mono">:8765</tspan> · HTTPS</text>
-<text x="213" y="214" class="cb">pairing families</text>
-<text x="213" y="229" class="cb">signed requests</text>
-<text x="213" y="244" class="cb">host-signed replies</text>
-<text x="213" y="259" class="cb">push dispatcher</text>
+<rect x="198" y="160" width="166" height="118" rx="8" class="card"/>
+<text x="208" y="182" class="ct">Pocket bridge</text>
+<text x="208" y="200" class="cb"><tspan class="mono">:8765</tspan> over HTTPS</text>
+<text x="208" y="216" class="cb">pairs phones and tablets,</text>
+<text x="208" y="232" class="cb">checks what they send,</text>
+<text x="208" y="248" class="cb">signs every reply and</text>
+<text x="208" y="264" class="cb">sends the empty push</text>
 </g>
 <g id="presence-cortex" class="bx">
-<rect x="202" y="288" width="148" height="76" rx="8" class="card"/>
-<text x="213" y="309" class="cs">Presence Cortex</text>
-<text x="213" y="326" class="cb">the entity follows</text>
-<text x="213" y="341" class="cb">real activity only,</text>
-<text x="213" y="356" class="cb">never invented</text>
+<rect x="198" y="290" width="166" height="102" rx="8" class="card"/>
+<text x="208" y="312" class="ct">Presence Cortex</text>
+<text x="208" y="330" class="cb">shows what your Neuro</text>
+<text x="208" y="346" class="cb">agent is really doing,</text>
+<text x="208" y="362" class="cb">never invented activity</text>
 </g>
 <g id="console-server" class="bx">
-<rect x="202" y="376" width="148" height="60" rx="8" class="card"/>
-<text x="213" y="398" class="ct">Console server</text>
-<text x="213" y="415" class="cb"><tspan class="mono">127.0.0.1:8766</tspan></text>
-<text x="213" y="430" class="cb">session token</text>
+<rect x="198" y="404" width="166" height="102" rx="8" class="card"/>
+<text x="208" y="426" class="ct">Console server</text>
+<text x="208" y="444" class="cb"><tspan class="mono">127.0.0.1:8766</tspan></text>
+<text x="208" y="460" class="cb">serves the console with a</text>
+<text x="208" y="476" class="cb">session token made at</text>
+<text x="208" y="492" class="cb">each start</text>
 </g>
 <g id="nsf-process" class="bx">
-<rect x="202" y="448" width="148" height="46" rx="8" class="card"/>
-<text x="213" y="470" class="ct"><tspan class="mono">nsf</tspan> · MCP stdio</text>
-<text x="213" y="487" class="cb">in-process, JSON</text>
+<rect x="198" y="518" width="166" height="102" rx="8" class="card"/>
+<text x="208" y="540" class="ct"><tspan class="mono">nsf</tspan> · MCP server</text>
+<text x="208" y="558" class="cb"><tspan class="mono">nsf</tspan> works on the file</text>
+<text x="208" y="574" class="cb">directly; <tspan class="mono">nsf web mcp</tspan></text>
+<text x="208" y="590" class="cb">serves tools over stdio to</text>
+<text x="208" y="606" class="cb">the AI app that starts it</text>
 </g>
 <g id="autonomy" class="bx">
-<rect x="202" y="506" width="148" height="80" rx="8" class="card"/>
-<text x="213" y="528" class="ct">Autonomy</text>
-<g class="tag"><rect x="309" y="513" width="34" height="18" rx="9" class="pill"/><text x="326" y="526" class="pillt" text-anchor="middle">on</text></g>
-<text x="213" y="545" class="cb">open questions, idle</text>
-<text x="213" y="560" class="cb">20 searches a day,</text>
-<text x="213" y="575" class="cb">60 pages, 30 min, $1</text>
+<rect x="198" y="638" width="166" height="102" rx="8" class="card"/>
+<text x="208" y="660" class="ct">Research on its own</text>
+<text x="208" y="678" class="cb">explores open questions</text>
+<text x="208" y="694" class="cb">your own records raise</text>
+<text x="208" y="710" class="cb">daily cap: 20 searches,</text>
+<text x="208" y="726" class="cb">60 pages, 30 min, $1</text>
+<g class="tag"><rect x="320" y="629" width="34" height="18" rx="9" class="pill"/><text x="337" y="642" class="pillt" text-anchor="middle">on</text></g>
 </g>
 <g id="sleep" class="bx">
-<rect x="202" y="598" width="148" height="96" rx="8" class="card-off"/>
-<text x="213" y="620" class="ct">Sleep</text>
-<g class="tag"><rect x="309" y="605" width="34" height="18" rx="9" class="pill-off"/><text x="326" y="618" class="pillt" text-anchor="middle">off</text></g>
-<text x="213" y="637" class="cb">a night window</text>
-<text x="213" y="652" class="cb">six parts, a report</text>
-<text x="213" y="667" class="cb">no model call</text>
-<text x="213" y="682" class="cb">applies no finding</text>
+<rect x="198" y="758" width="166" height="134" rx="8" class="card-off"/>
+<text x="208" y="780" class="ct">Sleep</text>
+<text x="208" y="798" class="cb">in a night window you set</text>
+<text x="208" y="814" class="cb">looks back, tidies, reports</text>
+<text x="208" y="830" class="cb">and researches what the</text>
+<text x="208" y="846" class="cb">admission rules allow;</text>
+<text x="208" y="862" class="cb">calls no model itself;</text>
+<text x="208" y="878" class="cb">applies nothing by itself</text>
+<g class="tag"><rect x="320" y="749" width="34" height="18" rx="9" class="pill-off"/><text x="337" y="762" class="pillt" text-anchor="middle">off</text></g>
 </g>
 <g id="voice-bridge" class="bx">
-<rect x="202" y="706" width="148" height="116" rx="8" class="card"/>
-<text x="213" y="728" class="ct">Voice Cortex</text>
-<text x="213" y="745" class="cb">bridge: questions</text>
-<text x="213" y="760" class="cb">take the same path</text>
-<text x="213" y="775" class="cb">modes A · B · C</text>
-<text x="213" y="790" class="cb">PersonaPlex optional,</text>
-<text x="213" y="805" class="cb">experimental</text>
+<rect x="198" y="904" width="166" height="102" rx="8" class="card"/>
+<text x="208" y="926" class="ct">Voice Cortex</text>
+<text x="208" y="944" class="cb">sends spoken questions</text>
+<text x="208" y="960" class="cb">down the same path as</text>
+<text x="208" y="976" class="cb">text, speaks the answer</text>
+<text x="208" y="992" class="cb">and lets you interrupt</text>
 </g>
 </g>
 <g id="orchestrator">
-<rect x="358" y="160" width="18" height="576" rx="9" class="rail"/>
-<text x="367" y="448" class="railt" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 367 448)">ORCHESTRATOR · privacy screen · web switch · budgets</text>
-<path d="M350 218H358" class="f-n"/>
-<circle cx="358" cy="218" r="3" class="jn-n"/>
-<path d="M350 406H358" class="f-n"/>
-<circle cx="358" cy="406" r="3" class="jn-n"/>
-<path d="M350 471H358" class="f-n"/>
-<circle cx="358" cy="471" r="3" class="jn-n"/>
-<path d="M350 546H358" class="f-n"/>
-<circle cx="358" cy="546" r="3" class="jn-n"/>
-<path d="M350 646H358" class="f-n"/>
-<circle cx="358" cy="646" r="3" class="jn-n"/>
-<path d="M350 720H358" class="f-n"/>
-<circle cx="358" cy="720" r="3" class="jn-n"/>
+<rect x="372" y="160" width="18" height="766" rx="9" class="rail"/>
+<text x="381" y="555" class="railt" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 381 555)">ORCHESTRATOR · privacy screen · web switch · budgets</text>
+<path d="M364 219H372" class="f-n"/>
+<circle cx="372" cy="219" r="3" class="jn-n"/>
+<path d="M364 341H372" class="f-n"/>
+<circle cx="372" cy="341" r="3" class="jn-n"/>
+<path d="M364 455H372" class="f-n"/>
+<circle cx="372" cy="455" r="3" class="jn-n"/>
+<path d="M364 569H372" class="f-n"/>
+<circle cx="372" cy="569" r="3" class="jn-n"/>
+<path d="M364 689H372" class="f-n"/>
+<circle cx="372" cy="689" r="3" class="jn-n"/>
+<path d="M364 825H372" class="f-n"/>
+<circle cx="372" cy="825" r="3" class="jn-n"/>
+<path d="M364 916H372" class="f-n"/>
+<circle cx="372" cy="916" r="3" class="jn-n"/>
 </g>
 <g id="web-cortex">
-<rect x="386" y="160" width="548" height="212" rx="12" class="k-wc"/>
-<text x="398" y="179" class="lbl">WEB CORTEX</text>
-<text x="492" y="179" class="lbls">governed research</text>
-<g class="tag"><rect x="682.5" y="166" width="34" height="18" rx="9" class="pill"/><text x="699.5" y="179" class="pillt" text-anchor="middle">on</text></g>
+<rect x="398" y="160" width="540" height="270" rx="12" class="k-wc"/>
+<text x="410" y="179" class="lbl">WEB CORTEX</text>
+<text x="506" y="179" class="lbls">finds, reads and checks sources</text>
+<g class="tag"><rect x="688" y="166" width="34" height="18" rx="9" class="pill"/><text x="705" y="179" class="pillt" text-anchor="middle">on</text></g>
 <g id="wc-intent" class="bx">
-<rect x="398" y="188" width="157" height="46" rx="8" class="chip"/>
-<text x="408" y="208" class="cs">Intent</text>
-<text x="408" y="224" class="cb">plan · memory first</text>
+<rect x="408" y="190" width="160" height="64" rx="8" class="chip"/>
+<text x="418" y="211" class="cs">Intent</text>
+<text x="418" y="228" class="cb">plans the search, and</text>
+<text x="418" y="244" class="cb">looks in memory first</text>
 </g>
 <g id="wc-discovery" class="bx">
-<rect x="582" y="188" width="157" height="46" rx="8" class="chip"/>
-<text x="592" y="208" class="cs">Discovery</text>
-<text x="592" y="224" class="cb">Brave · SearXNG · APIs</text>
+<rect x="588" y="190" width="160" height="64" rx="8" class="chip"/>
+<text x="598" y="211" class="cs">Discovery</text>
+<text x="598" y="228" class="cb">finds sources with</text>
+<text x="598" y="244" class="cb">SearXNG, APIs, Brave</text>
 </g>
 <g id="wc-fetch" class="bx">
-<rect x="765" y="188" width="157" height="46" rx="8" class="chip"/>
-<text x="775" y="208" class="cs">Safe fetch</text>
-<text x="775" y="224" class="cb">robots.txt · honest UA</text>
+<rect x="768" y="190" width="160" height="64" rx="8" class="chip"/>
+<text x="778" y="211" class="cs">Safe fetch</text>
+<text x="778" y="228" class="cb">obeys robots.txt and</text>
+<text x="778" y="244" class="cb">names itself honestly</text>
 </g>
 <g id="wc-extract" class="bx">
-<rect x="765" y="252" width="157" height="46" rx="8" class="chip"/>
-<text x="775" y="272" class="cs">Extraction</text>
-<text x="775" y="288" class="cb">injected text quarantined</text>
+<rect x="768" y="272" width="160" height="64" rx="8" class="chip"/>
+<text x="778" y="293" class="cs">Extraction</text>
+<text x="778" y="310" class="cb">pulls out the text and</text>
+<text x="778" y="326" class="cb">quarantines injected text</text>
 </g>
 <g id="wc-claims" class="bx">
-<rect x="582" y="252" width="157" height="46" rx="8" class="chip"/>
-<text x="592" y="272" class="cs">Claims</text>
-<text x="592" y="288" class="cb">dated · cited · untrusted</text>
+<rect x="588" y="272" width="160" height="64" rx="8" class="chip"/>
+<text x="598" y="293" class="cs">Claims</text>
+<text x="598" y="310" class="cb">turns text into dated,</text>
+<text x="598" y="326" class="cb">cited, untrusted claims</text>
 </g>
 <g id="wc-verify" class="bx">
-<rect x="398" y="252" width="157" height="46" rx="8" class="chip"/>
-<text x="408" y="272" class="cs">Verification</text>
-<text x="408" y="288" class="cb">8 categories · 6 states</text>
+<rect x="408" y="272" width="160" height="64" rx="8" class="chip"/>
+<text x="418" y="293" class="cs">Verification</text>
+<text x="418" y="310" class="cb">tests each claim against</text>
+<text x="418" y="326" class="cb">independent sources</text>
 </g>
 <g id="wc-synth" class="bx">
-<rect x="398" y="316" width="157" height="46" rx="8" class="chip"/>
-<text x="408" y="336" class="cs">Synthesis</text>
-<text x="408" y="352" class="cb">extractive, cited</text>
+<rect x="408" y="354" width="160" height="64" rx="8" class="chip"/>
+<text x="418" y="375" class="cs">Synthesis</text>
+<text x="418" y="392" class="cb">builds a cited report</text>
+<text x="418" y="408" class="cb">from the sources' words</text>
 </g>
 <g id="wc-sense" class="bx">
-<rect x="582" y="316" width="157" height="46" rx="8" class="chip"/>
-<text x="592" y="336" class="cs">Word sense</text>
-<text x="592" y="352" class="cb">one sense · rest set aside</text>
+<rect x="588" y="354" width="160" height="64" rx="8" class="chip"/>
+<text x="598" y="375" class="cs">Word sense</text>
+<text x="598" y="392" class="cb">keeps the senses</text>
+<text x="598" y="408" class="cb">of a word apart</text>
 </g>
 <g id="wc-consolidate" class="bx">
-<rect x="765" y="316" width="157" height="46" rx="8" class="chip"/>
-<text x="775" y="336" class="cs">Consolidation</text>
-<text x="775" y="352" class="cb">verified claims only</text>
+<rect x="768" y="354" width="160" height="64" rx="8" class="chip"/>
+<text x="778" y="375" class="cs">Consolidation</text>
+<text x="778" y="392" class="cb">only verified claims</text>
+<text x="778" y="408" class="cb">become candidates</text>
 </g>
-<path d="M555 211.0H580" class="f-q" marker-end="url(#ah-q)"/>
-<path d="M739 211.0H763" class="f-q" marker-end="url(#ah-q)"/>
-<path d="M843.5 234V250" class="f-q" marker-end="url(#ah-q)"/>
-<path d="M765 275.0H741" class="f-q" marker-end="url(#ah-q)"/>
-<path d="M582 275.0H557" class="f-q" marker-end="url(#ah-q)"/>
-<path d="M476.5 298V314" class="f-q" marker-end="url(#ah-q)"/>
-<path d="M555 339.0H580" class="f-q" marker-end="url(#ah-q)"/>
-<path d="M739 339.0H763" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M568 222H586" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M748 222H766" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M848 254V270" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M768 304H750" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M588 304H570" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M488 336V352" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M568 386H586" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M748 386H766" class="f-q" marker-end="url(#ah-q)"/>
 </g>
 <g id="reasoning">
 <g id="inference-gateway" class="bx">
-<rect x="470" y="388" width="282" height="100" rx="8" class="gw"/>
-<text x="481" y="409" class="cs">Inference gateway + evidence guard</text>
-<text x="481" y="427" class="cb">checks citations, claim states, numbers</text>
-<text x="481" y="442" class="cb">with units, entailment, injected text;</text>
-<text x="481" y="457" class="cb">closed caveat grammar · rules note</text>
-<text x="481" y="472" class="cb">label: <tspan class="mono">model:&lt;name&gt;</tspan> or <tspan class="mono">template</tspan></text>
+<rect x="486" y="452" width="262" height="118" rx="8" class="gw"/>
+<text x="496" y="474" class="cs">Inference gateway + evidence guard</text>
+<text x="496" y="492" class="cb">the local model writes the answer;</text>
+<text x="496" y="508" class="cb">the guard checks each sentence's</text>
+<text x="496" y="524" class="cb">citations, claim states and numbers,</text>
+<text x="496" y="540" class="cb">and refuses what it cannot confirm</text>
+<text x="496" y="556" class="cb">written by <tspan class="mono">model:&lt;name&gt;</tspan> or <tspan class="mono">template</tspan></text>
 </g>
 <g id="knowledge-evolution" class="bx">
-<rect x="765" y="388" width="157" height="100" rx="8" class="card"/>
-<text x="776" y="409" class="cs">Knowledge evolution</text>
-<text x="776" y="427" class="cb">candidates, versions</text>
-<text x="776" y="442" class="cb">hypotheses with</text>
-<text x="776" y="457" class="cb">predictions</text>
-<text x="776" y="472" class="cb">calibration: Brier, ECE</text>
+<rect x="768" y="452" width="160" height="118" rx="8" class="card"/>
+<text x="778" y="474" class="cs">Knowledge evolution</text>
+<text x="778" y="492" class="cb">versioned knowledge</text>
+<text x="778" y="508" class="cb">and hypotheses whose</text>
+<text x="778" y="524" class="cb">predictions are scored</text>
+<text x="778" y="540" class="cb">for calibration</text>
 </g>
 </g>
 <g id="individual" class="bx">
-<rect x="612" y="520" width="310" height="120" rx="10" class="core"/>
-<path class="dbbody" d="M628 546v36a18 6 0 0 0 36 0v-36"/>
-<ellipse class="dbtop" cx="646" cy="546" rx="18" ry="6"/>
-<use href="#lock" x="639" y="596" width="14" height="16" class="lock"/>
-<text x="678" y="545" class="ct">The individual</text>
-<text x="678" y="562" class="sub-i">one SQLite file · the single authority</text>
-<text x="678" y="581" class="ci">beliefs · evidence · epochs · graphs</text>
-<text x="678" y="596" class="ci">knowledge · transcripts · checkpoints</text>
-<text x="678" y="615" class="cb">executive: act, observe, ask, defer</text>
-<text x="678" y="630" class="cb">self-description: <tspan class="mono">nsf self</tspan></text>
+<rect x="612" y="620" width="316" height="128" rx="10" class="core"/>
+<path class="dbbody" d="M628 648v36a18 6 0 0 0 36 0v-36"/>
+<ellipse class="dbtop" cx="646" cy="648" rx="18" ry="6"/>
+<use href="#lock" x="639" y="698" width="14" height="16" class="lock"/>
+<text x="678" y="646" class="ct">The individual</text>
+<text x="678" y="663" class="sub-i">one SQLite file, the single authority</text>
+<text x="678" y="683" class="ci">beliefs, evidence, epochs, graphs,</text>
+<text x="678" y="699" class="ci">knowledge, transcripts, checkpoints</text>
+<text x="678" y="719" class="cb">decides to act, observe, ask or defer</text>
+<text x="678" y="735" class="cb">describes itself: <tspan class="mono">nsf self</tspan></text>
 </g>
 <g id="resource-scheduler" class="bx">
-<rect x="612" y="652" width="148" height="90" rx="8" class="card"/>
-<text x="623" y="673" class="cs">Resource scheduler</text>
-<text x="623" y="690" class="cb">one pressure level</text>
-<text x="623" y="705" class="cb">ok · elevated · critical</text>
-<text x="623" y="720" class="cb">audio first</text>
-<text x="623" y="735" class="cb">opt-in idle unload</text>
+<rect x="612" y="772" width="160" height="118" rx="8" class="card"/>
+<text x="622" y="794" class="cs">Resource scheduler</text>
+<text x="622" y="812" class="cb">one pressure level</text>
+<text x="622" y="828" class="cb">from memory and GPU;</text>
+<text x="622" y="844" class="cb">audio comes first;</text>
+<text x="622" y="860" class="cb">idle unloading is opt-in</text>
 </g>
 <g id="mcs" class="bx">
-<rect x="774" y="652" width="148" height="90" rx="8" class="card"/>
-<text x="785" y="673" class="cs">MCS · competence</text>
-<text x="785" y="690" class="cb">scored on outcomes</text>
-<text x="785" y="705" class="cb">it did not produce</text>
-<text x="785" y="729" class="cb">observe, adapt</text>
-<g class="tag"><rect x="877" y="716" width="34" height="18" rx="9" class="pill-off"/><text x="894" y="729" class="pillt" text-anchor="middle">off</text></g>
+<rect x="784" y="772" width="144" height="118" rx="8" class="card"/>
+<text x="794" y="794" class="cs">MCS</text>
+<text x="794" y="812" class="cb">scores competence</text>
+<text x="794" y="828" class="cb">only on outcomes it</text>
+<text x="794" y="844" class="cb">did not produce itself;</text>
+<text x="794" y="860" class="cb">observing and</text>
+<text x="794" y="876" class="cb">adapting are off</text>
+<g class="tag"><rect x="884" y="763" width="34" height="18" rx="9" class="pill-off"/><text x="901" y="776" class="pillt" text-anchor="middle">off</text></g>
 </g>
 <g id="omnimind" class="bx">
-<rect x="612" y="830" width="310" height="76" rx="8" class="card"/>
-<text x="623" y="851" class="cs">Files in, results out <tspan class="lbls">· OMNIMIND</tspan></text>
-<g class="tag"><rect x="877" y="837" width="34" height="18" rx="9" class="pill"/><text x="894" y="850" class="pillt" text-anchor="middle">on</text></g>
-<text x="623" y="868" class="cb">read in a guarded child process, hard limits</text>
-<text x="623" y="883" class="cb">each result checked by an independent reader</text>
-<text x="623" y="898" class="cb">never evidence · kept beside the individual</text>
+<rect x="612" y="1018" width="316" height="102" rx="8" class="card"/>
+<text x="622" y="1040" class="cs">Files in, results out <tspan class="lbls">· OMNIMIND</tspan></text>
+<text x="622" y="1058" class="cb">reads your file in a guarded child process,</text>
+<text x="622" y="1074" class="cb">within hard limits; an independent reader</text>
+<text x="622" y="1090" class="cb">checks every result, which is kept beside</text>
+<text x="622" y="1106" class="cb">the individual and never used as evidence</text>
+<g class="tag"><rect x="884" y="1009" width="34" height="18" rx="9" class="pill"/><text x="901" y="1022" class="pillt" text-anchor="middle">on</text></g>
 </g>
 <g id="local-services">
-<rect x="386" y="600" width="170" height="238" rx="12" class="k-loc"/>
-<circle cx="400" cy="615" r="4" class="dot-loc"/><text x="410" y="619" class="lbl">LOOPBACK ONLY</text>
-<text x="410" y="634" class="lbls">Docker · digest-pinned</text>
+<rect x="408" y="650" width="188" height="372" rx="12" class="k-loc"/>
+<circle cx="422" cy="665" r="4" class="dot-loc"/><text x="432" y="669" class="lbl">LOOPBACK ONLY</text>
+<text x="432" y="685" class="lbls">in Docker, digest-pinned</text>
 <g id="svc-vllm" class="bx">
-<rect x="396" y="642" width="150" height="38" rx="8" class="card"/>
-<text x="405" y="661" class="cs">vLLM <tspan class="mono">:8811</tspan></text>
-<text x="405" y="676" class="cb">Qwen3-30B-A3B FP8</text>
+<rect x="418" y="694" width="168" height="60" rx="8" class="card"/>
+<text x="428" y="713" class="cs">vLLM <tspan class="mono">:8811</tspan></text>
+<text x="428" y="729" class="cb">the local model,</text>
+<text x="428" y="745" class="cb">Qwen3-30B-A3B FP8</text>
 </g>
 <g id="svc-memory" class="bx">
-<rect x="396" y="685" width="150" height="38" rx="8" class="card"/>
-<text x="405" y="704" class="cs">Memory by meaning</text>
-<text x="405" y="719" class="cb"><tspan class="mono">:18441</tspan> · <tspan class="mono">:18442</tspan></text>
+<rect x="418" y="770" width="168" height="44" rx="8" class="card"/>
+<text x="428" y="789" class="cs">Memory by meaning</text>
+<text x="428" y="805" class="cb"><tspan class="mono">:18441</tspan> and <tspan class="mono">:18442</tspan></text>
 </g>
 <g id="svc-chromium" class="bx">
-<rect x="396" y="728" width="150" height="26" rx="8" class="proc"/>
-<text x="405" y="746" class="cs">Chromium sandbox</text>
+<rect x="418" y="830" width="168" height="44" rx="8" class="proc"/>
+<text x="428" y="849" class="cs">Chromium sandbox</text>
+<text x="428" y="865" class="cb">renders news pages</text>
 </g>
 <g id="svc-voice" class="bx">
-<rect x="396" y="759" width="150" height="38" rx="8" class="card"/>
-<text x="405" y="777" class="cs">Whisper ASR <tspan class="mono">:18431</tspan></text>
-<text x="405" y="792" class="cs">Kokoro TTS <tspan class="mono">:18432</tspan></text>
+<rect x="418" y="890" width="168" height="60" rx="8" class="card"/>
+<text x="428" y="909" class="cs">Voice</text>
+<text x="428" y="925" class="cb">hears: Whisper <tspan class="mono">:18431</tspan></text>
+<text x="428" y="941" class="cb">speaks: Kokoro <tspan class="mono">:18432</tspan></text>
 </g>
 <g id="svc-searxng" class="bx">
-<rect x="396" y="802" width="150" height="26" rx="8" class="card"/>
-<text x="404" y="820" class="cs">SearXNG <tspan class="mono">:8888</tspan></text>
+<rect x="418" y="966" width="168" height="44" rx="8" class="card"/>
+<text x="428" y="985" class="cs">SearXNG <tspan class="mono">:8888</tspan></text>
+<text x="428" y="1001" class="cb">your own search engine</text>
 </g>
 </g>
 <g id="external">
 <g id="ext-push" class="bx">
-<rect x="982" y="140" width="184" height="74" rx="8" class="card"/>
-<text x="993" y="161" class="cs">Browser push services</text>
-<text x="993" y="178" class="cb">FCM · Mozilla · Apple · WNS</text>
-<text x="993" y="193" class="ci">empty POST, no payload</text>
+<rect x="980" y="160" width="188" height="86" rx="8" class="card"/>
+<text x="990" y="182" class="cs">Browser push services</text>
+<text x="990" y="200" class="cb">FCM · Mozilla · Apple · WNS</text>
+<text x="990" y="216" class="cb">receive empty pushes only</text>
 </g>
 <g id="ext-brave" class="bx">
-<rect x="982" y="228" width="184" height="68" rx="8" class="card"/>
-<text x="993" y="249" class="cs">Brave Search API</text>
-<g class="tag"><rect x="1111" y="235" width="48" height="18" rx="9" class="pill"/><text x="1135" y="248" class="pillt" text-anchor="middle">keyed</text></g>
-<text x="993" y="266" class="cb">general and news queries</text>
-<text x="993" y="281" class="cb">daily cap, default 30</text>
+<rect x="980" y="260" width="188" height="102" rx="8" class="card"/>
+<text x="990" y="282" class="cs">Brave Search API</text>
+<text x="990" y="300" class="cb">web and news search</text>
+<text x="990" y="316" class="cb">with your own key;</text>
+<text x="990" y="332" class="cb">30 queries a day by default</text>
+<g class="tag"><rect x="1110" y="251" width="48" height="18" rx="9" class="pill"/><text x="1134" y="264" class="pillt" text-anchor="middle">keyed</text></g>
 </g>
 <g id="ext-apis" class="bx">
-<rect x="982" y="310" width="184" height="88" rx="8" class="card"/>
-<text x="993" y="331" class="cs">Structured APIs</text>
-<text x="993" y="348" class="cb">arXiv · OpenAlex · Crossref</text>
-<text x="993" y="363" class="cb">PubMed · PyPI · npm</text>
-<text x="993" y="378" class="cb">OSV · GitHub · Wikipedia</text>
+<rect x="980" y="376" width="188" height="102" rx="8" class="card"/>
+<text x="990" y="398" class="cs">Structured APIs</text>
+<text x="990" y="416" class="cb">arXiv · OpenAlex · Crossref</text>
+<text x="990" y="432" class="cb">PubMed · PyPI · npm</text>
+<text x="990" y="448" class="cb">OSV · GitHub · Wikipedia</text>
 </g>
 <g id="ext-web" class="bx">
-<rect x="982" y="412" width="184" height="96" rx="8" class="card"/>
-<text x="993" y="433" class="cs">The public web</text>
-<text x="993" y="450" class="cb">sites and their robots.txt</text>
-<text x="993" y="465" class="cb">news pages</text>
-<text x="993" y="480" class="cb">search engines, which</text>
-<text x="993" y="495" class="cb">SearXNG queries</text>
+<rect x="980" y="492" width="188" height="102" rx="8" class="card"/>
+<text x="990" y="514" class="cs">The public web</text>
+<text x="990" y="532" class="cb">the sites read, and</text>
+<text x="990" y="548" class="cb">their robots.txt rules;</text>
+<text x="990" y="564" class="cb">the engines SearXNG asks</text>
 </g>
 <g id="egress-note" class="bx">
-<rect x="982" y="540" width="184" height="226" rx="8" class="note"/>
-<text x="993" y="563" class="lbl">LEAVES THE HOST</text>
-<text x="993" y="583" class="ci">screened queries</text>
-<text x="993" y="599" class="ci">page fetches, honest UA</text>
-<text x="993" y="615" class="ci">empty pushes</text>
-<text x="993" y="645" class="lbl">STAYS ON THE HOST</text>
-<text x="993" y="665" class="ci">the individual, your files,</text>
-<text x="993" y="681" class="ci">audio, transcripts,</text>
-<text x="993" y="697" class="ci">model weights</text>
-<text x="993" y="732" class="cb">remote inference: off unless</text>
-<text x="993" y="747" class="cb">the owner allows it</text>
+<rect x="980" y="616" width="188" height="242" rx="8" class="note"/>
+<text x="991" y="640" class="lbl">LEAVES THE HOST</text>
+<text x="991" y="660" class="ci">screened search queries</text>
+<text x="991" y="676" class="ci">page fetches, with an</text>
+<text x="991" y="692" class="ci">honest User-Agent</text>
+<text x="991" y="708" class="ci">empty pushes, no content</text>
+<text x="991" y="742" class="lbl">STAYS ON THE HOST</text>
+<text x="991" y="762" class="ci">the individual, your files,</text>
+<text x="991" y="778" class="ci">audio, transcripts, keys</text>
+<text x="991" y="794" class="ci">and model weights</text>
+<text x="991" y="828" class="cb">remote inference stays off</text>
+<text x="991" y="843" class="cb">unless you allow it</text>
 </g>
 </g>
 <g id="flows">
-<path d="M167 218H199" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
-<path d="M167 326H199" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
-<path d="M167 406H199" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
-<path d="M167 471H199" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
-<path d="M167 760H199" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
-<path d="M167 868H609" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
-<path d="M376 211H396" class="f-q" marker-end="url(#ah-q)"/>
-<path d="M660.5 362V386" class="f-q" marker-end="url(#ah-q)"/>
-<path d="M470 454H378" class="f-a" marker-end="url(#ah-a)"/>
-<path d="M378 474H468" class="f-q" marker-end="url(#ah-q)"/>
-<path d="M843.5 362V386" class="f-o" marker-end="url(#ah-o)"/>
-<path d="M843.5 488V518" class="f-o" marker-end="url(#ah-o)"/>
-<path d="M538 490V640" class="f-l" marker-start="url(#ah-l)" marker-end="url(#ah-l)"/>
-<path d="M352 778H394" class="f-l" marker-start="url(#ah-l)" marker-end="url(#ah-l)"/>
-<path d="M612 700H558" class="f-l" marker-end="url(#ah-l)"/>
-<path d="M332 160V148H960V815" class="f-e"/>
-<path d="M660.5 188V148" class="f-e"/>
-<circle cx="660.5" cy="148" r="3.5" class="jn"/>
-<path d="M843.5 188V148" class="f-e"/>
-<circle cx="843.5" cy="148" r="3.5" class="jn"/>
-<path d="M960 177H980" class="f-e" marker-end="url(#ah-e)"/>
-<circle cx="960" cy="177" r="3.5" class="jn"/>
-<path d="M960 262H980" class="f-e" marker-end="url(#ah-e)"/>
-<circle cx="960" cy="262" r="3.5" class="jn"/>
-<path d="M960 354H980" class="f-e" marker-end="url(#ah-e)"/>
-<circle cx="960" cy="354" r="3.5" class="jn"/>
-<path d="M960 446H980" class="f-e" marker-end="url(#ah-e)"/>
-<circle cx="960" cy="446" r="3.5" class="jn"/>
-<path d="M546 815H960" class="f-e"/>
-<circle cx="960" cy="815" r="3.5" class="jn"/>
-<path d="M1150 140V92H148V158" class="f-e" marker-end="url(#ah-e)"/>
+<path d="M167 219H201" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
+<path d="M167 341H201" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
+<path d="M167 455H201" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
+<path d="M167 569H201" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
+<path d="M167 955H201" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
+<path d="M167 1069H609" class="f-n" marker-start="url(#ah-n)" marker-end="url(#ah-n)"/>
+<path d="M390 222H406" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M668 418V450" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M486 512H392" class="f-a" marker-end="url(#ah-a)"/>
+<path d="M392 532H484" class="f-q" marker-end="url(#ah-q)"/>
+<path d="M848 418V450" class="f-o" marker-end="url(#ah-o)"/>
+<path d="M848 570V618" class="f-o" marker-end="url(#ah-o)"/>
+<path d="M574 572V692" class="f-l" marker-start="url(#ah-l)" marker-end="url(#ah-l)"/>
+<path d="M367 936H415" class="f-l" marker-start="url(#ah-l)" marker-end="url(#ah-l)"/>
+<path d="M612 831H598" class="f-l" marker-end="url(#ah-l)"/>
+<path d="M340 160V148H960V988" class="f-e"/>
+<path d="M668 190V148" class="f-e"/>
+<circle cx="668" cy="148" r="3.5" class="jn"/>
+<path d="M848 190V148" class="f-e"/>
+<circle cx="848" cy="148" r="3.5" class="jn"/>
+<path d="M960 203H978" class="f-e" marker-end="url(#ah-e)"/>
+<circle cx="960" cy="203" r="3.5" class="jn"/>
+<path d="M960 311H978" class="f-e" marker-end="url(#ah-e)"/>
+<circle cx="960" cy="311" r="3.5" class="jn"/>
+<path d="M960 427H978" class="f-e" marker-end="url(#ah-e)"/>
+<circle cx="960" cy="427" r="3.5" class="jn"/>
+<path d="M960 543H978" class="f-e" marker-end="url(#ah-e)"/>
+<circle cx="960" cy="543" r="3.5" class="jn"/>
+<path d="M586 988H960" class="f-e"/>
+<circle cx="960" cy="988" r="3.5" class="jn"/>
+<path d="M1150 160V92H150V158" class="f-e" marker-end="url(#ah-e)"/>
 </g>
 <g id="flow-labels">
-<g class="badge"><circle cx="486" cy="138" r="9.5" class="b-e"/><text x="486" y="142.3" class="bt" text-anchor="middle">2</text></g>
-<text x="502" y="142" class="t-e">leaves the host · no private data</text>
-<g class="badge"><circle cx="446" cy="79" r="9.5" class="b-a"/><text x="446" y="83.3" class="bt" text-anchor="middle">5</text></g>
-<text x="462" y="83" class="t-e">empty push wakes Pocket; it then fetches the host-signed reply</text>
-<g class="badge"><circle cx="367" cy="177" r="9.5" class="b-q"/><text x="367" y="181.3" class="bt" text-anchor="middle">1</text></g>
-<g class="badge"><circle cx="642.5" cy="370" r="9.5" class="b-q"/><text x="642.5" y="374.3" class="bt" text-anchor="middle">3</text></g>
-<text x="670.5" y="374" class="t-q">verified evidence only</text>
-<g class="badge"><circle cx="556" cy="505" r="9.5" class="b-q"/><text x="556" y="509.3" class="bt" text-anchor="middle">4</text></g>
-<g class="badge"><circle cx="398" cy="404" r="9.5" class="b-a"/><text x="398" y="408.3" class="bt" text-anchor="middle">5</text></g>
-<text x="386" y="432" class="t-a">cited</text>
-<text x="386" y="446" class="t-a">report</text>
-<text x="386" y="491" class="t-q">picks the kind</text>
-<text x="386" y="505" class="t-q">of research</text>
-<g class="badge"><circle cx="823.5" cy="504" r="9.5" class="b-o"/><text x="823.5" y="508.3" class="bt" text-anchor="middle">6</text></g>
-<text x="809.5" y="508" class="t-o" text-anchor="end">owner accepts</text>
-<g class="badge"><circle cx="380" cy="868" r="9.5" class="b-n"/><text x="380" y="872.3" class="bt" text-anchor="middle">7</text></g>
-<text x="396" y="890" class="t-n">a file in, a checked result out</text>
+<g class="badge"><circle cx="556" cy="136" r="9.5" class="b-e"/><text x="556" y="140.3" class="bt" text-anchor="middle">2</text></g>
+<text x="572" y="140" class="t-e">screened queries and page fetches leave the host</text>
+<g class="badge"><circle cx="690" cy="79" r="9.5" class="b-a"/><text x="690" y="83.3" class="bt" text-anchor="middle">5</text></g>
+<text x="706" y="83" class="t-e">an empty push wakes Pocket, which then fetches the signed answer</text>
+<g class="badge"><circle cx="381" cy="178" r="9.5" class="b-q"/><text x="381" y="182.3" class="bt" text-anchor="middle">1</text></g>
+<g class="badge"><circle cx="650.0" cy="441" r="9.5" class="b-q"/><text x="650.0" y="445.3" class="bt" text-anchor="middle">3</text></g>
+<text x="678" y="445" class="t-q">only verified evidence</text>
+<g class="badge"><circle cx="556" cy="612" r="9.5" class="b-q"/><text x="556" y="616.3" class="bt" text-anchor="middle">4</text></g>
+<g class="badge"><circle cx="412" cy="478" r="9.5" class="b-a"/><text x="412" y="482.3" class="bt" text-anchor="middle">5</text></g>
+<text x="400" y="503" class="t-a">cited answer</text>
+<text x="400" y="550" class="t-q">the model</text>
+<text x="400" y="564" class="t-q">picks the kind</text>
+<text x="400" y="578" class="t-q">of research</text>
+<text x="400" y="592" class="t-q">when you</text>
+<text x="400" y="606" class="t-q">name none</text>
+<g class="badge"><circle cx="828.0" cy="584" r="9.5" class="b-o"/><text x="828.0" y="588.3" class="bt" text-anchor="middle">6</text></g>
+<text x="814" y="588" class="t-o" text-anchor="end">you accept</text>
+<g class="badge"><circle cx="380" cy="1069" r="9.5" class="b-n"/><text x="380" y="1073.3" class="bt" text-anchor="middle">7</text></g>
+<text x="396" y="1091" class="t-n">a file in, a checked result out</text>
 </g>
 <g id="legend">
-<text x="24" y="948" class="lbl">FLOW</text>
-<g class="badge"><circle cx="101" cy="944" r="9.5" class="b-q"/><text x="101" y="948.3" class="bt" text-anchor="middle">1</text></g>
-<text x="117" y="948" class="cb">a question from a client, or on its own</text>
-<g class="badge"><circle cx="371" cy="944" r="9.5" class="b-e"/><text x="371" y="948.3" class="bt" text-anchor="middle">2</text></g>
-<text x="387" y="948" class="cb">screened queries leave the host</text>
-<g class="badge"><circle cx="641" cy="944" r="9.5" class="b-q"/><text x="641" y="948.3" class="bt" text-anchor="middle">3</text></g>
-<text x="657" y="948" class="cb">verified evidence only</text>
-<g class="badge"><circle cx="911" cy="944" r="9.5" class="b-q"/><text x="911" y="948.3" class="bt" text-anchor="middle">4</text></g>
-<text x="927" y="948" class="cb">the local model writes, the guard checks</text>
-<g class="badge"><circle cx="101" cy="968" r="9.5" class="b-a"/><text x="101" y="972.3" class="bt" text-anchor="middle">5</text></g>
-<text x="117" y="972" class="cb">cited reply: console, voice, Pocket</text>
-<g class="badge"><circle cx="371" cy="968" r="9.5" class="b-o"/><text x="371" y="972.3" class="bt" text-anchor="middle">6</text></g>
-<text x="387" y="972" class="cb">owner review → knowledge</text>
-<g class="badge"><circle cx="641" cy="968" r="9.5" class="b-n"/><text x="641" y="972.3" class="bt" text-anchor="middle">7</text></g>
-<text x="657" y="972" class="cb">a file in, a checked result out (never evidence)</text>
-<text x="24" y="998" class="lbl">LINES</text>
-<path d="M92 994H126" class="f-q" marker-end="url(#ah-q)"/>
-<text x="136" y="998" class="cb">question and research</text>
-<path d="M272 994H306" class="f-a" marker-end="url(#ah-a)"/>
-<text x="316" y="998" class="cb">guarded answer</text>
-<path d="M452 994H486" class="f-o" marker-end="url(#ah-o)"/>
-<text x="496" y="998" class="cb">owner review</text>
-<path d="M632 994H666" class="f-e" marker-end="url(#ah-e)"/>
-<text x="676" y="998" class="cb">leaves the host</text>
-<path d="M812 994H846" class="f-l" marker-end="url(#ah-l)"/>
-<text x="856" y="998" class="cb">loopback call</text>
-<path d="M992 994H1026" class="f-n" marker-end="url(#ah-n)"/>
-<text x="1036" y="998" class="cb">client link</text>
-<text x="24" y="1022" class="lbl">AREAS</text>
-<rect x="92" y="1011" width="26" height="14" rx="4" class="sw sw-spark"/>
-<text x="126" y="1022" class="cb">the host</text>
-<rect x="196" y="1011" width="26" height="14" rx="4" class="sw sw-loc"/>
-<text x="230" y="1022" class="cb">loopback only</text>
-<rect x="334" y="1011" width="26" height="14" rx="4" class="sw sw-ext"/>
-<text x="368" y="1022" class="cb">outside the trust boundary</text>
-<rect x="540" y="1011" width="26" height="14" rx="3" fill="url(#luks)" class="sw sw-spark"/>
-<use href="#lock" x="572" y="1011" width="12" height="14" class="lock"/>
-<text x="590" y="1022" class="cb">encrypted disk (advised)</text>
-<g class="tag"><rect x="756" y="1009" width="34" height="18" rx="9" class="pill"/><text x="773" y="1022" class="pillt" text-anchor="middle">on</text></g>
-<text x="798" y="1022" class="cb">on in the standard install</text>
-<g class="tag"><rect x="966" y="1009" width="34" height="18" rx="9" class="pill-off"/><text x="983" y="1022" class="pillt" text-anchor="middle">off</text></g>
-<text x="1008" y="1022" class="cb">off until you turn it on</text>
+<text x="24" y="1162" class="lbl">FLOW</text>
+<g class="badge"><circle cx="101" cy="1158" r="9.5" class="b-q"/><text x="101" y="1162.3" class="bt" text-anchor="middle">1</text></g>
+<text x="117" y="1162" class="cb">You ask, or your machine starts research</text>
+<g class="badge"><circle cx="373" cy="1158" r="9.5" class="b-e"/><text x="373" y="1162.3" class="bt" text-anchor="middle">2</text></g>
+<text x="389" y="1162" class="cb">Screened queries and page fetches go out</text>
+<g class="badge"><circle cx="645" cy="1158" r="9.5" class="b-q"/><text x="645" y="1162.3" class="bt" text-anchor="middle">3</text></g>
+<text x="661" y="1162" class="cb">Only verified evidence reaches the gateway</text>
+<g class="badge"><circle cx="917" cy="1158" r="9.5" class="b-q"/><text x="917" y="1162.3" class="bt" text-anchor="middle">4</text></g>
+<text x="933" y="1162" class="cb">The local model writes; the guard checks</text>
+<g class="badge"><circle cx="101" cy="1182" r="9.5" class="b-a"/><text x="101" y="1186.3" class="bt" text-anchor="middle">5</text></g>
+<text x="117" y="1186" class="cb">The cited answer comes back to you</text>
+<g class="badge"><circle cx="373" cy="1182" r="9.5" class="b-o"/><text x="373" y="1186.3" class="bt" text-anchor="middle">6</text></g>
+<text x="389" y="1186" class="cb">You accept what becomes knowledge</text>
+<g class="badge"><circle cx="645" cy="1182" r="9.5" class="b-n"/><text x="645" y="1186.3" class="bt" text-anchor="middle">7</text></g>
+<text x="661" y="1186" class="cb">A file goes in; a checked result comes out</text>
+<text x="24" y="1216" class="lbl">LINES</text>
+<path d="M92 1212H126" class="f-q" marker-end="url(#ah-q)"/>
+<text x="136" y="1216" class="cb">question and research</text>
+<path d="M272 1212H306" class="f-a" marker-end="url(#ah-a)"/>
+<text x="316" y="1216" class="cb">guarded answer</text>
+<path d="M452 1212H486" class="f-o" marker-end="url(#ah-o)"/>
+<text x="496" y="1216" class="cb">owner review</text>
+<path d="M632 1212H666" class="f-e" marker-end="url(#ah-e)"/>
+<text x="676" y="1216" class="cb">traffic leaving the host</text>
+<path d="M812 1212H846" class="f-l" marker-end="url(#ah-l)"/>
+<text x="856" y="1216" class="cb">loopback call</text>
+<path d="M992 1212H1026" class="f-n" marker-end="url(#ah-n)"/>
+<text x="1036" y="1216" class="cb">client link</text>
+<text x="24" y="1242" class="lbl">AREAS</text>
+<rect x="92" y="1231" width="26" height="14" rx="4" class="sw sw-spark"/>
+<text x="126" y="1242" class="cb">the host</text>
+<rect x="196" y="1231" width="26" height="14" rx="4" class="sw sw-loc"/>
+<text x="230" y="1242" class="cb">loopback only</text>
+<rect x="334" y="1231" width="26" height="14" rx="4" class="sw sw-ext"/>
+<text x="368" y="1242" class="cb">outside the trust boundary</text>
+<rect x="540" y="1231" width="26" height="14" rx="3" fill="url(#luks)" class="sw sw-spark"/>
+<use href="#lock" x="572" y="1231" width="12" height="14" class="lock"/>
+<text x="590" y="1242" class="cb">encrypted disk (advised)</text>
+<g class="tag"><rect x="756" y="1229" width="34" height="18" rx="9" class="pill"/><text x="773" y="1242" class="pillt" text-anchor="middle">on</text></g>
+<text x="798" y="1242" class="cb">on in the standard install</text>
+<g class="tag"><rect x="966" y="1229" width="34" height="18" rx="9" class="pill-off"/><text x="983" y="1242" class="pillt" text-anchor="middle">off</text></g>
+<text x="1008" y="1242" class="cb">off until you turn it on</text>
 </g>
-<g id="watermark" class="wm" aria-hidden="true" transform="translate(164.8 81.6) scale(3.4)">
+<g id="watermark" class="wm" aria-hidden="true" transform="translate(139.2 162.4) scale(3.6)">
 <use href="#wm-hemi" class="wm-hemi"/>
 <use href="#wm-hemi" class="wm-hemi" transform="translate(256 0) scale(-1 1)"/>
 <g class="wm-folds"><path d="M98 40 C88 52 102 64 92 78 S98 96 88 106"/><path d="M64 40 C58 52 72 60 62 72 S52 86 58 96"/><path d="M37 80 C52 76 58 92 70 86 S80 66 74 56"/><path d="M116 104 C102 110 100 124 86 122 S66 126 60 138 S46 138 36 132"/><path d="M112 136 C100 142 98 154 84 152 S64 160 50 168"/><path d="M102 168 C90 174 94 190 80 192 S60 186 56 202"/><path d="M118 192 C106 196 108 212 94 214"/><path d="M38 108 C46 112 54 106 62 112"/><path d="M98 40 C88 52 102 64 92 78 S98 96 88 106" transform="translate(256 0) scale(-1 1)"/><path d="M64 40 C58 52 72 60 62 72 S52 86 58 96" transform="translate(256 0) scale(-1 1)"/><path d="M37 80 C52 76 58 92 70 86 S80 66 74 56" transform="translate(256 0) scale(-1 1)"/><path d="M116 104 C102 110 100 124 86 122 S66 126 60 138 S46 138 36 132" transform="translate(256 0) scale(-1 1)"/><path d="M112 136 C100 142 98 154 84 152 S64 160 50 168" transform="translate(256 0) scale(-1 1)"/><path d="M102 168 C90 174 94 190 80 192 S60 186 56 202" transform="translate(256 0) scale(-1 1)"/><path d="M118 192 C106 196 108 212 94 214" transform="translate(256 0) scale(-1 1)"/><path d="M38 108 C46 112 54 106 62 112" transform="translate(256 0) scale(-1 1)"/></g>
+<g class="wm-links"><path d="M98 40 C116 52 140 52 158 40"/><path d="M88 106 C108 92 148 92 168 106"/><path d="M116 104 C124 116 132 116 140 104"/><path d="M112 136 C122 146 134 146 144 136"/><path d="M102 168 C118 182 138 182 154 168"/><path d="M88 106 C110 120 130 128 144 136"/><path d="M112 136 C128 124 150 116 170 122"/></g>
+<use href="#wm-hemi" class="wm-edge"/>
+<use href="#wm-hemi" class="wm-edge" transform="translate(256 0) scale(-1 1)"/>
+<use href="#wm-hemi" class="wm-cleft"/>
+<use href="#wm-hemi" class="wm-cleft" transform="translate(256 0) scale(-1 1)"/>
 </g>
 </svg>
