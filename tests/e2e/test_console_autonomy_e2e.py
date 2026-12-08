@@ -176,7 +176,7 @@ def test_opt_in_needs_confirmation_and_is_recorded(owner, new_page):
     # Cancel leaves it off and records nothing.
     page.locator("label.switch").click()
     expect(page.locator("#confirmDialog")).to_be_visible()
-    expect(page.locator("#confirmTitle")).to_have_text("Let the individual research on its own?")
+    expect(page.locator("#confirmTitle")).to_have_text("Let your Neuro agent research without being asked?")
     expect(page.locator("#confirmText")).to_contain_text("up to 20 searches, 60 pages, 30 minutes")
     page.locator("#confirmCancel").click()
     expect(page.locator("#confirmDialog")).to_be_hidden()

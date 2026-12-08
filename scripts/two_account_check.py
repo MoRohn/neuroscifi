@@ -388,7 +388,7 @@ def inside(repo, prefix, site, rel_python):
     probe = subprocess.run(["setpriv", f"--reuid={SVC}", f"--regid={SVC}", "--init-groups", "sh", "-c",
                             f"touch {STATE}/.stage-probe && rm {STATE}/.stage-probe"], capture_output=True, text=True)
     if probe.returncode != 0:
-        raise StageUnusable("this host's user namespace does not let an account write the folder it owns "
+        raise StageUnusable("this machine's user namespace does not let an account write the folder it owns "
                             f"({(probe.stderr or '').strip()[:160]}); the two-account check needs that")
     for name in (OPS, OTHER):
         sh("useradd", "--no-create-home", name)
@@ -429,7 +429,7 @@ def inside(repo, prefix, site, rel_python):
     check("the polkit rule names the idle account and the model units only",
           rule.exists() and f'subject.user == "{OPS}"' in rule.read_text() and "neuroscifi-vllm.service" in
           rule.read_text() and "neuroscifi-console" not in rule.read_text(),
-          "written" if rule.exists() else "no /etc/polkit-1 on this host: the installer says so and writes none")
+          "written" if rule.exists() else "no /etc/polkit-1 on this machine: the installer says so and writes none")
 
     # 3b. The service account attacks the installer (review F1): it owns the state folder, so it can put anything
     # there, and the installer is run again by root after it has been running. Root-only targets outside it:
@@ -713,7 +713,7 @@ def main(argv):
     wrap = ["unshare", "--user", "--map-root-user", "--map-auto", "--mount"]
     probe = subprocess.run([*wrap, "true"], capture_output=True, text=True)
     if probe.returncode != 0:
-        print("skipped: this host does not allow a user namespace with further uids "
+        print("skipped: this machine does not allow a user namespace with further uids "
               f"(unshare: {(probe.stderr or '').strip()[:200]})")
         return SKIP
     repo = str(Path(__file__).resolve().parents[1])

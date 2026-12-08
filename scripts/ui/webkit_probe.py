@@ -1,4 +1,4 @@
-"""Host-side proof that the containerised WebKit server (scripts/ui/webkit_runtime.sh) can drive pages on the host.
+"""Host-side proof that the containerised WebKit server (scripts/ui/webkit_runtime.sh) can drive pages on the machine.
 
 Serves a throwaway page from http.server on the host's 127.0.0.1 (ephemeral port), connects to the WebKit server,
 checks the user agent, takes screenshots at 390x844 and 1440x900 in light and dark, registers a trivial service

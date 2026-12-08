@@ -7,7 +7,7 @@ Pocket needs HTTPS on any address other than loopback ([ENVIRONMENT §4](ENVIRON
 ```sh
 pip install 'neuroscifi[crypto]'                 # cryptography==50.0.2
 nsf pocket tls init --out /etc/neuroscifi/tls \
-  --name spark --name spark.local --name 192.168.1.20      # every name and address the phone types
+  --name mymachine --name mymachine.local --name 192.168.1.20      # every name and address the phone types
 ```
 
 - **The CA** is an ECDSA P-256 key in `--ca-dir` (default `~/.config/neuroscifi/pocket-ca`; folder 0700, `ca.key` 0600) and `ca.pem`, valid 10 years.
@@ -56,7 +56,7 @@ nsf pocket tls export-ca --file neuroscifi-ca.pem           # iOS (PEM or DER bo
 1. Open the file (AirDrop, Files or Mail). iOS says "Profile Downloaded".
 2. Settings → General → VPN & Device Management → the downloaded profile → Install (passcode).
 3. **Required second step:** Settings → General → About → **Certificate Trust Settings** → turn on full trust for "NeuroSciFi Pocket CA". Without it Safari still refuses the site.
-4. Check: open `https://spark.local:8765/` in Safari. A lock and no warning means the chain is trusted. Compare the fingerprint under Settings → General → VPN & Device Management → the profile → More Details.
+4. Check: open `https://mymachine.local:8765/` in Safari. A lock and no warning means the chain is trusted. Compare the fingerprint under Settings → General → VPN & Device Management → the profile → More Details.
 
 **Removing:**
 

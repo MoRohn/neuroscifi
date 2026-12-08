@@ -1,0 +1,79 @@
+"""Pocket's offline shell and its cache name (package W).
+
+The service worker (src/neuroscifi/pocket/web/sw.js) precaches the files in `shell` under the cache name `CACHE`. An
+installed Pocket fetches them again only when that name changes, so a change to any precached file without a new name
+leaves phones on the old file. This test pins the digest of the shell's files for each cache name: a file that changes
+fails here until `CACHE` is bumped and a line for the new name is added to SHELL (every later package that changes a
+shell file appends one)."""
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "src" / "neuroscifi"
+SW = WEB / "pocket" / "web" / "sw.js"
+# (cache name, sha256 of the shell's files under that name), oldest first; the last line is today's.
+SHELL = [
+    ("neuroscifi-pocket-shell-38", "f484316e4a5d96445a5e9f3f45bb58c37c4b1ec83a258767800118d82e305c27"),
+    ("neuroscifi-pocket-shell-39", "75be6363c78cbf0b0aa55ab6166f910ecebb95bd37809b9363673c99c5002830"),
+]
+MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
+
+
+def cache_and_shell(text):
+    cache = re.search(r'^const CACHE="([^"]+)";', text, re.M).group(1)
+    listed = re.search(r"^const shell=\[(.*?)\];", text, re.M | re.S).group(1)
+    return cache, re.findall(r'"([^"]+)"', listed)
+
+
+def source(path):
+    """The file a served path of the shell comes from."""
+    if path == "/":
+        return WEB / "pocket" / "web" / "index.html"
+    for prefix, folder in (("/presence/", "presence"), ("/voice/", "voice")):
+        if path.startswith(prefix):
+            return WEB / folder / "web" / path[len(prefix):]
+    return WEB / "pocket" / "web" / path[1:]
+
+
+def shell_digest(paths):
+    h = hashlib.sha256()
+    for path in sorted(paths):
+        h.update(path.encode() + b"\0" + hashlib.sha256(source(path).read_bytes()).hexdigest().encode() + b"\n")
+    return h.hexdigest()
+
+
+def number(name):
+    return int(name.rsplit("-", 1)[1])
+
+
+def test_the_history_is_ordered_and_its_digests_distinct():
+    names = [n for n, _ in SHELL]
+    assert all(number(a) < number(b) for a, b in zip(names, names[1:])), names
+    assert len({d for _, d in SHELL}) == len(SHELL)
+
+
+def test_every_shell_path_is_a_file_of_the_product():
+    _, paths = cache_and_shell(SW.read_text())
+    assert len(paths) == len(set(paths)) == 49, paths
+    assert [p for p in paths if not source(p).is_file()] == []
+    assert "/presence/agent.mjs" in paths     # the agent's words, imported by Pocket's and the voice panel's modules
+
+
+def test_the_cache_name_changes_with_the_shell():
+    cache, paths = cache_and_shell(SW.read_text())
+    name, digest = SHELL[-1]
+    assert cache == name, f"sw.js says {cache}, the last line of SHELL {name}: {MESSAGE}"
+    assert shell_digest(paths) == digest, f"{MESSAGE} (the shell's digest is now {shell_digest(paths)})"
+
+
+def test_a_changed_shell_file_is_caught(tmp_path, monkeypatch):
+    """The check itself: one byte more in one precached file changes the digest."""
+    _, paths = cache_and_shell(SW.read_text())
+    before = shell_digest(paths)
+    copy = tmp_path / "agent.mjs"
+    copy.write_bytes(source("/presence/agent.mjs").read_bytes() + b"\n")
+    real = source
+    monkeypatch.setattr(sys.modules[__name__], "source", lambda p: copy if p == "/presence/agent.mjs" else real(p))
+    assert shell_digest(paths) != before

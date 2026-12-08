@@ -24,7 +24,7 @@ from . import Adapter
 
 MAX_NODES = 20_000
 MAX_DEPTH = 16
-NO_FRAMES = "no frame is decoded: no video decoder exists on this host"
+NO_FRAMES = "no frame is decoded: no video decoder exists on this machine"
 
 # ------------------------------------------------------------------------------------------------- ISO base media
 

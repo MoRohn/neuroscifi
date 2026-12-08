@@ -25,6 +25,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as BASE from "./voice_talk_baseline.mjs";
+import "./served_paths.mjs";   // voice-ui.mjs and voice-check.mjs import the agent's words from /presence/ (package W)
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const read = (rel) => readFileSync(`${ROOT}${rel}`, "utf8");

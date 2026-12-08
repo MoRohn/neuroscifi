@@ -27,6 +27,7 @@ import struct
 import threading
 import time
 
+from ..agent_words import words
 from ..instance.errors import Conflict, NotFound, ValidationError
 
 SCHEMA = "neuroscifi.voice.selftest/1"
@@ -39,7 +40,7 @@ SENTENCES = (
     "The quick brown fox jumps over the lazy dog near the river bank.",
 )
 PHRASES = (   # what NeuroSciFi says in the playback (0) and barge-in / echo (1) steps
-    "This is NeuroSF. If you can hear this sentence clearly, answer yes.",
+    words("This is {agent}. If you can hear this sentence clearly, answer yes."),
     "I will keep talking for a little while so that you can test interruptions. Researchers have studied sleep and "
     "memory for more than a century, and most agree that deep sleep helps the brain keep what it learned during the "
     "day. Some studies even suggest that a short nap can help. When you are asked to, say stop, and I should stop "
@@ -503,15 +504,15 @@ def run_terminal(engines, audio, ask, say, *, voice="af_heart", speed=1.0) -> di
             handle.terminate()
         levels.sort()
         return barges, detected, onset, stopped, levels
-    b, det, on, st, _ = talk("barge", "NeuroSciFi will talk. After a few words, say \"stop\".", True)
+    b, det, on, st, _ = talk("barge", words("{Agent} will talk. After a few words, say \"stop\"."), True)
     steps["barge"] = {"detected": det is not None, "onset_to_stop_ms": round(st - on) if det else None}
     say("  interruption detected, stopped after %s ms" % steps["barge"]["onset_to_stop_ms"] if det else
         "  no interruption detected")
-    steps["barge"]["stopped_confirmed"] = ask("Did it stop talking when you said stop?")
-    b, _, _, _, lv = talk("echo", "NeuroSciFi will talk again. Stay silent until it finishes.", False)
+    steps["barge"]["stopped_confirmed"] = ask("Did the talking stop when you said stop?")
+    b, _, _, _, lv = talk("echo", words("{Agent} will talk again. Stay silent until the end."), False)
     steps["echo"] = {"false_barge_ins": b, "echo_median_dbfs": dbfs(lv[len(lv) // 2] if lv else 0),
                      "echo_peak_dbfs": dbfs(lv[-1] if lv else 0)}
-    say(f"  {b} false interruption(s) from its own voice")
+    say(f"  {b} false interruption(s) from the sound of your speaker")
     select("micoff")
     off = audio.close()
     steps["micoff"] = {**off, "frames_after_close": 0 if audio.frame() is None else 1}

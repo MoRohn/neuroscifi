@@ -3,13 +3,19 @@ name: macos (informational)
 # built against, and the suite's failure list on macOS. It never touches ci.yml's result: ci.yml is the gate.
 #
 # What runs when:
-# - every push, any branch: the `probes` job only (one macOS job); `plan`, `suite` and `summary` are skipped;
-# - a push to main, the nightly schedule (it always runs on main) and a run by hand (workflow_dispatch): `probes`,
-#   then the suite as ci.yml cuts it (scripts/ci_shards.py tests: 13 macOS jobs, at most 4 at a time), then `summary`.
+# - every push, any branch, main too: the `probes` job only (one macOS job); `plan`, `suite` and `summary` are
+#   skipped. GitHub's free macOS machines are few: when every push to main started 13 suite jobs, GitHub cancelled
+#   some of them for lack of a machine, and the run ended "failure" for that alone;
+# - the nightly schedule (it always runs on main) and a run by hand (workflow_dispatch): `probes`, then the suite as
+#   ci.yml cuts it (scripts/ci_shards.py tests: 13 macOS jobs, at most 4 at a time), then `summary`.
+# The suite's evidence for one merge: the next nightly run, or at once by hand after the push:
+# `gh workflow run macos.yml --ref main`.
 # Runs from a branch that is not main: the repository has only main on GitHub and the lead pushes merges only, so a
 # builder's worktree branch never runs this workflow, and the first macOS evidence of a package arrives after its
 # merge. Before a merge, only if the lead pushes that branch: the push runs the probe job only, and
 # `gh workflow run macos.yml --ref <branch>` then runs the suite on it.
+# Python: both macOS jobs make the venv from the interpreter actions/setup-python installed (its python-path
+# output), not from uv's own search, and add its sys.version to machine.json as "python".
 #
 # Informational: the suite's test step has continue-on-error (step level: a job-level continue-on-error still turns
 # the commit's combined status red) until MACOS_SUITE_GATES is "1", which the lead sets after the first all-green
@@ -20,9 +26,12 @@ name: macos (informational)
 # step's timeout-minutes with a time limit inside the command, so the step ends as an ordinary failure.
 # The one assertion that fails now: the probe job fails when a probe CRASHES or passes its time limit
 # (scripts/machine_probes/run_all.py), so a broken probe cannot pass as a recorded fact.
-# Concurrency: every run on main is its own group (the run id), so no run on main cancels another and every merge gets
-# its own evidence; runs on main then overlap, and their jobs queue for the account's macOS runners (5 at a time on
-# the Free plan), so merges in quick succession wait for each other. On another branch a newer run cancels the older.
+# Concurrency: every run on main is its own group (the run id), so no run on main cancels another: a cancelled run
+# reads as not successful on its commit, the noise this workflow must not make. A push to main starts one job, so
+# overlapping push runs cost little and every merge keeps its probe record. Two suite runs overlap only when a run by
+# hand meets the nightly one; their jobs then queue for the account's macOS runners (5 at a time on the Free plan).
+# One shared group for main would not help: GitHub keeps one waiting run per group and cancels it when a third
+# arrives. On another branch a newer run cancels the older.
 # No secrets; a read-only token that no checkout keeps (persist-credentials: false). tests/test_ci_shards.py checks
 # these rules; docs/platform/evidence/macos-ci/README.md says what the maintainer does with a run's artifacts.
 on:
@@ -42,7 +51,7 @@ jobs:
   probes:
     name: platform probes (macOS)
     runs-on: macos-26      # named, not macos-latest, so that a move of macos-latest is a visible change here
-    timeout-minutes: 45
+    timeout-minutes: 48
     steps:
       - name: record the machine (the image changes weekly)
         env:
@@ -61,10 +70,16 @@ jobs:
           persist-credentials: false
       - run: cp "$RUNNER_TEMP/machine.json" machine.json
       - uses: actions/setup-python@v5
+        id: python
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@v5
-      - run: uv venv .venv -p 3.12
+      # the interpreter setup-python installed, by its path: `uv venv -p 3.12` would pick one by uv's own search
+      - run: uv venv .venv -p "${SETUP_PYTHON:?setup-python gave no python-path}"
+        env:
+          SETUP_PYTHON: ${{ steps.python.outputs.python-path }}
+      - name: record the venv's Python in machine.json
+        run: .venv/bin/python -c 'import json, sys; m = json.load(open("machine.json")); m["python"] = sys.version; open("machine.json", "w").write(json.dumps(m) + "\n")'
       # the README's install (README.md, Quick start) plus the extras CI tests with; a macOS wheel that is missing is
       # a finding, not a reason to stop: the next step installs the core and dev and names the extras that failed
       - id: install
@@ -82,10 +97,10 @@ jobs:
           [ -s extras-failed.txt ] || echo "(each installs alone, not all together)" > extras-failed.txt
           echo "Extras that did not install: $(tr '\n' ' ' < extras-failed.txt)" >> "$GITHUB_STEP_SUMMARY"
       - name: run every probe (a probe that crashes fails this job; "unsupported" and "refused" are answers)
-        # Below the job's 45, so the upload still runs. All probes' worst cases add up to 1553 s (~26 min); one probe
+        # Below the job's 48, so the upload still runs. All probes' worst cases add up to 1841 s (~31 min); one probe
         # stuck past its 300 s limit costs at most 300 + 100 (the grace for its cleanup after SIGTERM) = 400 s instead
-        # of its own, so the step needs at most 1553 + 400 = 1953 s (~32.6 min) < 35 min.
-        timeout-minutes: 35
+        # of its own, so the step needs at most 1841 + 400 = 2241 s (~37.4 min) < 38 min.
+        timeout-minutes: 38
         run: |
           PY=.venv/bin/python; [ -x "$PY" ] || PY=python
           "$PY" scripts/machine_probes/run_all.py --out probe-out --timeout 300 --grace 100
@@ -100,7 +115,7 @@ jobs:
 
   plan:
     name: plan the macOS test jobs
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -115,7 +130,7 @@ jobs:
 
   suite:
     name: tests on macOS (${{ matrix.name }})
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     needs: plan
     runs-on: macos-26
     timeout-minutes: 90
@@ -142,13 +157,19 @@ jobs:
           fetch-depth: 0    # the default-path comparison's power check reads an earlier commit of this repository
       - run: cp "$RUNNER_TEMP/machine.json" machine.json
       - uses: actions/setup-python@v5
+        id: python
         with:
           python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - uses: astral-sh/setup-uv@v5
-      - run: uv venv .venv -p 3.12
+      # the interpreter setup-python installed, by its path: `uv venv -p 3.12` would pick one by uv's own search
+      - run: uv venv .venv -p "${SETUP_PYTHON:?setup-python gave no python-path}"
+        env:
+          SETUP_PYTHON: ${{ steps.python.outputs.python-path }}
+      - name: record the venv's Python in machine.json
+        run: .venv/bin/python -c 'import json, sys; m = json.load(open("machine.json")); m["python"] = sys.version; open("machine.json", "w").write(json.dumps(m) + "\n")'
       # the README's install (README.md, Quick start) plus the extras CI tests with; a macOS wheel that is missing is
       # a finding, not a reason to stop: the next step installs the core and dev and names the extras that failed
       - id: install
@@ -171,14 +192,30 @@ jobs:
       - if: steps.chromium.outcome == 'success'
         continue-on-error: true
         run: echo "NSF_CHROMIUM=$(.venv/bin/python -c 'from playwright.sync_api import sync_playwright as p; m = p().start(); print(m.chromium.executable_path); m.stop()')" >> "$GITHUB_ENV"
+      # $PYTEST_ARGS is unquoted: several paths, and tests/test_*.py is a glob.
+      # Short temporary folders: macOS binds a local socket path of at most 103 bytes (probe af_unix), and under the
+      # default folder (/private/var/folders/...) pytest's own folders made them 124 to 158 bytes. The suite gets its
+      # own folder /tmp/n, so tests see /private/tmp/n/b (16 bytes, pytest resolves the link); the longest path of the
+      # 18 tests that failed for it in the first run becomes 92 bytes. TMPDIR=/tmp/n shortens what tests make with
+      # tempfile; /tmp is a link, as the default /var/folders/... is (/var links to /private/var), so no comparison
+      # of resolved paths changes.
+      # Its own group. Seen: once the suite ran under /tmp, five tests that compare a mode or a group failed, and the
+      # set-group bit was gone. Our reading of the cause, not yet measured: on macOS a new entry takes the group of the
+      # folder it is made in, and /tmp has a group the account is not in. The step below gives /tmp/n the account's
+      # own group, as the default folder had it. The probe tmp_group checks the reading and its record is the
+      # evidence. The answer is not in yet.
+      # The JUnit file carries what a FAILING test printed (and a skipped one); a passing test's output stays out.
+      - name: make the suite's own short folder, with the account's own group
+        run: mkdir -p /tmp/n && chgrp "$(id -gn)" /tmp/n && chmod 700 /tmp/n
       - name: the suite (informational until MACOS_SUITE_GATES is "1")
         continue-on-error: ${{ env.MACOS_SUITE_GATES != '1' }}
         timeout-minutes: 80   # below the job's 90: a hung test ends this step, not the job (see the head comment)
-        run: .venv/bin/python -m pytest -q $PYTEST_ARGS --junitxml="$JUNIT"   # unquoted: several paths, and tests/test_*.py is a glob
+        run: .venv/bin/python -m pytest -q $PYTEST_ARGS --junitxml="$JUNIT" --basetemp=/tmp/n/b -o junit_logging=all -o junit_log_passing_tests=False
         env:
           PYTEST_ARGS: ${{ matrix.args }}
           NSF_TEST_SLICE: ${{ matrix.slice }}
           JUNIT: junit-${{ matrix.id }}.xml
+          TMPDIR: /tmp/n
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -190,7 +227,7 @@ jobs:
 
   summary:
     name: macOS suite summary
-    if: always() && (github.event_name != 'push' || github.ref == 'refs/heads/main')
+    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     needs: suite
     runs-on: ubuntu-latest
     timeout-minutes: 10

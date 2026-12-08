@@ -187,7 +187,7 @@ class SparkKey:
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o600:
-                raise PermissionError(f"{path} must be a regular 0600 file owned by this user (the Spark signing key)")
+                raise PermissionError(f"{path} must be a regular 0600 file owned by this user (the machine's signing key)")
             data = os.read(fd, 4096)
         finally:
             os.close(fd)

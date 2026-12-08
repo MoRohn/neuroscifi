@@ -17,6 +17,7 @@ import json
 import secrets
 import time
 
+from .. import agent_words
 from ..instance import governance, store
 from ..instance.errors import Conflict, Gone, NotFound, ValidationError
 
@@ -230,7 +231,7 @@ def _public(r) -> dict:
     r["detail"] = json.loads(r["detail"] or "{}")
     r["display_text"] = r["corrected_text"] or r["text"]
     r["label"] = {"approximate": "Approximate (speech recognition)", "user_typed": "Typed",
-                  "authoritative": "NeuroSF"}[r["authority"]]
+                  "authoritative": agent_words.words("{Agent}")}[r["authority"]]
     return r
 
 
@@ -255,7 +256,8 @@ def correct(db, seg_id, text, now, *, principal=None) -> dict:
         if row is None or (principal is not None and row[1] != principal):
             raise NotFound("transcript segment not found")
         if row[0] != "approximate":
-            raise Conflict("only speech-recognition text can be corrected; NeuroSF and typed text are kept as is")
+            raise Conflict(agent_words.words("only speech-recognition text can be corrected; {agent's} replies and "
+                                             "typed text are kept as is"))
         db.execute("UPDATE voice_segments SET corrected_text=?, corrected_at=?, updated_at=? WHERE id=?",
                    (" ".join(text.split()), now, now, int(seg_id)))
     return segment(db, seg_id)

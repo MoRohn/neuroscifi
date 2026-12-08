@@ -110,7 +110,164 @@ ASK_ANSWERS_WORDS = ("Should fold into the microphone icon and be same layout/de
 ASK_ANSWERS_TEXT_WORDS = ("Also need to make a minor update to the chat input/ask box default text. Switch from current "
                           "text to 'Ask anything...'")
 # Each decision's own sentences of the owner, all of them (fix round 1 of ASK-B, C11: a decision may hold several)
-OWNER_WORDS = {ASK_SIMPLE: (ASK_SIMPLE_WORDS,), ASK_ANSWERS: (ASK_ANSWERS_WORDS, ASK_ANSWERS_TEXT_WORDS)}
+# The owner's words of 2026-12-05 (package W): the one a person talks to is "your Neuro agent" until a name is chosen
+# (AGENT-NAME), and the interface is no longer tied to one machine: the computer is "your machine" (MACHINE-WORDS, the
+# word confirmed by the owner on 2026-12-07).
+AGENT_NAME = "AGENT-NAME"
+AGENT_NAME_WORDS = ("The wording referred to here and in general when talking to or about the AI Agent entity should be "
+                    "simplified and default branded as 'the/your Neuro agent'. The entire NeuroSciFi system and entity "
+                    "'identity' name should have a more customizable and learned process/customized setting that allows "
+                    "users to fully customize and chose a standardized/identity 'Name' for their Neuro agent. It should "
+                    "be something they can chose/decided in the setup and have optionality to change/customize later in "
+                    "their usage of NeuroSciFi.")
+MACHINE_WORDS = "MACHINE-WORDS-2026-12-05"
+MACHINE_WORDS_WORDS = ("The product's own interface should change too with these latest updates to make the system more "
+                       "or less, less tied to a Spark device. While new devices that are compatible with system will "
+                       "surely be created and sold in the near future and present.")
+# What each AGENT-NAME or MACHINE-WORDS approval lets in, exactly, as the digest of the new value (package W, as
+# ASK_SIMPLE_NOW does for ASK-SIMPLE): the row's words, the new name of the scripted control the approval names (the
+# old name is its item), or the disclosure's `shows` (one fold, renamed). An approval counts only while the row holds
+# that value, so it never excuses a later change of the same field. Regenerate a line only with the change it excuses.
+W_NOW = {
+    ("console.phones", "scripted", "Check it is really your Spark (optional)"):
+        "7a671be523f6eb71bcf7663af3923518c42d518a789328290ae80d3838ba5b0e",
+    ("pocket.pair-nudge", "scripted", "Enter it under Your Spark"):
+        "27c9702fa7e241d26f9ab6a49fdefb8c411d27a7afd775e83bf70784b13c3e66",
+    ("pocket.nav", "scripted", "Spark"):
+        "5ac7c4c77ebc6342453dbefdd6fe9fe8756e17f0327baa9de6fba010ad0b9e7f",
+    ("setup.verify", "scripted", "Check it is really your Spark"):
+        "0c5b59bd3ac452b5d5fb4234779ce12789044af77686939b894770b7e5b4a5bc",
+    ("pocket.notification-open", "scripted", "Your Spark finished a research task"):
+        "ce9cc7280c57b1e1c41478be23fa51962f0946310d2743e14cfb6aa3200bb7bb",
+    ("console.disclose.web-off", "words", None):
+        "fd5b34003bf5e3cfa5b05017f9bfcb78b1912552a012aca4dbf88a7b8a86f1a0",
+    ("console.disclose.autonomy", "words", None):
+        "3c25c8b5a30265f6eebc2c49e68837dd680639cbce3058551ad2a0acc4af48ce",
+    ("console.disclose.autonomy-confirm", "words", None):
+        "8447647ac9bd978f17be692ea6db109ac723e81085e4b52fa6540a0999dcf054",
+    ("console.disclose.nodes", "words", None):
+        "8cab57c7e370d0eeb1ddeae3e3ca5f2b0eecf962c68433053049148057e82a1a",
+    ("console.disclose.voice", "words", None):
+        "254c28e4950bd46c92fc6adddd5e7d97a55400dd009544815a2745f5cd556dd2",
+    ("console.disclose.phone-fingerprint", "words", None):
+        "1c31d6ea8741ec9172db02133b05bed398437300088730f7cd793e75c83ee410",
+    ("console.disclose.voice-consent", "words", None):
+        "dde7b18a753a6f30ddb6dcc7568b9b988ed85b0ec4f9efa9877cb197070c9ce2",
+    ("console.disclose.voice-check", "words", None):
+        "592ec229f9091d5f19085b9941d8839b129fa65aae4d31bb748834440a0f051d",
+    ("console.disclose.voice-check-report", "words", None):
+        "fe94040a2fd3d515725b4987110b415c929b7007e660395c3b1c4fee965a543a",
+    ("pocket.disclose.voice-consent", "words", None):
+        "dde7b18a753a6f30ddb6dcc7568b9b988ed85b0ec4f9efa9877cb197070c9ce2",
+    ("pocket.disclose.voice-check", "words", None):
+        "592ec229f9091d5f19085b9941d8839b129fa65aae4d31bb748834440a0f051d",
+    ("pocket.disclose.voice-check-report", "words", None):
+        "fe94040a2fd3d515725b4987110b415c929b7007e660395c3b1c4fee965a543a",
+    ("pocket.disclose.research", "words", None):
+        "b10167e6546b54b6c4083782897fb08eb791c151ba87887b09bbbd1ffc5fd6b2",
+    ("pocket.disclose.push", "words", None):
+        "da671fa8ddca8c334ca0ffab69c5cff2e176d81d1217cc6f6736b13c275e3b50",
+    ("pocket.disclose.push-optout", "words", None):
+        "fa6f89b345ff22caeb524de07f817ebbf7d5448651e84e69a18aa15b120e23d1",
+    ("pocket.disclose.voice", "words", None):
+        "0a11859ea1a6d38c3b930af0f7db3ea036d429bc70c69c6a62f93b58bad79e69",
+    ("pocket.disclose.unpair-all", "words", None):
+        "b5883a60042142e6c5d85e053027df5adb60cce142984bdc50dbbd18238bd9c5",
+    ("pocket.disclose.unpair-all", "scripted", "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark."):
+        "b5883a60042142e6c5d85e053027df5adb60cce142984bdc50dbbd18238bd9c5",
+    ("pocket.disclose.outbox-remove", "words", None):
+        "2afd63bbc8fa2a432202b26ce7e14f5485ff6bd011f062b5a1388eab460cc188",
+    ("pocket.disclose.outbox-remove", "scripted", "Remove this waiting question from this device? If an earlier try already reached your Spark, it stays there."):
+        "2afd63bbc8fa2a432202b26ce7e14f5485ff6bd011f062b5a1388eab460cc188",
+    ("pocket.disclose.share-episode", "words", None):
+        "0de6f1e7f133db132c72dfc58556093de4595467e410b6067677e46b121e98c9",
+    ("pocket.disclose.share-episode", "scripted", "Share these categories, outcome and learning choice with the paired Spark for up to 24 hours?"):
+        "0de6f1e7f133db132c72dfc58556093de4595467e410b6067677e46b121e98c9",
+    ("pocket.disclose.wipe", "words", None):
+        "8f66b68c61c057cbdca2dd6ab5a6ca04364ca0367164239b43fefd7c387bb589",
+    ("pocket.disclose.wipe", "scripted", "Erase this browser's encrypted vault and session memory? Spark copies have separate controls."):
+        "8f66b68c61c057cbdca2dd6ab5a6ca04364ca0367164239b43fefd7c387bb589",
+    ("setup.disclose.private", "words", None):
+        "37de082b7adf3c7426c8f88cd35b299b805037d615b7986ebe479d071b9ce621",
+    ("setup.disclose.certificate", "words", None):
+        "38b4162e25c935db57a3298edd798b97d350cf2de99e2aad485cbcebc442d399",
+    ("setup.disclose.impostor", "shows", None):
+        "ca7b3dd68975c4fcc213b3eb92c37bb6507c738e5ead8ee23e15d0112a185043",
+    ("console.recover.web-off", "words", None):
+        "0e1b6e10bd30753315ada1858b7970673e2c33c45dfab7cdca90a716da50f235",
+    ("pocket.recover.unverified", "words", None):
+        "0c860614200f529b54a41abc107772674adb44178a5c8e2d7d7704d8c3cb5851",
+    ("pocket.recover.no-pin", "words", None):
+        "52c8e47b99021bc1c4d93788fba034358f173180980b812d63afe1b63295f604",
+    ("pocket.recover.daily-budget", "words", None):
+        "f3ca4374687205589918258c6a01abe31e8175b90b22318c8b52554841c1a33d",
+    ("pocket.recover.private-spark", "words", None):
+        "777b91e114cacea47f3cf71daeb7c4dc3db26b1a070d501c9615906b5e6f556d",
+    ("pocket.recover.research-storage", "words", None):
+        "33de1f8f0a20b58b4d16988986a0d125e860b9423b64ac5ccd85953c70a190f8",
+    ("pocket.recover.rejected", "words", None):
+        "d8751db39f3bca3644eb7e9abbf078bfba7381236ff895ef5443de7ab4381121",
+    ("pocket.recover.unreachable-research", "words", None):
+        "5c5e34a1fb442ef6f72fd01d5ca97a7dbe7eb01ba8e0c408f1b8659c6c5b890e",
+    ("pocket.recover.try-again", "words", None):
+        "b8b17e20c812d84adaeebd4fc55ea52e98cdcb14e6070aaf7d4c9dd2b4576f82",
+    ("pocket.recover.offline-wait", "words", None):
+        "4fac2f6ec0e1c5eefb69233c742a147e8fece4680c0765615fe644428a504f35",
+    ("pocket.recover.push-limit", "words", None):
+        "7cdc7e2a48636a97b48920aa4a46da2b52ce78fbf0a633b4a00909928c01751c",
+    ("pocket.recover.later-unverified", "words", None):
+        "cacaa79aac97d19fc96dcb3e9af24a56d447fda1e436ccfe63bdfe20b93423f5",
+    ("pocket.recover.later-unpaired", "words", None):
+        "7f824037f8bc88b11e4721fdf9f8163a94bcf66c78c05dd6d6f6130638f65b82",
+    ("pocket.recover.later-budget", "words", None):
+        "b7a0eeb770be81fb197a34089975e86f6185e40f7b600e6e35b8eabba825e504",
+    ("pocket.recover.later-storage", "words", None):
+        "efdd439926f3e598a88f7a43ff5fe9964f1757526cfa4f2d31d102263abfb01d",
+    ("pocket.recover.later-off", "words", None):
+        "ed1f73264a126e6ebfb31511a432d68819012f4eca64223601eb3503870a4c95",
+    ("pocket.recover.later-pairing", "words", None):
+        "84d8c9911cd1e32e26d246cc91bc617eac619b3b26a34290588b80582bd04af9",
+    ("pocket.recover.later-error", "words", None):
+        "89b18275014914bf00f2c98eefce14d345f632ae95c36364444725cf22953135",
+    ("pocket.recover.refused-private", "words", None):
+        "71608fca5284094f190fa75d66138b46c742223827b25089da509d3ff78630a9",
+    ("pocket.recover.refused-long", "words", None):
+        "baabe7625b98f590b54f9940711a0c3b65357c44cd9e6a2fa538d69f950d536e",
+    ("pocket.recover.node-signature-required", "words", None):
+        "12658dba957e9ea3b59a782618f6e4f4d745f95c270e54b8665403dddee5e213",
+    ("pocket.recover.node-signature-invalid", "words", None):
+        "bd166e2326851a89ec98a92ec93e495197672f0615b0d01bea87cb2262a182ef",
+    ("pocket.recover.node-replayed", "words", None):
+        "caa43c6377e1a56755e17854c756491437af90d654a4b7ffa3c48e84fb5050bc",
+    ("pocket.recover.node-clock", "words", None):
+        "50556da8aaf4b9110e23b330a40783944fc74f2defc5f01b75c6f62320fd8e92",
+    ("pocket.recover.node-node-revoked", "words", None):
+        "ec7d475b130f59bc0337aa7bc7fc6b14ae4cd25e2d2455c2f2707775bb6ec160",
+    ("pocket.recover.node-unknown-node", "words", None):
+        "93a9103e87c0a2e6dc02bd810a563c9a161a70f9f14d3e65d0a362ca9c9677e4",
+    ("pocket.recover.node-reenrol", "words", None):
+        "7a5f58d86e3956424925bc11a1f81d3b323cd8d46d025fd30e973cec82327830",
+    ("pocket.recover.pairing-ended", "words", None):
+        "8742cea8c8b1d00d4e17f07a5bb005efc3d31515cb9c01556e5f64e24de6694d",
+    ("pocket.recover.pairing-ended-help", "words", None):
+        "ffe2621e51be41e95ed00bdc32313baa39992ac369fcb61769852b5611d50a61",
+    ("pocket.recover.pair-unreachable", "words", None):
+        "77aea91321ab7aba53845f61fb78627543d7880f57edbd3777ee67809d8c2ebf",
+    ("pocket.recover.pair-family-full", "words", None):
+        "0e7feb080fcc74920672aa0aa7e037f48a7dfe158451f20c0709eeb9c41ea7ae",
+    ("pocket.recover.pair-code", "words", None):
+        "3ce1b9201c5324b74039277770077f7c99724241fe8140d05f5c01c0fbadd3e7",
+    ("pocket.recover.pair-error", "words", None):
+        "2580ce1526c0a42a3cea82592a3dc107feaea94ce4f7d5fa6f86c59d6bc021ca",
+    ("pocket.recover.unreachable", "words", None):
+        "39573c9a06a987c56b8569fc7658a77f0509036cffa4f608fcdc0efcf8e13530",
+    ("pocket.recover.writes-storage", "words", None):
+        "0dfceaac23878c15b8e887e5c3da37ba3fd91474ed648d7d9519855e9ad9b340",
+    ("pocket.recover.episode-unreachable", "words", None):
+        "4f78d51c37a9f33d3931ea6fa0ccf1b97548464c28c9b9e08a89a0209e46c066",
+}
+OWNER_WORDS = {ASK_SIMPLE: (ASK_SIMPLE_WORDS,), ASK_ANSWERS: (ASK_ANSWERS_WORDS, ASK_ANSWERS_TEXT_WORDS),
+               AGENT_NAME: (AGENT_NAME_WORDS,), MACHINE_WORDS: (MACHINE_WORDS_WORDS,)}
 ASK_FORM = "console.research.ask"
 # What each ASK-SIMPLE approval lets in, exactly (fix round 1, B3): an approval of a whole sentence, a focus, a control
 # the component builds or the live region excuses the change only while the row holds this new value; any other value
@@ -124,8 +281,8 @@ ASK_SIMPLE_NOW = {
     **{(rid, "focus"): {"role": "textbox", "name": "Question or objective"} for rid in ASK_SIMPLE_ROWS[2:]},
     (POCKET_FORM, "capability"): "Ask your Spark a question of up to 300 characters, from Presence or Research, in one field with Send, typed or dictated on the device; the kind of research is chosen automatically.",
     ("pocket.recover.private-device", "words"): "Nothing was sent. The question contains {kinds}. Remove personal details and send again.",
-    ("pocket.recover.private-spark", "words"): "Refused by your Spark: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again.",
-    **{(rid, "focus"): {"role": "textbox", "name": "Question for your Spark"} for rid in ASK_SIMPLE_POCKET_ROWS[2:4]},
+    ("pocket.recover.private-spark", "words"): "Refused by your machine: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again.",
+    **{(rid, "focus"): {"role": "textbox", "name": "Question or objective"} for rid in ASK_SIMPLE_POCKET_ROWS[2:4]},
     ("pocket.recover.offline-wait", "capability"): "Told, on the ask box's line while the device is offline, that the question waits on the device and is sent later.",
     ("pocket.share-target", "capability"): "Share a web link from another app to Pocket: it fills 'Summarize: <link>' as a research question for you to review and send; nothing is sent until you do.",
 }
@@ -135,7 +292,7 @@ ASK_SIMPLE_SCRIPTED = {("textbox", "Question or objective"), ("button", "Start r
 # Pocket's box (package ASK-B): the field, Send (named as the console's, Start research: fix round 2 of ASK-B, part 1)
 # and the microphone icon, which is Dictate where the Spark offers no voice (ASK-ANSWERS: no More), "Starting dictation"
 # while dictation starts (fix round 1 of ASK-B, C2).
-ASK_SIMPLE_POCKET_SCRIPTED = {("textbox", "Question for your Spark"), ("button", "Start research"), ("button", "Talk"),
+ASK_SIMPLE_POCKET_SCRIPTED = {("textbox", "Question or objective"), ("button", "Start research"), ("button", "Talk"),
                               ("button", "Dictate"), ("button", "Microphone on"), ("button", "Starting dictation")}
 # The three rows ASK-A's fix round 2 added (M1), pinned (fix round 3, N7 i): new rows are compared with no baseline, so
 # without this a row could go, or its words change together with the code, and the gate would pass. A pin, not an
@@ -160,7 +317,7 @@ POCKET_MIC_SCRIPTED = [{"role": "button", "name": n, "in": "src/neuroscifi/voice
 ASK_B_NEW_ROWS = {
     "pocket.research.ask": {
         "capability": "Ask your Spark a question of up to 300 characters, from Presence or Research, in one field with Send, typed or dictated on the device; the kind of research is chosen automatically.",
-        "scripted": [{"role": "textbox", "name": "Question for your Spark", "in": "src/neuroscifi/presence/web/ask-state.mjs"},
+        "scripted": [{"role": "textbox", "name": "Question or objective", "in": "src/neuroscifi/presence/web/ask-state.mjs"},
                      {"role": "button", "name": "Start research", "in": "src/neuroscifi/presence/web/ask-state.mjs"}, *POCKET_MIC_SCRIPTED],
         "controls": ["researchask"], "words": None},
     "pocket.research.talk": {
@@ -169,7 +326,7 @@ ASK_B_NEW_ROWS = {
     "pocket.recover.private-spark-edited": {
         "capability": "Told that nothing was sent because your Spark refused the question that was sent for personal details, and that it has been changed since; the field (which holds the changed question) is not marked and keeps the focus.",
         "scripted": [], "controls": [],
-        "words": "Nothing was sent. Your Spark refused the question you sent because it contains personal details, and you have changed it since. Send it again when it is ready."},
+        "words": "Nothing was sent. Your machine refused the question you sent because it contains personal details, and you have changed it since. Send it again when it is ready."},
     "pocket.recover.dictate-limit": {
         "capability": "Told, when dictation reaches the question's 300 characters, that it stopped there and that the words after it were not added; the count is on screen and the microphone is at rest.",
         "scripted": [], "controls": [],
@@ -187,10 +344,10 @@ ASK_B_NEW_ROWS = {
         "scripted": [], "controls": [], "words": "Too long by {over} bytes."},
     "pocket.recover.share-unpaired": {
         "capability": "Told, after sharing a link to Pocket while it is not paired, that pairing lets your Spark summarize it and that nothing is sent before you send it.",
-        "scripted": [], "controls": [], "words": "Pair with your Spark to summarize the shared link. Nothing is sent before you send it yourself."},
+        "scripted": [], "controls": [], "words": "Pair with your machine to summarize the shared link. Nothing is sent before you send it yourself."},
     "pocket.recover.saved-unpaired": {
         "capability": "Told, on Research while Pocket is not paired, that the findings shown are saved on this device and that pairing lets it ask new questions.",
-        "scripted": [], "controls": [], "words": "Saved findings on this device. Pair with your Spark to ask new questions."},
+        "scripted": [], "controls": [], "words": "Saved findings on this device. Pair with your machine to ask new questions."},
     "pocket.recover.waiting-named": {
         "capability": "Told, while a question waits on this device for your Spark, which question it is (quoted, cut at 90 characters), with why it has not gone yet; on Presence and on Research.",
         "scripted": [], "controls": [], "words": "Waiting to send “{question}”"},
@@ -233,6 +390,8 @@ OWNER_DECISIONS_PINNED = {
     "PRESENCE-NAV-POCKET": "e5ef21f88ff92abf8b9c6de7b9ec7da2a8a2138f76f6d05367860ea527c74e57",
     "ASK-SIMPLE": "503d7a32fc749da9da24fb246e476985252d347ea0acbb1e265e299bbccc925a",   # fix round 2 of ASK-B: no Submit
     "ASK-ANSWERS": "2763a002db17dd96a2c1454b65f961c687497a469af6974515406ea08c97b67c",
+    "AGENT-NAME": "274c0fc1c73a301dfdb286af8de0f2b8c0ea3cb7f0c15c84ecbfe4f8f507f90e",                  # package W
+    "MACHINE-WORDS-2026-12-05": "03850a4c6fd994aacc48ad6be275961eb71a614e1bc42065f373ec6cd5606441",    # package W
 }
 # A decision narrower than a row: the only items its approvals may name. PRESENCE-NAV lets the sidebar list itself go,
 # never the counts openCount and activeCount, which are controls of the same row. PRESENCE-NAV-POCKET lets only the two
@@ -258,6 +417,7 @@ INLINE = {"a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "em", "
 PRODUCT_NAME = re.compile(r"\bNeuroSF\b")
 NAME_ONLY = "changed by the product's name only: allowed by the owner's identity directive of 2026-12-02"
 ID = re.compile(r'(?<![\w:-])id="([^"]+)"')
+AGENT_SPAN = re.compile(r'<span data-agent="(\{[^"{}]+\})">[^<]*</span>')   # the agent's words on a page (package W)
 GROUP = re.compile(r"\([^()]*\)")          # one capture group of a route pattern: a path segment
 PLACEHOLDER = re.compile(r"\{[^{}/]*\}")   # one {name} of an inventory address: the same segment
 FILLED = re.compile(r"\$?\{[^{}]*\}")      # one {…} or ${…} of a name or words: filled in by the page
@@ -294,6 +454,9 @@ def pocket_routes():
 # ---- what the product code says ----------------------------------------------------------------------------------
 JOIN_NAME = re.compile(r"""["'`]\s*\+\s*([A-Za-z_$][\w.$()?]*)\s*\+\s*["'`]""")   # "a "+name+" b" -> a ${name} b
 JOIN = re.compile(r"""["'`]\s*\+\s*["'`]""")                                    # "a " + "b"    -> a b
+# the agent's words helper around one literal (package W): agentText('a ') + `b` -> 'a ' + `b`, so a sentence whose
+# template comes first and its values after reads as one; only the helper's own call is unwrapped, never another's
+AGENT_CALL = re.compile(r"""agentText\((['"`])((?:\\.|(?!\1)[^\\])*)\1\)""")
 
 
 def product_file(path):
@@ -310,11 +473,14 @@ def app_source(path, row):
 @functools.cache
 def said(path):
     """The text of a page or script as a person reads it: an HTML file without its tags, a script with its string
-    pieces joined ("a" + "b", "a "+x+" b" as "a ${x} b") and its escaped quotes plain; white space collapsed."""
+    pieces joined ("a" + "b", "a "+x+" b" as "a ${x} b") and its escaped quotes plain; white space collapsed. A page's
+    agent words (`<span data-agent="{agent}">your Neuro agent</span>`, package W) read as their token, as a script
+    writes them, so a row's words hold the template whichever file says them."""
     text = (ROOT / path).read_text()
     if path.endswith(".html"):
-        text = html.unescape(re.sub(r"<[^>]+>", "", text))
+        text = html.unescape(re.sub(r"<[^>]+>", "", AGENT_SPAN.sub(r"\1", text)))
     else:
+        text = AGENT_CALL.sub(r"\1\2\1", text)
         text = re.sub(r"""\\(['"])""", r"\1", JOIN.sub("", JOIN_NAME.sub(r"${\1}", text)))
     return " ".join(text.split())
 
@@ -617,6 +783,9 @@ def approval_problems(inventory, baseline):
                 problems.append(f"{what}: decision {ASK_SIMPLE} lets in only the new value this test pins "
                                 "(ASK_SIMPLE_NOW, ASK_SIMPLE_SCRIPTED, ASK_SIMPLE_SAY); the row holds another, so the "
                                 "approval does not count.")
+            if decision["id"] in (AGENT_NAME, MACHINE_WORDS) and not w_holds(inventory, entry):
+                problems.append(f"{what}: decision {decision['id']} lets in only the new value this test pins (W_NOW); "
+                                "the row holds another, so the approval does not count.")
             if decision["id"] == ASK_ANSWERS and not ask_answers_holds(inventory, entry):
                 problems.append(f"{what}: decision {ASK_ANSWERS} lets dictate go only while the row records the "
                                 "microphone icon's Dictate (voice-talk.mjs), so the approval does not count.")
@@ -647,6 +816,19 @@ def ask_simple_holds(inventory, entry):
         return any({k: a.get(k) for k in ASK_SIMPLE_SAY} == ASK_SIMPLE_SAY for a in row.get("announces", [])
                    if isinstance(a, dict))
     return False
+
+
+def w_holds(inventory, entry):
+    """Whether the row holds the exact new value an AGENT-NAME or MACHINE-WORDS approval lets in (W_NOW)."""
+    row = next((r for r in inventory.get("destinations", []) if isinstance(r, dict) and r.get("id") == entry["row"]), None)
+    pin = W_NOW.get((entry["row"], entry["field"], entry["item"]))
+    if pin is None:            # an approval without its pin lets nothing in
+        return False
+    if row is None:            # the row is gone: that is judged on its own (a removal needs its own approval)
+        return True
+    if entry["field"] == "scripted":
+        return any(isinstance(s, dict) and digest(str(s.get("name"))) == pin for s in row.get("scripted", []))
+    return digest(str(row.get(entry["field"]))) == pin
 
 
 def ask_answers_holds(inventory, entry):
@@ -1089,6 +1271,75 @@ def test_the_privacy_sentence_decision_is_scoped_to_its_place():
     assert set(x["fields"]) == {"capability", "shows"}, x["fields"]
     assert sorted(x["rows"]) == sorted(PRIVACY_SENTENCE_ROWS), x["rows"]
     assert "Add this to a settings page instead." in x["summary"], "the summary quotes the owner's answer"
+
+
+def test_the_agent_name_decision_is_scoped_to_the_agent_words():
+    """AGENT-NAME may excuse only the words and the scripted names of the rows whose sentences name the one you talk to
+    (package W): never a removal, a control, an address, who may use a row, its privacy, a limit, where focus goes or when
+    a disclosure shows; its rows are listed one by one and every one is a baseline row."""
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == AGENT_NAME)
+    assert x["date"] == "2026-12-05", x["date"]
+    assert set(x["fields"]) == {"words", "scripted"}, x["fields"]
+    assert sorted(x["rows"]) == [
+        "console.disclose.autonomy", "console.disclose.autonomy-confirm", "console.disclose.voice",
+        "console.disclose.voice-consent", "console.disclose.web-off", "console.recover.web-off",
+        "pocket.disclose.push", "pocket.disclose.research", "pocket.disclose.share-episode", "pocket.disclose.voice",
+        "pocket.disclose.voice-consent", "pocket.notification-open"], x["rows"]
+    assert not [r for r in x["rows"] if "*" in r or r.startswith(f"{STRUCTURAL_ROW}:")], x["rows"]
+    assert set(x["rows"]) <= {b["id"] for b in BASELINE["rows"]}
+    assert f'"{AGENT_NAME_WORDS}"' in x["summary"]
+
+
+def test_the_machine_words_decision_is_scoped_to_the_machine_words():
+    """MACHINE-WORDS-2026-12-05 may excuse only the words and the scripted names of the rows that named the computer
+    "Spark", and one `shows` (a fold renamed, MACHINE_WORDS_SHOWS); never a removal, a control, an address, who may use a
+    row, its privacy, a limit or where focus goes; its rows are listed one by one and every one is a baseline row."""
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == MACHINE_WORDS)
+    assert x["date"] == "2026-12-05", x["date"]
+    assert set(x["fields"]) == {"words", "scripted", "shows"}, x["fields"]
+    assert sorted(x["rows"]) == [
+        "console.disclose.nodes", "console.disclose.phone-fingerprint", "console.disclose.voice-check",
+        "console.disclose.voice-check-report", "console.phones", "pocket.disclose.outbox-remove",
+        "pocket.disclose.push-optout", "pocket.disclose.unpair-all", "pocket.disclose.voice-check",
+        "pocket.disclose.voice-check-report", "pocket.disclose.wipe", "pocket.nav", "pocket.pair-nudge",
+        "pocket.recover.daily-budget", "pocket.recover.episode-unreachable", "pocket.recover.later-budget",
+        "pocket.recover.later-error", "pocket.recover.later-off", "pocket.recover.later-pairing",
+        "pocket.recover.later-storage", "pocket.recover.later-unpaired", "pocket.recover.later-unverified",
+        "pocket.recover.no-pin", "pocket.recover.node-clock", "pocket.recover.node-node-revoked",
+        "pocket.recover.node-reenrol", "pocket.recover.node-replayed", "pocket.recover.node-signature-invalid",
+        "pocket.recover.node-signature-required", "pocket.recover.node-unknown-node", "pocket.recover.offline-wait",
+        "pocket.recover.pair-code", "pocket.recover.pair-error", "pocket.recover.pair-family-full",
+        "pocket.recover.pair-unreachable", "pocket.recover.pairing-ended", "pocket.recover.pairing-ended-help",
+        "pocket.recover.private-spark", "pocket.recover.push-limit", "pocket.recover.refused-long",
+        "pocket.recover.refused-private", "pocket.recover.rejected", "pocket.recover.research-storage",
+        "pocket.recover.try-again", "pocket.recover.unreachable", "pocket.recover.unreachable-research",
+        "pocket.recover.unverified", "pocket.recover.writes-storage", "setup.disclose.certificate",
+        "setup.disclose.impostor", "setup.disclose.private", "setup.verify"], x["rows"]
+    assert not [r for r in x["rows"] if "*" in r or r.startswith(f"{STRUCTURAL_ROW}:")], x["rows"]
+    assert set(x["rows"]) <= {b["id"] for b in BASELINE["rows"]}
+    assert f'"{MACHINE_WORDS_WORDS}"' in x["summary"]
+    shows = [a["row"] for a in INVENTORY["owner_approved_changes"] if a["decision"] == MACHINE_WORDS and a["field"] == "shows"]
+    assert shows == ["setup.disclose.impostor"], shows
+    assert row_of(INVENTORY, "setup.disclose.impostor")["shows"] == "inside the fold 'Check it is really your machine'"
+
+
+def test_the_two_wording_decisions_let_in_only_the_values_they_pin():
+    """Each AGENT-NAME and MACHINE-WORDS approval is pinned to its new value (W_NOW): every approval has a pin and
+    every pin an approval, and a later change of the same field (the words, a scripted name, when a sentence shows)
+    is not excused by it."""
+    mine = {(a["row"], a["field"], a["item"]) for a in INVENTORY["owner_approved_changes"]
+            if a["decision"] in (AGENT_NAME, MACHINE_WORDS)}
+    assert mine == set(W_NOW), sorted(mine ^ set(W_NOW), key=str)
+    for rid, field, change, words in (
+            ("pocket.disclose.voice", "words", lambda r: r.__setitem__("words", "Talk to {agent}."),
+             "words a person is told changed"),
+            ("pocket.nav", "scripted", lambda r: [s.__setitem__("name", "Your computer") for s in r["scripted"]
+                                                  if s["name"] == "Your machine"], "that the page builds is gone"),
+            ("setup.disclose.impostor", "shows", lambda r: r.__setitem__("shows", "always"),
+             "when the disclosure shows changed")):
+        inventory = tampered(lambda i: change(row_of(i, rid)))
+        assert any("(W_NOW)" in p for p in approval_problems(inventory, BASELINE)), (rid, field)
+        gate_says(inventory, rid, words)
 
 
 def test_disclosures_say_when_they_show():
@@ -1710,10 +1961,12 @@ def test_the_ask_box_lets_only_its_own_items_go():
     ("pocket.share-target", "capability", None, "capability sentence changed"),
 ])
 def test_gate_catches_pocket_s_ask_form_changing_without_the_decision(row, field, item, words):
-    """Package ASK-B: each of Pocket's ASK-SIMPLE approvals is needed; without it the gate reports the change."""
+    """Package ASK-B: each of Pocket's ASK-SIMPLE approvals is needed; without it the gate reports the change. (Package W
+    changed pocket.recover.private-spark's words once more, under MACHINE-WORDS: that approval goes too.)"""
     inventory = tampered(lambda i: i.__setitem__("owner_approved_changes", [
         e for e in i["owner_approved_changes"]
-        if not (e["decision"] == ASK_SIMPLE and e["row"] == row and e["field"] == field and e["item"] == item)]))
+        if not (e["decision"] in (ASK_SIMPLE, MACHINE_WORDS) and e["row"] == row and e["field"] == field
+                and e["item"] == item)]))
     gate_says(inventory, row, words)
 
 
@@ -1914,8 +2167,10 @@ def test_the_new_rows_of_ask_b_hold_their_pinned_values(rid):
 
 def test_each_decision_holds_every_sentence_of_the_owner_it_quotes():
     """OWNER_WORDS takes several sentences per decision (fix round 1 of ASK-B, C11): ASK-ANSWERS holds both of the
-    owner's sentences, the Dictate one and the "Ask anything..." one, and ASK-SIMPLE its one; both decisions are in it."""
-    assert set(OWNER_WORDS) == {ASK_SIMPLE, ASK_ANSWERS}
+    owner's sentences, the Dictate one and the "Ask anything..." one, and ASK-SIMPLE its one; both decisions are in it,
+    with package W's two (AGENT-NAME and MACHINE-WORDS-2026-12-05), one sentence each."""
+    assert set(OWNER_WORDS) == {ASK_SIMPLE, ASK_ANSWERS, AGENT_NAME, MACHINE_WORDS}
+    assert OWNER_WORDS[AGENT_NAME] == (AGENT_NAME_WORDS,) and OWNER_WORDS[MACHINE_WORDS] == (MACHINE_WORDS_WORDS,)
     assert OWNER_WORDS[ASK_ANSWERS] == (ASK_ANSWERS_WORDS, ASK_ANSWERS_TEXT_WORDS)
     assert "fold into the microphone icon" in ASK_ANSWERS_WORDS and "'Ask anything...'" in ASK_ANSWERS_TEXT_WORDS
     assert OWNER_WORDS[ASK_SIMPLE] == (ASK_SIMPLE_WORDS,)
@@ -1925,18 +2180,41 @@ def test_each_decision_holds_every_sentence_of_the_owner_it_quotes():
 
 # ---- the name-only rule -------------------------------------------------------------------------------------------
 VOICE_CONSENT = "console.disclose.voice-consent"
+# The rule is about the product's name. Since package W these rows name the agent ({agent}) instead, so its cases use
+# the words the rows held before W (package 2D's), with W's approval of the row taken away.
+WORDS_2D = {
+    VOICE_CONSENT: (
+        "Before the first capture on this device: when the microphone is on, NeuroSF sends your speech to its own speec"
+        "h recognition on this computer (never to an outside service) and keeps the transcript. Raw audio is not stored"
+        " unless the owner turns retention on. You can turn the microphone off at any time; capture then stops."),
+    "console.disclose.web-off": (
+        "This individual does not contact the network. Turning web access on lets research tasks ask search providers a"
+        "nd read public pages through the safe fetcher: robots.txt is honoured, private addresses are refused, and size"
+        ", time and request budgets apply. You can turn it off again under Web settings."),
+    "console.disclose.voice": (
+        "Talk to NeuroSF. Questions go through the same research, evidence checks and memory as typed ones; spoken text"
+        " is a short rendering of the checked answer, with details and citations here."),
+}
 
 
 def renamed(text):
     return text.replace("NeuroSciFi", "NeuroSF")
 
 
+def before_w(inventory, rid, words=None):
+    """The row with the given words (package 2D's by default) and without package W's approval of it."""
+    row_of(inventory, rid)["words"] = WORDS_2D[rid] if words is None else words
+    inventory["owner_approved_changes"] = [a for a in inventory["owner_approved_changes"]
+                                           if not (a["row"] == rid and a["decision"] in (AGENT_NAME, MACHINE_WORDS))]
+    return inventory
+
+
 def test_name_only_words_pass_and_are_counted():
     """The identity refinement (package 2D) renamed this disclosure in the inventory itself: "NeuroSF" where the
     baseline says "NeuroSciFi", and nothing else."""
-    assert "NeuroSF" in row_of(INVENTORY, VOICE_CONSENT)["words"]
-    assert "NeuroSciFi" not in row_of(INVENTORY, VOICE_CONSENT)["words"]
-    inventory = tampered(lambda i: row_of(i, VOICE_CONSENT).__setitem__("words", renamed(row_of(i, VOICE_CONSENT)["words"])))
+    assert "NeuroSF" in WORDS_2D[VOICE_CONSENT] and "NeuroSciFi" not in WORDS_2D[VOICE_CONSENT]
+    gate_passes(tampered(lambda i: before_w(i, VOICE_CONSENT)), VOICE_CONSENT)
+    inventory = tampered(lambda i: before_w(i, VOICE_CONSENT, renamed(WORDS_2D[VOICE_CONSENT])))
     gate_passes(inventory, VOICE_CONSENT)
     assert VOICE_CONSENT in compare(inventory, BASELINE)[1]
 
@@ -1947,32 +2225,31 @@ def test_name_only_capability_passes():
 
 
 def test_the_name_and_one_more_word_fail():
-    words = renamed(row_of(INVENTORY, VOICE_CONSENT)["words"]).replace("never to an outside service", "rarely to an "
-                                                                                                    "outside service")
-    gate_says(tampered(lambda i: row_of(i, VOICE_CONSENT).__setitem__("words", words)), VOICE_CONSENT,
-              "words a person is told changed")
+    words = renamed(WORDS_2D[VOICE_CONSENT]).replace("never to an outside service", "rarely to an outside service")
+    gate_says(tampered(lambda i: before_w(i, VOICE_CONSENT, words)), VOICE_CONSENT, "words a person is told changed")
 
 
 def test_the_name_brought_in_where_there_was_none_fails():
     rid = "console.disclose.web-off"
-    assert "This individual" in row_of(INVENTORY, rid)["words"]
-    words = row_of(INVENTORY, rid)["words"].replace("This individual", "NeuroSF")
-    gate_says(tampered(lambda i: row_of(i, rid).__setitem__("words", words)), rid, "words a person is told changed")
+    assert "This individual" in WORDS_2D[rid]
+    gate_passes(tampered(lambda i: before_w(i, rid)), rid)
+    words = WORDS_2D[rid].replace("This individual", "NeuroSF")
+    gate_says(tampered(lambda i: before_w(i, rid, words)), rid, "words a person is told changed")
 
 
 def test_other_spellings_of_the_name_are_not_the_name():
     for other in ("neurosf", "NeuroSFs", "Neuro SF"):
-        words = row_of(INVENTORY, VOICE_CONSENT)["words"].replace("NeuroSF", other)
-        assert words != row_of(INVENTORY, VOICE_CONSENT)["words"]
-        gate_says(tampered(lambda i, w=words: row_of(i, VOICE_CONSENT).__setitem__("words", w)), VOICE_CONSENT,
+        words = WORDS_2D[VOICE_CONSENT].replace("NeuroSF", other)
+        assert words != WORDS_2D[VOICE_CONSENT]
+        gate_says(tampered(lambda i, w=words: before_w(i, VOICE_CONSENT, w)), VOICE_CONSENT,
                   "words a person is told changed")
 
 
 def test_removing_the_name_from_words_needs_the_identity_approval():
     rid = "console.disclose.voice"
-    assert row_of(INVENTORY, rid)["words"].startswith("Talk to NeuroSF.")
-    words = row_of(INVENTORY, rid)["words"].replace("Talk to NeuroSF.", "Talk to me.")
-    inventory = tampered(lambda i: row_of(i, rid).__setitem__("words", words))
+    assert WORDS_2D[rid].startswith("Talk to NeuroSF.")
+    words = WORDS_2D[rid].replace("Talk to NeuroSF.", "Talk to me.")
+    inventory = tampered(lambda i: before_w(i, rid, words))
     gate_says(inventory, rid, "words a person is told changed")
     inventory["owner_approved_changes"].append(approval(rid, "words"))
     assert not approval_problems(inventory, BASELINE)

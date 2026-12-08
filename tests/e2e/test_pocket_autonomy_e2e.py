@@ -29,10 +29,10 @@ def test_continue_review_evidence_and_budget_refusal(spark, new_page):
     page.get_by_role("button", name="Cancel research").click()
     expect(page.locator(".rstage")).to_have_text("Cancelled")
     page.get_by_role("button", name="Continue research").click()
-    expect(page.locator("#researchmsg")).to_have_text("Continued on your Spark.")
+    expect(page.locator("#researchmsg")).to_have_text("Continued on your machine.")
     expect(page.locator(".rstage")).to_contain_text("Queued")
     spark.work()
-    nav.show(page, "#refresh")             # on Your Spark (package 3C); the list is on Research
+    nav.show(page, "#refresh")             # on Your machine (package 3C); the list is on Research
     page.locator("#refresh").click()
     nav.go(page, "research")
     page.get_by_role("button", name="Open: " + QUESTION).first.click()

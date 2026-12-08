@@ -187,14 +187,14 @@ def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, n
     page.goto(spark.url)
     ax = tree(page)
     assert unnamed_controls(ax) == [] and silent_live_regions(page, ax) == []
-    nav.go(page, "spark")                          # pairing is on Your Spark (package 3C: one page at a time)
+    nav.go(page, "spark")                          # pairing is on Your machine (package 3C: one page at a time)
     # The route focuses the page's heading; so the walk starts one stop before the brain icon, which must be the skip
     # link, and goes on from there in every engine (from_here). Then it follows the reading order of the header, the
     # page and the pair form.
     page.locator("#emblem").focus()
     page.keyboard.press("Shift+Tab")
     walk = [ax.node("document.activeElement")] + focus_walk(page, ax, 80, from_here=True)
-    # the cycle ends: focus is not trapped. One page at a time since package 3C: Your Spark, unpaired, has the header's
+    # the cycle ends: focus is not trapped. One page at a time since package 3C: Your machine, unpaired, has the header's
     # four stops and the pair form's two (before 3C the walk crossed every section of one long page, more than 10)
     assert 6 <= len(walk) < 80, len(walk)
     assert [s["name"] for s in walk[:2]] == ["Skip to content", "NeuroSciFi"], walk[:2]
@@ -208,8 +208,8 @@ def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, n
     assert_live(ax.node("document.getElementById('linkstate')"))
     watch(page, "#linkstate")
     pair(page)
-    assert "Paired with Spark" in said(page, "#linkstate")
-    assert ax.node("document.getElementById('linkstate')")["name"] in ("", "Paired with Spark")
+    assert "Paired with your machine" in said(page, "#linkstate")
+    assert ax.node("document.getElementById('linkstate')")["name"] in ("", "Paired with your machine")
     # Paired: the research form and its live regions.
     page.locator("#menuBtn").click()               # Research's entry is in the menu since package 3C
     expect(page.locator("#navresearch")).to_be_visible()
@@ -231,7 +231,7 @@ def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, n
     expect(page.locator("#researchstage")).to_have_text("Completed", timeout=45_000)
     stages = said(page, "#researchstage")
     assert stages[-1] == "Completed" and any(s.startswith("Reading") for s in stages), stages
-    assert any(s.startswith("Queued on your Spark") for s in said(page, "#researchsay"))
+    assert any(s.startswith("Queued on your machine") for s in said(page, "#researchsay"))
     assert unnamed_controls(ax) == []     # the report: sources, citations, read-aloud controls
     assert silent_live_regions(page, ax) == []
     citation = ax.node("document.querySelector('#researchview .cites a')")

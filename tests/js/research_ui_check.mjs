@@ -16,6 +16,7 @@ import {webcrypto} from "node:crypto";
 import {registerHooks} from "node:module";
 import {pathToFileURL} from "node:url";
 import vm from "node:vm";
+import "./served_paths.mjs";   // field-ui.mjs and research-ui.mjs import the agent's words from /presence/ (package W)
 import * as nodeKey from "../../src/neuroscifi/pocket/web/node-key.mjs";
 
 const WEB = new URL("../../src/neuroscifi/pocket/web/", import.meta.url);
@@ -165,12 +166,12 @@ hold = new Set(["research_list"]);
 $("code").value = "test-code";
 await $("pairform").onsubmit({preventDefault() {}});
 await settle();
-assert.equal($("linkstate").textContent, "Paired with Spark");
+assert.equal($("linkstate").textContent, "Paired with your machine");
 assert.equal(held.length, 1, "the list asked for at pairing is held");
 navigator.onLine = false; fire("offline");
 ask("What is the latest Zephyr compiler?");
 await settle();
-assert.equal($("researchmsg").textContent, "Your Spark is out of reach, so the question waits on this device. Pocket sends it once your Spark answers.");
+assert.equal($("researchmsg").textContent, "Your machine is out of reach, so the question waits on this device. Pocket sends it once your machine answers.");
 assert.equal(waitingShown(), 1);
 assert.equal(submits().length, 1, "the first try, offline");
 release("research_list");   // an emulated offline device does not cut replies already on their way
@@ -185,11 +186,11 @@ assert.equal(submits().length, 1, "nothing is sent while this device is offline"
 assert.equal(armed(15000).length, 1, "the outbox timer keeps its turn");
 // Send now while offline tries anyway, as before (the browser may be wrong about being offline); the try fails and
 // the waiting question says so.
-assert.doesNotMatch(JSON.stringify($("outboxlist").kids), /Your Spark is out of reach\./);
+assert.doesNotMatch(JSON.stringify($("outboxlist").kids), /Your machine is out of reach\./);
 $("outboxsend").onclick();
 await settle();
 assert.equal(submits().length, 2, "Send now tries even while the device says it is offline");
-assert.match(JSON.stringify($("outboxlist").kids), /Your Spark is out of reach\./, "and the waiting question says why it was not sent");
+assert.match(JSON.stringify($("outboxlist").kids), /Your machine is out of reach\./, "and the waiting question says why it was not sent");
 // Back online: sent once, with the same key. While it is on its way, more reasons to send never send it twice.
 navigator.onLine = true;
 hold = new Set(["research_submit"]);
@@ -201,12 +202,12 @@ await settle();
 assert.equal(submits().length, 3, "nothing is sent again while the first send is on its way");
 release("research_submit");
 await settle();
-assert.equal($("researchmsg").textContent, "Sent a waiting question to your Spark.");
+assert.equal($("researchmsg").textContent, "Sent a waiting question to your machine.");
 assert.equal(submits().length, 3, "the failed tries and the send");
 assert.deepEqual(submits()[0].data, submits()[2].data, "the same question with the same key");
 assert.deepEqual(Object.keys(submits()[0].data).sort(), ["objective", "request"]);
 assert.equal(waitingShown(), 0);
-assert.equal($("linkstate").textContent, "Paired with Spark");
+assert.equal($("linkstate").textContent, "Paired with your machine");
 
 // ---- a lost reply while an older research request is on its way (the e2e lost-reply test) -----------------------
 hold = new Set(["self_status"]);
@@ -217,13 +218,13 @@ submitReply = () => "network";
 ask("Compare two compilers");
 await settle();
 assert.equal(waitingShown(), 1);
-assert.equal($("linkstate").textContent, "Paired · Spark unreachable");
+assert.equal($("linkstate").textContent, "Paired · machine unreachable");
 let before = submits().length, reachBefore = reach.length;
 release("self_status");
 await settle();
 assert.equal(submits().length, before, "the older reply does not resend the question on its own");
 assert(!reach.slice(reachBefore).includes(true), "and does not mark the Spark reachable again");
-assert.equal($("linkstate").textContent, "Paired · Spark unreachable");
+assert.equal($("linkstate").textContent, "Paired · machine unreachable");
 assert.equal($("outboxsend").disabled, false, "Send now stays available");
 // A reply to a request made after the failure is the moment to send again (the outbox's rule, unchanged).
 submitReply = () => ({status: 200, body: {id: "task-2", replayed: true}});
@@ -232,7 +233,7 @@ await settle();
 assert.equal(submits().length, before + 1, "a fresh reply from the Spark sends what waits");
 assert.equal(waitingShown(), 0);
 assert.equal(submits().at(-1).data.request, submits().at(-2).data.request, "with the same key");
-assert.equal($("linkstate").textContent, "Paired with Spark");
+assert.equal($("linkstate").textContent, "Paired with your machine");
 
 // ---- a failure inside mobile.js counts too ------------------------------------------------------------------------
 // A question waits (lost reply). A list is asked for after that; then mobile.js's own request fails (the Spark went
@@ -256,7 +257,7 @@ await settle();
 failing.delete("self_status");
 assert.equal(submits().length, before, "a reply sent before a mobile.js failure does not send what waits");
 assert.equal(waitingShown(), 1);
-// The same for mobile.js's own replies: a state reply asked for before a failure does not say "Paired with Spark"
+// The same for mobile.js's own replies: a state reply asked for before a failure does not say "Paired with your machine"
 // and does not reset the retry (the probe timer stays as it was).
 hold = new Set(["state", "episodes"]);
 $("refresh").onclick();          // Refresh history: its state request is on its way
@@ -267,17 +268,17 @@ await settle();
 failing.delete("research_list");
 const probes = [...timers.values()].filter(t => [1000, 2000, 4000, 8000].includes(t.ms)).length;
 assert(probes >= 1, "mobile.js is retrying");
-assert.equal($("linkstate").textContent, "Paired · Spark unreachable");
+assert.equal($("linkstate").textContent, "Paired · machine unreachable");
 release("state");
 await settle();
-assert.equal($("linkstate").textContent, "Paired · Spark unreachable", "an older state reply does not say Paired with Spark");
+assert.equal($("linkstate").textContent, "Paired · machine unreachable", "an older state reply does not say Paired with your machine");
 assert.equal([...timers.values()].filter(t => [1000, 2000, 4000, 8000].includes(t.ms)).length, probes, "nor resets the retry");
 release("episodes");             // asked for after the failure: a fresh reply
 await settle();
 // The retry (mobile.js's probe) reaches the Spark with fresh requests: the header comes back and the question is sent.
 for (const ms of [1000, 2000, 4000, 8000]) fireTimers(ms);
 await settle();
-assert.equal($("linkstate").textContent, "Paired with Spark");
+assert.equal($("linkstate").textContent, "Paired with your machine");
 assert.equal(waitingShown(), 0, "a fresh reply sends what waits");
 assert.equal(submits().length, before + 1);
 
@@ -318,7 +319,7 @@ assert(submits().length >= 6 && submits().every(r => Object.keys(r.data).sort().
 submitReply = () => ({status: 201, body: {id: "task-5"}});
 ask("Is numpy 2.5.5 recommended?");
 await settle();
-assert.equal($("researchmsg").textContent, "Queued on your Spark. Its research worker runs it; this page follows each stage.");
+assert.equal($("researchmsg").textContent, "Queued on your machine. Its research worker runs it; this page follows each stage.");
 assert.equal($("objective").value, "");
 // Pocket's own privacy check: nothing is sent, the field keeps the question and is marked
 before = submits().length;
@@ -448,11 +449,13 @@ assert.deepEqual([made.at(-1).aborted, icon().live, icon().starting], [1, false,
 agree("the limit");
 assert.equal($("objectivecount").textContent, "300 of 300 characters", "the count is on screen");
 assert.equal(made.length, 5, "at most one recognizer at any time, and only per tap");
-// L7: with the field already at its 300 characters the microphone does not listen: the limit's sentence at once
+// L7: with the field already at its 300 characters the microphone does not listen, and says so in words of its own:
+// nothing was dictated, so not the limit's sentence about words that were not added (package W, the lead's addition)
+const FULL = "The question already has 300 characters, so dictation did not start. Review the question, then send it yourself.";
 const checked = gates.length;
 tapMic();
-assert.deepEqual([gates.length, made.length, icon().starting, icon().live, line()], [checked, 5, false, false, AT_LIMIT],
-  "the field full: no check, no recognizer, the icon at rest, the limit's sentence");
+assert.deepEqual([gates.length, made.length, icon().starting, icon().live, line()], [checked, 5, false, false, FULL],
+  "the field full: no check, no recognizer, the icon at rest, a sentence that says dictation did not start");
 agree("the field full");
 // L5: a check that has not settled after 5 s ends by itself, as recognition that is unavailable; released later, it
 // makes no recognizer
@@ -464,6 +467,24 @@ assert.deepEqual([icon().starting, line()], [false, "On-device recognition unava
 agree("a start that did not settle");
 await open();
 assert.equal(made.length, 5, "the check released later: no recognizer");
+// Package W (the lead's addition): a recognizer that neither starts nor fails (the browser says nothing) is not
+// "Starting dictation…" until a tap: 30 s after it was asked to start, it stops and says "Dictation stopped."
+const bounds = armed(30000).length;
+tapMic();
+await open();
+assert.deepEqual([made.length, made[5].started, armed(30000).length, icon().starting, line()], [6, 1, bounds + 1, true, STARTING],
+  "asked to start: the wait for its start is bounded");
+fireTimers(30000);
+assert.deepEqual([made[5].aborted, icon().starting, icon().live, line()], [1, false, false, STOPPED],
+  "30 s without a start or an error: stopped, the icon at rest, and said");
+agree("a start that never came");
+// once it has started the bound is gone (its 15 s limit runs instead): a late timer cannot stop a later dictation
+tapMic();
+await open();
+made[6].onstart();
+assert.deepEqual([armed(30000).length, icon().live, line()], [bounds, true, LISTENING], "started: no 30 s bound left");
+tapMic();
+assert.deepEqual([made[6].aborted, icon().live, line()], [1, false, STOPPED], "stopped by a tap");
 $("objective").value = ""; $("objective").dispatch("input");
 // C13: the line about a new question says "no research worker" only when the refresh after the Send finds none
 workerReply = false;
@@ -473,7 +494,7 @@ workerReply = true;
 submitReply = () => ({status: 201, body: {id: "task-6"}});
 ask("Is Go 1.23 stable?");
 await settle();
-assert.equal($("researchmsg").textContent, "Queued on your Spark. Its research worker runs it; this page follows each stage.",
+assert.equal($("researchmsg").textContent, "Queued on your machine. Its research worker runs it; this page follows each stage.",
   "not the worker's absence the last list showed: it may have started since");
 fireTimers(undefined);
 await settle();
@@ -481,5 +502,40 @@ assert.equal($("researchmsg").textContent.includes("no research worker"), false,
 // A saved finding is limited in bytes: a report in another alphabet is counted as the vault stores it (UTF-8)
 const big = {id: "t", research: {objective: "q", report: {answer: [{text: "é".repeat(40000)}]}}};
 assert(JSON.stringify(big).length < 64000 && R.savedBytes(big) > 64000, "40000 é are 80000 bytes: " + R.savedBytes(big));
+// ---- the status line's action names (mobile.js:34-40), under node: the nine orders of the reviewer's probe ---------
+// (REVIEW3_RESULT_ASK_B_CODE.md, "Fourth pass (delta)"; package W, the lead's addition). mobile.js is a classic script:
+// its top-level statusText and problem are the page's, read here as the page's next script would.
+{
+  const statusText = vm.runInThisContext("statusText"), problem = () => vm.runInThisContext("problem");
+  const message = $("message"), shown = () => message.textContent, live = () => message.getAttribute("aria-live");
+  const dismiss = () => $("dismiss").onclick(), sixSeconds = () => fireTimers(6000);
+  const fresh = () => { statusText(""); statusText(""); document.activeElement = null; };
+  const PAIR = "That code was not accepted.", REVIEW = "Local US English pack unavailable. Tap an activity instead.";
+  const order = (what, steps, expect) => {
+    fresh(); steps();
+    assert.deepEqual(expect.slice(0, 1).concat(expect.length > 1 ? [problem(), live()] : []), expect, what);
+  };
+  order("pair problem, Paired., 6 s", () => { statusText(PAIR, false, "pair"); statusText("Paired.", true, "pair"); sixSeconds(); }, [""]);
+  order("pair problem, Paired., Dismiss", () => { statusText(PAIR, false, "pair"); statusText("Paired.", true, "pair"); dismiss(); }, [""]);
+  order("review problem, Paired., 6 s: it returns, still a review problem, not announced again",
+    () => { statusText(REVIEW, false, "review"); statusText("Paired.", true, "pair"); sixSeconds(); }, [REVIEW, "review", "off"]);
+  order("A, a confirmation of B, problem C: C", () => { statusText(REVIEW, false, "review"); statusText("Paired.", true, "pair");
+    statusText("Could not confirm erasure. Retry or erase the pairing on your machine."); sixSeconds(); },
+    ["Could not confirm erasure. Retry or erase the pairing on your machine."]);
+  order("a confirmation, then a problem: the problem", () => { statusText("Shared.", true, "share"); statusText(PAIR, false, "pair"); sixSeconds(); },
+    [PAIR]);
+  order("A(pair), Shared., Paired.: dropped", () => { statusText(PAIR, false, "pair"); statusText("Shared.", true, "share");
+    statusText("Paired.", true, "pair"); sixSeconds(); }, [""]);
+  order("A(pair), Shared., Shared.: A returns", () => { statusText(PAIR, false, "pair"); statusText("Shared.", true, "share");
+    statusText("Shared.", true, "share"); sixSeconds(); }, [PAIR, "pair", "off"]);
+  order("A(pair), Shared., 6 s, Paired., 6 s: dropped (the problem that came back kept its name)", () => {
+    statusText(PAIR, false, "pair"); statusText("Shared.", true, "share"); sixSeconds();
+    assert.equal(shown(), PAIR, "back after the confirmation's 6 s"); statusText("Paired.", true, "pair"); sixSeconds(); }, [""]);
+  order("an unnamed problem, Paired., Dismiss, Dismiss: empty", () => { statusText("History will load when it answers.");
+    statusText("Paired.", true, "pair"); dismiss(); assert.equal(shown(), "History will load when it answers.", "the first Dismiss");
+    dismiss(); }, [""]);
+  fresh();
+}
+console.log("Passed the status line's action names: the reviewer's nine orders.");
 console.log("Passed the ask box: no kind of research, Queued and the privacy check on its line, no More, the microphone only where it works, dictation cut by code point, a saved finding counted in bytes.");
 console.log("Passed research outbox with mobile.js: an older reply (after a research-ui.mjs or mobile.js failure) never sends, marks the Spark reachable or resets the retry; a fresh one does; nothing is sent offline and a held question keeps its turn; one send at a time.");

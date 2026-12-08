@@ -2,6 +2,7 @@
 // inline script or style); colours come from the shared theme's CSS variables (voice.css).
 import { VoiceClient, consoleTransport, pocketTransport, MODES } from "./voice-client.mjs";
 import { mountVoiceCheck } from "./voice-check.mjs";
+import { agentText } from "../presence/agent.mjs";
 
 export const MODE_TEXT = {
   voice_text: ["Voice and text", "You speak or type; answers come as text and speech."],
@@ -70,10 +71,10 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
   ui.consent = h("div", { class: "nsfv-consent", role: "dialog", "aria-modal": "true", "aria-label": "Microphone consent",
                          tabindex: "-1", hidden: true,
                          onkeydown: (e) => { if (e.key === "Escape") { e.preventDefault(); closeConsent(); } } },
-    h("p", { text: "Before the first capture on this device: when the microphone is on, NeuroSF sends your speech " +
-                   "to its own speech recognition on this computer (never to an outside service) and keeps the " +
+    h("p", { text: agentText("Before the first capture on this device: when the microphone is on, {agent} sends your speech " +
+                   "to the speech recognition on your machine (never to an outside service) and keeps the " +
                    "transcript. Raw audio is not stored unless the owner turns retention on. You can turn the " +
-                   "microphone off at any time; capture then stops." }),
+                   "microphone off at any time; capture then stops.") }),
     h("button", { type: "button", class: "nsfv-btn primary", "data-keep": true, text: "Allow microphone",
                   onclick: () => act(async () => { await client.consent(true); ui.consent.hidden = true; await micOn(); }) }),
     h("button", { type: "button", class: "nsfv-btn", "data-keep": true, text: "Not now",
@@ -149,7 +150,7 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
     // track ends by itself the client ends the capture through micOff, so the switch above turns off with it
     ui.indicator.dataset.on = String(s.live);
     const mic = s.live ? (s.userSpeaking ? "● Microphone on — hearing you" : "● Microphone on — capturing") : "Microphone off";
-    ui.indicator.textContent = s.speaking ? `${mic} · NeuroSF speaking` : mic;
+    ui.indicator.textContent = s.speaking ? mic + agentText(' · {Agent} speaking') : mic;
     for (const r of ui.modes.querySelectorAll("input")) r.checked = r.value === s.mode;
     ui.confirm.hidden = !s.pending;
     if (s.pending) ui.confirmText.textContent = s.pending.summary;
@@ -184,7 +185,7 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground 
   }
 
   function segmentItem(seg) {
-    const who = seg.speaker === "user" ? "You" : "NeuroSF";
+    const who = seg.speaker === "user" ? "You" : agentText("{Agent}");
     const badge = seg.speaker === "neuroscifi" ? modelBadge((seg.detail && seg.detail.label) || seg.label) : seg.label;
     const li = h("li", { class: `nsfv-seg nsfv-${seg.speaker} nsfv-${seg.status}`, "data-seg": String(seg.id) },
       h("div", { class: "nsfv-meta" }, h("strong", { text: who }), h("time", { text: time(seg.created_at) }),

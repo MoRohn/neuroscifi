@@ -36,13 +36,19 @@ def free_port():
         return s.getsockname()[1]
 
 
+# The scratch bridge's example host name (the README's example, never this computer's): the console's two codes
+# encode it, and scripts/ui/readme_screenshots.py refuses an Add a phone capture whose codes encode anything else
+# but loopback.
+EXAMPLE_HOST = "mymachine.local"
+
+
 class Spark:
     def __init__(self, folder: Path, monkeypatch):
         run = Path(f"/tmp/nsf-e2e-{os.getpid()}-{time.monotonic_ns() % 10**6}")
         run.mkdir(mode=0o700)
         self.run = run
         monkeypatch.setenv("XDG_RUNTIME_DIR", str(run))
-        out = tls.init(folder / "tls", ["spark.local", "127.0.0.1"], ca_dir=folder / "ca")
+        out = tls.init(folder / "tls", [EXAMPLE_HOST, "127.0.0.1"], ca_dir=folder / "ca")
         ca = folder / "neuroscifi-ca.crt"
         tls.export_ca(ca, ca_dir=folder / "ca", der=True)
         self.db = folder / "ind.sqlite"
@@ -127,20 +133,20 @@ def test_add_a_phone_from_the_console_to_a_paired_phone(spark, new_page):
     assert desk.locator("#caCheck").text_content() == desk.locator("#caPrint").text_content()
     # a phone that trusts the Spark scans code 2: the Pocket app URL with the code in its fragment (what the code
     # encodes; a camera would read it from the image)
-    app = app_url.replace("spark.local", "127.0.0.1")
+    app = app_url.replace(EXAMPLE_HOST, "127.0.0.1")
     page = phone(new_page, IPHONE, trusted=True)
     page.goto(app + "#pair=" + desk.locator("#pairCode").inner_text().replace(" ", ""))
     # The page's first statement removes it (mobile.js). Wait for that instead of reading the address at one instant:
     # on a loaded runner `goto` can return a moment before the module has run. It must be gone within two seconds.
-    # Since package 3C the address keeps a page, Your Spark (#spark), where the invitation is finished; never the code.
+    # Since package 3C the address keeps a page, Your machine (#spark), where the invitation is finished; never the code.
     page.wait_for_function("() => location.hash === '#spark'", timeout=2000)
     assert "pair=" not in page.url, "the code is removed from the address bar at once"
-    expect(page.locator("#pairhelp")).to_have_text("This device was invited to pair with your Spark. Tap Pair to finish.")
+    expect(page.locator("#pairhelp")).to_have_text("This device was invited to pair with your machine. Tap Pair to finish.")
     expect(page.locator("#spark")).to_have_class(re.compile("invited"))
     expect(page.locator("#pairnudge")).to_be_hidden()
     page.screenshot(path=str(SHOTS / "phones-pocket-invited.png"))
     page.locator("#pairform button").click()
-    expect(page.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
     expect(desk.locator("#phoneDone")).to_be_visible(timeout=10_000)       # the console notices by itself
     desk.screenshot(path=str(SHOTS / "phones-console-paired.png"))
     expect(desk.locator("#phoneStatus")).to_have_text("Paired.")
@@ -153,11 +159,11 @@ def test_add_a_phone_from_the_console_to_a_paired_phone(spark, new_page):
     second = phone(new_page, ANDROID, trusted=True)
     second.goto(app)
     expect(second.locator("#pairnudge")).to_be_visible()                     # unpaired: where pairing starts
-    second.locator("#pairnudge a").click()                                   # the nudge's link opens Your Spark (3C)
+    second.locator("#pairnudge a").click()                                   # the nudge's link opens Your machine (3C)
     expect(second.locator("html[data-view='spark']")).to_have_count(1)
     second.locator("#code").fill(code)
     second.locator("#pairform button").click()
-    expect(second.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(second.locator("#linkstate")).to_have_text("Paired with your machine")
     expect(desk.locator("#phoneDone")).to_be_visible(timeout=10_000)
     expect(second.locator("#pairnudge")).to_be_hidden()
     assert desk.problems == [] and problems(page) == [] and problems(second) == []
@@ -189,7 +195,7 @@ def test_the_setup_page_guides_an_iphone_until_it_trusts_the_spark(spark, new_pa
     trusted.goto(f"http://127.0.0.1:{spark.setup_port}/")
     expect(trusted.locator("li[data-os=android]")).to_be_visible()
     expect(trusted.locator("li[data-os=ios]")).to_have_count(2)
-    expect(trusted.locator("#trust")).to_have_text("This phone trusts your Spark.")
+    expect(trusted.locator("#trust")).to_have_text("This phone trusts your machine.")
     expect(trusted.locator("#next")).to_be_visible()
     expect(trusted.locator("#step-check")).to_have_attribute("data-trusted", "true")
     trusted.screenshot(path=str(SHOTS / "phones-setup-android-trusted.png"), full_page=True)

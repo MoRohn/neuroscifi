@@ -29,8 +29,14 @@ every feature stay as they are (section 13).
 | Level | What a person meets | Where | Rule |
 |---|---|---|---|
 | **The brain icon** | the existing brain logo, with no words | every app header (top left, a link back home), favicons, home-screen and notification icons | The default. Wherever a person already knows which product they are in, the icon alone is enough. |
-| **NeuroSF** | the short name, as ordinary text in the sentence | a sentence that cannot make sense without naming the product: "Talk to NeuroSF.", "NeuroSF speaking", the speaker name in the voice transcript; the browser tab titles ("NeuroSF · Owner console", O25); what the voice says of itself, spoken "Neuro S F" (O23) | Only when a sentence needs a name and rewording without one would be less clear. Never decoration, never beside the icon in the apps. |
+| **NeuroSF** | the short name, as ordinary text in the sentence | a sentence that cannot make sense without naming the product: the research note's lead ("NeuroSF note: …"); the browser tab titles ("NeuroSF · Owner console", O25); the product's name spoken aloud, "Neuro S F" (O23) | Only when a sentence needs a name and rewording without one would be less clear. Never decoration, never beside the icon in the apps. |
 | **NeuroSciFi** | the full, official name | the label a screen reader reads for the icon; things that leave the app (made files, their attribution, file metadata); the installed app's formal name and description; certificates; the repository, documentation, licences and the command line | Wherever the name is official, formal or technical. |
+
+**The agent's words are not a brand level.** Who you talk to (who answers, who is speaking, who receives your speech)
+is named by the agent's token, `{agent}`, shown as "your Neuro agent" until the owner chooses a name (the owner's words
+of 2026-12-05, AGENT-NAME; audit treatment `agent-words`), in the apps, the voice check and the terminal (the owner's
+answers of 2026-12-07). The computer that runs NeuroSciFi is "your machine" (MACHINE-WORDS-2026-12-05; treatment
+`machine-words`). Neither names the product.
 
 ## 2. Choosing for a new surface: five questions
 
@@ -45,9 +51,9 @@ Ask them in order; the first "yes" decides.
 3. **Is it app chrome** (a header, a navigation area, a compact control, a tab, a favicon, a notification's icon)?
    Then it shows **the brain icon only**, and only where the icon is already shown today or the header correction puts
    it. No text beside it.
-4. **Does a sentence the person reads need to name the product to make sense** (who you talk to, who is speaking, who
-   receives your speech, whose note this is)? First try the sentence without a name. If it is as clear, use that. If
-   not, write **NeuroSF**.
+4. **Does a sentence the person reads need a name to make sense?** Who you talk to, who is speaking or who receives
+   your speech: the agent's token (`{agent}`, "your Neuro agent"), not a brand. The product (whose note this is):
+   first try the sentence without a name. If it is as clear, use that. If not, write **NeuroSF**.
 5. Otherwise: **no brand at all.** The person already knows where they are.
 
 A sentence that the owner must be told (a disclosure in `docs/ui/feature-parity.json`) changes by the product's name
@@ -134,15 +140,17 @@ relation to keep (WCAG 2.5.3); speech-input users say "click NeuroSciFi" or "cli
 - **Typography:** plain text in the interface's own typeface, size and weight of the sentence it is in. The NeuroSF
   lockup and wordmark files the brand lane makes (`docs/assets/brand/neurosf-*.svg`) are for brand material outside the
   apps (section 5); no app uses them.
-- **Where:** only the instances whose treatment is `neurosf-text` in the audit (20 entries: the voice panel and its
-  check, the voice page's opening sentence, the research note's lead, the transcript's speaker label, the voice
-  check's spoken sentence and its pronunciation, and the five tab titles). A new one needs a reason under question 4
-  of section 2 and an audit entry.
+- **Where:** only the instances whose treatment is `neurosf-text` in the audit (8 entries: the research note's lead,
+  in its two copies; the pronunciation of NeuroSF; and the five tab titles). The voice panel, its check, the voice
+  page's opening sentence, the transcript's speaker label and the voice check's spoken sentence name the agent since
+  package W (treatment `agent-words`, 10 entries; the report's place is `machine-words`, 2 entries). A new one needs a
+  reason under question 4 of section 2 and an audit entry.
 - **Not:** a heading, a button label, a header, a footer, a watermark, a repeated badge. The speaker label in the voice
   transcript repeats once per answer because it names a party of the conversation, not as decoration. The tab titles
   are the one place it leads a title (O25): a title is read where the icon is absent (history, window lists).
 - **Spoken and read aloud.** The voice says **"Neuro S F"** (O23): the speech pass has one pronunciation entry,
-  `"neurosf": "nˈʊɹO ˌɛs ˈɛf"` (audit `voice-pronunciation`); the voice check's first sentence is "This is NeuroSF.".
+  `"neurosf": "nˈʊɹO ˌɛs ˈɛf"` (audit `voice-pronunciation`). The voice check's first sentence names the agent, as
+  written: "This is your Neuro agent." (the owner's answer D5 of 2026-12-07; never "Neuro S F" for the agent).
   Screen readers read "NeuroSF" as the browser's speech engine guesses (often "neuro S F"); that is acceptable,
   because the name is never the only thing that says what a control does.
 
@@ -175,18 +183,25 @@ packages, services, environment variables, API identifiers, URLs, or persistence
 
 ## 6. Where each is used today, and after
 
-Counts of audit entries per surface and treatment (`brand-audit.json`, 75 entries, after the owner's answers).
+Counts of audit entries per surface and treatment (`brand-audit.json`, 75 entries, after the owner's answers and
+package W, which moved twelve entries from NeuroSF to the agent's or the machine's words).
 
-| Surface | Entries | Icon only | NeuroSF | NeuroSciFi kept | Name removed | Technical, unchanged |
-|---|---|---|---|---|---|---|
-| Owner console | 16 | 2 | 3 | 4 | 4 | 3 |
-| Pocket (page, manifest, notifications, icon file) | 16 | 10 | 1 | 3 | 1 | 1 |
-| Phone setup page and certificate | 11 | 2 | 1 | 0 | 0 | 8 |
-| Presence gallery | 2 | 1 | 1 | 0 | 0 | 0 |
-| Voice panel (console and Pocket) and voice server | 17 | 0 | 12 | 1 | 4 | 0 |
-| Research reports (console and Pocket) | 4 | 0 | 2 | 0 | 1 | 1 |
-| Made files and the interactive-model viewer | 9 | 0 | 0 | 9 | 0 | 0 |
-| **All** | **75** | **15** | **20** | **17** | **10** | **13** |
+| Surface | Entries | Icon only | NeuroSF | Agent's words | Machine's words | NeuroSciFi kept | Name removed | Technical, unchanged |
+|---|---|---|---|---|---|---|---|---|
+| Owner console | 16 | 2 | 2 | 1 | 0 | 4 | 4 | 3 |
+| Pocket (page, manifest, notifications, icon file) | 16 | 10 | 1 | 0 | 0 | 3 | 1 | 1 |
+| Phone setup page and certificate | 11 | 2 | 1 | 0 | 0 | 0 | 0 | 8 |
+| Presence gallery | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Voice panel (console and Pocket) and voice server | 17 | 0 | 1 | 9 | 2 | 1 | 4 | 0 |
+| Research reports (console and Pocket) | 4 | 0 | 2 | 0 | 0 | 0 | 1 | 1 |
+| Made files and the interactive-model viewer | 9 | 0 | 0 | 0 | 0 | 9 | 0 | 0 |
+| **All** | **75** | **15** | **8** | **10** | **2** | **17** | **10** | **13** |
+
+**Moved by package W (2026-12-07).** To `agent-words`: `console-voice-lede` ("Talk to {agent}."), `voice-consent`,
+`voice-speaking` ("${mic} · {Agent} speaking"), `voice-speaker-label`, `voicecheck-speaker`, `voicecheck-barge`,
+`voicecheck-echo`, `transcript-label`, `transcript-correct-refused` and, by the owner's answer D5, `voice-check-phrase`
+("This is {agent}. …"). To `machine-words`: `voicecheck-report` and `voicecheck-intro` ("a report on your machine").
+Items 6, 7, 10 and 11 below record the NeuroSF step of 2026-12-02; the words shown today are these.
 
 No instance is `icon-with-neurosf`: the icon with NeuroSF beside it exists only as a brand file for material outside
 the apps. 35 entries were built (`done: "built"`); 40 stay as they are (`done: "unchanged"`).

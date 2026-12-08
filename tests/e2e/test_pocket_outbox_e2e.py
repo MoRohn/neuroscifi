@@ -61,10 +61,10 @@ def write_offline(page, spark, text=QUESTION):
             f"Waiting to send “{latest}”" + (f" and {waiting - 1} more" if waiting > 1 else ""))
     else:            # the ask box's state line, before Send (ASK-B)
         expect(page.locator("#researchmsg")).to_have_text(
-            "This device is offline. Your question will wait here and be sent once your Spark answers.")
+            "This device is offline. Your question will wait here and be sent once your machine answers.")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_have_text(
-        "Your Spark is out of reach, so the question waits on this device. Pocket sends it once your Spark answers.")
+        "Your machine is out of reach, so the question waits on this device. Pocket sends it once your machine answers.")
     item = page.locator("#outboxlist li").filter(has_text=text)
     expect(item).to_have_count(1)
     expect(item).to_contain_text("Waiting to send")
@@ -86,7 +86,7 @@ def test_a_question_written_offline_waits_and_is_sent_once_when_back(spark, new_
     assert page.evaluate("() => { const e = new Event('beforeunload', {cancelable: true}); "
                          "window.dispatchEvent(e); return e.defaultPrevented; }") is True
     offline(page, spark, False)                  # back online: Pocket checks the Spark, then sends what waits
-    expect(page.locator("#researchmsg")).to_have_text("Sent a waiting question to your Spark.")
+    expect(page.locator("#researchmsg")).to_have_text("Sent a waiting question to your machine.")
     expect(page.locator("#researchoutbox")).to_be_hidden()
     expect(page.locator("#researchlist")).to_contain_text(QUESTION)
     assert [t["objective"] for t in tasks(spark)] == [QUESTION]
@@ -127,7 +127,7 @@ def test_a_lost_reply_is_asked_again_and_queues_one_task(spark, new_page):
     assert len(tasks(spark)) == 1, "the first try reached the Spark"
     page.unroute("**/api/research_submit")
     page.locator("#outboxsend").click()
-    expect(page.locator("#researchmsg")).to_have_text("Sent a waiting question to your Spark.")
+    expect(page.locator("#researchmsg")).to_have_text("Sent a waiting question to your machine.")
     expect(page.locator("#researchoutbox")).to_be_hidden()
     assert len(tasks(spark)) == 1, "the retry was replayed, not queued again"
     assert submissions(spark) == 1, "and not counted again against the hourly limit"
@@ -165,8 +165,8 @@ def test_a_waiting_question_survives_a_reload_in_the_vault_and_is_sent_once(spar
     offline(page, spark, False)
     nav.show(page, "#refresh")
     page.locator("#refresh").click()                 # the vault's pairing is checked with the Spark
-    # on Your Spark the page says it in its own note; the ask box (on Presence and Research) keeps no "Sending…"
-    expect(page.locator("#researchnote")).to_have_text("Sent a waiting question to your Spark.", timeout=15_000)
+    # on Your machine the page says it in its own note; the ask box (on Presence and Research) keeps no "Sending…"
+    expect(page.locator("#researchnote")).to_have_text("Sent a waiting question to your machine.", timeout=15_000)
     expect(page.locator("#researchmsg")).to_have_text("")
     expect(page.locator("#researchoutbox")).to_be_hidden()
     assert [t["objective"] for t in tasks(spark)] == [QUESTION]
@@ -185,7 +185,7 @@ def test_a_question_the_spark_refuses_stays_for_the_owner_to_edit(spark, new_pag
     question = "Who answers the Zephyr support phone +44 7700 900123?"
     write_offline(page, spark, question)
     offline(page, spark, False)
-    expect(page.locator("#outboxlist li")).to_contain_text("Not sent: your Spark found personal details in it.")
+    expect(page.locator("#outboxlist li")).to_contain_text("Not sent: your machine found personal details in it.")
     expect(page.locator("#outboxsend")).to_be_disabled()
     assert tasks(spark) == []
     page.get_by_role("button", name="Edit waiting question: " + question).click()

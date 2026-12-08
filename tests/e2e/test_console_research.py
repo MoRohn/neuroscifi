@@ -233,7 +233,7 @@ def test_research_journey(research, new_page):
     expect(page.locator("#webOff")).to_be_visible()
     page.locator("#askObjective").fill("Where does the okapi live?")    # with web access off nothing is sent
     page.locator("#askBtn").click()
-    expect(page.locator("#askStatus")).to_have_text(re.compile("^Web access is off for this individual, so nothing was sent"))
+    expect(page.locator("#askStatus")).to_have_text(re.compile("^Web access is off, so nothing was sent"))
     assert page.evaluate("window.__pwned") is None
     assert not page.problems, page.problems
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

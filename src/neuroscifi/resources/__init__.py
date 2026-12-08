@@ -33,7 +33,7 @@ def inference_endpoint(db_path) -> tuple[str | None, str | None, str | None]:
     except ValueError:
         loopback = False
     if not loopback:
-        return None, None, f"the inference endpoint {parts.scheme}://{parts.netloc} is not on this host; its server " \
+        return None, None, f"the inference endpoint {parts.scheme}://{parts.netloc} is not on this machine; its server " \
                            "state is not measured here"
     try:
         key = iconfig.read_key(cfg)

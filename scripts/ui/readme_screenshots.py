@@ -17,6 +17,8 @@ live harness, which sets one synthetic state per composition a state can draw, i
 interpreter, planner, motion engine and renderer; ffmpeg encodes it as a looping animated WebP. Before each
 capture the console's instance id, Pocket's hand-off code and key fingerprints are masked (text only), and a capture
 whose visible text shows a host path, the host name, a loopback address, an e-mail address or a long hex id fails.
+The two codes of Add a phone encode the scratch bridge's addresses: that capture also fails when one of them names
+this computer or is not the helper's example name or a loopback address.
 
 Chromium: NSF_CHROMIUM, else /usr/bin/chromium, else Playwright's bundled Chromium. Captures are taken at
 device_scale_factor 2, then ImageMagick (`magick`) writes a WebP (quality 82) and a palette PNG fallback per image.
@@ -38,6 +40,7 @@ import threading
 import time
 from contextlib import closing
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tests" / "e2e"), str(ROOT / "tests" / "inference")]
@@ -251,6 +254,19 @@ def leak_check(page, name):
     old = old_box_words(page.evaluate(SHOWN_JS))
     if old:
         raise RuntimeError(f"{name}: the page still shows the old ask box ({old}); capture the new one")
+
+
+def code_hosts_check(page, name, example):
+    """Refuse an Add a phone capture whose codes encode an address that names this computer (socket.gethostname(), a
+    local call) or is not `example` (the helper's example name) or loopback. The codes are not decoded: the page writes
+    out the same addresses from the same reply (#setupUrl is code 1; code 2 is #appUrl with the one-use code in its
+    fragment), and those are read."""
+    me = socket.gethostname().lower().split(".")[0]
+    hosts = [urlsplit((page.locator(field).text_content() or "").strip()).hostname for field in ("#setupUrl", "#appUrl")]
+    bad = [h for h in hosts if h not in (example, "127.0.0.1", "localhost") or (h == example and h.split(".")[0] == me)]
+    if bad:
+        raise RuntimeError(f"{name}: a code encodes {bad}, not only the example name {example} or loopback; give the "
+                           "scratch bridge the example name before capturing")
 
 
 # A scroll target's distance from the top of the window: 16 px below the header, which stays at the top as the page
@@ -560,7 +576,8 @@ class _Env:
 
 def add_a_phone(browser, tmp, raw):
     """A real bridge with its CA, setup page and control socket, and a console pointed at it (the helper of
-    tests/e2e/test_phone_setup_e2e.py). The QR codes encode this scratch instance's addresses and a one-use code."""
+    tests/e2e/test_phone_setup_e2e.py). The QR codes encode this scratch instance's addresses (its example host name,
+    tps.EXAMPLE_HOST, checked by code_hosts_check) and a one-use code."""
     import test_phone_setup_e2e as tps
     folder = tmp / "phones"
     folder.mkdir()
@@ -573,6 +590,7 @@ def add_a_phone(browser, tmp, raw):
             page.goto(spark.console.url)
             tcr.go(page, "phones")
             expect(page.locator("#qrPair svg.qr")).to_have_count(1)
+            code_hosts_check(page, f"setup-console-{theme}", tps.EXAMPLE_HOST)
             mask(page, [["#instanceId", "demo"]])
             settle(page, 400)
             path = raw / f"setup-console-{theme}.png"

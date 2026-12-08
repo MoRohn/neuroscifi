@@ -99,7 +99,7 @@ function intercept(hash) {
 // not offered to a device that is not paired.
 const caps = () => ({ research: window.pocketCaps?.research === true ? true : token() ? false : null,
   voice: window.pocketCaps?.voice ?? (token() ? null : false) });
-const NOT_ALLOWED = 'Research is not available from this Spark.';   // research-ui.mjs, the Spark's own refusal
+const NOT_ALLOWED = 'Research is not available from your machine.';   // research-ui.mjs, the Spark's own refusal
 // An address to Research while this device is not paired (a reload, a bookmark, the notification's /#research with
 // Pocket closed): an unpaired Pocket has nothing to show there (research-ui.mjs hides the section), so Presence opens,
 // with the pairing nudge and without the refusal, which no Spark gave. Research opens once a pairing is made and the

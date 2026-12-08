@@ -7,11 +7,13 @@ import subprocess
 import pytest
 
 UI = Path(__file__).resolve().parents[2] / "src" / "neuroscifi" / "voice" / "web" / "voice-ui.mjs"
+# voice-ui.mjs imports the agent's words at the server's address (/presence/agent.mjs, package W): mapped on disk
+SERVED = Path(__file__).resolve().parents[1] / "js" / "served_paths.mjs"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_voice_ui_source_links_are_safe_urls():
-    script = (f"import {{ safeUrl }} from {json.dumps(UI.as_uri())};\n"
+    script = (f"import {json.dumps(SERVED.as_uri())};\nconst {{ safeUrl }} = await import({json.dumps(UI.as_uri())});\n"
               "const cases = ['javascript:alert(1)', 'data:text/html,x', 'vbscript:x', ' javascript:x', 'not a url',"
               " 'https://example.org/a?b=1', 'http://example.com/'];\n"
               "console.log(JSON.stringify(cases.map((u) => safeUrl(u))));")

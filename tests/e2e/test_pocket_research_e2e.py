@@ -105,12 +105,12 @@ def ask(page, text=QUESTION):
     # the ask box counts from 80 % of a limit on (ASK-A D5); far below it, nothing
     expect(page.locator("#objectivecount")).to_have_text("")
     page.locator("#researchsubmit").click()
-    expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     expect(page.locator("#researchview h3")).to_have_text(text)
 
 
 def refresh(page):
-    """Refresh history (on Your Spark since package 3C), then back to Research, where the list and reports are."""
+    """Refresh history (on Your machine since package 3C), then back to Research, where the list and reports are."""
     nav.show(page, "#refresh")
     page.locator("#refresh").click()
     nav.go(page, "research")
@@ -189,10 +189,10 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
     expect(page.locator(".rstage")).to_have_text("Saved copy · Completed")
     expect(page.locator("#researchview blockquote").first).to_contain_text("4.2.0")
     expect(page.locator(".rsources li")).to_have_count(3)
-    # fix round 2 of ASK-B, W4: not paired on this reload, with findings saved here: Your Spark says so, visibly
+    # fix round 2 of ASK-B, W4: not paired on this reload, with findings saved here: Your machine says so, visibly
     nav.go(page, "spark")
     expect(page.locator("#researchhelp")).to_be_visible()
-    expect(page.locator("#researchhelp")).to_have_text("Saved findings on this device. Pair with your Spark to ask new questions.")
+    expect(page.locator("#researchhelp")).to_have_text("Saved findings on this device. Pair with your machine to ask new questions.")
     nav.show(page, "#lock")
     page.locator("#lock").click()
     expect(page.locator("#research")).to_be_hidden()
@@ -251,7 +251,7 @@ def test_tablet_continues_phone_research_and_polling_stops_when_hidden(spark, ne
 
 
 def test_a_linked_devices_question_appears_without_pressing_anything(spark, new_page):
-    """R6 setup (f): the tablet needed "Refresh history" (in the Your Spark card) to see the phone's question. The
+    """R6 setup (f): the tablet needed "Refresh history" (in the Your machine card) to see the phone's question. The
     Research list now refreshes itself every 10 s while visible (never while hidden), and has its own Refresh."""
     phone, tablet = new_page(390, 844), new_page(1024, 768)
     phone.goto(spark.url)
@@ -287,13 +287,13 @@ def test_pocket_says_when_the_spark_has_no_research_worker(spark, new_page):
     page.goto(spark.url)
     pair(page)
     ask(page)
-    expect(page.locator("#researchmsg")).to_contain_text("your Spark has no research worker running")
-    expect(page.locator("#researchstage")).to_have_text("Queued · Your Spark has no research worker running")
-    expect(page.locator("#researchworker")).to_contain_text("Your Spark has no research worker running")
+    expect(page.locator("#researchmsg")).to_contain_text("your machine has no research worker running")
+    expect(page.locator("#researchstage")).to_have_text("Queued · Your machine has no research worker running")
+    expect(page.locator("#researchworker")).to_contain_text("Your machine has no research worker running")
     scheduler._beat(str(spark.instance), services.holder_id())          # a worker starts
     page.get_by_role("button", name="Refresh questions").click()
     expect(page.locator("#researchworker")).to_be_hidden()
-    expect(page.locator("#researchlist")).to_contain_text("Queued · waiting for your Spark's research worker")
+    expect(page.locator("#researchlist")).to_contain_text("Queued · waiting for your machine's research worker")
     assert not page.problems
 
 
@@ -374,13 +374,13 @@ def test_shared_link_prefills_the_question_and_never_submits(spark, new_page):
     expect(page.locator("#research")).to_be_visible()
     expect(page.locator("#researchform")).to_be_hidden()
     expect(page.locator("#researchhelp")).to_have_text(        # fix round 1 of ASK-B, B4: "your Spark"
-        "Pair with your Spark to summarize the shared link. Nothing is sent before you send it yourself.")
+        "Pair with your machine to summarize the shared link. Nothing is sent before you send it yourself.")
     expect(page.locator("#researchnote")).to_have_text("Shared link ready. Review the question, then send it yourself.")
-    # fix round 2 of ASK-B, W4: where a person reads it: on Your Spark, where pairing is
+    # fix round 2 of ASK-B, W4: where a person reads it: on Your machine, where pairing is
     nav.go(page, "spark")
     expect(page.locator("#researchhelp")).to_be_visible()
     expect(page.locator("#researchhelp")).to_have_text(
-        "Pair with your Spark to summarize the shared link. Nothing is sent before you send it yourself.")
+        "Pair with your machine to summarize the shared link. Nothing is sent before you send it yourself.")
     assert not sent, "nothing leaves before pairing"
     pair(page)
     expect(page.locator("html[data-view='presence']")).to_have_count(1)   # the question waits in the composer
@@ -501,7 +501,7 @@ def test_notifications_are_opt_in_and_only_from_the_open_page(spark, new_page):
     page.goto(spark.url)
     expect(page.locator("#offlinestate")).to_have_text("Offline shell ready")
     pair(page)
-    nav.go(page, "spark")                                       # the notices are on Your Spark, its settings page
+    nav.go(page, "spark")                                       # the notices are on Your machine, its settings page
     expect(page.locator("#notifyswitch")).not_to_be_checked()   # off by default
     page.locator("#notifyswitch").check()
     expect(page.locator("#researchnote")).to_have_text("Notifications on for this visit while Pocket stays open.")

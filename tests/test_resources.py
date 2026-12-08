@@ -308,7 +308,7 @@ def test_status_reads_the_configured_loopback_endpoint_with_the_gateway_key_and_
     assert out["load"]["available"] in (True, False) and "temperature_c" in (out["gpu"] or {"temperature_c": 0})
     iconfig.set_config(db, {"base_url": "https://models.example.org/v1", "remote_allowed": True})
     assert resources.status(path)["inference"]["reason"] == (
-        "the inference endpoint https://models.example.org is not on this host; its server state is not measured "
+        "the inference endpoint https://models.example.org is not on this machine; its server state is not measured "
         "here")
 
 

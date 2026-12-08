@@ -257,7 +257,7 @@ class Gateway:
         where, detail = self.locality()
         if where != "loopback":
             if not self.cfg.remote_allowed:
-                raise InferenceError("remote_not_authorised", f"endpoint {detail} is not on this host (loopback); "
+                raise InferenceError("remote_not_authorised", f"endpoint {detail} is not on this machine (loopback); "
                                      "the owner has not authorised a non-local endpoint (nsf llm config "
                                      "--remote-allowed)")
             scheme = urlsplit(self.cfg.base_url).scheme
@@ -265,7 +265,7 @@ class Gateway:
                 raise InferenceError("remote_not_authorised", "a remote endpoint must use https")
             if scheme != "https" and self.key:
                 raise InferenceError("remote_not_authorised", "the API key is never sent over plain http to an "
-                                     "address off this host; use https (or no key)")
+                                     "address off this machine; use https (or no key)")
         return where
 
     def screen(self, messages, authorization=None) -> None:

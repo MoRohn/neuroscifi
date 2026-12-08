@@ -129,7 +129,7 @@ def test_predict_with_linked_devices_requires_pairing(bridge, new_page):
     page.locator("#goal").select_option("work")
     page.locator("#withSpark").check()
     page.locator("#predict").click()
-    expect(page.locator("#fieldmsg")).to_contain_text("Pair with your Spark first")
+    expect(page.locator("#fieldmsg")).to_contain_text("Pair with your machine first")
     expect(page.locator("#guess")).to_have_text("")
 
 
@@ -138,7 +138,7 @@ def share(page, tag, learn):
     page.locator(f'[data-tag="{tag}"]').click()
     page.locator("#learn").set_checked(learn)
     page.locator("#save").click()
-    expect(page.locator("#message")).to_have_text("Shared.")
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
     expect(page.locator("#draft")).to_have_text("No observation waiting.")
 
 
@@ -154,7 +154,7 @@ def test_evening_review(bridge, new_page):
     expect(page.locator("#draft")).to_contain_text("sound ·", timeout=12000)
     page.locator("#learn").check()
     page.locator("#save").click()
-    expect(page.locator("#message")).to_have_text("Shared.")
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
     expect(page.locator("#forecast")).to_contain_text("activity")
     expect(page.locator("#forecast")).to_contain_text("sound")
     expect(page.locator("#changed li")).to_have_count(2)
@@ -176,8 +176,8 @@ def test_evening_review(bridge, new_page):
     expect(page.locator("#save")).to_be_enabled()
     page.locator("#learn").uncheck()
     page.locator("#save").click()
-    expect(page.locator("#message")).to_have_text("Shared.")
-    # the explanation that was showing is not lost to the confirmation: it is back once "Shared." has had its 6 s, and
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
+    # the explanation that was showing is not lost to the confirmation: it is back once "Shared with your Neuro agent." has had its 6 s, and
     # stays (fix round 2 of ASK-B, L8)
     expect(page.locator("#message")).to_have_text(
         "Learning is paused for sound. Resume it under Evening review, or share without learning.", timeout=10_000)
@@ -383,13 +383,13 @@ def test_handoff_between_devices(bridge, new_page):
     nav.show(a, "#historyLocal")                   # kept episodes are listed under Device memory (package 3C)
     expect(a.locator("#localmem #fieldmsg")).to_be_attached()   # with the status line that reports on them
     a.get_by_role("button", name=re.compile("^Share episode")).click()
-    expect(a.locator("#fieldmsg")).to_contain_text("Spark received episode")
+    expect(a.locator("#fieldmsg")).to_contain_text("Your machine received the episode")
     expect(a.locator("#history")).to_contain_text("field episode · continued")
     b.goto(bridge.url)
     nav.go(b, "spark")
     b.locator("#code").fill(code)
     b.locator("#pairform button").click()
-    expect(b.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(b.locator("#linkstate")).to_have_text("Paired with your machine")
     expect(b.locator("#history")).to_contain_text("field episode · continued")
     b.locator("#history li").filter(has_text="field episode").get_by_role("button").click()
     expect(b.locator("#history li")).to_have_count(0)

@@ -897,7 +897,7 @@ def worker_status(db_path, now=None) -> dict:
         at, holder = None, None
     running = at is not None and now - at <= HEARTBEAT_STALE and holder_alive(holder) is not False
     return {"running": running, "beat_at": at,
-            "note": None if running else "Your Spark has no research worker running: queued questions wait until "
+            "note": None if running else "Your machine has no research worker running: queued questions wait until "
                                          "one starts (`nsf web work`, the neuroscifi-webcortex service, or `nsf "
                                          "console --web-worker`)"}
 

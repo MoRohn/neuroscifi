@@ -127,7 +127,8 @@ def test_a_hung_test_or_probe_ends_its_step_before_its_job_ends():
         text = macos_job(job)
         job_limit = int(re.search(r"^    timeout-minutes: (\d+)", text, re.M).group(1))
         step_limit = re.search(step, text)
-        assert step_limit and int(step_limit.group(1)) < job_limit, job
+        # ten minutes below the job's limit, so the upload that follows still runs after a step that hit its own
+        assert step_limit and job_limit - int(step_limit.group(1)) >= 10, job
 
 
 def test_no_run_on_main_cancels_another_and_other_branches_keep_only_the_newest():
@@ -156,18 +157,75 @@ def test_no_expression_is_spliced_into_a_shell_command():
     assert not re.search(r"github\.event\.|github\.head_ref|github\.ref_name", MACOS)
 
 
-def test_the_macos_workflow_runs_the_probes_on_every_push_and_the_suite_on_main_nightly_and_by_hand():
+def test_the_macos_workflow_runs_the_probes_on_every_push_and_the_suite_only_nightly_and_by_hand():
+    """A push, to main too, starts the one probe job: when every push to main also started 13 suite jobs, GitHub
+    cancelled some for lack of a macOS machine and the run ended "failure" for that alone (MS-15.0)."""
     on = MACOS.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
     assert re.findall(r"^  (\w+):", on, re.M) == ["push", "schedule", "workflow_dispatch"]   # no pull_request
     assert "pull_request" not in MACOS
     def head(job):                                                         # a job's keys before its steps
         return MACOS.split(f"\n  {job}:\n", 1)[1].split("\n    steps:\n", 1)[0]
 
-    off_branch = "github.event_name != 'push' || github.ref == 'refs/heads/main'"
+    nightly_or_by_hand = "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
     assert "if:" not in head("probes")
-    assert f"    if: {off_branch}\n" in head("plan") and f"    if: {off_branch}\n" in head("suite")
-    assert f"    if: always() && ({off_branch})\n" in head("summary") and "    needs: suite\n" in head("summary")
+    assert f"    if: {nightly_or_by_hand}\n" in head("plan") and f"    if: {nightly_or_by_hand}\n" in head("suite")
+    assert f"    if: always() && ({nightly_or_by_hand})\n" in head("summary") and "    needs: suite\n" in head("summary")
+    assert "refs/heads/main" not in "".join(head(job) for job in ("probes", "plan", "suite", "summary"))
     assert set(re.findall(r"runs-on: (\S+)", MACOS)) == {"macos-26", "ubuntu-latest"}   # named, not macos-latest
+    assert "`gh workflow run macos.yml --ref main`" in MACOS                 # the head comment's one-merge evidence
+
+
+def test_both_macos_jobs_make_the_venv_from_the_python_setup_python_installed():
+    """`uv venv -p 3.12` picks an interpreter by uv's own search; the run's venv must be the one setup-python
+    installed (its python-path output, through env:), and machine.json then names its sys.version."""
+    assert "uv venv .venv -p 3.12" not in MACOS
+    for job in ("probes", "suite"):
+        text = macos_job(job)
+        setup = text.index("- uses: actions/setup-python@v5\n        id: python\n        with:\n")
+        venv = text.index('- run: uv venv .venv -p "${SETUP_PYTHON:?setup-python gave no python-path}"\n'
+                          "        env:\n          SETUP_PYTHON: ${{ steps.python.outputs.python-path }}\n")
+        copied = text.index('- run: cp "$RUNNER_TEMP/machine.json" machine.json\n')
+        recorded = text.index("- name: record the venv's Python in machine.json\n")
+        install = text.index("- id: install\n")
+        assert copied < setup < venv < recorded < install, job
+        assert text.count("- run: uv venv") == 1, job
+
+
+def macos_suite_step() -> str:
+    """The suite job's test step, from its name to the end of its env block."""
+    return macos_job("suite").split('      - name: the suite (informational', 1)[1].split("\n      - ", 1)[0]
+
+
+def test_the_macos_suite_runs_under_a_short_temporary_folder_of_its_own_group():
+    """macOS binds a local socket path of at most 103 bytes (probe af_unix). pytest resolves --basetemp (on macOS
+    /tmp is a link to /private/tmp), names a test's folder by at most 30 characters of its name and a number, and the
+    deepest socket of the first run's failures sat at <test folder>/run/neuroscifi/pocket-<16 hex>.sock. A new entry
+    takes the group of the folder it is made in (probe tmp_group), so an earlier step of the same job gives the
+    suite's folder the account's own group; /tmp itself has a system group."""
+    job = macos_job("suite")
+    step = macos_suite_step()
+    base = re.search(r"pytest -q .*--basetemp=(\S+)", step).group(1)
+    tmpdir = re.search(r"\n {10}TMPDIR: (\S+)\n", step + "\n").group(1)
+    assert re.fullmatch(r"/tmp/\w+", tmpdir), tmpdir
+    assert base.startswith(tmpdir + "/"), (base, tmpdir)
+    before, found, after = job.partition("\n      - name: make the suite's own short folder")
+    assert found, "no step makes the suite's folder"
+    assert "      - name: the suite (informational" not in before, "the folder is made after the suite step"
+    made, _, rest = after.partition("\n      - ")
+    assert "      - name: the suite (informational" in "\n      - " + rest
+    end = r"(?=\s|&&|$)"                      # the folder exactly: /tmp/nx is not /tmp/n
+    mkdir = re.search(rf"mkdir -p {re.escape(tmpdir)}{end}", made)
+    chgrp = re.search(rf'chgrp "\$\(id -gn\)" {re.escape(tmpdir)}{end}', made)
+    assert mkdir and chgrp and mkdir.start() < chgrp.start(), made
+    longest = len("/private" + base) + 1 + 30 + 2 + len("/run/neuroscifi/pocket-0123456789abcdef.sock")
+    assert longest <= 103, longest
+
+
+def test_the_macos_junit_file_carries_the_output_of_failing_tests_only():
+    """On the suite step's command line, not in pyproject.toml: the Linux gate's runs stay as they are."""
+    run = re.search(r"\n {8}run: (.*pytest -q.*)\n", macos_suite_step()).group(1)
+    assert "-o junit_logging=all -o junit_log_passing_tests=False" in run and '--junitxml="$JUNIT"' in run
+    assert "junit_" not in (ROOT / "pyproject.toml").read_text() and "junit_" not in WORKFLOW
 
 
 def test_ci_yml_stays_linux_only():

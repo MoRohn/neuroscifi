@@ -69,7 +69,7 @@
 # --idle-access  only arrange what the service account and the idle account share, and stop (no package, no units):
 #               run it again after `nsf init`, because the database does not exist before. It
 #                 - adds the idle account to the group neuroscifi (it can then read /etc/neuroscifi as well; it is in
-#                   the docker group, which already equals root on this host);
+#                   the docker group, which already equals root on this machine);
 #                 - lets that group enter /var/lib/neuroscifi without listing it (0700 -> 0710);
 #                 - lets it read the instance database (0600 -> 0640, with its -wal and -shm), which the idle pass
 #                   needs to see whether a research task runs; nothing else in that folder changes;
@@ -236,7 +236,7 @@ if [ "$WEBSEARCH" -eq 1 ]; then
     else
       [ "$DRY" -eq 1 ] || die "--websearch needs node and npm on PATH"
     fi
-    echo "# warning: node or npm not found on this host; a real run would stop here"
+    echo "# warning: node or npm not found on this machine; a real run would stop here"
   fi
 fi
 if [ "$DRY" -eq 0 ]; then
@@ -380,7 +380,7 @@ polkit.addRule(function(action, subject) {
       chmod 0644 "$POLKIT_DIR/$POLKIT_RULE.tmp"
       mv -f "$POLKIT_DIR/$POLKIT_RULE.tmp" "$POLKIT_DIR/$POLKIT_RULE"
     else
-      echo "# warning: no $(dirname "$POLKIT_DIR") on this host (polkit is not installed): $IDLE_USER cannot stop or start a"
+      echo "# warning: no $(dirname "$POLKIT_DIR") on this machine (polkit is not installed): $IDLE_USER cannot stop or start a"
       echo "# system unit without it; the idle pass then records each failed unload and unloads nothing."
     fi
   fi
@@ -408,7 +408,7 @@ if [ -n "$PYTHON" ] && command -v "$PYTHON" >/dev/null 2>&1; then
 elif [ "$DRY" -eq 0 ]; then
   die "no Python 3.12 or newer found; install python3.12 or pass --python"
 else
-  echo "# warning: no python3.12 found on this host; a real run would stop here"
+  echo "# warning: no python3.12 found on this machine; a real run would stop here"
   PYTHON=python3.12
 fi
 
@@ -524,7 +524,7 @@ for unit in neuroscifi-pocket.service neuroscifi-console.service neuroscifi-chec
   esac
 done
 if [ "$SEARXNG" -eq 1 ] || [ "$LLM" -eq 1 ] || [ "$MEMORY" -eq 1 ] || [ "$VOICE" -eq 1 ]; then
-  command -v docker >/dev/null 2>&1 || echo "# warning: docker not found on this host; --searxng/--llm/--memory/--voice units need it"
+  command -v docker >/dev/null 2>&1 || echo "# warning: docker not found on this machine; --searxng/--llm/--memory/--voice units need it"
 fi
 if [ "$SEARXNG" -eq 1 ]; then
   note "SearXNG (ADR-034): settings template into $PREFIX/searxng, unit neuroscifi-searxng.service"

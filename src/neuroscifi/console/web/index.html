@@ -27,7 +27,7 @@
 
 <section id="overview" class="view" aria-labelledby="h-overview" hidden>
   <div class="viewhead"><h1 id="h-overview" tabindex="-1">Overview</h1><button type="button" id="refreshOverview" data-keep>Refresh</button></div>
-  <p class="lede">Who this individual is, what it remembers and whether it may accept new evidence.</p>
+  <p class="lede">Who <span data-agent="{agent}">your Neuro agent</span> is, what is remembered and whether new evidence may be accepted.</p>
   <dl class="meta" aria-label="Instance status">
     <div><dt>Instance</dt><dd><code id="instanceId">—</code></dd></div>
     <div><dt>State version</dt><dd id="stateVersion">—</dd></div>
@@ -124,9 +124,9 @@
 
 <section id="research" class="view" aria-labelledby="h-research" hidden>
   <div class="viewhead"><h1 id="h-research" tabindex="-1">Research</h1><button type="button" id="refreshResearch" data-keep>Refresh</button></div>
-  <p class="lede">Ask the individual to research the public web. Every answer sentence is quoted from a cited source or computed from them, and nothing enters accepted knowledge without your review.</p>
+  <p class="lede">Ask <span data-agent="{agent}">your Neuro agent</span> to research the public web. Every answer sentence is quoted from a cited source or computed from them, and nothing enters accepted knowledge without your review.</p>
   <article id="webOff" class="card notice" aria-labelledby="h-weboff" hidden><h2 id="h-weboff">Web access is off</h2>
-    <p>This individual does not contact the network. Turning web access on lets research tasks ask search providers and read public pages through the safe fetcher: robots.txt is honoured, private addresses are refused, and size, time and request budgets apply. You can turn it off again under Web settings.</p>
+    <p>Without web access, <span data-agent="{agent}">your Neuro agent</span> does not contact the network. Turning web access on lets research tasks ask search providers and read public pages through the safe fetcher: robots.txt is honoured, private addresses are refused, and size, time and request budgets apply. You can turn web access off again under Web settings.</p>
     <button type="button" class="primary" id="webEnable">Turn on web access</button>
     <p id="webOffStatus" class="msg" role="status"></p>
   </article>
@@ -184,7 +184,7 @@
 
 <section id="autonomy" class="view" aria-labelledby="h-autonomy" hidden>
   <div class="viewhead"><h1 id="h-autonomy" tabindex="-1">Autonomy</h1><button type="button" id="refreshAutonomy" data-keep>Refresh</button></div>
-  <p class="lede">Research the individual starts on its own. It is off until you switch it on, it spends only its own daily budget, and it runs only when its records give a reason worth the expected information gain. Nothing it finds is accepted without your review.</p>
+  <p class="lede">Research without being asked is off until you switch it on. It spends only its own daily budget and runs only when <span data-agent="{agent's}">your Neuro agent's</span> records give a reason worth the expected information gain. Nothing found this way is accepted without your review.</p>
   <div class="grid">
     <article class="card" aria-labelledby="h-autoswitch"><h2 id="h-autoswitch">Owner switch</h2>
       <div id="autoState" class="slot" aria-busy="true"><p class="empty">Loading…</p></div>
@@ -229,7 +229,7 @@
       <div id="autoDecisions" class="slot" aria-busy="true"><p class="empty">Loading…</p></div>
     </article>
     <article class="card wide" aria-labelledby="h-autonodes"><h2 id="h-autonodes">Research nodes</h2>
-      <p class="sub">Paired Pocket devices that may take, hand off and accept research sessions. Nodes never run research: this Spark does. A device asks to be enrolled from its Research panel and shows its key fingerprint. Compare it with the one listed here before you enrol it. A node signs every change it requests, and revoking it deletes its key.</p>
+      <p class="sub">Paired Pocket devices that may take, hand off and accept research sessions. Nodes never run research: this machine does. A device asks to be enrolled from its Research panel and shows its key fingerprint. Compare it with the one listed here before you enrol it. A node signs every change it requests, and revoking it deletes its key.</p>
       <div id="autoNodes" class="slot" tabindex="-1" aria-busy="true"><p class="empty">Loading…</p></div>
       <p id="autoNodesStatus" class="msg" role="status"></p>
     </article>
@@ -239,7 +239,7 @@
 
 <section id="knowledge" class="view" aria-labelledby="h-knowledge" hidden>
   <div class="viewhead"><h1 id="h-knowledge" tabindex="-1">Knowledge</h1><button type="button" id="refreshKnowledge" data-keep>Refresh</button></div>
-  <p class="lede">What the individual learned from the web, version by version. Provisional items wait for your review; accepted items answer later questions without searching while they are fresh.</p>
+  <p class="lede">What <span data-agent="{agent}">your Neuro agent</span> learned from the web, version by version. Provisional items wait for your review; accepted items answer later questions without searching while they are fresh.</p>
   <article class="card" aria-labelledby="h-ksearch"><h2 id="h-ksearch">Find knowledge</h2>
     <form id="kSearch" novalidate><label for="kTopic">Topic (leave empty for the most recently changed items)</label>
       <div class="inline"><input id="kTopic" maxlength="2000" autocomplete="off"><button class="primary" id="kSearchBtn">Search</button></div>
@@ -381,7 +381,7 @@
 
 <section id="voice" class="view" aria-labelledby="h-voice" hidden>
   <div class="viewhead"><h1 id="h-voice" tabindex="-1">Voice</h1></div>
-  <p class="lede">Talk to NeuroSF. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here.</p>
+  <p class="lede">Talk to <span data-agent="{agent}">your Neuro agent</span>. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here.</p>
   <div class="interact">
     <div class="presence-stage" data-stage="hero" data-presence-dock></div>
     <div class="dialogue"><div id="voiceMount" class="card"></div></div>
@@ -404,12 +404,12 @@
   </div>
   <ol id="phoneCodes" class="phonecodes" hidden>
     <li class="card qrcard" id="qrSetupCard">
-      <h2><span class="stepno" aria-hidden="true">1</span>Trust your Spark</h2>
+      <h2><span class="stepno" aria-hidden="true">1</span>Trust your machine</h2>
       <p>Once per phone. Scan it, then follow the steps on the phone; about a minute.</p>
       <div id="qrSetup" class="qrbox"></div>
       <p id="setupClosed" class="counter" hidden>Closed for safety after 15 minutes. Choose <b>Show new codes</b> to open it again.</p>
       <p class="counter">Already done on this phone? Go straight to 2.</p>
-      <details class="check"><summary>Check it is really your Spark (optional)</summary>
+      <details class="check"><summary>Check it is really your machine (optional)</summary>
         <p class="counter">After installing, the certificate's details on the phone show a SHA-256 fingerprint (iPhone: Settings › General › VPN &amp; Device Management › NeuroSciFi › More Details; Android: Settings › Trusted credentials › User). It must equal this one:</p>
         <p><code id="caCheck">…</code></p>
       </details>
@@ -428,7 +428,7 @@
       <li>On the phone, open <code id="setupUrl">…</code> and follow the steps there.</li>
       <li>Then open <code id="appUrl">…</code> and enter the pairing code <code id="pairCode">…</code></li>
     </ol>
-    <p class="counter">To check you are talking to your own Spark, compare this fingerprint with the certificate details on the phone: <code id="caPrint">…</code></p>
+    <p class="counter">To check you are talking to your own machine, compare this fingerprint with the certificate details on the phone: <code id="caPrint">…</code></p>
   </details>
   <details class="card manual">
     <summary>Adding a tablet or a second phone to the same family?</summary>
@@ -438,12 +438,12 @@
 
 <section id="growth" class="view" aria-labelledby="h-growth" hidden>
   <div class="viewhead"><h1 id="h-growth" tabindex="-1">Growth</h1><button type="button" id="refreshGrowth" data-keep>Refresh</button></div>
-  <p class="lede">How this individual is developing, what it imagined, and what it would look into next.</p>
+  <p class="lede">How <span data-agent="{agent}">your Neuro agent</span> is developing, what was imagined, and what is worth looking into next.</p>
   <div class="grid">
     <article class="card" aria-labelledby="h-dev"><h2 id="h-dev">Development counters</h2><div id="development" class="slot" aria-busy="true"><p class="empty">Loading…</p></div></article>
     <article class="card" aria-labelledby="h-imag"><h2 id="h-imag">Imagined, not evidence</h2><div id="imagined" class="slot" aria-busy="true"><p class="empty">Loading…</p></div></article>
     <article class="card" aria-labelledby="h-curiosity"><h2 id="h-curiosity">Curiosity</h2>
-      <p class="sub">What the individual would investigate next, by expected information gain per cost. Read only: proposals are made from the command line (<code>nsf web curiosity --propose</code>).</p>
+      <p class="sub">What <span data-agent="{agent}">your Neuro agent</span> would investigate next, by expected information gain per cost. Read only: proposals are made from the command line (<code>nsf web curiosity --propose</code>).</p>
       <div id="curiosityList" class="slot" aria-busy="true"><p class="empty">Loading…</p></div></article>
   </div>
 </section>

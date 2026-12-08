@@ -31,7 +31,7 @@
 
 NeuroSciFi is a local-first, evidence-grounded cognitive architecture built around **one developing artificial connectome**. One individual lives in one SQLite file, and it is the single cognitive authority across text, voice and paired devices: a typed question, a spoken question and a question from a phone take the same path. Predictions guide action, and feedback can change a belief, a skill or the wiring itself.
 
-Web research enters memory only as dated, cited evidence that passes verification and the owner's review. A local language model may write the answer from that evidence, and a deterministic **guard** checks every sentence's citations, numbers and claim states before it is shown. The core needs no pretrained model, no GPU service and no cloud service. The standard install adds four services beside it, the search engine, the local model, memory by meaning and voice; they run in Docker on the same host (the computer that runs NeuroSciFi, called *the host* or *your machine* below; [Requirements](#requirements) names the machines) and listen on loopback only, and `nsf setup --core` leaves them out.
+Web research enters memory only as dated, cited evidence that passes verification and the owner's review. A local language model may write the answer from that evidence, and a deterministic **guard** checks every sentence's citations, numbers and claim states before it is shown. The core needs no pretrained model, no GPU service and no cloud service. The standard install adds four services beside it, the search engine, the local model, memory by meaning and voice; they run in Docker on the same host (the computer that runs NeuroSciFi, called *the host* or *your machine* below; [Requirements](#requirements) names the machines) and listen on loopback only, and `nsf setup --core` leaves them out. It is built, measured and tested on an NVIDIA DGX Spark; a second reference machine, the Apple Mac Studio, is being built and has not yet run on one ([Requirements](#requirements)).
 
 | Capability | What it does |
 |---|---|
@@ -43,13 +43,13 @@ Web research enters memory only as dated, cited evidence that passes verificatio
 | 🧩 **Evidence-bound answers** | A local model behind an OpenAI-compatible gateway writes from verified evidence only. The guard checks citations, claim states, numbers and units, coverage, exceptions and conditions, who did what, and hidden characters; it refuses what it cannot confirm. Without a model, a labelled extractive answer is shown. |
 | 📈 **Knowledge evolution** | Versioned knowledge, hypotheses with testable predictions and calibration. A contradiction stated in other words is found and put to the owner, never decided. The owner accepts every knowledge item; model weights never change. |
 | 🤖 **Controlled autonomy** | On in the standard install: `nsf setup` turns it on with a recorded owner enable, under its own daily budget, and `nsf web autonomy disable` turns it off (`nsf setup --no-autonomy` leaves it off from the start). Research is chosen from stored records by expected information gain; how past forecasts fared only orders it. |
-| 🎙️ **Voice Cortex** | Whisper and Kokoro behind a bridge in which NeuroSciFi stays authoritative. Three modes, barge-in, one capturing device at a time, and a **Voice check** for your own hardware. |
-| ✳️ **Presence Cortex** | A minimal, abstract, physics-driven entity at the centre of every view: large on the Presence page, beside or above the work on a work page, small in the header elsewhere. It is one figure that is never rebuilt, and its light, geometry and motion follow what the individual is really doing and its surroundings, never invented activity. |
-| 📱 **Pocket** | A mobile-first web app over HTTPS with a private CA. Devices pair with one-use codes into families that share research; a question written while the host is out of reach waits on the device and is sent once when it is back; opt-in **push** sends an empty notification when research finishes. |
+| 🎙️ **Voice Cortex** | Whisper and Kokoro behind a bridge in which your machine stays the authority. Three modes, barge-in, one capturing device at a time, and a **Voice check** for your own hardware. |
+| ✳️ **Presence Cortex** | A minimal, abstract, physics-driven entity at the centre of every view: large on the Presence page, beside or above the work on a work page, small in the header elsewhere. It is one figure that is never rebuilt, and its light, geometry and motion follow what your Neuro agent is really doing and its surroundings, never invented activity. |
+| 📱 **Pocket** | A mobile-first web app over HTTPS with a private CA. Devices pair with one-use codes into families that share research; a question written while your machine is out of reach waits on the device and is sent once when it is back; opt-in **push** sends an empty notification when research finishes. |
 | 🔏 **Signed research nodes** | The owner enrols a paired device after comparing key fingerprints. Nodes sign their requests and can hand off research sessions; Pocket checks the host's signature on every reply. |
 | ⚖️ **Resource scheduling** | One pressure level from memory and GPU data, audio first. Opt-in idle unloading of the model, speech, search and memory services (`nsf setup --idle` sets the suggested timeouts); a reload is refused if it would not fit, and never holds a call past its timeout. |
 | 🧾 **Governed forgetting** | `nsf forget` cascades through every derived record, in-memory indexes included, and a checkpoint restore replays every forget, so forgotten records do not come back. |
-| 📂 **Files in, results out** | Project OMNIMIND: hand over a file and NeuroSciFi says what it is and what it could read, in a guarded child process with hard limits. Ask for a result and it decides the form (a chart, a diagram, a document, a table, a sound, a solid or words), makes it, has an independent reader check the bytes, and keeps it marked "made by the system, not evidence". On in the standard install: the commands work in any individual, and `nsf setup` turns on handing files over from the console page ([below](#files-in-results-out-project-omnimind)). |
+| 📂 **Files in, results out** | Project OMNIMIND: hand over a file and your Neuro agent says what it is and what it could read, in a guarded child process with hard limits. Ask for a result and it decides the form (a chart, a diagram, a document, a table, a sound, a solid or words), makes it, has an independent reader check the bytes, and keeps it marked "Made by NeuroSciFi, not evidence". On in the standard install: the commands work in any individual, and `nsf setup` turns on handing files over from the console page ([below](#files-in-results-out-project-omnimind)). |
 | 🔬 **Measured cognitive mechanisms** | Project Cognitive Genesis: an internal-state record, a self-description with each field's source and age (`nsf self`), exact what-if and forecast commands on a private copy (`nsf imagine`), a monitoring record per research answer, knowledge premises and re-check marks. They are on by default only where they record or display; whatever would change research, answers or beliefs is off until the owner turns it on. Four waves were measured, the last two also once on withheld worlds ([overview](docs/genesis/README.md), [Wave 1](docs/genesis/WAVE1.md), [Wave 4](docs/genesis/WAVE4.md)). |
 | 🩺 **Health checks** | `nsf doctor` checks dependencies, file modes, WAL mode, schema, integrity, free space, disk encryption and swap. |
 
@@ -57,11 +57,19 @@ The **[34-page architecture brief](NeuroSciFi_Architecture.pdf)** (editable as [
 
 ## See it in action
 
-All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting; the picture under the header lays three of them in drawn device frames. The interface calls the host "your Spark" today, whichever machine it is (the menu entry **Spark**, "Paired with Spark"); this README quotes its words as it shows them.
+All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)) and follow your light or dark setting; the picture under the header lays three of them in drawn device frames. The interface calls the computer that runs NeuroSciFi "your machine", whichever machine it is (the menu entry **Your machine**, "Paired with your machine"), and the one you talk to "your Neuro agent"; this README quotes its words as it shows them.
 
-**One entity, one menu.** The console and Pocket share one shell. The header holds the brain emblem (it returns to Presence), the small entity on the pages where it is not in the page itself, a chip that lights up while something needs you or a microphone, camera or sensor is on, and the menu button. The menu is compact and searchable (`Ctrl K`, `⌘ K` or `/`) and lists every page under four groups: Presence, Workspace, Mind and System. There is no permanent sidebar. Every older address still opens the page that holds it.
+**One entity, one menu.** The console and Pocket share one shell. The header holds the brain emblem (it returns to Presence), the small entity on the pages where it is not in the page itself, a chip that lights up while something needs you or a microphone, camera or sensor is on, and the menu button. The menu is compact and searchable (`Ctrl K`, `⌘ K` or `/`) and lists every page under four groups (the console): Presence, Workspace, Mind and System. There is no permanent sidebar. Every older address still opens the page that holds it.
 
-**One place to ask.** The console and Pocket have the same ask box, on Presence and on Research: a field, a microphone icon and Send, always in the same places, and nothing else. There is no kind of research to choose in the ask box. For a typed question your own model reads it and picks one: a quick lookup, a check of a claim, a comparison, a thorough look, what studies show, software facts, what changed, or keeping you informed. Simple wording rules pick instead for a spoken question, when the model is off or does not answer in time, and when the question holds private details (it is then not shown to the model) or is already being researched. On the console, the line that says your question is queued names what it picked. On the console the microphone icon switches to voice mode. On a phone or tablet it switches to voice mode where the paired host offers voice; where it does not but the phone or tablet can turn speech into text by itself, it writes what you say into the field, and a second tap stops it; where neither works, there is no microphone icon. Where voice is offered but cannot work here (the host's speech recognition is not running, the voice session is set to text only, or the browser blocks the microphone), the icon is shown crossed out, and a tap opens the Voice page, which says why. On the console the icon shows this once the Voice page has been opened. **Type instead** on the Voice page switches back with your draft kept; the microphone is never on before you tap. What happens to your question (queued, a question back to you, a refusal and what to do about it, or on a phone that it waits there until the host can be reached) opens above the box, so the box and the entity stay where they are.
+**One place to ask.** The console and Pocket have the same ask box, on Presence and on Research: a field, a microphone icon and Send, always in the same places, and nothing else. There is no kind of research to choose in the ask box. For a typed question your own model reads it and picks one: a quick lookup, a check of a claim, a comparison, a thorough look, what studies show, software facts, what changed, or keeping you informed. Simple wording rules pick instead for a spoken question, when the model is off or does not answer in time, and when the question holds private details (it is then not shown to the model) or is already being researched. On the console, the line that says your question is queued names what it picked. What happens to your question (queued, a question back to you, a refusal and what to do about it, or on a phone that it waits there until your machine can be reached) opens above the box, so the box and the entity stay where they are.
+
+The microphone icon:
+
+- **On the console** it switches to voice mode.
+- **On a phone or tablet where your machine offers voice** it switches to voice mode too.
+- **On a phone or tablet where it does not**, but the phone or tablet can turn speech into text by itself, it writes what you say into the field, and a second tap stops it. Where neither works, there is no microphone icon.
+
+Where voice is offered but cannot work here (your machine's speech recognition is not running, the voice session is set to text only, or the browser blocks the microphone), the icon is shown crossed out, and a tap opens the Voice page, which says why. On the console the icon shows this once the Voice page has been opened. **Type instead** on the Voice page switches back with your draft kept; the microphone is never on before you tap.
 
 **How well it chooses.** On 160 test questions it was not tuned on, the model's choice matched the reference labels for 67.5 % of them, against 40.0 % for the wording rules. The labels were made by two reviewing models with a third settling their disagreements, not by people, and the measurement was made on one machine with one model. Two weak points: it picks a larger kind than needed more often than the rules do (12.5 % of questions against 5.6 %; a goal set beforehand and missed), and it is right on fewer plain quick lookups (46.2 % against 88.5 %), often reading a question about a current state as "what changed". `nsf web config --set kind_choice=false` switches the model's choice off. Details: [ADR-109](docs/architecture/ARCHITECTURAL_DECISIONS.md).
 
@@ -70,7 +78,7 @@ All screenshots come from the real console and Pocket on seeded scratch instance
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entity-alive-dark.webp">
   <img src="docs/assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity morphing through 22 compositions in a shuffled order, each named under it: disconnected, responding, thinking, present, error, reading, experiment, execution, researching, waiting, exploring, construction, computing, recovering, growth, resting, ideation, asking, discovery, exploration, listening and achievement">
 </picture>
-<br><sub><b>The entity, alive.</b> One figure morphing through every composition a real state can draw (22 of its 23), in a shuffled order, drawn by the production interpreter and renderer. In use, its state is what NeuroSciFi is really doing; here the gallery's test harness sets it.</sub>
+<br><sub><b>The entity, alive.</b> One figure morphing through every composition a real state can draw (22 of its 23), in a shuffled order, drawn by the production interpreter and renderer. In use, its state is what your Neuro agent is really doing; here the gallery's test harness sets it.</sub>
 </p>
 
 <table>
@@ -87,7 +95,7 @@ All screenshots come from the real console and Pocket on seeded scratch instance
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-phone-dark.png">
   <img src="docs/assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle with the words Reading sources, and at the bottom the ask box (the field Ask anything…, a microphone icon and Send) with the line Reading · step 2 of 4 and how many searches and pages so far, and the buttons Open and Cancel research">
 </picture>
-<br><b>Pocket on a phone · Presence.</b> The entity above the ask box, in thumb reach, while the host reads. The line above the box follows the phone's question.
+<br><b>Pocket on a phone · Presence.</b> The entity above the ask box, in thumb reach, while your machine reads. The line above the box follows the phone's question.
 </td>
 </tr>
 <tr>
@@ -135,11 +143,11 @@ Full design: [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and
 
 NeuroSciFi is one product meant for more than one machine, with the same individual, the same features and the same interface on each. Today it is built, measured and tested on one machine, an NVIDIA DGX Spark. The Apple Mac Studio is being built as the second reference machine, in the same codebase. Its groundwork is in this repository; what installs and runs the services on a Mac is not here yet. Other compatible machines are meant to follow in the same way.
 
-<!-- The Mac Studio row and the paragraph above state a fact as of 2026-12-06: the groundwork is in the tree (.github/workflows/macos.yml, scripts/machine_probes, and three checks that refuse where macOS cannot give Linux's protection: the listener check, the file reader's memory limit, and the phone bridge's control channel, which answers no request where it cannot tell who asks); nothing that installs or runs the services on macOS is in the tree; nothing has run on a Mac Studio. Re-check both before any release and with every merge of the Mac Studio work. When the code that installs and runs the services on macOS is in the tree, the lead changes the row by hand to: built for it; not yet verified on a real Mac Studio; no guarantee. -->
+<!-- The Mac Studio row and the paragraph above state a fact as of 2026-12-06: the groundwork is in the tree (.github/workflows/macos.yml, scripts/machine_probes, and three checks that refuse where macOS cannot give Linux's protection: the listener check, the file reader's memory limit, and the phone bridge's control channel, which answers no request where it cannot tell who asks); nothing that installs or runs the services on macOS is in the tree; nothing has run on a Mac Studio. Re-check both before any release and with every merge of the Mac Studio work. Maintainer note: when the code that installs and runs the services on macOS is in the tree, change the row by hand to: built for it; not yet verified on a real Mac Studio; no guarantee. -->
 
 | Machine | Today | What it runs |
 |---|---|---|
-| **NVIDIA DGX Spark** (GB10, Linux aarch64, Blackwell sm_121, 121.9 GiB unified memory) | **Supported.** The reference machine: NeuroSciFi is built, measured and tested on it, and every measurement in this README was made on it. | The standard install: NeuroSciFi and its four [included services](#included-services) |
+| **NVIDIA DGX Spark** (GB10, Linux aarch64, Blackwell sm_121, 121.9 GiB unified memory) | **Supported.** The reference machine: NeuroSciFi is built, measured and tested on it, and every measurement in this README was made on it, except the macOS probe run on GitHub's machines described under Testing. | The standard install: NeuroSciFi and its four [included services](#included-services) |
 | **Apple Mac Studio** (Apple Silicon) | **Being built; not yet run on one.** It is to be the second reference machine. In this repository so far: a workflow that runs platform probes and the tests on GitHub's Apple Silicon machines, for information only, and checks that refuse where macOS cannot give the same protection as Linux. Not here yet: what installs and runs the four services on a Mac. Nothing has been verified on a real Mac Studio, so nothing in this README is a guarantee for it, and its requirements are not measured. | The same standard install is the aim; today, nothing |
 | **Any other computer** | Not a reference machine | The core install (Linux, Python 3.12), when it cannot run the four services (below) |
 
@@ -181,7 +189,7 @@ For either install:
 
 ## Quick start
 
-**At the end:** NeuroSciFi running on your machine, your phone and tablet paired with it, and a question asked on one continuing on the other. About ten minutes of your time; the first time, setup also downloads the services (about 75 GB on a DGX Spark, roughly an hour at 200 Mbit/s, and it tells you before it starts). You need a [machine for the standard install](#requirements) (the DGX Spark is the only one it is tested on) or any Linux host with Python 3.12 for the core install, `uv`, and a phone on the same Wi-Fi or LAN.
+**At the end:** NeuroSciFi running on your machine, your phone and tablet paired with it, and a question asked on one continuing on the other. About ten minutes of your time; the first time, setup also downloads the services (about 75 GB on a DGX Spark, roughly an hour at 200 Mbit/s, and it tells you before it starts). You need a [machine for the standard install](#requirements) (the DGX Spark is the only machine it is run and measured on) or any Linux host with Python 3.12 for the core install, `uv`, and a phone on the same Wi-Fi or LAN.
 
 ### Step 1: Install
 
@@ -199,15 +207,15 @@ nsf setup
 
 Run it on your machine while it is on the network your phone will use. It asks at most three things:
 
-1. **Where to keep your individual**, the one file that holds everything NeuroSciFi learns and remembers. Press Enter for the usual place, or type another; for real use, choose a folder on an encrypted disk (`nsf doctor --db PATH` checks). It is asked only when nothing names the file yet.
+1. **Where to keep your individual**, the one file that holds everything your Neuro agent learns and remembers. Press Enter for the usual place, or type another; for real use, choose a folder on an encrypted disk (`nsf doctor --db PATH` checks). It is asked only when nothing names the file yet.
 2. **Whether to go ahead.** First a screen says what setup will do for each part, how much it will download, how much memory they hold and how much setup needs now, and about how long it takes. Enter means yes. Nothing is downloaded without this yes.
 3. **A Brave Search API key**, only when none is stored. Paste it (it is not shown), or press Enter to skip.
 
-Then it does each step and says how it went. This is a real run on the DGX Spark, with the weights already on disk, so nothing was downloaded (measured on the DGX Spark, 2026-11-29). On a host that has nothing yet, the plan screen lists what will be downloaded, about 75 GB on a DGX Spark, and asks first.
+Then it does each step and says how it went. This is a real run on the DGX Spark, with the weights already on disk, so nothing was downloaded (measured on the DGX Spark, 2026-11-29). Its sentences are shown as `nsf setup` words them today. The host name and the network address are examples; the paths, numbers and results are the run's own. On a host that has nothing yet, the plan screen lists what will be downloaded, about 75 GB on a DGX Spark, and asks first.
 
 ```text
 $ nsf setup
-Your individual is the one file that holds everything NeuroSciFi learns and remembers.
+Everything your Neuro agent learns and remembers is kept in one file, called your individual.
 Where should it be kept? Press Enter for the usual place (~/.local/share/neuroscifi/individual.sqlite), or type another:
 
 This is what setup will do:
@@ -220,11 +228,11 @@ This is what setup will do:
       Now: ready. Setup: nothing to do.
   Memory by meaning: memory finds a fact asked in other words.
       Now: stopped. Setup: will start it.
-  Voice: you can talk to NeuroSciFi and hear it answer.
+  Voice: you can talk to your Neuro agent and hear the answers.
       Now: ready. Setup: nothing to do.
-  Research on its own: when NeuroSciFi is idle it looks into open questions from your own records, at most 20 searches a day.
+  Research on its own: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day.
       Setup: will turn it on (you can turn it off at any time).
-  Files in, results out: you can hand files to NeuroSciFi from the console, and it remembers which results you keep. Hand over only files you trust.
+  Files in, results out: you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust.
       Setup: will turn it on (you can turn it off at any time).
 
   Nothing to download.
@@ -242,7 +250,7 @@ Paste it and press Enter (it is not shown), or just press Enter to skip:
 nsf setup: ~/.local/share/neuroscifi/individual.sqlite
    1. individual  done            created ~/.local/share/neuroscifi/individual.sqlite
    2. web         done            web access and Pocket research are on
-   3. pocket_tls  done            created the CA and issued a certificate for spark, spark.local, localhost, 192.168.1.20, 127.0.0.1 (valid until 2028-01-01)
+   3. pocket_tls  done            created the CA and issued a certificate for mymachine, mymachine.local, localhost, 192.168.1.20, 127.0.0.1 (valid until 2028-01-01)
    4. ca_export   done            CA for phones: ~/.config/neuroscifi/pocket/neuroscifi-ca.crt (Android) and …-ca.pem; SHA-256 E8:5C:0B:…:4A:A9
    5. search      done            the search engine runs and answers; research now uses it
    6. model       done            configured http://127.0.0.1:8811/v1 with model qwen3-30b-a3b-instruct-2507-fp8; background research is sent with priority 10, behind your questions
@@ -250,8 +258,8 @@ nsf setup: ~/.local/share/neuroscifi/individual.sqlite
    8. voice       already done    voice runs and answers
    9. brave       skipped         key missing (optional: nsf setup --brave-key-stdin, or nsf web provider set-key brave --stdin)
   10. push        skipped         optional: nsf setup --push
-  11. autonomy    done            research on its own is on: when NeuroSciFi is idle it looks into open questions from your own records, at most 20 searches a day. Turn it off: nsf web autonomy disable
-  12. files       done            you can hand files to NeuroSciFi from the console, and it remembers which results you keep. Hand over only files you trust. Turn it off: nsf config --console-artifact-upload off
+  11. autonomy    done            research on its own is on: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day. To stop this: nsf web autonomy disable
+  12. files       done            you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust. To stop this: nsf config --console-artifact-upload off
 
 NeuroSciFi is set up. Next:
   1. Start it:     nsf start
@@ -265,7 +273,7 @@ Each step says `done`, `already done`, `skipped` or `needs attention`, and the c
 <details>
 <summary><b>What setup does, its options, and where files go</b></summary>
 
-In order: creates the individual (never overwrites one); turns on web access and Pocket research; creates a private certificate authority (CA) and a server certificate for this host's name, `NAME.local`, `localhost`, `127.0.0.1` and every LAN address; exports the CA for phones; brings up the search engine, the local model, memory by meaning and voice, and configures the individual to use the model and memory once they answer; stores a [Brave key](#brave-search-api-key) when you give one; creates the push key only when you ask; turns on research on its own; turns on handing files over from the console page and remembering which results you keep; with `--idle`, turns on idle unloading. It never changes a setting you made by hand (a model endpoint, a memory setting, research on its own you turned off: "kept off as you set it"), records its choices in `~/.config/neuroscifi/setup.json` (0600), and prints each service's exact command for running them separately.
+In order: creates the individual (never overwrites one); turns on web access and Pocket research; creates a private certificate authority (CA) and a server certificate for this host's name, `NAME.local`, `localhost`, `127.0.0.1` and every LAN address; exports the CA for phones; brings up the search engine, the local model, memory by meaning and voice, and configures the individual to use the model and memory once they answer; stores a [Brave key](#brave-search-api-key) when you give one; creates the push key only when you ask; turns on research on its own; turns on handing files over from the console page and remembering which results you keep; with `--idle`, turns on idle unloading. It never changes a setting you made by hand (a model endpoint, a memory setting, research on its own you turned off: "kept off, as you chose"), records its choices in `~/.config/neuroscifi/setup.json` (0600), and prints each service's exact command for running them separately.
 
 **Bringing a service up.** One that runs and answers is left alone ("already done"); a stopped one is started; one whose weights or image are missing gets them (after your yes), then starts; one left unloaded by idle unloading stays so until it is used. One that cannot run here (no Docker, Docker not usable by your account, no NVIDIA GPU, not enough free memory or disk) or does not answer needs attention, with the reason. One service failing never stops the others or the rest of setup. A service whose deploy settings cannot be read for certain (a line in a deploy `.env` override that uses a shell substitution, for example) shows as "not installed (missing a setting it can read)", names the line, and nothing is fetched or started for it until the line is written plainly, as `NAME=value`. The exception is memory by meaning when its containers already run: it shows "ready" with the same note, and is not started, stopped or fetched until the line is fixed.
 
@@ -275,7 +283,7 @@ In order: creates the individual (never overwrites one); turns on web access and
 
 **What you leave out stays out.** `--core` and `--without NAME` leave parts out, and setup records them (`"profile"` and `"without"` in the setup record): a later plain `nsf setup` keeps the profile and the parts left out ("left out as you chose", and the plan screen lists them with how to bring one back), so the fix commands that `nsf services` and `nsf start` print never bring back a part you left out. `--with NAME` brings one back; `--full` brings everything back.
 
-**What you turned off by hand stays off.** Web access and Pocket research: "web access is kept off as you set it; turn it on: nsf web config --enable". Research on its own is never turned on while web access is off, and every explicit turn-off (`nsf web autonomy disable`, `nsf web config --no-autonomous`, the console switch) is recorded, so a later `nsf setup` keeps it off. The search step is skipped while web access is off as you set it ("turn it on: nsf web config --enable, then nsf setup"), and when you emptied the search address by hand and the container is stopped ("left as you set it …; use it: nsf web searxng start"); neither stops a setup from counting as complete (exit code 0). Otherwise it points the individual's research at the search engine, only when the `neuroscifi-searxng` container publishes that address ("the search engine runs and answers; research now uses it"); an address the individual already has is kept, and so is an empty one you set by hand. If the container publishes another port, the step needs attention ("the search engine runs on another port; research is not pointed at it"; fix `nsf services restart search`). `nsf start` likewise does not start the search engine while web access is off, or when you emptied the search address and it is stopped, and says so in one line. Files: upload from the console, remembering which results you keep and the "Made and kept" view are each left exactly as you set them by hand, and the `files` line says so with the one command that changes it ("handing files to NeuroSciFi from the console is kept off as you set it (turn it on: nsf config --console-artifact-upload on)").
+**What you turned off by hand stays off.** Web access and Pocket research: "web access is kept off, as you chose (to turn web access on: nsf web config --enable)". Setup says "as you chose" only where the turn-off is recorded as yours: after a restore that turned web access off it gives the restore's reason, and where the record names no one it says only that web access is kept off and how to turn it on. Research on its own is never turned on while web access is off, and every explicit turn-off (`nsf web autonomy disable`, `nsf web config --no-autonomous`, the console switch) is recorded, so a later `nsf setup` keeps it off. The search step is skipped while web access is off ("to turn web access on: nsf web config --enable, then nsf setup"), and when you emptied the search address by hand and the container is stopped ("research does not use the search engine, as you chose, so setup does not start it (use it: nsf web searxng start)"); neither stops a setup from counting as complete (exit code 0). Otherwise it points the individual's research at the search engine, only when the `neuroscifi-searxng` container publishes that address ("the search engine runs and answers; research now uses it"); an address the individual already has is kept, and so is an empty one you set by hand. If the container publishes another port, the step needs attention ("the search engine runs on another port; research is not pointed at it"; fix `nsf services restart search`). `nsf start` likewise does not start the search engine while web access is off, or when you emptied the search address and it is stopped, and says so in one line, with the same reason as setup. Files: upload from the console, remembering which results you keep and the "Made and kept" view are each left exactly as you set them by hand, and the `files` line says so with the one command that changes it ("handing files to your Neuro agent from the console is kept off, as you chose (to turn this on: nsf config --console-artifact-upload on)").
 
 | Option | Use it to |
 |---|---|
@@ -316,7 +324,7 @@ nsf start
 
 One terminal runs the research worker, the owner console and Pocket, and opens the console in your browser. It also starts any of the four services that is not running (never one that idle unloading put to rest, and it never downloads), without waiting for it: each says in this terminal when it is ready, for example `[model] the local model is ready: answers and research are written on this computer`, or what is wrong and the command that fixes it. While it runs it does what two system timers do for an installed system: the research timer pass (`nsf web tick --queue`) every 15 minutes, the first after 2 minutes, and, while an idle timeout is set, the idle-unloading pass (`nsf resources tick`) every minute. `nsf start --dry-run` lists all of it.
 
-Ctrl-C stops the worker, the console and Pocket; paired devices stay paired. The four services keep running, because a cold start of the local model takes minutes; the last line says so, and `nsf services stop` stops them. The console listens on this computer only: from another machine, use `ssh -L 8766:127.0.0.1:8766 HOST` and open the link in `NAME.console.url`. To run as system services, see [Run as system services](#run-as-system-services).
+Ctrl-C stops the worker, the console and Pocket; paired devices stay paired. The four services keep running, because a cold start of the local model takes minutes; the last line says so, and `nsf services stop` stops them. The console listens on your machine only: from another machine, use `ssh -L 8766:127.0.0.1:8766 HOST` and open the link in `NAME.console.url`. To run as system services, see [Run as system services](#run-as-system-services).
 
 ### Step 4: Add your phone (scan two codes)
 
@@ -327,7 +335,7 @@ In the console, open the menu (top right, or `Ctrl K`) and choose **Add a phone*
 <td width="64%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/setup-console-dark.png">
-  <img src="docs/assets/screenshots/setup-console-light.png" alt="Console, Add a phone: the brain emblem, the small Presence entity and the menu button in the header; below, code 1 Trust your Spark and code 2 Pair this phone, side by side, waiting for the phone">
+  <img src="docs/assets/screenshots/setup-console-light.png" alt="Console, Add a phone: the brain emblem, the small Presence entity and the menu button in the header; below, code 1 Trust your machine and code 2 Pair this phone, side by side, waiting for the phone">
 </picture>
 <br><sub><b>Console · Add a phone.</b> Two codes; the page says by itself when the phone has paired.</sub>
 </td>
@@ -345,8 +353,8 @@ In the console, open the menu (top right, or `Ctrl K`) and choose **Add a phone*
    - **iPhone or iPad:** **Download certificate** → **Allow**. **Settings** → **Profile Downloaded** → **Install**. Then **Settings → General → About → Certificate Trust Settings** → switch on **NeuroSciFi**.
    - **Android:** **Download certificate**. **Settings**, search **CA certificate** → **Install a certificate → CA certificate → Install anyway** → pick `neuroscifi-ca.crt`.
 
-   The page says **This phone trusts your Spark** when it works.
-2. **Scan code 2.** Pocket opens with the pairing filled in. Tap **Pair**: the phone shows **Paired with Spark**, the console **Your phone is paired**.
+   The page says **This phone trusts your machine** when it works.
+2. **Scan code 2.** Pocket opens with the pairing filled in. Tap **Pair**: the phone shows **Paired with your machine**, the console **Your phone is paired**.
 
 Optional: add Pocket to the home screen to open it like an app (on an iPhone that will use push, pair from that icon), and keep the pairing across tab closes: menu → **Memory** → **Keep episodes on this device** → a passphrase of at least 12 characters → **Keep pairing in this vault for 24 hours**.
 
@@ -355,7 +363,7 @@ Optional: add Pocket to the home screen to open it like an app (on an iPhone tha
 
 - **Why:** Pocket talks to your machine over HTTPS with your own certificate authority, so no outside service is involved. A phone must be told once to trust it; code 1 does that. The certificate is public data and vouches only for your machine's names and addresses.
 - **Code 1** opens a plain-HTTP page that offers only that certificate, for 15 minutes. **Code 2** is Pocket's HTTPS address with a one-use pairing code (5 minutes) in the part of the link a browser never sends; Pocket removes it at once.
-- **Use a home network you trust.** Plain HTTP cannot prove where the certificate came from. To check, compare the fingerprint under **Check it is really your Spark** with the installed certificate on the phone. On a shared network, copy `neuroscifi-ca.crt` over a channel you trust and scan only code 2 ([TLS for Pocket](docs/operations/TLS.md)).
+- **Use a home network you trust.** Plain HTTP cannot prove where the certificate came from. To check, compare the fingerprint under **Check it is really your machine** with the installed certificate on the phone. On a shared network, copy `neuroscifi-ca.crt` over a channel you trust and scan only code 2 ([TLS for Pocket](docs/operations/TLS.md)).
 - **Can't scan:** "Can't scan the codes?" in the console lists both addresses and the code to type.
 - **Remove the certificate:** Android, Settings → Trusted credentials → User; iPhone, Settings → General → VPN & Device Management. Design: ADR-043 in [Architectural decisions](docs/architecture/ARCHITECTURAL_DECISIONS.md).
 
@@ -367,7 +375,7 @@ Every new device does code 1 once. Then:
 
 | To add | How |
 |---|---|
-| **Your own tablet** (same family: it sees, follows and cancels the same questions) | On the paired phone: menu → **Spark** → **Link my phone or tablet**. On the tablet: menu → **Spark**, enter the code → **Pair** (5 minutes) |
+| **Your own tablet** (same family: it sees, follows and cancels the same questions) | On the paired phone: menu → **Your machine** → **Link my phone or tablet**. On the tablet: menu → **Your machine**, enter the code → **Pair** (5 minutes) |
 | **Another person** (their own family: they see none of your questions) | Console → **Add a phone** again; they scan both codes |
 
 A family holds at most 6 devices. `nsf pocket list-pairings` shows them and `nsf pocket erase-pairing LABEL [--family]` removes one or a whole family.
@@ -378,7 +386,7 @@ A family holds at most 6 devices. `nsf pocket list-pairings` shows them and `nsf
 2. **Tablet:** menu → **Research**: the question appears within 10 seconds. **Open** follows it.
 3. **The report:** the model-written answer first (with a model configured), each sentence with its [n] citations and claim states; then the extractive summary with quoted evidence and dated sources.
 
-Any device of the family can cancel, continue or review a question. If the phone loses its connection, the question waits on the phone, the line above the ask box says **Waiting to send** with the question, and it goes out by itself, once, when the host can be reached again (or tap **Send now**). A family may submit 10 questions an hour. Pocket refuses questions that contain e-mail addresses, phone numbers, network addresses, file paths, secrets or names the owner marked private.
+Any device of the family can cancel, continue or review a question. If the phone loses its connection, the question waits on the phone, the line above the ask box says **Waiting to send** with the question, and it goes out by itself, once, when your machine can be reached again (or tap **Send now**). A family may send 10 questions an hour. Pocket refuses questions that contain e-mail addresses, phone numbers, network addresses, file paths, secrets or names the owner marked private.
 
 ### Just exploring? (no phone)
 
@@ -395,7 +403,7 @@ This path changes nothing outside the new file: it starts no service and turns o
 <details>
 <summary><b>Manual setup (what <code>nsf setup</code> does, one command at a time)</b></summary>
 
-Replace `spark` and `192.168.1.20` with your host's name and LAN address (`ip -o addr show scope global`).
+Replace `mymachine` and `192.168.1.20` with your machine's name and LAN address (`ip -o addr show scope global`).
 
 ```sh
 export NSF_DB=/secure/nsf/individual.sqlite
@@ -403,7 +411,7 @@ nsf init                                      # refuses to overwrite an existing
 nsf web config --enable --pocket-research     # both switches
 
 P=~/.config/neuroscifi/pocket
-nsf pocket tls init --out $P/tls --name spark --name spark.local --name localhost \
+nsf pocket tls init --out $P/tls --name mymachine --name mymachine.local --name localhost \
   --name 192.168.1.20 --name 127.0.0.1
 nsf pocket tls export-ca --file $P/neuroscifi-ca.crt --der   # Android
 nsf pocket tls export-ca --file $P/neuroscifi-ca.pem         # iPhone and iPad accept either
@@ -432,8 +440,8 @@ nsf web autonomy enable                       # research on its own, recorded as
 | … "… is not installed: it needs a download of about N GB from the internet, which needs your yes" | Setup ran without a terminal: `nsf setup --yes` downloads it and starts it (with no setup record, the line names `nsf services fetch NAME --yes`); `nsf services fetch` downloads and starts nothing |
 | … "the download of … did not finish" | `nsf services fetch` (or `nsf setup --yes`) again: it resumes where it stopped and checks every file |
 | … "the search engine runs on another port; research is not pointed at it" | Another container or setting moved it: `nsf services restart search`, then `nsf setup` |
-| `search` **skipped**: "web access is off, as you set it …" | Your own setting, not a fault: `nsf web config --enable`, then `nsf setup`. `nsf start` says the same in one line |
-| `search` **skipped**: "left as you set it: research does not use the search engine …" | You emptied the search address: `nsf web searxng start` points research at it again. `nsf start` leaves it stopped for the same reason |
+| `search` **skipped**: "web access is off …" | Not a fault: the line says why (your own setting, a restore or a damaged setting) and how to turn it on (`nsf web config --enable`, or the repair it names), then `nsf setup`. `nsf start` says the same in one line |
+| `search` **skipped**: "research does not use the search engine, as you chose …" | You emptied the search address: `nsf web searxng start` points research at it again. `nsf start` leaves it stopped for the same reason |
 | "the setup record is not used: PATH must belong to this user and be writable only by it" | `chmod 600` the file (`nsf services`, `nsf setup` and `nsf start` all refuse a record that another user owns or could write) |
 | … "… does not match the pinned sha256 (it is damaged or was changed)" | Setup did not start that service. Delete the file it names, then `nsf services fetch NAME`; `nsf services verify` checks every file again |
 | … "the container image … is not on this computer; get it with: docker pull …" | Run the `docker pull` line it prints, or `nsf services fetch NAME` (the deploy scripts and `nsf web searxng start` never pull) |
@@ -449,7 +457,7 @@ nsf web autonomy enable                       # research on its own, recorded as
 | After a reload, Pocket shows "Not paired" | The pairing lived in tab memory: pair again and keep it in the vault |
 | The console tab shows no session after a reload | Open the URL in the URL file again |
 | `Address already in use` | Stop the other process, or `nsf setup --port N` |
-| No test push; the bridge prints `answered 410` | The push service had not finished registering (up to about 20 s); the host retries. On iOS, use the Home Screen app |
+| No test push; the bridge prints `answered 410` | The push service had not finished registering (up to about 20 s); your machine retries. On iOS, use the Home Screen app |
 | A node's session action answers `reenrol` | Enrol the node again from its Research panel |
 | Brave: `"key": "missing"`, `"insecure"`, `off` or `rate_limited` | Store the key as the worker's user; `chmod 600` it; raise `daily_provider_queries.brave` from 0; or wait for the next UTC day |
 
@@ -475,7 +483,7 @@ On the DGX Spark, with the memory models stopped:
   search  ready. The search engine: research looks things up on the web through your own search engine.
   model   ready. The local model: answers and research are written on this computer.
   memory  stopped. Memory by meaning: memory finds a fact asked in other words. Run: nsf services start memory
-  voice   ready. Voice: you can talk to NeuroSciFi and hear it answer.
+  voice   ready. Voice: you can talk to your Neuro agent and hear the answers.
 ```
 
 <details>
@@ -543,11 +551,11 @@ nsf web memory                                               # the switch, healt
 nsf web memory config --disable                              # back to the word ranking
 ```
 
-By default one process serves both models (measured on the DGX Spark: about 4.3 GiB, ready in about 10 s, a lookup in about 0.1 s); `NSF_MEMORY_SERVER=vllm` in `deploy/memory/memory.env` restores two vLLM servers ([evidence](docs/quality/evidence/open_items_memory_server.json)). The process that holds the models and their key has no network at all; a small forwarder publishes its two ports on this computer (`NSF_MEMORY_EGRESS=bridge` goes back to one networked container; [evidence](docs/quality/evidence/remaining_memory_server.json)). No vector is written to disk, memory text never leaves the host without the owner's authorisation, and any failure falls back to the word ranking with the reason. Details: [Memory integration](docs/web-cortex/MEMORY_INTEGRATION.md).
+By default one process serves both models (measured on the DGX Spark: about 4.3 GiB, ready in about 10 s, a lookup in about 0.1 s); `NSF_MEMORY_SERVER=vllm` in `deploy/memory/memory.env` restores two vLLM servers ([evidence](docs/quality/evidence/open_items_memory_server.json)). The process that holds the models and their key has no network at all; a small forwarder publishes its two ports on your machine (`NSF_MEMORY_EGRESS=bridge` goes back to one networked container; [evidence](docs/quality/evidence/remaining_memory_server.json)). No vector is written to disk, memory text never leaves your machine without the owner's authorisation, and any failure falls back to the word ranking with the reason. Details: [Memory integration](docs/web-cortex/MEMORY_INTEGRATION.md).
 
 ### Voice (Whisper ASR and Kokoro TTS)
 
-You can talk to NeuroSciFi and hear it answer. Setup downloads Whisper large-v3-turbo and Kokoro-82M (2.0 GB) into `~/.local/share/neuroscifi/models/whisper-large-v3-turbo` and `kokoro-82m`, builds the two images from the pinned vLLM base (`deploy/voice/run.sh build`), starts both and waits until they answer. By hand, with the weights in place:
+You can talk to your Neuro agent and hear the answers. Setup downloads Whisper large-v3-turbo and Kokoro-82M (2.0 GB) into `~/.local/share/neuroscifi/models/whisper-large-v3-turbo` and `kokoro-82m`, builds the two images from the pinned vLLM base (`deploy/voice/run.sh build`), starts both and waits until they answer. By hand, with the weights in place:
 
 ```sh
 deploy/voice/run.sh build && deploy/voice/run.sh start all
@@ -559,7 +567,7 @@ Use the **Voice** view in the console or Pocket and run the [Voice check](docs/v
 
 ### Research on its own, nodes and resources
 
-Research on its own is on after `nsf setup`, recorded as the owner's enable with who (`owner:setup`) and when; `nsf setup --no-autonomy` leaves it off. A new individual made with `nsf init` starts with it off, and once you turn it off, a later `nsf setup` keeps it off ("kept off as you set it"). It looks only into open questions your own records give a reason for, within its own daily budget, separate from yours: at most 20 searches, 60 pages, 30 minutes of active time, $1 and 2 tasks at a time per UTC day. Its findings reach you as questions; nothing is promoted on its own. `nsf quiet on` stops everything done unasked at once.
+Research on its own is on after `nsf setup`, recorded as the owner's enable with who (`owner:setup`) and when; `nsf setup --no-autonomy` leaves it off. A new individual made with `nsf init` starts with it off, and once you turn it off, a later `nsf setup` keeps it off ("kept off, as you chose"). It looks only into open questions your own records give a reason for, within its own daily budget, separate from yours: at most 20 searches, 60 pages, 30 minutes of active time, $1 and 2 tasks at a time per UTC day. Its findings reach you as questions; nothing is promoted on its own. `nsf quiet on` stops everything done unasked at once.
 
 ```sh
 nsf web autonomy status          # on or off, budgets, refusals, recent decisions
@@ -602,7 +610,7 @@ nsf explain bench                                    # supporting and counter ev
 
 ### The design question
 
-> *A camera is silently remounted while a person keeps saying "left". What should the individual do?*
+> *A camera is silently remounted while a person keeps saying "left". What should your Neuro agent do?*
 
 ```mermaid
 flowchart LR
@@ -650,7 +658,7 @@ The prototype's learner is kept unchanged as `python -m neuroscifi.legacy_live`,
 
 ### Upgrading an individual you already have
 
-The file format is now schema 19 (17 adds an empty store for imagined content, never evidence: [ADR-049](docs/architecture/ARCHITECTURAL_DECISIONS.md); 18 adds empty tables for knowledge premises, re-check marks, reflections and the improvement ledger, ADR-055; 19 adds one index. At the shipped defaults nothing changes in what the individual researches, answers or believes). The first command that opens an individual made by older software upgrades it, so read [Migrations](docs/operations/MIGRATIONS.md) section 2 first and take a checkpoint. At that first open, once and recorded:
+The file format is now schema 19 (17 adds an empty store for imagined content, never evidence: [ADR-049](docs/architecture/ARCHITECTURAL_DECISIONS.md); 18 adds empty tables for knowledge premises, re-check marks, reflections and the improvement ledger, ADR-055; 19 adds one index. At the shipped defaults nothing changes in what your Neuro agent researches, answers or believes). The first command that opens an individual made by older software upgrades it, so read [Migrations](docs/operations/MIGRATIONS.md) section 2 first and take a checkpoint. At that first open, once and recorded:
 
 - an individual still on the original graph rule (`gate-v1`) moves to `best-learner-v1`, and an active graph that predicts worse than no graph at all is archived (nothing is deleted);
 - datasets you forgot under an earlier version lose the graph weights learned from them, as a forget now does.
@@ -663,7 +671,7 @@ nsf graph migration undo --db FILE --owner-approved    # put the old rule and gr
 
 ## Pocket, the phone interface
 
-Pocket opens on **Presence**: the entity, and under it the ask box once the device is paired and its host allows research from Pocket (the standard install does), the same box as the console's (a field, a microphone icon and Send; [See it in action](#see-it-in-action) says what the microphone icon does on a phone). The header shows the brain emblem, which returns to Presence, the small entity on the pages that do not show it themselves, and the menu button; the menu lists **Presence**; **Research**, when the paired host offers research or this device holds saved answers or questions waiting to send; **Voice**, when the paired host offers it; **Field session**, **Memory**, **Evening review**, **Spark** (pairing, linked devices, notices) and **Appearance**. While sensing, dictation or the voice microphone is on, a chip in the header says so on every page and opens a short list with that capture's own stop; changing page never starts or stops a capture.
+Pocket opens on **Presence**: the entity, and under it the ask box once the device is paired and your machine allows research from Pocket (the standard install does), the same box as the console's (a field, a microphone icon and Send; [See it in action](#see-it-in-action) says what the microphone icon does on a phone). The header shows the brain emblem, which returns to Presence, the small entity on the pages that do not show it themselves, and the menu button; the menu lists **Presence**; **Research**, when your machine offers research or this device holds saved answers or questions waiting to send; **Voice**, when your machine offers it; **Field session**, **Memory**, **Evening review**, **Your machine** (pairing, linked devices, notices) and **Appearance**. While sensing, dictation or the voice microphone is on, a chip in the header says so on every page and opens a short list with that capture's own stop; changing page never starts or stops a capture.
 
 Run `nsf pocket serve`, open `http://localhost:8765` on that computer, and try a sound or light check. Sensors start off, and nothing leaves the device before pairing. The field workspace works offline, and its optional vault combines sound or device metrics with a goal, a prediction and later feedback. For phones and tablets, follow the [Quick start](#quick-start); the **[Pocket guide](mobile/README.md)** covers the native collectors, offline use and privacy controls.
 
@@ -681,7 +689,7 @@ Pages are read four at a time, with identical outcomes to one at a time; a cance
 
 ## Files in, results out (Project OMNIMIND)
 
-Hand NeuroSciFi a file and it says what the file is and what it could read from it. Ask for a result and it decides the form, makes it and checks it. This is part of `main` (schema 21) and on in the standard install: the commands below work in any individual, the console's "Made and kept" view is on, and `nsf setup` turns on handing files over from the console page and remembering which results you keep, each recorded as the owner's choice.
+Hand your Neuro agent a file, and you are told what the file is and what can be read from it. Ask for a result, and your Neuro agent decides the form, makes it and checks it. This is part of `main` (schema 21) and on in the standard install: the commands below work in any individual, the console's "Made and kept" view is on, and `nsf setup` turns on handing files over from the console page and remembering which results you keep, each recorded as the owner's choice.
 
 Turn them off with `nsf config --console-artifact-upload off` and `nsf config --form-learning off`; a later `nsf setup` keeps off what you turned off, and `nsf setup --without files` declines both from the start. Using what was remembered to choose the form of a result stays your own switch (`nsf config --form-learning apply`), because that learner's examination established nothing (the last row of the table below). An individual made without `nsf setup` starts with upload and remembering off.
 
@@ -711,7 +719,7 @@ nsf artifact forget ID                                   # gone, with everything
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/omnimind-chart-dark.png">
-  <img src="docs/assets/screenshots/omnimind-chart-light.png" alt="A bar chart of visitors by month that NeuroSciFi made from the table, marked Made by NeuroSciFi, not evidence, with the line that an independent reader checked it">
+  <img src="docs/assets/screenshots/omnimind-chart-light.png" alt="A bar chart of visitors by month that your Neuro agent made from the table, marked Made by NeuroSciFi, not evidence, with the line that an independent reader checked it">
 </picture>
 <br><b>A result, made and checked.</b> Asked to "compare visitors by month", it made a bar chart, marked it "not evidence" and had an independent reader check the file.
 </td>
@@ -720,7 +728,7 @@ nsf artifact forget ID                                   # gone, with everything
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/omnimind-relate-dark.png">
-  <img src="docs/assets/screenshots/omnimind-relate-light.png" alt="A document NeuroSciFi made from the table and the report: its section How the sources relate says the two agree on 12 rows, with the line that such answers are shown only and never stored">
+  <img src="docs/assets/screenshots/omnimind-relate-light.png" alt="A document your Neuro agent made from the table and the report: its section How the sources relate says the two agree on 12 rows, with the line that such answers are shown only and never stored">
 </picture>
 <br><b>Two sources, compared by measurement.</b> The report states 12 rows and the reader counted 12. The answer is shown only, never stored.
 </td>
@@ -756,7 +764,7 @@ Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.
 |---|---|
 | **Loopback by default** | The console listens on 127.0.0.1 with a one-time session token and Host and Origin checks. SearXNG (8888), vLLM (8811), ASR (18431), TTS (18432) and the memory server (18441, 18442) are published on 127.0.0.1 only; the run scripts refuse any other bind. Containers run read-only, without capabilities, from digest-pinned images; keys are generated outside git (0600). The run scripts send a key only to their own container's port; the services do not yet check who holds the answer model's port while it is stopped ([open item](docs/acceleration/ENGINEERING_PLAN.md)). |
 | **On by the owner's recorded choice, off in one command** | `nsf setup` turns on web access, Pocket research, autonomy, upload of files from the console and remembering which results you keep, each recorded with who and when. Each turns off in one command (`nsf web config --disable`, `nsf web config --no-pocket-research`, `nsf web autonomy disable`, `nsf config --console-artifact-upload off`, `nsf config --form-learning off`; `nsf setup --no-autonomy` and `--without files` leave them off from the start), and a later `nsf setup` keeps off what you turned off. Push, JavaScript rendering, remote inference, idle unloading and audio retention stay off unless you ask (`--push`, `--idle`). An individual made without `nsf setup` starts with all of them off. News rendering for a person's news question is on with web access (`--no-news-render`). |
-| **Paired devices are checked both ways** | HTTPS from a private CA limited to its names; each device pins the host's key and refuses any reply without a valid signature; a node signs its requests with a key the owner enrolled. |
+| **Paired devices are checked both ways** | HTTPS from a private CA limited to its names; each device pins your machine's key and refuses any reply without a valid signature; a node signs its requests with a key the owner enrolled. |
 | **Consent before capture** | The microphone needs recorded consent per device, a visible indicator and the single capture lease; the server refuses audio otherwise. |
 | **No raw audio by default** | Audio stays in memory per utterance (at most 30 s); retention is an owner setting with a 1–168 h TTL. |
 | **Evidence over generation** | Model text never changes a claim's state or becomes knowledge; web text never edits a belief, graph or weight. Sensitive voice commands need a same-session confirmation within 60 s. |
@@ -769,7 +777,7 @@ Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.
 | Search queries, after the privacy screen and local-context stripping | SearXNG's upstream engines, Brave with a key, the structured APIs | Web access on |
 | Page fetches with an honest User-Agent, robots.txt respected | The sites read | Web access on |
 | A news page's own sub-requests, rendered in the Chromium sandbox | That news site and the hosts it loads | A person's news question, one page per task |
-| An **empty** push (the service learns the device's push address, the host's public IP and VAPID key, and the time) | The device browser's push service only, over pinned HTTPS | Push turned on |
+| An **empty** push (the service learns the device's push address, your machine's public IP and VAPID key, and the time) | The device browser's push service only, over pinned HTTPS | Push turned on |
 | Model prompts, privacy-screened; private memory needs a second authorisation | A model endpoint off this host | Only with `nsf llm config --remote-allowed` (https) |
 
 Pocket traffic stays between the host and your devices. The individual, audio, transcripts, keys and model weights stay on the host.
@@ -844,7 +852,7 @@ python scripts/guard_differential.py compare   # the answer guard against its at
 | Answer guard differential | 1,937 inputs against the attack-tested reference: 0 unexplained differences, every change stricter or a proven exact restatement |
 | Two-account install (`scripts/two_account_check.py`) | 57 of 57 checks with two real accounts, planted-link attacks included |
 
-CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. A second workflow runs platform probes on GitHub's macOS machines on every push and, on `main` and every night, the same tests there; it is for information only (its probe job fails only when a probe itself breaks) and is not a check a change must pass to merge ([what it records](docs/platform/evidence/macos-ci/README.md)). Its first run, on GitHub's own macOS machine and not on a Mac Studio: 13,398 of the tests passed there, 470 did not and 52 were skipped, before any macOS work on them. Verified on the DGX Spark without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results)), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
+CI runs the quality gate, the simulated milestones and the browser tests with an accessibility check on every push and pull request. A second workflow runs platform probes on GitHub's macOS machines on every push, and the same tests there every night and when started by hand; it is for information only (its probe job fails only when a probe itself breaks) and is not a check a change must pass to merge ([what it records](docs/platform/evidence/macos-ci/README.md)). Its first run, on GitHub's own macOS machine and not on a Mac Studio: 13,398 of the tests passed there, 470 did not and 52 were skipped, before any macOS work on them. Verified on the DGX Spark without root: the units' sandbox enforced by the kernel ([hardening](docs/operations/HARDENING_VERIFICATION.md)), Pocket's TLS chain with negative controls ([TLS](docs/operations/TLS.md#3-verified-on-the-reference-host-2026-11-22)), LUKS2 storage and zram swap, a 7-day accelerated autonomy soak ([soak](docs/autonomy/RESEARCH_POLICY.md#9-soak-results)), a live remote-inference contract ([remote inference](docs/architecture/COGNITIVE_INFERENCE.md#8-remote-providers-live-contract-2026-11-22)) and push through Google's FCM.
 
 Release status: [0.7.0 release acceptance](docs/qa/V0.7.0_RELEASE_ACCEPTANCE.md). All simulated results specify their hidden variables, source graphs and assumptions in code; the reference model, the sensory front end and the graph benchmark are separate components, and their results do not amount to an integrated human-level system.
 

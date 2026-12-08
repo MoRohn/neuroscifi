@@ -18,6 +18,7 @@ from pathlib import Path
 import struct
 import sys
 import threading
+import socketserver
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -188,6 +189,15 @@ class Handler(BaseHTTPRequestHandler):
                    {"X-Synthesis-Seconds": f"{took:.4f}", "X-Audio-Seconds": f"{seconds:.3f}"})
 
 
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        """Bind without HTTPServer's reverse name lookup (a slow one stalls the start); a copy of
+        src/neuroscifi/localserver.py, which this container cannot import."""
+        host = self.server_address[0]
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = host, self.server_address[1]
+
+
 def main():
     key_file = os.environ.get("NSF_TTS_API_KEY_FILE")
     key = os.environ.get("NSF_TTS_API_KEY") or (Path(key_file).read_text().strip() if key_file else "")
@@ -201,7 +211,7 @@ def main():
         import torch
         torch.set_num_threads(int(threads))
     state = State(key, lambda: Engine(model_dir, device))
-    server = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("NSF_TTS_PORT", "8000"))), Handler)
+    server = Server(("0.0.0.0", int(os.environ.get("NSF_TTS_PORT", "8000"))), Handler)
     server.daemon_threads = True
     server.state = state
     threading.Thread(target=state.load, daemon=True).start()

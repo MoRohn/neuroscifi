@@ -141,7 +141,7 @@ def _validate(name, value):
                                       or not 1 <= value <= MAX_AUDIO_TTL_HOURS):
         raise ValidationError(f"audio_ttl_hours must be an integer from 1 to {MAX_AUDIO_TTL_HOURS}")
     if name in ("asr_url", "tts_url", "personaplex_url") and (not isinstance(value, str) or not loopback_url(value)):
-        raise ValidationError(f"{name} must be an http(s) URL on a loopback address (speech stays on this host)")
+        raise ValidationError(f"{name} must be an http(s) URL on a loopback address (speech stays on this machine)")
     if name in ("asr_model",) and (not isinstance(value, str) or not 0 < len(value) <= 128):
         raise ValidationError("asr_model must be a non-empty string")
     if name == "key_file" and value is not None and (not isinstance(value, str) or not value):

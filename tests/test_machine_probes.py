@@ -186,9 +186,12 @@ def sigterm():
 
 
 def test_the_probes_are_the_briefs_and_five_of_them_change_the_machine():
+    """MS-05's fifteen, MS-15.0's http_server_start (the 35 s server start of the first macOS run) and MS-15.1's
+    tmp_group (the group of a new folder in the temporary folder), which read only."""
     assert set(ALL) == {"rlimits", "flock_dirfd", "af_unix", "fullfsync", "start_method", "numerics", "memory_facts",
                         "sandbox", "metal", "hostname", "sudo_and_accounts", "listener_owner", "peer_credentials",
-                        "launchd", "bash32"}
+                        "launchd", "bash32", "http_server_start", "tmp_group"}
+    assert len(ALL) == 17
     assert set(common.DESTRUCTIVE) == {"sudo_and_accounts", "listener_owner", "peer_credentials", "launchd", "bash32"}
     assert probe_text("bash32", "sh") and probe_text("bash32_guard", "sh")
 
@@ -206,7 +209,7 @@ def test_run_probe_refuses_a_destructive_probe_with_a_path_that_finds_commands(n
 STARTS_PROCESSES = {"run_probe", "run_tool", "bash_guard", "run_bash32_unset", "run_all", "start_fake",
                     "test_every_macos_job_first_records_its_machine_as_valid_json"}
 NAMES_PROBE_FILES = {"<module>", "probe_text", "run_probe", "run_tool", "bash_guard", "run_bash32_unset",
-                     "fake_folder", "run_all", "start_fake"}
+                     "fake_folder", "run_all", "start_fake", "chmod_shim"}
 IMPORTS = {"ast", "importlib.util", "json", "os", "platform", "pwd", "re", "shutil", "signal", "socket", "subprocess",
            "sys", "time", "pathlib", "types", "pytest"}
 SUBPROCESS_DATA = {"PIPE", "DEVNULL", "STDOUT", "TimeoutExpired"}
@@ -288,6 +291,30 @@ def _problems(tree: ast.Module) -> list:
     return problems
 
 
+def chmod_shim(tmp_path: Path) -> Path:
+    """A folder with a sitecustomize that makes os.chmod raise EPERM for a set-group mode, for a child's PYTHONPATH."""
+    shim = empty_folder(tmp_path, "shim")
+    (shim / "sitecustomize.py").write_text(
+        "import os\nreal = os.chmod\n\n\ndef chmod(path, mode, *args, **kwargs):\n"
+        "    if mode & 0o2000:\n        raise PermissionError(1, 'refused')\n"
+        "    return real(path, mode, *args, **kwargs)\n\n\nos.chmod = chmod\n")
+    return shim
+
+
+def test_tmp_group_still_prints_its_record_when_chmod_answers_with_an_error(tmp_path):
+    """A system may refuse the set-group chmod instead of dropping the bit silently. The child process gets
+    chmod_shim's folder on PYTHONPATH, so os.chmod raises EPERM for a set-group mode: the probe records the errno name and still
+    measures the other facts."""
+    shim = chmod_shim(tmp_path)
+    record, _ = run_probe("tmp_group", probe_env(tmp_path, PYTHONPATH=str(shim)))
+    assert record["status"] == "ok"
+    for scenario in ("in_the_temp_folder_as_it_comes", "after_chown_to_the_effective_group"):
+        facts = record["facts"][scenario]
+        assert facts["chmod_2770_error"] == "EPERM" and "set_group_bit_stays_after_chmod_2770" not in facts, facts
+        assert isinstance(facts["file_has_the_folders_group"], bool)
+        assert isinstance(facts["folder_group_is_the_temp_folders_group"], bool)
+
+
 def test_no_test_reaches_a_probe_but_through_the_listed_helpers():
     """Structural, over this file's syntax tree: the probe folder and probe file names are named only by the helpers
     that read a probe's text (probe_text) or run one (run_probe, refusing first; the fake-probe runs, run_all with
@@ -334,6 +361,14 @@ def test_every_probe_has_a_main_and_prints_one_record_and_nothing_of_the_environ
         assert lead == REFUSAL_LEAD and colon and set(listed.split("; ")) <= set(REASONS.values()), record["facts"]
         assert out.count(record["facts"]["reason"]) == 1
         searched = out.replace(record["facts"]["reason"], "")
+    # The same for a case a read-only probe did not run: its reason is one of the program's fixed sentences (it too
+    # says "runner"; this failed on GitHub's Linux runner on the push that added http_server_start). It is held to
+    # be exactly that sentence, once, and then left out of the search.
+    for case, fact in record["facts"].items():
+        if isinstance(fact, dict) and "not_run" in fact:
+            assert fact == {"answered": False, "not_run": common.HOSTED_ONLY_CASES[case]}, fact
+            assert searched.count(fact["not_run"]) == 1
+            searched = searched.replace(fact["not_run"], "")
     # the whole record, `machine` included: never the account, its home or the host's name (any case)
     account = pwd.getpwuid(os.getuid())
     hosts = {n for full in (platform.node(), socket.gethostname()) for n in (full, full.split(".")[0])}
@@ -341,6 +376,96 @@ def test_every_probe_has_a_main_and_prints_one_record_and_nothing_of_the_environ
         if len(private) >= 4:                                         # a 1-3 letter name could match by chance
             assert private.lower() not in searched.lower(), f"{name} printed {private!r}"
     assert all(quad.startswith("127.") for quad in re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", out))
+
+
+HTTP_CASES = ("getfqdn_loopback", "getfqdn_own_name", "threading_http_server", "tcp_server")
+HOSTED_EVIDENCE = {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"}
+# A test-owned stand-in that every Python process started with its folder on PYTHONPATH loads (site imports it):
+# it logs each name-service call of the socket module as loopback, OWN (this computer's own name, or none given) or
+# other, and refuses, without making it, every call that is not about 127.0.0.1. The probe knows nothing of it.
+RESOLVER_GUARD = "sitecustomize.py"
+RESOLVER_GUARD_SOURCE = '''import os
+import socket
+from pathlib import Path
+
+LOG = Path(__file__).with_name("resolver-calls.log")
+OWN = {n.lower() for n in ("", "0.0.0.0", "::", socket.gethostname(), socket.gethostname().split(".")[0])}
+
+
+def _kind(value):
+    value = value[0] if isinstance(value, tuple) else value
+    text = (value.decode() if isinstance(value, bytes) else "" if value is None else str(value)).strip()
+    return "loopback" if text in ("127.0.0.1", "localhost") else "OWN" if text.lower() in OWN else "other"
+
+
+def _guarded(name, real):
+    def call(*args, **kwargs):
+        kind = _kind(args[0] if args else "")
+        with LOG.open("a") as log:
+            log.write(f"{os.getpid()} {name} {kind}\\n")
+        if kind != "loopback":
+            raise OSError("the test's stand-in refused a name-service call that is not about 127.0.0.1")
+        return real(*args, **kwargs)
+    return call
+
+
+for _name in ("getfqdn", "gethostbyaddr", "gethostbyname", "gethostbyname_ex", "getaddrinfo", "getnameinfo"):
+    setattr(socket, _name, _guarded(_name, getattr(socket, _name)))
+'''
+
+
+def test_only_the_hosted_runners_evidence_adds_the_own_name_case():
+    """The case list is a pure function of the evidence: the hosted runner's variables are shown to it here, never
+    to a real run."""
+    assert common.cases_to_run(HTTP_CASES, HOSTED_EVIDENCE) == list(HTTP_CASES)
+    off = [case for case in HTTP_CASES if case != "getfqdn_own_name"]
+    for evidence in ({}, {"GITHUB_ACTIONS": "true"}, {**HOSTED_EVIDENCE, "RUNNER_ENVIRONMENT": "self-hosted"}):
+        assert common.cases_to_run(HTTP_CASES, evidence) == off, evidence
+    assert set(common.HOSTED_ONLY_CASES) == {"getfqdn_own_name"}
+
+
+def test_off_a_hosted_runner_the_http_server_probe_never_asks_for_this_computers_name(tmp_path):
+    """One real run with the test's environment (no GITHUB_ACTIONS), under the resolver stand-in: the own-name case is
+    recorded as not run, the only name-service calls of the probe and its children are about 127.0.0.1 (cases a and
+    c, twice each: so the stand-in was in the children), and the run takes no longer than its measured cases and
+    3 s (the own-name lookup took 5 s a call on the machine this was written on). The facts hold numbers and
+    booleans only, but for that fixed reason: a name a lookup returned would be a string."""
+    guard = empty_folder(tmp_path, "resolver-guard")
+    (guard / RESOLVER_GUARD).write_text(RESOLVER_GUARD_SOURCE)
+    start = time.monotonic()
+    record, _ = run_probe("http_server_start", probe_env(tmp_path, PYTHONPATH=str(guard)))
+    elapsed = time.monotonic() - start
+    calls = [line.split()[1:] for line in (guard / "resolver-calls.log").read_text().splitlines()]
+    assert calls.count(["getfqdn", "loopback"]) == 4 and all(kind == "loopback" for _, kind in calls), calls
+    facts = record["facts"]
+    assert record["status"] == "ok" and set(facts) == {"limit_s_per_child", *HTTP_CASES}
+    assert facts["getfqdn_own_name"] == {"answered": False, "not_run": common.HOSTED_ONLY_CASES["getfqdn_own_name"]}
+    measured = sum(facts[case]["child_ms"] for case in HTTP_CASES if case != "getfqdn_own_name") / 1000
+    assert elapsed < measured + 3, (elapsed, measured)
+    assert 4 * facts["limit_s_per_child"] < 300                               # run_all's limit for one probe
+    # its worst case on the runner (four children at their limit) is in the sum the probe step's limit rests on
+    assert f"http_server_start {4 * facts['limit_s_per_child']};" in " ".join(common.__doc__.split())
+
+    def leaves(value):
+        if isinstance(value, dict):
+            for inner in value.values():
+                yield from leaves(inner)
+        else:
+            yield value
+
+    assert all(isinstance(leaf, (bool, int, float)) for leaf in leaves({**facts, "getfqdn_own_name": {}})), facts
+    for case in HTTP_CASES:
+        if case == "getfqdn_own_name":
+            continue
+        fact = facts[case]
+        assert fact["answered"] is True and fact["stopped_at_limit"] is False, fact
+        assert set(fact) == {"answered", "stopped_at_limit", "child_ms", "first", "second"}
+        for step in ("first", "second"):
+            expected = {"ms"} if case == "tcp_server" else {"ms", "result"}
+            assert set(fact[step]) == expected and fact[step]["ms"] >= 0, fact
+            if "result" in fact[step]:
+                assert set(fact[step]["result"]) == {"is_the_address", "is_localhost", "is_gethostname", "has_a_dot",
+                                                     "ends_with_local"}
 
 
 def test_the_host_name_and_the_home_folder_are_scrubbed_from_machine_and_error_texts():
@@ -760,6 +885,17 @@ def test_the_junit_summary_gives_each_rows_counts_and_the_failing_ids():
                        "- error `tests.voice.test_beta::test_setup_breaks` (top-level-voice)"]
 
 
+def test_the_junit_summary_counts_a_case_with_captured_output_and_prints_none_of_that_output():
+    """The macOS suite's JUnit file carries what failing (and skipped) tests printed, in system-out and system-err.
+    The fixture's failed and skipped cases have such elements: they count as before, and the summary prints test
+    names and counts only, never captured text (which may hold the machine's paths)."""
+    raw = (DATA / "macos-suite-top-level-voice" / "junit-top-level-voice.xml").read_text()
+    assert raw.count("<system-out>") == 2 and raw.count("<system-err>") == 1
+    text = junit_summary(DATA)
+    assert "| top-level-voice | 2 | 2 | 1 | 1 |" in text
+    assert "CAPTURED" not in text and "Captured" not in text and "/Users/" not in text
+
+
 def test_the_junit_summary_lists_at_most_200_failing_tests(tmp_path):
     cases = "".join(f'<testcase classname="tests.t" name="test_{k}"><failure message="x"/></testcase>'
                     for k in range(250))
@@ -787,7 +923,7 @@ def test_the_junit_summary_of_an_empty_download_names_every_row(tmp_path):
 def test_collect_merges_a_runs_probes_and_machines_into_one_evidence_file(tmp_path):
     folder = tmp_path / "run"
     machine = {"ImageOS": "macos26", "ImageVersion": "20261201.1", "ProductVersion": "26.1", "uname_m": "arm64",
-               "date": "2026-12-05T03:17:00Z", "job": "probes"}
+               "date": "2026-12-05T03:17:00Z", "job": "probes", "python": PYTHON_VERSION}
     (folder / "macos-probes" / "probe-out").mkdir(parents=True)
     (folder / "macos-probes" / "machine.json").write_text(json.dumps(machine))
     (folder / "macos-suite-mcs-1of2").mkdir()
@@ -807,6 +943,8 @@ def test_collect_merges_a_runs_probes_and_machines_into_one_evidence_file(tmp_pa
                              "only_safe"}
     assert evidence["image"] == {"ImageOS": "macos26", "ImageVersion": "20261201.1"}
     assert set(evidence["machines"]) == {"macos-probes", "macos-suite-mcs-1of2"} and not evidence["images_differ"]
+    assert evidence["machines"]["macos-probes"] == machine                  # every key carried, the venv's python too
+    assert evidence["machines"]["macos-suite-mcs-1of2"]["python"] == PYTHON_VERSION
     assert evidence["probes"] == {"af_unix": record} and evidence["statuses"] == {"af_unix": "ok"}
     assert evidence["crashed"] == ["launchd"] and evidence["only_safe"] is False
 
@@ -842,3 +980,13 @@ def test_every_macos_job_first_records_its_machine_as_valid_json(tmp_path):
     assert machine["ImageVersion"] == "20261201.1" and machine["ProductVersion"] == "26.1"
     assert machine["BuildVersion"] == "25B7x" and machine["cpu_brand_string"] == "Apple M1 (Virtual)"
     assert (machine["hw_memsize"], machine["uname_m"], machine["job"]) == ("7516192768", "arm64", "suite x-1of2")
+    # Later in each job, after the checkout copied it into the workspace and the venv exists: the venv's Python
+    # adds its sys.version as "python" (run here with this interpreter as .venv/bin/python).
+    added = re.findall(r"^      - name: record the venv's Python in machine\.json\n        run: (.*)\n", MACOS, re.M)
+    assert len(added) == 2 and added[0] == added[1]
+    (tmp_path / ".venv" / "bin").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin" / "python").symlink_to(sys.executable)
+    done = subprocess.run([shutil.which("bash"), "-e", "-c", added[0]], capture_output=True, text=True, timeout=60,
+                          cwd=tmp_path, env={"PATH": "/usr/bin:/bin"})
+    assert done.returncode == 0, done.stderr
+    assert json.loads((tmp_path / "machine.json").read_text()) == {**machine, "python": sys.version}

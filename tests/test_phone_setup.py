@@ -292,7 +292,7 @@ def test_add_phone_prints_both_codes_and_waits_until_the_phone_pairs(running, ca
     monkeypatch.setattr(bridge, "invitation_status", lambda db, ident: next(states))
     assert cli.main(["add-phone"]) == 0
     out = capsys.readouterr().out
-    assert out.count("▀") > 50 and "1  Trust your Spark" in out and "2  Pair this phone" in out
+    assert out.count("▀") > 50 and "1  Trust your machine" in out and "2  Pair this phone" in out
     assert f":{running.setup_port}/" in out and "Paired." in out
 
 

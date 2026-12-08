@@ -112,6 +112,93 @@
       "rows": [
         "pocket.research.ask"
       ]
+    },
+    {
+      "id": "AGENT-NAME",
+      "date": "2026-12-05",
+      "summary": "The owner's words of 2026-12-05, verbatim, recorded under AGENT-NAME in .omc/handoffs/presence/OWNER_DECISIONS.md: \"The wording referred to here and in general when talking to or about the AI Agent entity should be simplified and default branded as 'the/your Neuro agent'. The entire NeuroSciFi system and entity 'identity' name should have a more customizable and learned process/customized setting that allows users to fully customize and chose a standardized/identity 'Name' for their Neuro agent. It should be something they can chose/decided in the setup and have optionality to change/customize later in their usage of NeuroSciFi.\" The lead's readings, not the owner's words: (1) a sentence that named the one a person talks to ('your Spark' as the one who thinks, 'NeuroSF', 'the individual', 'it' in a menu hint) names it through one of four tokens, {agent}, {Agent}, {agent's}, {Agent's}, shown as 'your Neuro agent' while no name is chosen; (2) only the words of the rows listed change, in the fields listed; what a disclosure promises does not change; (3) sentences whose 'it' or 'its' would point back at the agent are reworded so they read right with a name; (4) the sentences the owner answered before (the terminal's words, O22; the voice check's spoken name, O23; the figure's accessible name) are not changed by this decision; (5) nothing a person could do before is removed.",
+      "fields": [
+        "words",
+        "scripted"
+      ],
+      "rows": [
+        "console.disclose.autonomy",
+        "console.disclose.autonomy-confirm",
+        "console.disclose.voice",
+        "console.disclose.voice-consent",
+        "console.disclose.web-off",
+        "console.recover.web-off",
+        "pocket.disclose.push",
+        "pocket.disclose.research",
+        "pocket.disclose.share-episode",
+        "pocket.disclose.voice",
+        "pocket.disclose.voice-consent",
+        "pocket.notification-open"
+      ]
+    },
+    {
+      "id": "MACHINE-WORDS-2026-12-05",
+      "date": "2026-12-05",
+      "summary": "The owner's words of 2026-12-05, verbatim, recorded under MACHINE-WORDS-2026-12-05 in .omc/handoffs/presence/OWNER_DECISIONS.md: \"The product's own interface should change too with these latest updates to make the system more or less, less tied to a Spark device. While new devices that are compatible with system will surely be created and sold in the near future and present.\" The lead's readings, not the owner's words: (1) the computer that runs NeuroSciFi is called 'your machine' ('the machine', 'this machine'; label 'Your machine'): the lead's word, confirmed by the owner on 2026-12-07; (2) only the words of the rows listed change, in the fields listed; what a disclosure promises does not change; (3) the ask box's accessible name on Pocket becomes the console's, 'Question or objective'; (4) protocol strings, stored names, addresses and hardware facts do not change; (5) nothing a person could do before is removed; (6) where a disclosure shows inside a fold that names the computer, its `shows` names the fold's new summary and nothing else changes.",
+      "fields": [
+        "words",
+        "scripted",
+        "shows"
+      ],
+      "rows": [
+        "console.disclose.nodes",
+        "console.disclose.phone-fingerprint",
+        "console.disclose.voice-check",
+        "console.disclose.voice-check-report",
+        "console.phones",
+        "pocket.disclose.outbox-remove",
+        "pocket.disclose.push-optout",
+        "pocket.disclose.unpair-all",
+        "pocket.disclose.voice-check",
+        "pocket.disclose.voice-check-report",
+        "pocket.disclose.wipe",
+        "pocket.nav",
+        "pocket.pair-nudge",
+        "pocket.recover.daily-budget",
+        "pocket.recover.episode-unreachable",
+        "pocket.recover.later-budget",
+        "pocket.recover.later-error",
+        "pocket.recover.later-off",
+        "pocket.recover.later-pairing",
+        "pocket.recover.later-storage",
+        "pocket.recover.later-unpaired",
+        "pocket.recover.later-unverified",
+        "pocket.recover.no-pin",
+        "pocket.recover.node-clock",
+        "pocket.recover.node-node-revoked",
+        "pocket.recover.node-reenrol",
+        "pocket.recover.node-replayed",
+        "pocket.recover.node-signature-invalid",
+        "pocket.recover.node-signature-required",
+        "pocket.recover.node-unknown-node",
+        "pocket.recover.offline-wait",
+        "pocket.recover.pair-code",
+        "pocket.recover.pair-error",
+        "pocket.recover.pair-family-full",
+        "pocket.recover.pair-unreachable",
+        "pocket.recover.pairing-ended",
+        "pocket.recover.pairing-ended-help",
+        "pocket.recover.private-spark",
+        "pocket.recover.push-limit",
+        "pocket.recover.refused-long",
+        "pocket.recover.refused-private",
+        "pocket.recover.rejected",
+        "pocket.recover.research-storage",
+        "pocket.recover.try-again",
+        "pocket.recover.unreachable",
+        "pocket.recover.unreachable-research",
+        "pocket.recover.unverified",
+        "pocket.recover.writes-storage",
+        "setup.disclose.certificate",
+        "setup.disclose.impostor",
+        "setup.disclose.private",
+        "setup.verify"
+      ]
     }
   ],
   "pages": {
@@ -122,15 +209,15 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "1d208f17338de8bae0766e05f97ee25d276cd043e4c466adef3a77defbc774fe",
-      "words": 1997
+      "words_sha256": "759da9a06e44bbdd5c5b0d9c3c51716760c39dd6628a4fafcd2aac1d427db1ef",
+      "words": 2007
     },
     "src/neuroscifi/pocket/web/index.html": {
-      "words_sha256": "707b328d38bb6880328e5b2bb6d9ea77105dbe3624b0a3103f176bf077fc1b60",
-      "words": 695
+      "words_sha256": "a1290bd7839b96aa1113c22c56c5e37270e33c13b1c5dfbeeebb74c2713de9a2",
+      "words": 696
     },
     "src/neuroscifi/pocket/web/setup.html": {
-      "words_sha256": "d3b1a4968c9954656a31f296ee962fdebc0854c78371e8481f11e6c1b1bb820a",
+      "words_sha256": "e06997b3a4f9ed16dc1d3ca314d404b391f88eed1185c5dcbb36cd571482d0b0",
       "words": 377
     },
     "src/neuroscifi/presence/web/gallery.html": {
@@ -532,6 +619,550 @@
       "reason": "ASK-SIMPLE (\"make it all less clunky\"; fix round 2 of ASK-B, the lead's decision): \"Submit\" is gone from what a person reads or hears on Pocket, whose control is Send (named as the console's, Start research): the shared link's question is there for you to review and send.",
       "decision": "ASK-SIMPLE",
       "approved_by_owner_on": "2026-12-04"
+    },
+    {
+      "row": "console.phones",
+      "field": "scripted",
+      "item": "Check it is really your Spark (optional)",
+      "reason": "MACHINE-WORDS-2026-12-05: the disclosure the page builds is named 'Check it is really your machine (optional)' instead of 'Check it is really your Spark (optional)'; the computer's new word, nothing else.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.pair-nudge",
+      "field": "scripted",
+      "item": "Enter it under Your Spark",
+      "reason": "MACHINE-WORDS-2026-12-05: the link the page builds is named 'Enter it under Your machine' instead of 'Enter it under Your Spark'; the computer's new word, nothing else.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.nav",
+      "field": "scripted",
+      "item": "Spark",
+      "reason": "MACHINE-WORDS-2026-12-05: the link the page builds is named 'Your machine' instead of 'Spark'; the computer's new word, nothing else.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "setup.verify",
+      "field": "scripted",
+      "item": "Check it is really your Spark",
+      "reason": "MACHINE-WORDS-2026-12-05: the disclosure the page builds is named 'Check it is really your machine' instead of 'Check it is really your Spark'; the computer's new word, nothing else.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.notification-open",
+      "field": "scripted",
+      "item": "Your Spark finished a research task",
+      "reason": "AGENT-NAME: the notification the page builds is named 'Your Neuro agent finished a research task' instead of 'Your Spark finished a research task'; the agent's words, shown as 'your Neuro agent' until a name is chosen.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "console.disclose.web-off",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "console.disclose.autonomy",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "console.disclose.autonomy-confirm",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "console.disclose.nodes",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "console.disclose.voice",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; what it tells a person is unchanged.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "console.disclose.phone-fingerprint",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "console.disclose.voice-consent",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged; MACHINE-WORDS-2026-12-05 (review M1: 'this computer' → 'your machine').",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "console.disclose.voice-check",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "console.disclose.voice-check-report",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.voice-consent",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged; MACHINE-WORDS-2026-12-05 (review M1: 'this computer' → 'your machine').",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.voice-check",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.voice-check-report",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.research",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; what it tells a person is unchanged.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.push",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; what it tells a person is unchanged.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.push-optout",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.voice",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; what it tells a person is unchanged.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.unpair-all",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.unpair-all",
+      "field": "scripted",
+      "item": "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark.",
+      "reason": "MACHINE-WORDS-2026-12-05: the dialog the page builds is named 'Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your machine.' instead of 'Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark.'; the computer's new word, nothing else.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.outbox-remove",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.outbox-remove",
+      "field": "scripted",
+      "item": "Remove this waiting question from this device? If an earlier try already reached your Spark, it stays there.",
+      "reason": "MACHINE-WORDS-2026-12-05: the dialog the page builds is named 'Remove this waiting question from this device? If an earlier try already reached your machine, it stays there.' instead of 'Remove this waiting question from this device? If an earlier try already reached your Spark, it stays there.'; the computer's new word, nothing else.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.share-episode",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; what it tells a person is unchanged.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.share-episode",
+      "field": "scripted",
+      "item": "Share these categories, outcome and learning choice with the paired Spark for up to 24 hours?",
+      "reason": "AGENT-NAME: the dialog the page builds is named 'Share these categories, outcome and learning choice with {agent} for up to 24 hours?' instead of 'Share these categories, outcome and learning choice with the paired Spark for up to 24 hours?'; the agent's words, shown as 'your Neuro agent' until a name is chosen.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.wipe",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.disclose.wipe",
+      "field": "scripted",
+      "item": "Erase this browser's encrypted vault and session memory? Spark copies have separate controls.",
+      "reason": "MACHINE-WORDS-2026-12-05: the dialog the page builds is named 'Erase this browser's encrypted vault and session memory? Copies on your machine have separate controls.' instead of 'Erase this browser's encrypted vault and session memory? Spark copies have separate controls.'; the computer's new word, nothing else.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "setup.disclose.private",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "setup.disclose.certificate",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "setup.disclose.impostor",
+      "field": "shows",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the fold this disclosure shows inside is named 'Check it is really your machine' now; it shows in the same fold, at the same time.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "console.recover.web-off",
+      "field": "words",
+      "item": null,
+      "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; its 'it' and 'its' that pointed back at the agent are reworded so it reads right with a name; what it tells a person is unchanged.",
+      "decision": "AGENT-NAME",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.unverified",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.no-pin",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.daily-budget",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.private-spark",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.research-storage",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.rejected",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.unreachable-research",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.try-again",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.offline-wait",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.push-limit",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.later-unverified",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.later-unpaired",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.later-budget",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.later-storage",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.later-off",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.later-pairing",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.later-error",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.refused-private",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.refused-long",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.node-signature-required",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.node-signature-invalid",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.node-replayed",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.node-clock",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.node-node-revoked",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.node-unknown-node",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.node-reenrol",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.pairing-ended",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.pairing-ended-help",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.pair-unreachable",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.pair-family-full",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.pair-code",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.pair-error",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.unreachable",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.writes-storage",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.recover.episode-unreachable",
+      "field": "words",
+      "item": null,
+      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
+      "decision": "MACHINE-WORDS-2026-12-05",
+      "approved_by_owner_on": "2026-12-05"
     }
   ],
   "structural_ids": {
@@ -4050,7 +4681,7 @@
       "scripted": [
         {
           "role": "disclosure",
-          "name": "Check it is really your Spark (optional)",
+          "name": "Check it is really your machine (optional)",
           "in": "src/neuroscifi/console/web/index.html"
         }
       ],
@@ -4801,7 +5432,7 @@
       "scripted": [
         {
           "role": "link",
-          "name": "Enter it under Your Spark",
+          "name": "Enter it under Your machine",
           "in": "src/neuroscifi/pocket/web/index.html"
         }
       ],
@@ -4858,7 +5489,7 @@
         },
         {
           "role": "link",
-          "name": "Spark",
+          "name": "Your machine",
           "in": "src/neuroscifi/presence/web/destinations.mjs"
         }
       ],
@@ -5020,7 +5651,7 @@
       "scripted": [
         {
           "role": "textbox",
-          "name": "Question for your Spark",
+          "name": "Question or objective",
           "in": "src/neuroscifi/presence/web/ask-state.mjs"
         },
         {
@@ -6302,7 +6933,7 @@
       "scripted": [
         {
           "role": "disclosure",
-          "name": "Check it is really your Spark",
+          "name": "Check it is really your machine",
           "in": "src/neuroscifi/pocket/web/setup.html"
         }
       ],
@@ -8429,7 +9060,7 @@
       "scripted": [
         {
           "role": "notification",
-          "name": "Your Spark finished a research task",
+          "name": "Your Neuro agent finished a research task",
           "in": "src/neuroscifi/pocket/web/sw.js"
         }
       ],
@@ -9089,7 +9720,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "This individual does not contact the network. Turning web access on lets research tasks ask search providers and read public pages through the safe fetcher: robots.txt is honoured, private addresses are refused, and size, time and request budgets apply. You can turn it off again under Web settings.",
+      "words": "Without web access, {agent} does not contact the network. Turning web access on lets research tasks ask search providers and read public pages through the safe fetcher: robots.txt is honoured, private addresses are refused, and size, time and request budgets apply. You can turn web access off again under Web settings.",
       "beside": {
         "id": "webEnable"
       },
@@ -9215,7 +9846,7 @@
         "route": "#autonomy"
       },
       "check": null,
-      "words": "Research the individual starts on its own. It is off until you switch it on, it spends only its own daily budget, and it runs only when its records give a reason worth the expected information gain. Nothing it finds is accepted without your review.",
+      "words": "Research without being asked is off until you switch it on. It spends only its own daily budget and runs only when {agent's} records give a reason worth the expected information gain. Nothing found this way is accepted without your review.",
       "beside": {
         "id": "autoSwitch"
       },
@@ -9289,7 +9920,7 @@
         "route": "#autonomy"
       },
       "check": null,
-      "words": "When its worker is idle it may start investigations that its records give a reason for: up to ${lim.searches} searches, ${lim.pages} pages, ${minutes(lim.seconds)} minutes of active time and $${two(lim.spend_usd)} a day, ${lim.concurrent} at a time, each with an expected gain of at least ${auto.status?.min_gain} bits. Nothing it finds is accepted without your review, and you are notified only of meaningful findings. Your decision is recorded with the time.",
+      "words": "While idle, {agent} may start investigations for which the records give a reason: up to ${lim.searches} searches, ${lim.pages} pages, ${minutes(lim.seconds)} minutes of active time and $${two(lim.spend_usd)} a day, ${lim.concurrent} at a time, each with an expected gain of at least ${auto.status?.min_gain} bits. Nothing found this way is accepted without your review, and you are notified only of meaningful findings. Your decision is recorded with the time.",
       "beside": {
         "id": "autoSwitch"
       },
@@ -9353,7 +9984,7 @@
         "route": "#autonomy"
       },
       "check": null,
-      "words": "Paired Pocket devices that may take, hand off and accept research sessions. Nodes never run research: this Spark does. A device asks to be enrolled from its Research panel and shows its key fingerprint. Compare it with the one listed here before you enrol it. A node signs every change it requests, and revoking it deletes its key.",
+      "words": "Paired Pocket devices that may take, hand off and accept research sessions. Nodes never run research: this machine does. A device asks to be enrolled from its Research panel and shows its key fingerprint. Compare it with the one listed here before you enrol it. A node signs every change it requests, and revoking it deletes its key.",
       "beside": {
         "id": "autoNodes"
       },
@@ -10224,7 +10855,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Talk to NeuroSF. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here.",
+      "words": "Talk to {agent}. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here.",
       "beside": {
         "id": "voiceMount"
       },
@@ -10286,7 +10917,7 @@
         "route": "#phones"
       },
       "check": null,
-      "words": "To check you are talking to your own Spark, compare this fingerprint with the certificate details on the phone:",
+      "words": "To check you are talking to your own machine, compare this fingerprint with the certificate details on the phone:",
       "beside": {
         "id": "caPrint"
       },
@@ -10352,7 +10983,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Before the first capture on this device: when the microphone is on, NeuroSF sends your speech to its own speech recognition on this computer (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
+      "words": "Before the first capture on this device: when the microphone is on, {agent} sends your speech to the speech recognition on your machine (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
       "beside": {
         "role": "button",
         "name": "Allow microphone"
@@ -10386,7 +11017,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to this computer's speech recognition to be scored and are deleted right after. Only the numbers are kept, in a report on the NeuroSF computer.",
+      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to the speech recognition on your machine to be scored and are deleted right after. Only the numbers are kept, in a report on your machine.",
       "beside": {
         "role": "button",
         "name": "Start voice check"
@@ -10418,7 +11049,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Report saved on the NeuroSF computer as ${r.file}. No audio was kept.",
+      "words": "Report saved on your machine as ${r.file}. No audio was kept.",
       "beside": {
         "role": "link",
         "name": "Download the report"
@@ -10453,7 +11084,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Before the first capture on this device: when the microphone is on, NeuroSF sends your speech to its own speech recognition on this computer (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
+      "words": "Before the first capture on this device: when the microphone is on, {agent} sends your speech to the speech recognition on your machine (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops.",
       "beside": {
         "role": "button",
         "name": "Allow microphone"
@@ -10487,7 +11118,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to this computer's speech recognition to be scored and are deleted right after. Only the numbers are kept, in a report on the NeuroSF computer.",
+      "words": "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read five sentences; they go to the speech recognition on your machine to be scored and are deleted right after. Only the numbers are kept, in a report on your machine.",
       "beside": {
         "role": "button",
         "name": "Start voice check"
@@ -10519,7 +11150,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Report saved on the NeuroSF computer as ${r.file}. No audio was kept.",
+      "words": "Report saved on your machine as ${r.file}. No audio was kept.",
       "beside": {
         "role": "link",
         "name": "Download the report"
@@ -10555,7 +11186,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark researches the public web and reports with sources. Pocket only sends the question.",
+      "words": "{Agent} researches the public web and reports with sources. Pocket only sends the question.",
       "beside": {
         "id": "h-spark"
       },
@@ -10623,7 +11254,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Off by default, for this device only. Uses your browser vendor's push service; no question text is sent. Your Spark sends an empty message through Google, Mozilla, Apple or Microsoft (whichever made this browser), this device shows “Your Spark finished a research task”, and Pocket loads the details from your Spark when you open it. The push service learns this device's push address and when your Spark sends.",
+      "words": "Off by default, for this device only. Uses your browser vendor's push service; no question text is sent. Your machine sends an empty message through Google, Mozilla, Apple or Microsoft (whichever made this browser), this device shows “Your Neuro agent finished a research task”, and Pocket loads the details from your machine when you open it. The push service learns this device's push address and when your machine sends.",
       "beside": {
         "id": "pushswitch"
       },
@@ -10656,7 +11287,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "This browser still receives push notifications from your Spark, from an earlier pairing. You can turn them off here without pairing again or unlocking anything.",
+      "words": "This browser still receives push notifications from your machine, from an earlier pairing. You can turn them off here without pairing again or unlocking anything.",
       "beside": {
         "id": "pushoptoutbtn"
       },
@@ -10722,7 +11353,7 @@
         "route": "#voice"
       },
       "check": null,
-      "words": "Talk to your Spark. One device listens at a time; the microphone stops when this page goes to the background.",
+      "words": "Talk to {agent}. One device listens at a time; the microphone stops when this page goes to the background.",
       "beside": {
         "id": "voicemount"
       },
@@ -11110,7 +11741,7 @@
       "scripted": [
         {
           "role": "dialog",
-          "name": "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark.",
+          "name": "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your machine.",
           "in": "src/neuroscifi/pocket/web/mobile.js"
         }
       ],
@@ -11126,7 +11757,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark.",
+      "words": "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your machine.",
       "beside": {
         "id": "unpairall"
       },
@@ -11186,7 +11817,7 @@
       "scripted": [
         {
           "role": "dialog",
-          "name": "Remove this waiting question from this device? If an earlier try already reached your Spark, it stays there.",
+          "name": "Remove this waiting question from this device? If an earlier try already reached your machine, it stays there.",
           "in": "src/neuroscifi/pocket/web/research-ui.mjs"
         }
       ],
@@ -11202,7 +11833,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Remove this waiting question from this device? If an earlier try already reached your Spark, it stays there.",
+      "words": "Remove this waiting question from this device? If an earlier try already reached your machine, it stays there.",
       "beside": {
         "role": "button",
         "name": "Remove waiting question: {question}"
@@ -11266,7 +11897,7 @@
       "scripted": [
         {
           "role": "dialog",
-          "name": "Share these categories, outcome and learning choice with the paired Spark for up to 24 hours?",
+          "name": "Share these categories, outcome and learning choice with {agent} for up to 24 hours?",
           "in": "src/neuroscifi/pocket/web/field-ui.mjs"
         }
       ],
@@ -11282,7 +11913,7 @@
         "route": "#localmem"
       },
       "check": null,
-      "words": "Share these categories, outcome and learning choice with the paired Spark for up to 24 hours?",
+      "words": "Share these categories, outcome and learning choice with {agent} for up to 24 hours?",
       "beside": {
         "role": "button",
         "name": "Share episode: {episode}"
@@ -11306,7 +11937,7 @@
       "scripted": [
         {
           "role": "dialog",
-          "name": "Erase this browser's encrypted vault and session memory? Spark copies have separate controls.",
+          "name": "Erase this browser's encrypted vault and session memory? Copies on your machine have separate controls.",
           "in": "src/neuroscifi/pocket/web/field-ui.mjs"
         }
       ],
@@ -11322,7 +11953,7 @@
         "route": "#localmem"
       },
       "check": null,
-      "words": "Erase this browser's encrypted vault and session memory? Spark copies have separate controls.",
+      "words": "Erase this browser's encrypted vault and session memory? Copies on your machine have separate controls.",
       "beside": {
         "id": "wipe"
       },
@@ -11353,7 +11984,7 @@
         "route": null
       },
       "check": null,
-      "words": "About two minutes, once per phone. Your phone learns to trust your Spark, so everything between them stays private.",
+      "words": "About two minutes, once per phone. Your phone learns to trust your machine, so everything between them stays private.",
       "beside": {
         "id": "steps"
       },
@@ -11384,7 +12015,7 @@
         "route": null
       },
       "check": null,
-      "words": "It is a small file that tells this phone your Spark is genuine. It is not an app and holds no secrets.",
+      "words": "It is a small file that tells this phone your machine is genuine. It is not an app and holds no secrets.",
       "beside": {
         "id": "download"
       },
@@ -11418,9 +12049,9 @@
       "words": "This page cannot show the fingerprint itself: anything on it could come from an impostor on your network. Do this on a home network you trust.",
       "beside": {
         "role": "disclosure",
-        "name": "Check it is really your Spark"
+        "name": "Check it is really your machine"
       },
-      "shows": "inside the fold 'Check it is really your Spark'"
+      "shows": "inside the fold 'Check it is really your machine'"
     },
     {
       "id": "console.limit.question-chars",
@@ -11430,7 +12061,7 @@
         "view": "research",
         "section": "askCount",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 29,
+        "line": 30,
         "match": "chars: 2000"
       },
       "label": "Question length (console)",
@@ -11720,7 +12351,7 @@
         "view": "voice",
         "section": "voiceMount",
         "file": "src/neuroscifi/voice/web/voice-ui.mjs",
-        "line": 69,
+        "line": 70,
         "match": "max: \"168\""
       },
       "label": "How long raw audio is kept",
@@ -11749,7 +12380,7 @@
         "view": "voice",
         "section": "voiceMount",
         "file": "src/neuroscifi/voice/web/voice-ui.mjs",
-        "line": 101,
+        "line": 102,
         "match": "maxlength: \"2000\""
       },
       "label": "Typed message length (voice)",
@@ -11778,7 +12409,7 @@
         "view": "voice",
         "section": "voicemount",
         "file": "src/neuroscifi/voice/web/voice-ui.mjs",
-        "line": 101,
+        "line": 102,
         "match": "maxlength: \"2000\""
       },
       "label": "Typed message length (voice)",
@@ -11807,7 +12438,7 @@
         "view": "research",
         "section": "objectivecount",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 18,
+        "line": 19,
         "match": "MAX=300"
       },
       "label": "Question length (Pocket)",
@@ -11836,7 +12467,7 @@
         "view": "research",
         "section": "objectivecount",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 18,
+        "line": 19,
         "match": "MAX_BYTES=1024"
       },
       "label": "Question size in bytes (Pocket)",
@@ -11981,7 +12612,7 @@
         "view": "research",
         "section": "researchlisthelp",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 24,
+        "line": 25,
         "match": "LIST_MS=10000"
       },
       "label": "How often the list updates",
@@ -12012,7 +12643,7 @@
         "view": "research",
         "section": "researchsaved",
         "file": "src/neuroscifi/pocket/web/field-ui.mjs",
-        "line": 101,
+        "line": 102,
         "match": ".length>=8"
       },
       "label": "Answers saved offline",
@@ -12041,7 +12672,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 18,
+        "line": 19,
         "match": "MAX_SAVED_BYTES=64000"
       },
       "label": "Size of an answer saved offline",
@@ -12099,7 +12730,7 @@
         "view": "localmem",
         "section": "historyLocal",
         "file": "src/neuroscifi/pocket/web/field-ui.mjs",
-        "line": 81,
+        "line": 82,
         "match": "next.length>64"
       },
       "label": "Items in the device vault",
@@ -12128,7 +12759,7 @@
         "view": "localmem",
         "section": "pass",
         "file": "src/neuroscifi/pocket/web/field-ui.mjs",
-        "line": 129,
+        "line": 130,
         "match": "pass.length<12"
       },
       "label": "Vault passphrase length",
@@ -12157,7 +12788,7 @@
         "view": "workspace",
         "section": "screenfile",
         "file": "src/neuroscifi/pocket/web/field-ui.mjs",
-        "line": 187,
+        "line": 188,
         "match": "file.size>8e6"
       },
       "label": "Screenshot size",
@@ -12186,7 +12817,7 @@
         "view": "workspace",
         "section": "nativefile",
         "file": "src/neuroscifi/pocket/web/field-ui.mjs",
-        "line": 199,
+        "line": 200,
         "match": "file.size>1024"
       },
       "label": "Device metrics receipt size",
@@ -12482,7 +13113,7 @@
         "view": "voice",
         "section": null,
         "file": "src/neuroscifi/voice/web/voice-ui.mjs",
-        "line": 308,
+        "line": 309,
         "match": "}, 15000)"
       },
       "label": "Voice status refreshes itself (console)",
@@ -12511,7 +13142,7 @@
         "view": "voice",
         "section": null,
         "file": "src/neuroscifi/voice/web/voice-ui.mjs",
-        "line": 308,
+        "line": 309,
         "match": "}, 15000)"
       },
       "label": "Voice status refreshes itself (Pocket)",
@@ -12540,7 +13171,7 @@
         "view": "research",
         "section": "researchstage",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 855,
+        "line": 856,
         "match": "setTimeout(poll,3000)"
       },
       "label": "An open question refreshes while it runs",
@@ -12673,7 +13304,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Web access is off for this individual, so nothing was sent. Turn it on with “Turn on web access” to research.",
+      "words": "Web access is off, so nothing was sent. To research, choose “Turn on web access”.",
       "focus_after": {
         "id": "webEnable"
       }
@@ -13082,7 +13713,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Pocket could not confirm that this reply came from your Spark, so nothing from it is shown. Check that this device is on your own network, or pair again.",
+      "words": "Pocket could not confirm that this reply came from your machine, so nothing from it is shown. Check that this device is on your own network, or pair again.",
       "focus_after": null
     },
     {
@@ -13110,7 +13741,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "This pairing does not know your Spark's signing key, so Pocket cannot check its answers. Forget this pairing and pair again with a new code.",
+      "words": "This pairing does not know your machine's signing key, so Pocket cannot check its answers. Forget this pairing and pair again with a new code.",
       "focus_after": null
     },
     {
@@ -13138,7 +13769,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Your Spark's daily research budget is used up. Nothing was queued. It renews tomorrow, or the owner can raise it.",
+      "words": "Your machine's daily research budget is used up. Nothing was queued. It renews tomorrow, or the owner can raise it.",
       "focus_after": null
     },
     {
@@ -13222,10 +13853,10 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Refused by your Spark: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again.",
+      "words": "Refused by your machine: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again.",
       "focus_after": {
         "role": "textbox",
-        "name": "Question for your Spark"
+        "name": "Question or objective"
       }
     },
     {
@@ -13253,10 +13884,10 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Nothing was sent. Your Spark refused the question you sent because it contains personal details, and you have changed it since. Send it again when it is ready.",
+      "words": "Nothing was sent. Your machine refused the question you sent because it contains personal details, and you have changed it since. Send it again when it is ready.",
       "focus_after": {
         "role": "textbox",
-        "name": "Question for your Spark"
+        "name": "Question or objective"
       }
     },
     {
@@ -13287,7 +13918,7 @@
       "words": "Dictation stopped at the 300-character limit; the words after it were not added. Review the question, then send it yourself.",
       "focus_after": {
         "role": "textbox",
-        "name": "Question for your Spark"
+        "name": "Question or objective"
       }
     },
     {
@@ -13318,7 +13949,7 @@
       "words": "Type a question first.",
       "focus_after": {
         "role": "textbox",
-        "name": "Question for your Spark"
+        "name": "Question or objective"
       }
     },
     {
@@ -13349,7 +13980,7 @@
       "words": "Shorten the question to send it.",
       "focus_after": {
         "role": "textbox",
-        "name": "Question for your Spark"
+        "name": "Question or objective"
       }
     },
     {
@@ -13405,7 +14036,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Pair with your Spark to summarize the shared link. Nothing is sent before you send it yourself.",
+      "words": "Pair with your machine to summarize the shared link. Nothing is sent before you send it yourself.",
       "focus_after": null
     },
     {
@@ -13433,7 +14064,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Saved findings on this device. Pair with your Spark to ask new questions.",
+      "words": "Saved findings on this device. Pair with your machine to ask new questions.",
       "focus_after": null
     },
     {
@@ -13601,7 +14232,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Your Spark has paused new research because its storage needs attention. Nothing was queued. Try again after the owner frees space.",
+      "words": "Your machine has paused new research because its storage needs attention. Nothing was queued. Try again after the owner frees space.",
       "focus_after": null
     },
     {
@@ -13629,7 +14260,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Your Spark rejected that request. Keep the question within 300 characters and 1024 bytes.",
+      "words": "Your machine rejected that request. Keep the question within 300 characters and 1024 bytes.",
       "focus_after": null
     },
     {
@@ -13657,7 +14288,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Spark unreachable. Saved findings stay readable on this device.",
+      "words": "Your machine is unreachable. Saved findings stay readable on this device.",
       "focus_after": null
     },
     {
@@ -13685,7 +14316,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Your Spark could not do that right now (error ${e.status}). Try again in a moment.",
+      "words": "Your machine could not do that right now (error ${e.status}). Try again in a moment.",
       "focus_after": null
     },
     {
@@ -13713,7 +14344,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "This device is offline. Your question will wait here and be sent once your Spark answers.",
+      "words": "This device is offline. Your question will wait here and be sent once your machine answers.",
       "focus_after": null
     },
     {
@@ -13744,7 +14375,7 @@
       "words": "Nothing was sent. The question contains {kinds}. Remove personal details and send again.",
       "focus_after": {
         "role": "textbox",
-        "name": "Question for your Spark"
+        "name": "Question or objective"
       }
     },
     {
@@ -13772,7 +14403,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark accepts at most 5 push changes and 5 test pushes an hour from this device. Try again in about ${m} minute",
+      "words": "Your machine accepts at most 5 push changes and 5 test pushes an hour from this device. Try again in about ${m} minute",
       "focus_after": null
     },
     {
@@ -13800,7 +14431,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Pocket could not confirm your Spark's reply. It asks again; a question is never queued twice.",
+      "words": "Pocket could not confirm your machine's reply. It asks again; a question is never queued twice.",
       "focus_after": null
     },
     {
@@ -13828,7 +14459,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Pair with your Spark to send it.",
+      "words": "Pair with your machine to send it.",
       "focus_after": null
     },
     {
@@ -13856,7 +14487,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Your Spark's daily research budget is used up. Pocket tries again later.",
+      "words": "Your machine's daily research budget is used up. Pocket tries again later.",
       "focus_after": null
     },
     {
@@ -13912,7 +14543,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Your Spark has paused new research until its storage is freed.",
+      "words": "Your machine has paused new research until its storage is freed.",
       "focus_after": null
     },
     {
@@ -13940,7 +14571,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Research from this device is off on your Spark.",
+      "words": "Research from this device is off on your machine.",
       "focus_after": null
     },
     {
@@ -13968,7 +14599,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Your Spark no longer accepts this pairing. Pair again to send it.",
+      "words": "Your machine no longer accepts this pairing. Pair again to send it.",
       "focus_after": null
     },
     {
@@ -13996,7 +14627,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Your Spark could not take it right now (error ${e.status}). Pocket tries again later.",
+      "words": "Your machine could not take it right now (error ${e.status}). Pocket tries again later.",
       "focus_after": null
     },
     {
@@ -14024,7 +14655,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Not sent: your Spark found personal details in it. Edit it to remove them, or remove it.",
+      "words": "Not sent: your machine found personal details in it. Edit it to remove them, or remove it.",
       "focus_after": null
     },
     {
@@ -14052,7 +14683,7 @@
         "route": "#research"
       },
       "check": null,
-      "words": "Not sent: your Spark rejected it as written (at most 300 characters and 1024 bytes). Edit it or remove it.",
+      "words": "Not sent: your machine rejected it as written (at most 300 characters and 1024 bytes). Edit it or remove it.",
       "focus_after": null
     },
     {
@@ -14080,7 +14711,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark accepts this research node's changes only when signed, and this device could not sign. Check the research node section below.",
+      "words": "Your machine accepts this research node's changes only when signed, and this device could not sign. Check the research node section below.",
       "focus_after": null
     },
     {
@@ -14108,7 +14739,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark refused this device's signature. Ask the owner to enrol this device again.",
+      "words": "Your machine refused this device's signature. Ask the owner to enrol this device again.",
       "focus_after": null
     },
     {
@@ -14136,7 +14767,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark refused a repeated request. Try again.",
+      "words": "Your machine refused a repeated request. Try again.",
       "focus_after": null
     },
     {
@@ -14164,7 +14795,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark refused the request because this device's clock differs from the Spark's by more than 2 minutes. Correct the clock and try again.",
+      "words": "Your machine refused the request because this device's clock differs from the machine's by more than 2 minutes. Correct the clock and try again.",
       "focus_after": null
     },
     {
@@ -14192,7 +14823,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "The owner revoked this device as a research node, and your Spark deleted its key. It can still ask and read research; ask the owner to enrol it again to drive research.",
+      "words": "The owner revoked this device as a research node, and your machine deleted its key. It can still ask and read research; ask the owner to enrol it again to drive research.",
       "focus_after": null
     },
     {
@@ -14220,7 +14851,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark does not know this device's key. Ask the owner to enrol this device again.",
+      "words": "Your machine does not know this device's key. Ask the owner to enrol this device again.",
       "focus_after": null
     },
     {
@@ -14248,7 +14879,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "This device was enrolled as a research node before your Spark required signed requests. Enrol it again under “This device as a research node”; the owner confirms the fingerprint on the Spark console.",
+      "words": "This device was enrolled as a research node before your machine required signed requests. Enrol it again under “This device as a research node”; the owner confirms the fingerprint on your machine's console.",
       "focus_after": null
     },
     {
@@ -14276,7 +14907,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark no longer accepts this pairing. Pair again.",
+      "words": "Your machine no longer accepts this pairing. Pair again.",
       "focus_after": null
     },
     {
@@ -14304,7 +14935,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark no longer accepts this pairing. Enter a new code from your Spark or a linked device.",
+      "words": "Your machine no longer accepts this pairing. Enter a new code from your machine or a linked device.",
       "focus_after": null
     },
     {
@@ -14332,7 +14963,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Could not reach your Spark. Check that this device is on the same network as your Spark and that Pocket is running there, then try again.",
+      "words": "Could not reach your machine. Check that this device is on the same network as your machine and that Pocket is running there, then try again.",
       "focus_after": null
     },
     {
@@ -14360,7 +14991,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "That pairing already has 6 devices. Forget one of them (on that device, or on your Spark), then ask for a new code.",
+      "words": "That pairing already has 6 devices. Forget one of them (on that device, or on your machine), then ask for a new code.",
       "focus_after": null
     },
     {
@@ -14388,7 +15019,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "That code was not accepted. Codes work once and expire after 5 minutes. Check it, or get a new code from your Spark or a linked device.",
+      "words": "That code was not accepted. Codes work once and expire after 5 minutes. Check it, or get a new code from your machine or a linked device.",
       "focus_after": null
     },
     {
@@ -14416,7 +15047,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark could not pair right now (error ${e.status}). Try again in a moment.",
+      "words": "Your machine could not pair right now (error ${e.status}). Try again in a moment.",
       "focus_after": null
     },
     {
@@ -14444,7 +15075,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Your Spark is unreachable. Check that this device is on the same network and Pocket is running on your Spark.",
+      "words": "Your machine is unreachable. Check that this device is on the same network and Pocket is running on your machine.",
       "focus_after": null
     },
     {
@@ -14472,7 +15103,7 @@
         "route": "#review"
       },
       "check": null,
-      "words": "Your Spark has paused new writes because its storage needs attention.",
+      "words": "Your machine has paused new writes because its storage needs attention.",
       "focus_after": null
     },
     {
@@ -14668,7 +15299,7 @@
         "route": "#localmem"
       },
       "check": null,
-      "words": "Your Spark is unreachable. Nothing was shared; retry the same episode when it is back.",
+      "words": "Your machine is unreachable. Nothing was shared; retry the same episode when it is back.",
       "focus_after": null
     },
     {

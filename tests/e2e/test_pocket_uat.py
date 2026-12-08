@@ -50,7 +50,7 @@ def share_tag(page, tag="walk", learn=True):
     page.locator(f'[data-tag="{tag}"]').click()
     page.locator("#learn").set_checked(learn)
     page.locator("#save").click()
-    expect(page.locator("#message")).to_have_text("Shared.")
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
 
 
 def erase_on_spark(bridge):
@@ -141,21 +141,21 @@ def test_restored_credential_is_validated_before_paired(bridge, new_page):
     expect(page.locator("#fieldmsg")).to_have_text("Pairing protected by this vault for 24 hours.")
     page.locator("#lock").click()
     expect(page.locator("#linkstate")).to_have_text("Phone only")
-    # Valid: checked with the Spark, then "Paired with Spark".
+    # Valid: checked with the Spark, then "Paired with your machine".
     gate = []
     page.route("**/api/state", lambda route: gate.append(route))
     unlock(page)
-    expect(page.locator("#linkstate")).to_have_text("Checking your Spark…")
+    expect(page.locator("#linkstate")).to_have_text("Checking your machine…")
     assert gate, "the check is in flight while the header says so"
     for route in gate:
         route.fallback()
     page.unroute("**/api/state")
-    expect(page.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
     # Unreachable: the credential is kept but not called paired.
     page.locator("#lock").click()
     page.route("**/api/state", lambda route: route.abort())
     unlock(page)
-    expect(page.locator("#linkstate")).to_have_text("Paired · Spark unreachable")
+    expect(page.locator("#linkstate")).to_have_text("Paired · machine unreachable")
     expect(page.locator("#pairhelp")).to_contain_text("not confirmed yet")
     page.unroute("**/api/state")
     # Revoked on the Spark: refused, explained, and dropped from the vault.
@@ -163,7 +163,7 @@ def test_restored_credential_is_validated_before_paired(bridge, new_page):
     erase_on_spark(bridge)
     unlock(page)
     expect(page.locator("#linkstate")).to_have_text("Not paired · pair again")
-    expect(page.locator("#message")).to_have_text("Your Spark no longer accepts this pairing. Pair again.")
+    expect(page.locator("#message")).to_have_text("Your machine no longer accepts this pairing. Pair again.")
     nav.show(page, "#pairform")
     expect(page.locator("#pairform")).to_be_visible()
     page.wait_for_function("() => !('auth' in JSON.parse(localStorage.getItem('neuroscifi.field.v1')))")
@@ -184,7 +184,7 @@ def test_revoked_pairing_is_explained(bridge, new_page, action):
         page.locator("#refresh").click()
     else:
         page.locator("#linkdevice").click()
-    expect(page.locator("#message")).to_have_text("Your Spark no longer accepts this pairing. Pair again.")
+    expect(page.locator("#message")).to_have_text("Your machine no longer accepts this pairing. Pair again.")
     expect(page.locator("#linkstate")).to_have_text("Not paired · pair again")
     nav.show(page, "#pairform")
     expect(page.locator("#pairform")).to_be_visible()
@@ -204,7 +204,7 @@ def test_focus_after_keyboard_actions(bridge, new_page):
     page.locator('[data-tag="walk"]').click()
     page.locator("#save").focus()
     page.keyboard.press("Enter")
-    expect(page.locator("#message")).to_have_text("Shared.")
+    expect(page.locator("#message")).to_have_text("Shared with your Neuro agent.")
     assert active_id(page) == "draft"
     page.locator('[data-tag="rest"]').click()
     page.locator("#drop").focus()
@@ -268,11 +268,11 @@ def test_pairing_errors_are_distinct(bridge, new_page):
     page.locator("#pairform button").click()
     expect(page.locator("#message")).to_have_text(
         "That code was not accepted. Codes work once and expire after 5 minutes. Check it, or get a new code from "
-        "your Spark or a linked device.")
+        "your machine or a linked device.")
     expect(page.locator("#code")).to_be_focused()
     page.route("**/api/pair", lambda route: route.abort())
     page.locator("#pairform button").click()
-    expect(page.locator("#message")).to_contain_text("Could not reach your Spark.")
+    expect(page.locator("#message")).to_contain_text("Could not reach your machine.")
     page.unroute("**/api/pair")
     bridge.invite("used-code")
     pair(page, "used-code")
@@ -293,16 +293,16 @@ def test_reachability_in_the_header(bridge, new_page):
     pair(page)
     page.route("**/api/state", lambda route: route.abort())
     page.locator("#refresh").click()
-    expect(page.locator("#linkstate")).to_have_text("Paired · Spark unreachable")
-    expect(page.locator("#message")).to_contain_text("Your Spark is unreachable.")
+    expect(page.locator("#linkstate")).to_have_text("Paired · machine unreachable")
+    expect(page.locator("#message")).to_contain_text("Your machine is unreachable.")
     page.unroute("**/api/state")
     page.locator("#refresh").click()
-    expect(page.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
     page.context.set_offline(True)
     expect(page.locator("#linkstate")).to_have_text("Paired · this device is offline")
     expect(page.locator("#offlinestate")).to_contain_text("no network now")
     page.context.set_offline(False)
-    expect(page.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
 
 
 # ---- Pocket UX 3: abstention explained -----------------------------------------------------------------------------
@@ -358,7 +358,7 @@ def test_double_tap_share_episode_and_link(bridge, new_page):
     page.get_by_role("button", name="Continued").click()
     nav.show(page, "#historyLocal")
     page.get_by_role("button", name=re.compile("^Share episode")).dblclick()
-    expect(page.locator("#fieldmsg")).to_contain_text("Spark received episode")
+    expect(page.locator("#fieldmsg")).to_contain_text("Your machine received the episode")
     nav.show(page, "#linkdevice")
     page.locator("#linkdevice").dblclick()
     expect(page.locator("#handoff")).to_contain_text("Enter on your other device")
@@ -469,7 +469,7 @@ def test_forget_all_linked_devices(bridge, new_page):
     tablet.wait_for_load_state()
     expect(tablet.locator("#linkstate")).to_have_text("Phone only")
     phone.locator("#refresh").click()
-    expect(phone.locator("#message")).to_have_text("Your Spark no longer accepts this pairing. Pair again.")
+    expect(phone.locator("#message")).to_have_text("Your machine no longer accepts this pairing. Pair again.")
     assert bridge.server.store.pairings() == []
 
 
@@ -524,7 +524,7 @@ def test_research_stage_is_one_persistent_live_region(research_spark, new_page):
     page = new_page()
     page.goto(research_spark.url)
     pair(page)
-    nav.go(page, "research")                    # pairing is on Your Spark; the composer is on Research
+    nav.go(page, "research")                    # pairing is on Your machine; the composer is on Research
     page.locator("#objective").fill("What is the latest version of the Zephyr compiler?")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchstage")).to_contain_text("Queued")
@@ -548,9 +548,9 @@ def test_research_writes_paused_is_explained(research_spark, new_page):
     page.locator("#objective").fill("Zephyr compiler release notes")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_have_text(
-        "Your Spark has paused new research because its storage needs attention. Nothing was queued. Try again "
+        "Your machine has paused new research because its storage needs attention. Nothing was queued. Try again "
         "after the owner frees space.")
-    expect(page.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
 
 
 def test_research_counter_counts_bytes(research_spark, new_page):
@@ -565,7 +565,7 @@ def test_research_counter_counts_bytes(research_spark, new_page):
     expect(page.locator("#objectivecount")).to_have_text("300 of 300 characters")
     expect(page.locator("#researchsubmit")).to_be_enabled()
     page.locator("#researchsubmit").click()
-    expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     page.evaluate("document.getElementById('objective').value = 'a' + '\\u0001'.repeat(299)")  # 6 bytes each in JSON
     page.locator("#objective").dispatch_event("input")
     over = len(json.dumps({"objective": "a" + "\u0001" * 299}, ensure_ascii=False, separators=(",", ":")).encode()) - 1024
@@ -590,7 +590,7 @@ def test_share_episode_on_a_different_row_is_never_dropped(bridge, new_page):
     expect(shares).to_have_count(2)
     shares.nth(0).click()
     shares.nth(1).click()
-    expect(page.locator("#fieldmsg")).to_contain_text("Spark received episode")
+    expect(page.locator("#fieldmsg")).to_contain_text("Your machine received the episode")
     page.wait_for_timeout(500)
     routes = [r for r, _ in sent]
     assert routes.count("episode") == 2, routes
@@ -608,9 +608,9 @@ def test_pairing_refusal_explanation_stays_until_dismissed(bridge, new_page):
     expect(page.locator("#message")).to_have_text("")  # "Paired." is transient
     erase_on_spark(bridge)
     page.locator("#refresh").click()
-    expect(page.locator("#message")).to_have_text("Your Spark no longer accepts this pairing. Pair again.")
+    expect(page.locator("#message")).to_have_text("Your machine no longer accepts this pairing. Pair again.")
     page.clock.run_for(60_000)
-    expect(page.locator("#message")).to_have_text("Your Spark no longer accepts this pairing. Pair again.")
+    expect(page.locator("#message")).to_have_text("Your machine no longer accepts this pairing. Pair again.")
     page.locator("#dismiss").click()
     expect(page.locator("#message")).to_have_text("")
 
@@ -620,10 +620,10 @@ def test_revoked_pairing_clears_the_research_message(research_spark, new_page):
     page = new_page()
     page.goto(research_spark.url)
     pair(page)
-    nav.go(page, "research")                    # pairing is on Your Spark; the composer is on Research
+    nav.go(page, "research")                    # pairing is on Your machine; the composer is on Research
     page.locator("#objective").fill("Zephyr compiler release notes")
     page.locator("#researchsubmit").click()
-    expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     erase_on_spark(research_spark.bridge)
     page.locator("#unpair").evaluate("b => b.ownerDocument.defaultView.pocketBridge('state', {}).catch(() => {})")  # next poll
     expect(page.locator("#linkstate")).to_contain_text("Not paired")
@@ -660,7 +660,7 @@ def test_pocket_shows_copies_and_independent_sources(research_spark, new_page):
     page.route("**/api/research_get", patched)
     page.goto(research_spark.url)
     pair(page)
-    nav.go(page, "research")                    # pairing is on Your Spark; the composer is on Research
+    nav.go(page, "research")                    # pairing is on Your machine; the composer is on Research
     page.locator("#objective").fill("What is the latest version of the Zephyr compiler?")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchstage")).to_contain_text("Queued")
@@ -672,7 +672,7 @@ def test_pocket_shows_copies_and_independent_sources(research_spark, new_page):
 def test_revocation_during_the_post_submit_refresh_leaves_no_stale_refusal(research_spark, new_page):
     """Integrator, final regression run: the post-submit refresh() was in flight when the pairing was revoked, then
     openTask() started under the new generation, call() raised a local "Not paired" error disguised as HTTP 403, and
-    fail() showed "Your Spark no longer accepts this pairing" in the research panel after it had been cleared.
+    fail() showed "Your machine no longer accepts this pairing" in the research panel after it had been cleared.
     Deterministic here: the research_list reply is held until the pairing has been erased and dropped."""
     import threading
     page = new_page()
@@ -688,7 +688,7 @@ def test_revocation_during_the_post_submit_refresh_leaves_no_stale_refusal(resea
     nav.go(page, "research")
     page.locator("#objective").fill("Zephyr compiler release notes")
     page.locator("#researchsubmit").click()
-    expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     erase_on_spark(research_spark.bridge)
     page.locator("#unpair").evaluate("b => b.ownerDocument.defaultView.pocketBridge('state', {}).catch(() => {})")
     expect(page.locator("#linkstate")).to_contain_text("Not paired")
@@ -699,7 +699,7 @@ def test_revocation_during_the_post_submit_refresh_leaves_no_stale_refusal(resea
 
 def test_back_online_rechecks_the_spark_instead_of_keeping_a_stale_unreachable(bridge, new_page):
     """Integrator, final regression run: a request that failed while the device was offline left reach="down"; going
-    back online only cleared the offline flag, so the header kept "Spark unreachable" although the Spark answered.
+    back online only cleared the offline flag, so the header kept "Machine unreachable" although the Spark answered.
     Deterministic here: a state request is forced to fail while offline."""
     page = new_page()
     page.goto(bridge.url)
@@ -708,16 +708,16 @@ def test_back_online_rechecks_the_spark_instead_of_keeping_a_stale_unreachable(b
     page.evaluate("() => window.pocketBridge('state', {}).catch(() => {})")   # fails: no network
     expect(page.locator("#linkstate")).to_have_text("Paired · this device is offline")
     page.context.set_offline(False)
-    expect(page.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
 
 
 def test_restart_right_after_pairing_recovers_without_a_reload(research_spark, new_page):
     """R2-01: the bridge restarted within a second of pairing, so the first history and voice requests failed; the tab
-    stayed "Spark unreachable" for over a minute with Research and Voice hidden although the credential was valid,
+    stayed "Machine unreachable" for over a minute with Research and Voice hidden although the credential was valid,
     and only a reload (which forgets a tab-memory pairing, POC-07) changed anything. The tab now re-checks with
     backoff and restores the header and both sections as soon as the Spark answers."""
     # No service worker: once it controls the page, Chromium can send /api requests past page.route (the failure
-    # this test injects never happens, and the header simply says "Paired with Spark"). R2-01 does not involve it.
+    # this test injects never happens, and the header simply says "Paired with your machine"). R2-01 does not involve it.
     page = new_page(service_workers="block")
     page.goto(research_spark.url)
     failed = []
@@ -734,10 +734,10 @@ def test_restart_right_after_pairing_recovers_without_a_reload(research_spark, n
     nav.go(page, "spark")
     page.locator("#code").fill("test-only")
     page.locator("#pairform button").click()
-    expect(page.locator("#linkstate")).to_have_text("Paired · Spark unreachable")
+    expect(page.locator("#linkstate")).to_have_text("Paired · machine unreachable")
     page.locator("#menuBtn").click()            # Research's and Voice's entries are in the menu (package 3C)
     expect(page.locator("#navresearch")).to_be_hidden()
-    expect(page.locator("#linkstate")).to_have_text("Paired with Spark", timeout=10_000)
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine", timeout=10_000)
     expect(page.locator("#navresearch")).to_be_visible()
     expect(page.locator("#navvoice")).to_be_visible()
     page.locator("#navresearch").click()

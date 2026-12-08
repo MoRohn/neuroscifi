@@ -147,11 +147,11 @@ def test_pocket_matrix(spark, browser, theme):
     page.on("pageerror", lambda e: problems.append(str(e)))
     page.goto(spark.url)
     pair(page)
-    # the parts a pairing loads, so every width is checked on whole pages: the Voice page, "What your Spark is doing"
-    # (after the question list on Research) and this device's node status (Your Spark)
+    # the parts a pairing loads, so every width is checked on whole pages: the Voice page, "What your Neuro agent is doing"
+    # (after the question list on Research) and this device's node status (Your machine)
     expect(page.locator("#voice")).not_to_have_attribute("hidden", "")
     expect(page.locator("#researchnow")).not_to_have_attribute("hidden", "")
-    expect(page.locator("#nodebody")).not_to_have_text(re.compile("Checking with your Spark"))
+    expect(page.locator("#nodebody")).not_to_have_text(re.compile("Checking with your machine"))
     page.locator("#dismiss").click()
     for width, height in WIDTHS.items():
         page.set_viewport_size({"width": width, "height": height})

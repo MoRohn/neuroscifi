@@ -435,9 +435,9 @@ def new_page(browser, request):
 
 
 def pair(page, code="test-only"):
-    if not page.locator("#code").is_visible():     # Pocket shows one page at a time (package 3C): pairing is on Your Spark
+    if not page.locator("#code").is_visible():     # Pocket shows one page at a time (package 3C): pairing is on Your machine
         nav.go(page, "spark")
     page.locator("#code").fill(code)
     page.locator("#pairform button").click()
-    expect(page.locator("#linkstate")).to_have_text("Paired with Spark")
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
     expect(page.locator("#message")).to_have_text("Paired.")

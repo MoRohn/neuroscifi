@@ -268,9 +268,10 @@ eq(D.search('overview', 'console')[0].id, 'overview', '"overview" finds Overview
 // the four pages keep today's names until the owner decides otherwise (open decision O28); search still finds the
 // words a rename would have given them
 eq(['Overview', 'Teach & beliefs', 'Memory log', 'Add a phone'], ['overview', 'teach', 'memory', 'phones'].map((id) => D.byId('console', id).label), "today's four names");
-// Pocket's two pages keep the words of today's links too (O28 also proposes "Memory on this device" and "Your Spark");
-// search finds them by either; Sense has no entry (PRESENCE-NAV-POCKET), a search for it finds the Field session
-eq(['Memory', 'Spark'], ['localmem', 'spark'].map((id) => D.byId('pocket', id).label), "Pocket's today's names");
+// Pocket's Memory keeps the words of today's link too (O28 also proposes "Memory on this device"); the machine's page is
+// "Your machine" since package W (MACHINE-WORDS-2026-12-05, a label that is only the word); search finds them by
+// either; Sense has no entry (PRESENCE-NAV-POCKET), a search for it finds the Field session
+eq(['Memory', 'Your machine'], ['localmem', 'spark'].map((id) => D.byId('pocket', id).label), "Pocket's today's names");
 for (const [q, id] of [['memory on this device', 'localmem'], ['your spark', 'spark'], ['sense', 'field'], ['notify', 'spark']]) {
   eq(D.search(q, 'pocket')[0]?.id, id, `"${q}" finds pocket.${id} first`);
 }
@@ -602,7 +603,8 @@ for (const [f, text] of Object.entries(sources)) {
 }
 ok(!/^\s*import\b/m.test(sources['destinations.mjs']), 'destinations.mjs imports nothing');
 eq([...sources['shell.mjs'].matchAll(/^\s*(?:import|export)\b[^;]*\bfrom\s+'([^']+)'/gm)].map((m) => m[1]),
-  ['./destinations.mjs', './destinations.mjs'], 'shell.mjs imports only the table, nothing that touches the entity');
+  ['./destinations.mjs', './agent.mjs', './destinations.mjs'],
+  'shell.mjs imports only the table and the agent\'s words (package W: a hint reads as it is shown), nothing that touches the entity');
 for (const f of ['destinations.mjs', 'shell.mjs']) {
   const text = sources[f];
   ok(!/innerHTML|outerHTML|insertAdjacentHTML|\.style\b|cssText|setAttribute\(\s*['"]style/.test(text), `${f}: no markup strings or styles`);
@@ -735,12 +737,12 @@ eq(said(a.enrolment(3)), '3 devices wait for you', 'row 8 count');
 eq(a.rows()[0].target, '#autoNodes', 'row 8 goes to the list of devices');
 eq(a.enrolment(0), null, 'row 8 off');
 a = new S.Attention();
-eq(a.link({ ok: false, text: 'Paired · Spark unreachable' }), { text: 'Paired · Spark unreachable', urgency: 6 }, 'row 6 with the link state\'s own words');
-eq(a.link({ ok: true, text: 'Paired with Spark' }), null, 'row 6 off when the app says the link is right, whatever its words');
-eq(a.rows(), [], '... "Paired with Spark" never lights the chip');
+eq(a.link({ ok: false, text: 'Paired · machine unreachable' }), { text: 'Paired · machine unreachable', urgency: 6 }, 'row 6 with the link state\'s own words');
+eq(a.link({ ok: true, text: 'Paired with your machine' }), null, 'row 6 off when the app says the link is right, whatever its words');
+eq(a.rows(), [], '... "Paired with your machine" never lights the chip');
 a.link({ ok: true, text: 'Phone only' });
 eq(a.rows(), [], '... nor "Phone only"');
-eq(said(a.link({ ok: false })), 'Not linked to your Spark', 'a wrong link without words');
+eq(said(a.link({ ok: false })), 'Not linked to your machine', 'a wrong link without words');
 eq(a.link(null), null, 'null turns it off');
 for (const bad of ['Offline', { text: 'x' }, { ok: 'no' }]) { assert.throws(() => a.link(bad), TypeError); checks += 1; }
 eq(said(a.review(1)), '1 observation to review', 'row 7');
@@ -1152,7 +1154,7 @@ Date.now = () => now;
   }
   const slot = shell.slot('research');
   ok(slot && doc.getElementById('navresearch').contains(slot) && slot.getAttribute('data-slot') === 'ind', 'the indicator slot inside #navresearch');
-  eq(texts(doc.getElementById('navresearch')).join(''), 'ResearchAnswers from your Spark', 'the slot is empty until the app fills it');
+  eq(texts(doc.getElementById('navresearch')).join(''), 'ResearchAnswers from your Neuro agent', 'the slot is empty until the app fills it');
   eq(shell.slot('nowhere'), null, 'no slot for no entry');
   shell.openMenu('mouse');
   eq(dests(menu), ['presence', 'field', 'localmem', 'evening', 'spark', 'appearance'], 'Pocket before the Spark answers: no research, no voice');
@@ -1173,7 +1175,7 @@ Date.now = () => now;
   ok(!dests(menu).some((d) => D.byId('console', d)?.owner && !D.byId('pocket', d)), 'nothing owner-only');
   win.fire('nsf:capture', { detail: { source: 'sensing', kind: 'sensors', on: true } });
   eq(doc.getElementById('attention').getAttribute('aria-label'), 'Sensing on', 'sensing lights the chip on every page');
-  shell.signals.link({ ok: true, text: 'Paired with Spark' });
+  shell.signals.link({ ok: true, text: 'Paired with your machine' });
   eq(doc.getElementById('attention').getAttribute('aria-label'), 'Sensing on', 'a right link adds nothing');
   win.location.hash = '#mark';
   eq([html.getAttribute('data-view'), routes.at(-1).anchor], ['field', 'mark'], 'the manifest shortcut #mark');
