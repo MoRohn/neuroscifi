@@ -476,7 +476,7 @@ def test_the_last_report_opens_with_three_plain_lines_and_holds_the_rest_behind_
     first = summary_lines(rec)
     assert place.locator("p.sleepsum").all_inner_texts() == first
     assert first[1] == "Researched: 2 research tasks queued; 1 kept (provisional), 1 unresolved."
-    assert first[2] == "Nothing needs you." and any(x.get("word") == "cycle_budget_spent" for x in wake["lines"])
+    assert first[2] == "Nothing needs you."
     # the rest behind ONE disclosure, closed as the owner first sees it; no record id or count key in sight
     whole = place.locator("details.sleepwhole")
     expect(whole.locator("summary").first).to_have_text("The whole report")
@@ -1105,6 +1105,33 @@ def test_the_new_line_words_read_in_the_card(slept, new_page):
     item, _ = line(page, rec, "submitted", word="held_for_reaching")
     assert own_text(item) == f"{cap(W['lines']['submitted'])}: not done, because {W['skips']['held_for_reaching']}."
     assert "_" not in page.locator("#sleepCard").inner_text()
+    assert not page.problems, page.problems
+
+
+def test_a_spent_cycle_budget_never_needs_you_and_a_blocker_does(slept, new_page):
+    """A cycle that used up its own budget ends as planned: its cycle_budget_spent skip line leaves "Nothing needs
+    you."; a skip the owner can act on (web_off, one of the card's BLOCKERS) planted beside it is said to need you."""
+    spent = {"phase": "discover", "line": "submitted", "n": 0, "refs": [], "word": "cycle_budget_spent"}
+    with closing(store.open_existing(slept.path)) as db, store.write(db):
+        db.execute("UPDATE sleep_cycles SET report=json_insert(report, '$.wake.lines[#]', json(?)) "
+                   "WHERE state='completed'", (json.dumps(spent),))
+    page = new_page(1280, 900, **CONTEXT)
+    open_growth(page, slept)
+    rec = slept.record(page)
+    W, wake = rec["words"], rec["report"]["wake"]
+    assert wake["lines"][-1] == spent
+    assert summary_lines(rec)[2] == "Nothing needs you."      # the staged cycle holds no blocker of its own
+    sums = page.locator("#sleepCard [data-place='report'] p.sleepsum")
+    expect(sums.nth(2)).to_have_text("Nothing needs you.")
+    blocked = spent | {"line": "gate", "word": "web_off"}
+    with closing(store.open_existing(slept.path)) as db, store.write(db):
+        db.execute("UPDATE sleep_cycles SET report=json_insert(report, '$.wake.lines[#]', json(?)) "
+                   "WHERE state='completed'", (json.dumps(blocked),))
+    nav.go(page, "memory")
+    nav.go(page, "growth")
+    settle(page)
+    assert slept.record(page)["report"]["wake"]["lines"][-2:] == [spent, blocked]
+    expect(sums.nth(2)).to_have_text(f"Needs you: some steps could not run, because {W['skips']['web_off']}.")
     assert not page.problems, page.problems
 
 
