@@ -233,12 +233,15 @@ SITES = {
         (1, "owner", "`nsf start`: watches, bounded, the stack services it started until each is ready"),
     ("neuroscifi.start_cli:_spawn_tick", "process"):
         (1, "registered", "`nsf start`'s timer passes, in place of the systemd timers: `nsf web tick --queue` "
-                          "(activities tick.monitors, tick.prediction_refresh, tick.curiosity) and `nsf resources "
-                          "tick` (activity resources.idle_unload); each pass checks quiet itself"),
+                          "(activities tick.monitors, tick.prediction_refresh, tick.curiosity), `nsf resources "
+                          "tick` (activity resources.idle_unload) and `nsf sleep tick` (activities sleep.cycle, "
+                          "sleep.close); each pass checks quiet itself"),
     ("neuroscifi.start_cli:_start", "loop"): (1, "owner", "`nsf start`: waits until the owner stops it"),
     ("neuroscifi.start_cli:_add_phone", "loop"): (1, "owner", "`nsf start`: waits for the phone the owner adds"),
     ("neuroscifi.start_cli:_wait_for_url", "loop"): (1, "owner", "`nsf start`: waits, bounded, for the console"),
     ("neuroscifi.lab.cli:_reproduce", "process"): (1, "owner", "`nsf reproduce`: runs scripts/reproduce.py"),
+    ("neuroscifi.sleep.cli:_timer_enabled", "process"):
+        (1, "owner", "`nsf sleep status`: `systemctl is-enabled` of the tick timer (system, then user), with a timeout"),
     ("neuroscifi.stack.services:_run", "process"):
         (1, "owner", "`nsf services`, `nsf setup`, `nsf start`: one docker, systemctl or deploy command, with a timeout"),
     ("neuroscifi.stack.services:wait", "loop"):

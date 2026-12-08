@@ -581,6 +581,12 @@ def tick(db, now, services, *, max_tasks=None, queue=False) -> dict:
     """One timer pass: due monitors, then (autonomous only) predictions and curiosity. Returns what happened."""
     from . import orchestrator, predictions
     report = {"at": now, "ran": [], "queued": [], "skipped": [], "findings": [], "predictions": []}
+    # Sleep first (ADR-110), before the web-access check, so its local work runs with web access off; with sleep off
+    # it reads one row and writes nothing. A failure is a report line ("failed: <type>"); the pass goes on.
+    from ..sleep import cycle as sleep_cycle
+    slept = _wave1_step(report, "sleep", lambda: sleep_cycle.advance(db, now))
+    if slept is not None and slept.get("action") != "off":
+        report["sleep"] = slept
     cfg = state.get_config(db)
     if not cfg.enabled:
         report["skipped"].append({"what": "everything", "reason": state.disabled_message(state.closed_settings(db))})

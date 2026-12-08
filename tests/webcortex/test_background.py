@@ -376,11 +376,27 @@ def drive_tick_reflection(db, path, site, monkeypatch):
     assert scheduler.tick(db, T0, None, queue=True)["reflection"]["id"] == 1
 
 
+def drive_sleep_cycle(db, path, site, monkeypatch):
+    from neuroscifi.resources import policy
+    from neuroscifi.sleep import config as sleep_config, cycle as sleep_cycle, window as sleep_window
+    monkeypatch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": True, "why": None})
+    sleep_config.save(db, sleep_config.SleepConfig(enabled=True, timezone="UTC",
+                                                   schedule=sleep_window.Schedule.daily(0, 1439)), T0, by="owner:test")
+    quiet(db)
+    report = scheduler.tick(db, T0 + 60, None, queue=True)
+    assert report["sleep"]["action"] == "refused" and report["sleep"]["reason"] == "quiet"
+    assert db.execute("SELECT count(*) FROM sleep_cycles").fetchone()[0] == 0
+    quiet(db, False)
+    assert sleep_cycle.advance(db, T0 + 120)["action"] == "worked"
+    assert db.execute("SELECT count(*) FROM sleep_cycles").fetchone()[0] == 1
+
+
 DRIVERS = {"tick.monitors": drive_tick_monitors, "tick.prediction_refresh": drive_tick_prediction_refresh,
            "tick.curiosity": drive_tick_curiosity, "worker.idle_investigation": drive_worker_idle_investigation,
            "worker.claim_background": drive_worker_claim_background,
            "task.background_run": drive_task_background_run, "tick.scenarios": drive_tick_scenarios,
-           "tick.knowledge_recheck": drive_tick_knowledge_recheck, "tick.reflection": drive_tick_reflection}
+           "tick.knowledge_recheck": drive_tick_knowledge_recheck, "tick.reflection": drive_tick_reflection,
+           "sleep.cycle": drive_sleep_cycle}
 
 
 def test_every_registered_cognition_activity_has_a_driver():

@@ -85,6 +85,15 @@ ACTIVITIES = {
         "kind": "cognition", "what": "a background task already running: it stops at its next stop check, "
                                      "before any further network step",
         "sites": ("neuroscifi.webcortex.orchestrator:_Run.check", "neuroscifi.webcortex.orchestrator:_Lookout.__call__")},
+    "sleep.cycle": {
+        "kind": "cognition", "what": "a sleep cycle's work inside its window (sleep/cycle.py: opening a cycle and "
+                                     "its working steps; off unless the owner turns sleep on)",
+        "sites": ("neuroscifi.sleep.admit:_admit", "neuroscifi.sleep.cycle:advance")},
+    "sleep.close": {
+        "kind": "maintenance", "what": "closing a sleep cycle: the cancel of its unfinished research tasks is "
+                                       "requested, its agenda items are deferred, what it spent is counted; no "
+                                       "research, no model call",
+        "sites": ("neuroscifi.sleep.cycle:_slice",)},
     "tick.cache_retention": {
         "kind": "maintenance", "what": "public-cache retention by age and size (deletes only)",
         "sites": ("neuroscifi.webcortex.scheduler:_retention",)},

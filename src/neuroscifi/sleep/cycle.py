@@ -1,0 +1,1020 @@
+"""The sleep cycle's lifecycle (spec section 5, with the binding changes of section 16).
+
+A cycle is one row of sleep_cycles; its steps are rows of sleep_steps. Nothing lives in memory between two calls:
+every scheduler (the tick timer's `nsf web tick`, `nsf start`'s `nsf sleep tick`, an owner's command) calls
+advance(db, now), which does one bounded SLICE of work and returns a small record.
+
+States and the only moves between them (MOVES; move() refuses any other, and every move is one short transaction
+with compare-and-set on `state`):
+
+  (none)    -> running    a window is open and admit passes, or the owner's "sleep now" (start_now)
+  (none)    -> missed     a whole window passed with no cycle while sleep was on (at most the last 7 after downtime)
+  running   -> paused     request `pause`
+  paused    -> running    request `resume`, and admit passes
+  running   -> yielding   admit refuses (quiet, owner activity, voice, pressure, write regulation)
+  yielding  -> running    admit passes inside the window
+  running, paused, yielding -> closing
+                          window end; request `wake`; a budget or the duration cap spent; the working steps done;
+                          a step out of retries; a pause that reached window end; a window that passed while the
+                          lease of a slice that stopped mid-way was still held (interrupted)
+  closing   -> completed  the closing steps are done
+  any open  -> cancelled  request `cancel`: the cancel of the cycle's unfinished tasks is requested, the lease is
+                          released; no other closing step runs
+
+A `missed` row must not look like a cycle that ran: trigger `schedule`, window_start and window_end the window's,
+opened_at = closed_at = the instant it was recorded, close_reason `missed`, phase '', report '{}', spent '{}',
+budget the one the setting would have given, intensity the setting's.
+
+The lease (the web_tasks pattern): `holder` names the process and thread of the slice (webcortex.services.holder_id:
+host digest, pid, thread, process start) and `lease_until` its expiry (LEASE_SECONDS). advance takes it for its
+slice and RELEASES it when it returns (16.4): between slices the row alone holds the state. Only the holder works;
+any other caller returns at once ("busy"). A lease past its expiry, or held by a process of this host that is gone,
+is taken over. Every write of a slice is fenced on `holder` (WHERE id=? AND holder=?); a fence that fails ends the
+slice ("lost"). A slice ends after SLICE_SECONDS of wall time, when the process's resident size passes
+RESIDENT_LIMIT at a step boundary, or when there is nothing to do.
+
+Owner commands are REQUESTS (request): one short transaction writes `request`, `request_by` and `request_at`. A
+slice reads the request at every step boundary and applies it with compare-and-set on `state` and on the request it
+read, so a request written meanwhile is never overwritten or lost. With no live holder the command applies it at
+once. A request that cannot apply in the cycle's state is cleared (a `resume` of a running cycle), except a `pause`
+of a yielding cycle and a `resume` that admit refuses, which wait for the state in which they apply.
+
+Steps. The working plan is the registry WORK, filled by the module named PLAN (sleep/phases.py) at import through
+register(Step(...)); the closing steps are CLOSING (the built-in steps below, then any registered with phase
+"close"). A step names its phase, its step word, its kind and its function, and for a `probed` step its probe:
+
+  pure    reads only; its function runs inside the sleep transaction that writes its `done` row (a write by it
+          fails the try: pure_wrote)
+  own     writes only sleep tables; its writes and its `done` row are one transaction
+  safe    the function is safe to run twice; it runs with no transaction open, then the `done` row is written
+  probed  the `started` row is written first; then the probe ("did it already happen?", over the called module's
+          own records) returns the result if it did; only otherwise is the function called; then `done`
+
+Every try first writes the step row `started` with tries + 1 (its own transaction), so a crash at any boundary is
+followed by a resume with no second row; a step whose tries reached Step.tries (TRIES) is `failed`
+(out_of_tries) and a working step out of tries moves the cycle to closing (step_failed). A local step whose try
+took more than STEP_DEADLINE seconds fails that try (deadline) when its transaction can still be rolled back (pure,
+own); a safe or probed step's effect has happened, so its `done` row says over_deadline. A cycle with no working
+step left closes with `work_done`.
+
+Budgets are fixed at open (config.budget, plus `duration_minutes` = config.cap_minutes; the schema's trigger
+refuses any later change). `spent` (spent_now) holds:
+  seconds      MINUTES OF WORK, counted in seconds: the wall time of the slices while the cycle is `running`, from
+               one step boundary to the next. Time paused or yielding, time between slices and the time research
+               tasks spend in the worker are not counted (tasks are bounded by tasks, requests, bytes and the
+               duration cap; the worker's time is not attributed to the cycle)
+  tasks        the research tasks the cycle submitted (sleep_agenda rows of the cycle with a task)
+  requests, bytes   the traffic of those tasks (scheduler.traffic), read from their usage: a cap can be passed by
+               at most one task, as usage is read when a task saves it
+  model_calls  0: sleep makes no model call
+  money        those tasks' spend at the price model of the autonomy policy (autonomy.spend)
+over(budget, spent) is true when one is spent; the duration cap is calendar time since the cycle opened (every
+cycle, scheduled or manual, ends at its window end or at opened_at + duration_minutes, the earlier).
+
+Closing is maintenance (`sleep.close`): it asks no admission, is exempt from the window and from quiet, and always
+finishes (a closing step out of tries is recorded `failed` and closing goes on).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import logging
+import os
+import re
+import secrets
+import sqlite3
+import time
+from typing import Callable
+
+from ..instance import schema, store
+from . import config, refs, window
+
+log = logging.getLogger(__name__)
+
+STATES = ("running", "paused", "yielding", "closing", "completed", "cancelled", "missed")
+OPEN = schema.SLEEP_OPEN_STATES
+CLOSED = ("completed", "cancelled", "missed")
+MOVES = frozenset(
+    {
+        (None, "running"),
+        (None, "missed"),
+        ("running", "paused"),
+        ("paused", "running"),
+        ("running", "yielding"),
+        ("yielding", "running"),
+        ("running", "closing"),
+        ("paused", "closing"),
+        ("yielding", "closing"),
+        ("closing", "completed"),
+        ("running", "cancelled"),
+        ("paused", "cancelled"),
+        ("yielding", "cancelled"),
+        ("closing", "cancelled"),
+    }
+)
+REQUESTS = ("pause", "resume", "wake", "cancel")
+KINDS = ("pure", "own", "safe", "probed")
+PHASES = ("reflect", "consolidate", "discover", "synthesise", "improve", "validate")
+CLOSE_PHASE = "close"
+# Why a cycle closed (sleep_cycles.close_reason).
+CLOSE_REASONS = (
+    "work_done",  # no working step left
+    "window_end",  # its window ended
+    "duration_cap",  # opened_at + duration_minutes passed
+    "budget_spent",  # minutes of work, requests, bytes, model calls or money spent (over)
+    "wake",  # the owner's request
+    "step_failed",  # a working step ran out of tries
+    "pause_ended",  # a pause that reached window end
+    "interrupted",  # a slice stopped mid-way (its lease expired or its process is gone) and the window passed
+    "cancelled",  # the owner's request, or sleep turned off with the cycle open
+    "missed",  # a window that passed with no cycle while sleep was on
+)
+# Why a step row is what it is (sleep_steps.reason).
+STEP_REASONS = ("error", "deadline", "pure_wrote", "bad_result", "out_of_tries", "over_deadline")
+LEASE_SECONDS = 600.0
+SLICE_SECONDS = 60.0  # wall time of one slice, at most (checked at each step boundary)
+STEP_DEADLINE = 5.0  # seconds a local step may take
+TRIES = 3  # tries of a step, at most
+RESIDENT_LIMIT = 2 * 1024**3  # bytes of resident memory at a step boundary above which the slice ends
+PLAN = "neuroscifi.sleep.phases"  # the module that registers the working steps (phases A to F)
+SPENT_KEYS = ("seconds", "tasks", "requests", "bytes", "model_calls", "money")
+_WORD = re.compile(r"[a-z0-9_.-]{1,64}")
+_BY = re.compile(r"[a-z0-9_.:-]{1,64}")
+_COLUMNS = (
+    "id",
+    "opened_at",
+    "window_start",
+    "window_end",
+    "trigger",
+    "state",
+    "phase",
+    "request",
+    "request_by",
+    "request_at",
+    "intensity",
+    "budget",
+    "spent",
+    "holder",
+    "lease_until",
+    "closed_at",
+    "close_reason",
+    "report",
+)
+_OPEN_SQL = f"state IN ({','.join(repr(s) for s in OPEN)})"
+_FINISHED_TASK = ("completed", "partial", "failed", "cancelled")
+_monotonic = time.monotonic
+
+
+class IllegalMove(ValueError):
+    """A move that is not in MOVES."""
+
+
+class LostLease(Exception):
+    """A fenced write found another holder (or none): the slice ends."""
+
+
+# ---- steps and the registry ---------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Step:
+    """One step of the plan. `run(ctx)` and, for a probed step, `probe(ctx)` take a Context; `run` returns the
+    step's result, a JSON object of counts and ids (ids as "<kind>:<id>", schema.SLEEP_REF_TABLES, or agenda ids);
+    `probe` returns that result when the effect already happened, else None. `local`: the step works on this
+    machine only (the STEP_DEADLINE applies)."""
+
+    phase: str
+    step: str
+    kind: str
+    run: Callable
+    probe: Callable | None = None
+    tries: int = TRIES
+    local: bool = True
+
+    def __post_init__(self):
+        if self.phase not in PHASES + (CLOSE_PHASE,):
+            raise ValueError("bad_phase")
+        if not isinstance(self.step, str) or not _WORD.fullmatch(self.step):
+            raise ValueError("bad_step")
+        if self.kind not in KINDS:
+            raise ValueError("bad_kind")
+        if (self.kind == "probed") != (self.probe is not None) or not callable(
+            self.run
+        ):
+            raise ValueError("bad_probe")
+        if isinstance(self.tries, bool) or not isinstance(self.tries, int) or self.tries < 1:
+            raise ValueError("bad_tries")
+
+
+@dataclass(frozen=True)
+class Context:
+    """What a step's function is given: the connection, the cycle row as read at this boundary (budget and spent as
+    objects), the instant of the try, the slice's holder and the step itself."""
+
+    db: sqlite3.Connection
+    cycle: dict
+    now: float
+    holder: str
+    step: Step
+
+    @property
+    def tag(self) -> str:
+        """The orchestrator's idempotency tag of a submission by this step (spec 16.3: `request` of submit)."""
+        return f"{self.cycle['id']}:{self.step.step}"
+
+
+WORK: list[Step] = []  # the working steps, filled by register()
+CLOSING: list[Step] = []  # the closing steps: the built-in ones (below), then the registered ones
+
+
+def register(step: Step) -> Step:
+    """Add a step to the plan (phase "close": to the closing steps, after the built-in ones). A (phase, step) pair is
+    registered once (ValueError "step_twice")."""
+    if not isinstance(step, Step):
+        raise ValueError("bad_step")
+    if any((s.phase, s.step) == (step.phase, step.step) for s in WORK + CLOSING):
+        raise ValueError("step_twice")
+    (CLOSING if step.phase == CLOSE_PHASE else WORK).append(step)
+    return step
+
+
+def plan() -> list[Step]:
+    """The working steps in phase order (PHASES), each phase's in the order they were registered. Imports PLAN first
+    when it exists (a literal import, as the pinned closure's static walk requires), so the module that defines the
+    phases registers its steps without this module being edited."""
+    try:
+        import neuroscifi.sleep.phases  # noqa: F401 - registers the working steps when it is imported
+    except ModuleNotFoundError as error:
+        if error.name != PLAN:
+            raise
+    return sorted(WORK, key=lambda s: PHASES.index(s.phase))
+
+
+# ---- the cycle row --------------------------------------------------------------------------------------------------
+
+
+def _decode(row) -> dict | None:
+    if row is None:
+        return None
+    out = dict(zip(_COLUMNS, row))
+    for key in ("budget", "spent", "report"):
+        out[key] = json.loads(out[key])
+    return out
+
+
+def get(db, cycle_id) -> dict | None:
+    """The cycle with this id (budget, spent and report as objects), or None."""
+    return _decode(
+        db.execute(
+            f"SELECT {','.join(_COLUMNS)} FROM sleep_cycles WHERE id=?", (cycle_id,)
+        ).fetchone()
+    )
+
+
+def current(db) -> dict | None:
+    """The open cycle (at most one: the schema's unique index), or None."""
+    return _decode(
+        db.execute(
+            f"SELECT {','.join(_COLUMNS)} FROM sleep_cycles WHERE {_OPEN_SQL}"
+        ).fetchone()
+    )
+
+
+def history(db, limit=20) -> list[dict]:
+    """The cycles, newest first (missed windows included)."""
+    return [
+        _decode(r)
+        for r in db.execute(
+            f"SELECT {','.join(_COLUMNS)} FROM sleep_cycles ORDER BY window_start DESC, opened_at DESC LIMIT ?",
+            (int(limit),),
+        ).fetchall()
+    ]
+
+
+def last_end(db) -> float | None:
+    """The end of the last window recorded (any cycle, missed ones included): window's `not_before`."""
+    return db.execute("SELECT max(window_end) FROM sleep_cycles").fetchone()[0]
+
+
+def ends(cycle: dict) -> float:
+    """When the cycle's work must end: its window end or its duration cap, the earlier."""
+    cap = cycle["budget"].get("duration_minutes")
+    if cap is None:
+        return cycle["window_end"]
+    return min(cycle["window_end"], cycle["opened_at"] + 60.0 * cap)
+
+
+def over(budget: dict, spent: dict) -> bool:
+    """Whether one of the budgets is spent."""
+    return (
+        spent.get("seconds", 0.0) >= 60.0 * budget["minutes"]
+        or spent.get("tasks", 0) > budget["tasks"]
+        or spent.get("requests", 0) >= budget["requests"]
+        or spent.get("bytes", 0) >= budget["bytes"]
+        or spent.get("model_calls", 0) > budget["model_calls"]
+        or spent.get("money", 0.0) > budget["money"]
+    )
+
+
+def left(cycle: dict) -> dict:
+    """What is left of each budget (never below 0); "seconds" is minutes of work left, in seconds."""
+    budget, spent = cycle["budget"], cycle["spent"]
+    return {
+        "seconds": max(0.0, 60.0 * budget["minutes"] - spent.get("seconds", 0.0)),
+        **{
+            key: max(0, budget[key] - spent.get(key, 0))
+            for key in ("tasks", "requests", "bytes", "model_calls")
+        },
+        "money": max(0.0, round(budget["money"] - spent.get("money", 0.0), 6)),
+    }
+
+
+def linked_tasks(db, cycle_id) -> list[tuple]:
+    """(task id, status, usage) of the research tasks the cycle submitted (sleep_agenda.task_id)."""
+    return db.execute(
+        "SELECT t.id, t.status, t.usage FROM sleep_agenda a JOIN web_tasks t ON t.id = a.task_id "
+        "WHERE a.last_cycle = ? ORDER BY a.created_at, a.id",
+        (cycle_id,),
+    ).fetchall()
+
+
+def spent_now(db, cycle: dict, seconds: float | None = None) -> dict:
+    """The cycle's spent record now: `seconds` (the stored minutes of work, or the given value) and the totals of its
+    linked tasks."""
+    out = {key: 0 for key in SPENT_KEYS} | {
+        "seconds": round(
+            cycle["spent"].get("seconds", 0.0) if seconds is None else seconds, 3
+        ),
+        "money": 0.0,
+    }
+    rows = linked_tasks(db, cycle["id"])
+    if rows:
+        from ..webcortex import autonomy, scheduler
+
+        prices = autonomy.policy(db)["prices_usd"]
+        for _, _, usage in rows:
+            used = json.loads(usage or "{}")
+            out["tasks"] += 1
+            out["requests"] += scheduler.traffic(used, "requests")
+            out["bytes"] += scheduler.traffic(used, "bytes")
+            out["money"] = round(out["money"] + autonomy.spend(used, prices), 6)
+    return out
+
+
+def _dumps(value) -> str:
+    """The one writer of sleep's JSON columns (budget, spent, report, step results): canonical JSON of a value
+    refs.checked accepts, so every reference in it is one a forget finds."""
+    return json.dumps(refs.checked(value), sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _holder() -> str:
+    from ..webcortex import services
+
+    return services.holder_id()
+
+
+def _live(holder, lease_until, now) -> bool:
+    """Whether a lease is held by a live slice: unexpired, and not by a process of this host that is gone."""
+    if not holder:
+        return False
+    from ..webcortex import services
+
+    return lease_until is not None and lease_until > now and services.holder_alive(holder) is not False
+
+
+# ---- moves ----------------------------------------------------------------------------------------------------------
+
+
+def legal(frm, to) -> bool:
+    """Whether `frm` -> `to` is a move of the lifecycle (frm None: a new row)."""
+    return (frm, to) in MOVES
+
+
+def move(db, cycle: dict, to, now, *, holder, reason=None, clear=None) -> bool:
+    """The one way a cycle changes state: one short transaction, compare-and-set on the state read (`cycle`) and on
+    the holder. IllegalMove for a move not in MOVES. `reason`: the close reason of a closed state, or why the cycle
+    closes (kept in report.closing until it completes). `clear`: the (request, request_at) this move applies, cleared
+    with it (compare-and-set: a request written since is kept). True when the move was made."""
+    frm = cycle["state"]
+    if not legal(frm, to):
+        raise IllegalMove(f"illegal_move {frm}->{to}")
+    sets, params = ["state=?"], [to]
+    if to in CLOSED:  # a clock that stepped back closes at the opening instant, never before it
+        sets += ["closed_at=?", "close_reason=?", "holder=''", "lease_until=NULL", "phase=''"]
+        params += [max(now, cycle["opened_at"]), reason or cycle["report"].get("closing") or "work_done"]
+    elif to == "closing":
+        sets += ["report=?", "phase=?"]
+        params += [_dumps(cycle["report"] | {"closing": reason}), CLOSE_PHASE]
+    elif to == "yielding":
+        sets += ["report=?"]
+        params += [_dumps(cycle["report"] | {"yielding": reason})]
+    where, wparams = "id=? AND state=? AND holder=?", [cycle["id"], frm, holder]
+    if clear is not None:
+        sets += ["request=''", "request_by=''", "request_at=NULL"]
+        where += " AND request=? AND request_at IS ?"
+        wparams += list(clear)
+    with store.write(db):
+        done = db.execute(
+            f"UPDATE sleep_cycles SET {', '.join(sets)} WHERE {where}", params + wparams
+        ).rowcount
+        if done:
+            store.bump_state_version(db)
+    return bool(done)
+
+
+# ---- opening --------------------------------------------------------------------------------------------------------
+
+
+def _budget(cfg) -> dict:
+    return config.budget(cfg) | {"duration_minutes": config.cap_minutes(cfg)}
+
+
+def _insert(db, cfg, win, trigger, now, holder, report=None) -> dict:
+    """Open a cycle for `win`: one BEGIN IMMEDIATE that first looks for an open cycle and, for a scheduled window,
+    for a row of that window, and refuses ("taken", a normal return) when it finds one. Only then does it insert; the
+    schema's triggers (one open cycle, one row per scheduled window) are the backstop, never the check."""
+    cycle_id = "slc_" + secrets.token_hex(16)
+    with store.write(db):
+        if db.execute(f"SELECT 1 FROM sleep_cycles WHERE {_OPEN_SQL}").fetchone():
+            return {"action": "taken", "reason": "cycle_open"}
+        if trigger == "schedule" and _window_used(db, win):
+            return {"action": "taken", "reason": "window_used"}
+        db.execute(
+            "INSERT INTO sleep_cycles(id,opened_at,window_start,window_end,trigger,state,intensity,budget,spent,"
+            "holder,lease_until,report) VALUES(?,?,?,?,?,'running',?,?,?,?,?,?)",
+            (
+                cycle_id,
+                now,
+                win.start,
+                win.end,
+                trigger,
+                cfg.intensity,
+                _dumps(_budget(cfg)),
+                _dumps({key: 0 for key in SPENT_KEYS} | {"seconds": 0.0, "money": 0.0}),
+                holder or "",
+                now + LEASE_SECONDS if holder else None,
+                _dumps(report or {}),
+            ),
+        )
+        store.bump_state_version(db)
+    return {"action": "opened", "cycle": cycle_id}
+
+
+def _window_used(db, win) -> bool:
+    return db.execute(
+        "SELECT 1 FROM sleep_cycles WHERE trigger='schedule' AND window_start=?", (win.start,)
+    ).fetchone() is not None
+
+
+def _record_missed(db, cfg, loaded, now) -> int:
+    """Write a `missed` row for each window that passed entirely while sleep was on and has no row: windows from
+    the later of when the setting was saved on and the end of the last recorded window, the last window.MISSED_LIMIT
+    of them. Each window is looked up first inside the one write transaction, so however many callers do this at
+    once there is one row per window (the schema's trigger is the backstop)."""
+    if loaded.set_at is None:
+        return 0
+    tz, _ = window.zone(cfg.timezone)
+    end = last_end(db)
+    since = loaded.set_at if end is None else max(loaded.set_at, end)
+    found = window.missed(cfg.schedule, tz, since, now)
+    if not found:
+        return 0
+    written = 0
+    with store.write(db):
+        for win in found:
+            if _window_used(db, win):
+                continue
+            written += db.execute(
+                "INSERT INTO sleep_cycles(id,opened_at,window_start,window_end,trigger,state,intensity,budget,"
+                "closed_at,close_reason) VALUES(?,?,?,?,'schedule','missed',?,?,?,'missed')",
+                (
+                    "slc_" + secrets.token_hex(16),
+                    now,
+                    win.start,
+                    win.end,
+                    cfg.intensity,
+                    _dumps(_budget(cfg)),
+                    now,
+                ),
+            ).rowcount
+        if written:
+            store.bump_state_version(db)
+    return written
+
+
+def start_now(db, now, *, by) -> dict:
+    """The owner's "sleep now" (the CLI asks for confirmation first): open a cycle with trigger `manual` and window
+    now to now + the duration cap, when admit(need="manual") passes and no cycle is open. {"action": "opened",
+    "cycle"} or {"action": "refused" | "taken", "reason"}. The lease is not held: the next advance works on it."""
+    if not isinstance(by, str) or not _BY.fullmatch(by):
+        raise ValueError("bad_by")
+    from . import admit
+
+    loaded = config.load(db)
+    why = admit.admit(db, now, need="manual")
+    if why is not None:
+        return {"action": "refused", "reason": why}
+    cfg = loaded.config
+    tz, _ = window.zone(cfg.timezone)
+    win = window.manual(now, config.cap_minutes(cfg), tz)
+    return _insert(db, cfg, win, "manual", now, "", report={"opened_by": by})
+
+
+# ---- requests --------------------------------------------------------------------------------------------------------
+
+
+def write_request(db, now, word, *, by) -> str | None:
+    """Write the owner's request on the open cycle INSIDE the caller's write transaction (so turning sleep off and
+    the cancel go together); the id of the cycle, or None when none is open. RuntimeError without a transaction."""
+    if not db.in_transaction:
+        raise RuntimeError("write_request needs the caller's write transaction (store.write)")
+    if word not in REQUESTS:
+        raise ValueError("bad_request")
+    if not isinstance(by, str) or not _BY.fullmatch(by):
+        raise ValueError("bad_by")
+    row = db.execute(f"SELECT id, opened_at FROM sleep_cycles WHERE {_OPEN_SQL}").fetchone()
+    if row is None:
+        return None
+    db.execute(  # a clock that stepped back asks at the opening instant, never before it
+        "UPDATE sleep_cycles SET request=?, request_by=?, request_at=? WHERE id=?",
+        (word, by, max(now, row[1]), row[0]),
+    )
+    store.bump_state_version(db)
+    return row[0]
+
+
+def save_settings(db, cfg, now, *, by) -> dict:
+    """Save the sleep settings (config.write_row) and, when they turn sleep off with a cycle open, that cycle's cancel
+    request, in ONE transaction; then the cancel is applied at once when no slice holds the cycle (a running slice
+    applies it at its next step boundary). {"loaded": config.Loaded, "cancel": None or what apply_now returned}. The
+    one writer of the setting for `nsf sleep config | schedule` and the console's settings route."""
+    with store.write(db):
+        config.write_row(db, cfg, now, by=by)
+        asked = None if cfg.enabled else write_request(db, now, "cancel", by=by)
+    return {"loaded": config.load(db), "cancel": apply_now(db, now) if asked else None}
+
+
+def request(db, now, word, *, by) -> dict:
+    """The owner's `pause`, `resume`, `wake` or `cancel`: written in one short transaction, then applied at once
+    when no live slice holds the cycle (a running slice applies it at its next step boundary). {"cycle": id or
+    None, "applied": bool, "state": the state after, "reason": why not applied (no_cycle, slice_running, or the
+    refusal of a resume)}."""
+    with store.write(db):
+        cycle_id = write_request(db, now, word, by=by)
+    if cycle_id is None:
+        return {"cycle": None, "applied": False, "state": None, "reason": "no_cycle"}
+    return apply_now(db, now)
+
+
+def apply_now(db, now) -> dict:
+    """Apply the open cycle's request at once when no live slice holds it: take the lease, apply, release."""
+    cycle = current(db)
+    if cycle is None:
+        return {"cycle": None, "applied": False, "state": None, "reason": "no_cycle"}
+    holder = _holder()
+    if _take(db, cycle, holder, now) is not None:
+        return {"cycle": cycle["id"], "applied": False, "state": cycle["state"], "reason": "slice_running"}
+    try:
+        cycle = get(db, cycle["id"])
+        asked = cycle["request"]
+        cycle = _apply_request(db, cycle, holder, now)
+    finally:
+        _release(db, cycle["id"] if cycle else None, holder)
+    after = get(db, cycle["id"]) if cycle else None
+    applied = bool(asked) and (after is None or after["request"] == "")
+    return {
+        "cycle": after["id"] if after else None,
+        "applied": applied,
+        "state": after["state"] if after else None,
+        "reason": None if applied else (after or {}).get("report", {}).get("waiting"),
+    }
+
+
+def _apply_request(db, cycle, holder, now) -> dict:
+    """Apply the request of `cycle` (as read at this boundary); the cycle row after. Each case is one compare-and-set
+    with the request it read, so a request written since is never lost."""
+    word = cycle["request"]
+    if not word:
+        return cycle
+    asked = (word, cycle["request_at"])
+    state = cycle["state"]
+    if word == "cancel":
+        _cancel(db, cycle, holder, now, asked)
+    elif word == "wake" and state in ("running", "paused", "yielding"):
+        move(db, cycle, "closing", now, holder=holder, reason="wake", clear=asked)
+    elif word == "pause" and state == "running":
+        move(db, cycle, "paused", now, holder=holder, clear=asked)
+    elif word == "pause" and state == "yielding":
+        return cycle  # it applies when the cycle runs again
+    elif word == "resume" and state == "paused":
+        from . import admit
+
+        why = admit.admit(db, now, need=cycle["id"])
+        if why is None:
+            move(db, cycle, "running", now, holder=holder, clear=asked)
+        else:
+            _note(db, cycle, holder, {"waiting": why})
+    else:  # it cannot apply in this state: cleared, with nothing else changed
+        with store.write(db):
+            db.execute(
+                "UPDATE sleep_cycles SET request='', request_by='', request_at=NULL WHERE id=? AND holder=? "
+                "AND request=? AND request_at IS ?",
+                (cycle["id"], holder, *asked),
+            )
+    return get(db, cycle["id"])
+
+
+def _note(db, cycle, holder, fields) -> None:
+    with store.write(db):
+        db.execute(
+            "UPDATE sleep_cycles SET report=? WHERE id=? AND holder=?",
+            (_dumps(cycle["report"] | fields), cycle["id"], holder),
+        )
+
+
+def _cancel(db, cycle, holder, now, asked) -> None:
+    """The owner's cancel: the cancel of the unfinished linked tasks is requested, then the cycle is cancelled and its
+    lease released, in one compare-and-set; no other closing step."""
+    _cancel_tasks_of(db, cycle["id"], now)
+    with store.write(db):
+        if db.execute(
+            "UPDATE sleep_cycles SET state='cancelled', closed_at=?, close_reason='cancelled', holder='', "
+            "lease_until=NULL, phase='', request='', request_by='', request_at=NULL, spent=? "
+            "WHERE id=? AND holder=? AND state=? AND request=? AND request_at IS ?",
+            (
+                max(now, cycle["opened_at"]),
+                _dumps(spent_now(db, cycle)),
+                cycle["id"],
+                holder,
+                cycle["state"],
+                *asked,
+            ),
+        ).rowcount:
+            store.bump_state_version(db)
+
+
+# ---- the lease -------------------------------------------------------------------------------------------------------
+
+
+def _take(db, cycle, holder, now) -> str | None:
+    """Take the cycle's lease for `holder`: None when taken, "busy" while a live slice holds it."""
+    old = cycle["holder"]
+    if old != holder and _live(old, cycle["lease_until"], now):
+        return "busy"
+    with store.write(db):
+        taken = db.execute(
+            f"UPDATE sleep_cycles SET holder=?, lease_until=? WHERE id=? AND holder=? AND {_OPEN_SQL}",
+            (holder, now + LEASE_SECONDS, cycle["id"], old),
+        ).rowcount
+    return None if taken else "busy"
+
+
+def _release(db, cycle_id, holder) -> None:
+    if cycle_id is None:
+        return
+    with store.write(db):
+        db.execute(
+            "UPDATE sleep_cycles SET holder='', lease_until=NULL WHERE id=? AND holder=?",
+            (cycle_id, holder),
+        )
+
+
+def _fenced(db, cycle_id, holder) -> dict:
+    """The cycle, read inside the caller's transaction; LostLease when `holder` no longer holds it."""
+    cycle = get(db, cycle_id)
+    if cycle is None or cycle["holder"] != holder:
+        raise LostLease(cycle_id)
+    return cycle
+
+
+def _resident() -> int:
+    """This process's resident memory in bytes (Linux: /proc/self/statm; elsewhere the peak, ru_maxrss)."""
+    try:
+        with open("/proc/self/statm", "rb") as handle:
+            return int(handle.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError, IndexError):
+        import resource
+        import sys
+
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return peak if sys.platform == "darwin" else peak * 1024
+
+
+# ---- the step engine -------------------------------------------------------------------------------------------------
+
+
+def _row_of(db, cycle_id, step) -> tuple | None:
+    return db.execute(
+        "SELECT state, tries FROM sleep_steps WHERE cycle_id=? AND phase=? AND step=?",
+        (cycle_id, step.phase, step.step),
+    ).fetchone()
+
+
+def _write_step(db, cycle_id, step, state, now, *, tries, reason="", result=None):
+    """The step's row: inserted the first time (a plain insert), updated after (a try `started` moves started_at)."""
+    finished = None if state == "started" else now
+    key = (cycle_id, step.phase, step.step)
+    if _row_of(db, cycle_id, step) is None:
+        db.execute(
+            "INSERT INTO sleep_steps(cycle_id,phase,step,state,reason,tries,started_at,finished_at,result) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
+            (*key, state, reason, tries, now, finished, _dumps(result or {})),
+        )
+        return
+    db.execute(  # an end never before the start (a clock that stepped back ends the step at its start)
+        "UPDATE sleep_steps SET state=?, reason=?, tries=?, finished_at=CASE WHEN ? IS NULL THEN NULL ELSE "
+        "max(?, started_at) END, result=?, started_at=CASE WHEN ?='started' THEN ? ELSE started_at END "
+        "WHERE cycle_id=? AND phase=? AND step=?",
+        (state, reason, tries, finished, finished, _dumps(result or {}), state, now, *key),
+    )
+
+
+def _next_step(db, cycle_id, steps) -> Step | None:
+    ended = {
+        (p, s)
+        for p, s in db.execute(
+            "SELECT phase, step FROM sleep_steps WHERE cycle_id=? AND state!='started'",
+            (cycle_id,),
+        )
+    }
+    return next((s for s in steps if (s.phase, s.step) not in ended), None)
+
+
+class _Failed(Exception):
+    def __init__(self, word):
+        super().__init__(word)
+        self.word = word
+
+
+def _result(value) -> dict:
+    if not isinstance(value, dict):
+        raise _Failed("bad_result")
+    _dumps(value)
+    return value
+
+
+def _run_step(db, cycle, step, holder, clock) -> str:
+    """One try of `step`: "done", "retry" (the try failed; the row stays `started`) or "failed" (out of tries)."""
+    cycle_id = cycle["id"]
+    now = clock()
+    with store.write(db):
+        cycle = _fenced(db, cycle_id, holder)
+        row = _row_of(db, cycle_id, step)
+        tries = row[1] if row else 0
+        if tries >= step.tries:
+            _write_step(db, cycle_id, step, "failed", now, tries=tries, reason="out_of_tries")
+            return "failed"
+        tries += 1
+        _write_step(db, cycle_id, step, "started", now, tries=tries)
+        db.execute(
+            "UPDATE sleep_cycles SET phase=? WHERE id=? AND holder=?",
+            (step.phase, cycle_id, holder),
+        )
+    ctx = Context(db, cycle, now, holder, step)
+    began = _monotonic()
+    try:
+        if step.kind in ("pure", "own"):
+            with store.write(db):
+                _fenced(db, cycle_id, holder)
+                before = db.total_changes
+                result = _result(step.run(ctx))
+                if step.kind == "pure" and db.total_changes != before:
+                    raise _Failed("pure_wrote")
+                if step.local and _monotonic() - began > STEP_DEADLINE:
+                    raise _Failed("deadline")
+                _write_step(db, cycle_id, step, "done", clock(), tries=tries, result=result)
+            return "done"
+        result = step.probe(ctx) if step.kind == "probed" else None
+        result = _result(step.run(ctx) if result is None else result)
+        late = step.local and _monotonic() - began > STEP_DEADLINE
+        with store.write(db):
+            _fenced(db, cycle_id, holder)
+            _write_step(
+                db,
+                cycle_id,
+                step,
+                "done",
+                clock(),
+                tries=tries,
+                reason="over_deadline" if late else "",
+                result=result,
+            )
+        return "done"
+    except LostLease:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a failed try is recorded with a fixed word and its type is logged
+        word = exc.word if isinstance(exc, _Failed) else "error"
+        log.warning("sleep step %s.%s failed (%s)", step.phase, step.step, type(exc).__name__)
+        with store.write(db):
+            _fenced(db, cycle_id, holder)
+            _write_step(db, cycle_id, step, "started", now, tries=tries, reason=word)
+        return "retry"
+
+
+# ---- the closing steps (built in) ------------------------------------------------------------------------------------
+
+
+def _unfinished(db, cycle_id) -> list[str]:
+    return [tid for tid, status, _ in linked_tasks(db, cycle_id) if status not in _FINISHED_TASK]
+
+
+def _cancel_tasks_of(db, cycle_id, now) -> list[str]:
+    """Request the cancel of the cycle's unfinished linked tasks (orchestrator.cancel: a queued task is cancelled at
+    once, a running one stops at its next stop check). Safe to run twice."""
+    from ..instance.errors import NotFound
+    from ..webcortex import orchestrator
+
+    asked = []
+    for task_id in _unfinished(db, cycle_id):
+        try:
+            orchestrator.cancel(db, task_id, now)
+        except NotFound:  # forgotten meanwhile: nothing to stop
+            continue
+        asked.append(task_id)
+    return asked
+
+
+def _cancel_tasks(ctx) -> dict:
+    return {"tasks": [refs.ref("task", t) for t in _cancel_tasks_of(ctx.db, ctx.cycle["id"], ctx.now)]}
+
+
+def _defer_items(ctx) -> dict:
+    """The cycle's agenda items whose task did not finish (or that never got one) become `deferred`: they go back to
+    admission like any other subject (16.2)."""
+    rows = ctx.db.execute(
+        "SELECT a.id FROM sleep_agenda a LEFT JOIN web_tasks t ON t.id = a.task_id WHERE a.last_cycle=? AND "
+        "a.status IN ('intent','submitted') AND (a.task_id IS NULL OR t.id IS NULL OR "
+        "t.status NOT IN ('completed','partial','failed')) ORDER BY a.created_at, a.id",
+        (ctx.cycle["id"],),
+    ).fetchall()
+    ids = [r[0] for r in rows]
+    for item in ids:
+        ctx.db.execute(
+            "UPDATE sleep_agenda SET status='deferred', updated_at=max(updated_at, ?) WHERE id=?",
+            (ctx.now, item),
+        )
+    return {"deferred": ids}
+
+
+def _total(ctx) -> dict:
+    spent = spent_now(ctx.db, ctx.cycle)
+    ctx.db.execute(
+        "UPDATE sleep_cycles SET spent=? WHERE id=? AND holder=?",
+        (_dumps(spent), ctx.cycle["id"], ctx.holder),
+    )
+    return {"spent": spent}
+
+
+CLOSING += [
+    Step(CLOSE_PHASE, "cancel_tasks", "safe", _cancel_tasks),
+    Step(CLOSE_PHASE, "defer_items", "own", _defer_items),
+    Step(CLOSE_PHASE, "spent", "own", _total),
+]
+
+
+# ---- advance ---------------------------------------------------------------------------------------------------------
+
+
+def _closing_due(cycle, now, taken_over) -> str | None:
+    """Why an open cycle that is not closing must close now, or None."""
+    if now >= cycle["window_end"] or now >= ends(cycle):
+        if taken_over:
+            return "interrupted"
+        if cycle["state"] == "paused":
+            return "pause_ended"
+        return "window_end" if now >= cycle["window_end"] else "duration_cap"
+    if over(cycle["budget"], cycle["spent"]):
+        return "budget_spent"
+    return None
+
+
+def advance(db, now) -> dict:
+    """The one entry point of every scheduler: one bounded slice. With sleep off (no `sleep` settings row, or one
+    that says off or cannot be read) and no open cycle it returns at once after ONE read (the setting and whether a
+    cycle is open, in one statement), writing nothing ({"action": "off"}). Otherwise it
+    records missed windows (sleep on), opens a cycle when a window is open and admit passes, continues an open cycle
+    from its step rows and closes it when due. Returns {"action", "cycle", "state", "reason", "steps", "missed"}:
+    action off | no_window | refused | busy | worked | lost."""
+    text, is_open = db.execute(
+        f"SELECT (SELECT value FROM meta WHERE key=?), EXISTS(SELECT 1 FROM sleep_cycles WHERE {_OPEN_SQL})",
+        (config.META_KEY,),
+    ).fetchone()
+    if text is None and not is_open:
+        return {"action": "off"}
+    loaded = config.Loaded(config.SleepConfig()) if text is None else config.parse(text)
+    cfg = loaded.config
+    if not cfg.enabled and not is_open:
+        return {"action": "off"}
+    cycle = current(db)
+    out = {"action": None, "cycle": None, "state": None, "reason": None, "steps": [], "missed": 0}
+    if cfg.enabled:
+        out["missed"] = _record_missed(db, cfg, loaded, now)
+    holder = _holder()
+    taken_over = False
+    if cycle is None:
+        tz, _ = window.zone(cfg.timezone)
+        win = window.open_at(cfg.schedule, tz, now, not_before=last_end(db))
+        if win is None:
+            return out | {"action": "no_window"}
+        from . import admit
+
+        why = admit.admit(db, now, need="window")
+        if why is not None:
+            return out | {"action": "refused", "reason": why}
+        opened = _insert(db, cfg, win, "schedule", now, holder)
+        if opened["action"] != "opened":
+            return out | {"action": "busy", "reason": opened["reason"]}
+        cycle = get(db, opened["cycle"])
+    else:
+        taken_over = bool(cycle["holder"]) and cycle["holder"] != holder
+        if _take(db, cycle, holder, now) is not None:
+            return out | {"action": "busy", "cycle": cycle["id"], "state": cycle["state"]}
+    out |= {"action": "worked", "cycle": cycle["id"]}
+    try:
+        out = _slice(db, cycle["id"], holder, now, taken_over, out)
+    except LostLease:
+        return out | {"action": "lost"}
+    except Exception:
+        _release(db, cycle["id"], holder)
+        raise
+    _release(db, cycle["id"], holder)
+    return out
+
+
+def _slice(db, cycle_id, holder, now, taken_over, out) -> dict:
+    started = _monotonic()
+    last = started
+
+    def clock():
+        return now + (_monotonic() - started)
+
+    work = plan()
+    ran = False  # a step ran since the last boundary: the slice's bounds are read
+    while True:
+        tick = _monotonic()
+        t = now + (tick - started)
+        with store.write(db):
+            cycle = _fenced(db, cycle_id, holder)
+            seconds = cycle["spent"].get("seconds", 0.0) + (
+                tick - last if cycle["state"] == "running" else 0.0
+            )
+            cycle["spent"] = spent_now(db, cycle, seconds)
+            db.execute(
+                "UPDATE sleep_cycles SET lease_until=?, spent=? WHERE id=? AND holder=?",
+                (t + LEASE_SECONDS, _dumps(cycle["spent"]), cycle_id, holder),
+            )
+        last = tick
+        out |= {"state": cycle["state"]}
+        if cycle["request"]:
+            cycle = _apply_request(db, cycle, holder, t)
+            if cycle["state"] in CLOSED:
+                return out | {"state": cycle["state"], "reason": cycle["close_reason"]}
+            if cycle["holder"] != holder:
+                raise LostLease(cycle_id)
+        if ran:
+            ran = False
+            if _monotonic() - started >= SLICE_SECONDS:
+                return out | {"state": cycle["state"], "reason": "slice_time"}
+            if _resident() > RESIDENT_LIMIT:
+                return out | {"state": cycle["state"], "reason": "resident_size"}
+        state = cycle["state"]
+        if state in ("running", "paused", "yielding"):
+            why = _closing_due(cycle, t, taken_over)
+            if why is not None:
+                move(db, cycle, "closing", t, holder=holder, reason=why)
+                continue
+        if state == "paused":
+            return out | {"state": state}
+        if state in ("running", "yielding"):
+            from . import admit
+
+            why = admit.admit(db, t, need=cycle_id)
+            if why is not None:
+                if state == "running":
+                    move(db, cycle, "yielding", t, holder=holder, reason=why)
+                return out | {"state": "yielding", "reason": why}
+            if state == "yielding":
+                move(db, cycle, "running", t, holder=holder)
+                continue
+            step = _next_step(db, cycle_id, work)
+            if step is None:
+                move(db, cycle, "closing", t, holder=holder, reason="work_done")
+                continue
+            done = _run_step(db, cycle, step, holder, clock)
+            out["steps"].append({"step": f"{step.phase}.{step.step}", "try": done})
+            ran = True
+            if done == "failed":
+                move(db, get(db, cycle_id), "closing", clock(), holder=holder, reason="step_failed")
+        elif state == "closing":
+            from .. import background
+
+            background.allowed(db, "sleep.close")  # maintenance: never held; asked so the scans see the activity
+            step = _next_step(db, cycle_id, CLOSING)
+            if step is None:
+                move(db, cycle, "completed", t, holder=holder)
+                final = get(db, cycle_id)
+                return out | {"state": final["state"], "reason": final["close_reason"]}
+            done = _run_step(db, cycle, step, holder, clock)
+            out["steps"].append({"step": f"{step.phase}.{step.step}", "try": done})
+            ran = True

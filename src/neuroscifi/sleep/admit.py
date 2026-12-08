@@ -1,0 +1,122 @@
+"""May sleep work now? One function for every question a cycle asks (spec section 6), and the stop check of the
+research tasks a cycle submitted (spec section 5, "Outside the window").
+
+admit(db, now, *, need) returns None when the work may go on, else the FIRST refusal, as a fixed word, in this
+order:
+
+  1. sleep_off       the `sleep` setting is off (a damaged row reads as off: config.load)
+  2. no_window       need "window": no scheduled window is open now
+     window_over     need a cycle id: the cycle's window, or its duration cap, is over (or no open cycle has the id)
+                     (need "manual", the owner's "sleep now", is the grant itself: no window is asked for)
+  3. quiet           background.allowed(db, "sleep.cycle"): the owner's quiet holds cognition
+  4. owner_task, owner_task_recent, voice_session, model_call
+                     foreground.active: the owner is using the individual (its own word)
+  5. audio, pressure policy.background_gate(record=True): audio is active; or memory pressure or the forecast
+  6. writes_paused   store.write_allowed: instance regulation pauses writes
+  7. budget_spent    need a cycle id: one of the cycle's budgets is spent (cycle.over)
+  admit_error        any exception while asking: it refuses, it never propagates
+
+task_may_run(db, task_id, now) is asked by a research task at its existing stop check (orchestrator._Run.check). One
+indexed lookup through sleep_agenda.task_id: a task no cycle linked is not affected and reads nothing else. A linked
+task may run while its cycle is `running` or `yielding` (yielding submits nothing new; a running task stays under the
+worker's existing arbitration) and inside the cycle's window and duration cap; otherwise the stop reads as a cancel
+request, with one of the words of TASK_STOPS.
+"""
+
+from __future__ import annotations
+
+import logging
+
+from . import config, window
+
+log = logging.getLogger(__name__)
+
+REFUSALS = (
+    "sleep_off",
+    "no_window",
+    "window_over",
+    "quiet",
+    "owner_task",
+    "owner_task_recent",
+    "voice_session",
+    "model_call",
+    "audio",
+    "pressure",
+    "writes_paused",
+    "budget_spent",
+    "admit_error",
+)
+NEEDS = ("window", "manual")  # or the id of an open cycle
+TASK_STOPS = ("sleep_window_over", "sleep_paused", "sleep_closing", "sleep_closed")
+
+
+def admit(db, now, *, need) -> str | None:
+    """None when sleep may work now for `need` ("window": open a scheduled cycle; "manual": the owner's "sleep now";
+    a cycle id: go on with that open cycle), else the first refusal (REFUSALS). Never raises."""
+    try:
+        return _admit(db, now, need)
+    except Exception as exc:  # noqa: BLE001 - an exception refuses; its type is logged, never its message
+        log.warning("sleep admission failed (%s); it refuses", type(exc).__name__)
+        return "admit_error"
+
+
+def _admit(db, now, need) -> str | None:
+    from .. import background
+    from ..instance import store
+    from ..resources import policy
+    from . import cycle, foreground
+
+    cfg = config.load(db).config
+    if not cfg.enabled:
+        return "sleep_off"
+    row = None
+    if need == "window":
+        tz, _ = window.zone(cfg.timezone)
+        if (
+            window.open_at(cfg.schedule, tz, now, not_before=cycle.last_end(db))
+            is None
+        ):
+            return "no_window"
+    elif need != "manual":
+        row = cycle.get(db, need)
+        if row is None or row["state"] not in cycle.OPEN or cycle.ends(row) <= now:
+            return "window_over"
+        if now < row["window_start"]:
+            return "window_over"
+    if not background.allowed(db, "sleep.cycle")[0]:
+        return "quiet"
+    signal = foreground.active(db, now)
+    if signal is not None:
+        return signal
+    gate = policy.background_gate(policy.db_file(db), record=True)
+    if not gate["allowed"]:
+        return "audio" if gate.get("why") == "audio" else "pressure"
+    if not store.write_allowed(db)[0]:
+        return "writes_paused"
+    if row is not None and cycle.over(row["budget"], cycle.spent_now(db, row)):
+        return "budget_spent"
+    return None
+
+
+def task_may_run(db, task_id, now) -> tuple[bool, str | None]:
+    """(True, None) when the task may go on; (False, word of TASK_STOPS) when the cycle that submitted it no longer
+    lets it run. One indexed lookup (sleep_agenda.task_id, then the cycle by its primary key)."""
+    row = db.execute(
+        "SELECT c.state, c.window_start, min(c.window_end, c.opened_at + 60.0 * "
+        "coalesce(json_extract(c.budget,'$.duration_minutes'), (c.window_end - c.opened_at) / 60.0)) "
+        "FROM sleep_agenda a JOIN sleep_cycles c ON c.id = a.last_cycle WHERE a.task_id = ? "
+        "ORDER BY a.updated_at DESC LIMIT 1",
+        (task_id,),
+    ).fetchone()
+    if row is None:
+        return True, None
+    state, start, end = row
+    if state in ("completed", "cancelled", "missed"):
+        return False, "sleep_closed"
+    if state == "closing":
+        return False, "sleep_closing"
+    if state == "paused":
+        return False, "sleep_paused"
+    if not start <= now < end:
+        return False, "sleep_window_over"
+    return True, None

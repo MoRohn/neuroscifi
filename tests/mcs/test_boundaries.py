@@ -109,12 +109,19 @@ NOT_SENTINEL = {"mcs/plasticity.py", "mcs/diagnose.py", "mcs/lifecycle.py"}
 # checkpoints: lineage; beliefs: plasticity.profiles; executive: ledger.emit), each listed here with the MCS module
 # it imports when the lane that wires it adds it. Wired: governance and checkpoints (Wave 1 lane 1-A), the executive
 # (Wave 1 lane 1-B).
-PRODUCT = ("instance", "webcortex", "resources")
+PRODUCT = ("instance", "webcortex", "resources", "sleep")
 HOOKS: dict[str, set] = {"instance/governance.py": {"neuroscifi.mcs.lineage"},
                          "instance/checkpoints.py": {"neuroscifi.mcs.lineage"},
                          "instance/executive.py": {"neuroscifi.mcs.ledger"},
                          # Wave 4 lane 4-B: the belief hook reads plasticity.profiles (ARCHITECTURE 7.8)
                          "instance/beliefs.py": {"neuroscifi.mcs.plasticity"}}
+# Sleep (docs/sleep/ARCHITECTURE.md, "connect") reads MCS through these read-only hooks only, from any of its files:
+# the competence registry, its calibration and retention, the sentinel's check and M1's standing (mcs/status.py,
+# without its cleanup, which writes). It never calls sentinel.enforce, session.once or anything else of MCS.
+SLEEP_HOOKS = {"neuroscifi.mcs.competence.registry", "neuroscifi.mcs.competence.calibration",
+               "neuroscifi.mcs.competence.retention", "neuroscifi.mcs.sentinel.check", "neuroscifi.mcs.status"}
+SLEEP_NEVER = {"neuroscifi.mcs.status.cleanup"}
+SLEEP_MODULES = {"neuroscifi.mcs.competence", "neuroscifi.mcs.sentinel", "neuroscifi.mcs.status"}
 # The modules at the top of the package (outside PRODUCT) that may import neuroscifi.mcs, and which of it: the
 # self-description's `development` section (Wave 1 lane 1-C). `cli.py` names `neuroscifi.mcs.cli` in COMMAND_MODULES
 # (a string it imports by name), and imports nothing of MCS itself.
@@ -354,9 +361,38 @@ def test_no_product_module_imports_mcs_except_the_named_hooks():
         for rel, source in _sources(package).items():
             _, imported = bindings(source, rel)
             used = {m for m in imported if _within(m, ("neuroscifi.mcs",))}
-            if used - HOOKS.get(rel, set()):
+            allowed = SLEEP_MODULES | SLEEP_HOOKS if package == "sleep" else HOOKS.get(rel, set())
+            if used - allowed:
                 offenders[rel] = sorted(used)
     assert offenders == {}
+
+
+def test_sleep_reaches_mcs_only_through_its_read_only_hooks():
+    """Each name of MCS a sleep module refers to is one of SLEEP_HOOKS (or within mcs/status.py, but never its
+    cleanup), reached by a plain name: no rebinding, no computed name."""
+    offenders = {}
+    for rel, source in _sources("sleep").items():
+        names, _ = bindings(source, rel)
+        used = {n for n in references(source, names) if _within(n, ("neuroscifi.mcs",))}
+        wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
+        wrong |= set(evasions(source, names, SLEEP_MODULES))
+        if wrong:
+            offenders[rel] = sorted(wrong)
+    assert offenders == {}
+
+
+@pytest.mark.parametrize("source, bad", [
+    ("from ..mcs import sentinel\n\ndef f(db, now):\n    return sentinel.enforce(db, [], now)\n",
+     "neuroscifi.mcs.sentinel.enforce"),
+    ("from ..mcs import status\n\ndef f(db, now):\n    return status.cleanup(db, now)\n",
+     "neuroscifi.mcs.status.cleanup"),
+    ("from ..mcs import competence\n\ndef f(db):\n    return competence.registry(db)\n", None),
+])
+def test_the_sleep_hook_scan_catches(source, bad):
+    names, _ = bindings(source, "sleep/phases.py")
+    used = {n for n in references(source, names) if _within(n, ("neuroscifi.mcs",))}
+    wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
+    assert wrong == ({bad} if bad else set())
 
 
 def test_no_top_level_module_imports_mcs_except_the_named_hooks():

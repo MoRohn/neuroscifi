@@ -6,7 +6,8 @@ nsf start       run everything `nsf setup` configured (research worker, owner co
                 when they are not running, beside the three, and keep running after Ctrl-C (`nsf services stop`
                 stops them). While it runs it also does what two systemd timers do for an installed deployment: the
                 research timer pass (`nsf web tick --queue`, every 15 minutes) and, while an idle timeout is set, the
-                idle-unloading pass (`nsf resources tick`, every minute)
+                idle-unloading pass (`nsf resources tick`, every minute); and always the sleep pass (`nsf sleep
+                tick`, every 15 minutes), which reads the sleep setting each time and does nothing while it is off
 nsf add-phone   print the two QR codes of the console's "Add a phone" in the terminal and wait until the phone pairs
 
 Both read the setup record `nsf setup` writes (~/.config/neuroscifi/setup.json); `--record PATH` names another. A
@@ -28,6 +29,7 @@ SERVICES = ("research", "console", "pocket")
 STOP_GRACE = 8.0
 WEB_TICK = 15 * 60.0      # neuroscifi-webcortex-tick.timer: OnCalendar=*:0/15
 IDLE_TICK = 60.0          # neuroscifi-idle.timer: OnUnitActiveSec=1min
+SLEEP_TICK = 15 * 60.0    # `nsf sleep tick`: always scheduled (sleep spec 16.5); it reads the setting each time
 FIRST_TICK = 120.0        # neuroscifi-idle.timer: OnBootSec=2min; the first research pass waits as long (worker up)
 TICK_GRACE = 5.0
 WATCH_POLL = 5.0          # seconds between two looks at a stack service that is starting
@@ -230,8 +232,9 @@ class _Ticks:
     """The timer passes `nsf start` runs while it supervises, where systemd timers run them for an installed
     deployment: `nsf web tick --queue` at the cadence of neuroscifi-webcortex-tick.timer (the owner's due monitors and,
     with research on its own on, prediction refreshes and curiosity research, queued for the research worker it runs),
-    and `nsf resources tick` at the cadence of neuroscifi-idle.timer while an idle timeout is set. Each pass checks the
-    owner's quiet itself (background.py). One that fails is one line; the next comes at its time."""
+    and `nsf resources tick` at the cadence of neuroscifi-idle.timer while an idle timeout is set, and always `nsf sleep
+    tick` every 15 minutes (it does nothing while sleep is off). Each pass checks the owner's quiet itself
+    (background.py). One that fails is one line; the next comes at its time."""
 
     def __init__(self, record, say, *, clock=time.monotonic, spawn=None, idle_on=_idle_on):
         db = record.get("db")
@@ -244,6 +247,8 @@ class _Ticks:
                                   "every": WEB_TICK, "when": None})
             self.jobs.append({"what": "idle-unloading pass", "argv": ["resources", "tick", "--db", db],
                               "every": IDLE_TICK, "when": lambda: idle_on(db)})
+            self.jobs.append({"what": "sleep pass", "argv": ["sleep", "tick", "--db", db], "every": SLEEP_TICK,
+                              "when": None})
         first = clock() + FIRST_TICK
         for job in self.jobs:
             job.update(next=first, proc=None)
@@ -251,6 +256,7 @@ class _Ticks:
     def lines(self) -> list[str]:
         return [f"{job['what']}: nsf {' '.join(job['argv'])}, every "
                 + ("15 minutes" if job["every"] == WEB_TICK else "minute while an idle timeout is set")
+                + (" (it does nothing while sleep is off)" if job["argv"][0] == "sleep" else "")
                 for job in self.jobs]
 
     def _finished(self, job, proc):

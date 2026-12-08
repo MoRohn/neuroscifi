@@ -888,6 +888,9 @@ def admission(db, now, *, path, rule="unified", limit=5, offered=()) -> dict:
     Path 'recheck' (lane K, recheck.py): the pool is `offered`, the knowledge re-check's ranked items, admitted by the
     'unified' rule through candidates(); the admitted ones keep the pool's order (value), each with its
     knowledge_id.
+    Path 'sleep' (ADR-110, sleep's research): the idle path exactly (the same pool, rule and order), with the day's
+    allowance that idle() checks before it (refusal, the rolling task count) as the gate; each chosen item carries
+    the mode admission chose. No threshold, order or origin of its own.
     When strategy selection is in force (strategies.active: promoted through its gate, never by default), the admitted
     candidates are re-ordered by it; it never admits or refuses one."""
     if rule not in ADMISSION_RULES or (rule == "legacy" and path != "tick") or (path == "recheck" and rule != "unified"):
@@ -916,6 +919,10 @@ def admission(db, now, *, path, rule="unified", limit=5, offered=()) -> dict:
         out["gate"] = ("autonomy is not enabled by a recorded owner switch (`nsf web autonomy enable` or the "
                        "console switch)")
         return out
+    if path == "sleep":       # sleep's research (ADR-110): the idle path's rules, the day's allowance first, as idle()
+        out["gate"] = refusal(db, "autonomous", now) or _tasks_spent(db, now)
+        if out["gate"]:
+            return out
     if path == "recheck":     # lane K: only the re-check's own pool, in its order, by the same rule
         order = {item["key"]: (n, item) for n, item in enumerate(offered)}
         ranked = candidates(db, now, limit=10 ** 6, offered=offered)

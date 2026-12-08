@@ -1,0 +1,206 @@
+"""The sleep cycle under concurrency and crashes (S1-B2): real processes racing to open, a real thread's slice
+receiving a command, and a crash at every transaction boundary of a cycle followed by a resume."""
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import subprocess
+import sys
+import threading
+
+import pytest
+
+from neuroscifi.instance import store
+from neuroscifi.sleep import cycle, window
+from sleep_testkit import BY, T0, W_END, create, noop, open_gate, rows, sleep_on, steps
+
+RACER = """
+import sys, time
+from pathlib import Path
+from neuroscifi.instance import store
+from neuroscifi.resources import policy
+from neuroscifi.sleep import cycle
+policy.background_gate = lambda *a, **k: {"allowed": True, "reason": None, "why": None}
+cycle.WORK[:] = [cycle.Step("reflect", "wait", "safe", lambda ctx: time.sleep(0.2) or {})]
+go = Path(sys.argv[2])
+while not go.exists():
+    time.sleep(0.005)
+db = store.connect(sys.argv[1])
+print(cycle.advance(db, float(sys.argv[3]))["action"])
+"""
+
+
+def test_two_real_processes_racing_to_open_make_exactly_one_cycle(tmp_path):
+    path = tmp_path / "individual.sqlite"
+    db = create(path)
+    sleep_on(db)
+    db.close()
+    go = tmp_path / "go"
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
+    racers = [subprocess.Popen([sys.executable, "-c", RACER, str(path), str(go), str(T0 + 60)], env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(4)]
+    go.write_text("")
+    said = []
+    for proc in racers:
+        out, err = proc.communicate(timeout=120)
+        assert proc.returncode == 0, err
+        said.append(out.strip())
+    db = store.connect(path)
+    try:
+        assert rows(db) == 1, said
+        # the others found the cycle open (busy) or the window used (no_window, or admit's no_window: refused)
+        assert said.count("worked") == 1 and set(said) <= {"worked", "busy", "no_window", "refused"}, said
+        assert db.execute("SELECT state, close_reason FROM sleep_cycles").fetchone() == ("completed", "work_done")
+        assert db.execute("SELECT count(*) FROM sleep_steps WHERE step='wait'").fetchone()[0] == 1
+    finally:
+        db.close()
+
+
+def test_a_refused_insert_is_a_normal_return(tmp_path, monkeypatch):
+    db = create(tmp_path / "individual.sqlite")
+    open_gate(monkeypatch)
+    sleep_on(db)
+    cfg = sleep_on(db).config
+    win = window.Window(T0, W_END, "2027-01-15")
+    first = cycle._insert(db, cfg, win, "schedule", T0, "")
+    assert first["action"] == "opened"
+    assert cycle._insert(db, cfg, win, "schedule", T0 + 1, "") == {"action": "taken", "reason": "cycle_open"}
+    with store.write(db):
+        db.execute("UPDATE sleep_cycles SET state='completed', closed_at=?, close_reason='wake'", (T0 + 2,))
+    assert cycle._insert(db, cfg, win, "schedule", T0 + 3, "") == {"action": "taken", "reason": "window_used"}
+    assert rows(db) == 1
+    db.close()
+
+
+@pytest.mark.parametrize("word, state", [("pause", "paused"), ("wake", "completed"), ("cancel", "cancelled")])
+def test_a_command_during_a_slice_on_another_thread_is_never_lost(tmp_path, monkeypatch, word, state):
+    path = tmp_path / "individual.sqlite"
+    db = create(path)
+    open_gate(monkeypatch)
+    entered, release = threading.Event(), threading.Event()
+
+    def blocking(ctx):
+        entered.set()
+        assert release.wait(30)
+        return {}
+    steps(monkeypatch, noop("reflect", "block", "safe", run=blocking), noop("consolidate", "after"))
+    sleep_on(db)
+    result = {}
+
+    def slice_():
+        own = store.connect(path)
+        try:
+            result["out"] = cycle.advance(own, T0 + 60)
+        finally:
+            own.close()
+    worker = threading.Thread(target=slice_)
+    worker.start()
+    try:
+        assert entered.wait(30)
+        asked = cycle.request(db, T0 + 61, word, by=BY)                          # the slice holds the cycle
+        assert asked["applied"] is False and asked["reason"] == "slice_running"
+        assert cycle.current(db)["request"] == word
+    finally:
+        release.set()
+        worker.join(30)
+    assert result["out"]["state"] == state
+    row = cycle.history(db)[0]
+    assert row["state"] == state and row["request"] == "" and row["holder"] == ""
+    if word != "pause":
+        assert db.execute("SELECT count(*) FROM sleep_steps WHERE step='after'").fetchone()[0] == 0
+    db.close()
+
+
+# ---- a crash at every boundary --------------------------------------------------------------------------------------
+
+class Crash(BaseException):
+    """The process dies: nothing after it runs, nothing of the slice is released."""
+
+
+class CrashingStore:
+    """store, with its k-th write transaction crashing: after its COMMIT (`after`), or before (rolled back)."""
+
+    def __init__(self, k, after):
+        self.k, self.after, self.n = k, after, 0
+
+    def __getattr__(self, name):
+        return getattr(store, name)
+
+    @contextmanager
+    def write(self, db):
+        self.n += 1
+        crash = self.n == self.k
+        with store.write(db) as conn:
+            yield conn
+            if crash and not self.after:
+                raise Crash()
+        if crash:
+            raise Crash()
+
+
+def _plan(monkeypatch, effects):
+    """A plan of each kind; the probed step's effect is a line in `effects`, its probe reads it back."""
+    def made(ctx):
+        effects.append(ctx.tag)
+        return {"made": 1}
+
+    def probe(ctx):
+        return {"made": 1} if ctx.tag in effects else None
+
+    def own(ctx):
+        ctx.db.execute("UPDATE sleep_cycles SET report=json_set(report, '$.own', 1) WHERE id=?", (ctx.cycle["id"],))
+        return {"own": 1}
+    steps(monkeypatch, noop(), noop("consolidate", "mark", "own", run=own),
+          noop("discover", "safe", "safe", run=lambda ctx: {"ok": 1}),
+          noop("synthesise", "effect", "probed", run=made, probe=probe))
+
+
+def _commits(tmp_path, monkeypatch):
+    db = create(tmp_path / "count.sqlite")
+    sleep_on(db)
+    counter = CrashingStore(0, True)
+    monkeypatch.setattr(cycle, "store", counter)
+    _plan(monkeypatch, [])
+    assert cycle.advance(db, T0 + 60)["state"] == "completed"
+    monkeypatch.setattr(cycle, "store", store)
+    db.close()
+    return counter.n
+
+
+@pytest.mark.parametrize("after", [True, False], ids=["after_commit", "before_commit"])
+def test_a_crash_at_every_boundary_resumes_with_no_second_row_and_no_second_effect(tmp_path, monkeypatch, after):
+    open_gate(monkeypatch)
+    total = _commits(tmp_path, monkeypatch)
+    assert total > 10
+    for k in range(1, total + 1):
+        path = tmp_path / f"crash-{k}.sqlite"
+        db = create(path)
+        sleep_on(db)
+        effects = []
+        _plan(monkeypatch, effects)
+        monkeypatch.setattr(cycle, "store", CrashingStore(k, after))
+        monkeypatch.setattr(cycle, "_holder", lambda: "first-process")
+        with pytest.raises(Crash):
+            cycle.advance(db, T0 + 60)
+        db.close()
+        monkeypatch.setattr(cycle, "store", store)                             # a new process ...
+        monkeypatch.setattr(cycle, "_holder", lambda: "second-process")
+        db = store.connect(path)
+        resumed = T0 + 60 + cycle.LEASE_SECONDS + 1                           # ... once the lease expired
+        out = cycle.advance(db, resumed)
+        if rows(db) == 0:                                                      # crashed before the cycle existed
+            assert out["action"] == "no_window" and k == 1 and not after
+            db.close()
+            continue
+        row = cycle.history(db)[0]
+        assert out["action"] in ("worked", "no_window") and row["state"] == "completed", (k, out)
+        assert out["action"] == "worked" or k >= total - 1, (k, out)            # only the last commits end it all
+        assert rows(db) == 1 and row["close_reason"] == "work_done", k
+        assert effects.count(f"{row['id']}:effect") == 1, (k, effects)
+        steps_ = db.execute("SELECT phase||'.'||step, state FROM sleep_steps").fetchall()
+        assert sorted(steps_) == sorted([("reflect.count", "done"), ("consolidate.mark", "done"),
+                                         ("discover.safe", "done"), ("synthesise.effect", "done"),
+                                         ("close.cancel_tasks", "done"), ("close.defer_items", "done"),
+                                         ("close.spent", "done")]), k
+        assert cycle.history(db)[0]["report"].get("own") == 1
+        db.close()
+        Path(path).unlink()

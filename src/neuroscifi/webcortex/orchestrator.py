@@ -826,6 +826,7 @@ class _Run:
         if not allowed:
             raise _Paused(reason)
         self.quiet_stop()                 # read at every check, like cancel (one meta row)
+        self.sleep_stop()
         self.recheck_config()
         if self.elapsed() > self.budget.max_seconds:
             raise _OutOfTime()
@@ -839,6 +840,17 @@ class _Run:
             allowed, reason = background.allowed(self.db, "task.background_run")
             if not allowed:
                 raise _Quiet(reason)
+
+    def sleep_stop(self):
+        """A task a sleep cycle submitted may run only while its cycle lets it (sleep.admit.task_may_run: one indexed
+        lookup; a task no cycle linked reads nothing else). A refusal reads as a cancel request: the run ends
+        'cancelled' and consolidates nothing, so curiosity's futility and learning progress, which read only the
+        feedback consolidation writes (curiosity._futility, curiosity.progress), do not count it."""
+        from ..sleep import admit as sleep_admit
+        allowed, word = sleep_admit.task_may_run(self.db, self.id, self.clock())
+        if not allowed:
+            self.event("decision", {"stopped": "sleep", "reason": word})
+            raise _Cancelled()
 
     def recheck_config(self, *, force=False, defer=False):
         """Re-read the owner's web configuration (one meta row) at most every CONFIG_RECHECK seconds: web access
