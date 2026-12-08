@@ -7,6 +7,7 @@
 // DOM through createElement/textContent only (strict CSP).
 import { CAPTURE, sendCapture } from "./voice-client.mjs";
 import { VAD, createVad, vadStep } from "./vad.mjs";
+import { agentText } from "../presence/agent.mjs";
 
 const FRAME = 320;                 // 20 ms at 16 kHz
 const CHUNK_SAMPLES = 32000;       // 64 000 bytes per upload (< 64 KiB)
@@ -312,15 +313,15 @@ const STEP_TEXT = {
         "(a red dot or microphone icon in the tab, the address bar or the phone's status bar)."],
   read: ["Read five sentences", "Read each sentence aloud at your normal distance and volume when it appears."],
   silence: ["Silence", "Stay quiet for five seconds. This measures the background noise."],
-  playback: ["Speaker", "NeuroSF says one sentence through your speaker or headphones."],
-  barge: ["Interrupt", "NeuroSF talks for about 20 seconds. After a few words, say \"stop\" clearly."],
-  echo: ["Echo", "NeuroSF talks again. Stay silent and let it finish: its own voice must not interrupt it."],
+  playback: ["Speaker", "{Agent} says one sentence through your speaker or headphones."],
+  barge: ["Interrupt", "{Agent} talks for about 20 seconds. After a few words, say \"stop\" clearly."],
+  echo: ["Echo", "{Agent} talks again. Stay silent until the end: this step checks that the sound from your speaker is not mistaken for you speaking."],
   micoff: ["Microphone off", "The check turns the microphone off and confirms that capture stopped."],
 };
 const ASK = {
   mic: ["indicator_seen", "Do you see the browser's microphone indicator?"],
   playback: ["heard", "Did you hear the sentence clearly?"],
-  barge: ["stopped_confirmed", "Did it stop talking when you said \"stop\"?"],
+  barge: ["stopped_confirmed", "Did the talking stop when you said \"stop\"?"],
   micoff: ["indicator_off", "Has the microphone indicator gone out?"],
 };
 
@@ -345,7 +346,7 @@ export function mountVoiceCheck(root, transport, client, { surface }) {
     const out = h("p", { class: "nsfv-vcheck-out" });
     const ask = h("div", { class: "nsfv-vcheck-ask", hidden: true });
     const li = h("li", { class: "nsfv-vcheck-step", "data-step": id, "data-state": "waiting" },
-      h("h4", { text: title }), h("p", { text }), prompt, out, ask, h("div", { class: "nsfv-vcheck-row" }, run, skip));
+      h("h4", { text: title }), h("p", { text: agentText(text) }), prompt, out, ask, h("div", { class: "nsfv-vcheck-row" }, run, skip));
     ui.steps[id] = { li, run, skip, prompt, out, ask };
     run.addEventListener("click", () => runStep(id));
     skip.addEventListener("click", () => { mark(id, "skipped", "Skipped."); advance(); });
@@ -450,7 +451,7 @@ export function mountVoiceCheck(root, transport, client, { surface }) {
         s.prompt.textContent = "";
         await check.result("echo", r);
         mark(id, r.false_barge_ins ? "failed" : "passed", r.false_barge_ins
-          ? `Its own voice triggered ${r.false_barge_ins} interruption(s) (echo peak ${r.echo_peak_dbfs} dBFS at the microphone).`
+          ? `The sound from your speaker triggered ${r.false_barge_ins} interruption(s) (echo peak ${r.echo_peak_dbfs} dBFS at the microphone).`
           : `No false interruption (echo at the microphone: median ${r.echo_median_dbfs}, peak ${r.echo_peak_dbfs} dBFS).`);
       } else if (id === "micoff") {
         const r = await check.micOff();
@@ -473,7 +474,7 @@ export function mountVoiceCheck(root, transport, client, { surface }) {
       report.replaceChildren(
         h("p", { class: "nsfv-vcheck-verdict", text: `${v.passed} of ${v.ran} steps passed` +
                  (v.all_passed ? ". Voice works on this device." : ". See the failed steps above.") }),
-        h("p", { text: `Report saved on the NeuroSF computer as ${r.file}. No audio was kept.` }),
+        h("p", { text: `Report saved on your machine as ${r.file}. No audio was kept.` }),
         h("a", { href: URL.createObjectURL(blob), download: r.file, class: "nsfv-link", text: "Download the report" }));
       report.hidden = false;
       root.dataset.checkDone = "true";
@@ -500,8 +501,8 @@ export function mountVoiceCheck(root, transport, client, { surface }) {
 
   root.replaceChildren(h("details", { class: "nsfv-vcheck" }, h("summary", { text: "Voice check (microphone, speaker, interruptions)" }),
     h("p", { text: "A guided test of this device's microphone, speaker, echo cancellation and interruptions. You read " +
-                   "five sentences; they go to this computer's speech recognition to be scored and are deleted " +
-                   "right after. Only the numbers are kept, in a report on the NeuroSF computer." }),
+                   "five sentences; they go to the speech recognition on your machine to be scored and are deleted " +
+                   "right after. Only the numbers are kept, in a report on your machine." }),
     start, status, list, report));
   root.__nsfCheck = check;
   return check;

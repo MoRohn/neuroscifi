@@ -124,7 +124,7 @@ def _lan_warning(dns, ips, created) -> str | None:
     names = dns + [str(ip) for ip in ips]
     add = " ".join(f"--name {n}" for n in names) + " " + (" ".join(f"--name {a}" for a in lan[:2]) or "--name LAN_IP")
     return (f"No LAN address is among the names: this CA and certificate are limited to {', '.join(names)}, so a phone "
-            "must reach the Spark by one of those names. To add the LAN address later the CA must be replaced "
+            "must reach the machine by one of those names. To add the LAN address later the CA must be replaced "
             "(--new-ca) and reinstalled on every device. "
             + (f"This machine's LAN addresses: {', '.join(lan)}. " if lan else "")
             + f"To include it now: nsf pocket tls init --out OUT {add.strip()}"
@@ -335,7 +335,7 @@ def register(ops) -> None:
     p = tsub.add_parser("init", help="create the CA (once) and issue a server certificate into --out")
     p.add_argument("--out", type=Path, required=True, help="folder for fullchain.pem, privkey.pem and ca.pem")
     p.add_argument("--name", action="append", metavar="HOST_OR_IP",
-                   help="a host name or address phones use (repeatable); default: this host's name, NAME.local, "
+                   help="a host name or address phones use (repeatable); default: this machine's name, NAME.local, "
                         "localhost, 127.0.0.1, ::1")
     p.add_argument("--ca-dir", type=Path, default=DEFAULT_CA_DIR, help=f"CA key folder (default {DEFAULT_CA_DIR})")
     p.add_argument("--days", type=int, default=SERVER_DAYS)

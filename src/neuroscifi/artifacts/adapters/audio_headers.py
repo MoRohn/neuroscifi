@@ -323,7 +323,7 @@ def _raise(fmt: str, facts: dict, words: list[str], notes: list[str], needs: str
     bits = [f"{facts[k]} {u}" for k, u in (("channels", "channel(s)"), ("rate_hz", "Hz"),
                                             ("duration_s", "s")) if k in facts]
     message = f"{desc}" + (f" ({', '.join(bits)})" if bits else "") + ": samples are not decoded here (no " \
-        f"{needs} on this host)"
+        f"{needs} on this machine)"
     if notes:
         facts = {**facts, "notes": "; ".join(notes)}
     raise HeaderOnly(message, facts=facts, needs=(needs,), size=size, words="\n".join(words))

@@ -192,7 +192,7 @@ def test_a_search_address_the_owner_emptied_by_hand_stays_empty(capsys, home, co
     code, report, _ = setup(capsys, home)
     search = step(report, "search")
     assert code == 0 and search["status"] == "already done" and searxng_url(home) == ""
-    assert search["detail"].endswith("research does not use it, as you set it (use it: nsf web searxng start)")
+    assert search["detail"].endswith("research does not use it, as you chose (use it: nsf web searxng start)")
 
 
 def test_a_dry_run_says_research_would_use_the_search_engine_and_writes_nothing(capsys, home, computer, configured):
@@ -347,7 +347,7 @@ def test_autonomy_the_owner_turned_off_stays_off(capsys, home):
     finally:
         db.close()
     auto = step(setup(capsys, home, "--core")[1], "autonomy")
-    assert auto["status"] == "already done" and "kept off as you set it" in auto["detail"]
+    assert auto["status"] == "already done" and "kept off, as you chose" in auto["detail"]
     assert autonomy_of(home)[0] is False
 
 
@@ -409,7 +409,7 @@ def test_the_wizard_shows_the_plan_and_no_changes_nothing(capsys, home, computer
     assert "This is what setup will do:" in out
     assert "  The local model: answers and research are written on this computer.\n      Now: not installed " \
            "(missing the weights). Setup: will download about 31 GB, then start it." in out
-    assert "  Voice: you can talk to NeuroSciFi and hear it answer.\n      Now: ready. Setup: nothing to do." in out
+    assert "  Voice: you can talk to your Neuro agent and hear the answers.\n      Now: ready. Setup: nothing to do." in out
     assert "To download: about 31 GB from the internet." in out and "Time: about " in out
     assert out.rstrip().endswith("Setup stopped. Nothing was changed.")
     assert tree(home) == {} and not pc.fake.changed_anything()

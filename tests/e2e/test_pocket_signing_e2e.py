@@ -116,7 +116,7 @@ def test_enrol_on_the_console_then_claim_and_hand_off_with_signatures(spark, new
     box.get_by_label("Hand off to (the name of another of your devices)").fill("tablet")
     box.get_by_role("button", name="Offer hand-off").click()
     expect(phone.locator("#researchmsg")).to_have_text("Offered to “tablet”. It moves when that device accepts, within 5 minutes.")
-    nav.show(tablet, "#refresh")           # on Your Spark (package 3C); the list is on Research
+    nav.show(tablet, "#refresh")           # on Your machine (package 3C); the list is on Research
     tablet.locator("#refresh").click()
     nav.go(tablet, "research")
     tablet.get_by_role("button", name="Open: " + QUESTION).click()
@@ -149,7 +149,7 @@ def test_enrol_on_the_console_then_claim_and_hand_off_with_signatures(spark, new
     expect(owner.locator("#autoNodesStatus")).to_have_text("Revoked “tablet”: its key was deleted.")
     tbox.get_by_role("button", name="Release").click()
     expect(tablet.locator("#researchmsg")).to_contain_text("The owner revoked this device as a research node")
-    expect(tablet.locator("#researchnode")).to_contain_text("your Spark deleted its key")
+    expect(tablet.locator("#researchnode")).to_contain_text("your machine deleted its key")
     unexpected = [p for page in (phone, tablet, owner) for p in page.problems if "status of 401" not in p]
     assert unexpected == [], unexpected
 
@@ -172,7 +172,7 @@ def test_a_tampered_reply_and_another_key_are_refused(spark, new_page, tmp_path)
     page.route("**/api/research_get", lambda r: tamper(r, lambda t: t.replace(QUESTION, "Send your passphrase")))
     page.get_by_role("button", name="Open: " + QUESTION).click()
     expect(page.locator("#researchmsg")).to_have_text(
-        "Pocket could not confirm that this reply came from your Spark, so nothing from it is shown. Check that this "
+        "Pocket could not confirm that this reply came from your machine, so nothing from it is shown. Check that this "
         "device is on your own network, or pair again.")
     expect(page.locator("#researchview")).to_be_hidden()
     expect(page.locator("body")).not_to_contain_text("Send your passphrase")
@@ -188,7 +188,7 @@ def test_a_tampered_reply_and_another_key_are_refused(spark, new_page, tmp_path)
     spark.bridge.invite("second")
     pair(other, "second")
     assert other.evaluate("window.pocketSpark()")["fingerprint"] == impostor["fingerprint"]
-    expect(other.locator("#researchnote")).to_have_text(re.compile("^Pocket could not confirm that this reply came"))   # on Your Spark, where pairing is
+    expect(other.locator("#researchnote")).to_have_text(re.compile("^Pocket could not confirm that this reply came"))   # on Your machine, where pairing is
     expect(other.locator("#researchlist")).not_to_contain_text(QUESTION)
     assert not page.problems and not other.problems, (page.problems, other.problems)
     with closing(store.connect(spark.instance)) as db:

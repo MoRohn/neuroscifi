@@ -1,6 +1,7 @@
 // The words and event shapes of the voice files at commit 313c012 (before package 5C), stored so that
 // voice_talk_check.mjs compares today's files with that baseline and not with whatever HEAD is (and runs outside a git
-// checkout). Generated once from `git show 313c012:<file>`; do not edit by hand.
+// checkout). Generated once from `git show 313c012:<file>`; do not edit by hand. Package W changed eleven strings in
+// place, each to the words the code now writes (the agent's token, 'your machine', no 'it' for the agent).
 export const COMMIT = "313c012";
 // every string literal of 6+ characters holding a space, per file
 export const SENTENCES = {
@@ -32,7 +33,7 @@ export const SENTENCES = {
   ", value: ",
   "Microphone consent",
   ", { text: ",
-  "to its own speech recognition on this computer (never to an outside service) and keeps the ",
+  "to the speech recognition on your machine (never to an outside service) and keeps the ",
   "transcript. Raw audio is not stored unless the owner turns retention on. You can turn the ",
   "microphone off at any time; capture then stops.",
   "nsfv-btn primary",
@@ -57,7 +58,7 @@ export const SENTENCES = {
   "Turn microphone off",
   "● Microphone on — hearing you",
   "● Microphone on — capturing",
-  "${mic} · NeuroSF speaking",
+  " · {Agent} speaking",
   "Voice status unavailable: ${st.error}",
   "Speech recognition is unavailable, so the microphone is off. Type instead.",
   "${x.state}${x.reason && x.state !== \"ready\" ? ",
@@ -126,14 +127,14 @@ export const SENTENCES = {
   "Read five sentences",
   "Read each sentence aloud at your normal distance and volume when it appears.",
   "Stay quiet for five seconds. This measures the background noise.",
-  "NeuroSF says one sentence through your speaker or headphones.",
-  "NeuroSF talks for about 20 seconds. After a few words, say \\\"stop\\\" clearly.",
-  "NeuroSF talks again. Stay silent and let it finish: its own voice must not interrupt it.",
+  "{Agent} says one sentence through your speaker or headphones.",
+  "{Agent} talks for about 20 seconds. After a few words, say \\\"stop\\\" clearly.",
+  "{Agent} talks again. Stay silent until the end: this step checks that the sound from your speaker is not mistaken for you speaking.",
   "Microphone off",
   "The check turns the microphone off and confirms that capture stopped.",
   "Do you see the browser's microphone indicator?",
   "Did you hear the sentence clearly?",
-  "Did it stop talking when you said \\\"stop\\\"?",
+  "Did the talking stop when you said \\\"stop\\\"?",
   "Has the microphone indicator gone out?",
   ", { class: ",
   ", role: ",
@@ -142,7 +143,7 @@ export const SENTENCES = {
   "Run: ${title}",
   "Skip ${title.toLowerCase()}",
   ", { text: title }), h(",
-  ", { text }), prompt, out, ask, h(",
+  ", { text: agentText(text) }), prompt, out, ask, h(",
   ", () => { mark(id, ",
   ", r); mark(id, ",
   "The browser did not allow the microphone (${r.error}).",
@@ -169,14 +170,14 @@ export const SENTENCES = {
   "started speaking.",
   "No interruption was detected; it talked to the end.",
   "Stay silent until it finishes.",
-  "Its own voice triggered ${r.false_barge_ins} interruption(s) (echo peak ${r.echo_peak_dbfs} dBFS at the microphone).",
+  "The sound from your speaker triggered ${r.false_barge_ins} interruption(s) (echo peak ${r.echo_peak_dbfs} dBFS at the microphone).",
   "No false interruption (echo at the microphone: median ${r.echo_median_dbfs}, peak ${r.echo_peak_dbfs} dBFS).",
   "Failed: ${err.message || err}",
   "Saving the report…",
   "${v.passed} of ${v.ran} steps passed",
   ". Voice works on this device.",
   ". See the failed steps above.",
-  "Report saved on the NeuroSF computer as ${r.file}. No audio was kept.",
+  "Report saved on your machine as ${r.file}. No audio was kept.",
   ", { href: URL.createObjectURL(blob), download: r.file, class: ",
   ", text: ",
   "Voice check finished.",
@@ -185,8 +186,8 @@ export const SENTENCES = {
   "Voice check started. Work through the steps in order.",
   "Voice check (microphone, speaker, interruptions)",
   ", { text: ",
-  "five sentences; they go to this computer's speech recognition to be scored and are deleted ",
-  "right after. Only the numbers are kept, in a report on the NeuroSF computer."
+  "five sentences; they go to the speech recognition on your machine to be scored and are deleted ",
+  "right after. Only the numbers are kept, in a report on your machine."
  ]
 };
 // how voice-client.mjs sends "nsf:capture" and builds the "nsf:voice" detail

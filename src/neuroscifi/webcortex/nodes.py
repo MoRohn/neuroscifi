@@ -295,7 +295,7 @@ def verify_request(db, device, family, method, path, body: bytes, timestamp, non
     except (TypeError, ValueError):
         raise SignatureError("malformed", "timestamp, nonce or signature is malformed") from None
     if abs(now - ts) > signing.FRESH_SECONDS:
-        raise SignatureError("stale_request", "the request's timestamp is more than 120 s from the Spark's clock")
+        raise SignatureError("stale_request", "the request's timestamp is more than 120 s from the machine's clock")
     message = signing.canonical_request(family_tag(family), node_id(device), method, path, body, ts, nonce)
     if not signing.verify(row["alg"], signing.unb64(row["public_key"]), sig, message):
         raise SignatureError("signature_invalid", "the signature does not verify with the node's key")

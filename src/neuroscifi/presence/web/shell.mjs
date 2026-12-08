@@ -5,6 +5,7 @@
 // classes from shell.css only, no inline style, no markup strings. Nothing here imports the entity: the stage is
 // handed in by the app. Nothing here decides what a page may show from the screen or the browser's name.
 import { DEFAULT_ID, GROUPS, byId, forApp, groupsFor, isAllowed, isItemId, rank, resolve } from './destinations.mjs';
+import { agentText } from './agent.mjs';
 
 export { rank } from './destinations.mjs';
 
@@ -263,7 +264,7 @@ export class Attention {
       throw new TypeError('nsf: link({ ok, text }) needs ok true or false');
     }
     if (!state || state.ok) return this.set('link', null);
-    const words = typeof state.text === 'string' && state.text.trim() ? state.text.trim() : 'Not linked to your Spark';
+    const words = typeof state.text === 'string' && state.text.trim() ? state.text.trim() : 'Not linked to your machine';
     return this.set('link', { text: words, urgency: 6, look: 'offline', glyph: 'link', target: '#spark', dest: 'spark' });
   }
 
@@ -304,9 +305,10 @@ export function menuModel({ app, capabilities = {}, query = '', recents = [], at
   const listed = groups.flatMap((g) => g.entries);
   const allowed = new Set(listed.map((e) => e.id));
   const q = String(query ?? '').trim();
+  const shown = new Map(listed.map((e) => [{ ...e, hint: e.hint && agentText(e.hint) }, e]));   // a hint is searched as it reads
   return {
     needsYou: [...attention],
-    results: q ? rank(q, listed) : null,
+    results: q ? rank(q, [...shown.keys()]).map((e) => shown.get(e)) : null,
     recent: q ? [] : recents.filter((r) => allowed.has(r.id) && !(r.id === current?.id && (r.item ?? null) === (current?.item ?? null))),
     groups: q ? [] : groups,
     current: current?.id ?? null,
@@ -459,7 +461,7 @@ export function mountShell({ app, doc = globalThis.document, win = globalThis.wi
       c.setAttribute('class', 'shell-count');
       a.append(c);
     }
-    if (e.hint) a.append(node('span', { class: 'shell-entry-hint' }, e.hint));
+    if (e.hint) a.append(node('span', { class: 'shell-entry-hint' }, agentText(e.hint)));
     a.addEventListener('click', (ev) => { ev.preventDefault(); menuSheet.choose(e.hash); });
     entries.set(e.id, { dest: e, li: node('li', { hidden: true }, a), a, slot });
   }

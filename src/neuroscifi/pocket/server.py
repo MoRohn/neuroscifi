@@ -1336,7 +1336,7 @@ def main(argv=None, *, started=None):
                    help="the individual's database; with its pocket_research switch on, paired devices may queue "
                         "and read research tasks of their own family")
     p.add_argument("--push-key", metavar="PATH",
-                   help="offer Web Push to paired devices (ADR-040): the Spark's VAPID private key, created as a new "
+                   help="offer Web Push to paired devices (ADR-040): the machine's VAPID private key, created as a new "
                         "0600 file on first start; keep it outside git. Needs --instance-db and the crypto extra")
     p.add_argument("--setup-port", type=int, metavar="PORT",
                    help="also serve the phone setup page (ADR-043) on this plain-HTTP port: the CA certificate and "
@@ -1348,7 +1348,7 @@ def main(argv=None, *, started=None):
                    help="the VAPID contact (mailto: or https:) the push service sees; default "
                         "mailto:pocket@neuroscifi.invalid")
     p.add_argument("--spark-key", metavar="PATH",
-                   help="the Spark's Ed25519 signing key (created once, mode 0600; default: INSTANCE_DB.spark-key); "
+                   help="the machine's Ed25519 signing key (created once, mode 0600; default: INSTANCE_DB.spark-key); "
                         "devices pin its fingerprint at pairing and check every research reply against it")
     p.add_argument("--list-pairings", action="store_true",
                    help="print paired devices; with --instance-db each family tag matches the console's")
@@ -1418,8 +1418,8 @@ def main(argv=None, *, started=None):
         except ImportError:
             p.error("signed research replies need the cryptography package: pip install 'neuroscifi[crypto]'")
         except (OSError, ValueError) as error:
-            p.error(f"cannot use the Spark signing key: {error}")
-        print(f"Spark key fingerprint: {spark.fingerprint}", flush=True)
+            p.error(f"cannot use the machine's signing key: {error}")
+        print(f"Machine key fingerprint: {spark.fingerprint}", flush=True)
     ctx = None
     if a.cert:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

@@ -217,7 +217,7 @@ def test_voice_check_in_pocket_on_a_fake_device(browser, tmp_path):
     page.on("pageerror", lambda e: problems.append(str(e)))
     try:
         page.goto(f"https://localhost:{srv.server_port}/")
-        nav.go(page, "spark")           # pairing is on Your Spark (Pocket shows one page at a time since package 3C)
+        nav.go(page, "spark")           # pairing is on Your machine (Pocket shows one page at a time since package 3C)
         page.locator("#code").fill("invite-code")
         page.locator("#pairform button").click()
         page.locator("#menuBtn").click()   # Voice's entry (#navvoice) is in Pocket's menu since package 3C

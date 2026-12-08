@@ -7,7 +7,7 @@ when nothing names it), whether to go ahead once it has shown what it will do, a
  1 individual  create it: --db, else the setup record's, else $NSF_DB, else
                ${XDG_DATA_HOME:-~/.local/share}/neuroscifi/individual.sqlite
  2 web         turn on web access and Pocket research. Kept off when you turned it off
- 3 pocket_tls  the private CA and a server certificate for this host's names and every LAN address
+ 3 pocket_tls  the private CA and a server certificate for this machine's names and every LAN address
  4 ca_export   the CA for phones, as DER (Android) and PEM (iOS), with its SHA-256 fingerprint
  5 search      the search engine (SearXNG): start it, and let research use it
  6 model       the local model (vLLM): start it, then configure it when it answers at --model-url
@@ -19,11 +19,11 @@ when nothing names it), whether to go ahead once it has shown what it will do, a
 10 push        create the Pocket push (VAPID) key, only with --push
 11 autonomy    turn on research on its own (nsf web autonomy), unless --no-autonomy. Kept off when you turned it off,
                and while web access is off
-12 files       let you hand files to NeuroSciFi from the console, and record which results you keep (nsf config
-               --console-artifact-upload on, --form-learning record; never "apply"), unless --without files. A
-               setting you changed by hand is kept as you set it; with the "Made and kept" view off, upload stays off.
-               --without files is remembered in the individual too, so it holds without the setup record. Hand over
-               only files you trust
+12 files       let you hand files to your Neuro agent from the console, and record which results you keep
+               (nsf config --console-artifact-upload on, --form-learning record; never "apply"), unless --without
+               files. A setting you changed by hand is kept as you set it; with the "Made and kept" view off, upload
+               stays off. --without files is remembered in the individual too, so it holds without the setup record.
+               Hand over only files you trust
 13 idle        only with --idle: unload the model servers when they are not used (the suggested timeouts of
                nsf resources idle)
 
@@ -56,6 +56,7 @@ import sqlite3
 import sys
 import time
 
+from .agent_words import words
 from .instance.errors import InstanceError
 
 DEFAULT_MODEL_URL = "http://127.0.0.1:8811/v1"
@@ -140,7 +141,7 @@ def register(sub):
                        help=f"local model endpoint to probe and configure (default {DEFAULT_MODEL_URL})")
     model.add_argument("--no-model", action="store_true", help="skip the model step (= --without model)")
     p.add_argument("--name", action="append", metavar="HOST",
-                   help="host name phones use (repeatable); default: this host's name and NAME.local")
+                   help="host name phones use (repeatable); default: this machine's name and NAME.local")
     p.add_argument("--ip", action="append", metavar="ADDR",
                    help="LAN address phones use (repeatable); default: every detected LAN address")
     p.add_argument("--bind", metavar="ADDR", help="address the Pocket bridge listens on (default: the first LAN "
@@ -257,13 +258,15 @@ def store_last(db, name, kind):
 
 
 def _why_off(db, name) -> str:
-    """Why a web switch setup leaves off is off, in plain words: the owner's choice, or a restore that found the
-    original's saved settings damaged (the owner did not choose it, and the damage is what to repair)."""
+    """Why setup leaves the web setting `name` as it is (a switch off, the search address empty), in plain words with
+    its leading comma: a restore that found the original's saved settings damaged (the owner did not choose it, and
+    the damage is what to repair), or the owner's choice where the record names the owner; "" where it names no one
+    or cannot be read (no choice is claimed then: the sentence says only that it is off and how to change it)."""
     damaged = _restored_off(db, name)
-    if damaged is None:
-        return "as you set it"
-    return (f"because this file was restored while {', '.join(damaged)} was damaged in the saved web settings of the "
-            "instance it was restored from, so the restore turned it off (check them: nsf web status)")
+    if damaged is not None:
+        return (f", because this file was restored while {', '.join(damaged)} was damaged in the saved web settings "
+                "of the instance it was restored from, so the restore turned it off (check them: nsf web status)")
+    return ", as you chose" if (_changed_by(db, name) or "").startswith("owner") else ""
 
 
 def _unreadable_row(db, key) -> bool:
@@ -293,22 +296,25 @@ WEB_UNREADABLE_FIX = ("check them with nsf web status; then set web access and y
                       "archive taken before the damage (nsf checkpoint list)")
 
 
+WEB_ON = "to turn web access on: nsf web config --enable"
+
+
 def _web_off(db):
     """(how it is said, why, how to change it) when setup leaves web access off, else None: the saved web settings
     cannot be read; a damaged saved value keeps it off whatever the switch says; the owner (or a restore that found
     the original's settings damaged) turned it off (review 7 L2: every step says the one true reason)."""
     if _unreadable_row(db, "webcortex"):
-        return "unreadable", "because the saved web settings cannot be read (they are damaged)", WEB_UNREADABLE_FIX
+        return "unreadable", ", because the saved web settings cannot be read (they are damaged)", WEB_UNREADABLE_FIX
     kept = _turned_off(db)
     closing, stored_on = _closing(db)
     repair = f"nsf web config --set {closing[0]}=... (nsf web status says what is wrong)" if closing else ""
     if closing and (stored_on or "enabled" not in kept):
-        return "closing", f"because the saved {', '.join(closing)} is damaged", f"repair it: {repair}"
+        return "closing", f", because the saved {', '.join(closing)} is damaged", f"repair it: {repair}"
     if "enabled" in kept and closing:       # both are true, and turning it on alone would not help (review 8 L2)
         return ("kept", f"{_why_off(db, 'enabled')}, and the saved {', '.join(closing)} is damaged",
-                f"repair it first: {repair}; then turn it on: nsf web config --enable")
+                f"repair it first: {repair}; then turn web access on: nsf web config --enable")
     if "enabled" in kept:
-        return "kept", _why_off(db, "enabled"), "turn it on: nsf web config --enable"
+        return "kept", _why_off(db, "enabled"), WEB_ON
     return None
 
 
@@ -352,14 +358,14 @@ def _web(report, a, db, ctx):
                   f"web status says how); repair it with nsf web config --set {closing[0]}=..., then run nsf setup "
                   "again", enabled=False)
         else:
-            _step(report, "web", "already done", f"web access is kept off {why}; {how}", enabled=False)
+            _step(report, "web", "already done", f"web access is kept off{why} ({how})", enabled=False)
         return
     cfg = state.get_config(db) if db is not None else None
     kept = _turned_off(db) if db is not None else set()
     ctx["web_on"] = True
     want = {"enabled": True, **({} if "pocket_research" in kept else {"pocket_research": True})}
     said = "web access and Pocket research are on" if "pocket_research" not in kept else \
-        (f"web access is on; Pocket research is kept off {_why_off(db, 'pocket_research')} (turn it on: nsf web config "
+        (f"web access is on; Pocket research is kept off{_why_off(db, 'pocket_research')} (to turn this on: nsf web config "
          "--pocket-research)")
     row = db.execute("SELECT value FROM meta WHERE key='webcortex'").fetchone() if db is not None else None
     raw = json.loads(row[0]) if row else {}         # readable here: an unreadable row was answered above
@@ -370,7 +376,7 @@ def _web(report, a, db, ctx):
         _step(report, "web", "already done", said)
     elif a.dry_run:
         _step(report, "web", "would do", "turn on " + ("web access and Pocket research" if len(want) == 2 else
-                                                     f"web access (Pocket research is kept off "
+                                                     f"web access (Pocket research is kept off"
                                                      f"{_why_off(db, 'pocket_research')})"))
     else:
         state.set_config(db, want, time.time(), by="owner:setup")
@@ -690,7 +696,7 @@ def _memory_step(report, a, db, where):
     if touched and not ours:
         # the owner changed it by hand (nsf web memory config), or set it up before this command could: kept
         now = semantic.get_config(db)
-        _step(report, "memory", "already done", "kept as you set it (memory by meaning is "
+        _step(report, "memory", "already done", "kept as it is, because setup did not set it (memory by meaning is "
               f"{'on' if now.enabled else 'off'}); see nsf web memory, change it with nsf web memory config",
               enabled=now.enabled)
         return
@@ -891,7 +897,7 @@ def _stack_step(report, a, name, ctx):
     _service_step(report, name, _bring_up(name, a, ctx), ctx)
 
 
-SEARCH_OFF = "web access is off, {why}, so the search engine is not started ({how}, then nsf setup)"
+SEARCH_OFF = "web access is off{why}, so the search engine is not started ({how}, then nsf setup)"
 
 
 def _search_left(db, web_on) -> str | None:
@@ -922,17 +928,17 @@ def _search_step(report, a, db, ctx):
     from .webcortex.providers.searxng import CONTAINER_NAME
     left = _search_left(db, ctx.get("web_on", True))
     if left == "web_off":
-        _, why, how = ctx.get("web_off") or _web_off(db) or ("kept", "as you set it", "turn it on: nsf web config "
-                                                                                  "--enable")
+        _, why, how = ctx.get("web_off") or _web_off(db) or ("kept", "", WEB_ON)
         _step(report, "search", "skipped", SEARCH_OFF.format(why=why, how=how))
         return
     if left == "emptied":
+        why = _why_off(db, "searxng_url")
         if stack.status("search", ctx["host"])["state"] == "ready":
-            _step(report, "search", "already done", "the search engine runs and answers; research does not use it, "
-                  "as you set it (use it: nsf web searxng start)", service="ready", searxng_url="")
+            _step(report, "search", "already done", "the search engine runs and answers; research does not use "
+                  f"it{why} (use it: nsf web searxng start)", service="ready", searxng_url="")
         else:
-            _step(report, "search", "skipped", "left as you set it: research does not use the search engine, so "
-                  "setup does not start it (use it: nsf web searxng start)", searxng_url="")
+            _step(report, "search", "skipped", f"research does not use the search engine{why}, so setup does not "
+                  "start it (use it: nsf web searxng start)", searxng_url="")
         return
     result = _bring_up("search", a, ctx)
     cfg = state.get_config(db) if db is not None else None
@@ -997,41 +1003,41 @@ def _autonomy_what(db) -> str:
     from .webcortex import autonomy
     searches = autonomy.policy(db)["autonomous_daily"]["searches"] if db is not None else \
         autonomy.DEFAULTS["autonomous_daily"]["searches"]
-    return (f"when NeuroSciFi is idle it looks into open questions from your own records, at most {searches} "
-            "searches a day")
+    return words("when idle, {agent} looks into open questions from your own records, ") + \
+        f"at most {searches} searches a day"
 
 
 def _autonomy(report, a, db, ctx):
     from .webcortex import autonomy, state
-    off = "Turn it off: nsf web autonomy disable"
+    off = "To stop this: nsf web autonomy disable"
     if "autonomy" not in ctx["wanted"]:
         now = db is not None and autonomy.enabled(db)
         _step(report, "autonomy", "skipped", f"{ctx['why']['autonomy']}: research on its own is left "
-              f"{'on' if now else 'off'}" + ("" if now else " (turn it on: nsf web autonomy enable)"), enabled=now)
+              f"{'on' if now else 'off'}" + ("" if now else " (to turn this on: nsf web autonomy enable)"), enabled=now)
         return
-    web_off = ctx.get("web_off") or ("kept", "as you set it", "turn it on: nsf web config --enable")
+    web_off = ctx.get("web_off") or ("kept", "", WEB_ON)
     owner_off = db is not None and not _unreadable_row(db, "webcortex") and not state.get_config(db).autonomous \
         and _changed_by(db, "autonomous") not in (None, "owner:setup")
     if _unreadable_row(db, autonomy.META_KEY):      # never written over (review 7 M3)
         _unreadable(report, "autonomy", "budgets and thresholds of research on its own", "nsf web status",
                     f"set them again with {autonomy._repair('min_gain')} (that starts them again), then nsf setup")
     elif db is not None and autonomy.policy(db)["record"].get("disabled_at"):
-        _step(report, "autonomy", "already done", "research on its own is kept off as you set it (turn it on: nsf "
+        _step(report, "autonomy", "already done", "research on its own is kept off, as you chose (to turn this on: nsf "
               "web autonomy enable)", enabled=False)
     elif not ctx.get("web_on", True) and db is not None and autonomy.enabled(db):     # review 7 L2: true words
         _step(report, "autonomy", "already done", f"research on its own is switched on, but it does nothing while web "
-              f"access is off ({web_off[1]}; {web_off[2]}). {off}", enabled=False)
+              f"access is off{web_off[1]} ({web_off[2]}). {off}", enabled=False)
     elif db is not None and autonomy.enabled(db):
         _step(report, "autonomy", "already done", f"research on its own is on: {_autonomy_what(db)}. {off}",
               enabled=True)
     elif not ctx.get("web_on", True):        # never turned on while web access is off: the blocker is said first
-        _step(report, "autonomy", "skipped", f"research on its own is kept off: web access is off ({web_off[1]}; "
-              f"{web_off[2]}, then nsf web autonomy enable)" + (f"; research on its own is also off "
+        _step(report, "autonomy", "skipped", f"research on its own is kept off: web access is off{web_off[1]} "
+              f"({web_off[2]}, then nsf web autonomy enable)" + (f"; research on its own is also off"
                                                                  f"{_why_off(db, 'autonomous')}" if owner_off else ""),
               enabled=False)
     elif owner_off:     # the switch's own log, as _turned_off: a repaired row has no record of the owner's off (review 8 A)
-        _step(report, "autonomy", "already done", f"research on its own is kept off {_why_off(db, 'autonomous')} "
-              "(turn it on: nsf web autonomy enable)", enabled=False)
+        _step(report, "autonomy", "already done", f"research on its own is kept off{_why_off(db, 'autonomous')} "
+              "(to turn this on: nsf web autonomy enable)", enabled=False)
     elif a.dry_run:
         _step(report, "autonomy", "would do", f"turn on research on its own: {_autonomy_what(db)}")
     else:
@@ -1043,11 +1049,11 @@ def _autonomy(report, a, db, ctx):
 
 UPLOAD, LEARNING, VIEW = "console_artifact_upload", "form_learning", "console_artifacts"
 FILES_TARGET = {UPLOAD: True, LEARNING: "record"}
-FILES_UPLOAD = "you can hand files to NeuroSciFi from the console"
-FILES_LEARNING = "it remembers which results you keep"
+FILES_UPLOAD = words("you can hand files to {agent} from the console")
+FILES_LEARNING = "the results you keep are remembered"
 FILES_TRUST = "Hand over only files you trust."
-FILES_UPLOAD_ON = f"{FILES_UPLOAD}. {FILES_TRUST} Turn it off: nsf config --console-artifact-upload off"
-FILES_LEARNING_ON = "NeuroSciFi remembers which results you keep (turn it off: nsf config --form-learning off)"
+FILES_UPLOAD_ON = f"{FILES_UPLOAD}. {FILES_TRUST} To stop this: nsf config --console-artifact-upload off"
+FILES_LEARNING_ON = words("{agent} remembers which results you keep (to stop this: nsf config --form-learning off)")
 SETUP_BY = "owner:setup"
 DECLINED_BY = "owner:setup:declined"     # the owner left the step out (--without files), recorded in the individual
 REPAIR_BY = "owner:setup:repair"         # setup put the owner's own value back over a damaged one: still the owner's
@@ -1113,23 +1119,23 @@ def _files_look(db, back=False) -> dict:
         kept.insert(0, VIEW)
         if by.get(UPLOAD) == SETUP_BY:
             del todo[UPLOAD], by[UPLOAD]
-        upload = ("the \"Made and kept\" view of the console is kept off as you set it, so files cannot be handed in "
-                  "there (turn it on: nsf config --console-artifacts on, then nsf setup)")
+        upload = ("the \"Made and kept\" view of the console is kept off, as you chose, so files cannot be handed in "
+                  "there (to turn this on: nsf config --console-artifacts on, then nsf setup)")
     elif state.get(UPLOAD) == "hand":
-        upload = ("handing files to NeuroSciFi from the console is kept off as you set it (turn it on: nsf config "
-                  "--console-artifact-upload on)")
+        upload = words("handing files to {agent} from the console is kept off, as you chose (to turn this on: nsf "
+                       "config --console-artifact-upload on)")
     elif state.get(UPLOAD) == "declined":
-        upload = ("handing files to NeuroSciFi from the console is kept off: you left it out (bring it back: nsf setup "
-                  "--with files)")
+        upload = words("handing files to {agent} from the console is kept off: you left this out (to bring this back: "
+                       "nsf setup --with files)")
     if state.get(LEARNING) == "hand" and (todo.get(LEARNING, now[LEARNING]) == "apply"):
-        learning = ("NeuroSciFi remembers which results you keep and uses what it learned when it makes one, as you "
-                    "set it (only remember them: nsf config --form-learning record)")
+        learning = words("{agent} remembers which results you keep and uses them when making new results, as you "
+                         "chose (to only remember them: nsf config --form-learning record)")
     elif state.get(LEARNING) == "hand":
-        learning = ("NeuroSciFi does not remember which results you keep, as you set it (turn it on: nsf config "
-                    "--form-learning record)")
+        learning = words("{agent} does not remember which results you keep, as you chose (to turn remembering on: nsf "
+                         "config --form-learning record)")
     elif state.get(LEARNING) == "declined":
-        learning = ("remembering which results you keep is kept off: you left it out (bring it back: nsf setup --with "
-                    "files)")
+        learning = ("remembering which results you keep is kept off: you left this out (to bring this back: nsf "
+                    "setup --with files)")
     for name in put_back:
         said = (f"the saved {name} ({raw[name]!r}) is damaged, so setup puts back the value you set: "
                 + ((upload or FILES_UPLOAD_ON) if name == UPLOAD else (learning or FILES_LEARNING_ON)))
@@ -1141,15 +1147,15 @@ def _files_look(db, back=False) -> dict:
 def _files_said(look) -> str:
     """The step's words once it is done (or found done)."""
     if look["upload"] is None and look["learning"] is None:
-        return f"{FILES_UPLOAD}, and {FILES_LEARNING}. {FILES_TRUST} Turn it off: nsf config --console-artifact-upload off"
+        return f"{FILES_UPLOAD}, and {FILES_LEARNING}. {FILES_TRUST} To stop this: nsf config --console-artifact-upload off"
     return "; ".join([look["upload"] or FILES_UPLOAD_ON, look["learning"] or FILES_LEARNING_ON])
 
 
 def _files_left(cfg) -> tuple[str, bool, bool]:
     """(the words, upload usable, form learning on) for a step that changes nothing because the owner left it out."""
     up, learn = cfg.console_artifacts and cfg.console_artifact_upload, cfg.form_learning != "off"
-    return (f"handing files to NeuroSciFi from the console is left {'on' if up else 'off'}, and remembering which "
-            f"results you keep is left {'on' if learn else 'off'}"), up, learn
+    return (words("handing files to {agent} from the console is left ") + f"{'on' if up else 'off'}, and remembering "
+            f"which results you keep is left {'on' if learn else 'off'}"), up, learn
 
 
 def _files(report, a, db, ctx):
@@ -1188,8 +1194,8 @@ def _files(report, a, db, ctx):
         _step(report, "files", "already done", _files_said(look), upload=after[UPLOAD],
               form_learning=after[LEARNING], **extra)
     elif a.dry_run:                       # nothing is written: the values as they are
-        would = " and ".join(([] if look["by"].get(UPLOAD) != SETUP_BY else ["let you hand files to NeuroSciFi from "
-                                                                              "the console"])
+        would = " and ".join(([] if look["by"].get(UPLOAD) != SETUP_BY else [words("let you hand files to {agent} from "
+                                                                                    "the console")])
                              + ([] if look["by"].get(LEARNING) != SETUP_BY else ["remember which results you keep"]))
         # upload already on (and not setup's to write): said as on, so the line says to hand over only trusted files
         upload = look["upload"] or (FILES_UPLOAD_ON if look["now"][UPLOAD] is True and UPLOAD not in look["by"]
@@ -1263,7 +1269,7 @@ def _db_path(a, interactive) -> Path:
     if not interactive:
         return default
     shown = str(default).replace(str(Path.home()), "~", 1)
-    print("Your individual is the one file that holds everything NeuroSciFi learns and remembers.")
+    print(words("Everything {agent} learns and remembers is kept in one file, called your individual."))
     try:
         answer = ASK.line(f"Where should it be kept? Press Enter for the usual place ({shown}), or type another: ")
     except EOFError:
@@ -1292,11 +1298,14 @@ def _read_only(db_path, read, default):
         return default
 
 
-def _autonomy_now(db_path) -> tuple[bool, bool, bool]:
-    """(turned off by the owner, on, web access kept off by the owner) for the plan screen (read only)."""
+def _autonomy_now(db_path) -> tuple[bool, bool, str | None]:
+    """(turned off by the owner, on, why web access is kept off (_why_off) or None while it is not) for the plan
+    screen (read only)."""
     from .webcortex import autonomy
     return _read_only(db_path, lambda db: (bool(autonomy.policy(db)["record"].get("disabled_at")),
-                                           autonomy.enabled(db), "enabled" in _turned_off(db)), (False, False, False))
+                                           autonomy.enabled(db),
+                                           _why_off(db, "enabled") if "enabled" in _turned_off(db) else None),
+                      (False, False, None))
 
 
 def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
@@ -1306,14 +1315,15 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
              "  NeuroSciFi itself: your individual, the owner console and Pocket for your phones.",
              "      Setup: " + ("will check it." if ctx["db_path"].exists() else "will set it up.")]
     looks, run = [], {}
-    search_left = _read_only(ctx["db_path"], lambda conn: _search_left(conn, "enabled" not in _turned_off(conn)),
-                             None)
+    search_left, search_why = _read_only(
+        ctx["db_path"], lambda conn: (left := _search_left(conn, "enabled" not in _turned_off(conn)),
+                                      _why_off(conn, "enabled" if left == "web_off" else "searxng_url")), (None, ""))
     for name in stack.NAMES:
         if name not in ctx["included"]:
             continue
         if name == "search" and search_left:        # decided before anything is started (_search_step)
-            why = "web access is off, as you set it" if search_left == "web_off" else \
-                "research does not use it, as you set it"
+            why = f"web access is off{search_why}" if search_left == "web_off" else \
+                f"research does not use it{search_why}"
             look = {"service": name, "state": None, "status": "skipped", "download": 0, "weights": 0, "images": {},
                     "memory": 0, "now": stack.status(name, ctx["host"])["plain"],
                     "todo": f"leaves it as it is ({why})"}
@@ -1329,8 +1339,8 @@ def _plan_screen(a, ctx, db) -> tuple[list[str], list[dict]]:
     if "autonomy" in ctx["wanted"]:
         kept_off, on, web_off = _autonomy_now(ctx["db_path"])
         lines.append(f"  Research on its own: {_autonomy_what(None)}.")
-        lines.append("      Setup: " + ("keeps it off, as you set it." if kept_off else "nothing to do, it is on."
-                                       if on else "keeps it off: web access is off, as you set it." if web_off
+        lines.append("      Setup: " + ("keeps it off, as you chose." if kept_off else "nothing to do, it is on."
+                                       if on else f"keeps it off: web access is off{web_off}." if web_off is not None
                                        else "will turn it on (you can turn it off at any time)."))
     if "files" in ctx["wanted"]:
         back = bool(a.full or "files" in a.with_)
@@ -1469,7 +1479,7 @@ def _next(report, a, paths, cert_names, fingerprint):
         "urls": urls, "setup_url": f"http://{bind}:{setup_port}/" if setup_port else None,
         "ca_file": str(paths["ca_der"]), "ca_file_pem": str(paths["ca_pem"]), "ca_sha256": fingerprint,
         "text": "in the console choose Add a phone (or run nsf add-phone) and scan its two codes with the phone's "
-                "camera: the first installs trust in your Spark once per phone, the second pairs it"}}
+                "camera: the first installs trust in your machine once per phone, the second pairs it"}}
     if bind == "127.0.0.1" and not a.bind:
         report["next"]["note"] = ("no LAN address was found, so the bridge listens on this computer only; give the "
                                   "address phones use with --ip ADDR")
@@ -1661,12 +1671,12 @@ def _print_human(report):
     print("  1. Start it:     nsf start")
     print("                   (runs the research worker, the owner console and Pocket, and opens the console)")
     print("  2. Add a phone:  in the console choose \"Add a phone\" (or run: nsf add-phone) and scan its two codes")
-    print("                   with the phone's camera. Code 1 makes the phone trust your Spark, once per phone;")
+    print("                   with the phone's camera. Code 1 makes the phone trust your machine, once per phone;")
     print("                   code 2 pairs it. No typing, no files to copy.")
     if nxt.get("note"):
         print(f"  Note: {nxt['note']}.")
     if report.get("idle_hint"):
-        print("  The model servers stay loaded while NeuroSciFi is idle. To unload them when they are not used:")
+        print(words("  The model servers stay loaded while {agent} is idle. To unload them when they are not used:"))
         print("                   nsf setup --idle")
     print("\nTo run the services separately (for example as system services), use these commands:")
     for item in nxt["commands"]:

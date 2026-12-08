@@ -248,8 +248,8 @@ def test_setup_keeps_web_access_off_when_the_owner_turned_it_off_and_then_autono
     capsys.readouterr()
     code, report, _ = setup(capsys, home, "--core")
     web = step(report, "web")
-    assert web["status"] == "already done" and web["detail"] == ("web access is kept off as you set it; turn it on: "
-                                                                 "nsf web config --enable")
+    assert web["status"] == "already done" and web["detail"] == ("web access is kept off, as you chose (to turn web "
+                                                                 "access on: nsf web config --enable)")
     auto = step(report, "autonomy")
     assert auto["status"] == "skipped" and auto["detail"].startswith("research on its own is kept off: web access is "
                                                                     "off")
@@ -282,7 +282,7 @@ def test_an_off_of_autonomy_is_recorded_even_when_it_was_off_and_setup_keeps_it(
         rec = autonomy.policy(conn)["record"]
     assert rec["disabled_at"] and rec["disabled_by"] == "owner:cli"
     auto = step(setup(capsys, home, "--core")[1], "autonomy")
-    assert auto["status"] == "already done" and "kept off as you set it" in auto["detail"]
+    assert auto["status"] == "already done" and "kept off, as you chose" in auto["detail"]
 
 
 def test_setup_remembers_what_was_left_out_until_with_or_full(capsys, home, computer, configured):
@@ -716,7 +716,7 @@ def test_the_installer_checks_node_before_its_first_step(tmp_path):
     done = subprocess.run(["bash", str(ROOT / "deploy" / "install.sh"), "--dry-run", "--llm-user", "nsfmodels"],
                           capture_output=True, text=True, env={"PATH": str(bin_)})
     lines = done.stdout.splitlines()
-    warning = lines.index("# warning: node or npm not found on this host; a real run would stop here")
+    warning = lines.index("# warning: node or npm not found on this machine; a real run would stop here")
     first = next(i for i, line in enumerate(lines) if line.startswith("+ "))
     assert warning < first, done.stdout[:2000]
 

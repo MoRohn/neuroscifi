@@ -1,6 +1,7 @@
 // Reproduce UI and model checks without reading any personal data or activating hardware.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import "./served_paths.mjs";   // field-ui.mjs imports the agent's words from /presence/ (package W)
 import {forecast,texture,deviceReceipt,vaultKey,newSalt,seal,openBox,liveRows} from "../../src/neuroscifi/pocket/web/field-model.mjs";
 const base={goal:["work","owner"],sound:["soft","mic"],switches:["few","android"]};
 const row=(i,features=base)=>({id:String(i),created:Date.now(),outcome:"continued",learn:true,features});

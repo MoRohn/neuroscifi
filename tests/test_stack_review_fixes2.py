@@ -108,8 +108,8 @@ def test_an_address_the_owner_emptied_keeps_a_stopped_search_engine_stopped(caps
     code, report, _ = setup(capsys, home)
     search = step(report, "search")
     assert code == 0 and search["status"] == "skipped", search
-    assert search["detail"] == ("left as you set it: research does not use the search engine, so setup does not "
-                                "start it (use it: nsf web searxng start)")
+    assert search["detail"] == ("research does not use the search engine, as you chose, so setup does not start it "
+                                "(use it: nsf web searxng start)")
     assert searxng_url(home) == "" and not search_starts(pc.fake)
     code, report, _ = setup(capsys, home, "--dry-run")
     assert step(report, "search")["status"] == "skipped" and not search_starts(pc.fake)
@@ -127,7 +127,7 @@ def test_nsf_start_does_not_bring_back_an_address_the_owner_emptied(capsys, home
     lines, seen = [], {}
     start_cli._watch(["search", "voice"], str(home / "ind.sqlite"), lambda n, t: lines.append((n, t)),
                      threading.Event(), host=pc.host(), poll=0, seen=seen)
-    assert dict(lines)["search"] == ("the search engine is not started: research does not use it, as you set it "
+    assert dict(lines)["search"] == ("the search engine is not started: research does not use it, as you chose "
                                      "(use it: nsf web searxng start)")
     assert seen["search"] == "skipped" and searxng_url(home) == "" and not search_starts(pc.fake)
     pc.fake.boxes["neuroscifi-searxng"] = dict(HEALTHY)                 # running: reported as it is, left alone
@@ -150,14 +150,14 @@ def test_web_access_kept_off_skips_the_search_engine_in_setup_and_in_nsf_start(c
     code, report, _ = setup(capsys, home)
     search = step(report, "search")
     assert code == 0 and report["complete"] is True and search["status"] == "skipped", search
-    assert search["detail"] == ("web access is off, as you set it, so the search engine is not started (turn it on: "
-                                "nsf web config --enable, then nsf setup)")
+    assert search["detail"] == ("web access is off, as you chose, so the search engine is not started (to turn web "
+                                "access on: nsf web config --enable, then nsf setup)")
     assert not search_starts(pc.fake)
     lines, seen = [], {}
     start_cli._watch(["search", "voice"], str(home / "ind.sqlite"), lambda n, t: lines.append((n, t)),
                      threading.Event(), host=pc.host(), poll=0, seen=seen)
-    assert dict(lines)["search"] == ("the search engine is not started: web access is off, as you set it (turn it "
-                                     "on: nsf web config --enable)")
+    assert dict(lines)["search"] == ("the search engine is not started: web access is off, as you chose (to turn "
+                                     "web access on: nsf web config --enable)")
     assert [n for n, _ in lines].count("search") == 1 and seen["search"] == "skipped" and not search_starts(pc.fake)
 
 
@@ -170,8 +170,8 @@ def test_the_plan_screen_says_search_is_left_as_it_is_while_web_access_is_off(ca
     Wizard(monkeypatch, "n")
     assert cli.main(["setup", "--full", "--db", str(home / "ind.sqlite"), "--model-url", closed]) == 0
     out = capsys.readouterr().out
-    assert "      Now: not installed (missing the image). Setup: leaves it as it is (web access is off, as you set " \
-           "it)." in out
+    assert "      Now: not installed (missing the image). Setup: leaves it as it is (web access is off, as you " \
+           "chose)." in out
     total = sum(weights.total_bytes(f) for name in ("model", "memory", "voice") for f in weights.folders(name)) + \
         sum(size for ref, size in services.IMAGE_BYTES.items() if ref != "searxng")
     assert f"To download: about {round(total / 1e9)} GB" in out                # the search engine's image is not

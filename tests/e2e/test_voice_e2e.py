@@ -402,7 +402,7 @@ def test_voice_pocket_https_capture_and_one_device_at_a_time(launch, browser, tm
                               ignore_https_errors=True).new_page()
         phone.goto(f"https://localhost:{srv.server_port}/")
         assert phone.evaluate("() => window.isSecureContext")
-        nav.go(phone, "spark")           # pairing is on Your Spark (Pocket shows one page at a time since package 3C)
+        nav.go(phone, "spark")           # pairing is on Your machine (Pocket shows one page at a time since package 3C)
         phone.locator("#code").fill("invite-code")
         phone.locator("#pairform button").click()
         phone.locator("#menuBtn").click()   # Voice's entry (#navvoice) is in Pocket's menu since package 3C
@@ -543,7 +543,7 @@ def test_voice_pocket_asks_and_the_owner_hands_over_the_microphone(browser, tmp_
         start_session(page, "voice_in_text_out")
         phone = b.new_context(viewport={"width": 390, "height": 844}, permissions=["microphone"]).new_page()
         phone.goto(f"http://127.0.0.1:{srv.server_port}/")
-        nav.go(phone, "spark")           # pairing is on Your Spark (Pocket shows one page at a time since package 3C)
+        nav.go(phone, "spark")           # pairing is on Your machine (Pocket shows one page at a time since package 3C)
         phone.locator("#code").fill("invite-code")
         phone.locator("#pairform button").click()
         phone.locator("#menuBtn").click()   # Voice's entry (#navvoice) is in Pocket's menu since package 3C

@@ -395,7 +395,7 @@ def test_web_worker_is_opt_in_and_shutdown_stops_the_worker(instance, web):
         assert c.srv.worker is None and status["embedded"] is False and status["running"] is False
         assert "neuroscifi-webcortex" in status["note"] and "--web-worker" in status["note"]
         # R6 setup (h): no worker anywhere says so plainly; another process's heartbeat counts as one
-        assert status["alive"] is False and status["note"].startswith("Your Spark has no research worker running")
+        assert status["alive"] is False and status["note"].startswith("Your machine has no research worker running")
         from neuroscifi.webcortex import scheduler, services
         scheduler._beat(str(instance), services.holder_id())
         assert c.ok("GET", "/api/web/status")["worker"]["alive"] is True

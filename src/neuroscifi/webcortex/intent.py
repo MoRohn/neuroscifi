@@ -291,7 +291,7 @@ def detect_language(question: str) -> tuple[str | None, str | None]:
     for tag, pattern in _SCRIPTS:
         if re.search(pattern, question):
             return tag, (f"non-Latin script detected ({_SCRIPT_NAMES[tag]}): the question is searched as written; "
-                         f"nothing is translated (no language model on the host) and English cue rules may miss")
+                         f"nothing is translated (no language model on the machine) and English cue rules may miss")
     if question.isascii():
         return "en", None
     return None, "non-ASCII Latin text: language not identified; searched as written, not translated"

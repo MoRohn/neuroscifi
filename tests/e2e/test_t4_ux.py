@@ -75,7 +75,7 @@ def test_pocket_submit_hint_and_private_refusal_t4_04_t4_05(spark, new_page):
     # and the copy says so rather than "Nothing was sent"
     page.locator("#objective").fill("Who answers the Zephyr support phone +44 7700 900123?")
     page.locator("#researchsubmit").click()
-    expect(page.locator("#researchmsg")).to_contain_text("Refused by your Spark")
+    expect(page.locator("#researchmsg")).to_contain_text("Refused by your machine")
     expect(page.locator("#researchmsg")).to_contain_text("Nothing was stored or searched.")
     expect(page.locator("#researchmsg")).not_to_contain_text("Nothing was sent")
     assert len(sent) == 1, sent
@@ -90,10 +90,10 @@ def test_pocket_queued_message_cleared_and_basis_wording_t4_04(spark, new_page):
     nav.go(page, "research")                       # the composer and the report (package 3C)
     page.locator("#objective").fill("What is the latest version of the Zephyr compiler?")
     page.locator("#researchsubmit").click()
-    expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     spark.work()
     expect(page.locator("#researchstage")).to_contain_text("Completed", timeout=15_000)
-    expect(page.locator("#researchmsg")).not_to_contain_text("Queued on your Spark")
+    expect(page.locator("#researchmsg")).not_to_contain_text("Queued on your machine")
     # No on-device voice in this Chromium: nothing to press, so no "Read aloud".
     expect(page.locator("#readaloud")).to_be_hidden()
 
@@ -113,7 +113,7 @@ def test_pocket_insufficient_basis_says_why_t4_04(spark, new_page):
             {"state": "insufficient", "statement": "Legacy reply", "basis": None}]}))
     page.locator("#objective").fill("What is the latest version of the Zephyr compiler?")
     page.locator("#researchsubmit").click()
-    expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     spark.work()
     expect(page.locator("#researchstage")).to_contain_text("Completed", timeout=15_000)
     page.get_by_role("button", name="Review evidence").click()
@@ -172,7 +172,7 @@ def test_console_voice_panel_consent_dialog_indicator_and_targets_t4_07_t4_08(de
         const c = window.__nsfVoice.client;
         c.speaking = true; c.dispatchEvent(new Event('state'));
     }""")
-    expect(page.locator(".nsfv-indicator")).to_have_text("Microphone off · NeuroSF speaking")
+    expect(page.locator(".nsfv-indicator")).to_have_text("Microphone off · Your Neuro agent speaking")
 
 
 def test_autonomy_dedupes_candidates_and_explains_chips_t4_08(owner, new_page):
@@ -305,7 +305,7 @@ def test_changed_views_axe_clean(spark, owner, new_page, width, theme):
     page.locator("#objective").fill("What is the latest version of the Zephyr compiler?")
     page.locator("#researchsubmit").click()
     # the question must be stored on the Spark before the one-shot worker runs, or it finds nothing to claim
-    expect(page.locator("#researchmsg")).to_contain_text("Queued on your Spark")
+    expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     spark.work()
     expect(page.locator("#researchstage")).to_contain_text("Completed", timeout=15_000)
     page.get_by_role("button", name="Review evidence").click()

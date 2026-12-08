@@ -54,7 +54,7 @@ def _config(db, a, now):
         where, _ = config.locality(cfg.base_url)
         out["locality"] = where
         if where != "loopback" and not cfg.remote_allowed:
-            out["note"] = "endpoint off this host: refused until the owner passes --remote-allowed"
+            out["note"] = "endpoint off this machine: refused until the owner passes --remote-allowed"
     return out
 
 
@@ -170,7 +170,7 @@ def register(sub):
             "it judges only sentences that say more than a restatement, and makes no call when there is none "
             "(default)")
     _switch(p, "tools", "tools", "allow read-only tools in `nsf llm ask`", "no tools")
-    _switch(p, "remote-allowed", "remote_allowed", "authorise an endpoint off this host (LAN included; privacy-screened)",
+    _switch(p, "remote-allowed", "remote_allowed", "authorise an endpoint off this machine (LAN included; privacy-screened)",
             "loopback endpoints only (default)")
     _switch(p, "remote-private-memory", "remote_private_memory",
             "also authorise sending private memory to a remote endpoint", "never (default)")

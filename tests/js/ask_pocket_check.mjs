@@ -58,7 +58,7 @@ eq(said({ status: 409, code: 'daily_budget' }), L.dailyBudget, 'the daily budget
 eq(said({ status: 404 }), L.notAvailable, 'research off on the Spark');
 eq(said({ status: 0, code: 'no_pin' }), L.noPin, 'no pinned key');
 eq(said({ status: 0, code: 'not_paired' }), '', 'the pairing dropped here: mobile.js says why');
-eq(said({ status: 503 }), 'Your Spark could not do that right now (error 503). Try again in a moment.', 'any other status');
+eq(said({ status: 503 }), 'Your machine could not do that right now (error 503). Try again in a moment.', 'any other status');
 for (const bad of [new Error('boom'), null, { status: '500' }, { status: 4.5 }, { status: 600 }]) eq(P.outcomeOfError(bad), { kind: 'thrown' }, 'the page\'s own error');
 
 // ---- 4. a page's sentence on the one line ---------------------------------------------------------------------------
@@ -286,22 +286,22 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   const p = pocket();
   p.box.outbox([], true);
   eq(p.line(), '', 'nothing waits: nothing drawn');
-  p.box.outbox([row('waiting', 'Your Spark is out of reach.')], false, { heldBy: 'network' });
-  eq(p.line(), 'Waiting to send “q” · Your Spark is out of reach.', 'what waits, named (C6), with the latest try\'s note');
+  p.box.outbox([row('waiting', 'Your machine is out of reach.')], false, { heldBy: 'network' });
+  eq(p.line(), 'Waiting to send “q” · Your machine is out of reach.', 'what waits, named (C6), with the latest try\'s note');
   p.press('send-now');
   eq(p.calls.act.at(-1), ['send-now', null], '"Send now"');
   p.box.say('Microphone active · dictating on this device');
-  p.box.outbox([row('waiting', 'Your Spark is out of reach.')], false, { heldBy: 'network' });
+  p.box.outbox([row('waiting', 'Your machine is out of reach.')], false, { heldBy: 'network' });
   eq(p.line(), 'Microphone active · dictating on this device', 'the same rows again: not drawn again');
-  p.box.outbox([row('waiting', 'Your Spark is out of reach.')], true, { draining: true });
+  p.box.outbox([row('waiting', 'Your machine is out of reach.')], true, { draining: true });
   eq(p.line(), L.draining, 'sending what waits: "Sending…"');
-  p.box.say('Sent a waiting question to your Spark.');
+  p.box.say('Sent a waiting question to your machine.');
   p.box.outbox([], true);
-  eq(p.line(), 'Sent a waiting question to your Spark.', 'all sent: the page\'s own sentence (research-ui.mjs drain) stays');
-  p.box.outbox([row('waiting', 'Your Spark is out of reach.')], true, { draining: true });
+  eq(p.line(), 'Sent a waiting question to your machine.', 'all sent: the page\'s own sentence (research-ui.mjs drain) stays');
+  p.box.outbox([row('waiting', 'Your machine is out of reach.')], true, { draining: true });
   p.box.outbox([], true);
-  eq(p.line(), '', 'all sent while the page said it elsewhere (on Your Spark): "Sending…" does not stay');
-  p.box.outbox([row('waiting', 'Your Spark is out of reach.')], true, { draining: true });
+  eq(p.line(), '', 'all sent while the page said it elsewhere (on Your machine): "Sending…" does not stay');
+  p.box.outbox([row('waiting', 'Your machine is out of reach.')], true, { draining: true });
   p.box.follow({ id: 'none' });
   await p.send('q');
   p.box.outbox([], true);
@@ -323,7 +323,7 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   // said at Send shows first and gives way to it after REST_MS; a sentence of the page cleared, the person's typing and
   // the device going offline give way to it; a second question: "… and 1 more"; it goes only once none waits
   const p = pocket();
-  const NOTE = 'Your Spark is out of reach.';
+  const NOTE = 'Your machine is out of reach.';
   const waits = (objective, id) => ({ ...row('waiting', NOTE), id, outbox: { ...row('waiting', NOTE).outbox, objective } });
   const one = [waits('Is numpy 2.5.5 recommended?', 'w1')];
   const ONE = `Waiting to send “Is numpy 2.5.5 recommended?” · ${NOTE}`;

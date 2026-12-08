@@ -52,7 +52,7 @@ CONFIRM_IF_FUZZY = {"cancel_research": "cancel the research that is running",
                     "continue_research": "continue the previous investigation",
                     "mode": "change the voice mode", "disable_autonomy": "turn off autonomous research"}
 # A Pocket device enrolled as a signed research node (security review A-1): voice cannot sign, so it reads only.
-NODE_SIGNED = ("This device is a research node, so your Spark accepts research changes from it only when they are "
+NODE_SIGNED = ("This device is a research node, so your machine accepts research changes from it only when they are "
                "signed with its key, and a spoken or typed command carries no signature. Use the Research panel to "
                "ask, cancel or continue; here I can read, show and explain research.")
 SESSION_OWNED = "Another of your devices is driving this research right now. Ask it to hand it over."

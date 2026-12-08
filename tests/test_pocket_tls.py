@@ -133,14 +133,14 @@ def test_names_without_a_lan_address_get_a_warning_with_the_machines_addresses(t
     reinstalling it on every device. Without a LAN address among the names, init says so and suggests them."""
     monkeypatch.setattr(tls, "lan_addresses", lambda: ["192.168.1.20", "fd00::5"])
     assert cli.main(["pocket", "tls", "init", "--out", str(tmp_path / "tls"), "--ca-dir", str(tmp_path / "ca"),
-                     "--name", "spark.local"]) == 0
+                     "--name", "mymachine.local"]) == 0
     captured = capsys.readouterr()
     (warning,) = json.loads(captured.out)["warnings"]
-    assert "limited to spark.local" in warning and "--new-ca" in warning
+    assert "limited to mymachine.local" in warning and "--new-ca" in warning
     assert "This machine's LAN addresses: 192.168.1.20, fd00::5." in warning
-    assert "nsf pocket tls init --out OUT --name spark.local --name 192.168.1.20 --name fd00::5." in warning
+    assert "nsf pocket tls init --out OUT --name mymachine.local --name 192.168.1.20 --name fd00::5." in warning
     assert captured.err.startswith("nsf pocket tls: warning: No LAN address is among the names")
-    again = tls.init(tmp_path / "tls2", ["spark.local"], ca_dir=tmp_path / "ca")       # the CA exists now
+    again = tls.init(tmp_path / "tls2", ["mymachine.local"], ca_dir=tmp_path / "ca")       # the CA exists now
     assert again["warnings"][0].endswith(" --new-ca.")
 
 

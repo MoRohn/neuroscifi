@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TensorRT-LLM against the vLLM answer model on this host, with the answer model restored on every exit path.
+"""TensorRT-LLM against the vLLM answer model on this machine, with the answer model restored on every exit path.
 
 The comparison needs a window: the answer model (container `neuroscifi-vllm`, ~44 GB of unified memory) and a
 second engine serving the same 31 GB of weights do not fit beside each other. The owner chooses the window; this
