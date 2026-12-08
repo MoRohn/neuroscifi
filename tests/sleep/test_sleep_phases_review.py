@@ -76,11 +76,12 @@ def test_what_is_left_counts_a_finished_tasks_use_and_an_unfinished_tasks_budget
     out = cycle.advance(db, T0 + 60)
     row = cycle.get(db, out["cycle"])
     (t3, *_), (t4, *_) = tasks(db)
-    assert cycle.committed(db, row) == {"tasks": 2, "requests": 80, "bytes": 40 * MB}
+    # each task holds its share of the standard cycle's caps (40 MB / 8 tasks: VAL_CODE 3); research is free (money 0)
+    assert cycle.committed(db, row) == {"tasks": 2, "requests": 80, "bytes": 10 * MB, "money": 0.0}
     with store.write(db):
         db.execute("UPDATE web_tasks SET status='completed', usage=? WHERE id=?",
                    (json.dumps({"requests": 3, "bytes": 1000}), t3))
-    assert cycle.committed(db, row) == {"tasks": 2, "requests": 43, "bytes": 20 * MB + 1000}
+    assert cycle.committed(db, row) == {"tasks": 2, "requests": 43, "bytes": 5 * MB + 1000, "money": 0.0}
     with store.write(db):
         db.execute("UPDATE web_tasks SET usage='[1]' WHERE id=?", (t4,))      # unreadable: it holds the whole cap
     assert cycle.left_now(db, row)["bytes"] == 0 and cycle.left_now(db, row)["requests"] == 0
@@ -154,7 +155,7 @@ def test_a_recheck_refused_for_budget_settles_its_intent_as_dropped(db, monkeypa
 def test_sleep_takes_no_place_held_for_reaching(db, monkeypatch, rule):
     """Under reserve or yield (share 0.5 of 4 places: 2 held while a reaching candidate is admitted, here one sleep
     cannot queue, so the places stay held), sleep queues no refreshing subject the idle path could not: at most cap -
-    held of them, and then the cap check with the held places stops it."""
+    held of them, and then only the reaching subject is left, which has no record to stand on."""
     ranked = research_on(db, monkeypatch, kids=(3, 4, 5))
     sleep_on(db, intensity="deep")
     ranked.append({"excluded": False, "kind": "gap", "mode": "quick_lookup", "reason": "gap", "info_gain": 0.9,
@@ -167,16 +168,27 @@ def test_sleep_takes_no_place_held_for_reaching(db, monkeypatch, rule):
     refreshing = [t for t, *_ in tasks(db) if not autonomy.reaching(decision(db, t)["autonomy"])]
     assert len(refreshing) == 4 - split["held"] == len(tasks(db))
     assert autonomy.division(db, T0 + 60)["held"] == 2                  # the places stayed held, untaken
-    assert "cap_reached" in {x.get("word") for x in wake_lines(db, "discover", "submitted")}
+    assert "nothing_admitted" in {x.get("word") for x in wake_lines(db, "discover", "submitted")}
 
 
 def test_with_no_room_left_for_refreshing_sleep_queues_only_reaching_subjects(db, monkeypatch):
-    """As autonomy.idle: when the room left is all held for reaching, refreshing candidates are filtered out."""
-    research_on(db, monkeypatch, kids=(3, 4))
+    """As autonomy.idle: when the room left is all held for reaching, refreshing candidates are filtered out, and the
+    reaching subject is queued (the held places are kept from refreshing only: VAL_CODE 4), its decision event saying
+    which path the place went to, so the division counts it as reached."""
+    ranked = research_on(db, monkeypatch, kids=(3, 4))
+    ranked.append({"excluded": False, "kind": "gap", "mode": "quick_lookup", "reason": "gap", "info_gain": 0.9,
+                   "target": {"key": "ostra reach 9", "statement": "The Ostra reach 9 drains the eastern lowland."}})
+    with store.write(db):       # a record the reaching subject stands on
+        db.execute("INSERT INTO web_feedback(key, effect, created_at) VALUES('ostra reach 9', 'new', ?)", (T0,))
     state.set_config(db, {"allowance_division": "reserve", "reach_share": 0.5}, T0)
-    monkeypatch.setattr(autonomy, "division", lambda db, now, cfg=None: {"rule": "reserve", "held": 12})
+    cap = state.get_config(db).daily_autonomous["tasks"]
+    monkeypatch.setattr(autonomy, "division", lambda db, now, cfg=None: {"rule": "reserve", "held": cap})
     cycle.advance(db, T0 + 60)
-    assert tasks(db) == []
+    ((task, *_),) = tasks(db)
+    made = decision(db, task)["autonomy"]
+    assert made["key"] == "ostra reach 9" and autonomy.reaching(made)
+    assert made["division"] == {"rule": "reserve", "held": cap, "refresh_room": 0, "path": "reach"}
+    assert autonomy._reach_tasks(db, T0 + 60) == 1
     assert "held_for_reaching" in {x.get("word") for x in wake_lines(db, "discover", "submitted")}
 
 

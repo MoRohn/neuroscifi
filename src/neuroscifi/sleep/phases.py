@@ -29,9 +29,14 @@ The plan (phase, step word, kind):
                                         handled in this cycle is submitted as a `curiosity` task with the admission's
                                         mode and request=ctx.tag, its decision event (autonomy.decision_inputs) and
                                         its agenda link in the same transaction; the owner's allowance division is
-                                        honoured as autonomy.idle does
+                                        honoured as autonomy.idle does (held places kept from refreshing only, the
+                                        path recorded in the decision event); a pick that cannot be submitted is
+                                        skipped for the next one; each task's requests and bytes are its share of
+                                        what is left (left // the tasks the cycle may still queue), and with
+                                        non-zero prices its queries and pages are bounded by the money left
                  (both)                 what the cycle has left is cycle.left_now: its caps less what its linked
-                                        tasks hold (a running task its own budget), so tasks queued together fit
+                                        tasks hold (a running task its own budget), so tasks queued together fit;
+                                        with non-zero prices a cycle whose money is spent queues nothing
                  harvest (own)          finished linked tasks become agenda outcomes; waits (cycle.Wait) while one
                                         still runs
   D synthesise   read (pure)            hypotheses and contradictions this cycle's tasks produced (kind, reference
@@ -64,6 +69,7 @@ from __future__ import annotations
 from contextlib import closing
 from pathlib import Path
 import json
+import math
 import sqlite3
 
 from ..instance import store
@@ -444,9 +450,48 @@ def _stopped(ctx) -> str | None:
     left = cycle.left_now(ctx.db, ctx.cycle)
     if left["tasks"] <= 0 or left["requests"] <= 0 or left["bytes"] <= 0:
         return "cycle_budget_spent"
+    # paid research (non-zero prices): nothing past the cycle's money
+    cheapest = _cheapest(ctx.db)
+    if cheapest is not None and left["money"] < cheapest:
+        return "cycle_budget_spent"
     if _any_forgotten(ctx.db, ctx.cycle["id"]):
         return "forgotten"
     return None
+
+
+def _prices(db) -> tuple[float, float]:
+    """(search, page) of the autonomy policy's price model (prices_usd; 0.0 each by default)."""
+    from ..webcortex import autonomy
+
+    prices = autonomy.policy(db)["prices_usd"]
+    return float(prices.get("search", 0.0)), float(prices.get("page", 0.0))
+
+
+def _cheapest(db) -> float | None:
+    """The cheapest non-zero price, or None when research costs nothing (the default)."""
+    return min([p for p in _prices(db) if p > 0], default=None)
+
+
+def _task_budget(db, base, left) -> dict:
+    """The budget of one submitted task (VAL_CODE 3, 8): its mode's budget, with requests and bytes no more than its
+    share of what the cycle has left (left // the tasks it may still queue), so the cycle can queue its whole task
+    count and the tasks' own caps still sum within its caps; with non-zero prices, its queries and then its pages are
+    bounded by the cycle's money left, as autonomy.admit bounds them by the day's."""
+    tasks = max(1, left["tasks"])
+    out = {
+        "max_requests": min(base.max_requests, left["requests"] // tasks),
+        "max_bytes": min(base.max_bytes, left["bytes"] // tasks),
+    }
+    ps, pp = _prices(db)
+    money = left["money"]
+    if ps > 0:
+        out["max_queries"] = min(base.max_queries, int(math.floor(money / ps + 1e-9)))
+        money -= out["max_queries"] * ps
+    if pp > 0:
+        out["max_pages"] = min(
+            base.max_pages, int(math.floor(max(0.0, money) / pp + 1e-9))
+        )
+    return out
 
 
 def _marks(db, cycle_id) -> list:
@@ -465,7 +510,8 @@ def _mark(db, cycle_id, holder, family, n, item) -> None:
     ).fetchone()
     if row is None:
         raise cycle.LostLease(cycle_id)
-    held = json.loads(row[0])
+    # what the strict writer refuses now is dropped, never raised (VAL_ARCH 2)
+    held = cycle._readable(row[0])
     marks = [m for m in held.get("submissions") or [] if m[:2] != [family, n]] + [
         [family, n, item]
     ]
@@ -560,28 +606,30 @@ def _submitted(item, task_id, mode, line="submitted") -> dict:
     }
 
 
-def _division(db, now, cfg) -> tuple[int, int | None]:
-    """(held, refresh_room) of the owner's allowance division, computed as autonomy.idle computes them (ADR-064,
-    S1C_REVIEW M2): the places held for reaching and the room left for refreshing. (0, None) under "race" (the
-    default, which reads nothing) or when the division cannot be read (it then holds nothing, as in idle)."""
+def _division(db, now, cfg) -> dict | None:
+    """The owner's allowance division as autonomy.idle reads it (ADR-064, S1C_REVIEW M2): autonomy.division's record
+    with `refresh_room`, the room left for refreshing once the places held for reaching (`held`) are kept. None under
+    "race" (the default, which reads nothing) or when the division cannot be read (it then holds nothing, as in
+    idle)."""
     from ..webcortex import autonomy, scheduler
 
     if (
         cfg.allowance_division not in autonomy.DIVISIONS
         or cfg.allowance_division == "race"
     ):
-        return 0, None
+        return None
     try:
-        held = autonomy.division(db, now, cfg)["held"]
+        split = autonomy.division(db, now, cfg)
+        held = split["held"]
         if not isinstance(held, int) or isinstance(held, bool) or held < 0:
             raise TypeError("the division held no count")
     except Exception:  # noqa: BLE001 - as idle(): a division that cannot be read holds nothing
-        return 0, None
+        return None
     room = (
         int(cfg.daily_autonomous.get("tasks", 0))
         - scheduler.autonomous_usage(db, now)["tasks"]
     )
-    return held, max(0, room - held)
+    return split | {"refresh_room": max(0, room - held)}
 
 
 def _refused(db, now, cfg, objective) -> str:
@@ -611,7 +659,10 @@ def _submit(ctx) -> dict:
     if why:
         return _skip(why)
     cfg = state.get_config(db)
-    held, refresh_room = _division(db, now, cfg)
+    split = _division(db, now, cfg)
+    held, refresh_room = (
+        (0, None) if split is None else (split["held"], split["refresh_room"])
+    )
     handled = _handled(db, cycle_id)
     try:
         admitted = autonomy.admission(
@@ -640,9 +691,13 @@ def _submit(ctx) -> dict:
     if not picks:
         return _skip("nothing_admitted")
     left = cycle.left_now(db, ctx.cycle)
-    screened, elsewhere = [], []
+    screened, elsewhere, refused = [], [], False
     for pick in picks:
-        cap = scheduler._over_cap(db, now, cfg, held=held)
+        # as autonomy.idle: the held places are kept from refreshing only; a reaching
+        # pick may take any room (VAL_CODE 4)
+        cap = scheduler._over_cap(
+            db, now, cfg, held=0 if autonomy.reaching(pick) else held
+        )
         if cap:
             return _noting(_skip("cap_reached"), screened, elsewhere)
         if pick["key"] in autonomy._recent(
@@ -652,11 +707,7 @@ def _submit(ctx) -> dict:
         subject, ref = agenda.digest(db, pick["key"]), _ref_of(db, pick)
         if ref is None:
             continue
-        base = cfg.budget_for(pick["mode"])
-        budget = {
-            "max_requests": min(base.max_requests, left["requests"]),
-            "max_bytes": min(base.max_bytes, left["bytes"]),
-        }
+        budget = _task_budget(db, cfg.budget_for(pick["mode"]), left)
         context = (
             {"hypothesis": pick["hypothesis_id"]} if pick.get("hypothesis_id") else None
         )
@@ -674,23 +725,29 @@ def _submit(ctx) -> dict:
             return _noting(_skip("allowance_spent"), screened, elsewhere)
         except ValidationError:
             why = _refused(db, now, cfg, pick["objective"])
-            if (
-                why != "private"
-            ):  # held by running tasks, or refused: no item, nothing dropped
+            # held by running tasks: no item, nothing dropped
+            if why == "allowance_spent":
                 return _noting(_skip(why), screened, elsewhere)
+            # this pick only: the next one is tried, as idle does (VAL_CODE 10)
+            if why != "private":
+                refused = True
+                continue
             with store.write(db):  # the privacy screen: never sent anywhere
                 item = agenda.place(
                     db, cycle_id, "question", ref, subject, now, status="dropped"
                 )
             screened += [item] if item else []
             continue
-        except (Conflict, WritesPaused):
+        except Conflict:  # this pick only, as idle does
+            refused = True
+            continue
+        except WritesPaused:
             return _noting(_skip("refused_at_submit"), screened, elsewhere)
         except UNAVAILABLE:
             return _noting(_skip("unavailable"), screened, elsewhere)
         prepared["request"] = ctx.tag
         try:
-            done = _queue(ctx, prepared, pick, admitted, ref, subject)
+            done = _queue(ctx, prepared, pick, admitted, ref, subject, split)
         except autonomy.BudgetRefused:
             return _noting(_skip("allowance_spent"), screened, elsewhere)
         except _Forgotten:
@@ -701,13 +758,19 @@ def _submit(ctx) -> dict:
             elsewhere.append(done["item"])
             continue
         return _noting(done, screened, elsewhere)
-    return _noting(_skip("nothing_admitted"), screened, elsewhere)
+    return _noting(
+        _skip("refused_at_submit" if refused else "nothing_admitted"),
+        screened,
+        elsewhere,
+    )
 
 
-def _queue(ctx, prepared, pick, admitted, ref, subject) -> dict:
+def _queue(ctx, prepared, pick, admitted, ref, subject, split=None) -> dict:
     """The submission, its decision event, its agenda item and link and the cycle's mark: ONE write transaction (the
     orchestrator's own insert, as recheck.submit does). A task of this tag already queued is linked (a resume); an
-    identical task already in flight is not linked (`already_queued`)."""
+    identical task already in flight is not linked (`already_queued`). Under a division (`split`), the decision event
+    records which path the place went to and the division it was decided under, as autonomy.idle records it, so
+    autonomy._reach_tasks counts sleep's reaching tasks."""
     from ..webcortex import autonomy, orchestrator, state
 
     db, now, cycle_id = ctx.db, ctx.now, ctx.cycle["id"]
@@ -731,13 +794,11 @@ def _queue(ctx, prepared, pick, admitted, ref, subject) -> dict:
                 db, now
             )  # the day's count, inside the inserting transaction
             found = orchestrator.insert(db, prepared, now)
-            state.log_event(
-                db,
-                found,
-                "decision",
-                {"autonomy": autonomy.decision_inputs(pick, admitted)},
-                now,
-            )
+            inputs = autonomy.decision_inputs(pick, admitted)
+            if split is not None:
+                path = "reach" if autonomy.reaching(pick) else "refresh"
+                inputs["division"] = split | {"path": path}
+            state.log_event(db, found, "decision", {"autonomy": inputs}, now)
         item = agenda.place(db, cycle_id, "question", ref, subject, now)
         if item is None or not agenda.link(db, item, found, now):
             raise _Forgotten()
@@ -783,14 +844,19 @@ def _recheck(ctx) -> dict:
     if recheck.used_today(db, now) >= int(cfg.recheck_daily):
         return _skip("recheck_share", "rechecked")
     left, base = cycle.left_now(db, ctx.cycle), cfg.budget_for("fact_verification")
-    if base.max_requests > left["requests"] or base.max_bytes > left["bytes"]:
-        return _skip("cycle_budget_spent", "rechecked")
-    held, refresh_room = _division(db, now, cfg)
+    ps, pp = _prices(db)
     if (
-        refresh_room is not None and refresh_room <= 0
+        base.max_requests > left["requests"]
+        or base.max_bytes > left["bytes"]
+        or base.max_queries * ps + base.max_pages * pp > left["money"]
+    ):
+        return _skip("cycle_budget_spent", "rechecked")
+    split = _division(db, now, cfg)
+    if (
+        split is not None and split["refresh_room"] <= 0
     ):  # a re-check refreshes: never a place held for reaching
         return _skip("held_for_reaching", "rechecked")
-    if scheduler._over_cap(db, now, cfg, held=held):
+    if scheduler._over_cap(db, now, cfg, held=0 if split is None else split["held"]):
         return _skip("cap_reached", "rechecked")
     handled = _handled(db, cycle_id)
     chosen = recheck.select(db, now, limit=RECHECKS + len(handled))

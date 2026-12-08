@@ -343,10 +343,9 @@ def test_a_subject_inside_its_cooldown_is_not_submitted_again(db, monkeypatch):
 
 
 def test_sleeps_tasks_are_charged_and_capped_like_any_curiosity_task(db, monkeypatch):
-    research_on(db, monkeypatch, kids=(3, 4, 5))
-    sleep_on(
-        db, intensity="deep"
-    )  # the cycle's own caps (80 MB) leave room: the daily cap decides
+    research_on(
+        db, monkeypatch, kids=(3, 4, 5)
+    )  # at standard: the daily cap decides (VAL_CODE 3)
     state.set_config(
         db, {"daily_autonomous": {"tasks": 2, "requests": 400, "bytes": 80_000_000}}, T0
     )

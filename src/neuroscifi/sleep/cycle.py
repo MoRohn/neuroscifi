@@ -19,8 +19,9 @@ with compare-and-set on `state`):
                           lease of a slice that stopped mid-way was still held (interrupted)
   closing   -> completed  the closing steps are done
   any open  -> cancelled  request `cancel` (also: the setting reads off or damaged at a step boundary, 16.15): the
-                          cancel of the cycle's unfinished tasks is requested, its open agenda items become
-                          `deferred` (16.14), the lease is released; no other closing step runs
+                          cancel of the cycle's unfinished tasks (linked, or found by its step tags) is requested, its
+                          open agenda items become `deferred` (16.14) and those whose task finished get its outcome,
+                          the lease is released; no other closing step runs
 
 `interrupted`: a cycle found open (not closing) after its window or duration cap ended closes `interrupted` when it
 was not worked on near that end: the step boundary recorded before (report.seen) is missing, or it and the
@@ -181,7 +182,9 @@ HISTORY_MAX = 1000  # history(): at most this many rows
 PAUSE_WAITS = "pause_waits"  # apply_now's reason: a pause of a yielding cycle applies when the cycle runs again
 REQUEST_CHANGED = "request_changed"  # apply_now's reason: another request was written while this one applied
 _WORD = re.compile(r"[a-z0-9_.-]{1,64}")
-_BY = re.compile(r"[a-z0-9_.:-]{1,64}")
+# who may ask: exactly the request_by shapes the strict writer stores (refs.SHAPES), so no request is written that
+# could never be applied (VAL_ARCH 3)
+_BY = re.compile(r"owner:[a-z]{1,16}|sleep:setting_off")
 _COLUMNS = (
     "id",
     "opened_at",
@@ -404,19 +407,21 @@ def left(cycle: dict) -> dict:
 
 
 def committed(db, cycle: dict) -> dict:
-    """What the cycle's linked tasks hold of its task, request and byte caps (S1C_REVIEW H1): a finished task what it
-    used, an unfinished one (queued included) the larger of what it used and its own budget (max_requests,
-    max_bytes), so tasks submitted together never hold more than the caps. A task whose usage or budget cannot be
-    read holds the whole cap."""
-    from ..webcortex import scheduler
-    from ..webcortex.types import TERMINAL_STATES
+    """What the cycle's linked tasks hold of its task, request, byte and money caps (S1C_REVIEW H1): a finished task
+    what it used, an unfinished one (queued included) the larger of what it used and its own budget (max_requests,
+    max_bytes; money: max_queries x prices_usd.search + max_pages x prices_usd.page, the autonomy policy's price
+    model), so tasks submitted together never hold more than the caps. A task whose usage or budget cannot be read
+    holds the whole cap."""
+    from ..webcortex import autonomy, scheduler
+    from ..webcortex.types import TERMINAL_STATES, Budget
 
-    out = {"tasks": 0, "requests": 0, "bytes": 0}
+    out = {"tasks": 0, "requests": 0, "bytes": 0, "money": 0.0}
     rows = db.execute(
         "SELECT t.status, t.usage, t.budget FROM sleep_agenda a JOIN web_tasks t ON t.id = a.task_id "
         "WHERE a.last_cycle = ?",
         (cycle["id"],),
     ).fetchall()
+    prices = autonomy.policy(db)["prices_usd"] if rows else {}
     for status, usage, budget in rows:
         out["tasks"] += 1
         try:
@@ -428,19 +433,30 @@ def committed(db, cycle: dict) -> dict:
                     held[key] = max(held[key], int(limits.get(f"max_{key}", 0) or 0))
                 if held[key] < 0:
                     raise ValueError("negative_usage")
+            held["money"] = autonomy.spend(used, prices)
+            if status not in TERMINAL_STATES:
+                own = Budget.from_json(limits)
+                held["money"] = max(
+                    held["money"],
+                    own.max_queries * float(prices.get("search", 0.0)) + own.max_pages * float(prices.get("page", 0.0)),
+                )
+            if held["money"] < 0 or not math.isfinite(held["money"]):
+                raise ValueError("negative_usage")
         except Exception:  # noqa: BLE001 - what cannot be read holds everything: nothing more is submitted
-            held = {key: cycle["budget"][key] for key in ("requests", "bytes")}
+            held = {key: cycle["budget"][key] for key in ("requests", "bytes", "money")}
         for key in held:
             out[key] += held[key]
+    out["money"] = round(out["money"], 6)
     return out
 
 
 def left_now(db, cycle: dict) -> dict:
-    """left(cycle), with the tasks, requests and bytes the cycle's linked tasks hold now (committed) taken off: what
-    the next submission may take."""
+    """left(cycle), with the tasks, requests, bytes and money the cycle's linked tasks hold now (committed) taken off:
+    what the next submission may take."""
     out, held = left(cycle), committed(db, cycle)
     for key in ("tasks", "requests", "bytes"):
         out[key] = max(0, min(out[key], cycle["budget"][key] - held[key]))
+    out["money"] = max(0.0, round(min(out["money"], cycle["budget"]["money"] - held["money"]), 6))
     return out
 
 
@@ -826,7 +842,8 @@ def _note(db, cycle, holder, fields) -> None:
 def _cancel(db, cycle, holder, now, asked) -> None:
     """The owner's cancel: the cancel of the unfinished linked tasks is requested, then the cycle is cancelled and its
     lease released in one compare-and-set, and in the same transaction its open agenda items become `deferred`
-    (16.14: they go back to admission); no other closing step. report.cancelled_by keeps who asked (request_by)."""
+    (16.14: they go back to admission), and its items whose task already finished get that task's outcome (VAL_CODE 9:
+    no item stays `submitted` for good); no other closing step. report.cancelled_by keeps who asked (request_by)."""
     _cancel_tasks_of(db, cycle["id"], now)
     with store.write(db):
         if db.execute(
@@ -843,8 +860,29 @@ def _cancel(db, cycle, holder, now, asked) -> None:
                 *asked,
             ),
         ).rowcount:
+            _settle_finished(db, cycle["id"], now)
             _defer(db, cycle["id"], now)
             store.bump_state_version(db)
+
+
+def _settle_finished(db, cycle_id, now) -> None:
+    """Inside the caller's transaction: the cycle's `submitted` items whose task finished get its outcome
+    (phases.settle_finished, what the harvest and the closing outcomes step write); when a task's result cannot be
+    read, those items become `deferred` instead, so a cancel always applies."""
+    from . import phases
+
+    db.execute("SAVEPOINT sleep_cancel_outcomes")
+    try:
+        phases.settle_finished(db, cycle_id, now)
+    except Exception as exc:  # noqa: BLE001 - a result that cannot be read never blocks the cancel
+        db.execute("ROLLBACK TO sleep_cancel_outcomes")
+        log.warning("sleep could not read a finished task's outcome (%s); its item is deferred", type(exc).__name__)
+        db.execute(
+            "UPDATE sleep_agenda SET status='deferred', updated_at=max(updated_at, ?) WHERE last_cycle=? AND "
+            "status='submitted'",
+            (now, cycle_id),
+        )
+    db.execute("RELEASE sleep_cancel_outcomes")
 
 
 # ---- the lease -------------------------------------------------------------------------------------------------------
@@ -1086,23 +1124,53 @@ def _unfinished(db, cycle_id) -> list[str]:
     return [tid for tid, status, _ in linked_tasks(db, cycle_id) if status not in _FINISHED_TASK]
 
 
-def _cancel_tasks_of(db, cycle_id, now) -> list[str]:
-    """Request the cancel of the cycle's unfinished linked tasks (orchestrator.cancel: a queued task is cancelled at
-    once, a running one stops at its next stop check). Safe to run twice."""
-    from ..instance.errors import NotFound
+def _tagged(db, cycle_id) -> list[str]:
+    """The unfinished tasks queued with one of this cycle's step tags (Context.tag of its probed steps), linked or not:
+    a re-check is submitted and linked in two transactions, so a crash between them leaves its task unlinked until
+    the probe runs (VAL_SEC N4)."""
     from ..webcortex import orchestrator
 
+    out = []
+    for step in plan():
+        if step.kind != "probed":
+            continue
+        task_id = orchestrator.by_request(db, None, f"{cycle_id}:{step.step}")
+        if task_id is None or task_id in out:
+            continue
+        row = db.execute("SELECT status FROM web_tasks WHERE id=?", (task_id,)).fetchone()
+        if row is not None and row[0] not in _FINISHED_TASK:
+            out.append(task_id)
+    return out
+
+
+def _cancel_tasks_of(db, cycle_id, now) -> list[str]:
+    """Request the cancel of the cycle's unfinished linked tasks and of the unfinished tasks of its step tags
+    (_tagged) (orchestrator.cancel: a queued task is cancelled at once, a running one stops at its next stop check).
+    A cancel that fails sets the task's stop flag (cancel_requested), as governance.purge_sleep does. Safe to run
+    twice."""
+    from ..instance.errors import NotFound
+    from ..webcortex import orchestrator, state
+    from ..webcortex.types import TERMINAL_STATES
+
     asked = []
-    for task_id in _unfinished(db, cycle_id):
+    unfinished = _unfinished(db, cycle_id)
+    for task_id in unfinished + [t for t in _tagged(db, cycle_id) if t not in unfinished]:
         try:
             orchestrator.cancel(db, task_id, now)
         except NotFound:  # forgotten meanwhile: nothing to stop
             continue
         except Exception as exc:  # noqa: BLE001 - a cycle can always close (S1R_CODE_1 N1): a cancel that fails
-            # (a usage the settlement cannot read) leaves the task linked to a closed cycle, which its stop check reads
-            # as a stop (admit.task_may_run: sleep_closed or sleep_closing)
-            log.warning("sleep could not cancel a research task (%s); its stop check stops it", type(exc).__name__)
-            continue
+            # (a usage the settlement cannot read) sets the task's stop flag, which its next stop check reads, so it
+            # never runs outside a window even once its agenda link is gone (VAL_SEC N3)
+            log.warning("sleep could not cancel a research task (%s); its stop flag is set", type(exc).__name__)
+            with store.write(db):
+                row = db.execute("SELECT status FROM web_tasks WHERE id=?", (task_id,)).fetchone()
+                flagged = row is not None and row[0] not in TERMINAL_STATES
+                if flagged:
+                    state.update_task(db, task_id, now, cancel_requested=1)
+                    store.bump_state_version(db)
+            if not flagged:
+                continue
         asked.append(task_id)
     return asked
 
@@ -1294,10 +1362,13 @@ def _slice(db, cycle_id, holder, now, out) -> dict:
                 tick - last if cycle["state"] == "running" else 0.0
             )
             cycle["spent"] = cycle["spent"] | {"seconds": round(seconds, 3)}  # what a cancel now records
-            cycle["report"] = cycle["report"] | {"seen": max(t, cycle["opened_at"])}
+            # merged into the report as stored, without what the strict writer refuses now (VAL_ARCH 2: a stored
+            # entry it refuses never stops every slice, so the cycle can always close)
+            text = _report_with(db, cycle_id, {"seen": max(t, cycle["opened_at"])})
+            cycle["report"] = json.loads(text)
             db.execute(
                 "UPDATE sleep_cycles SET lease_until=?, report=? WHERE id=? AND holder=?",
-                (t + LEASE_SECONDS, _dumps(cycle["report"]), cycle_id, holder),
+                (t + LEASE_SECONDS, text, cycle_id, holder),
             )
         last = tick
         out |= {"state": cycle["state"]}
@@ -1335,6 +1406,8 @@ def _slice(db, cycle_id, holder, now, out) -> dict:
             if why is not None:
                 if state == "running":
                     move(db, cycle, "yielding", t, holder=holder, reason=why)
+                elif cycle["report"].get("yielding") != why:  # the refusal true now (VAL_CODE 11)
+                    _note(db, cycle, holder, {"yielding": why})
                 return out | {"state": "yielding", "reason": why}
             if state == "yielding":
                 move(db, cycle, "running", t, holder=holder)
