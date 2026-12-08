@@ -2,9 +2,9 @@
  "evidence": "sleep_demo",
  "package": "S1-D (cognitive sleep): the recorded demonstration that a sleep cycle runs end to end",
  "command": "cd \"$REPO\" && PYTHONPATH=src python scripts/sleep_demo.py --scratch <outside>/dm",
- "commit": "75ef1dde6b7415703a6555728ac73a26326f1ea3",
+ "commit": "c2dbaff4608b7f87eca10a64490f77969ebdae3d",
  "dirty": false,
- "generated_at": "2026-12-08T14:27:49+00:00",
+ "generated_at": "2026-12-08T15:43:08+00:00",
  "host": {
   "class": "Linux aarch64, 20 CPU threads, 122 GiB memory",
   "python": "3.12.16",
@@ -25,7 +25,7 @@
  ],
  "not_as_specified": [],
  "observations": [
-  "continuity: a subject sleep asked one night was asked again by sleep the next night 1.074 ms after its cooldown ended: with the default 24-hour cooldown and a daily window, whether a subject is asked on two nights in a row is decided by how far into its pass each night's submission falls (see refused_for_cooldown_by_sleeps_admission_at_each_nights_first_pass: the same admission asked at the pass's own instant)"
+  "continuity: a subject sleep asked one night was asked again by sleep the next night 0.823 ms after its cooldown ended: with the default 24-hour cooldown and a daily window, whether a subject is asked on two nights in a row is decided by how far into its pass each night's submission falls (see refused_for_cooldown_by_sleeps_admission_at_each_nights_first_pass: the same admission asked at the pass's own instant)"
  ],
  "part1": {
   "clock": "injected",
@@ -34,6 +34,19 @@
    {
     "name": "scheduled_cycle",
     "passed": true,
+    "conditions": {
+     "no cycle before the window": true,
+     "the cycle researched (phase C submitted)": true,
+     "the first pass in the window opened it": true,
+     "opened by the schedule, no command": true,
+     "completed": true,
+     "every phase A to F ran, none failed": true,
+     "the day's snapshot is written": true,
+     "the wake report is written": true,
+     "nsf sleep report prints it": true,
+     "no model call": true,
+     "one row, no duplicate step row": true
+    },
     "facts": {
      "window": "23:00-06:00 UTC (the default window; zone UTC)",
      "passes": [
@@ -81,7 +94,7 @@
        "model_calls": 0,
        "money": 0.0,
        "requests": 0,
-       "seconds": 0.027,
+       "seconds": 0.062,
        "tasks": 2
       },
       "step_rows": 36
@@ -129,7 +142,7 @@
      "nsf_sleep_report": {
       "exit": 0,
       "lines": [
-       "Cycle slc_42b7623b2a7016a97aa4b7477363287e (schedule), opened Fri 15 Jan 23:00: completed, nothing was left to do.",
+       "Cycle slc_74caad2dc3b216adad70c8d5048eafdc (schedule), opened Fri 15 Jan 23:00: completed, nothing was left to do.",
        "reflect: learned 2 (verified); knowledge:3 knowledge:4",
        "reflect: how past research turned out, by kind 0 (measurement is off)",
        "reflect: research tasks 0",
@@ -143,10 +156,10 @@
        "consolidate: size of what is stored, growth in bytes since the last snapshot 0 (within its limit); bytes stored 1130496, growth in bytes 0, records stored 3",
        "discover: research 1 (open)",
        "discover: re-verifications queued 0 (re-verification is off)",
-       "discover: research tasks queued 1 (check a claim); task:ab99312d-1fb6-4e9c-b977-884784069897 sla_bc59dd45b344c8226cf1b5f1669382af",
-       "discover: research tasks queued 1 (check a claim); task:94a53e61-8da7-4ee9-b916-b5ab894f2e67 sla_8c23bb2648e71e0eeaa16f568e622134",
-       "discover: research tasks queued 0 (the cycle\u2019s budget is spent)",
-       "discover: finished tasks taken in 2; unresolved 2; sla_bc59dd45b344c8226cf1b5f1669382af sla_8c23bb2648e71e0eeaa16f568e622134",
+       "discover: research tasks queued 1 (check a claim); task:c62109be-7de9-4e53-8c43-f405e8bd2401 sla_56abe1724fb057f4330fb7a855f60eba",
+       "discover: research tasks queued 1 (check a claim); task:eadf5e31-88a6-4ab1-ac7c-ecab240c2622 sla_6a3582d89d03985c87dc9b55b1f154a6",
+       "discover: research tasks queued 0 (nothing was admitted)",
+       "discover: finished tasks taken in 2; unresolved 2; sla_56abe1724fb057f4330fb7a855f60eba sla_6a3582d89d03985c87dc9b55b1f154a6",
        "synthesise: follow-up items written 0",
        "synthesise: follow-ups held back by the limit of 2 per item 0",
        "synthesise: follow-ups already on the agenda 0",
@@ -163,10 +176,10 @@
        "improve: candidate policies 4 (no evidence yet); not run yet 4",
        "improve: no candidate policy is supported yet 0",
        "close: day\u2019s snapshot 1 (written)",
-       "discover: agenda items 2 (unresolved); sla_bc59dd45b344c8226cf1b5f1669382af sla_8c23bb2648e71e0eeaa16f568e622134",
-       "discover: research tasks 2 (completed); task:ab99312d-1fb6-4e9c-b977-884784069897 task:94a53e61-8da7-4ee9-b916-b5ab894f2e67",
-       "discover: sources read 0 (not recorded); task:ab99312d-1fb6-4e9c-b977-884784069897",
-       "discover: sources read 0 (not recorded); task:94a53e61-8da7-4ee9-b916-b5ab894f2e67"
+       "discover: agenda items 2 (unresolved); sla_56abe1724fb057f4330fb7a855f60eba sla_6a3582d89d03985c87dc9b55b1f154a6",
+       "discover: research tasks 2 (completed); task:c62109be-7de9-4e53-8c43-f405e8bd2401 task:eadf5e31-88a6-4ab1-ac7c-ecab240c2622",
+       "discover: sources read 0 (not recorded); task:c62109be-7de9-4e53-8c43-f405e8bd2401",
+       "discover: sources read 0 (not recorded); task:eadf5e31-88a6-4ab1-ac7c-ecab240c2622"
       ]
      },
      "nsf_sleep_status": {
@@ -185,8 +198,17 @@
    {
     "name": "continuity_three_nights",
     "passed": true,
+    "conditions": {
+     "three cycles, all completed": true,
+     "one agenda item per subject": true,
+     "subject 4 was deferred after the first night": true,
+     "subject 4 was offered again through admission after the first night": true,
+     "subject 4 kept its one agenda item": true,
+     "nothing asked twice inside the cooldown (every path)": true,
+     "the follow-up written the second night keeps its parent the third": true
+    },
     "facts": {
-     "observation": "continuity: a subject sleep asked one night was asked again by sleep the next night 1.074 ms after its cooldown ended: with the default 24-hour cooldown and a daily window, whether a subject is asked on two nights in a row is decided by how far into its pass each night's submission falls (see refused_for_cooldown_by_sleeps_admission_at_each_nights_first_pass: the same admission asked at the pass's own instant)",
+     "observation": "continuity: a subject sleep asked one night was asked again by sleep the next night 0.823 ms after its cooldown ended: with the default 24-hour cooldown and a daily window, whether a subject is asked on two nights in a row is decided by how far into its pass each night's submission falls (see refused_for_cooldown_by_sleeps_admission_at_each_nights_first_pass: the same admission asked at the pass's own instant)",
      "cooldown_seconds": 86400.0,
      "cycles": [
       {
@@ -258,7 +280,7 @@
        "path": "tick"
       }
      ],
-     "shortest_gap_between_two_asks_of_one_subject_s": 86400.00107383728,
+     "shortest_gap_between_two_asks_of_one_subject_s": 86400.00082349777,
      "asks_inside_the_cooldown": {},
      "refused_for_cooldown_by_sleeps_admission_at_each_nights_first_pass": {
       "0": [],
@@ -346,9 +368,17 @@
    {
     "name": "interruption_by_the_owner",
     "passed": true,
+    "conditions": {
+     "the owner's task arrived inside a step": true,
+     "the cycle yielded at the next step boundary": true,
+     "no sleep task was queued after the owner's": true,
+     "the owner's task was claimed first, before sleep's older tasks": true,
+     "it resumed after": true,
+     "and still closed": true
+    },
     "facts": {
      "owner_task_arrived_during_step": "discover.submit.3",
-     "owner_submit_wall_ms": 0.672,
+     "owner_submit_wall_ms": 0.659,
      "first_pass": {
       "state": "yielding",
       "reason": "owner_task",
@@ -388,6 +418,11 @@
    {
     "name": "kill_and_restart",
     "passed": true,
+    "conditions": {
+     "killed at a step boundary: taken over and finished once": true,
+     "killed at a step middle: taken over and finished once": true,
+     "both kills ran": true
+    },
     "facts": {
      "boundary": {
       "killed_pid_held_the_lease": true,
@@ -456,16 +491,22 @@
    {
     "name": "two_starters_at_once",
     "passed": true,
+    "conditions": {
+     "both processes ran the pass": true,
+     "exactly one worked": true,
+     "one cycle, one row for the window": true,
+     "no second step row": true
+    },
     "facts": {
      "actions": [
-      "busy",
+      "no_window",
       "worked"
      ],
      "reasons": [
       "None",
-      "waiting"
+      "work_done"
      ],
-     "start_skew_ms": 0.32,
+     "start_skew_ms": 0.166,
      "cycle_rows": 1,
      "windows": 1
     }
@@ -473,6 +514,14 @@
    {
     "name": "quiet",
     "passed": true,
+    "conditions": {
+     "quiet before the window: no cycle opened": true,
+     "quiet off: the cycle opened": true,
+     "quiet on mid-cycle: it yields": true,
+     "no working step ran while quiet": true,
+     "closing completed under quiet": true,
+     "the snapshot and the wake report are written": true
+    },
     "facts": {
      "pass_with_quiet_on_before_the_window": {
       "action": "refused",
@@ -548,6 +597,13 @@
    {
     "name": "owner_commands",
     "passed": true,
+    "conditions": {
+     "pause, resume and wake": true,
+     "cancel": true,
+     "turned off": true,
+     "a pause that reaches the end": true,
+     "every command exited 0": true
+    },
     "facts": {
      "pause_resume_wake": {
       "said": [
@@ -655,14 +711,19 @@
    {
     "name": "off_means_absent",
     "passed": true,
+    "conditions": {
+     "the passes did work to compare": true,
+     "every table the same, row for row": true,
+     "sleep's tables are empty": true
+    },
     "facts": {
      "passes": 58,
      "tables_compared": 73,
      "tables_that_differ": [],
      "rows_compared": 25,
      "research_tasks_in_each": 4,
-     "sha256_of_every_row_sleep_off": "b1d4492ba8dbf75f4bbbd0c5b25be2c4383cfc3bb60ed9178eae6eee9e0e9dc1",
-     "sha256_of_every_row_never_had_sleep": "b1d4492ba8dbf75f4bbbd0c5b25be2c4383cfc3bb60ed9178eae6eee9e0e9dc1",
+     "sha256_of_every_row_sleep_off": "5bf3babc28805bad1e993c36df79f569336087b53d71ec8ff523e85d6bbda371",
+     "sha256_of_every_row_never_had_sleep": "5bf3babc28805bad1e993c36df79f569336087b53d71ec8ff523e85d6bbda371",
      "sleep_rows": {
       "sleep_cycles": 0,
       "sleep_steps": 0,
@@ -675,6 +736,12 @@
    {
     "name": "measurements",
     "passed": true,
+    "conditions": {
+     "every registered step was measured": true,
+     "the owner's writer wrote while cycles worked": true,
+     "the longest owner write while a cycle worked stayed under one second": true,
+     "one cycle's growth was measured, with no task but the cycle's": true
+    },
     "facts": {
      "label": "measured on this host under a simulated gate (resources.policy.background_gate always allowed) with an injected clock; the research worker simulated (tasks ended by the script)",
      "cycles_measured": 21,
@@ -685,226 +752,226 @@
      "step_time": {
       "all_steps": {
        "n": 756,
-       "p50_ms": 0.466,
-       "p95_ms": 22.56,
-       "max_ms": 128.431
+       "p50_ms": 1.406,
+       "p95_ms": 59.59,
+       "max_ms": 1534.157
       },
       "per_step": {
        "reflect.report": {
         "n": 21,
-        "p50_ms": 1.015,
-        "p95_ms": 19.822,
-        "max_ms": 34.941
+        "p50_ms": 0.64,
+        "p95_ms": 22.609,
+        "max_ms": 43.961
        },
        "reflect.competence": {
         "n": 21,
-        "p50_ms": 0.297,
-        "p95_ms": 0.571,
-        "max_ms": 0.579
+        "p50_ms": 0.236,
+        "p95_ms": 40.495,
+        "max_ms": 40.941
        },
        "reflect.operations": {
         "n": 21,
-        "p50_ms": 0.424,
-        "p95_ms": 19.322,
-        "max_ms": 34.194
+        "p50_ms": 0.378,
+        "p95_ms": 23.517,
+        "max_ms": 42.657
        },
        "consolidate.sweep": {
         "n": 21,
-        "p50_ms": 3.856,
-        "p95_ms": 26.006,
-        "max_ms": 26.923
+        "p50_ms": 3.254,
+        "p95_ms": 61.044,
+        "max_ms": 71.543
        },
        "consolidate.lists": {
         "n": 21,
-        "p50_ms": 0.299,
-        "p95_ms": 3.531,
-        "max_ms": 18.865
+        "p50_ms": 0.287,
+        "p95_ms": 20.406,
+        "max_ms": 40.034
        },
        "consolidate.growth": {
         "n": 21,
-        "p50_ms": 0.472,
-        "p95_ms": 19.315,
-        "max_ms": 19.331
+        "p50_ms": 0.536,
+        "p95_ms": 42.266,
+        "max_ms": 102.663
        },
        "discover.gate": {
         "n": 21,
-        "p50_ms": 0.477,
-        "p95_ms": 19.267,
-        "max_ms": 19.308
+        "p50_ms": 0.481,
+        "p95_ms": 42.902,
+        "max_ms": 58.052
        },
        "discover.recheck.1": {
         "n": 21,
-        "p50_ms": 0.498,
-        "p95_ms": 4.194,
-        "max_ms": 19.366
+        "p50_ms": 0.482,
+        "p95_ms": 104.546,
+        "max_ms": 129.182
        },
        "discover.recheck.2": {
         "n": 21,
-        "p50_ms": 0.326,
-        "p95_ms": 18.932,
-        "max_ms": 19.1
+        "p50_ms": 0.317,
+        "p95_ms": 41.833,
+        "max_ms": 42.471
        },
        "discover.recheck.3": {
         "n": 21,
-        "p50_ms": 0.335,
-        "p95_ms": 18.954,
-        "max_ms": 18.986
+        "p50_ms": 0.328,
+        "p95_ms": 42.152,
+        "max_ms": 42.209
        },
        "discover.submit.1": {
         "n": 21,
-        "p50_ms": 4.566,
-        "p95_ms": 41.935,
-        "max_ms": 59.986
+        "p50_ms": 3.881,
+        "p95_ms": 86.155,
+        "max_ms": 127.72
        },
        "discover.submit.2": {
         "n": 21,
-        "p50_ms": 3.851,
-        "p95_ms": 39.666,
-        "max_ms": 40.812
+        "p50_ms": 2.258,
+        "p95_ms": 67.877,
+        "max_ms": 70.023
        },
        "discover.submit.3": {
         "n": 21,
-        "p50_ms": 3.186,
-        "p95_ms": 40.9,
-        "max_ms": 82.665
+        "p50_ms": 4.648,
+        "p95_ms": 83.096,
+        "max_ms": 434.558
        },
        "discover.submit.4": {
         "n": 21,
-        "p50_ms": 2.942,
-        "p95_ms": 37.569,
-        "max_ms": 40.763
+        "p50_ms": 3.671,
+        "p95_ms": 80.646,
+        "max_ms": 124.776
        },
        "discover.submit.5": {
         "n": 21,
-        "p50_ms": 3.181,
-        "p95_ms": 37.683,
-        "max_ms": 40.601
+        "p50_ms": 4.847,
+        "p95_ms": 71.128,
+        "max_ms": 79.211
        },
        "discover.submit.6": {
         "n": 21,
-        "p50_ms": 2.084,
-        "p95_ms": 40.631,
-        "max_ms": 40.862
+        "p50_ms": 3.459,
+        "p95_ms": 125.575,
+        "max_ms": 1534.157
        },
        "discover.submit.7": {
         "n": 21,
-        "p50_ms": 3.29,
-        "p95_ms": 37.92,
-        "max_ms": 40.648
+        "p50_ms": 4.518,
+        "p95_ms": 46.418,
+        "max_ms": 96.241
        },
        "discover.submit.8": {
         "n": 21,
-        "p50_ms": 0.187,
-        "p95_ms": 22.561,
-        "max_ms": 37.501
+        "p50_ms": 3.665,
+        "p95_ms": 80.304,
+        "max_ms": 126.162
        },
        "discover.submit.9": {
         "n": 21,
-        "p50_ms": 0.179,
-        "p95_ms": 40.791,
-        "max_ms": 55.759
+        "p50_ms": 4.599,
+        "p95_ms": 64.699,
+        "max_ms": 79.849
        },
        "discover.submit.10": {
         "n": 21,
-        "p50_ms": 0.168,
-        "p95_ms": 39.962,
-        "max_ms": 128.431
+        "p50_ms": 2.566,
+        "p95_ms": 79.939,
+        "max_ms": 651.795
        },
        "discover.submit.11": {
         "n": 21,
-        "p50_ms": 0.18,
-        "p95_ms": 18.6,
-        "max_ms": 18.704
+        "p50_ms": 4.705,
+        "p95_ms": 52.936,
+        "max_ms": 79.819
        },
        "discover.submit.12": {
         "n": 21,
-        "p50_ms": 0.163,
-        "p95_ms": 3.343,
-        "max_ms": 18.647
+        "p50_ms": 2.548,
+        "p95_ms": 95.268,
+        "max_ms": 1052.272
        },
        "discover.harvest": {
         "n": 21,
-        "p50_ms": 0.269,
-        "p95_ms": 19.066,
-        "max_ms": 33.93
+        "p50_ms": 0.288,
+        "p95_ms": 22.653,
+        "max_ms": 33.84
        },
        "synthesise.read": {
         "n": 21,
-        "p50_ms": 0.366,
-        "p95_ms": 18.969,
-        "max_ms": 19.024
+        "p50_ms": 0.408,
+        "p95_ms": 22.249,
+        "max_ms": 40.843
        },
        "synthesise.write": {
         "n": 21,
-        "p50_ms": 0.252,
-        "p95_ms": 18.78,
-        "max_ms": 18.868
+        "p50_ms": 0.293,
+        "p95_ms": 21.419,
+        "max_ms": 21.429
        },
        "improve.read": {
         "n": 21,
-        "p50_ms": 0.776,
-        "p95_ms": 8.973,
-        "max_ms": 38.088
+        "p50_ms": 0.692,
+        "p95_ms": 43.645,
+        "max_ms": 43.849
        },
        "close.cancel_tasks": {
         "n": 21,
-        "p50_ms": 0.218,
-        "p95_ms": 0.39,
-        "max_ms": 1.343
+        "p50_ms": 0.603,
+        "p95_ms": 137.738,
+        "max_ms": 221.663
        },
        "close.defer_items": {
         "n": 21,
-        "p50_ms": 0.135,
-        "p95_ms": 0.226,
-        "max_ms": 0.245
+        "p50_ms": 0.118,
+        "p95_ms": 20.019,
+        "max_ms": 20.025
        },
        "close.spent": {
         "n": 21,
-        "p50_ms": 0.263,
-        "p95_ms": 0.461,
-        "max_ms": 18.786
+        "p50_ms": 0.232,
+        "p95_ms": 2.958,
+        "max_ms": 2.982
        },
        "close.outcomes": {
         "n": 21,
-        "p50_ms": 0.209,
-        "p95_ms": 0.377,
-        "max_ms": 18.698
+        "p50_ms": 0.185,
+        "p95_ms": 2.291,
+        "max_ms": 2.336
        },
        "close.validate.records": {
         "n": 21,
-        "p50_ms": 0.447,
-        "p95_ms": 19.094,
-        "max_ms": 54.397
+        "p50_ms": 0.541,
+        "p95_ms": 4.677,
+        "max_ms": 4.887
        },
        "close.validate.mcs": {
         "n": 21,
-        "p50_ms": 0.322,
-        "p95_ms": 18.862,
-        "max_ms": 53.968
+        "p50_ms": 0.283,
+        "p95_ms": 3.732,
+        "max_ms": 22.056
        },
        "close.policies": {
         "n": 21,
-        "p50_ms": 0.4,
-        "p95_ms": 3.47,
-        "max_ms": 3.547
+        "p50_ms": 0.365,
+        "p95_ms": 3.463,
+        "max_ms": 22.403
        },
        "close.snapshot.read": {
         "n": 21,
-        "p50_ms": 11.78,
-        "p95_ms": 23.091,
-        "max_ms": 27.988
+        "p50_ms": 11.708,
+        "p95_ms": 70.264,
+        "max_ms": 95.694
        },
        "close.snapshot.write": {
         "n": 21,
-        "p50_ms": 0.484,
-        "p95_ms": 0.899,
-        "max_ms": 0.918
+        "p50_ms": 0.424,
+        "p95_ms": 2.976,
+        "max_ms": 21.356
        },
        "close.report": {
         "n": 21,
-        "p50_ms": 1.137,
-        "p95_ms": 2.158,
-        "max_ms": 2.207
+        "p50_ms": 1.034,
+        "p95_ms": 5.497,
+        "max_ms": 6.819
        }
       }
      },
@@ -912,24 +979,24 @@
      "owner_write_wait": {
       "write": "instance.evidence.observe (one observation, the owner's `nsf observe`), in another process",
       "alone": {
-       "n": 396,
-       "p50_ms": 2.681,
-       "p95_ms": 2.969,
-       "max_ms": 6.141
+       "n": 402,
+       "p50_ms": 2.65,
+       "p95_ms": 2.906,
+       "max_ms": 9.596
       },
       "while_cycles_worked": {
-       "n": 296,
-       "p50_ms": 8.669,
-       "p95_ms": 20.709,
-       "max_ms": 35.686
+       "n": 681,
+       "p50_ms": 13.649,
+       "p95_ms": 22.393,
+       "max_ms": 72.48
       },
       "all_during_the_run": {
-       "n": 310,
-       "p50_ms": 9.358,
-       "p95_ms": 20.663,
-       "max_ms": 35.686
+       "n": 684,
+       "p50_ms": 13.639,
+       "p95_ms": 22.393,
+       "max_ms": 72.48
       },
-      "longest_ms": 35.686,
+      "longest_ms": 72.48,
       "passes_timed": 40
      },
      "one_cycle_adds": {
@@ -946,27 +1013,27 @@
        },
        "sleep_cycles": {
         "rows": 1,
-        "payload_bytes": 4638,
+        "payload_bytes": 4635,
         "page_bytes": 4096
        },
        "sleep_snapshots": {
         "rows": 1,
-        "payload_bytes": 1232,
+        "payload_bytes": 1231,
         "page_bytes": 0
        },
        "sleep_steps": {
         "rows": 36,
-        "payload_bytes": 11728,
+        "payload_bytes": 11686,
         "page_bytes": 12288
        },
        "web_events": {
         "rows": 4,
-        "payload_bytes": 2964,
+        "payload_bytes": 2962,
         "page_bytes": 0
        },
        "web_tasks": {
         "rows": 2,
-        "payload_bytes": 1121,
+        "payload_bytes": 1119,
         "page_bytes": 0
        }
       },
@@ -988,6 +1055,18 @@
    {
     "name": "real_clock_nsf_start",
     "passed": true,
+    "conditions": {
+     "nsf init, schedule and config exited 0": true,
+     "web access stays off": true,
+     "a cycle opened by itself (trigger schedule, no command)": true,
+     "it opened inside the window, after nsf start's first sleep pass": true,
+     "it closed completed": true,
+     "nsf sleep status and report exited 0": true,
+     "status saw a scheduler running": true,
+     "nothing it started is left running": true,
+     "nsf start stopped on Ctrl-C": true,
+     "no research task (web access off)": true
+    },
     "facts": {
      "real": "the clock; `nsf init`, `nsf sleep schedule`, `nsf sleep config --on`, `nsf start` (its sleep pass spawned `nsf sleep tick` by itself), the background gate, the foreground signals, the phases",
      "not_started": "no research worker, console, Pocket bridge, search engine, model server or voice container (the setup record names no service and no stack service); no port was opened; the host's running services were not touched",
@@ -1001,11 +1080,11 @@
        ]
       },
       {
-       "command": "nsf sleep schedule --daily 09:31-09:36 --db <scratch>/d/individual.sqlite",
+       "command": "nsf sleep schedule --daily 10:47-10:52 --db <scratch>/d/individual.sqlite",
        "exit": 0,
        "lines": [
         "Sleep is off.",
-        "Windows (your machine's time zone): mon 09:31-09:36, tue 09:31-09:36, wed 09:31-09:36, thu 09:31-09:36, fri 09:31-09:36, sat 09:31-09:36, sun 09:31-09:36.",
+        "Windows (your machine's time zone): mon 10:47-10:52, tue 10:47-10:52, wed 10:47-10:52, thu 10:47-10:52, fri 10:47-10:52, sat 10:47-10:52, sun 10:47-10:52.",
         "Intensity standard; longest cycle 90 minutes; money cap $0.00."
        ]
       },
@@ -1014,7 +1093,7 @@
        "exit": 0,
        "lines": [
         "Sleep is on.",
-        "Windows (your machine's time zone): mon 09:31-09:36, tue 09:31-09:36, wed 09:31-09:36, thu 09:31-09:36, fri 09:31-09:36, sat 09:31-09:36, sun 09:31-09:36.",
+        "Windows (your machine's time zone): mon 10:47-10:52, tue 10:47-10:52, wed 10:47-10:52, thu 10:47-10:52, fri 10:47-10:52, sat 10:47-10:52, sun 10:47-10:52.",
         "Intensity standard; longest cycle 90 minutes; money cap $0.00."
        ]
       }
@@ -1027,30 +1106,30 @@
        "sleep pass: nsf sleep tick --db <scratch>/d/individual.sqlite, every 15 minutes (it does nothing while sleep is off)"
       ]
      },
-     "window_local": "09:31-09:36",
+     "window_local": "10:47-10:52",
      "window_length_minutes": 5.0,
      "times_utc": {
-      "configured": "2026-12-08T14:28:06+00:00",
-      "nsf_start_launched": "2026-12-08T14:29:30+00:00",
-      "window_opens": "2026-12-08T14:31:00+00:00",
-      "window_closes": "2026-12-08T14:36:00+00:00",
-      "cycle_opened": "2026-12-08T14:31:30+00:00",
-      "cycle_closed": "2026-12-08T14:31:30+00:00",
-      "stopped": "2026-12-08T14:31:33+00:00"
+      "configured": "2026-12-08T15:43:33+00:00",
+      "nsf_start_launched": "2026-12-08T15:45:30+00:00",
+      "window_opens": "2026-12-08T15:47:00+00:00",
+      "window_closes": "2026-12-08T15:52:00+00:00",
+      "cycle_opened": "2026-12-08T15:47:30+00:00",
+      "cycle_closed": "2026-12-08T15:47:30+00:00",
+      "stopped": "2026-12-08T15:47:34+00:00"
      },
      "seconds_from_configuring": {
-      "window_opens": 173.7,
-      "nsf_start_launched": 83.7,
-      "cycle_opened": 204.1,
-      "cycle_closed": 204.3
+      "window_opens": 206.2,
+      "nsf_start_launched": 116.3,
+      "cycle_opened": 236.7,
+      "cycle_closed": 236.9
      },
      "cycles": [
       {
        "trigger": "schedule",
        "state": "completed",
        "close_reason": "work_done",
-       "opened_at": "2026-12-08T14:31:30+00:00",
-       "closed_at": "2026-12-08T14:31:30+00:00",
+       "opened_at": "2026-12-08T15:47:30+00:00",
+       "closed_at": "2026-12-08T15:47:30+00:00",
        "request_by": ""
       }
      ],
@@ -1093,7 +1172,7 @@
       "lines": [
        "Sleep is on: inside each window your Neuro agent works through the records already held, within the budget below.",
        "Intensity standard: each cycle lasts at most 90 minutes, with at most 90 minutes of work, 8 research tasks, 400 requests and 40 MB, no model call and no money.",
-       "Next window: Wed 09 Dec 09:31 to Wed 09 Dec 09:36 (your machine's time zone).",
+       "Next window: Wed 09 Dec 10:47 to Wed 09 Dec 10:52 (your machine's time zone).",
        "No cycle is open."
       ]
      },
@@ -1102,7 +1181,7 @@
       "command": "nsf sleep report --db <scratch>/d/individual.sqlite",
       "exit": 0,
       "lines": [
-       "Cycle slc_a2ee37928cc2d71cdc06cb0e33f808c8 (schedule), opened Tue 08 Dec 09:31: completed, nothing was left to do.",
+       "Cycle slc_c6991e6c6052f96641361bd92738205a (schedule), opened Tue 08 Dec 10:47: completed, nothing was left to do.",
        "reflect: how past research turned out, by kind 0 (measurement is off)",
        "reflect: research tasks 0",
        "reflect: failed tasks 0",
@@ -1139,7 +1218,7 @@
       "command": "nsf sleep history --db <scratch>/d/individual.sqlite",
       "exit": 0,
       "lines": [
-       "Tue 08 Dec 09:31 to Tue 08 Dec 09:36 (schedule): completed, nothing was left to do; 0.0 minutes of work, 0 research tasks"
+       "Tue 08 Dec 10:47 to Tue 08 Dec 10:52 (schedule): completed, nothing was left to do; 0.0 minutes of work, 0 research tasks"
       ]
      },
      "nsf_start_output": [
@@ -1153,11 +1232,11 @@
      ],
      "processes_started": [
       {
-       "pid": 3031429,
+       "pid": 3368668,
        "what": "nsf start"
       },
       {
-       "pid": 3039419,
+       "pid": 3379584,
        "what": "nsf sleep tick --db"
       }
      ],
