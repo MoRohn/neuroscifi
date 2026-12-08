@@ -196,13 +196,27 @@ def macos_suite_step() -> str:
     return macos_job("suite").split('      - name: the suite (informational', 1)[1].split("\n      - ", 1)[0]
 
 
-def test_the_macos_suite_runs_under_a_short_temporary_folder():
+def test_the_macos_suite_runs_under_a_short_temporary_folder_of_its_own_group():
     """macOS binds a local socket path of at most 103 bytes (probe af_unix). pytest resolves --basetemp (on macOS
     /tmp is a link to /private/tmp), names a test's folder by at most 30 characters of its name and a number, and the
-    deepest socket of the first run's failures sat at <test folder>/run/neuroscifi/pocket-<16 hex>.sock."""
+    deepest socket of the first run's failures sat at <test folder>/run/neuroscifi/pocket-<16 hex>.sock. A new entry
+    takes the group of the folder it is made in (probe tmp_group), so an earlier step of the same job gives the
+    suite's folder the account's own group; /tmp itself has a system group."""
+    job = macos_job("suite")
     step = macos_suite_step()
     base = re.search(r"pytest -q .*--basetemp=(\S+)", step).group(1)
-    assert base.startswith("/tmp/") and "\n          TMPDIR: /tmp\n" in step + "\n"
+    tmpdir = re.search(r"\n {10}TMPDIR: (\S+)\n", step + "\n").group(1)
+    assert re.fullmatch(r"/tmp/\w+", tmpdir), tmpdir
+    assert base.startswith(tmpdir + "/"), (base, tmpdir)
+    before, found, after = job.partition("\n      - name: make the suite's own short folder")
+    assert found, "no step makes the suite's folder"
+    assert "      - name: the suite (informational" not in before, "the folder is made after the suite step"
+    made, _, rest = after.partition("\n      - ")
+    assert "      - name: the suite (informational" in "\n      - " + rest
+    end = r"(?=\s|&&|$)"                      # the folder exactly: /tmp/nx is not /tmp/n
+    mkdir = re.search(rf"mkdir -p {re.escape(tmpdir)}{end}", made)
+    chgrp = re.search(rf'chgrp "\$\(id -gn\)" {re.escape(tmpdir)}{end}', made)
+    assert mkdir and chgrp and mkdir.start() < chgrp.start(), made
     longest = len("/private" + base) + 1 + 30 + 2 + len("/run/neuroscifi/pocket-0123456789abcdef.sock")
     assert longest <= 103, longest
 
