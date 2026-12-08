@@ -4,7 +4,10 @@ receive the stage text as it changes, and keyboard focus moves in reading order 
 
 These complement the axe scans (rules over the DOM): here the browser's computed tree is checked, which is what NVDA,
 Orca, TalkBack and VoiceOver consume. They do not replace a person with a screen reader
-(docs/presence/ACCESSIBILITY.md, manual protocol)."""
+(docs/presence/ACCESSIBILITY.md, manual protocol).
+
+Each test runs twice: `cdp` reads Chromium's own tree (Chromium only: CDP_TREE), `aria` asks the same questions of every
+engine, WebKit included, through Playwright's ARIA model (AriaTree; package CW2)."""
 import re
 
 from playwright.sync_api import expect
@@ -18,6 +21,11 @@ import pytest
 
 CONTROLS = {"button", "link", "textbox", "searchbox", "checkbox", "radio", "combobox", "listbox", "switch", "slider",
             "tab", "menuitem", "spinbutton", "DisclosureTriangle"}
+# Why the `cdp` runs are Chromium's only: they read the browser's own computed accessibility tree, which Playwright
+# 1.64 reads from no other engine (page.accessibility is gone; WebKit has no CDP). The `aria` runs ask the same
+# questions of every engine, WebKit included, through Playwright's ARIA model (AriaTree).
+CDP_TREE = "CDP only: Accessibility.getFullAXTree and getPartialAXTree (the browser's own accessibility tree)"
+TREES = ["cdp", "aria"]
 
 
 class AX:
@@ -30,6 +38,10 @@ class AX:
 
     def tree(self):
         return [n for n in self.cdp.send("Accessibility.getFullAXTree")["nodes"] if not n.get("ignored")]
+
+    def unnamed(self):
+        return [describe(n) for n in self.tree() if (n.get("role") or {}).get("value") in CONTROLS
+                and not ((n.get("name") or {}).get("value") or "").strip()]
 
     def node(self, expression):
         """The accessibility node of the element `expression` evaluates to (None when the element is missing)."""
@@ -47,16 +59,74 @@ def describe(node):
             "ignored": node.get("ignored", False), **props}
 
 
+# one line of an aria snapshot: "- role" or '- role "name"' (the whole line in single quotes when it holds ": "), then
+# attributes in [] or ": text"
+SNAPSHOT_LINE = re.compile(r"""^\s*- '?([A-Za-z]+)(?: "((?:[^"\\]|\\.)*)")?""")
+LIVE = """(e) => e.getAttribute('aria-live') || ({ status: 'polite', log: 'polite', alert: 'assertive' })[e.getAttribute('role')]
+    || null"""
+
+
+def snapshot_name(match, line):
+    """The name in a snapshot line, unescaped (YAML: '' in a single-quoted line, \\" inside the name's quotes)."""
+    name = match[2] or ""
+    return (name.replace("''", "'") if line.lstrip().startswith("- '") else name).replace('\\"', '"')
+
+
+class AriaTree:
+    """The same questions in any engine, answered from Playwright's ARIA model: aria_snapshot and get_by_role give the
+    role and name Playwright computes, by the WAI-ARIA and accessible-name rules, from the DOM and the styles of the
+    engine under test; a live region's politeness is its aria-live or its role's (status and log polite, alert
+    assertive), and an element is left out when it is not rendered or lies under aria-hidden. Not the browser's own
+    tree (AX): what this catches in WebKit is a control without a name, a live region out of reach, and the order Tab
+    takes there."""
+
+    def __init__(self, page):
+        self.page = page
+
+    def unnamed(self):
+        lines = self.page.locator("body").aria_snapshot().splitlines()
+        return [{"role": m[1], "name": "", "line": line.strip()} for line in lines
+                if (m := SNAPSHOT_LINE.match(line)) and m[1] in CONTROLS and not snapshot_name(m, line).strip()]
+
+    def node(self, expression):
+        """The role, name, politeness and left-out state of the element `expression` evaluates to (None when the
+        element is missing). The role and name are the first line of the element's snapshot when Playwright gives the
+        element itself that role; otherwise (the snapshot starts with its content) the element is "generic", nameless."""
+        found = self.page.evaluate(f"""() => {{ const e = {expression}; if (!e || e.nodeType !== 1) return null;
+            e.setAttribute('data-ax-node', '');
+            return {{ element: [e.localName, ...e.classList].join('.'), live: ({LIVE})(e), ignored: !e.checkVisibility({{ visibilityProperty: true }})
+                      || Boolean(e.closest('[aria-hidden="true"]')) }}; }}""")
+        if found is None:
+            return None
+        role, name = "generic", ""
+        try:
+            node = self.page.locator("[data-ax-node]")
+            lines = [] if found["ignored"] else node.aria_snapshot().splitlines()
+            first = SNAPSHOT_LINE.match(lines[0]) if lines else None
+            if first and first[1] != "text" and node.and_(self.page.get_by_role(first[1])).count() == 1:
+                role, name = first[1], snapshot_name(first, lines[0])
+            elif found["element"].split(".")[0] == "summary" and not found["ignored"]:
+                # no ARIA role in Playwright's model; the browsers expose it as a disclosure button named by its
+                # content (Chromium's tree: DisclosureTriangle)
+                role, name = "DisclosureTriangle", " ".join(node.inner_text().split())
+        finally:
+            self.page.evaluate("() => document.querySelectorAll('[data-ax-node]').forEach((e) => "
+                               "e.removeAttribute('data-ax-node'))")
+        return {"role": role, "name": name, **found}
+
+
 def unnamed_controls(ax):
-    return [describe(n) for n in ax.tree() if (n.get("role") or {}).get("value") in CONTROLS
-            and not ((n.get("name") or {}).get("value") or "").strip()]
+    return ax.unnamed()
 
 
-def focus_walk(page, ax, steps):
-    """Tab up to `steps` times from the top of the page; the role and name of each focused element, until focus
-    leaves the page (it returns to <body>: the cycle is complete and nothing trapped it)."""
-    page.evaluate("() => { document.activeElement?.blur(); window.scrollTo(0, 0); }")
-    page.locator("body").focus()
+def focus_walk(page, ax, steps, from_here=False):
+    """Tab up to `steps` times from the top of the page (`from_here`: from the focused element); the role and name of
+    each focused element, until focus leaves the page (it returns to <body>: the cycle is complete and nothing trapped
+    it). From the top means after a blur, where the engines differ when the page had a focus: Chromium starts the next
+    Tab after the blurred element, WebKit at the top of the document (package CW2)."""
+    if not from_here:
+        page.evaluate("() => { document.activeElement?.blur(); window.scrollTo(0, 0); }")
+        page.locator("body").focus()
     walk = []
     for _ in range(steps):
         page.keyboard.press("Tab")
@@ -111,18 +181,19 @@ def spark(tmp_path):
     s.close()
 
 
-def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, new_page):
+@pytest.mark.parametrize("tree", [pytest.param(AX, marks=pytest.mark.chromium_only(CDP_TREE)), AriaTree], ids=TREES)
+def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, new_page, tree):
     page = new_page()
     page.goto(spark.url)
-    ax = AX(page)
+    ax = tree(page)
     assert unnamed_controls(ax) == [] and silent_live_regions(page, ax) == []
     nav.go(page, "spark")                          # pairing is on Your machine (package 3C: one page at a time)
-    # The route focuses the page's heading, and a blur leaves Chromium's focus starting point there; so the walk starts
-    # one stop before the brain icon, which must be the skip link. Then it follows the reading order of the header, the
+    # The route focuses the page's heading; so the walk starts one stop before the brain icon, which must be the skip
+    # link, and goes on from there in every engine (from_here). Then it follows the reading order of the header, the
     # page and the pair form.
     page.locator("#emblem").focus()
     page.keyboard.press("Shift+Tab")
-    walk = [ax.node("document.activeElement")] + focus_walk(page, ax, 80)
+    walk = [ax.node("document.activeElement")] + focus_walk(page, ax, 80, from_here=True)
     # the cycle ends: focus is not trapped. One page at a time since package 3C: Your machine, unpaired, has the header's
     # four stops and the pair form's two (before 3C the walk crossed every section of one long page, more than 10)
     assert 6 <= len(walk) < 80, len(walk)
@@ -176,10 +247,11 @@ def research(tmp_path):
     r.close()
 
 
-def test_console_research_progress_is_announced_and_focus_follows_the_form(research, new_page):
+@pytest.mark.parametrize("tree", [pytest.param(AX, marks=pytest.mark.chromium_only(CDP_TREE)), AriaTree], ids=TREES)
+def test_console_research_progress_is_announced_and_focus_follows_the_form(research, new_page, tree):
     page = new_page(1280, 900)
     page.goto(research.url)
-    ax = AX(page)
+    ax = tree(page)
     expect(page.locator("html[data-view='presence']")).to_have_count(1)   # the console opens on Presence
     assert unnamed_controls(ax) == []
     walk = focus_walk(page, ax, 12)
@@ -212,10 +284,11 @@ def test_console_research_progress_is_announced_and_focus_follows_the_form(resea
     assert unnamed_controls(ax) == [] and silent_live_regions(page, ax) == []
 
 
-def test_console_voice_state_is_a_polite_status(research, new_page):
+@pytest.mark.parametrize("tree", [pytest.param(AX, marks=pytest.mark.chromium_only(CDP_TREE)), AriaTree], ids=TREES)
+def test_console_voice_state_is_a_polite_status(research, new_page, tree):
     page = new_page(1280, 900)
     page.goto(research.url)
-    ax = AX(page)
+    ax = tree(page)
     go(page, "voice")
     expect(page.locator(".nsfv-indicator")).to_be_attached()
     indicator = ax.node("document.querySelector('.nsfv-indicator')")

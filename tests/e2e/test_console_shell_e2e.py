@@ -30,6 +30,7 @@ from contextlib import closing
 import json
 import re
 import time
+from urllib.parse import urljoin
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError, expect
@@ -721,7 +722,13 @@ def test_the_voice_panel_and_the_voice_check_light_the_chip_while_the_microphone
     FAKE_MEDIA): the real capture code sends nsf:capture on and off, the chip lights and clears, and the chip's own
     Stop turns the microphone off. The panel's buttons wait for speech services this test does not start, so the
     session, consent and capture are driven through the voice client the panel mounted; what that leaves unverified
-    is the panel's own button wiring (tests/e2e/test_voice_e2e.py, with the real services)."""
+    is the panel's own button wiring (tests/e2e/test_voice_e2e.py, with the real services).
+
+    HEARD_NOTHING: what the client uploads of the engine's fake microphone is answered here as accepted with no text,
+    because this console has no speech services. In Chromium the fake microphone gave nothing the client took for speech
+    (still on 2.5 s later); Playwright's WebKit's plays a tone, which the client hears as speech and uploads, and the server's "speech recognition unavailable" answer then
+    turns the microphone off, as it should for a person (package CW2, measured: off 809 ms after on, before the change
+    of page). Pocket's twin answers the same way (test_pocket_composer_e2e.py ALLOWED)."""
     page = new_page(1280, 900)
     page.goto(console.url)
     landed(page)
@@ -730,7 +737,7 @@ def test_the_voice_panel_and_the_voice_check_light_the_chip_while_the_microphone
     chip = page.locator("#attention")
     expect(chip).to_be_hidden()
     page.evaluate("""async () => { const c = window.__nsfVoice.client; await c.start('voice_text'); await c.consent(true);
-        await c.micOnNow(); }""")
+        c.t.audio = async () => ({}); await c.micOnNow(); }""")              # HEARD_NOTHING
     expect(chip).to_be_visible()
     expect(chip).to_contain_text("Microphone on")
     assert page.evaluate("window.__nsfVoice.client.tracksLive()") >= 1
@@ -831,6 +838,11 @@ def test_the_token_is_taken_even_when_the_shell_module_cannot_load(console, new_
     loads its header with it."""
     page = new_page(1280, 900)
     page.route("**/presence/shell.mjs", lambda route: route.abort())
+    # the refused module, seen as a failed request in every engine: Chromium also writes "Failed to load resource:
+    # net::ERR_FAILED" as a console error; Playwright's WebKit writes an info line, "Web Inspector blocked ... from
+    # loading" (package CW2). Every failed request is kept: the refused module must be the only one (REVIEW_CW2 L1)
+    refused = []
+    page.on("requestfailed", lambda r: refused.append(r.url))
     asked = []
     page.on("request", lambda r: asked.append(r.headers.get("authorization")) if "/api/inventory" in r.url else None)
     page.goto(console.url)
@@ -846,7 +858,8 @@ def test_the_token_is_taken_even_when_the_shell_module_cannot_load(console, new_
     # second fix round item 7: the notice says what can help, in this case only (opening the URL again would not)
     expect(page.locator("#lockedText")).to_have_text("This page did not load completely. Reload it.")
     expect(page.locator("#locked .hint")).to_be_hidden()               # its address and token hint cannot help here
-    assert page.problems and all("shell.mjs" in p or "ERR_FAILED" in p for p in page.problems), page.problems
+    assert refused == [urljoin(console.url, "/presence/shell.mjs")], refused
+    assert all("shell.mjs" in p or "ERR_FAILED" in p for p in page.problems), page.problems
     page.problems.clear()
 
 
@@ -1315,8 +1328,11 @@ def test_the_chip_never_touches_the_header_entity(console, new_page, width, lit)
     """Item 8 (and the mini-round's item 1): on a Control page with two signals lit (a device waiting and writes
     paused; or an approval waiting with no question counted, "Waiting for you", and a device), the chip and the entity
     centred in the header stay at least 8 px apart; where the words would come closer the chip shows its glyph only,
-    the words still its accessible name."""
+    the words still its accessible name. No error event either: the chip's fit raised "ResizeObserver loop completed
+    with undelivered notifications" when the entity arrived in the header and the chip dropped its words (both engines
+    fire it at window; only WebKit also writes it to the console; package CW2)."""
     page = new_page(width, 900, reduced_motion="reduce")
+    page.add_init_script("window.__errors = []; addEventListener('error', (e) => window.__errors.push(String(e.message)));")
     page.route("**/api/web/nodes", lambda route: route.fulfill(status=200, content_type="application/json", body=NODES))
     if lit == "device+writes":
         page.route(re.compile(r".*/api/inventory(\?.*)?$"), paused)
@@ -1341,4 +1357,35 @@ def test_the_chip_never_touches_the_header_entity(console, new_page, width, lit)
         expect(chip.locator(".shell-chip-glyph")).to_be_visible()
     expect(chip).to_have_accessible_name(re.compile(r"\S"))
     page.locator("header").screenshot(path=str(SHOTS / f"console-shell-header-{lit}-{width}.png"))
+    assert page.evaluate("window.__errors") == [], page.evaluate("window.__errors")
+    assert page.problems == [], page.problems
+
+
+# the chip's words as a page translation or an extension leaves them: changed in place, not through the shell
+TRANSLATED = """(s) => { document.querySelector('#attention .shell-chip-text').firstChild.data = s; }"""
+LONGER = "Schreibvorgänge vorübergehend angehalten, ein Gerät wartet"
+
+
+@pytest.mark.parametrize("width", [700, 820])
+def test_the_chip_refits_when_its_words_change_outside_the_shell(console, new_page, width):  # noqa: F811
+    """REVIEW_CW2 H1: words that change without renderChip (the browser's page translation, an extension) are
+    measured again, so the chip still keeps 8 px from the entity centred in the header (by dropping its words where
+    they would come closer), and no "ResizeObserver loop" error is raised in either engine (shell.mjs observes the
+    chip's words and refits them in a task of its own)."""
+    page = new_page(width, 900, reduced_motion="reduce")
+    page.add_init_script("window.__errors = []; addEventListener('error', (e) => window.__errors.push(String(e.message)));")
+    page.route(re.compile(r".*/api/inventory(\?.*)?$"), paused)        # one signal: its words fit at these widths,
+    page.goto(console.url)                                             # the CI runner's taller fonts too (650 px: not)
+    landed(page)
+    nav.go(page, "overview")
+    chip = page.locator("#attention")
+    expect(chip.locator(".shell-chip-text")).to_have_text("Writes paused")
+    page.wait_for_timeout(300)
+    assert not chip.evaluate("c => c.hasAttribute('data-crowded')"), width      # the words shown before
+    page.evaluate(TRANSLATED, LONGER)
+    page.wait_for_timeout(1000)                                        # WebKit's rendering updates: up to ~0.5 s apart
+    host, pill = page.locator("#presence").bounding_box(), chip.bounding_box()
+    assert host["x"] + host["width"] + 8 <= pill["x"] + 0.5, (width, host, pill)
+    expect(chip).to_have_accessible_name(re.compile(r"\S"))
+    assert page.evaluate("window.__errors") == [], page.evaluate("window.__errors")
     assert page.problems == [], page.problems

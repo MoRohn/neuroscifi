@@ -328,6 +328,22 @@ def test_only_text_entry_counts_as_typing(idle_spark, new_page):
     assert typing()
 
 
+RAPID = """async () => {
+  const kinds = [{mic_capturing:true,speaking:false},{mic_capturing:true,speaking:true},{mic_capturing:false,speaking:false},
+                 {mic_capturing:false,speaking:true,output_muted:true}];
+  for (let i = 0; i < 300; i++) {
+    dispatchEvent(new CustomEvent('nsf:voice', {detail: {...kinds[i % 4], mode: 'voice_text', level: (i % 10) / 10}}));
+    await new Promise(r => setTimeout(r, 8));
+  }
+}"""
+# What only Chromium exposes: its heap's own counts of event listeners and of DOM nodes, detached ones included, after a
+# forced collection (CDP Performance.getMetrics, HeapProfiler.collectGarbage). No web interface counts listeners, and
+# Playwright gives no CDP session in another engine; the engine-neutral part of this test, the scene count and the
+# attached elements, is ..._in_any_engine below.
+HEAP_COUNTS = "CDP only: Performance.getMetrics and HeapProfiler.collectGarbage (listeners and detached nodes)"
+
+
+@pytest.mark.chromium_only(HEAP_COUNTS)
 def test_rapid_transitions_do_not_accumulate(idle_spark, new_page):
     page = new_page(1280, 900)
     open_console(page, idle_spark)
@@ -339,20 +355,34 @@ def test_rapid_transitions_do_not_accumulate(idle_spark, new_page):
         return {m["name"]: m["value"] for m in cdp.send("Performance.getMetrics")["metrics"]}
     page.wait_for_timeout(500)
     m0, s0 = metrics(), stats(page)
-    page.evaluate("""async () => {
-      const kinds = [{mic_capturing:true,speaking:false},{mic_capturing:true,speaking:true},{mic_capturing:false,speaking:false},
-                     {mic_capturing:false,speaking:true,output_muted:true}];
-      for (let i = 0; i < 300; i++) {
-        dispatchEvent(new CustomEvent('nsf:voice', {detail: {...kinds[i % 4], mode: 'voice_text', level: (i % 10) / 10}}));
-        await new Promise(r => setTimeout(r, 8));
-      }
-    }""")
+    page.evaluate(RAPID)
     page.wait_for_timeout(1500)
     m1, s1 = metrics(), stats(page)
     assert s1["paths"] == 14 and s1["maxConcurrentLoops"] <= 1
     assert s1["transitions"] - s0["transitions"] <= 300 * 8 / 220 + 4, "coalesced, not one scene per event"
     assert m1["JSEventListeners"] <= m0["JSEventListeners"], (m0["JSEventListeners"], m1["JSEventListeners"])
     assert m1["Nodes"] <= m0["Nodes"] + 5, (m0["Nodes"], m1["Nodes"])
+    assert page.locator(".nsf-presence path").count() == 14
+    assert page.problems == []
+
+
+def test_rapid_transitions_do_not_accumulate_in_any_engine(idle_spark, new_page):
+    """The twin of the test above for every engine (WebKit too): the same 300 voice events coalesce into a few scenes,
+    one frame loop runs, and the page's attached elements do not grow (the figure keeps its 14 paths)."""
+    page = new_page(1280, 900)
+    open_console(page, idle_spark)
+    elements = "document.getElementsByTagName('*').length"
+    page.wait_for_timeout(500)
+    e0, s0 = page.evaluate(elements), stats(page)
+    # the budget follows the time the 300 events took: 8 ms timers take about 2.4 s in Chromium, about 3.6 s in
+    # WebKit; one scene per 220 ms of events, and 4 more (REVIEW_CW2 M1)
+    took = page.evaluate(f"async () => {{ const t0 = performance.now(); await ({RAPID})(); return performance.now() - t0; }}")
+    page.wait_for_timeout(1500)
+    e1, s1 = page.evaluate(elements), stats(page)
+    assert s1["paths"] == 14 and s1["maxConcurrentLoops"] <= 1
+    scenes = s1["transitions"] - s0["transitions"]
+    assert scenes <= took / 220 + 4, ("coalesced, not one scene per event", scenes, took)
+    assert e1 <= e0 + 5, (e0, e1)
     assert page.locator(".nsf-presence path").count() == 14
     assert page.problems == []
 
@@ -366,18 +396,17 @@ def test_small_screens_console_and_pocket(idle_spark, bridge, new_page, width):
         page.goto(url)
         root = page.locator(".nsf-presence")
         expect(root).to_be_visible()
+        # the console and Pocket both open on Presence: the entity is the page's hero (packages 3B, 3C); waited for
+        # before its box is read, which otherwise can catch it still in the header (40 px wide, REVIEW_CW2 L3)
+        expect(page.locator("#stageHero .nsf-presence")).to_have_count(1)
+        expect(root).to_have_attribute("data-place", "dock")
+        expect(root).to_have_attribute("data-size", "expanded")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (url, width)
         box = page.locator(".nsf-presence .pc-svg").bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= width
-        if url == idle_spark.url:   # the console opens on Presence: the entity is the page's hero (package 3B)
-            expect(page.locator("#stageHero .nsf-presence")).to_have_count(1)
-            expect(root).to_have_attribute("data-place", "dock")
-            expect(root).to_have_attribute("data-size", "expanded")
+        if url == idle_spark.url:
             assert box["width"] > 140 and box["y"] >= 0 and box["y"] + box["height"] <= 740, (width, box)
-        else:                       # Pocket opens on Presence too (package 3C): the entity is the page's hero
-            expect(page.locator("#stageHero .nsf-presence")).to_have_count(1)
-            expect(root).to_have_attribute("data-place", "dock")
-            expect(root).to_have_attribute("data-size", "expanded")
+        else:
             assert 140 < box["width"] <= 0.5 * width + 30, (width, box)
             assert box["y"] >= 0 and box["y"] + box["height"] <= 740, (width, box)
         page.locator(".pc-toggle").click()
@@ -472,6 +501,17 @@ def test_reduced_motion_is_static_and_distinguishable(idle_spark, new_page):
 
 # ---- I: novel concepts -> procedural doodle or safe fallback; Tier C via the gallery ---------------------------------
 
+# A panel's picture covers every pixel its box touches, so its size depends on where the box lies between two pixels as
+# well as on the box's size. That place differs by engine (package CW2, measured at 1280x900: #tLight 326.625 px tall
+# at y 1810.828 in Playwright's WebKit, a 328 px picture; 326.75 px at y 1810.047 in Chromium, 327 px; above it, the
+# header's theme <select> is 45 px tall in WebKit and 44 in Chromium, and each 18.096 px caption line is 18.078 in WebKit
+# and 18.094 in Chromium, the line height kept to 1/64 px rounded down or to the nearest). So in both engines each panel
+# is moved by less than a pixel to start on a whole one before its picture is taken: the picture's size is then the
+# box's own size, rounded up.
+ON_A_WHOLE_PIXEL = """(id) => { const e = document.getElementById(id); e.style.translate = '';
+    const r = e.getBoundingClientRect(); e.style.translate = `${Math.floor(r.left) - r.left}px ${Math.floor(r.top) - r.top}px`; }"""
+
+
 def test_gallery_renders_every_tier_with_the_production_renderer(idle_spark, new_page, browser):
     """The gallery's snapshots in docs/presence/snapshots are Chromium's: another engine renders and checks them but
     writes nothing there (3A's WebKit finding 4)."""
@@ -501,6 +541,7 @@ def test_gallery_renders_every_tier_with_the_production_renderer(idle_spark, new
         SNAPSHOTS.mkdir(parents=True, exist_ok=True)
     for panel, name in (("aLight", "tierA-light"), ("aDark", "tierA-dark"), ("bLight", "tierB-light"), ("bDark", "tierB-dark"),
                         ("tLight", "tierB-32px-light"), ("tDark", "tierB-32px-dark"), ("sLight", "sizes-light"), ("sDark", "sizes-dark")):
+        page.evaluate(ON_A_WHOLE_PIXEL, panel)
         if writes:
             page.locator(f"#{panel}").screenshot(path=str(SNAPSHOTS / f"gallery-{name}.png"))
         else:   # compare only: the panel renders to an image of the same size as Chromium's snapshot

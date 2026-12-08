@@ -16,6 +16,7 @@ SW = WEB / "pocket" / "web" / "sw.js"
 # (cache name, sha256 of the shell's files under that name), oldest first; the last line is today's.
 SHELL = [
     ("neuroscifi-pocket-shell-38", "f484316e4a5d96445a5e9f3f45bb58c37c4b1ec83a258767800118d82e305c27"),
+    ("neuroscifi-pocket-shell-39", "75be6363c78cbf0b0aa55ab6166f910ecebb95bd37809b9363673c99c5002830"),
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
