@@ -126,17 +126,20 @@ The shell's architecture is in [docs/ui/PRESENCE_ARCHITECTURE.md](docs/ui/PRESEN
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture/neuroscifi-architecture-dark.svg">
   <img src="docs/assets/architecture/neuroscifi-architecture-light.svg" width="100%"
-       alt="NeuroSciFi architecture: clients, one host with the orchestrator, Web Cortex, inference gateway, the individual and loopback services, and the external services that receive only screened queries, page fetches and empty pushes">
+       alt="NeuroSciFi architecture, over a faint brain icon: clients, with the Presence entity and one ask box on every screen; one host with the orchestrator, research on its own (on) and sleep (off), Web Cortex, the inference gateway, the individual with MCS beside it, files in and results out, and loopback services; and the external services that receive only screened queries, page fetches and empty pushes">
 </picture>
 
-One host holds the individual and every service. The picture's top corner names the machine this was tested on, an NVIDIA DGX Spark ([Requirements](#requirements)). The numbers follow the diagram's legend:
+Your machine, the host, holds the individual and every service. The picture's top corner names the reference machines ([Requirements](#requirements)): NeuroSciFi is built and tested on an NVIDIA DGX Spark, and the Apple Mac Studio is being built and has not yet run on one. The faint brain behind the picture is the NeuroSciFi icon. The numbers follow the diagram's legend:
 
-1. **A question from any client.** The console, the CLI, MCP, Pocket, voice and the autonomy loop reach one orchestrator, with one privacy screen, web switch and set of budgets.
+1. **A question from a client, or on its own.** The console, the CLI, MCP, Pocket and voice reach one orchestrator, with one privacy screen, web switch and set of budgets. On every screen a question starts in one ask box, "Ask anything…", whose microphone switches to voice, beside the Presence entity, which shows only what your Neuro agent is really doing. Research on its own and [sleep](#sleep) reach the same orchestrator without a question, through one admission and one daily allowance. Research on its own is on in the standard install. Sleep is off until you turn it on; it makes no model call, and nothing it finds is applied by itself.
 2. **Screened queries leave the host.** Only privacy-screened queries and page fetches go out. No private data leaves.
 3. **Verified evidence only.** Web Cortex runs intent, discovery, safe fetch, extraction, claims, verification, word sense and synthesis; only verified evidence reaches the inference gateway for the answer.
 4. **The local model writes, the guard checks.** Model, speech, memory and search services listen on 127.0.0.1 only. When a question arrives without a kind of research, the local model picks one from the question and a few counts and yes-or-no facts about what is remembered (never the remembered text). After verification it writes the answer, and it cannot change a claim's state.
 5. **A cited reply** goes to the console, voice or Pocket. A closed Pocket gets an empty push, then fetches the reply the host signed.
-6. **Owner review, then knowledge.** Knowledge candidates and autonomous findings arrive as owner questions; nothing is promoted on its own.
+6. **Owner review, then knowledge.** Knowledge candidates and the findings of research on its own arrive as owner questions; nothing is promoted on its own.
+7. **A file in, a checked result out.** A file you hand over on the console page or with `nsf artifact` is read in a guarded child process with hard limits. Each result is checked by an independent reader, marked as never evidence, and kept beside the individual ([Files in, results out](#files-in-results-out-project-omnimind)).
+
+Beside the individual are the resource scheduler and MCS, the Metaplastic Cognitive System, which scores competence only on outcomes the system did not produce itself. Its observing and adapting are off until you turn them on, and nothing shows that it helps. The self-description (`nsf self`) is built from the individual.
 
 Full design: [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and [Architectural decisions](docs/architecture/ARCHITECTURAL_DECISIONS.md).
 
