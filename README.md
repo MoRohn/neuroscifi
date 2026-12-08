@@ -13,7 +13,7 @@
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
 ![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
 
-**[Overview](#overview)** · **[See it](#see-it-in-action)** · **[Architecture](#architecture)** · **[Requirements](#requirements)** · **[Quick start](#quick-start)** · **[Included services](#included-services)** · **[Files in, results out](#files-in-results-out-project-omnimind)** · **[Privacy & trust](#privacy-security-and-trust)** · **[Testing](#testing-and-verification)** · **[Docs](#documentation)**
+**[Overview](#overview)** · **[See it](#see-it-in-action)** · **[Architecture](#architecture)** · **[Requirements](#requirements)** · **[Quick start](#quick-start)** · **[Included services](#included-services)** · **[Sleep](#sleep)** · **[Files in, results out](#files-in-results-out-project-omnimind)** · **[Privacy & trust](#privacy-security-and-trust)** · **[Testing](#testing-and-verification)** · **[Docs](#documentation)**
 
 </div>
 
@@ -43,6 +43,7 @@ Web research enters memory only as dated, cited evidence that passes verificatio
 | 🧩 **Evidence-bound answers** | A local model behind an OpenAI-compatible gateway writes from verified evidence only. The guard checks citations, claim states, numbers and units, coverage, exceptions and conditions, who did what, and hidden characters; it refuses what it cannot confirm. Without a model, a labelled extractive answer is shown. |
 | 📈 **Knowledge evolution** | Versioned knowledge, hypotheses with testable predictions and calibration. A contradiction stated in other words is found and put to the owner, never decided. The owner accepts every knowledge item; model weights never change. |
 | 🤖 **Controlled autonomy** | On in the standard install: `nsf setup` turns it on with a recorded owner enable, under its own daily budget, and `nsf web autonomy disable` turns it off (`nsf setup --no-autonomy` leaves it off from the start). Research is chosen from stored records by expected information gain; how past forecasts fared only orders it. |
+| 🌙 **Sleep** | Off until you turn it on. In a night window you choose, your Neuro agent looks back, tidies its records, researches only what research on its own already admits (within the same daily allowance), notes follow-ups and writes a report for the morning. Each cycle has a fixed budget, sleep makes no model call of its own, nothing is applied by itself, and it gives way to you. It has not been shown to make your Neuro agent better ([below](#sleep)). |
 | 🎙️ **Voice Cortex** | Whisper and Kokoro behind a bridge in which your machine stays the authority. Three modes, barge-in, one capturing device at a time, and a **Voice check** for your own hardware. |
 | ✳️ **Presence Cortex** | A minimal, abstract, physics-driven entity at the centre of every view: large on the Presence page, beside or above the work on a work page, small in the header elsewhere. It is one figure that is never rebuilt, and its light, geometry and motion follow what your Neuro agent is really doing and its surroundings, never invented activity. |
 | 📱 **Pocket** | A mobile-first web app over HTTPS with a private CA. Devices pair with one-use codes into families that share research; a question written while your machine is out of reach waits on the device and is sent once when it is back; opt-in **push** sends an empty notification when research finishes. |
@@ -322,7 +323,7 @@ The CA vouches only for the names and addresses it was created for. If your mach
 nsf start
 ```
 
-One terminal runs the research worker, the owner console and Pocket, and opens the console in your browser. It also starts any of the four services that is not running (never one that idle unloading put to rest, and it never downloads), without waiting for it: each says in this terminal when it is ready, for example `[model] the local model is ready: answers and research are written on this computer`, or what is wrong and the command that fixes it. While it runs it does what two system timers do for an installed system: the research timer pass (`nsf web tick --queue`) every 15 minutes, the first after 2 minutes, and, while an idle timeout is set, the idle-unloading pass (`nsf resources tick`) every minute. `nsf start --dry-run` lists all of it.
+One terminal runs the research worker, the owner console and Pocket, and opens the console in your browser. It also starts any of the four services that is not running (never one that idle unloading put to rest, and it never downloads), without waiting for it: each says in this terminal when it is ready, for example `[model] the local model is ready: answers and research are written on this computer`, or what is wrong and the command that fixes it. While it runs it does what two system timers do for an installed system: the research timer pass (`nsf web tick --queue`) every 15 minutes, the first after 2 minutes, and, while an idle timeout is set, the idle-unloading pass (`nsf resources tick`) every minute. It also always runs the [sleep](#sleep) pass (`nsf sleep tick`) every 15 minutes, which does nothing while sleep is off. `nsf start --dry-run` lists all of it.
 
 Ctrl-C stops the worker, the console and Pocket; paired devices stay paired. The four services keep running, because a cold start of the local model takes minutes; the last line says so, and `nsf services stop` stops them. The console listens on your machine only: from another machine, use `ssh -L 8766:127.0.0.1:8766 HOST` and open the link in `NAME.console.url`. To run as system services, see [Run as system services](#run-as-system-services).
 
@@ -647,6 +648,7 @@ An event expires after 7 days unless promoted (`nsf promote`), and what a learni
 | `nsf llm config\|status\|models\|ask\|usage` | Inference gateway (`nsf setup` points it at the local model; off in an individual made without setup) |
 | `nsf voice health\|settings\|transcripts\|forget\|sweep\|selftest` | Voice Cortex |
 | `nsf resources [status\|idle\|tick\|unload\|load\|wake]` | Pressure, scheduling and idle unloading |
+| `nsf sleep status\|now\|wake\|pause\|resume\|cancel\|tick\|schedule\|config\|report\|history\|agenda` | [Sleep](#sleep): its switch, windows and intensity, a cycle started, woken, paused, resumed or cancelled, its report, history and agenda |
 | `nsf services [status\|start\|stop\|restart\|wait\|fetch\|verify] [NAME…]` | The four included services: the search engine, the local model, memory by meaning, voice |
 | `nsf acceptance --all` | The first-release milestones as labelled simulations |
 | `nsf doctor --db FILE [--path PATH]` | Dependencies, permissions, WAL, integrity, free space, encryption |
@@ -658,7 +660,7 @@ The prototype's learner is kept unchanged as `python -m neuroscifi.legacy_live`,
 
 ### Upgrading an individual you already have
 
-The file format is now schema 19 (17 adds an empty store for imagined content, never evidence: [ADR-049](docs/architecture/ARCHITECTURAL_DECISIONS.md); 18 adds empty tables for knowledge premises, re-check marks, reflections and the improvement ledger, ADR-055; 19 adds one index. At the shipped defaults nothing changes in what your Neuro agent researches, answers or believes). The first command that opens an individual made by older software upgrades it, so read [Migrations](docs/operations/MIGRATIONS.md) section 2 first and take a checkpoint. At that first open, once and recorded:
+The file format is now schema 27 (17 adds an empty store for imagined content, never evidence: [ADR-049](docs/architecture/ARCHITECTURAL_DECISIONS.md); 18 adds empty tables for knowledge premises, re-check marks, reflections and the improvement ledger, ADR-055; 19 adds one index; [Migrations](docs/operations/MIGRATIONS.md) section 1 lists 20 to 26; 27 adds four empty tables for [sleep](#sleep), which stay empty until you turn it on. At the shipped defaults nothing changes in what your Neuro agent researches, answers or believes). Software of an earlier schema refuses a file a later one has upgraded. The first command that opens an individual made by older software upgrades it, so read [Migrations](docs/operations/MIGRATIONS.md) section 2 first and take a checkpoint. At that first open, once and recorded:
 
 - an individual still on the original graph rule (`gate-v1`) moves to `best-learner-v1`, and an active graph that predicts worse than no graph at all is archived (nothing is deleted);
 - datasets you forgot under an earlier version lose the graph weights learned from them, as a forget now does.
@@ -686,6 +688,99 @@ nsf web mcp                                      # read-mostly MCP tool server o
 ```
 
 Pages are read four at a time, with identical outcomes to one at a time; a cancel, web-off or deny is honoured before every request of every kind, and unused read-ahead traffic has a small allowance of its own (`nsf web config --set read_ahead=1` reads one page at a time). Read the [architecture](docs/web-cortex/ARCHITECTURE.md), [claim verification](docs/knowledge/CLAIM_VERIFICATION.md), the [security model](docs/web-cortex/SECURITY_MODEL.md) and the [measured results](docs/web-cortex/TEST_RESULTS.md).
+
+## Sleep
+
+Sleep gives your Neuro agent a night of its own. Inside a window you choose (by default 23:00 to 06:00 every day, by your machine's clock), it works through what it already holds: it looks back over its recent work, tidies its records, researches and re-checks only what its existing rules for research on its own already admit, within the same daily allowance, notes what to follow up, and writes a short report for the morning.
+
+- **It is off until you turn it on.** `nsf setup` does not turn it on.
+- **Sleep itself makes no model call and spends no money.** A research task it starts is ordinary research on its own, done by the research worker the usual way.
+- **Nothing it finds is applied by itself.** What its research finds stays provisional, as with all research on its own, and no setting changes.
+- **It gives way to you.** When you ask your Neuro agent something, or a voice session is open, the night's work stops at its next step and goes on at a later pass. Quiet (`nsf quiet on`) and a machine short of memory stop it too.
+
+**What one night does.** At most one cycle runs in each window, in six parts:
+
+1. **Looks back.** What was researched, what failed or was refused and why, and how many items were verified.
+2. **Tidies.** The usual sweep of expired records (what they taught stays as consolidated readings). It lists duplicate links and contradictions, and settles none of them. It also checks that the file has not grown past its bound.
+3. **Researches.** Each subject comes from the same admission as research on its own, with the same rules, order and cooldown. It is charged to the daily allowance of [research on its own](#research-on-its-own-nodes-and-resources) (at most 20 searches a UTC day, for both together). Stored knowledge is re-checked only if you turned that on (`nsf web config --set idle_recheck=true`). Without web access and research on its own, this part is skipped and the rest still runs.
+4. **Notes follow-ups.** The hypotheses, predictions and contradictions that the night's research produced go on its agenda, so a later night can take them up.
+5. **Lists candidate policies.** Four other ways to choose, order or stop research are listed with their recorded results. Today each reads "not run yet", and none is applied.
+6. **Checks and reports.** What the night's research ended as, what went stale or disputed, a dated snapshot of the day's numbers, and the report.
+
+**In the console.** Open the menu → **Growth** (under Mind). The **Sleep** card comes first.
+
+- **The switch** turns sleep on. It asks you to confirm, and says the next window and the budget first.
+- **Sleep now** starts a cycle at once. Sleep must be on, and it states the budget and asks first.
+- **Wake** ends the open cycle; it still writes its report. **Pause**, **Resume** and **Cancel the cycle** are beside it when they apply. A cancelled cycle writes no report, and its research tasks are cancelled.
+- **The last report** opens with three plain lines: what it looked over, what it researched, and whether anything needs you. The whole report is behind one disclosure.
+- **Under the report:** the agenda, the candidate policies with their results, and the history of cycles. A window that passed with no cycle while sleep was on shows as missed.
+- **Schedule, intensity and budget** sets the window for each day, the intensity and the longest cycle.
+
+**In a terminal:**
+
+```sh
+nsf sleep status                        # on or off, the next window, the open cycle, and what needs your attention
+nsf sleep config --on                   # turn sleep on (--off turns it off and cancels an open cycle)
+nsf sleep schedule --daily 23:00-06:00  # the windows (--day sat=off: none that day)
+nsf sleep config --intensity light      # light, standard (the default) or deep
+nsf sleep now                           # start a cycle now: it states the budget and asks first
+nsf sleep wake                          # end the open cycle now; it writes its report (also: pause, resume, cancel)
+nsf sleep report                        # the last cycle's report in plain words (--cycle ID for another)
+nsf sleep history                       # the cycles, newest first, missed windows included
+nsf sleep agenda                        # what it asked and what came of it
+```
+
+Each cycle has a fixed budget, set by its intensity:
+
+| Intensity | Minutes of work | Research tasks | Requests / data | Model calls | Money |
+|---|---|---|---|---|---|
+| `light` | 30 | 4 | 200 / 20 MB | 0 | none |
+| `standard` (the default) | 90 | 8 | 400 / 40 MB | 0 | none |
+| `deep` | 240 | 12 | 400 / 80 MB | 0 | none, unless you set a cap (`nsf sleep config --money`) |
+
+Minutes of work count only the time sleep itself is working. A cycle also ends when its window ends, or after the longest cycle, which is by default the intensity's minutes (`nsf sleep config --duration`). Because a task's usage is read when the task finishes, one task can take a cycle past a cap.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-sleep-off-dark.png">
+  <img src="docs/assets/screenshots/console-sleep-off-light.png" alt="Owner console, Growth, the Sleep card with sleep off: Sleep is off; if you turn it on, the first window is tonight 23:00 to tomorrow 06:00; when sleep is on, your Neuro agent works through the records already held, at most 90 minutes of work and 8 research tasks a cycle, no model calls and no money; research during sleep is charged to the daily allowance for autonomous research and nothing is applied without you; the switch, off; the Sleep now button, with Not now: sleep is off; History: no cycle has run yet; and the closed section Schedule, intensity and budget">
+</picture>
+<br><b>Sleep, off.</b> As every individual starts: the card says what the first window would be, what a cycle does and its budget, and Sleep now waits until sleep is on.
+</td>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-sleep-report-dark.png">
+  <img src="docs/assets/screenshots/console-sleep-report-light.png" alt="The Sleep card the morning after a night: sleep is on, no cycle is open, the next window tonight 23:00 to 06:00; the switch, on, and Sleep now; the last report of the cycle from 23:00 to 23:30, started by the schedule and completed with nothing left to do, under a minute of work, 2 research tasks and 15 requests: looked over the records, 2 research tasks queued with 1 kept provisional and 1 unresolved, and nothing needs you; the whole report and its technical detail closed; the agenda, kept provisional 1 and unresolved 1; four candidate policies, each Not run yet, and none of them changes the model's weights; and the history with last night's window">
+</picture>
+<br><b>Sleep, the morning after.</b> The last report in three plain lines, the rest behind one disclosure; the agenda; the candidate policies, each "not run yet"; the history.
+</td>
+</tr>
+</table>
+
+Both pictures are the real console on seeded scratch instances ([how they are made](docs/assets/screenshots/README.md)): the night's research ran through sleep's real steps, and the research worker's results were written in for the picture.
+
+**What runs it.** Sleep has no process of its own: a pass every 15 minutes opens, continues and closes its cycles, so a night starts within 15 minutes of its window opening. `nsf start` always runs that pass, which does nothing while sleep is off. On a system installed with `deploy/install.sh`, the research timer runs it once you enable it (`sudo systemctl enable --now neuroscifi-webcortex-tick.timer`). When neither runs, the card says "Nothing on your machine starts sleep by itself yet, so no cycle will run", and `nsf sleep status` says so too.
+
+**What has been shown, and what has not.**
+
+- **Shown, in a recorded demonstration** ([record](docs/quality/evidence/sleep_demo.json), written by `scripts/sleep_demo.py` on the DGX Spark):
+  - a cycle opens by itself when its window opens, and completes;
+  - it survives a process killed in the middle of a step: the next pass takes it over, with no step or research task made twice;
+  - it yields to a question from you at its next step, and goes on later;
+  - it obeys quiet, and your pause, resume, wake and cancel;
+  - an individual with sleep off stays identical, table for table, to its twin.
+
+  Most of the demonstration ran with a simulated clock and research worker. One part ran on the real clock under `nsf start`, with web access off, so that night researched nothing. One cycle with two research tasks added about 20 KB to the file.
+- **Not shown: that sleep makes your Neuro agent better.**
+  - With its defaults it cannot show that, by construction: it researches what research on its own would admit anyway, by the same rules.
+  - Only a candidate policy could show a gain. None is active, and each reads "not run yet".
+  - In the evaluation's development sample, sleep's research had no allowance left to work with.
+  - No held-out test has been made.
+- **Not run:** nothing has run on macOS, and no week-long or month-long run on a live individual exists yet.
+
+Details: [overview](docs/sleep/README.md) · [operations](docs/sleep/OPERATIONS.md) · [known limitations](docs/sleep/KNOWN_LIMITATIONS.md) · [architecture](docs/sleep/ARCHITECTURE.md) · [preregistration](docs/sleep/PREREGISTRATION.md).
 
 ## Files in, results out (Project OMNIMIND)
 
@@ -763,7 +858,7 @@ Details: [overview](docs/omnimind/README.md) · [runbook](docs/omnimind/RUNBOOK.
 | Principle | How it holds |
 |---|---|
 | **Loopback by default** | The console listens on 127.0.0.1 with a one-time session token and Host and Origin checks. SearXNG (8888), vLLM (8811), ASR (18431), TTS (18432) and the memory server (18441, 18442) are published on 127.0.0.1 only; the run scripts refuse any other bind. Containers run read-only, without capabilities, from digest-pinned images; keys are generated outside git (0600). The run scripts send a key only to their own container's port; the services do not yet check who holds the answer model's port while it is stopped ([open item](docs/acceleration/ENGINEERING_PLAN.md)). |
-| **On by the owner's recorded choice, off in one command** | `nsf setup` turns on web access, Pocket research, autonomy, upload of files from the console and remembering which results you keep, each recorded with who and when. Each turns off in one command (`nsf web config --disable`, `nsf web config --no-pocket-research`, `nsf web autonomy disable`, `nsf config --console-artifact-upload off`, `nsf config --form-learning off`; `nsf setup --no-autonomy` and `--without files` leave them off from the start), and a later `nsf setup` keeps off what you turned off. Push, JavaScript rendering, remote inference, idle unloading and audio retention stay off unless you ask (`--push`, `--idle`). An individual made without `nsf setup` starts with all of them off. News rendering for a person's news question is on with web access (`--no-news-render`). |
+| **On by the owner's recorded choice, off in one command** | `nsf setup` turns on web access, Pocket research, autonomy, upload of files from the console and remembering which results you keep, each recorded with who and when. Each turns off in one command (`nsf web config --disable`, `nsf web config --no-pocket-research`, `nsf web autonomy disable`, `nsf config --console-artifact-upload off`, `nsf config --form-learning off`; `nsf setup --no-autonomy` and `--without files` leave them off from the start), and a later `nsf setup` keeps off what you turned off. Push, JavaScript rendering, remote inference, idle unloading, audio retention and [sleep](#sleep) stay off unless you ask (`--push`, `--idle`; sleep: the console switch or `nsf sleep config --on`, recorded with who and when). An individual made without `nsf setup` starts with all of them off. News rendering for a person's news question is on with web access (`--no-news-render`). |
 | **Paired devices are checked both ways** | HTTPS from a private CA limited to its names; each device pins your machine's key and refuses any reply without a valid signature; a node signs its requests with a key the owner enrolled. |
 | **Consent before capture** | The microphone needs recorded consent per device, a visible indicator and the single capture lease; the server refuses audio otherwise. |
 | **No raw audio by default** | Audio stays in memory per utterance (at most 30 s); retention is an owner setting with a 1–168 h TTL. |
@@ -869,6 +964,7 @@ neuroscifi/
 │   ├── voice/           Voice Cortex: engines, bridge, capture hub, transcripts, Voice check
 │   ├── presence/        Presence Cortex: state aggregator and renderer
 │   ├── resources/       memory and GPU monitoring, scheduling policy, idle unloading
+│   ├── sleep/           sleep: windows, budgets, the resumable cycle and its phases, agenda, report
 │   ├── console/         loopback owner console
 │   ├── pocket/          phone bridge, private CA, push and web client
 │   ├── lab/             deterministic research analyses and benchmarks
@@ -902,6 +998,7 @@ neuroscifi/
 | **Cognitive Genesis** | [Overview](docs/genesis/README.md) · [Architecture audit](docs/genesis/COGNITIVE_ARCHITECTURE_AUDIT.md) · [Research assessment](docs/genesis/RESEARCH_ASSESSMENT.md) · [Gap matrix](docs/genesis/COGNITIVE_GAP_MATRIX.md) · [Roadmap](docs/genesis/IMPLEMENTATION_ROADMAP.md) · [Wave 0](docs/genesis/WAVE0.md) · [Cognitive benchmark](docs/quality/COGNITIVE_BENCHMARK.md) |
 | **Project OMNIMIND** | [Overview](docs/omnimind/README.md) · [Capability audit](docs/omnimind/CAPABILITY_AUDIT.md) · [Architecture](docs/omnimind/ARTIFACT_ARCHITECTURE.md) · [Benchmarks](docs/omnimind/BENCHMARKS.md) · [Runbook](docs/omnimind/RUNBOOK.md) · [Final report](docs/omnimind/FINAL_REPORT.md) |
 | **Metaplastic Cognitive System** (design and baseline; nothing switched on) | [Overview](docs/mcs/README.md) · [Architecture audit](docs/mcs/COGNITIVE_ARCHITECTURE_AUDIT.md) · [Research assessment](docs/mcs/RESEARCH_ASSESSMENT.md) · [Capability matrix](docs/mcs/CAPABILITY_MATRIX.md) · [Architecture](docs/mcs/ARCHITECTURE.md) · [Evaluation plan](docs/mcs/EVALUATION_PLAN.md) · [Preregistration](docs/mcs/PREREGISTRATION.md) · [Baseline](docs/mcs/BASELINE.md) · [Forget rules](docs/mcs/FORGET_RULES.md) · [Known limitations](docs/mcs/KNOWN_LIMITATIONS.md) |
+| **Sleep** (off by default; not shown to make your Neuro agent better) | [Overview](docs/sleep/README.md) · [Operations](docs/sleep/OPERATIONS.md) · [Known limitations](docs/sleep/KNOWN_LIMITATIONS.md) · [Architecture](docs/sleep/ARCHITECTURE.md) · [Research assessment](docs/sleep/RESEARCH_ASSESSMENT.md) · [Capability matrix](docs/sleep/CAPABILITY_MATRIX.md) · [Preregistration](docs/sleep/PREREGISTRATION.md) · [Baseline](docs/sleep/BASELINE.md) |
 | **QA and research** | [0.7.0 release acceptance](docs/qa/V0.7.0_RELEASE_ACCEPTANCE.md) · [Release decisions](docs/qa/RELEASE_DECISIONS.md) · [Known limitations](docs/qa/KNOWN_LIMITATIONS.md) · [Acceptance criteria](docs/quality/ACCEPTANCE_CRITERIA.md) · [Research workflow](research/README.md) |
 
 ## License
