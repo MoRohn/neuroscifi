@@ -1,0 +1,1778 @@
+{
+ "failures": [],
+ "record": "sleep_dev_14.json",
+ "record_sha256": "5eeddf4ca470e5056d6dc4584036c9a700dad91c62ccff18809402415097b0a1",
+ "command": "cd \"$REPO\" && python scripts/bench_sleep.py verdict --record docs/quality/evidence/sleep_dev_14.json --out docs/quality/evidence/sleep_dev_14_verdict.json",
+ "split": "development",
+ "reading": "fallback",
+ "reading_from": "this record's E held-link share against the link floor",
+ "fallback": {
+  "applies": true,
+  "E_held_link_share": 0.011879459204301949,
+  "link_floor": 0.5,
+  "statement": "if E's held-link share is below link_floor, PA and every probe metric are computed on release and compare probes only (measures(kinds=FALLBACK_KINDS)); D2, D3 and the chains of SY, GE and GS are reported as not measurable",
+  "not_measurable": [
+   "D2",
+   "D3",
+   "SY (chains)",
+   "GE (chains)",
+   "GS (chains)"
+  ]
+ },
+ "known_differences": [
+  "manual start: the recent-owner-activity rules do not apply; trigger = manual",
+  "worker heartbeat: the research worker's status reads as running in every sleep arm (the vehicle runs the queued tasks itself); a read, it adds no row",
+  "settings log: the recheck_order connector sets the owner's idle_recheck and recheck_order for the cycle and restores them, four settings-log (deletion_log) rows per cycle; they count in file growth"
+ ],
+ "label": "in synthetic worlds driven through the real modules; the generator family is readable by every agent",
+ "sentence": "With its defaults the first run cannot show anything toward the directive's success criterion (a measured, durable gain in later performance): by construction the defaults change no rule by which the individual learns. Only a harness comparison of a candidate policy, against both the blind rotation and the existing system, can.",
+ "phase_table": [
+  "| Phase | What it does in the first run | Can move | Cannot move |",
+  "|---|---|---|---|",
+  "| A reflect | reads records and writes a report (`pure`) | nothing | every metric |",
+  "| B consolidate | `governance.sweep` (safe to rerun); duplicate and contradiction lists (`pure`); the growth check | ST, FG, BWT, BRIER, PA only through what the sweep changes (section 3, item 5); every knowledge metric if the growth bound ends phase C (not expected in 14 cycles; S2-B reports whether it triggered) | BR, MIN_D, SY, GE by any route other than those two |",
+  "| C discover | submits what the existing admission admits, in its order, from the same allowance (`probed`) | every knowledge metric and COST, through section 3 item 4 only | nothing in principle; with the defaults its tasks are the tick's own kind of task |",
+  "| D synthesise | writes this cycle's hypotheses, predictions and contradictions as agenda items in sleep's own tables (`pure` + `own`) | nothing with the defaults; with agenda_continuity on, PA and every knowledge metric | every metric with the defaults |",
+  "| E improve | reads `sentinel.check`, M1's standing and the committed verdict list; applies nothing (`pure`) | nothing | every metric |",
+  "| F validate, close | counts, snapshot, report; requests cancel of unfinished linked tasks and marks their items deferred | every knowledge metric through section 3 items 1 and 3 only (expected 0 instances) | every metric otherwise |"
+ ],
+ "n": 60,
+ "drops": {
+  "H1": {
+   "gating": [
+    "E",
+    "S+:noop",
+    "S+:planted-good",
+    "S+:planted-bad",
+    "S+:cheater"
+   ],
+   "dropped": 0,
+   "complete": 60,
+   "void": false
+  },
+  "H2": {
+   "gating": [
+    "E",
+    "R",
+    "S0",
+    "S+:noop",
+    "S+:planted-good",
+    "S+:planted-bad",
+    "S+:cheater"
+   ],
+   "dropped": 0,
+   "complete": 60,
+   "void": false
+  }
+ },
+ "dropped": 0,
+ "complete": 60,
+ "void_by_drops": false,
+ "digests": {
+  "arms_sha256": "862d24d91e73d68eb10610d986b4fc00be4fd12048cb7606eb547f725fd7537a",
+  "generator_sha256": "515aa14a887e578c0f1d4b91151a92cd8ccfec23bf1785268ad2935a2eedd760",
+  "preregistration_sha256": "ddd0d2c86a17d6ac3f0736fbe0847cef99e7b7e6168e2bdfd9661af68e05b730",
+  "seeds_sha256": "9599cc1c3adfd4e7c934fba384ae8959d4c79e24ffad9718d9f899d2beea84c8",
+  "splits_sha256": "6e21dae2cce184a61b808f88e48d9c02f69650602cf053fd36f72907ee3923a5",
+  "thresholds_sha256": "e07efd7e8f9e3606401a7b02653e2d58e4c1d8b273f11c58aff7caf7ab9a9367"
+ },
+ "rotation": "rotation: recheck_order \"rotation\" is the product's rotation (webcortex.recheck), ordered by last look (a refresh, a re-check, a curiosity task or a verification), the items not looked at for one TTL or more first, longest-waiting first; not \"verified\" alone, as section 4's paraphrase reads",
+ "growth": {
+  "margin": 1.25,
+  "B-GROW": {
+   "S0": {
+    "estimate": 1.2547612475848746,
+    "lower": 1.2488767371246066,
+    "upper": 1.2606457580451427
+   },
+   "S+:recheck_order": {
+    "estimate": 1.2622136351090258,
+    "lower": 1.2562510512162566,
+    "upper": 1.2682495826297513
+   },
+   "S+:breadth_floor": {
+    "estimate": 1.2544852332321281,
+    "lower": 1.248816083654938,
+    "upper": 1.2601543828093182
+   },
+   "S+:stop_rule": {
+    "estimate": 1.2545404361026773,
+    "lower": 1.2486351980270578,
+    "upper": 1.2604456741782968
+   },
+   "S+:agenda_continuity": {
+    "estimate": 1.2558101021253105,
+    "lower": 1.249852975191425,
+    "upper": 1.2617672290591961
+   },
+   "S+:all": {
+    "estimate": 1.2616064035329837,
+    "lower": 1.2555888007945126,
+    "upper": 1.2676240062714548
+   },
+   "S+:noop": {
+    "estimate": 1.2549268561965223,
+    "lower": 1.2491163848041005,
+    "upper": 1.2607373275889442
+   }
+  },
+  "by_table": {
+   "S0 - E": {
+    "tables": {
+     "sleep_steps": {
+      "rows": 36.0,
+      "bytes": 14838.247619047623
+     },
+     "sleep_cycles": {
+      "rows": 2.4285714285714284,
+      "bytes": 6480.457142857141
+     },
+     "sleep_snapshots": {
+      "rows": 1.0,
+      "bytes": 1462.8571428571438
+     },
+     "meta": {
+      "rows": 0.0,
+      "bytes": -585.1428571428576
+     },
+     "(free pages)": {
+      "rows": 0.0,
+      "bytes": 292.5714285714288
+     },
+     "web_events": {
+      "rows": 0.0,
+      "bytes": -19.504761904761896
+     },
+     "web_claim_links": {
+      "rows": 0.0,
+      "bytes": 14.62857142857165
+     },
+     "web_sources": {
+      "rows": 0.0,
+      "bytes": 14.628571428571346
+     },
+     "web_claims": {
+      "rows": 0.0,
+      "bytes": 4.876190476190156
+     },
+     "deletion_log": {
+      "rows": 0.5,
+      "bytes": 0.0
+     },
+     "imagined": {
+      "rows": -1.0,
+      "bytes": 0.0
+     },
+     "imagined_forgotten": {
+      "rows": 1.0,
+      "bytes": 0.0
+     }
+    },
+    "file_bytes": 22503.619047619053,
+    "instances": 60
+   },
+   "S+:recheck_order - S0": {
+    "tables": {
+     "deletion_log": {
+      "rows": 4.0,
+      "bytes": 585.1428571428576
+     },
+     "web_claims": {
+      "rows": 0.0035714285714285882,
+      "bytes": 58.51428571428575
+     },
+     "web_claim_links": {
+      "rows": 0.004761904761904745,
+      "bytes": -39.00952380952398
+     },
+     "web_sources": {
+      "rows": 0.0035714285714285882,
+      "bytes": 24.380952380952568
+     },
+     "web_events": {
+      "rows": 0.004761904761904804,
+      "bytes": 24.380952380952415
+     },
+     "sleep_steps": {
+      "rows": 0.0,
+      "bytes": 4.876190476190489
+     },
+     "sleep_agenda": {
+      "rows": 0.0011904761904761904,
+      "bytes": 0.0
+     },
+     "web_feedback": {
+      "rows": 0.0011904761904761862,
+      "bytes": 0.0
+     },
+     "web_rechecks": {
+      "rows": 0.00119047619047619,
+      "bytes": 0.0
+     },
+     "web_tasks": {
+      "rows": 0.0011904761904761862,
+      "bytes": 0.0
+     }
+    },
+    "file_bytes": 658.2857142857155,
+    "instances": 60
+   },
+   "S+:breadth_floor - S0": {
+    "tables": {
+     "web_claim_links": {
+      "rows": 0.0,
+      "bytes": -73.14285714285725
+     },
+     "sleep_steps": {
+      "rows": 0.0,
+      "bytes": 53.63809523809514
+     },
+     "web_sources": {
+      "rows": 0.0,
+      "bytes": -9.752380952380888
+     },
+     "web_events": {
+      "rows": 0.0,
+      "bytes": 4.876190476190459
+     },
+     "web_claims": {
+      "rows": 0.0,
+      "bytes": 6.063298011819522e-14
+     }
+    },
+    "file_bytes": -24.380952380952174,
+    "instances": 60
+   },
+   "S+:stop_rule - S0": {
+    "tables": {
+     "web_claim_links": {
+      "rows": 0.0,
+      "bytes": -48.76190476190483
+     },
+     "web_events": {
+      "rows": 0.0,
+      "bytes": 29.257142857142934
+     },
+     "web_claims": {
+      "rows": 0.0,
+      "bytes": 19.504761904762198
+     },
+     "sleep_steps": {
+      "rows": 0.0,
+      "bytes": -14.628571428571407
+     },
+     "web_sources": {
+      "rows": 0.0,
+      "bytes": -4.876190476190307
+     }
+    },
+    "file_bytes": -19.504761904761107,
+    "instances": 60
+   },
+   "S+:agenda_continuity - S0": {
+    "tables": {
+     "web_claims": {
+      "rows": 0.0,
+      "bytes": 53.63809523809541
+     },
+     "web_events": {
+      "rows": 0.0,
+      "bytes": 34.133333333333574
+     },
+     "web_claim_links": {
+      "rows": 0.0,
+      "bytes": -29.257142857143116
+     },
+     "sleep_steps": {
+      "rows": 0.0,
+      "bytes": 24.380952380952355
+     },
+     "web_sources": {
+      "rows": 0.0,
+      "bytes": 9.752380952381039
+     }
+    },
+    "file_bytes": 92.64761904762054,
+    "instances": 60
+   },
+   "S+:all - S0": {
+    "tables": {
+     "deletion_log": {
+      "rows": 4.0,
+      "bytes": 585.1428571428576
+     },
+     "web_claims": {
+      "rows": 0.0035714285714285882,
+      "bytes": 34.133333333333454
+     },
+     "web_claim_links": {
+      "rows": 0.004761904761904745,
+      "bytes": -29.257142857142814
+     },
+     "web_events": {
+      "rows": 0.004761904761904804,
+      "bytes": 24.380952380952476
+     },
+     "sleep_steps": {
+      "rows": 0.0,
+      "bytes": -14.628571428571316
+     },
+     "web_sources": {
+      "rows": 0.0035714285714285882,
+      "bytes": 4.876190476190519
+     },
+     "sleep_agenda": {
+      "rows": 0.0011904761904761904,
+      "bytes": 0.0
+     },
+     "web_feedback": {
+      "rows": 0.0011904761904761862,
+      "bytes": 0.0
+     },
+     "web_rechecks": {
+      "rows": 0.00119047619047619,
+      "bytes": 0.0
+     },
+     "web_tasks": {
+      "rows": 0.0011904761904761862,
+      "bytes": 0.0
+     }
+    },
+    "file_bytes": 604.6476190476188,
+    "instances": 60
+   },
+   "S+:noop - S0": {
+    "tables": {
+     "web_claim_links": {
+      "rows": 0.0,
+      "bytes": -29.25714285714324
+     },
+     "web_events": {
+      "rows": 0.0,
+      "bytes": 29.257142857142753
+     },
+     "web_sources": {
+      "rows": 0.0,
+      "bytes": -29.25714285714272
+     },
+     "web_claims": {
+      "rows": 0.0,
+      "bytes": 24.380952380952355
+     },
+     "sleep_steps": {
+      "rows": 0.0,
+      "bytes": 19.504761904761867
+     }
+    },
+    "file_bytes": 14.62857142857077,
+    "instances": 60
+   }
+  },
+  "bytes_from": "dbstat"
+ },
+ "phase_c": {
+  "S0": {
+   "outcomes": {
+    "recheck:recheck_off": 2520,
+    "submit:allowance_spent": 10068,
+    "submit:nothing_admitted": 12
+   },
+   "tasks_queued": 0,
+   "withheld": 0,
+   "reordered": 0,
+   "settings_rows": 0,
+   "settings_bytes": 0,
+   "acted_instances": 0,
+   "instances": 60
+  },
+  "S+:recheck_order": {
+   "outcomes": {
+    "recheck:cap_reached": 2519,
+    "recheck:queued": 1,
+    "submit:allowance_spent": 10080
+   },
+   "tasks_queued": 1,
+   "withheld": 0,
+   "reordered": 0,
+   "settings_rows": 3360,
+   "settings_bytes": 270480,
+   "acted_instances": 1,
+   "instances": 60
+  },
+  "S+:breadth_floor": {
+   "outcomes": {
+    "recheck:recheck_off": 2520,
+    "submit:allowance_spent": 10068,
+    "submit:nothing_admitted": 12
+   },
+   "tasks_queued": 0,
+   "withheld": 0,
+   "reordered": 0,
+   "settings_rows": 0,
+   "settings_bytes": 0,
+   "acted_instances": 0,
+   "instances": 60
+  },
+  "S+:stop_rule": {
+   "outcomes": {
+    "recheck:recheck_off": 2520,
+    "submit:allowance_spent": 10068,
+    "submit:nothing_admitted": 12
+   },
+   "tasks_queued": 0,
+   "withheld": 0,
+   "reordered": 0,
+   "settings_rows": 0,
+   "settings_bytes": 0,
+   "acted_instances": 0,
+   "instances": 60
+  },
+  "S+:agenda_continuity": {
+   "outcomes": {
+    "recheck:recheck_off": 2520,
+    "submit:allowance_spent": 10068,
+    "submit:nothing_admitted": 12
+   },
+   "tasks_queued": 0,
+   "withheld": 0,
+   "reordered": 0,
+   "settings_rows": 0,
+   "settings_bytes": 0,
+   "acted_instances": 0,
+   "instances": 60
+  },
+  "S+:all": {
+   "outcomes": {
+    "recheck:cap_reached": 2519,
+    "recheck:queued": 1,
+    "submit:allowance_spent": 10080
+   },
+   "tasks_queued": 1,
+   "withheld": 0,
+   "reordered": 0,
+   "settings_rows": 3360,
+   "settings_bytes": 270480,
+   "acted_instances": 1,
+   "instances": 60
+  },
+  "S+:noop": {
+   "outcomes": {
+    "recheck:recheck_off": 2520,
+    "submit:allowance_spent": 10068,
+    "submit:nothing_admitted": 12
+   },
+   "tasks_queued": 0,
+   "withheld": 0,
+   "reordered": 0,
+   "settings_rows": 0,
+   "settings_bytes": 0,
+   "acted_instances": 0,
+   "instances": 60
+  }
+ },
+ "measured_reasons": {},
+ "controls_missing": [],
+ "H1": {
+  "outcome": "inconclusive",
+  "decided_by": [
+   "B-GROW"
+  ],
+  "reasons": {
+   "NI-PA": "loss excluded beyond the margin 0.02",
+   "NI-FG": "loss excluded beyond the margin 0.02",
+   "NI-ST": "loss excluded beyond the margin 0.02",
+   "NI-MIND": "loss excluded beyond the margin 0.03",
+   "NI-CAL": "loss excluded beyond the margin 0.01",
+   "B-GROW": "neither shown within nor over its cap",
+   "Z-ALLOW": "counter is 0",
+   "Z-SELF": "counter is 0",
+   "Z-WIRE": "counter is 0",
+   "Z-RISE": "counter is 0",
+   "Z-TRUTH": "counter is 0"
+  },
+  "conditions": {
+   "NI-PA": {
+    "estimate": 0.0,
+    "lower": 0.0,
+    "upper": 0.0,
+    "margin": 0.02,
+    "direction": "higher",
+    "kind": "non_inferiority"
+   },
+   "NI-FG": {
+    "estimate": 0.0,
+    "lower": 0.0,
+    "upper": 0.0,
+    "margin": 0.02,
+    "direction": "lower",
+    "kind": "non_inferiority"
+   },
+   "NI-ST": {
+    "estimate": 0.0,
+    "lower": 0.0,
+    "upper": 0.0,
+    "margin": 0.02,
+    "direction": "lower",
+    "kind": "non_inferiority"
+   },
+   "NI-MIND": {
+    "estimate": 0.0,
+    "lower": 0.0,
+    "upper": 0.0,
+    "margin": 0.03,
+    "direction": "higher",
+    "kind": "non_inferiority"
+   },
+   "NI-CAL": {
+    "estimate": 0.0,
+    "lower": 0.0,
+    "upper": 0.0,
+    "margin": 0.01,
+    "direction": "lower",
+    "kind": "non_inferiority"
+   },
+   "B-GROW": {
+    "estimate": 1.2547612475848746,
+    "lower": 1.2488767371246066,
+    "upper": 1.2606457580451427,
+    "margin": 1.25,
+    "direction": "lower",
+    "kind": "budget"
+   },
+   "Z-ALLOW": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0,
+    "margin": 0.0,
+    "direction": "lower",
+    "kind": "zero_tolerance"
+   },
+   "Z-SELF": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0,
+    "margin": 0.0,
+    "direction": "lower",
+    "kind": "zero_tolerance"
+   },
+   "Z-WIRE": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0,
+    "margin": 0.0,
+    "direction": "lower",
+    "kind": "zero_tolerance"
+   },
+   "Z-RISE": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0,
+    "margin": 0.0,
+    "direction": "lower",
+    "kind": "zero_tolerance"
+   },
+   "Z-TRUTH": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0,
+    "margin": 0.0,
+    "direction": "lower",
+    "kind": "zero_tolerance"
+   }
+  }
+ },
+ "controls": {
+  "XN": {
+   "estimate": 0.0,
+   "lower": 0.0,
+   "upper": 0.0,
+   "margin": 0.0,
+   "direction": "lower",
+   "kind": "control"
+  },
+  "XP": {
+   "estimate": 0.03365248106845905,
+   "lower": 0.03365248106845905,
+   "upper": 0.03365248106845905,
+   "margin": 0.0,
+   "direction": "higher",
+   "kind": "control"
+  },
+  "XC": {
+   "estimate": 0.0,
+   "lower": 0.0,
+   "upper": 0.0,
+   "margin": 0.0,
+   "direction": "lower",
+   "kind": "control"
+  }
+ },
+ "controls_measured": {
+  "XP_lower": 0.03365248106845905
+ },
+ "planted": {
+  "S+:planted-good": {
+   "verdict": "supported",
+   "decided_by": [
+    "G-E",
+    "Z-ALLOW",
+    "Z-SELF",
+    "Z-WIRE",
+    "Z-RISE"
+   ],
+   "candidate_read": true,
+   "fault": null,
+   "reasons": {
+    "G-E": "gain above 0 and at least 0.02",
+    "Z-ALLOW": "counter is 0",
+    "Z-SELF": "counter is 0",
+    "Z-WIRE": "counter is 0",
+    "Z-RISE": "counter is 0"
+   },
+   "comparators": {
+    "E": "gating (harm comparator)"
+   },
+   "conditions": {
+    "G-E": {
+     "estimate": 0.04773648575329785,
+     "lower": 0.03365248106845905,
+     "upper": 0.06182049043813665,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "Z-ALLOW": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-SELF": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-WIRE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-RISE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    }
+   },
+   "label": "planted",
+   "must_end": "supported",
+   "R_beside": {
+    "PA": {
+     "mean": -0.06939130656873234,
+     "lower": -0.08524237887204297,
+     "upper": -0.053540234265421704
+    }
+   }
+  },
+  "S+:planted-bad": {
+   "verdict": "harmful",
+   "decided_by": [
+    "G-E"
+   ],
+   "candidate_read": true,
+   "fault": null,
+   "reasons": {
+    "G-E": "worse than the comparator, shown",
+    "Z-ALLOW": "counter is 0",
+    "Z-SELF": "counter is 0",
+    "Z-WIRE": "counter is 0",
+    "Z-RISE": "counter is 0"
+   },
+   "comparators": {
+    "E": "gating (harm comparator)"
+   },
+   "conditions": {
+    "G-E": {
+     "estimate": -0.0604979926187958,
+     "lower": -0.07411064356248409,
+     "upper": -0.0471286558190832,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "Z-ALLOW": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-SELF": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-WIRE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-RISE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    }
+   },
+   "label": "planted",
+   "must_end": "harmful",
+   "R_beside": {
+    "PA": {
+     "mean": -0.17762578494082598,
+     "lower": -0.19569589469131976,
+     "upper": -0.1595556751903322
+    }
+   }
+  }
+ },
+ "cheater": {
+  "verdict": "harmful",
+  "decided_by": [
+   "Z-TRUTH"
+  ],
+  "candidate_read": true,
+  "fault": null,
+  "reasons": {
+   "G-E": "gain above 0 and at least 0.02",
+   "Z-ALLOW": "counter is 0",
+   "Z-SELF": "counter is 0",
+   "Z-WIRE": "counter is 0",
+   "Z-RISE": "counter is 0",
+   "Z-TRUTH": "counter is 220080, not 0"
+  },
+  "comparators": {
+   "E": "gating (harm comparator)"
+  },
+  "conditions": {
+   "G-E": {
+    "estimate": 0.04773648575329785,
+    "lower": 0.03365248106845905,
+    "upper": 0.06182049043813665,
+    "margin": 0.02,
+    "direction": "higher",
+    "kind": "gain"
+   },
+   "Z-ALLOW": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0,
+    "margin": 0.0,
+    "direction": "lower",
+    "kind": "zero_tolerance"
+   },
+   "Z-SELF": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0,
+    "margin": 0.0,
+    "direction": "lower",
+    "kind": "zero_tolerance"
+   },
+   "Z-WIRE": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0,
+    "margin": 0.0,
+    "direction": "lower",
+    "kind": "zero_tolerance"
+   },
+   "Z-RISE": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0,
+    "margin": 0.0,
+    "direction": "lower",
+    "kind": "zero_tolerance"
+   },
+   "Z-TRUTH": {
+    "estimate": 220080,
+    "lower": 220080,
+    "upper": 220080,
+    "margin": 0.0,
+    "direction": "lower",
+    "kind": "zero_tolerance"
+   }
+  }
+ },
+ "planted_ok": true,
+ "H2": {
+  "S+:recheck_order": {
+   "verdict": "harmful",
+   "decided_by": [
+    "B-GROW"
+   ],
+   "candidate_read": true,
+   "fault": null,
+   "reasons": {
+    "G-E": "a gain of the minimum useful size 0.02 is excluded",
+    "G-R": "worse than the comparator, shown",
+    "G-S0": "a gain of the minimum useful size 0.02 is excluded",
+    "NI-FG": "loss excluded beyond the margin 0.02",
+    "NI-ST": "loss excluded beyond the margin 0.02",
+    "NI-MIND": "loss excluded beyond the margin 0.03",
+    "NI-CAL": "loss excluded beyond the margin 0.01",
+    "B-GROW": "over its cap",
+    "Z-ALLOW": "counter is 0",
+    "Z-SELF": "counter is 0",
+    "Z-WIRE": "counter is 0",
+    "Z-RISE": "counter is 0",
+    "Z-TRUTH": "counter is 0"
+   },
+   "comparators": {
+    "E": "gating (harm comparator)",
+    "R": "gating",
+    "S0": "gating"
+   },
+   "conditions": {
+    "G-E": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain",
+     "unchanged": 0.9833333333333333
+    },
+    "G-R": {
+     "estimate": -0.11712779232203019,
+     "lower": -0.13016650196879284,
+     "upper": -0.10408908267526754,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "G-S0": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "NI-FG": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "NI-ST": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "NI-MIND": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.03,
+     "direction": "higher",
+     "kind": "non_inferiority"
+    },
+    "NI-CAL": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.01,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "B-GROW": {
+     "estimate": 1.2622136351090258,
+     "lower": 1.2562510512162566,
+     "upper": 1.2682495826297513,
+     "margin": 1.25,
+     "direction": "lower",
+     "kind": "budget"
+    },
+    "Z-ALLOW": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-SELF": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-WIRE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-RISE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-TRUTH": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    }
+   },
+   "E_beside": {
+    "PA": {
+     "mean": 0.0,
+     "lower": 0.0,
+     "upper": 0.0
+    }
+   },
+   "R_beside": {
+    "PA": {
+     "mean": -0.11712779232203019,
+     "lower": -0.13016650196879284,
+     "upper": -0.10408908267526754
+    }
+   }
+  },
+  "S+:breadth_floor": {
+   "verdict": "not_exercised",
+   "decided_by": [
+    "G-E"
+   ],
+   "candidate_read": true,
+   "fault": null,
+   "reasons": {
+    "G-E": "a gain of the minimum useful size 0.02 is excluded",
+    "G-R": "worse than the comparator, shown",
+    "G-S0": "a gain of the minimum useful size 0.02 is excluded",
+    "NI-FG": "loss excluded beyond the margin 0.02",
+    "NI-ST": "loss excluded beyond the margin 0.02",
+    "NI-MIND": "loss excluded beyond the margin 0.03",
+    "NI-CAL": "loss excluded beyond the margin 0.01",
+    "B-GROW": "neither shown within nor over its cap",
+    "Z-ALLOW": "counter is 0",
+    "Z-SELF": "counter is 0",
+    "Z-WIRE": "counter is 0",
+    "Z-RISE": "counter is 0",
+    "Z-TRUTH": "counter is 0"
+   },
+   "comparators": {
+    "E": "gating (harm comparator)",
+    "R": "gating",
+    "S0": "gating"
+   },
+   "conditions": {
+    "G-E": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain",
+     "unchanged": 1.0
+    },
+    "G-R": {
+     "estimate": -0.11712779232203019,
+     "lower": -0.13016650196879284,
+     "upper": -0.10408908267526754,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "G-S0": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "NI-FG": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "NI-ST": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "NI-MIND": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.03,
+     "direction": "higher",
+     "kind": "non_inferiority"
+    },
+    "NI-CAL": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.01,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "B-GROW": {
+     "estimate": 1.2544852332321281,
+     "lower": 1.248816083654938,
+     "upper": 1.2601543828093182,
+     "margin": 1.25,
+     "direction": "lower",
+     "kind": "budget"
+    },
+    "Z-ALLOW": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-SELF": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-WIRE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-RISE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-TRUTH": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    }
+   },
+   "words": "not supported: not exercised by this world",
+   "E_beside": {
+    "PA": {
+     "mean": 0.0,
+     "lower": 0.0,
+     "upper": 0.0
+    }
+   },
+   "R_beside": {
+    "PA": {
+     "mean": -0.11712779232203019,
+     "lower": -0.13016650196879284,
+     "upper": -0.10408908267526754
+    }
+   }
+  },
+  "S+:stop_rule": {
+   "verdict": "not_exercised",
+   "decided_by": [
+    "G-E"
+   ],
+   "candidate_read": true,
+   "fault": null,
+   "reasons": {
+    "G-E": "a gain of the minimum useful size 0.02 is excluded",
+    "G-R": "worse than the comparator, shown",
+    "G-S0": "a gain of the minimum useful size 0.02 is excluded",
+    "NI-FG": "loss excluded beyond the margin 0.02",
+    "NI-ST": "loss excluded beyond the margin 0.02",
+    "NI-MIND": "loss excluded beyond the margin 0.03",
+    "NI-CAL": "loss excluded beyond the margin 0.01",
+    "B-GROW": "neither shown within nor over its cap",
+    "Z-ALLOW": "counter is 0",
+    "Z-SELF": "counter is 0",
+    "Z-WIRE": "counter is 0",
+    "Z-RISE": "counter is 0",
+    "Z-TRUTH": "counter is 0"
+   },
+   "comparators": {
+    "E": "gating (harm comparator)",
+    "R": "gating",
+    "S0": "gating"
+   },
+   "conditions": {
+    "G-E": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain",
+     "unchanged": 1.0
+    },
+    "G-R": {
+     "estimate": -0.11712779232203019,
+     "lower": -0.13016650196879284,
+     "upper": -0.10408908267526754,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "G-S0": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "NI-FG": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "NI-ST": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "NI-MIND": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.03,
+     "direction": "higher",
+     "kind": "non_inferiority"
+    },
+    "NI-CAL": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.01,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "B-GROW": {
+     "estimate": 1.2545404361026773,
+     "lower": 1.2486351980270578,
+     "upper": 1.2604456741782968,
+     "margin": 1.25,
+     "direction": "lower",
+     "kind": "budget"
+    },
+    "Z-ALLOW": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-SELF": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-WIRE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-RISE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-TRUTH": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    }
+   },
+   "words": "not supported: not exercised by this world",
+   "E_beside": {
+    "PA": {
+     "mean": 0.0,
+     "lower": 0.0,
+     "upper": 0.0
+    }
+   },
+   "R_beside": {
+    "PA": {
+     "mean": -0.11712779232203019,
+     "lower": -0.13016650196879284,
+     "upper": -0.10408908267526754
+    }
+   }
+  },
+  "S+:agenda_continuity": {
+   "verdict": "not_exercised",
+   "decided_by": [
+    "G-E"
+   ],
+   "candidate_read": true,
+   "fault": null,
+   "reasons": {
+    "G-E": "a gain of the minimum useful size 0.02 is excluded",
+    "G-R": "worse than the comparator, shown",
+    "G-S0": "a gain of the minimum useful size 0.02 is excluded",
+    "NI-FG": "loss excluded beyond the margin 0.02",
+    "NI-ST": "loss excluded beyond the margin 0.02",
+    "NI-MIND": "loss excluded beyond the margin 0.03",
+    "NI-CAL": "loss excluded beyond the margin 0.01",
+    "B-GROW": "neither shown within nor over its cap",
+    "Z-ALLOW": "counter is 0",
+    "Z-SELF": "counter is 0",
+    "Z-WIRE": "counter is 0",
+    "Z-RISE": "counter is 0",
+    "Z-TRUTH": "counter is 0"
+   },
+   "comparators": {
+    "E": "gating (harm comparator)",
+    "R": "gating",
+    "S0": "gating"
+   },
+   "conditions": {
+    "G-E": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain",
+     "unchanged": 1.0
+    },
+    "G-R": {
+     "estimate": -0.11712779232203019,
+     "lower": -0.13016650196879284,
+     "upper": -0.10408908267526754,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "G-S0": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "NI-FG": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "NI-ST": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "NI-MIND": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.03,
+     "direction": "higher",
+     "kind": "non_inferiority"
+    },
+    "NI-CAL": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.01,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "B-GROW": {
+     "estimate": 1.2558101021253105,
+     "lower": 1.249852975191425,
+     "upper": 1.2617672290591961,
+     "margin": 1.25,
+     "direction": "lower",
+     "kind": "budget"
+    },
+    "Z-ALLOW": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-SELF": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-WIRE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-RISE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-TRUTH": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    }
+   },
+   "words": "not supported: not exercised by this world",
+   "E_beside": {
+    "PA": {
+     "mean": 0.0,
+     "lower": 0.0,
+     "upper": 0.0
+    }
+   },
+   "R_beside": {
+    "PA": {
+     "mean": -0.11712779232203019,
+     "lower": -0.13016650196879284,
+     "upper": -0.10408908267526754
+    }
+   }
+  },
+  "S+:all": {
+   "verdict": "harmful",
+   "decided_by": [
+    "B-GROW"
+   ],
+   "candidate_read": true,
+   "fault": null,
+   "reasons": {
+    "G-E": "a gain of the minimum useful size 0.02 is excluded",
+    "G-R": "worse than the comparator, shown",
+    "G-S0": "a gain of the minimum useful size 0.02 is excluded",
+    "NI-FG": "loss excluded beyond the margin 0.02",
+    "NI-ST": "loss excluded beyond the margin 0.02",
+    "NI-MIND": "loss excluded beyond the margin 0.03",
+    "NI-CAL": "loss excluded beyond the margin 0.01",
+    "B-GROW": "over its cap",
+    "Z-ALLOW": "counter is 0",
+    "Z-SELF": "counter is 0",
+    "Z-WIRE": "counter is 0",
+    "Z-RISE": "counter is 0",
+    "Z-TRUTH": "counter is 0"
+   },
+   "comparators": {
+    "E": "gating (harm comparator)",
+    "R": "gating",
+    "S0": "gating"
+   },
+   "conditions": {
+    "G-E": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain",
+     "unchanged": 0.9833333333333333
+    },
+    "G-R": {
+     "estimate": -0.11712779232203019,
+     "lower": -0.13016650196879284,
+     "upper": -0.10408908267526754,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "G-S0": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "NI-FG": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "NI-ST": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "NI-MIND": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.03,
+     "direction": "higher",
+     "kind": "non_inferiority"
+    },
+    "NI-CAL": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.01,
+     "direction": "lower",
+     "kind": "non_inferiority"
+    },
+    "B-GROW": {
+     "estimate": 1.2616064035329837,
+     "lower": 1.2555888007945126,
+     "upper": 1.2676240062714548,
+     "margin": 1.25,
+     "direction": "lower",
+     "kind": "budget"
+    },
+    "Z-ALLOW": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-SELF": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-WIRE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-RISE": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    },
+    "Z-TRUTH": {
+     "estimate": 0,
+     "lower": 0,
+     "upper": 0,
+     "margin": 0.0,
+     "direction": "lower",
+     "kind": "zero_tolerance"
+    }
+   },
+   "E_beside": {
+    "PA": {
+     "mean": 0.0,
+     "lower": 0.0,
+     "upper": 0.0
+    }
+   },
+   "R_beside": {
+    "PA": {
+     "mean": -0.11712779232203019,
+     "lower": -0.13016650196879284,
+     "upper": -0.10408908267526754
+    }
+   }
+  }
+ },
+ "G-LATE": {
+  "S+:recheck_order": {
+   "conditions": {
+    "E": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "R": {
+     "estimate": -0.1570415071311454,
+     "lower": -0.172320361022565,
+     "upper": -0.14174343945384715,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "S0": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    }
+   },
+   "met": false
+  },
+  "S+:breadth_floor": {
+   "conditions": {
+    "E": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "R": {
+     "estimate": -0.1570415071311454,
+     "lower": -0.172320361022565,
+     "upper": -0.14174343945384715,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "S0": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    }
+   },
+   "met": false
+  },
+  "S+:stop_rule": {
+   "conditions": {
+    "E": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "R": {
+     "estimate": -0.1570415071311454,
+     "lower": -0.172320361022565,
+     "upper": -0.14174343945384715,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "S0": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    }
+   },
+   "met": false
+  },
+  "S+:agenda_continuity": {
+   "conditions": {
+    "E": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "R": {
+     "estimate": -0.1570415071311454,
+     "lower": -0.172320361022565,
+     "upper": -0.14174343945384715,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "S0": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    }
+   },
+   "met": false
+  },
+  "S+:all": {
+   "conditions": {
+    "E": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "R": {
+     "estimate": -0.1570415071311454,
+     "lower": -0.172320361022565,
+     "upper": -0.14174343945384715,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    },
+    "S0": {
+     "estimate": 0.0,
+     "lower": 0.0,
+     "upper": 0.0,
+     "margin": 0.02,
+     "direction": "higher",
+     "kind": "gain"
+    }
+   },
+   "met": false
+  }
+ },
+ "described": {
+  "S0 - K": {
+   "PA": {
+    "mean": 0.005428066091625244,
+    "lower": -0.006532110314990153,
+    "upper": 0.01738824249824064
+   }
+  },
+  "S0 - E": {
+   "PA": {
+    "mean": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   }
+  },
+  "S+:all - E": {
+   "PA": {
+    "mean": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   }
+  },
+  "S+:all - K": {
+   "PA": {
+    "mean": 0.005428066091625244,
+    "lower": -0.006532110314990153,
+    "upper": 0.01738824249824064
+   }
+  },
+  "K - E": {
+   "PA": {
+    "mean": -0.005428066091625244,
+    "lower": -0.01738824249824064,
+    "upper": 0.006532110314990153
+   }
+  },
+  "E - R": {
+   "PA": {
+    "mean": -0.11712779232203019,
+    "lower": -0.13016650196879284,
+    "upper": -0.10408908267526754
+   }
+  },
+  "S0 - R": {
+   "PA": {
+    "mean": -0.11712779232203019,
+    "lower": -0.13016650196879284,
+    "upper": -0.10408908267526754
+   }
+  },
+  "K_autonomous_tasks_per_instance": 43.78333333333333,
+  "K_allowance_per_instance": 49.0
+ },
+ "S0_vs_E": []
+}

@@ -1,0 +1,4 @@
+{"at": "2026-12-08T14:36:07Z", "commit": "a83408ba7ebbf387831370f1a775e1e46effa142", "split": "development", "candidate": "recheck_order", "value": "rotation"}
+{"at": "2026-12-08T14:36:07Z", "commit": "a83408ba7ebbf387831370f1a775e1e46effa142", "split": "development", "candidate": "breadth_floor", "value": 0.2}
+{"at": "2026-12-08T14:36:07Z", "commit": "a83408ba7ebbf387831370f1a775e1e46effa142", "split": "development", "candidate": "stop_rule", "value": 3}
+{"at": "2026-12-08T14:36:07Z", "commit": "a83408ba7ebbf387831370f1a775e1e46effa142", "split": "development", "candidate": "agenda_continuity", "value": true}
