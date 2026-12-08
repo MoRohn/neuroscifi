@@ -136,7 +136,7 @@ def _modules(path):
 
 def test_the_scans_read_the_package():
     assert {p.name for p in SLEEP} >= {"cycle.py", "admit.py", "foreground.py", "cli.py", "refs.py", "config.py",
-                                       "window.py"}
+                                       "window.py", "phases.py", "agenda.py", "snapshot.py", "report.py"}
 
 
 @pytest.mark.parametrize("path", [SRC / "instance" / "store.py", SRC / "instance" / "schema.py",
@@ -151,9 +151,48 @@ def test_sleep_imports_no_measurement_and_no_model_and_only_literal_imports(path
     assert not [m for m in modules if m.startswith("neuroscifi.acceptance")]
     assert not [m for m in modules if m.startswith("neuroscifi.inference") and m != "neuroscifi.inference.ledger"]
     assert not [m for m in modules if m.startswith(("neuroscifi.voice", "neuroscifi.webcortex.bench"))]
-    assert not [m for m in modules if m.split(".")[0] in ("importlib", "imp", "runpy", "pkgutil", "zipimport")]
+    # importlib.resources only, in report.py only, to read the one data file shipped in this package (16: phase E's
+    # verdicts): files() of the literal package name and no other attribute of it
+    allowed = {("importlib", "resources")} if path.name == "report.py" else set()
+    assert not [(m, n) for m, n in _imports(path) if m.split(".")[0] in ("importlib", "imp", "runpy", "pkgutil",
+                                                                         "zipimport") and (m, n) not in allowed]
+    assert {(m, n) for m, n in _imports(path) if m.split(".")[0] == "importlib"} == allowed
+    if allowed:
+        tree = _tree(path)
+        bound = _bindings(tree, _package(path))
+        used = [n for n in ast.walk(tree) if isinstance(n, ast.Attribute)
+                and (_dotted(n.value, bound) or "").startswith("importlib")]
+        assert used and all(n.attr == "files" for n in used)
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and any(n.func is u for u in used)]
+        assert calls and all([ast.literal_eval(a) for a in c.args] == ["neuroscifi.sleep"] for c in calls)
     calls = [n for n in ast.walk(_tree(path)) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
     assert not [c for c in calls if c.func.id in ("__import__", "exec", "eval", "compile")]
+
+
+# What sleep may call in the measurement core (16, S1-C rule 6): competence's registry, calibration and retention,
+# the sentinel's check and the status views; and in the orchestrator: queue a task as recheck.submit does (prepare,
+# duplicate, the in-transaction day's count, insert), find it by its tag, read it, cancel it. Nothing else.
+MCS_READS = {"neuroscifi.mcs.competence." + n for n in ("registry", "calibration", "retention", "EXTERNAL_FAMILIES")} \
+    | {"neuroscifi.mcs.sentinel.check", "neuroscifi.mcs.status.plasticity_view"}
+ORCHESTRATOR_CALLS = {"neuroscifi.webcortex.orchestrator." + n for n in (
+    "prepare", "duplicate", "_within_task_count", "insert", "by_request", "get", "cancel")}
+
+
+def _reached(path, prefix):
+    tree = _tree(path)
+    bound = _bindings(tree, _package(path))
+    return {d for n in ast.walk(tree) if isinstance(n, ast.Attribute)
+            for d in [_dotted(n, bound)] if d and d.startswith(prefix) and d.count(".") > prefix.count(".")}
+
+
+@pytest.mark.parametrize("path", SLEEP, ids=lambda p: p.name)
+def test_sleep_reads_mcs_only_through_its_read_functions_and_queues_only_as_recheck_does(path):
+    assert _reached(path, "neuroscifi.mcs.") <= MCS_READS
+    assert _reached(path, "neuroscifi.webcortex.orchestrator.") <= ORCHESTRATOR_CALLS
+    reached = _reached(path, "neuroscifi.webcortex.")
+    assert not {d for d in reached if d.rsplit(".", 1)[-1] in ("submit", "launch", "idle", "reflect", "run")
+                and not d.startswith("neuroscifi.webcortex.recheck.submit")}, reached
+    assert not [m for m in _modules(path) if m.startswith("neuroscifi.acceptance")]
 
 
 @pytest.mark.parametrize("path", SLEEP, ids=lambda p: p.name)
@@ -312,8 +351,8 @@ def test_checked_strict_refuses_free_text_in_values_and_keys(value):
 
 
 def test_checked_strict_allows_fixed_words_references_and_plain_values():
-    value = {"tasks": [f"task:{TASK}", "knowledge:3", "sla_" + "b" * 32], "reason": "work_done",
-             "step": "close.spent", "accepted": 3, "share": 0.5, "on": True, "none": None, "x" * 64: "y" * 64}
+    value = {"tasks": [f"task:{TASK}", "knowledge:3", "sla_" + "b" * 32], "closing": "work_done",
+             "phase": "close", "accepted": 3, "money": 0.5, "exceeded": True, "stop": None, "seen": 1.5}
     assert refs.checked(value, strict=True) is value
     with pytest.raises(ValueError, match="bare_id"):                      # the other rules still hold
         refs.checked([CLAIM], strict=True)

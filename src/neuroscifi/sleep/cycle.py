@@ -55,7 +55,11 @@ register(Step(...)); the closing steps are CLOSING (the built-in steps below, th
           authorizer) and, however it happened, fails the try (pure_wrote)
   own     writes only sleep tables; its writes and its `done` row are one write transaction, interrupted at
           STEP_DEADLINE (a progress handler): it rolls back and the try records `deadline`. Python time spent
-          between its statements is not interrupted, only measured: an own step must do its work in SQL and be short
+          between its statements is not interrupted, only measured: an own step must do its work in SQL and be short.
+          A working own step whose work is not finished yet (the research tasks it harvests still run) returns
+          Wait(result): its writes and its row are committed with the row still `started` (reason `waiting`, the
+          result kept as its cursor), the try is not counted, and the slice ends ("waiting"); the step runs again in
+          the next slice, until it returns its result or the cycle closes
   safe    the function is safe to run twice; it runs with no transaction open, then the `done` row is written
   probed  the `started` row is written first; then the probe ("did it already happen?", over the called module's
           own records) returns the result if it did; only otherwise is the function called; then `done`
@@ -151,7 +155,7 @@ CLOSE_REASONS = (
     "missed",  # a window that passed with no cycle while sleep was on
 )
 # Why a step row is what it is (sleep_steps.reason).
-STEP_REASONS = ("error", "deadline", "pure_wrote", "bad_result", "out_of_tries", "over_deadline")
+STEP_REASONS = ("error", "deadline", "pure_wrote", "bad_result", "out_of_tries", "over_deadline", "waiting")
 CLEAN_GAP = 1800.0  # seconds: two passes of the 15-minute schedulers; a cycle not seen this close to its end was cut
 SETTING_OFF_BY = "sleep:setting_off"  # request_by of the cancel a slice writes when the setting reads off or damaged
 LEASE_SECONDS = 600.0
@@ -160,6 +164,7 @@ STEP_DEADLINE = 5.0  # seconds a local step may take
 TRIES = 3  # tries of a step, at most
 RESIDENT_LIMIT = 2 * 1024**3  # bytes of resident memory at a step boundary above which the slice ends
 PLAN = "neuroscifi.sleep.phases"  # the module that registers the working steps (phases A to F)
+MAX_STEP = 64 - len("slc_") - 32 - 1  # 27: a step word's length, at most (Context.tag fits submit's 64)
 SPENT_KEYS = ("seconds", "tasks", "requests", "bytes", "model_calls", "money")
 _WORD = re.compile(r"[a-z0-9_.-]{1,64}")
 _BY = re.compile(r"[a-z0-9_.:-]{1,64}")
@@ -231,7 +236,9 @@ class Step:
     def __post_init__(self):
         if self.phase not in PHASES + (CLOSE_PHASE,):
             raise ValueError("bad_phase")
-        if not isinstance(self.step, str) or not _WORD.fullmatch(self.step):
+        # at most MAX_STEP characters: the submission tag "<cycle id>:<step>" (37 + len(step)) stays within the
+        # orchestrator's 64 (S1-R security review L1)
+        if not isinstance(self.step, str) or not _WORD.fullmatch(self.step) or len(self.step) > MAX_STEP:
             raise ValueError("bad_step")
         if self.kind not in KINDS:
             raise ValueError("bad_kind")
@@ -241,6 +248,14 @@ class Step:
             raise ValueError("bad_probe")
         if isinstance(self.tries, bool) or not isinstance(self.tries, int) or self.tries < 1:
             raise ValueError("bad_tries")
+
+
+@dataclass(frozen=True)
+class Wait:
+    """What a working `own` step returns while its work is not finished (see the module docstring): `result` is kept
+    as the step's row's result (a cursor of counts and ids), the try is not counted and the slice ends."""
+
+    result: dict
 
 
 @dataclass(frozen=True)
@@ -894,11 +909,17 @@ def _run_step(db, cycle, step, holder, clock) -> str:
                 _fenced(db, cycle_id, holder)
                 _guard(db, began, why)  # it holds the write lock: always interrupted at the deadline
                 try:
-                    result = _result(step.run(ctx))
+                    value = step.run(ctx)
+                    waiting = isinstance(value, Wait) and step.phase != CLOSE_PHASE
+                    result = _result(value.result if waiting else value)
                 finally:
                     _unguard(db)
                 if _monotonic() - began > STEP_DEADLINE:
                     raise _Failed("deadline")
+                if waiting:  # not finished: committed with the row `started`, this try not counted
+                    _write_step(db, cycle_id, step, "started", clock(), tries=tries - 1, reason="waiting",
+                                result=result)
+                    return "waiting"
                 _write_step(db, cycle_id, step, "done", clock(), tries=tries, result=result)
             return "done"
         result = step.probe(ctx) if step.kind == "probed" else None
@@ -1138,6 +1159,8 @@ def _slice(db, cycle_id, holder, now, out) -> dict:
             ran = True
             if done == "deadline":  # never tried again in the same slice
                 return out | {"state": state, "reason": "step_deadline"}
+            if done == "waiting":  # its work goes on outside the slice (research tasks): the next slice looks again
+                return out | {"state": state, "reason": "waiting"}
             if done == "failed":
                 move(db, get(db, cycle_id), "closing", clock(), holder=holder, reason="step_failed")
         elif state == "closing":

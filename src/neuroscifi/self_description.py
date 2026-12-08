@@ -830,6 +830,8 @@ def _build(db, path, now, scope, family, development=False) -> dict:
                                 "counts": g("evidence, web_* and imagined tables", lambda: _provenance_counts(db, now))}
         if development:
             record["development"] = g("mcs.status.section", lambda: _development(db, path, now, scope))
+        if scope == "owner" and _sleep_on(db):    # only while sleep is on: with it off the record is as before
+            record["sleep"] = g("sleep_cycles, sleep_agenda", lambda: _sleep(db, now))
         record["answers"] = ANSWERS
     else:
         record["can"] = {"capabilities": {"search": g("web settings", lambda: _search(db, now))} if web else {},
@@ -851,6 +853,33 @@ def _build(db, path, now, scope, family, development=False) -> dict:
         if sentences:                       # the owner's to read; the agent is told it is paused for repair
             record = _for_agent(record, sentences)
     return record
+
+
+def _sleep_on(db) -> bool:
+    """Whether the owner's sleep setting reads on (a missing or damaged setting reads off)."""
+    from .sleep import config as sleep_config
+    return bool(sleep_config.load(db).config.enabled)
+
+
+def _sleep(db, now) -> dict:
+    """The sleep section (owner scope, only while sleep is on): the open cycle's state and phase, the next window,
+    the last cycle that closed and the agenda's counts. Ids, fixed words, times and numbers only."""
+    from .sleep import agenda, config as sleep_config, cycle, window
+    cfg = sleep_config.load(db).config
+    tz, _ = window.zone(cfg.timezone)
+    open_ = cycle.current(db)
+    nxt = window.next_window(cfg.schedule, tz, now, not_before=cycle.last_end(db))
+    last = db.execute("SELECT id, closed_at, close_reason FROM sleep_cycles WHERE state IN ('completed','cancelled') "
+                      "ORDER BY closed_at DESC LIMIT 1").fetchone()
+    value = {"intensity": cfg.intensity,
+             "open": None if open_ is None else {"cycle": open_["id"], "state": open_["state"],
+                                                  "phase": open_["phase"] or None, "opened_at": open_["opened_at"]},
+             "next_window": None if nxt is None else {"start": nxt.start, "end": nxt.end},
+             "last_closed": None if last is None else {"cycle": last[0], "closed_at": last[1],
+                                                       "close_reason": last[2]},
+             "agenda": agenda.counts(db)}
+    return _f(value, "sleep.cycle, sleep.window, sleep.agenda (nsf sleep status, nsf sleep agenda)",
+              last[1] if last is not None else None, now)
 
 
 def _development(db, path, now, scope) -> dict:

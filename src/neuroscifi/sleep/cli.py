@@ -12,6 +12,10 @@
                      [--money DOLLARS]
                                   show or set the other settings
     nsf sleep history [--limit N] the cycles, newest first, missed windows included
+    nsf sleep report [--cycle ID] the wake report of the last cycle that closed (or of one cycle), and the candidate
+                                  policies with their recorded verdicts
+    nsf sleep agenda [--status S] [--limit N]
+                                  the research agenda, newest first, with the count of each status
 
 Every command prints plain words; --json prints one JSON object instead. Exit status: 0 done; 2 refused (the
 individual cannot be read, a value is refused, nothing is open to act on, the owner said no), with one plain
@@ -67,6 +71,41 @@ WHY_WORDS = {
     "no_cycle": "no cycle is open",
     "slice_running": "a pass is working on it; it applies at the pass's next step",
     "cancel_pending": "the cycle is being cancelled, and nothing replaces a cancel",
+    "waiting": "it waits for its research tasks to finish",
+}
+# The wake report's line words (report.LINE) and the words that say why a step did nothing, in plain words
+LINE_WORDS = {
+    "learned": "learned", "failed": "went wrong", "assumptions": "assumptions that changed",
+    "missing": "still missing", "strategies": "research kinds", "deficiency": "weak spot",
+    "competence": "settled outcomes by family", "calibration": "calibration", "system_settled":
+    "outcomes the system settled itself", "tasks": "research tasks", "failures": "failed tasks",
+    "refusals": "research refused", "verified_items": "items verified", "model_calls": "model calls",
+    "swept": "records expired or consolidated", "duplicates": "duplicate links", "contradictions": "contradictions",
+    "growth": "growth since the last snapshot, in bytes", "gate": "research", "submitted": "research tasks queued",
+    "rechecked": "re-verifications queued", "harvested": "finished tasks taken in", "outcome": "agenda items",
+    "sources": "sources read", "follow_ups": "follow-up items written", "guarded": "follow-ups held back by the "
+    "limit of 2 per item", "predictions": "predictions of new hypotheses", "sentinel": "warnings of the checks",
+    "m1": "adaptation", "policies": "candidate policies", "no_candidate_supported": "no candidate policy is "
+    "supported yet", "candidate_supported": "candidate policies supported", "own_output": "own outputs recognised",
+    "retention": "strata compared between the last two snapshots", "knowledge_stale": "knowledge gone stale",
+    "knowledge_disputed": "knowledge disputed", "snapshot": "day's snapshot",
+}
+SKIP_WORDS = {
+    "no_worker": "no research worker is running", "unavailable": "a service could not be reached",
+    "web_off": "web access is off", "growth_bound": "the individual grew past its bound since the last snapshot",
+    "autonomy_off": "research on its own is not enabled", "allowance_spent": "today's research allowance is spent",
+    "nothing_admitted": "nothing was admitted", "cycle_budget_spent": "the cycle's budget is spent",
+    "cap_reached": "today's research cap is reached", "recheck_off": "re-verification is off",
+    "recheck_share": "today's re-verification share is spent", "forgotten": "you forgot a record it stood on",
+    "already_queued": "the same research was already queued", "refused_at_submit": "the research was refused",
+    "gate_closed": "the step before it did not run", "not_observed": "measurement is off", "not_recorded": "not recorded", "not_measured": "not measured yet",
+    "open": "open", "within_bound": "within its bound", "over_bound": "over its bound", "written": "written",
+    "refreshed": "refreshed",
+}
+AGENDA_WORDS = {
+    "intent": "about to be queued", "submitted": "being researched", "kept_provisional": "kept (provisional)",
+    "disputed": "disputed", "unresolved": "unresolved", "deferred": "deferred to a later cycle",
+    "dropped": "not researched",
 }
 SETTING_WORDS = {  # config.ERRORS in plain words
     "unreadable": "the settings could not be read",
@@ -499,6 +538,58 @@ def _cmd_history(db, args, now):
     return {"cycles": rows}, lines
 
 
+def _line_words(entry) -> str:
+    said = f"{entry['phase']}: {LINE_WORDS.get(entry['line'], entry['line'])} {entry['n']}"
+    word = entry.get("word")
+    if word:
+        said += f" ({SKIP_WORDS.get(word, AGENDA_WORDS.get(word, word))})"
+    if entry.get("counts"):
+        said += "; " + ", ".join(f"{k} {v}" for k, v in sorted(entry["counts"].items()))
+    if entry.get("refs"):
+        said += "; " + " ".join(entry["refs"])
+    return said
+
+
+def _cmd_report(db, args, now):
+    from . import report
+
+    found = report.of(db, args.cycle) if args.cycle else report.last(db)
+    if found is None:
+        if args.cycle:
+            raise Refused(f"No cycle has the id {args.cycle}.")
+        return {"report": None, "policies": report.policies()}, ["No cycle has closed yet."]
+    tz, _ = window.zone(config.load(db).config.timezone)
+    lines = [f"Cycle {found['cycle']} ({found['trigger']}), opened {_when(found['opened_at'], tz)}: "
+             f"{STATE_WORDS.get(found['state'], found['state'])}"
+             + (f", {CLOSE_WORDS.get(found['close_reason'], found['close_reason'])}." if found["close_reason"]
+                else ".")]
+    wake = found["wake"]
+    if wake is None:
+        lines.append("It has no wake report: a cancelled or open cycle runs no closing report.")
+    else:
+        lines += [_line_words(entry) for entry in wake["lines"]]
+    return {"report": found, "policies": report.policies()}, lines
+
+
+def _cmd_agenda(db, args, now):
+    from . import agenda
+
+    if args.status is not None and args.status not in agenda.STATUSES:
+        raise Refused(f"--status is one of {', '.join(agenda.STATUSES)}.")
+    items = agenda.listing(db, status=args.status, limit=args.limit)
+    counts = agenda.counts(db)
+    lines = ["Agenda: " + ", ".join(f"{AGENDA_WORDS[s]} {counts[s]}" for s in agenda.STATUSES if counts[s])
+             if any(counts.values()) else "The agenda is empty."]
+    for item in items:
+        said = f"{item['id']} {item['kind']} on {item['ref']}: {AGENDA_WORDS[item['status']]}, tried {item['attempts']}"
+        if item["task"]:
+            said += f", {item['task']}"
+        if item["parent"]:
+            said += f", follows {item['parent']}"
+        lines.append(said)
+    return {"counts": counts, "items": items}, lines
+
+
 def _handler(command):
     def run(args):
         try:
@@ -559,3 +650,8 @@ def register(sub):
     q.add_argument("--money", type=float, metavar="DOLLARS", help="the money cap of the deep intensity")
     q = command("history", "the cycles, newest first, missed windows included", _cmd_history)
     q.add_argument("--limit", type=int, default=20, metavar="N", help="at most N cycles (default 20)")
+    q = command("report", "the wake report of the last cycle that closed, or of one cycle", _cmd_report)
+    q.add_argument("--cycle", metavar="ID", help="the cycle's id (slc_...); default: the last one that closed")
+    q = command("agenda", "the research agenda: its items and their outcomes, newest first", _cmd_agenda)
+    q.add_argument("--status", metavar="STATUS", help="only the items of one status")
+    q.add_argument("--limit", type=int, default=50, metavar="N", help="at most N items (default 50)")

@@ -20,6 +20,7 @@ from pathlib import Path
 from neuroscifi.instance import store
 from neuroscifi.resources import policy
 from neuroscifi.sleep import cycle
+import neuroscifi.sleep.phases
 policy.background_gate = lambda *a, **k: {"allowed": True, "reason": None, "why": None}
 cycle.WORK[:] = [cycle.Step("reflect", "wait", "safe", lambda ctx: time.sleep(0.2) or {})]
 go = Path(sys.argv[2])
@@ -194,10 +195,11 @@ def _plan(monkeypatch, effects):
         return {"made": 1} if ctx.tag in effects else None
 
     def own(ctx):
-        ctx.db.execute("UPDATE sleep_cycles SET report=json_set(report, '$.own', 1) WHERE id=?", (ctx.cycle["id"],))
-        return {"own": 1}
+        ctx.db.execute("UPDATE sleep_cycles SET report=json_set(report, '$.marked', 1) WHERE id=?",
+                       (ctx.cycle["id"],))
+        return {"marked": 1}
     steps(monkeypatch, noop(), noop("consolidate", "mark", "own", run=own),
-          noop("discover", "safe", "safe", run=lambda ctx: {"ok": 1}),
+          noop("discover", "safe", "safe", run=lambda ctx: {"n": 1}),
           noop("synthesise", "effect", "probed", run=made, probe=probe))
 
 
@@ -248,6 +250,6 @@ def test_a_crash_at_every_boundary_resumes_with_no_second_row_and_no_second_effe
                                          ("discover.safe", "done"), ("synthesise.effect", "done"),
                                          ("close.cancel_tasks", "done"), ("close.defer_items", "done"),
                                          ("close.spent", "done")]), k
-        assert cycle.history(db)[0]["report"].get("own") == 1
+        assert cycle.history(db)[0]["report"].get("marked") == 1
         db.close()
         Path(path).unlink()

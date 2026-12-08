@@ -319,10 +319,10 @@ def test_strings_in_results_spent_and_reports_are_fixed_words_or_references(db, 
         cycle._dumps(probe)
     with pytest.raises(ValueError, match="free_text"):
         cycle._dumps({"Subject Line": 1})                                     # keys too
-    assert cycle._dumps({"n": 1, "x": 0.5, "ok": True, "none": None, "word": "work_done", "at": "close.spent",
-                         "ref": "knowledge:12", "item": "sla_" + "a" * 32}) == \
-        '{"at":"close.spent","item":"sla_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","n":1,"none":null,"ok":true,' \
-        '"ref":"knowledge:12","word":"work_done","x":0.5}'
+    assert cycle._dumps({"n": 1, "money": 0.5, "exceeded": True, "stop": None, "word": "work_done",
+                         "phase": "close", "ref": "knowledge:12", "item": "sla_" + "a" * 32}) == \
+        '{"exceeded":true,"item":"sla_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","money":0.5,"n":1,"phase":"close",' \
+        '"ref":"knowledge:12","stop":null,"word":"work_done"}'
     steps(monkeypatch, noop(run=lambda ctx: dict(probe), tries=1))
     sleep_on(db)
     assert cycle.advance(db, T0 + 60)["reason"] == "step_failed"

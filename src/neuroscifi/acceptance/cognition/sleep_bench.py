@@ -50,7 +50,7 @@ PREREGISTRATION = ROOT / "docs" / "sleep" / "PREREGISTRATION.md"
 WORLDS_FILE = Path(sw.__file__).resolve()
 SPLITS_FILE = Path(sleep_splits.__file__).resolve()
 SCHEMA = "neuroscifi/sleep/bench/v1"
-BY = "harness:s2b"
+BY = "owner:harness"
 MAX_SLICES = 50
 
 E_MECHANISMS = vehicle.idle_configurations()["shipped+idle"]
