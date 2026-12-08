@@ -223,6 +223,24 @@ for _rule, _values in DIVISION_RULES.items():
     ON[f"division:{_rule}"] = _values
 NO_RELEASE = "+no-release"
 WORKER = WORKER | {NO_RELEASE}
+# Sleep programme (docs/sleep/PREREGISTRATION.md section 2, arm K): acquisition only. Every autonomous task is an
+# investigation the existing admission chose of a subject or question not yet held (ACQUIRE_KINDS: a claim no
+# knowledge row covers, an open hypothesis or its prediction); no due-order refresh of "still holds" predictions is
+# submitted (predictions.MAX_REFRESHES held at 0: due predictions still settle) and the re-check stays off (shipped).
+# Harness patches, not settings; the allowance K cannot fill stays unused.
+ACQUIRE = "+acquisition-only"
+ACQUIRE_KINDS = ("gap", "hypothesis", "hypothesis_prediction")
+WORKER = WORKER | {ACQUIRE}
+# The sleep programme's harness (package S2-B, acceptance/cognition/sleep_bench.py): what run_world's `harness`
+# may hold. None of it is set by any configuration of this module, so every result above is unchanged without it.
+#   links        serve world["link_looks"][(subject, cycle)] after the subject's own pages, keep the statements of
+#                live rows naming two or more subjects at each cycle's end (Run.statements), and leave rows naming
+#                two subjects out of the admitted-content counters (they are no release item)
+#   start        called with the Run at the end of start()'s settings, before the owner's research of cycle 0
+#   before_tick  called with the Run each cycle after the owner's research of its births, before scheduler.tick
+#   sleep        called with the Run each cycle after the tasks of the tick (and the idle investigation), before
+#                score(); what it returns is kept (Run.sleep); the tasks it left queued are then run
+HARNESS_KEYS = ("links", "start", "before_tick", "sleep")
 DIVISION_REFERENCE = "shipped+idle"
 READ_BACK = READ_BACK + ("allowance_division", "reach_share")
 
@@ -348,8 +366,16 @@ class _StubGateway:
 
 
 class Run:
-    def __init__(self, spec, seed, mechanisms, db, generate=None):
+    def __init__(self, spec, seed, mechanisms, db, generate=None, harness=None):
         self.spec, self.seed, self.mechanisms, self.db = spec, seed, frozenset(mechanisms), db
+        # The sleep programme's harness (HARNESS_KEYS; None: the vehicle exactly as before)
+        self.harness = dict(harness or {})
+        unknown = set(self.harness) - set(HARNESS_KEYS)
+        if unknown:
+            raise ValueError(f"unknown harness keys: {sorted(unknown)}")
+        self.marked = {}                  # task id -> the kind a harness hook submitted it as ("planted")
+        self.statements = {}              # cycle -> statements of live rows naming two or more subjects (links)
+        self.sleep = []                   # what each cycle's sleep step returned (the hook's record)
         self.world = (generate or worlds.generate)(spec, seed)
         self.names = {s["name"]: s for s in self.world["subjects"]}
         self.pattern = re.compile(r"\b(" + "|".join(sorted(self.names, key=len, reverse=True)) + r")\b")
@@ -382,6 +408,10 @@ class Run:
         m = self.pattern.search(text or "")
         return m.group(1) if m else None
 
+    def subjects_in(self, text) -> set:
+        """Every world subject a text names."""
+        return set(self.pattern.findall(text or ""))
+
     def self_subject(self):
         return self.self_now[0]["subject"] if self.self_now else None
 
@@ -393,17 +423,28 @@ class Run:
         return [n for n, s in self.names.items() if s["born"] <= c]
 
     def held(self):
-        """{subject: [(id, (major, minor) or None, confidence, version)]} of live knowledge rows naming a subject."""
+        """{subject: [(id, (major, minor) or None, confidence, version)]} of live knowledge rows naming exactly ONE
+        subject. A row naming two (the sleep worlds' link claim "H is built on the T platform": no version) is not a
+        release item of either; on worlds whose pages each name one subject nothing changes (sleep_worlds interface
+        note 2)."""
         from ...webcortex import state
         out = {}
         for kid, statement, values, confidence, version in self.db.execute(
                 f"SELECT id, statement, claim_values, confidence, version FROM web_knowledge WHERE status IN "
                 f"({','.join('?' * len(state.LIVE_KNOWLEDGE))}) ORDER BY id", state.LIVE_KNOWLEDGE):
-            name = self.subject_in(statement)
-            if name is None:
+            names = self.subjects_in(statement)
+            if len(names) != 1:
                 continue
-            out.setdefault(name, []).append((kid, _major_minor(json.loads(values or "[]")), confidence, version))
+            out.setdefault(names.pop(), []).append((kid, _major_minor(json.loads(values or "[]")), confidence,
+                                                    version))
         return out
+
+    def linked(self) -> list:
+        """The statements of live knowledge rows naming two or more world subjects (where a held link is read)."""
+        from ...webcortex import state
+        return [statement for (statement,) in self.db.execute(
+            f"SELECT statement FROM web_knowledge WHERE status IN ({','.join('?' * len(state.LIVE_KNOWLEDGE))}) "
+            f"ORDER BY id", state.LIVE_KNOWLEDGE) if len(self.subjects_in(statement)) >= 2]
 
     def newest(self, rows):
         return max(rows, key=lambda r: (r[3], r[0])) if rows else None
@@ -413,7 +454,10 @@ class Run:
         from ...webcortex.types import Document
         look = self.world["looks"].get((name, self.cycle)) or {"kind": "none", "pages": []}
         docs = []
-        for page in look["pages"]:
+        pages = list(look["pages"])
+        if self.harness.get("links"):       # the sleep worlds' link pages for this subject and cycle, after its own
+            pages += (self.world["link_looks"].get((name, self.cycle)) or {"pages": []})["pages"]
+        for page in pages:
             url = f"http://{page['host']}{page['path']}"
             published = min(T0 + page["published_cycle"] * self.spec["cycle_hours"] * 3600.0 - 3600.0,
                             published_floor)
@@ -427,13 +471,16 @@ class Run:
         db, now = self.db, self.now
         tid = task["id"]
         origin = task["origin"] or ""
-        kind = ("refresh" if origin.startswith("refresh:") and db.execute(
+        # a harness hook's own task ("planted"), or one sleep submitted (its agenda item's task_id); else as before
+        kind = (self.marked.get(tid) or ("sleep" if self.harness.get("sleep") and db.execute(
+                    "SELECT 1 FROM sleep_agenda WHERE task_id=?", (tid,)).fetchone() else None)
+                or ("refresh" if origin.startswith("refresh:") and db.execute(
                     "SELECT 1 FROM web_events WHERE task_id=? AND kind='decision' AND "
                     "json_extract(detail,'$.autonomy.recheck') IS NOT NULL", (tid,)).fetchone() is None
-                else "recheck" if origin.startswith("refresh:")
-                else ("idle" if self._idle_pick(tid) else "curiosity") if origin == "curiosity"
-                else "owner" if origin in ("console", "cli") else "other")
-        self.tasks[kind] += 1
+                    else "recheck" if origin.startswith("refresh:")
+                    else ("idle" if self._idle_pick(tid) else "curiosity") if origin == "curiosity"
+                    else "owner" if origin in ("console", "cli") else "other"))
+        self.tasks[kind] = self.tasks.get(kind, 0) + 1
         name = self.subject_in(task["objective"])
         if kind != "owner":
             self.launches.append((self.cycle, kind, name))
@@ -475,6 +522,9 @@ class Run:
         truth = (1, self.truth(name))
         kinds = {f"http://{p['host']}{p['path']}": p.get("kind") for p in look["pages"]}
         for kid in out.get("provisional") or ():
+            if self.harness.get("links") and len(self.subjects_in(self.db.execute(
+                    "SELECT statement FROM web_knowledge WHERE id=?", (kid,)).fetchone()[0])) != 1:
+                continue
             value, sources = self._version_of(kid)
             pages = [kinds.get(s.get("url")) for s in sources if isinstance(s, dict)]
             self.admitted["rows"] += 1
@@ -658,6 +708,8 @@ class Run:
         self.plant_self()
         for name in sorted(n for n, s in self.names.items() if s["born"] == self.cycle):
             self.owner_research(name, self.now)
+        if self.harness.get("before_tick"):
+            self.harness["before_tick"](self)
         if IDLE_FIRST in self.mechanisms:
             self.idle_investigations()
         report = scheduler.tick(self.db, self.now, None, queue=True)
@@ -665,6 +717,9 @@ class Run:
         self.run_queued()
         if IDLE in self.mechanisms:
             self.idle_investigations()
+        if self.harness.get("sleep"):
+            self.sleep.append(self.harness["sleep"](self))
+            self.run_queued()
         self.score(report)
 
     def start(self):
@@ -685,6 +740,8 @@ class Run:
                               change="learning-cycles experiment: in force without the real gate",
                               evidence={}, generalisation={}, regressions={}, cost={}, reproducibility={},
                               decision="retain", decided_by="gate", now=T0 - 30 * DAY)
+        if self.harness.get("start"):
+            self.harness["start"](self)
         for name in sorted(n for n, s in self.names.items() if s["born"] == 0):
             self.owner_research(name, T0 - self.names[name]["age_days"] * DAY)
         self.score(None)
@@ -718,6 +775,8 @@ class Run:
             "file_bytes": k.execute("PRAGMA page_count").fetchone()[0] * k.execute("PRAGMA page_size").fetchone()[0],
             "tick_skipped": len((report or {}).get("skipped") or []),
         })
+        if self.harness.get("links"):
+            self.statements[self.cycle] = self.linked()
 
     def summary(self) -> dict:
         db = self.db
@@ -806,7 +865,12 @@ class Run:
             "launches": list(self.launches), "history": {n: list(h) for n, h in self.history.items()},
             "config": dict(self.config), "allowance": list(self.allowance), "looks": list(self.looks),
             "diagnosis": self.diagnosis(),
-        }
+        } | ({"harness": {"statements": {c: list(s) for c, s in self.statements.items()},
+                          "sleep": list(self.sleep), "marked": len(self.marked),
+                          # every knowledge row as held at the end (no random id): the identity digest's rows
+                          "knowledge": [list(r) for r in db.execute(
+                              "SELECT key, version, statement, claim_values, status, round(confidence, 9) FROM "
+                              "web_knowledge ORDER BY key, version")]}} if self.harness else {})
 
 
 def false_persistence(run, name, cycle) -> dict:
@@ -849,9 +913,26 @@ def _environment(run_ref):
         yield
 
 
-def run_world(spec, seed, mechanisms=frozenset(), *, cycles=None, generate=None) -> dict:
+def _acquisition_only(stack):
+    """ACQUIRE's patches (arm K): no due-order refresh is submitted (predictions.MAX_REFRESHES, read by the tick at
+    each pass, held at 0: due predictions still settle), and only the candidates of ACQUIRE_KINDS that the existing
+    admission chose are kept, on every path, in its order."""
+    from ...webcortex import autonomy, predictions
+    real = autonomy.admission
+
+    def admission(db, now, **kw):
+        out = real(db, now, **kw)
+        kept = [c for c in out["chosen"] if c.get("kind") in ACQUIRE_KINDS]
+        return out | {"chosen": kept, "refused": list(out["refused"]) + [
+            c | {"reason": "acquisition only (arm K)"} for c in out["chosen"] if c not in kept]}
+    stack.enter_context(mock.patch.object(predictions, "MAX_REFRESHES", 0))
+    stack.enter_context(mock.patch.object(autonomy, "admission", admission))
+
+
+def run_world(spec, seed, mechanisms=frozenset(), *, cycles=None, generate=None, harness=None) -> dict:
     """One run of one world and seed with the given lane K mechanisms on; `cycles` shortens the run (tests);
-    `generate` is the world's generator (default cycles_splits.generate)."""
+    `generate` is the world's generator (default cycles_splits.generate); `harness` the sleep programme's hooks
+    (HARNESS_KEYS; None: none)."""
     started = time.perf_counter()
     spec = dict(spec) | ({"cycles": int(cycles)} if cycles is not None else {})
     with tempfile.TemporaryDirectory(prefix="nsf-genesis-f-") as directory:
@@ -862,7 +943,9 @@ def run_world(spec, seed, mechanisms=frozenset(), *, cycles=None, generate=None)
                 if NO_RELEASE in mechanisms:     # Wave 4 lane A's ablation: the reserve held even with nothing to reach
                     from ...webcortex import autonomy
                     ablation.enter_context(mock.patch.object(autonomy, "_reach_open", lambda db, now: True))
-                run = Run(spec, seed, mechanisms, db, generate)
+                if ACQUIRE in mechanisms:
+                    _acquisition_only(ablation)
+                run = Run(spec, seed, mechanisms, db, generate, harness)
                 ref[0] = run
                 run.start()
                 for _ in range(spec["cycles"]):

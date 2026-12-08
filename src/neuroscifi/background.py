@@ -166,6 +166,9 @@ RUNNERS = {
                                                                "trace while the real gate decides; nothing is run",
     "neuroscifi.acceptance.cognition.adversarial:rule_runs_only_inside_admitted_consolidation":
         "benchmark (Wave 3 lane S): two timer passes (quiet on, then off) on a staged temporary individual",
+    "neuroscifi.acceptance.cognition.sleep_bench:_plant": "benchmark (sleep S2-B): a planted arm's investigation, "
+                                                          "inside the day's allowance, on a staged temporary "
+                                                          "individual",
     "neuroscifi.acceptance.cognition.cycles:Run.idle_investigations": "benchmark (Wave 3 lane V, ADR-062): the "
                                                                       "worker's idle investigation on a staged "
                                                                       "temporary individual, inside the day's "
