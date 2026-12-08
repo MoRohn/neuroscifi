@@ -97,7 +97,7 @@ def record(db, now) -> dict:
     loaded = config.load(db)
     cfg = loaded.config
     tz, warning = window.zone(cfg.timezone)
-    used = cycle.last_end(db)
+    used = cycle.last_end(db, now)
     open_ = cycle.current(db)
     budget = config.budget(cfg) | {"duration_minutes": config.cap_minutes(cfg)}
     return {

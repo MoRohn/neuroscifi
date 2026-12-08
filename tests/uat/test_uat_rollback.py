@@ -1132,6 +1132,57 @@ def test_mcs_plasticity(individual):
     assert_rolls_back(reference, on_, again)
 
 
+def test_sleep_setting(individual, tmp_path, monkeypatch):
+    """Sleep (migration 27; S1B1 L6): the `sleep` meta row is not a field of the config classes, so its rollback is
+    written here. The reference: no row; the tick's first line (cycle.advance) reads one row in one statement, writes
+    nothing and leaves the individual identical. On (the owner's save, a window open): a pass opens a cycle and closes
+    it. Off again, with the row present and a cycle on record: one read, no write, the individual identical. The
+    cycle it ran stays readable and is in a restored checkpoint, with the row (carried)."""
+    from neuroscifi.sleep import config as sleep_config, cycle as sleep_cycle, window
+    db, path = individual
+    monkeypatch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": True, "reason": None, "why": None})
+    monkeypatch.setattr(sleep_cycle, "plan", lambda: [])             # the lifecycle only: no phase runs here
+    daily = window.Schedule.daily(8 * 60, 10 * 60)                     # T0 is 08:00 UTC
+
+    def setting(enabled):
+        return lambda: sleep_cycle.save_settings(
+            db, sleep_config.SleepConfig(enabled=enabled, timezone="UTC", schedule=daily), T0, by="owner:uat")
+
+    def tables():
+        names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE "
+                                          "'sqlite_%' ORDER BY name")]
+        return {t: db.execute(f"SELECT * FROM {t} ORDER BY 1").fetchall() for t in names}
+
+    def probe():
+        statements, before, changes = [], tables(), db.total_changes
+        db.set_trace_callback(statements.append)
+        try:
+            out = sleep_cycle.advance(db, T0 + 60)
+        finally:
+            db.set_trace_callback(None)
+        return out, len(statements), db.total_changes - changes, tables() == before
+
+    assert db.execute("SELECT count(*) FROM meta WHERE key='sleep'").fetchone()[0] == 0
+    reference = probe()
+    setting(True)()
+    on = probe()
+    setting(False)()
+    assert db.execute("SELECT count(*) FROM meta WHERE key='sleep'").fetchone()[0] == 1
+    again = probe()
+    assert reference == ({"action": "off"}, 1, 0, True)
+    assert on[0]["action"] == "worked" and on[0]["state"] == "completed" and on[2] > 0
+    assert_rolls_back(reference, on, again)
+
+    def count(conn):
+        return conn.execute("SELECT count(*) FROM sleep_cycles WHERE state='completed'").fetchone()[0]
+    assert count(db) == 1
+    made = checkpoints.create(db, path, tmp_path / "checkpoints", time.time())
+    checkpoints.restore(db, made["id"], tmp_path / "restored.sqlite", time.time())
+    with closing(store.connect(tmp_path / "restored.sqlite")) as restored:
+        assert count(restored) == 1
+        assert sleep_config.load(restored).config.enabled is False
+
+
 SWITCHES = {
     "internal_state_history": test_internal_state_history, "predictive_regulation": test_predictive_regulation,
     "executive_rule": test_executive_rule, "decision_information": test_decision_information,
@@ -1164,4 +1215,5 @@ SWITCHES = {
     "mcs_plasticity": test_mcs_plasticity,
     "independence_relation": test_independence_relation,
     "kind_choice": test_kind_choice,
+    "sleep": test_sleep_setting,
 }

@@ -2081,7 +2081,7 @@ def _premise_cascade(db, effects, now):
     found["reflection_lines_removed"] = reflection.purge(db)
     if any(found.values()):
         effects["premises"] = found
-    sleep = purge_sleep(db)
+    sleep = purge_sleep(db, now)
     if sleep:
         effects["sleep"] = sleep
     return effects
@@ -2089,31 +2089,29 @@ def _premise_cascade(db, effects, now):
 
 # Every reference schema.SLEEP_REF_ID describes, found anywhere in a string, kind and hex in any case: an integer kind
 # and its digits (groups 1, 2; with a leading zero or more digits than a rowid has, too), a claim (3, 4), a task (5, 6)
-# or an agenda id (7).
+# or an agenda id (7). And the bare ids of a task and a claim (S1R_CODE_1 N3: "tasks:<uuid>", "x-<uuid>",
+# "claims:<24 hex>"): a uuid (8) or a run of exactly 24 hex (9) anywhere, not inside a longer hex run (a 32-hex cycle
+# or agenda id, a digest), read as the id of a task and of a claim.
+_HEX = "0-9a-fA-F"
 _SLEEP_REF_IN = re.compile(rf"(?i)({'|'.join(SLEEP_INTEGER_KINDS)}):([0-9]+)|(claim):({SLEEP_REF_ID['claim']})"
-                           rf"|(task):({SLEEP_REF_ID['task']})|(sla_[0-9a-f]{{32}})")
+                           rf"|(task):({SLEEP_REF_ID['task']})|(sla_[0-9a-f]{{32}})"
+                           rf"|(?<![{_HEX}])([{_HEX}]{{8}}-[{_HEX}]{{4}}-[{_HEX}]{{4}}-[{_HEX}]{{4}}-[{_HEX}]{{12}})"
+                           rf"(?![{_HEX}])|(?<![{_HEX}])([{_HEX}]{{24}})(?![{_HEX}])")
+# SQL: the JSON text `{c}` may hold something _SLEEP_REF_IN finds in a string it decodes to (L3: only such rows are
+# parsed). A superset, never fewer, cheapest first: a kind's marker in any ASCII case (LIKE; its "_" and "%" only
+# widen it), a uuid's last four groups (GLOB anchored on its "-"), a backslash escape, a character outside ASCII (a
+# case-insensitive match of a non-ASCII letter such as the Kelvin sign: byte length above character length), and any
+# run of 24 hex (a claim's id; an agenda id's 32 hex hold one too).
+_SLEEP_HEX = "[0-9a-fA-F]"
+_SLEEP_MAY_REFER = " OR ".join(
+    [f"{{c}} LIKE '%{kind}:%'" for kind in (*SLEEP_INTEGER_KINDS, "claim", "task")]
+    + ["{c} GLOB '*-" + "-".join(_SLEEP_HEX * n for n in (4, 4, 4, 12)) + "*'", "instr({c}, '\\') > 0",
+       "length(CAST({c} AS BLOB)) > length({c})", "{c} GLOB '*" + _SLEEP_HEX * 24 + "*'"])
 
 
-def purge_sleep(db) -> dict:
-    """After records were forgotten (a live web forget or a restore's replay, through _premise_cascade).
-
-    1. An agenda item whose `ref` or research task (`task_id`) names a record no longer held is deleted; an item it
-       led to keeps its own `ref` and loses the link (cleared here, also in a copy opened without foreign keys).
-    2. In the step results, the cycle reports and the day snapshots, a string or an object key is removed (a list
-       loses the element, an object the member) when it CONTAINS a reference to something no longer held: a match,
-       anywhere in it and in any case, of "<kind>:<id>" with a kind of schema.SLEEP_REF_TABLES and an id of the shape
-       schema.SLEEP_REF_ID gives that kind (digits for the four integer kinds, with or without a leading zero, any
-       number of them: more than a rowid holds names nothing held; 24 hex for a claim; a uuid for a task), or of an
-       agenda id. So a whole reference ("task:<uuid>") and a sentence holding one go alike when the record went.
-       Everything else is kept: numbers, booleans, null, and a string or key with no such match, such as a fixed word
-       of the form "<kind>:<word>" whose word cannot be an id of that kind ("knowledge:accepted", "task:skipped").
-       A bare id ("<uuid>" alone) cannot be told from any other text: the writers never write one (sleep/refs.py).
-    3. The forget always wins: a value that cannot be read or walked (not JSON Python reads, nested too deep), or
-       whose rewrite a CHECK refuses, is replaced by '{}' and counted in "unreadable".
-    Caller owns the txn. Returns {"agenda_removed", "steps", "cycles", "snapshots", "unreadable"} of what changed, {}
-    when nothing did (always for an individual that never slept: four empty tables)."""
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sleep_agenda'").fetchone() is None:
-        return {}
+def _sleep_scrub(db):
+    """(held, kept) of one scrub, sharing one cache of lookups: held(kind, id) whether the record is held now;
+    kept(value) the value without every string and key that contains a reference to something not held."""
     known = {}
 
     def held(kind, rid):
@@ -2130,9 +2128,11 @@ def purge_sleep(db) -> dict:
         return known[(kind, rid)]
 
     def clean(text):
+        if len(text) < 24 and ":" not in text and "-" not in text:     # no match fits: a fixed word, a key
+            return True
         for m in _SLEEP_REF_IN.finditer(text):
             i = m.lastindex
-            kind, rid = ("agenda", m[7]) if i == 7 else (m[i - 1], m[i])
+            kind, rid = {7: ("agenda", m[7]), 8: ("task", m[8]), 9: ("claim", m[9])}.get(i) or (m[i - 1], m[i])
             if not held(kind.lower(), rid.lower()):
                 return False
         return True
@@ -2144,17 +2144,78 @@ def purge_sleep(db) -> dict:
             return [kept(v) for v in value if not (isinstance(v, str) and not clean(v))]
         return value
 
-    out = {"agenda_removed": 0, "unreadable": 0}
+    return held, kept
+
+
+def sleep_held(db, value):
+    """`value` (a JSON value about to be stored in a sleep table) without every string and object key that contains a
+    reference to something no longer held, by purge_sleep's rule (step 2). Called inside the write transaction that
+    stores the value (S1R_CODE_1 N4), so a forget committed before it is never undone by the write: a reference read
+    before the forget is dropped here. A string at the top level that is not held gives None."""
+    _, kept = _sleep_scrub(db)
+    if isinstance(value, str):
+        return value if kept([value]) else None
+    return kept(value)
+
+
+def purge_sleep(db, now=None) -> dict:
+    """After records were forgotten (a live web forget or a restore's replay, through _premise_cascade).
+
+    1. An agenda item whose `ref` or research task (`task_id`) names a record no longer held is deleted; an item it
+       led to keeps its own `ref` and loses the link (cleared here, also in a copy opened without foreign keys).
+       When its own `ref` went but its research task is still held and not finished, that task's cancel is requested
+       first (orchestrator.cancel_within, at `now`: the task stopped by the forget's item no longer runs outside the
+       cycle's window and budget, S1R_CODE_1 N6).
+    2. In the step results, the cycle reports and the day snapshots, a string or an object key is removed (a list
+       loses the element, an object the member) when it CONTAINS a reference to something no longer held: a match,
+       anywhere in it and in any case, of "<kind>:<id>" with a kind of schema.SLEEP_REF_TABLES and an id of the shape
+       schema.SLEEP_REF_ID gives that kind (digits for the four integer kinds, with or without a leading zero, any
+       number of them: more than a rowid holds names nothing held; 24 hex for a claim; a uuid for a task), or of an
+       agenda id. So a whole reference ("task:<uuid>") and a sentence holding one go alike when the record went.
+       A bare id inside any string is found too (S1R_CODE_1 N3): a uuid ("x-<uuid>", "tasks:<uuid>") is read as a
+       task's id and a run of exactly 24 hex ("claims:<24 hex>") as a claim's, and goes when no such record is held.
+       Everything else is kept: numbers, booleans, null, and a string or key with no such match, such as a fixed word
+       of the form "<kind>:<word>" whose word cannot be an id of that kind ("knowledge:accepted", "task:skipped").
+       A bare integer cannot be told from a count: the writers never write one as an id (sleep/refs.py).
+       Only the rows whose text may hold such a match are parsed (_SLEEP_MAY_REFER, a superset: L3 of
+       S1R_SECURITY_1); a row of numbers and fixed words only is not read again at every forget.
+    3. The forget always wins: a value that may hold a reference (step 2's prefilter) and cannot be read or walked
+       (not JSON Python reads, nested too deep), or whose rewrite a CHECK refuses, is replaced by '{}' and counted in
+       "unreadable". A value whose text holds no marker, no escape and no character outside printable ASCII cannot
+       decode to a string holding a reference, so it is left as it is.
+    Caller owns the txn. Returns {"agenda_removed", "tasks_cancelled", "steps", "cycles", "snapshots", "unreadable"}
+    of what changed, {} when nothing did (always for an individual that never slept: four empty tables)."""
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sleep_agenda'").fetchone() is None:
+        return {}
+    held, kept = _sleep_scrub(db)
+    out = {"agenda_removed": 0, "tasks_cancelled": 0, "unreadable": 0}
     for aid, ref, task_id in db.execute("SELECT id, ref, task_id FROM sleep_agenda").fetchall():
         kind, _, rid = ref.partition(":")
         if not held(kind, rid) or (task_id is not None and not held("task", task_id)):
+            if task_id is not None and held("task", task_id):
+                from ..webcortex import orchestrator     # lazy, as the other webcortex imports here
+                if now is None:
+                    import time
+                    now = time.time()
+                db.execute("SAVEPOINT sleep_task_cancel")
+                try:
+                    asked = orchestrator.cancel_within(db, task_id, now)
+                except Exception:   # the forget always wins: a cancel that fails (a usage its settlement cannot read)
+                    db.execute("ROLLBACK TO sleep_task_cancel")      # becomes the flag its next stop check reads
+                    asked = db.execute(
+                        f"UPDATE web_tasks SET cancel_requested=1, updated_at=? WHERE id=? AND status NOT IN "
+                        f"({_in(orchestrator.TERMINAL_STATES)})", (now, task_id, *orchestrator.TERMINAL_STATES)
+                    ).rowcount > 0
+                db.execute("RELEASE sleep_task_cancel")
+                out["tasks_cancelled"] += bool(asked)
             db.execute("UPDATE sleep_agenda SET parent=NULL WHERE parent=?", (aid,))   # also where keys are off
             out["agenda_removed"] += db.execute("DELETE FROM sleep_agenda WHERE id=?", (aid,)).rowcount
     for name, table, column, key in (("steps", "sleep_steps", "result", "rowid"),
                                      ("cycles", "sleep_cycles", "report", "id"),
                                      ("snapshots", "sleep_snapshots", "record", "day")):
         out[name] = 0
-        for row_key, text in db.execute(f"SELECT {key}, {column} FROM {table}").fetchall():
+        may = _SLEEP_MAY_REFER.format(c=column)
+        for row_key, text in db.execute(f"SELECT {key}, {column} FROM {table} WHERE {may}").fetchall():
             try:
                 value = json.loads(text)
                 left = kept(value)

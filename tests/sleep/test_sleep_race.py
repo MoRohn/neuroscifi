@@ -220,6 +220,7 @@ def test_a_crash_at_every_boundary_resumes_with_no_second_row_and_no_second_effe
     open_gate(monkeypatch)
     total = _commits(tmp_path, monkeypatch)
     assert total > 10
+    taken_over = 0
     for k in range(1, total + 1):
         path = tmp_path / f"crash-{k}.sqlite"
         db = create(path)
@@ -228,14 +229,23 @@ def test_a_crash_at_every_boundary_resumes_with_no_second_row_and_no_second_effe
         _plan(monkeypatch, effects)
         monkeypatch.setattr(cycle, "store", CrashingStore(k, after))
         monkeypatch.setattr(cycle, "_holder", lambda: "first-process")
+        # S1R_CODE_1 N8: the process dies, so nothing releases its lease (advance's handler would, through the store)
+        monkeypatch.setattr(cycle, "_release_after_error", lambda *args: None)
         with pytest.raises(Crash):
             cycle.advance(db, T0 + 60)
         db.close()
-        monkeypatch.setattr(cycle, "store", store)                             # a new process ...
+        monkeypatch.undo()                                                     # a new process ...
+        open_gate(monkeypatch)
+        _plan(monkeypatch, effects)
         monkeypatch.setattr(cycle, "_holder", lambda: "second-process")
         db = store.connect(path)
+        left = db.execute("SELECT holder FROM sleep_cycles WHERE closed_at IS NULL").fetchone()
+        assert left is None or left[0] == "first-process", (k, left)          # the dead holder's lease is left
         resumed = T0 + 60 + cycle.LEASE_SECONDS + 1                           # ... once the lease expired
         out = cycle.advance(db, resumed)
+        if left is not None:                                                   # taken over from the dead holder
+            assert cycle.history(db)[0]["report"]["taken_over_at"] == resumed, k
+            taken_over += 1
         if rows(db) == 0:                                                      # crashed before the cycle existed
             assert out["action"] == "no_window" and k == 1 and not after
             db.close()
@@ -253,3 +263,4 @@ def test_a_crash_at_every_boundary_resumes_with_no_second_row_and_no_second_effe
         assert cycle.history(db)[0]["report"].get("marked") == 1
         db.close()
         Path(path).unlink()
+    assert taken_over >= total - 3                                             # nearly every crash left a lease

@@ -69,9 +69,11 @@ WHY_WORDS = {
     "cycle_open": "a cycle is already open",
     "window_used": "this window already had its cycle",
     "no_cycle": "no cycle is open",
-    "slice_running": "a pass is working on it; it applies at the pass's next step",
+    "slice_running": "a pass is working on it; it applies at the pass's next step, or when the pass ends",
     "cancel_pending": "the cycle is being cancelled, and nothing replaces a cancel",
     "waiting": "it waits for its research tasks to finish",
+    "pause_waits": "the cycle is waiting, and the pause applies when it works again",
+    "request_changed": "another request was made meanwhile, and that one applies",
 }
 # The wake report's line words (report.LINE) and the words that say why a step did nothing, in plain words
 LINE_WORDS = {
@@ -134,6 +136,7 @@ CLOSE_WORDS = {
     "step_failed": "a step failed three times",
     "pause_ended": "it was paused when its window ended",
     "interrupted": "a pass stopped part-way and its window ended",
+    "clock_moved": "the clock was set back to before it opened",
     "cancelled": "you cancelled it",
     "missed": "no cycle ran in this window",
 }
@@ -287,7 +290,7 @@ def status(db, now, *, schedulers=None) -> dict:
         + _budget_words(budget)
         + "."
     )
-    used = cycle.last_end(db)
+    used = cycle.last_end(db, now)
     now_open = window.open_at(cfg.schedule, tz, now, not_before=used)
     following = window.next_window(cfg.schedule, tz, now, not_before=used)
     if now_open is not None:
@@ -302,6 +305,12 @@ def status(db, now, *, schedulers=None) -> dict:
     out["next_window"] = None if following is None else [following.start, following.end]
     if warning is not None:
         lines.append(ZONE_WORDS[warning].replace("{zone}", cfg.timezone))
+    out["future_rows"] = ahead = cycle.future_rows(db, now)
+    if ahead:
+        lines.append(
+            f"{ahead} cycle record{'s are' if ahead > 1 else ' is'} dated after the time your machine shows now: its "
+            "clock was ahead when they were written. They do not hold back the next window."
+        )
     open_ = cycle.current(db)
     out["cycle"] = None
     if open_ is None:

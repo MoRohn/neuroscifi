@@ -223,6 +223,7 @@ _VOICE_LINK_KEPT = _VOICE_REACH + "test_a_kept_reply_loses_its_link_to_a_prompt_
 _ROW_REMOVED = _REACH + "test_a_settings_row_the_live_file_does_not_hold_leaves_the_copy"
 _NO_RECORD_IN_COPY = _REACH + "test_a_restored_or_rewritten_copy_holds_no_pending_clean_up"
 _SLEEP = "tests/sleep/test_sleep_schema.py::"
+_SLEEP2 = "tests/sleep/test_sleep_review2.py::"
 _SLEEP_REPLAY = ("instance.governance:_premise_cascade", *_WEB_REPLAY)
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
@@ -982,31 +983,40 @@ INDIVIDUAL = {
         "(sleep/refs.py). The scrub fails safe for a writer that broke it: a reference of that shape anywhere inside a "
         "string or a key, in any case, removes it when its record is not held. A fixed word of the form "
         "\"<kind>:<word>\" whose word cannot be an id of that kind (\"knowledge:accepted\", \"task:skipped\") is no "
-        "reference and stays. A bare id (a task's uuid alone) cannot be told from other text by any scrub: that is "
-        "why the writers' helper refuses it. A value the scrub cannot read (nested too deep, not JSON Python reads) "
+        "reference and stays. A bare id of a task or a claim (a uuid, a run of exactly 24 hex) anywhere inside a "
+        "string or a key removes it too when no such record is held; a bare integer cannot be told from a count by "
+        "any scrub: that is why the writers' helper refuses one. Only the values whose text may hold a reference are "
+        "parsed at each forget. A value the scrub cannot read (nested too deep, not JSON Python reads) "
         "or rewrite becomes {}: the forget always wins. No value names an imagined record or an artifact (CHECK).",
         columns=("report",), by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
         test=(_SLEEP + "test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored",
               _SLEEP + "test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one",
               _SLEEP + "test_the_scrub_fails_safe_on_a_reference_inside_other_text",
               _SLEEP + "test_the_scrub_keeps_fixed_words_shaped_like_a_reference",
-              _SLEEP + "test_a_value_the_scrub_cannot_read_or_rewrite_never_blocks_a_forget")),
+              _SLEEP + "test_a_value_the_scrub_cannot_read_or_rewrite_never_blocks_a_forget",
+              _SLEEP2 + "test_the_scrub_finds_a_bare_id_inside_any_string",
+              _SLEEP2 + "test_the_prefilter_still_reads_a_reference_hidden_by_an_escape_or_a_non_ascii_letter",
+              _SLEEP2 + "test_a_move_merges_into_the_report_as_stored_never_the_copy_read_at_the_boundary")),
     "sleep_steps": Rule(
         "scrub", "The step ledger of each cycle: fixed words, tries and times. Its result loses every string and key "
         "that contains a reference to a record a forget removed, as a cycle's report does (the same convention).",
         columns=("result",), by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
         test=(_SLEEP + "test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored",
-              _SLEEP + "test_a_value_the_scrub_cannot_read_or_rewrite_never_blocks_a_forget")),
+              _SLEEP + "test_a_value_the_scrub_cannot_read_or_rewrite_never_blocks_a_forget",
+              _SLEEP2 + "test_a_step_result_never_stores_a_reference_forgotten_while_the_step_ran")),
     "sleep_agenda": Rule(
         "orphan", "The research agenda: an item whose `ref` (the record it stands on) or research task is no longer "
         "held is deleted, and an item it led to loses the link to it. No question text is stored (it is rebuilt from "
-        "`ref`). Its subject_digest is an instance-salted digest of the subject's key; a partner forget relabels the "
+        "`ref`). When an item goes while its research task is held and unfinished, that task's cancel is requested "
+        "first, so it stops at its next check. Its subject_digest is an instance-salted digest of the subject's key; a partner forget relabels the "
         "key where it stands elsewhere but never reaches this table, so the digest of a subject whose text held the "
         "name stays and can confirm a guessed subject, name included, to whoever holds the file (gap "
         "relabels_confirmable_by_guess).",
         by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
         test=(_SLEEP + "test_an_agenda_item_on_forgotten_research_goes_live_and_restored",
-              _SLEEP + "test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one")),
+              _SLEEP + "test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one",
+              _SLEEP2 + "test_forgetting_an_items_record_requests_the_cancel_of_its_unfinished_task",
+              _SLEEP2 + "test_a_cancel_that_fails_never_blocks_the_forget_and_leaves_the_stop_flag")),
     "sleep_snapshots": Rule(
         "scrub", "One dated copy a day of numbers, counts and ids the existing builders returned. Its record loses "
         "every string and key that contains a reference to a record a forget removed, as a cycle's report does (the "

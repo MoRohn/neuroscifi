@@ -485,8 +485,8 @@ def test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one(insta
 
 def test_the_scrub_fails_safe_on_a_reference_inside_other_text(instance):
     """The review's misses (S1B1_REVIEW M2): a reference to the forgotten task inside a sentence, in another case, after
-    a space, in a key, goes; the same around a task still held stays. A bare id is no reference anyone can recognise:
-    it stays, which is why the writers' helper (sleep/refs.py) refuses to write one."""
+    a space, in a key, goes; the same around a task still held stays. A bare uuid goes too when no task holds it
+    (S1R_CODE_1 N3; more in test_sleep_review2.py)."""
     db, _ = instance
     gone, held = _research(db, "Who maintains the okapi registry?"), _research(db, "When was the quokka index made?")
     said = [f"submitted task:{gone}", f"Task:{gone}", f" task:{gone}", f"TASK:{gone.upper()}", f"x-task:{gone}-y"]
@@ -496,8 +496,7 @@ def test_the_scrub_fails_safe_on_a_reference_inside_other_text(instance):
     effects = governance.forget_research(db, gone, T0 + 10)["effects"]
     assert effects["sleep"] == {"cycles": 1}
     assert json.loads(db.execute("SELECT report FROM sleep_cycles").fetchone()[0]) == {
-        "said": [f"submitted task:{held}", "task:skipped"], "keys": {f"task:{held}": 2}, "deep": [[{}]],
-        "bare": gone}
+        "said": [f"submitted task:{held}", "task:skipped"], "keys": {f"task:{held}": 2}, "deep": [[{}]]}
 
 
 def test_the_scrub_keeps_fixed_words_shaped_like_a_reference(instance):

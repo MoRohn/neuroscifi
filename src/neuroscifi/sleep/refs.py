@@ -165,6 +165,7 @@ CLOSE_REASONS = (
     "interrupted",
     "cancelled",
     "missed",
+    "clock_moved",
 )
 REFUSALS = (
     "sleep_off",
@@ -278,6 +279,8 @@ KEYS_OWN = (
     "taken_over_at",
     "cancelled_by",
     "closing",
+    "usage_unreadable",
+    "tasks_cancelled",
     "yielding",
     "waiting",
     "opened_by",
@@ -579,15 +582,9 @@ def is_held(db, text) -> bool:
             is not None
         )
     kind, _, rid = text.partition(":")
-    table = SLEEP_REF_TABLES[kind]
-    if kind in SLEEP_INTEGER_KINDS:
-        return (
-            db.execute(f"SELECT 1 FROM {table} WHERE id=?", (int(rid),)).fetchone()
-            is not None
-        )
-    return (
-        db.execute(f"SELECT 1 FROM {table} WHERE id=?", (rid,)).fetchone() is not None
-    )
+    # the table comes from the schema's fixed map of reference kinds, never from the value
+    key = int(rid) if kind in SLEEP_INTEGER_KINDS else rid
+    return db.execute(f"SELECT 1 FROM {SLEEP_REF_TABLES[kind]} WHERE id=?", (key,)).fetchone() is not None
 
 
 def checked(value, *, strict: bool = False):

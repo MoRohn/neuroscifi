@@ -36,6 +36,7 @@ Nothing here writes, and nothing here starts work.
 from __future__ import annotations
 
 from contextlib import closing
+from pathlib import Path
 import sqlite3
 
 OWNER_RECENT = 300.0
@@ -84,9 +85,9 @@ def _model_call(db, now) -> bool:
     ledger = ledger_path(path)
     if not ledger.exists():
         return False
-    try:
+    try:  # a URI built by pathlib: a "#", "?" or "%" in the path is escaped, never read as the URI's own (L2)
         with closing(
-            sqlite3.connect(f"file:{ledger}?mode=ro", uri=True, timeout=2)
+            sqlite3.connect(Path(ledger).resolve().as_uri() + "?mode=ro", uri=True, timeout=2)
         ) as led:
             rows = led.execute(
                 "SELECT task_id, purpose FROM calls WHERE at>=? AND at<=? AND NOT coalesce(priority>0, 0)",

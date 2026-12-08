@@ -96,7 +96,7 @@ def test_status_shows_a_waiting_request(individual, capsys, monkeypatch):
     nsf(path, "pause")
     out, _ = said(capsys)
     assert out.strip() == ("Your request to pause is recorded; it applies when it can: a pass is working on it; it "
-                           "applies at the pass's next step.")
+                           "applies at the pass's next step, or when the pass ends.")
     nsf(path, "status")
     assert "Your request to pause is waiting for the pass that works on it." in said(capsys)[0].splitlines()
 

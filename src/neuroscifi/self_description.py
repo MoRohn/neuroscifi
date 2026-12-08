@@ -868,7 +868,7 @@ def _sleep(db, now) -> dict:
     cfg = sleep_config.load(db).config
     tz, _ = window.zone(cfg.timezone)
     open_ = cycle.current(db)
-    nxt = window.next_window(cfg.schedule, tz, now, not_before=cycle.last_end(db))
+    nxt = window.next_window(cfg.schedule, tz, now, not_before=cycle.last_end(db, now))
     last = db.execute("SELECT id, closed_at, close_reason FROM sleep_cycles WHERE state IN ('completed','cancelled') "
                       "ORDER BY closed_at DESC LIMIT 1").fetchone()
     value = {"intensity": cfg.intensity,

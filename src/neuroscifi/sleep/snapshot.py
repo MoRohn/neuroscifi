@@ -80,9 +80,9 @@ def size(db) -> dict:
         for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
     }
     rows = {
-        t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
-        for t in SIZE_TABLES
-        if t in held
+        size_table: db.execute(f"SELECT count(*) FROM {size_table}").fetchone()[0]
+        for size_table in SIZE_TABLES
+        if size_table in held
     }
     return {"file_bytes": pages * page, "rows": rows}
 

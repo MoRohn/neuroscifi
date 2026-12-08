@@ -708,24 +708,32 @@ def cancel(db, task_id, now, *, family=None) -> dict:
     """Queued -> cancelled at once; running -> cancel_requested (the run stops before its next network step). A
     task whose worker process is dead (same host, services.holder_alive) is cancelled at once."""
     with store.write(db):
-        task = state.task(db, task_id, family=family)
-        if task["status"] in TERMINAL_STATES:
-            return _public(task)
-        running = task["status"] != "queued" and _holder_running(task, now)
-        if running:
-            state.update_task(db, task_id, now, cancel_requested=1)
-            state.log_event(db, task_id, "cancel_requested", {}, now)
-        else:
-            state.update_task(db, task_id, now, status="cancelled", cancel_requested=1, finished_at=now,
-                              lease_holder=None, lease_expires_at=None,
-                              stage=None if task["stage"] == "proposed" else task["stage"])
-            reason = "cancelled before it ran" if task["status"] == "queued" or not task["lease_holder"] else \
-                "cancelled: its worker stopped responding"
-            state.log_event(db, task_id, "cancelled", {"reason": reason}, now)
-            from . import autonomy
-            autonomy.settle(db, task_id, task["usage"] or {}, task["checkpoint"] or {}, now)
-        store.bump_state_version(db)
+        cancel_within(db, task_id, now, family=family)
     return get(db, task_id, family=family)
+
+
+def cancel_within(db, task_id, now, *, family=None) -> bool:
+    """cancel's change inside the caller's write transaction (governance.purge_sleep requests the cancel of a sleep
+    task whose agenda item a forget removes, inside the forget's transaction). True when the task was not finished
+    (its cancel was requested or made); NotFound as cancel."""
+    task = state.task(db, task_id, family=family)
+    if task["status"] in TERMINAL_STATES:
+        return False
+    running = task["status"] != "queued" and _holder_running(task, now)
+    if running:
+        state.update_task(db, task_id, now, cancel_requested=1)
+        state.log_event(db, task_id, "cancel_requested", {}, now)
+    else:
+        state.update_task(db, task_id, now, status="cancelled", cancel_requested=1, finished_at=now,
+                          lease_holder=None, lease_expires_at=None,
+                          stage=None if task["stage"] == "proposed" else task["stage"])
+        reason = "cancelled before it ran" if task["status"] == "queued" or not task["lease_holder"] else \
+            "cancelled: its worker stopped responding"
+        state.log_event(db, task_id, "cancelled", {"reason": reason}, now)
+        from . import autonomy
+        autonomy.settle(db, task_id, task["usage"] or {}, task["checkpoint"] or {}, now)
+    store.bump_state_version(db)
+    return True
 
 
 # ---- execution ---------------------------------------------------------------------------------------------------

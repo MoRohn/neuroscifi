@@ -23,9 +23,12 @@ with compare-and-set on `state`):
                           `deferred` (16.14), the lease is released; no other closing step runs
 
 `interrupted`: a cycle found open (not closing) after its window or duration cap ended closes `interrupted` when it
-was not worked on near that end: the step boundary recorded before (report.seen) is missing or more than CLEAN_GAP
-before the end, or its lease was taken over from a slice that stopped (report.taken_over_at) at or after the end.
-Otherwise it closes `window_end`, `duration_cap` or (paused) `pause_ended`.
+was not worked on near that end: the step boundary recorded before (report.seen) is missing, or it and the
+individual's last sign of life (a research task's progress write, _alive_before) are both more than CLEAN_GAP before
+the end, or its lease was taken over from a slice that stopped (report.taken_over_at) at or after the end.
+Otherwise it closes `window_end`, `duration_cap` or (paused) `pause_ended`. A cycle opened while the clock was ahead
+(more than CLEAN_GAP after now) closes `clock_moved`; rows dated after now never hold back the next window
+(last_end).
 
 A `missed` row must not look like a cycle that ran: trigger `schedule`, window_start and window_end the window's,
 opened_at = closed_at = the instant it was recorded, close_reason `missed`, phase '', report '{}', spent '{}',
@@ -43,8 +46,10 @@ Owner commands are REQUESTS (request): one short transaction writes `request`, `
 pending `cancel` is never replaced by a later request (16.15: turning sleep off cannot be undone by a pause). A
 slice reads the request at every step boundary and applies it with compare-and-set on `state` and on the request it
 read, so a request written meanwhile is never overwritten or lost. With no live holder the command applies it at
-once. A request that cannot apply in the cycle's state is cleared (a `resume` of a running cycle), except a `pause`
-of a yielding cycle and a `resume` that admit refuses, which wait for the state in which they apply.
+once; a request the slice did not read (written during its last step or after its last boundary) is applied by
+advance right after the slice releases its lease, before it returns (_after_release). A request that cannot apply
+in the cycle's state is cleared (a `resume` of a running cycle), except a `pause` of a yielding cycle and a `resume`
+that admit refuses, which wait for the state in which they apply.
 
 Steps. The working plan is the registry WORK, filled by the module named PLAN (sleep/phases.py) at import through
 register(Step(...)); the closing steps are CLOSING (the built-in steps below, then any registered with phase
@@ -89,7 +94,8 @@ refuses any later change). `spent` (spent_now) holds:
                duration cap; the worker's time is not attributed to the cycle)
   tasks        the research tasks the cycle submitted (sleep_agenda rows of the cycle with a task)
   requests, bytes   the traffic of those tasks (scheduler.traffic), read from their usage: a cap can be passed by
-               at most one task, as usage is read when a task saves it
+               at most one task, as usage is read when a task saves it; a usage that cannot be read counts the
+               task with no traffic and no money, and is counted in USAGE_UNREADABLE (present only when not 0)
   model_calls  0: sleep makes no model call
   money        those tasks' spend at the price model of the autonomy policy (autonomy.spend)
 over(budget, spent) is true when one is spent; the duration cap is calendar time since the cycle opened (every
@@ -104,6 +110,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -151,6 +158,7 @@ CLOSE_REASONS = (
     "step_failed",  # a working step ran out of tries
     "pause_ended",  # a pause that reached window end
     "interrupted",  # a slice stopped mid-way (its lease expired or its process is gone) and the window passed
+    "clock_moved",  # the clock moved back to before the cycle opened (it opened while the clock was ahead)
     "cancelled",  # the owner's request, or sleep turned off with the cycle open
     "missed",  # a window that passed with no cycle while sleep was on
 )
@@ -166,6 +174,12 @@ RESIDENT_LIMIT = 2 * 1024**3  # bytes of resident memory at a step boundary abov
 PLAN = "neuroscifi.sleep.phases"  # the module that registers the working steps (phases A to F)
 MAX_STEP = 64 - len("slc_") - 32 - 1  # 27: a step word's length, at most (Context.tag fits submit's 64)
 SPENT_KEYS = ("seconds", "tasks", "requests", "bytes", "model_calls", "money")
+# spent's count of linked tasks whose usage could not be read (not JSON, not an object, a value that is not a
+# non-negative number): each still counts as a task, with no traffic and no money (S1R_CODE_1 N1)
+USAGE_UNREADABLE = "usage_unreadable"
+HISTORY_MAX = 1000  # history(): at most this many rows
+PAUSE_WAITS = "pause_waits"  # apply_now's reason: a pause of a yielding cycle applies when the cycle runs again
+REQUEST_CHANGED = "request_changed"  # apply_now's reason: another request was written while this one applied
 _WORD = re.compile(r"[a-z0-9_.-]{1,64}")
 _BY = re.compile(r"[a-z0-9_.:-]{1,64}")
 _COLUMNS = (
@@ -333,19 +347,27 @@ def current(db) -> dict | None:
 
 
 def history(db, limit=20) -> list[dict]:
-    """The cycles, newest first (missed windows included)."""
+    """The cycles, newest first (missed windows included); `limit` is clamped to 1..HISTORY_MAX (SQLite reads a
+    negative LIMIT as none)."""
     return [
         _decode(r)
         for r in db.execute(
             f"SELECT {','.join(_COLUMNS)} FROM sleep_cycles ORDER BY window_start DESC, opened_at DESC LIMIT ?",
-            (int(limit),),
+            (max(1, min(HISTORY_MAX, int(limit))),),
         ).fetchall()
     ]
 
 
-def last_end(db) -> float | None:
-    """The end of the last window recorded (any cycle, missed ones included): window's `not_before`."""
-    return db.execute("SELECT max(window_end) FROM sleep_cycles").fetchone()[0]
+def last_end(db, now) -> float | None:
+    """The end of the last window recorded (any cycle, missed ones included) by a row not dated after `now`: window's
+    `not_before`. A row opened after `now` was written while the clock was ahead (S1R_CODE_1 N2); it never holds back
+    the next window (future_rows counts them)."""
+    return db.execute("SELECT max(window_end) FROM sleep_cycles WHERE opened_at <= ?", (now,)).fetchone()[0]
+
+
+def future_rows(db, now) -> int:
+    """How many cycle rows are dated after `now` (opened while the clock was ahead): `nsf sleep status` says so."""
+    return db.execute("SELECT count(*) FROM sleep_cycles WHERE opened_at > ?", (now,)).fetchone()[0]
 
 
 def ends(cycle: dict) -> float:
@@ -405,11 +427,22 @@ def spent_now(db, cycle: dict, seconds: float | None = None) -> dict:
 
         prices = autonomy.policy(db)["prices_usd"]
         for _, _, usage in rows:
-            used = json.loads(usage or "{}")
             out["tasks"] += 1
-            out["requests"] += scheduler.traffic(used, "requests")
-            out["bytes"] += scheduler.traffic(used, "bytes")
-            out["money"] = round(out["money"] + autonomy.spend(used, prices), 6)
+            try:  # S1R_CODE_1 N1: a usage that cannot be read never stops a cycle from closing
+                used = json.loads(usage or "{}")
+                traffic = (
+                    scheduler.traffic(used, "requests"),
+                    scheduler.traffic(used, "bytes"),
+                    autonomy.spend(used, prices),
+                )
+                if min(traffic) < 0 or not math.isfinite(traffic[2]):
+                    raise ValueError("negative_usage")
+            except Exception:  # noqa: BLE001 - counted, its traffic zero, and said (USAGE_UNREADABLE)
+                out[USAGE_UNREADABLE] = out.get(USAGE_UNREADABLE, 0) + 1
+                continue
+            out["requests"] += traffic[0]
+            out["bytes"] += traffic[1]
+            out["money"] = round(out["money"] + traffic[2], 6)
     return out
 
 
@@ -417,6 +450,42 @@ def _dumps(value) -> str:
     """The one writer of sleep's JSON columns (budget, spent, report, step results): canonical JSON of a value
     refs.checked accepts in its strict mode, so every string in it is a fixed word or a reference a forget finds."""
     return json.dumps(refs.checked(value, strict=True), sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _held(db, value):
+    """`value` without the references to records no longer held (governance.sleep_held), read inside the caller's
+    write transaction, the one that stores it (S1R_CODE_1 N4): a forget committed before it is never undone."""
+    from ..instance import governance
+
+    return governance.sleep_held(db, value)
+
+
+def _report_with(db, cycle_id, fields) -> str:
+    """The cycle's report as stored NOW (inside the caller's write transaction) with `fields` merged in, without the
+    references no longer held: a move or a note never writes back a copy read before a forget (S1R_CODE_1 N4)."""
+    row = db.execute("SELECT report FROM sleep_cycles WHERE id=?", (cycle_id,)).fetchone()
+    stored = _readable(row[0]) if row else {}
+    return _dumps(_held(db, stored | fields))
+
+
+def _readable(text) -> dict:
+    """The stored report without the entries the strict writer would refuse now (a damaged row, or a word an earlier
+    build wrote): what cannot be written back is dropped, entry by entry, so a move, a note or a cancel can always
+    be stored and the cycle can always close."""
+    try:
+        stored = json.loads(text)
+    except (TypeError, ValueError, RecursionError):
+        return {}
+    if not isinstance(stored, dict):
+        return {}
+    kept = {}
+    for key, value in stored.items():
+        try:
+            refs.checked({key: value}, strict=True)
+        except (ValueError, RecursionError):
+            continue
+        kept[key] = value
+    return kept
 
 
 def _holder() -> str:
@@ -450,22 +519,25 @@ def move(db, cycle: dict, to, now, *, holder, reason=None, clear=None) -> bool:
     frm = cycle["state"]
     if not legal(frm, to):
         raise IllegalMove(f"illegal_move {frm}->{to}")
-    sets, params = ["state=?"], [to]
+    sets, params, fields = ["state=?"], [to], None
     if to in CLOSED:  # a clock that stepped back closes at the opening instant, never before it
         sets += ["closed_at=?", "close_reason=?", "holder=''", "lease_until=NULL", "phase=''"]
         params += [max(now, cycle["opened_at"]), reason or cycle["report"].get("closing") or "work_done"]
     elif to == "closing":
-        sets += ["report=?", "phase=?"]
-        params += [_dumps(cycle["report"] | {"closing": reason}), CLOSE_PHASE]
+        sets += ["phase=?", "report=?"]
+        params += [CLOSE_PHASE]
+        fields = {"closing": reason}
     elif to == "yielding":
         sets += ["report=?"]
-        params += [_dumps(cycle["report"] | {"yielding": reason})]
+        fields = {"yielding": reason}
     where, wparams = "id=? AND state=? AND holder=?", [cycle["id"], frm, holder]
     if clear is not None:
         sets += ["request=''", "request_by=''", "request_at=NULL"]
         where += " AND request=? AND request_at IS ?"
         wparams += list(clear)
     with store.write(db):
+        if fields is not None:  # merged into the report as stored now, never the copy read at the boundary
+            params.append(_report_with(db, cycle["id"], fields))
         done = db.execute(
             f"UPDATE sleep_cycles SET {', '.join(sets)} WHERE {where}", params + wparams
         ).rowcount
@@ -526,7 +598,7 @@ def _record_missed(db, cfg, loaded, now) -> int:
     if loaded.set_at is None:
         return 0
     tz, _ = window.zone(cfg.timezone)
-    end = last_end(db)
+    end = last_end(db, now)
     since = loaded.set_at if end is None else max(loaded.set_at, end)
     found = window.missed(cfg.schedule, tz, since, now)
     if not found:
@@ -649,8 +721,23 @@ def apply_now(db, now) -> dict:
         "cycle": after["id"] if after else None,
         "applied": applied,
         "state": after["state"] if after else None,
-        "reason": None if applied else (after or {}).get("report", {}).get("waiting"),
+        "reason": None if applied or after is None else _waits(after),
     }
+
+
+def _waits(cycle) -> str | None:
+    """Why the cycle's request is still pending right after it was applied (S1R_CODE_1 N10: the reason true now, never
+    a report.waiting an earlier refusal left): a pause of a yielding cycle waits for it to run (PAUSE_WAITS); a resume
+    that admit refused just now, that refusal (report.waiting, written by this apply); another request written while
+    this one applied (REQUEST_CHANGED: it is applied by the command that wrote it). None with nothing pending."""
+    word, state = cycle["request"], cycle["state"]
+    if not word:
+        return None
+    if word == "pause" and state == "yielding":
+        return PAUSE_WAITS
+    if word == "resume" and state == "paused" and cycle["report"].get("waiting"):
+        return cycle["report"]["waiting"]
+    return REQUEST_CHANGED
 
 
 def _apply_request(db, cycle, holder, now) -> dict:
@@ -691,7 +778,7 @@ def _note(db, cycle, holder, fields) -> None:
     with store.write(db):
         db.execute(
             "UPDATE sleep_cycles SET report=? WHERE id=? AND holder=?",
-            (_dumps(cycle["report"] | fields), cycle["id"], holder),
+            (_report_with(db, cycle["id"], fields), cycle["id"], holder),
         )
 
 
@@ -708,7 +795,7 @@ def _cancel(db, cycle, holder, now, asked) -> None:
             (
                 max(now, cycle["opened_at"]),
                 _dumps(spent_now(db, cycle)),
-                _dumps(cycle["report"] | {"cancelled_by": cycle["request_by"]}),
+                _report_with(db, cycle["id"], {"cancelled_by": cycle["request_by"]}),
                 cycle["id"],
                 holder,
                 cycle["state"],
@@ -727,13 +814,13 @@ def _take(db, cycle, holder, now) -> str | None:
     old = cycle["holder"]
     if old != holder and _live(old, cycle["lease_until"], now):
         return "busy"
-    report = cycle["report"]
+    fields = {}
     if old and old != holder:  # a slice that stopped: when, kept for `interrupted` (whoever takes it over)
-        report = report | {"taken_over_at": now}
+        fields = {"taken_over_at": now}
     with store.write(db):
         taken = db.execute(
             f"UPDATE sleep_cycles SET holder=?, lease_until=?, report=? WHERE id=? AND holder=? AND {_OPEN_SQL}",
-            (holder, now + LEASE_SECONDS, _dumps(report), cycle["id"], old),
+            (holder, now + LEASE_SECONDS, _report_with(db, cycle["id"], fields), cycle["id"], old),
         ).rowcount
     return None if taken else "busy"
 
@@ -791,6 +878,8 @@ def _write_step(db, cycle_id, step, state, now, *, tries, reason="", result=None
     """The step's row: inserted the first time (a plain insert), updated after (a try `started` moves started_at)."""
     finished = None if state == "started" else now
     key = (cycle_id, step.phase, step.step)
+    if result:  # checked inside the transaction that stores it: a reference a forget removed meanwhile is dropped
+        result = _held(db, result)
     if _row_of(db, cycle_id, step) is None:
         db.execute(
             "INSERT INTO sleep_steps(cycle_id,phase,step,state,reason,tries,started_at,finished_at,result) "
@@ -968,6 +1057,11 @@ def _cancel_tasks_of(db, cycle_id, now) -> list[str]:
             orchestrator.cancel(db, task_id, now)
         except NotFound:  # forgotten meanwhile: nothing to stop
             continue
+        except Exception as exc:  # noqa: BLE001 - a cycle can always close (S1R_CODE_1 N1): a cancel that fails
+            # (a usage the settlement cannot read) leaves the task linked to a closed cycle, which its stop check reads
+            # as a stop (admit.task_may_run: sleep_closed or sleep_closing)
+            log.warning("sleep could not cancel a research task (%s); its stop check stops it", type(exc).__name__)
+            continue
         asked.append(task_id)
     return asked
 
@@ -1017,14 +1111,45 @@ CLOSING += [
 # ---- advance ---------------------------------------------------------------------------------------------------------
 
 
-def _closing_due(cycle, now, seen) -> str | None:
+def _instant(value) -> float | None:
+    """A recorded instant as a number, or None when it is missing or not a finite number (a damaged report never
+    raises here)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) else None
+
+
+def _alive_before(db, end) -> float | None:
+    """The last sign of life of this individual at or before `end`: the latest write of a research task's progress
+    (web_tasks.updated_at; a running task renews its lease after every fetch and search round, at least every
+    orchestrator.LEASE_SECONDS)."""
+    return db.execute("SELECT max(updated_at) FROM web_tasks WHERE updated_at <= ?", (end,)).fetchone()[0]
+
+
+def _closing_due(cycle, now, seen, db=None) -> str | None:
     """Why an open cycle that is not closing must close now, or None. `seen`: the step boundary recorded before this
-    one (report.seen; None: never)."""
+    one (report.seen; None: never).
+
+    After its end, the cycle closes `interrupted` when a slice that stopped was taken over at or after the end, or when
+    nothing was seen alive near the end: its last boundary is more than CLEAN_GAP before the end AND (with `db`) so is
+    the individual's last sign of life (_alive_before). S1R_CODE_1 N7: under the tick timer a long pass runs research
+    inline after its slice, and systemd skips the runs that fall due meanwhile, so the next slice can come well after
+    the end with nothing stopped; that pass's research kept writing its progress, a machine that was off or a process
+    that died wrote nothing. A cycle opened more than CLEAN_GAP after `now` (the clock was ahead when it opened, N2)
+    closes `clock_moved`: its window cannot be reached again."""
+    if now < cycle["opened_at"] - CLEAN_GAP:
+        return "clock_moved"
     end = ends(cycle)
     if now >= end:
-        taken = cycle["report"].get("taken_over_at")
-        if seen is None or seen < end - CLEAN_GAP or (taken is not None and taken >= end):
+        taken, seen = _instant(cycle["report"].get("taken_over_at")), _instant(seen)
+        if taken is not None and taken >= end:
             return "interrupted"
+        if seen is None:
+            return "interrupted"
+        if seen < end - CLEAN_GAP:
+            alive = _instant(_alive_before(db, end)) if db is not None else None
+            if alive is None or alive < end - CLEAN_GAP:
+                return "interrupted"
         if cycle["state"] == "paused":
             return "pause_ended"
         return "window_end" if now >= cycle["window_end"] else "duration_cap"
@@ -1057,7 +1182,7 @@ def advance(db, now) -> dict:
     holder = _holder()
     if cycle is None:
         tz, _ = window.zone(cfg.timezone)
-        win = window.open_at(cfg.schedule, tz, now, not_before=last_end(db))
+        win = window.open_at(cfg.schedule, tz, now, not_before=last_end(db, now))
         if win is None:
             return out | {"action": "no_window"}
         from . import admit
@@ -1072,6 +1197,7 @@ def advance(db, now) -> dict:
     elif _take(db, cycle, holder, now) is not None:
         return out | {"action": "busy", "cycle": cycle["id"], "state": cycle["state"]}
     out |= {"action": "worked", "cycle": cycle["id"]}
+    began = _monotonic()
     try:
         out = _slice(db, cycle["id"], holder, now, out)
     except LostLease:
@@ -1080,7 +1206,24 @@ def advance(db, now) -> dict:
         _release_after_error(db, cycle["id"], holder)
         raise
     _release(db, cycle["id"], holder)
-    return out
+    return _after_release(db, cycle["id"], now + (_monotonic() - began), out)
+
+
+def _after_release(db, cycle_id, now, out) -> dict:
+    """S1R_SECURITY_1 M1: a request the slice did not read (written during a step that hit its deadline, or between
+    the slice's last boundary and its release) applies before advance returns, as an owner command with no live
+    holder applies it: at once (apply_now). A pause of a yielding cycle still waits for it to run (16: it applies when
+    the cycle works again); out's state and reason become what holds after it."""
+    pending = current(db)
+    if pending is None or pending["id"] != cycle_id or not pending["request"]:
+        return out
+    if (pending["request"], pending["state"]) == ("pause", "yielding"):
+        return out
+    applied = apply_now(db, now)
+    if not applied["applied"]:
+        return out
+    after = get(db, cycle_id)
+    return out | {"state": after["state"], "reason": after["close_reason"] or out.get("reason")}
 
 
 def _slice(db, cycle_id, holder, now, out) -> dict:
@@ -1097,16 +1240,6 @@ def _slice(db, cycle_id, holder, now, out) -> dict:
         t = now + (tick - started)
         with store.write(db):
             cycle = _fenced(db, cycle_id, holder)
-            seen = cycle["report"].get("seen")  # the boundary before this one (this slice's or an earlier one's)
-            seconds = cycle["spent"].get("seconds", 0.0) + (
-                tick - last if cycle["state"] == "running" else 0.0
-            )
-            cycle["spent"] = spent_now(db, cycle, seconds)
-            cycle["report"] = cycle["report"] | {"seen": max(t, cycle["opened_at"])}
-            db.execute(
-                "UPDATE sleep_cycles SET lease_until=?, spent=?, report=? WHERE id=? AND holder=?",
-                (t + LEASE_SECONDS, _dumps(cycle["spent"]), _dumps(cycle["report"]), cycle_id, holder),
-            )
             if not config.load(db).config.enabled and cycle["request"] != "cancel":
                 # 16.15: a setting that reads off (or damaged) at a step boundary is a cancel
                 at = max(t, cycle["opened_at"])
@@ -1115,14 +1248,31 @@ def _slice(db, cycle_id, holder, now, out) -> dict:
                     (SETTING_OFF_BY, at, cycle_id, holder),
                 )
                 cycle |= {"request": "cancel", "request_by": SETTING_OFF_BY, "request_at": at}
+            seen = cycle["report"].get("seen")  # the boundary before this one (this slice's or an earlier one's)
+            seconds = cycle["spent"].get("seconds", 0.0) + (
+                tick - last if cycle["state"] == "running" else 0.0
+            )
+            cycle["spent"] = cycle["spent"] | {"seconds": round(seconds, 3)}  # what a cancel now records
+            cycle["report"] = cycle["report"] | {"seen": max(t, cycle["opened_at"])}
+            db.execute(
+                "UPDATE sleep_cycles SET lease_until=?, report=? WHERE id=? AND holder=?",
+                (t + LEASE_SECONDS, _dumps(cycle["report"]), cycle_id, holder),
+            )
         last = tick
         out |= {"state": cycle["state"]}
-        if cycle["request"]:
+        if cycle["request"]:  # S1R_CODE_1 N1: the setting and the request before anything is counted
             cycle = _apply_request(db, cycle, holder, t)
             if cycle["state"] in CLOSED:
                 return out | {"state": cycle["state"], "reason": cycle["close_reason"]}
             if cycle["holder"] != holder:
                 raise LostLease(cycle_id)
+        with store.write(db):  # then what was spent, counted
+            cycle = _fenced(db, cycle_id, holder)
+            cycle["spent"] = spent_now(db, cycle, seconds)
+            db.execute(
+                "UPDATE sleep_cycles SET spent=? WHERE id=? AND holder=?",
+                (_dumps(cycle["spent"]), cycle_id, holder),
+            )
         if ran:
             ran = False
             if _monotonic() - started >= SLICE_SECONDS:
@@ -1131,7 +1281,7 @@ def _slice(db, cycle_id, holder, now, out) -> dict:
                 return out | {"state": cycle["state"], "reason": "resident_size"}
         state = cycle["state"]
         if state in ("running", "paused", "yielding"):
-            why = _closing_due(cycle, t, seen)
+            why = _closing_due(cycle, t, seen, db)
             if why is not None:
                 move(db, cycle, "closing", t, holder=holder, reason=why)
                 continue

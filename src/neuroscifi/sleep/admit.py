@@ -21,7 +21,8 @@ order:
 task_may_run(db, task_id, now) is asked by a research task at its existing stop check (orchestrator._Run.check). One
 indexed lookup through sleep_agenda.task_id: a task no cycle linked is not affected and reads nothing else. A linked
 task may run while its cycle is `running` or `yielding` (yielding submits nothing new; a running task stays under the
-worker's existing arbitration) and inside the cycle's window and duration cap; otherwise the stop reads as a cancel
+worker's existing arbitration) and inside the cycle's window and duration cap, and no cancel is pending on its cycle
+(the owner's cancel, or sleep turned off, stops it at once: sleep_closing); otherwise the stop reads as a cancel
 request, with one of the words of TASK_STOPS.
 """
 
@@ -76,7 +77,7 @@ def _admit(db, now, need, record) -> str | None:
     if need == "window":
         tz, _ = window.zone(cfg.timezone)
         if (
-            window.open_at(cfg.schedule, tz, now, not_before=cycle.last_end(db))
+            window.open_at(cfg.schedule, tz, now, not_before=cycle.last_end(db, now))
             is None
         ):
             return "no_window"
@@ -106,7 +107,7 @@ def task_may_run(db, task_id, now) -> tuple[bool, str | None]:
     """(True, None) when the task may go on; (False, word of TASK_STOPS) when the cycle that submitted it no longer
     lets it run. One indexed lookup (sleep_agenda.task_id, then the cycle by its primary key)."""
     row = db.execute(
-        "SELECT c.state, c.window_start, min(c.window_end, c.opened_at + 60.0 * "
+        "SELECT c.state, c.request, c.window_start, min(c.window_end, c.opened_at + 60.0 * "
         "coalesce(json_extract(c.budget,'$.duration_minutes'), (c.window_end - c.opened_at) / 60.0)) "
         "FROM sleep_agenda a JOIN sleep_cycles c ON c.id = a.last_cycle WHERE a.task_id = ? "
         "ORDER BY a.updated_at DESC LIMIT 1",
@@ -114,10 +115,10 @@ def task_may_run(db, task_id, now) -> tuple[bool, str | None]:
     ).fetchone()
     if row is None:
         return True, None
-    state, start, end = row
+    state, request, start, end = row
     if state in ("completed", "cancelled", "missed"):
         return False, "sleep_closed"
-    if state == "closing":
+    if state == "closing" or request == "cancel":  # S1R_SECURITY_1 M1: a pending cancel (or sleep off) stops it now
         return False, "sleep_closing"
     if state == "paused":
         return False, "sleep_paused"
