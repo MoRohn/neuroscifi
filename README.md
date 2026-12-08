@@ -11,7 +11,7 @@
 ![Tests](https://img.shields.io/badge/tests-15263%20collected-3A3437)
 ![Browser](https://img.shields.io/badge/browser%20e2e-717%20collected-3A3437)
 ![Acceptance](https://img.shields.io/badge/acceptance-7%2F7-3A3437)
-![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20bit--exact-3A3437)
+![Reproduction](https://img.shields.io/badge/reproduction-8%2F8%20within%20tolerance-3A3437)
 
 **[Overview](#overview)** · **[See it](#see-it-in-action)** · **[Architecture](#architecture)** · **[Requirements](#requirements)** · **[Quick start](#quick-start)** · **[Included services](#included-services)** · **[Sleep](#sleep)** · **[Files in, results out](#files-in-results-out-project-omnimind)** · **[Privacy & trust](#privacy-security-and-trust)** · **[Testing](#testing-and-verification)** · **[Docs](#documentation)**
 
@@ -132,7 +132,7 @@ The shell's architecture is in [docs/ui/PRESENCE_ARCHITECTURE.md](docs/ui/PRESEN
 
 Your machine, the host, holds the individual and every service. The picture's top corner names the reference machines ([Requirements](#requirements)): NeuroSciFi is built and tested on an NVIDIA DGX Spark, and the Apple Mac Studio is being built and has not yet run on one. The faint brain behind the picture is the NeuroSciFi icon. The numbers follow the diagram's legend:
 
-1. **A question from a client, or on its own.** The console, the CLI, MCP, Pocket and voice reach one orchestrator, with one privacy screen, web switch and set of budgets. On every screen a question starts in one ask box, "Ask anything…", whose microphone switches to voice, beside the Presence entity, which shows only what your Neuro agent is really doing. Research on its own and [sleep](#sleep) reach the same orchestrator without a question, through one admission and one daily allowance. Research on its own is on in the standard install. Sleep is off until you turn it on; it makes no model call, and nothing it finds is applied by itself.
+1. **A question from a client, or on its own.** The console, the CLI, MCP, Pocket and voice reach one orchestrator, with one privacy screen, web switch and set of budgets. On every screen a question starts in one ask box, "Ask anything…", whose microphone switches to voice, beside the Presence entity, which shows only what your Neuro agent is really doing. Research on its own and [sleep](#sleep) reach the same orchestrator without a question, through one admission and one daily allowance. Research on its own is on in the standard install; after `nsf init` without `nsf setup`, web research and research on its own are both off. Sleep is off until you turn it on; it makes no model call, and nothing it finds is applied by itself.
 2. **Screened queries leave the host.** Only privacy-screened queries and page fetches go out. No private data leaves.
 3. **Verified evidence only.** Web Cortex runs intent, discovery, safe fetch, extraction, claims, verification, word sense and synthesis; only verified evidence reaches the inference gateway for the answer.
 4. **The local model writes, the guard checks.** Model, speech, memory and search services listen on 127.0.0.1 only. When a question arrives without a kind of research, the local model picks one from the question and a few counts and yes-or-no facts about what is remembered (never the remembered text). After verification it writes the answer, and it cannot change a claim's state.
@@ -990,7 +990,7 @@ neuroscifi/
 ├── deploy/              installer, systemd units, searxng/, vllm/, memory/, voice/, open-websearch/
 ├── tests/               unit, integration, JavaScript and browser end-to-end suites
 ├── scripts/             gate, benchmarks, reproduction, guard differential, two-account check
-├── evidence/            reference outputs for bit-exact reproduction
+├── evidence/            reference outputs for the reproduction (numerical tolerance 1e-9)
 ├── research/            human-data workflow, timing runs and inputs
 ├── mobile/              Pocket guide and native Android and iOS collectors
 ├── docs/                architecture, knowledge, autonomy, voice, presence, operations, review and QA records

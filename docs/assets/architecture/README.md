@@ -45,9 +45,11 @@ The README's `## Architecture` section holds the full alt text and the numbered 
   than Liberation Sans.
 - **Contrast.** Text meets WCAG AA in both palettes, with the watermark in place. Measured per pixel on 2x renders
   (each label's colour against its own background within 2 px, so a watermark edge that cuts through a glyph counts):
-  the lowest is 4.63:1 in the light theme (indigo on the individual's card) and 4.75:1 in the dark theme (grey on the
-  individual's card). Two label colours were raised for this: the light theme's green flow labels (`.t-a`, `#157030`;
-  the green lines stay `#1A7F37`) and the dark theme's indigo labels (`.t-q`, `.sub-i`, `.railt`, `#A5B4FC`; the lines
+  the lowest is 4.87:1 in the light theme ("owner accepts", magenta on the host tint) and 4.75:1 in the dark theme
+  (grey on the individual's card). Label colours were raised a shade for this, never the lines and arrows: in the
+  light theme the green flow labels (`.t-a`, `#157030`; the lines stay `#1A7F37`), the indigo labels (`.t-q`, `.sub-i`,
+  `.railt`, `#4338CA`; the lines stay `#4F46E5`) and the grey text (`.sub`, `.cb`, `.lbl`, `.lbls`, `.meta`, `.pillt`,
+  `.askt`, `.t-n`, `#4F5761`); in the dark theme the indigo labels (`.t-q`, `.sub-i`, `.railt`, `#A5B4FC`; the lines
   stay `#818CF8`).
 - **Names.** Component names follow the docs: [SYSTEM_ARCHITECTURE](../../architecture/SYSTEM_ARCHITECTURE.md),
   [COGNITIVE_INFERENCE](../../architecture/COGNITIVE_INFERENCE.md), [RESOURCE_SCHEDULING](../../architecture/RESOURCE_SCHEDULING.md),
@@ -70,15 +72,16 @@ diagram, as the owner asked (2026-12-08: "a lightly colored, very transparent Br
   30 nodes are left out: at this size and strength they read as smudges, not as part of the shape.
 - **Colours.** Light: the brand's light-theme colours for drawing A (`#0E9BB1`, `#7783F7`, `#DF46F7`; brand README,
   "Colours"). Dark: the icon's own (`#22D3EE`, `#818CF8`, `#E879F9`).
-- **A filled silhouette.** The shape is carried by a soft wash: the two hemispheres are filled with the gradient, and
-  the outline and folds are kept faint, because a filled silhouette reads as a brain at the README's width where thin
-  lines do not, and a strong line crossing a glyph would cost legibility. A Gaussian blur (`wm-soft`, 1.5 icon units,
-  about 5 px) softens every edge.
+- **A filled silhouette.** The shape is carried by a wash: the two hemispheres are filled with the gradient, with a
+  fainter outline and folds, because a filled silhouette reads as a brain at the README's width where thin lines do
+  not. In the dark theme a Gaussian blur (`wm-soft`, 1.5 icon units, about 5 px) softens every edge; the light theme
+  draws the edges crisp (no filter), because on white a soft edge left only a pale blob without the two hemispheres and
+  the cleft between them, and the blur barely changed the contrast figures.
 
-  | | Fill | Outline | Folds | Blend |
-  |---|---|---|---|---|
-  | Light | .10 | .05 | .04 | `multiply` |
-  | Dark | .17 | .07 | .06 | `screen` |
+  | | Fill | Outline | Folds | Edge | Blend |
+  |---|---|---|---|---|---|
+  | Light | .14 | .08 | .06 | crisp | `multiply` |
+  | Dark | .17 | .07 | .06 | blur 1.5 | `screen` |
 
 - **Size and place.** Scale 3.4, centred on the four layers (600, 510): about 675 × 707 px.
 - **Drawn last, blended.** The group `watermark` is the last element of the file. Multiply can only darken and screen
