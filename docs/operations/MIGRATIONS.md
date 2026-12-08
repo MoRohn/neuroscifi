@@ -220,13 +220,18 @@ file that has them and change nothing.
 (one row per sleep cycle, and one per scheduled window that passed without one, with its lease, budget and report),
 `sleep_steps` (each step of a cycle and how it ended), `sleep_agenda` (what a cycle asked, the record each question
 stands on and the research task it started; no question text) and `sleep_snapshots` (one dated row a day of numbers
-and ids). The database itself refuses a second open cycle and a second row for the same scheduled window. They hold
-ids, fixed words, times and numbers only; a forget removes from them what it removed elsewhere, live and in a
-restored copy (docs/mcs/FORGET_RULES.md). One settings row comes with it, `sleep`, which a restore carries from the
-live file. It reads and writes no existing row and takes milliseconds; nothing writes to the tables until sleep is
+and ids). The database itself refuses a second open cycle and a second row for the same scheduled window, and every
+INSERT or UPDATE OR REPLACE that would delete a row in their place (and so a cycle's open state, its fixed budget or
+its steps). They hold ids, fixed words, times and numbers only, each JSON value capped in size and naming no imagined
+record or artifact; a forget removes from them what it removed elsewhere, live and in a restored copy
+(docs/mcs/FORGET_RULES.md). One settings row comes with it, `sleep`, which a restore carries from the live file. The
+migration itself reads and writes no existing row and takes milliseconds; nothing writes to the tables until sleep is
 turned on. Before applying it, the software takes the same safety copy as before versions 22 to 26 (one copy,
 whatever the version the file comes from; none for a file already at 27), with the same refusal and the same
-`NSF_MIGRATE_WITHOUT_CHECKPOINT=1` way past it. Software of schema 26 or earlier refuses a version-27 file ("Instance
+`NSF_MIGRATE_WITHOUT_CHECKPOINT=1` way past it. So a file that comes from 26 differs afterwards by the four empty
+tables (with their indexes and triggers), the schema version, and what that copy writes: one row in `checkpoints`,
+its archive file in `<stem>.checkpoints/`, and the counter `state_version` one higher; nothing else of the file
+changes, also when sleep is never turned on. Software of schema 26 or earlier refuses a version-27 file ("Instance
 schema 27 is newer than this software (26)"), also when sleep was never turned on; going back means installing the
 earlier software and putting back your own copy of the file from before the upgrade (section 2, Rollback). The
 statements can run a second time on a file that has them and change nothing.

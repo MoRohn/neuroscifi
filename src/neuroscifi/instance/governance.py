@@ -29,7 +29,7 @@ import sqlite3
 from ..mcs import lineage
 from . import imagined, store
 from .errors import Gone, NotFound, ValidationError
-from .schema import SLEEP_REF_TABLES, has_consolidated
+from .schema import SLEEP_INTEGER_KINDS, SLEEP_REF_ID, SLEEP_REF_TABLES, has_consolidated
 
 REASONS = ("forgotten", "expired", "epoch_forgotten", "partner_forgotten")
 MAX_ROWID = 2 ** 63 - 1       # SQLite's largest integer: a larger id cannot be bound, let alone exist
@@ -2087,60 +2087,90 @@ def _premise_cascade(db, effects, now):
     return effects
 
 
-_SLEEP_AGENDA_ID = re.compile(r"sla_[0-9a-f]{32}")
+# Every reference schema.SLEEP_REF_ID describes, found anywhere in a string, kind and hex in any case: an integer kind
+# and its digits (groups 1, 2; with a leading zero or more digits than a rowid has, too), a claim (3, 4), a task (5, 6)
+# or an agenda id (7).
+_SLEEP_REF_IN = re.compile(rf"(?i)({'|'.join(SLEEP_INTEGER_KINDS)}):([0-9]+)|(claim):({SLEEP_REF_ID['claim']})"
+                           rf"|(task):({SLEEP_REF_ID['task']})|(sla_[0-9a-f]{{32}})")
 
 
 def purge_sleep(db) -> dict:
-    """After records were forgotten (a live web forget or a restore's replay, through _premise_cascade): an agenda
-    item whose `ref` or research task names a record no longer held is deleted (an item it led to keeps its own `ref`
-    and loses the link, also in a copy opened without foreign keys); then every reference to a record or an agenda
-    item no longer held leaves the step results, the cycle reports and the day snapshots: a list loses the element, an
-    object the member whose key or text value is one. A reference is the text "<kind>:<id>" of
-    schema.SLEEP_REF_TABLES (an integer id SQLite cannot hold names nothing held), or an agenda id; any other value is
-    kept. Caller owns the txn. Returns {"agenda_removed", "steps", "cycles", "snapshots"} of what
-    changed, {} when nothing did (always for an individual that never slept: four empty tables)."""
+    """After records were forgotten (a live web forget or a restore's replay, through _premise_cascade).
+
+    1. An agenda item whose `ref` or research task (`task_id`) names a record no longer held is deleted; an item it
+       led to keeps its own `ref` and loses the link (cleared here, also in a copy opened without foreign keys).
+    2. In the step results, the cycle reports and the day snapshots, a string or an object key is removed (a list
+       loses the element, an object the member) when it CONTAINS a reference to something no longer held: a match,
+       anywhere in it and in any case, of "<kind>:<id>" with a kind of schema.SLEEP_REF_TABLES and an id of the shape
+       schema.SLEEP_REF_ID gives that kind (digits for the four integer kinds, with or without a leading zero, any
+       number of them: more than a rowid holds names nothing held; 24 hex for a claim; a uuid for a task), or of an
+       agenda id. So a whole reference ("task:<uuid>") and a sentence holding one go alike when the record went.
+       Everything else is kept: numbers, booleans, null, and a string or key with no such match, such as a fixed word
+       of the form "<kind>:<word>" whose word cannot be an id of that kind ("knowledge:accepted", "task:skipped").
+       A bare id ("<uuid>" alone) cannot be told from any other text: the writers never write one (sleep/refs.py).
+    3. The forget always wins: a value that cannot be read or walked (not JSON Python reads, nested too deep), or
+       whose rewrite a CHECK refuses, is replaced by '{}' and counted in "unreadable".
+    Caller owns the txn. Returns {"agenda_removed", "steps", "cycles", "snapshots", "unreadable"} of what changed, {}
+    when nothing did (always for an individual that never slept: four empty tables)."""
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sleep_agenda'").fetchone() is None:
         return {}
     known = {}
 
-    def held(text):
-        if text not in known:
-            kind, sep, rid = text.partition(":")
-            if _SLEEP_AGENDA_ID.fullmatch(text):
-                found = db.execute("SELECT 1 FROM sleep_agenda WHERE id=?", (text,)).fetchone()
-            elif sep and kind in SLEEP_REF_TABLES:
-                key = rid if kind in ("claim", "task") else (
-                    int(rid) if rid.isascii() and rid.isdigit() and int(rid) <= MAX_ROWID else None)
-                found = key is not None and db.execute(f"SELECT 1 FROM {SLEEP_REF_TABLES[kind]} WHERE id=? LIMIT 1",
-                                                       (key,)).fetchone()
+    def held(kind, rid):
+        if (kind, rid) not in known:
+            if kind == "agenda":
+                found = db.execute("SELECT 1 FROM sleep_agenda WHERE id=?", (rid,)).fetchone()
+            elif kind in SLEEP_INTEGER_KINDS:
+                digits = rid.lstrip("0") or "0"                 # (int() of thousands of digits would raise)
+                found = (rid.isascii() and rid.isdigit() and len(digits) <= 19 and int(digits) <= MAX_ROWID
+                         and db.execute(f"SELECT 1 FROM {SLEEP_REF_TABLES[kind]} WHERE id=?", (int(digits),)).fetchone())
             else:
-                found = True                                    # not a reference: a word, a number's text
-            known[text] = bool(found)
-        return known[text]
+                found = db.execute(f"SELECT 1 FROM {SLEEP_REF_TABLES[kind]} WHERE id=? LIMIT 1", (rid,)).fetchone()
+            known[(kind, rid)] = bool(found)
+        return known[(kind, rid)]
+
+    def clean(text):
+        for m in _SLEEP_REF_IN.finditer(text):
+            i = m.lastindex
+            kind, rid = ("agenda", m[7]) if i == 7 else (m[i - 1], m[i])
+            if not held(kind.lower(), rid.lower()):
+                return False
+        return True
 
     def kept(value):
         if isinstance(value, dict):
-            return {k: kept(v) for k, v in value.items() if held(k) and not (isinstance(v, str) and not held(v))}
+            return {k: kept(v) for k, v in value.items() if clean(k) and not (isinstance(v, str) and not clean(v))}
         if isinstance(value, list):
-            return [kept(v) for v in value if not (isinstance(v, str) and not held(v))]
+            return [kept(v) for v in value if not (isinstance(v, str) and not clean(v))]
         return value
 
-    out = {"agenda_removed": 0}
+    out = {"agenda_removed": 0, "unreadable": 0}
     for aid, ref, task_id in db.execute("SELECT id, ref, task_id FROM sleep_agenda").fetchall():
-        if not held(ref) or (task_id is not None and not held("task:" + task_id)):
+        kind, _, rid = ref.partition(":")
+        if not held(kind, rid) or (task_id is not None and not held("task", task_id)):
             db.execute("UPDATE sleep_agenda SET parent=NULL WHERE parent=?", (aid,))   # also where keys are off
             out["agenda_removed"] += db.execute("DELETE FROM sleep_agenda WHERE id=?", (aid,)).rowcount
-    known = {k: v for k, v in known.items() if not _SLEEP_AGENDA_ID.fullmatch(k)}     # read again after the deletes
     for name, table, column, key in (("steps", "sleep_steps", "result", "rowid"),
                                      ("cycles", "sleep_cycles", "report", "id"),
                                      ("snapshots", "sleep_snapshots", "record", "day")):
         out[name] = 0
         for row_key, text in db.execute(f"SELECT {key}, {column} FROM {table}").fetchall():
-            value = json.loads(text)
-            left = kept(value)
-            if left != value:
-                db.execute(f"UPDATE {table} SET {column}=? WHERE {key}=?", (json.dumps(left), row_key))
-                out[name] += 1
+            try:
+                value = json.loads(text)
+                left = kept(value)
+                new = None if left == value else json.dumps(left, ensure_ascii=False, separators=(",", ":"),
+                                                            allow_nan=False)
+            except (ValueError, TypeError, RecursionError):
+                new = "{}"
+                out["unreadable"] += 1
+            if new is None:
+                continue
+            try:
+                db.execute(f"UPDATE {table} SET {column}=? WHERE {key}=?", (new, row_key))
+            except sqlite3.IntegrityError:          # the rewrite is longer than the stored text (a number written out)
+                db.execute(f"UPDATE {table} SET {column}='{{}}' WHERE {key}=?", (row_key,))
+                out["unreadable"] += 1
+            out[name] += 1
     return {k: v for k, v in out.items() if v}
 
 

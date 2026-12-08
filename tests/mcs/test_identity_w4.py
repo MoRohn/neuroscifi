@@ -91,7 +91,8 @@ ADDED_26 = {("trigger", n) for n in ("mcs_proposals_due_kept", "mcs_deficiencies
 ADDED_27 = ({("table", t) for t in SLEEP_TABLES} | {("index", f"sqlite_autoindex_{t}_1") for t in SLEEP_TABLES}
             | {("index", n) for n in ("sleep_cycles_one_open", "sleep_cycles_one_per_window", "sleep_cycles_opened",
                                       "sleep_agenda_task", "sleep_agenda_subject", "sleep_agenda_status")}
-            | {("trigger", "sleep_cycles_budget_fixed")})
+            | {("trigger", "sleep_cycles_budget_fixed")}
+            | {("trigger", f"{t}_never_{w}") for t in SLEEP_TABLES for w in ("replaced", "renamed")})
 HEAD_23 = "f663db7"          # the commit lane 4-C1 started from: schema 23
 
 

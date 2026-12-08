@@ -890,12 +890,23 @@ _TRIGGERS_26 = {
 # Version 27 (Sleep, docs/sleep; spec section 4): the sleep cycle, its step ledger, its research agenda and its dated
 # snapshots. Sleep is an orchestrator outside MCS (ADR-110): these tables hold no text of the owner's, only ids, fixed
 # words, numbers and JSON of those. A reference to another record of the individual, in sleep_agenda.ref and inside
-# every JSON value of these tables, is the text "<kind>:<id>" with a kind of SLEEP_REF_TABLES (a knowledge item, a
-# hypothesis, ...), or an agenda id: governance.purge_sleep finds what a forget removed by these, and only by these.
+# every JSON value of these tables, is a WHOLE string "<kind>:<id>" with a kind of SLEEP_REF_TABLES and an id of the
+# shape SLEEP_REF_ID gives for it, or an agenda id ("sla_" + 32 hex); object keys are fixed words, never references.
+# governance.purge_sleep finds what a forget removed by these shapes (also inside a longer string, to fail safe).
 SLEEP_REF_TABLES = {"knowledge": "web_knowledge", "hypothesis": "web_hypotheses", "prediction": "web_predictions",
                     "claim": "web_claims", "feedback": "web_feedback", "task": "web_tasks"}
+# The id each kind's table holds, as the product writes it (a Python regex of the whole id): an INTEGER PRIMARY KEY
+# in decimal with no leading zero (at most 19 digits: SQLite's largest rowid); a claim's id is claims._claim_id (24
+# lowercase hex of a sha256); a task's is orchestrator.submit's uuid4 text (8-4-4-4-12 lowercase hex).
+SLEEP_INTEGER_KINDS = ("knowledge", "hypothesis", "prediction", "feedback")
+SLEEP_REF_ID = dict.fromkeys(SLEEP_INTEGER_KINDS, "[1-9][0-9]{0,18}") | {
+    "claim": "[0-9a-f]{24}", "task": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"}
 SLEEP_OPEN_STATES = ("running", "paused", "yielding", "closing")
 _SLEEP_STATES = SLEEP_OPEN_STATES + ("completed", "cancelled", "missed")
+# Bytes of one JSON value: a report or a day's snapshot holds counts and at most a few thousand references (a task's
+# is 41 bytes), a step's result or what was spent far fewer. Generous for what is written, and a bound on what every
+# web forget parses (governance.purge_sleep reads each of these values in full).
+_SLEEP_JSON_MAX, _SLEEP_JSON_SMALL = 262144, 65536
 
 
 def _sleep_word(column, empty=False):
@@ -908,12 +919,58 @@ def _instant(column, null=False):
         f"typeof({column}) IN ('real','integer')"
 
 
-def _object(column):
-    return f"(json_valid({column}) AND json_type({column}) = 'object')"
+def _object(column, cap, refs=False):
+    """SQL: `column` is one JSON object of text of at most `cap` bytes; with `refs`, it names no imagined record and no
+    artifact (in any case): no imagined or artifact forget reaches the sleep tables."""
+    return (f"(typeof({column}) = 'text' AND json_valid({column}) AND json_type({column}) = 'object' "
+            f"AND length(CAST({column} AS BLOB)) <= {cap}" +
+            (f" AND instr(lower({column}), 'imagined:') = 0 AND instr(lower({column}), 'artifact-') = 0)" if refs
+             else ")"))
 
 
-_SLEEP_REF = (f"length(ref) BETWEEN 3 AND 200 AND instr(ref, ':') > 1 AND length(ref) > instr(ref, ':') "
-              f"AND substr(ref, 1, instr(ref, ':') - 1) IN ({_words(SLEEP_REF_TABLES)})")
+def _sleep_ref(column):
+    """SQL: `column` is one whole reference of SLEEP_REF_ID's shape (written out as GLOB: no space, no control
+    character, no leading zero)."""
+    integer = " OR ".join(f"{column} GLOB '{kind}:[1-9]*'" for kind in SLEEP_INTEGER_KINDS)
+    uuid = "-".join("[0-9a-f]" * n for n in (8, 4, 4, 4, 12))
+    return (f"((({integer}) AND substr({column}, instr({column}, ':') + 1) NOT GLOB '*[^0-9]*' "
+            f"AND length({column}) - instr({column}, ':') <= 19) "
+            f"OR {column} GLOB 'claim:{'[0-9a-f]' * 24}' OR {column} GLOB 'task:{uuid}')")
+
+
+def _sleep_never_replaced(table, key, what):
+    """SQL: the BEFORE INSERT and BEFORE UPDATE triggers that refuse an INSERT OR REPLACE (or an UPDATE OR REPLACE) of
+    `table`, whose implicit delete would bypass every other trigger: an insert of a `key` or a rowid a row holds, an
+    update that changes either."""
+    taken = " AND ".join(f"{c}=NEW.{c}" for c in key)
+    changed = " OR ".join(f"NEW.{c} IS NOT OLD.{c}" for c in ("rowid", *key))
+    return f"""CREATE TRIGGER IF NOT EXISTS {table}_never_replaced BEFORE INSERT ON {table}
+      WHEN EXISTS (SELECT 1 FROM {table} WHERE {taken}) OR {_rowid_taken(table)}
+      {_refuse(f'{what} is never written twice')};
+    CREATE TRIGGER IF NOT EXISTS {table}_never_renamed BEFORE UPDATE ON {table} WHEN {changed}
+      {_refuse(f'{what} is never written twice')};"""
+
+
+_SLEEP_OPEN = _words(SLEEP_OPEN_STATES)
+# sleep_cycles' own: as _sleep_never_replaced, and an INSERT or UPDATE OR REPLACE cannot delete the open cycle or the
+# row of a scheduled window either (the unique indexes alone would let REPLACE delete the row they conflict with).
+_SLEEP_CYCLES_NEVER_REPLACED = f"""
+    CREATE TRIGGER IF NOT EXISTS sleep_cycles_never_replaced BEFORE INSERT ON sleep_cycles BEGIN
+      SELECT RAISE(ABORT,'a sleep cycle is never written twice')
+        WHERE EXISTS (SELECT 1 FROM sleep_cycles WHERE id=NEW.id) OR {_rowid_taken('sleep_cycles')};
+      SELECT RAISE(ABORT,'one sleep cycle is open at a time')
+        WHERE NEW.state IN ({_SLEEP_OPEN}) AND EXISTS (SELECT 1 FROM sleep_cycles WHERE state IN ({_SLEEP_OPEN}));
+      SELECT RAISE(ABORT,'a scheduled window has one sleep cycle row')
+        WHERE NEW.trigger = 'schedule' AND EXISTS (SELECT 1 FROM sleep_cycles WHERE trigger = 'schedule'
+          AND window_start = NEW.window_start); END;
+    CREATE TRIGGER IF NOT EXISTS sleep_cycles_never_renamed BEFORE UPDATE ON sleep_cycles BEGIN
+      SELECT RAISE(ABORT,'a sleep cycle is never written twice') WHERE NEW.id IS NOT OLD.id OR NEW.rowid IS NOT OLD.rowid;
+      SELECT RAISE(ABORT,'one sleep cycle is open at a time')
+        WHERE NEW.state IN ({_SLEEP_OPEN}) AND EXISTS (SELECT 1 FROM sleep_cycles WHERE state IN ({_SLEEP_OPEN})
+          AND rowid != OLD.rowid);
+      SELECT RAISE(ABORT,'a scheduled window has one sleep cycle row')
+        WHERE NEW.trigger = 'schedule' AND EXISTS (SELECT 1 FROM sleep_cycles WHERE trigger = 'schedule'
+          AND window_start = NEW.window_start AND rowid != OLD.rowid); END;"""
 
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
@@ -1874,6 +1931,18 @@ MIGRATIONS = [
     -- the epoch (REAL); JSON columns hold one object. The lease is the web_tasks pattern: `holder` (host digest, pid
     -- and process start; '' when none) with `lease_until`, and every write of a slice is fenced on `holder`. Empty
     -- until sleep is turned on. IF NOT EXISTS throughout, as version 17.
+    -- References (SLEEP_REF_TABLES, SLEEP_REF_ID): inside these JSON values a reference is a WHOLE string
+    -- "<kind>:<id>" of one of the six kinds with an id of its table's shape, or an agenda id "sla_<32 hex>"; object keys
+    -- are fixed words and never references; a bare id is never written (no forget could recognise it). The writers
+    -- check every value with one helper (sleep/refs.py); governance.purge_sleep removes every string or key that
+    -- contains a reference to something no longer held. Nothing names an imagined record or an artifact (the CHECKs).
+    -- A row is written once: an INSERT (or UPDATE) OR REPLACE is refused, so its implicit delete cannot take the open
+    -- cycle, a window's row, a fixed budget or a step ledger with it (*_never_replaced, *_never_renamed).
+    -- Times only move forward on a row (closed_at >= opened_at, request_at >= opened_at, finished_at >= started_at):
+    -- a writer whose clock stepped back writes max(now, the earlier time).
+    -- A window that passed with no cycle (state `missed`) is one row: opened_at = closed_at = the instant it was
+    -- recorded, close_reason `missed` (and no other row has it), phase '', holder '', report '{}', intensity and budget
+    -- what the setting would have given; it never counts as a cycle that ran.
     CREATE TABLE IF NOT EXISTS sleep_cycles(
       id TEXT PRIMARY KEY CHECK(""" + _id4("id", "slc_") + """),
       opened_at REAL NOT NULL CHECK(""" + _instant("opened_at") + """),
@@ -1887,27 +1956,31 @@ MIGRATIONS = [
         AND length(request_by) BETWEEN 1 AND 64 AND request_by NOT GLOB '*[^a-z0-9_.:-]*')),
       request_at REAL CHECK(""" + _instant("request_at", null=True) + """),
       intensity TEXT NOT NULL CHECK(intensity IN ('light','standard','deep')),
-      budget TEXT NOT NULL CHECK(""" + _object("budget") + """),
-      spent TEXT NOT NULL DEFAULT '{}' CHECK(""" + _object("spent") + """),
+      budget TEXT NOT NULL CHECK(""" + _object("budget", _SLEEP_JSON_SMALL) + """),
+      spent TEXT NOT NULL DEFAULT '{}' CHECK(""" + _object("spent", _SLEEP_JSON_SMALL) + """),
       holder TEXT NOT NULL DEFAULT '' CHECK(""" + _txt("holder") + """ AND length(holder) <= 200),
       lease_until REAL CHECK(""" + _instant("lease_until", null=True) + """),
       closed_at REAL CHECK(""" + _instant("closed_at", null=True) + """),
       close_reason TEXT NOT NULL DEFAULT '' CHECK(""" + _sleep_word("close_reason", empty=True) + """),
-      report TEXT NOT NULL DEFAULT '{}' CHECK(""" + _object("report") + """),
+      report TEXT NOT NULL DEFAULT '{}' CHECK(""" + _object("report", _SLEEP_JSON_MAX, refs=True) + """),
       CHECK((request = '') = (request_by = '') AND (request = '') = (request_at IS NULL)),
       CHECK((holder = '') = (lease_until IS NULL)),
-      CHECK((state IN (""" + _words(SLEEP_OPEN_STATES) + """)) = (closed_at IS NULL)),
+      CHECK((state IN (""" + _SLEEP_OPEN + """)) = (closed_at IS NULL)),
       CHECK((closed_at IS NULL) = (close_reason = '')),
-      CHECK(closed_at IS NULL OR holder = ''));                     -- a closed cycle holds nothing
+      CHECK(closed_at IS NULL OR holder = ''),                      -- a closed cycle holds nothing
+      CHECK(closed_at IS NULL OR closed_at >= opened_at),
+      CHECK(request_at IS NULL OR request_at >= opened_at),
+      CHECK((state = 'missed') = (close_reason = 'missed')),
+      CHECK(state != 'missed' OR (phase = '' AND holder = '' AND report = '{}')));
     -- At most one open cycle, and at most one row per scheduled window (a cycle that ran there or its `missed` row).
     CREATE UNIQUE INDEX IF NOT EXISTS sleep_cycles_one_open ON sleep_cycles((1))
-      WHERE state IN (""" + _words(SLEEP_OPEN_STATES) + """);
+      WHERE state IN (""" + _SLEEP_OPEN + """);
     CREATE UNIQUE INDEX IF NOT EXISTS sleep_cycles_one_per_window ON sleep_cycles(window_start)
       WHERE trigger = 'schedule';
     CREATE INDEX IF NOT EXISTS sleep_cycles_opened ON sleep_cycles(opened_at);
     CREATE TRIGGER IF NOT EXISTS sleep_cycles_budget_fixed BEFORE UPDATE OF budget ON sleep_cycles
       WHEN NEW.budget IS NOT OLD.budget
-      BEGIN SELECT RAISE(ABORT,'a sleep cycle''s budget is fixed when it opens'); END;
+      BEGIN SELECT RAISE(ABORT,'a sleep cycle''s budget is fixed when it opens'); END;""" + _SLEEP_CYCLES_NEVER_REPLACED + """
     -- The step ledger: one row per step of a phase of a cycle; `started` until the step ends.
     CREATE TABLE IF NOT EXISTS sleep_steps(
       cycle_id TEXT NOT NULL REFERENCES sleep_cycles(id) ON DELETE CASCADE,
@@ -1918,17 +1991,18 @@ MIGRATIONS = [
       tries INTEGER NOT NULL DEFAULT 0 CHECK(typeof(tries) = 'integer' AND tries >= 0),
       started_at REAL NOT NULL CHECK(""" + _instant("started_at") + """),
       finished_at REAL CHECK(""" + _instant("finished_at", null=True) + """),
-      result TEXT NOT NULL DEFAULT '{}' CHECK(""" + _object("result") + """),
+      result TEXT NOT NULL DEFAULT '{}' CHECK(""" + _object("result", _SLEEP_JSON_SMALL, refs=True) + """),
       CHECK((state = 'started') = (finished_at IS NULL)),
+      CHECK(finished_at IS NULL OR finished_at >= started_at),
       PRIMARY KEY(cycle_id, phase, step));
+    """ + _sleep_never_replaced("sleep_steps", ("cycle_id", "phase", "step"), "a sleep step") + """
     -- The research agenda: what was asked, what came of it, what it led to. No question text: it is rebuilt from
     -- `ref`. `task_id` links the research task (web_tasks.id) a submission made: the stop check reads it by index.
     CREATE TABLE IF NOT EXISTS sleep_agenda(
       id TEXT PRIMARY KEY CHECK(""" + _id4("id", "sla_") + """),
       kind TEXT NOT NULL CHECK(kind IN ('question','recheck','hypothesis')),
-      ref TEXT NOT NULL CHECK(""" + _txt("ref") + " AND " + _SLEEP_REF + """),
-      subject_digest TEXT NOT NULL CHECK(""" + _txt("subject_digest") + """
-        AND length(subject_digest) BETWEEN 16 AND 64 AND subject_digest NOT GLOB '*[^0-9a-f]*'),
+      ref TEXT NOT NULL CHECK(""" + _txt("ref") + " AND " + _sleep_ref("ref") + """),
+      subject_digest TEXT NOT NULL CHECK(""" + _digest4("subject_digest") + """),
       status TEXT NOT NULL CHECK(status IN ('intent','submitted','kept_provisional','disputed','unresolved',
         'deferred','dropped')),
       attempts INTEGER NOT NULL DEFAULT 0 CHECK(typeof(attempts) = 'integer' AND attempts >= 0),
@@ -1942,13 +2016,17 @@ MIGRATIONS = [
     CREATE INDEX IF NOT EXISTS sleep_agenda_task ON sleep_agenda(task_id);
     CREATE INDEX IF NOT EXISTS sleep_agenda_subject ON sleep_agenda(subject_digest);
     CREATE INDEX IF NOT EXISTS sleep_agenda_status ON sleep_agenda(status);
+    """ + _sleep_never_replaced("sleep_agenda", ("id",), "a sleep agenda item") + """
     -- One dated copy a day of numbers, counts and ids the existing builders returned (ADR-084: not a second builder).
+    -- A day's row is inserted once; it stays open to UPDATE (the scrub rewrites `record`, and a later close the same
+    -- day may refresh it), never to a change of its day.
     CREATE TABLE IF NOT EXISTS sleep_snapshots(
       day TEXT PRIMARY KEY CHECK(""" + _txt("day") + """ AND day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
         AND date(day) IS day),
       cycle_id TEXT NOT NULL CHECK(""" + _id4("cycle_id", "slc_") + """),
       created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
-      record TEXT NOT NULL CHECK(""" + _object("record") + """));
+      record TEXT NOT NULL CHECK(""" + _object("record", _SLEEP_JSON_MAX, refs=True) + """));
+    """ + _sleep_never_replaced("sleep_snapshots", ("day",), "the sleep snapshot of a day") + """
     """,
 ]
 

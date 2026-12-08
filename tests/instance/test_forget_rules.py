@@ -124,6 +124,7 @@ def test_the_gaps_are_exactly_these():
         "relabels_confirmable_by_guess": (("individual", "forgotten_roots"), ("individual", "web_forgotten"),
                                           ("individual", "deletion_log"), ("individual", "web_knowledge"),
                                           ("individual", "meta"), ("individual", "voice_segments"),
+                                          ("individual", "sleep_agenda"),
                                           ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
         "readable_after_forgetting_research": (("individual", "voice_segments"),),
         "names_inside_urls_and_domains": (("individual", "web_sources"), ("individual", "web_claims"),

@@ -4,8 +4,13 @@ cycle; at most one row per scheduled window), every CHECK, what a forget does to
 governance.purge_sleep), the `sleep` settings row through a restore (checkpoints.CARRIED_ROWS), and an individual on
 which nothing of sleep was ever done holding no row of it."""
 from contextlib import closing
+import importlib.util
+import io
 import json
+from pathlib import Path
 import sqlite3
+import subprocess
+import tarfile
 
 import pytest
 
@@ -17,6 +22,8 @@ TABLES = ("sleep_cycles", "sleep_steps", "sleep_agenda", "sleep_snapshots")
 CYCLE, OTHER_CYCLE = "slc_" + "1" * 32, "slc_" + "2" * 32
 ITEM, CHILD, KEPT_ITEM = "sla_" + "a" * 32, "sla_" + "b" * 32, "sla_" + "c" * 32
 DIGEST = "0123456789abcdef"
+UUID = "0f0e0d0c-0b0a-4908-8706-050403020100"                       # a task id of orchestrator.submit's shape
+HEAD_26 = "a9e03be"          # main before the Sleep programme: schema 26
 
 
 @pytest.fixture
@@ -29,8 +36,8 @@ def instance(tmp_path):
         db.close()
 
 
-def insert(db, table, **row):
-    db.execute(f"INSERT INTO {table}({','.join(row)}) VALUES({','.join('?' * len(row))})", tuple(row.values()))
+def insert(db, table, _verb="INSERT", **row):
+    db.execute(f"{_verb} INTO {table}({','.join(row)}) VALUES({','.join('?' * len(row))})", tuple(row.values()))
 
 
 def cycle(db, id=CYCLE, *, state="completed", trigger="schedule", start=T0, **over):
@@ -150,6 +157,28 @@ def test_a_file_at_27_takes_no_safety_copy(tmp_path, monkeypatch):
         db.close()
 
 
+def test_the_software_of_schema_26_refuses_a_file_at_27_and_leaves_its_bytes(tmp_path):
+    """The tree before Sleep (git archive of HEAD_26, run in a subprocess through tests/mcs/_before.run, as
+    tests/mcs/test_schema_26.py does for schema 25) opens a file this software made: the plain sentence, no change."""
+    spec = importlib.util.spec_from_file_location("_before", Path(__file__).resolve().parents[1] / "mcs" / "_before.py")
+    before = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(before)
+    where = tmp_path / "head"
+    where.mkdir()
+    packed = subprocess.run(["git", "-C", str(before.ROOT), "archive", "--format=tar", HEAD_26, "src/neuroscifi"],
+                            capture_output=True, check=True, timeout=120).stdout
+    with tarfile.open(fileobj=io.BytesIO(packed)) as tar:
+        tar.extractall(where, filter="data")
+    path = tmp_path / "at27.sqlite"
+    store.create(path, T0).close()
+    kept = path.read_bytes()
+    (where / "open.py").write_text("import sys\nfrom neuroscifi.instance import store\n"
+                                   "try:\n    store.open_existing(sys.argv[1])\nexcept Exception as e:\n    print(e)\n")
+    said = before.run(where / "src", where, where / "open.py", path).stdout
+    assert said.startswith("Instance schema 27 is newer than this software (26)"), said
+    assert path.read_bytes() == kept
+
+
 def test_the_statements_of_27_run_again_on_a_file_that_has_them_and_change_nothing(instance):
     db, path = instance
     before = sorted(db.execute("SELECT type, name, sql FROM sqlite_master"))
@@ -164,7 +193,7 @@ def test_the_statements_of_27_run_again_on_a_file_that_has_them_and_change_nothi
 def test_at_most_one_cycle_is_open(instance, first, second):
     db, _ = instance
     cycle(db, state=first, trigger="manual")
-    with pytest.raises(sqlite3.IntegrityError, match="sleep_cycles"):
+    with pytest.raises(sqlite3.IntegrityError, match="one sleep cycle is open at a time"):
         cycle(db, OTHER_CYCLE, state=second, trigger="manual", start=T0 + 7200)
     assert rows(db)["sleep_cycles"] == 1
 
@@ -191,6 +220,82 @@ def test_a_scheduled_window_has_one_row_at_most(instance, state):
     cycle(db, OTHER_CYCLE, state="completed", trigger="manual")
     cycle(db, "slc_" + "3" * 32, state="missed", start=T0 + 86400)
     assert rows(db)["sleep_cycles"] == 3
+
+
+def _cycles(db):
+    return db.execute("SELECT rowid, id, state, window_start, budget FROM sleep_cycles ORDER BY rowid").fetchall()
+
+
+def test_a_replace_never_deletes_the_open_cycle_a_windows_row_or_a_fixed_budget(instance):
+    """The review's probes (S1B1_REVIEW M1): an INSERT OR REPLACE of a second open cycle, one over a window's `missed`
+    row, one of the same id with another budget, one over a rowid, an upsert, and an UPDATE OR REPLACE that would open
+    a second cycle, take another's window or id: each refused; the rows, the budget and the step ledger as they were."""
+    db, _ = instance
+    cycle(db, state="running", holder="host:1:2", lease_until=T0 + 600)
+    step(db)
+    cycle(db, OTHER_CYCLE, state="missed", start=T0 - 86400)
+    closed = "slc_" + "3" * 32
+    cycle(db, closed, state="completed", start=T0 - 2 * 86400)
+    held, steps = _cycles(db), db.execute("SELECT * FROM sleep_steps").fetchall()
+    probes = [
+        ("one sleep cycle is open at a time",
+         lambda: cycle(db, "slc_" + "4" * 32, state="running", trigger="manual", start=T0 + 7200, _verb="REPLACE")),
+        ("a scheduled window has one sleep cycle row",
+         lambda: cycle(db, "slc_" + "4" * 32, state="missed", start=T0 - 86400, _verb="INSERT OR REPLACE")),
+        ("never written twice",
+         lambda: cycle(db, state="running", holder="host:1:2", lease_until=T0 + 600,
+                       budget=json.dumps({"tasks": 999}), _verb="INSERT OR REPLACE")),
+        ("never written twice",
+         lambda: cycle(db, "slc_" + "4" * 32, state="completed", trigger="manual", start=T0 + 7200, rowid=1,
+                       _verb="INSERT OR REPLACE")),
+        ("never written twice",
+         lambda: db.execute("INSERT INTO sleep_cycles(id,opened_at,window_start,window_end,trigger,state,intensity,"
+                            "budget,holder,lease_until) VALUES(?,?,?,?,'schedule','running','standard',?,'h',?) "
+                            "ON CONFLICT(id) DO UPDATE SET budget=excluded.budget",
+                            (CYCLE, T0, T0, T0 + 3600, json.dumps({"tasks": 999}), T0 + 600))),
+        ("one sleep cycle is open at a time",
+         lambda: db.execute("UPDATE OR REPLACE sleep_cycles SET state='running', closed_at=NULL, close_reason='' "
+                            "WHERE id=?", (closed,))),
+        ("a scheduled window has one sleep cycle row",
+         lambda: db.execute("UPDATE OR REPLACE sleep_cycles SET window_start=?, window_end=? WHERE id=?",
+                            (T0, T0 + 1, closed))),
+        ("never written twice", lambda: db.execute("UPDATE OR REPLACE sleep_cycles SET id=? WHERE id=?",
+                                                   (CYCLE, closed))),
+        ("never written twice", lambda: db.execute("UPDATE OR REPLACE sleep_cycles SET rowid=1 WHERE id=?",
+                                                   (closed,))),
+    ]
+    for said, probe in probes:
+        with pytest.raises(sqlite3.IntegrityError, match=said):
+            probe()
+        assert _cycles(db) == held and db.execute("SELECT * FROM sleep_steps").fetchall() == steps
+    assert json.loads(db.execute("SELECT budget FROM sleep_cycles WHERE id=?", (CYCLE,)).fetchone()[0]) == {"tasks": 3}
+
+
+@pytest.mark.parametrize("table", ["sleep_steps", "sleep_agenda", "sleep_snapshots"])
+def test_a_step_an_agenda_item_and_a_days_snapshot_are_written_once(instance, table):
+    """A second INSERT (or REPLACE) of a key or a rowid a row holds, and an UPDATE (OR REPLACE) of a row's key or rowid,
+    are refused; an UPDATE of anything else stays possible (a step ends, an item moves on, the scrub rewrites a
+    snapshot's record: a day's snapshot is inserted once and may be rewritten in place)."""
+    db, _ = instance
+    cycle(db)
+    write, key, other, fresh, column, value = {
+        "sleep_steps": (step, "step", "submit.2", "submit.3", "result", json.dumps({"n": 2})),
+        "sleep_agenda": (item, "id", KEPT_ITEM, "sla_" + "d" * 32, "status", "deferred"),
+        "sleep_snapshots": (snapshot, "day", "2027-01-16", "2027-01-17", "record", json.dumps({"knowledge": 5}))}[table]
+    write(db)
+    write(db, **{key: other})
+    held = db.execute(f"SELECT rowid, * FROM {table} ORDER BY rowid").fetchall()
+    first, second = held[0][0], held[1][0]
+    for probe in (lambda: write(db), lambda: write(db, _verb="INSERT OR REPLACE"),
+                  lambda: write(db, _verb="REPLACE", **{column: value}),
+                  lambda: write(db, _verb="INSERT OR REPLACE", rowid=first, **{key: fresh}),
+                  lambda: db.execute(f"UPDATE OR REPLACE {table} SET {key}=? WHERE rowid=?", (other, first)),
+                  lambda: db.execute(f"UPDATE {table} SET {key}=? WHERE rowid=?", (fresh, first)),
+                  lambda: db.execute(f"UPDATE {table} SET rowid=? WHERE rowid=?", (second + 5, first))):
+        with pytest.raises(sqlite3.IntegrityError, match="never written twice"):
+            probe()
+        assert db.execute(f"SELECT rowid, * FROM {table} ORDER BY rowid").fetchall() == held
+    db.execute(f"UPDATE {table} SET {column}=? WHERE rowid=?", (value, first))
 
 
 # ---- every CHECK refuses a bad value ---------------------------------------------------------------------------------
@@ -223,6 +328,32 @@ BAD = [
     ("sleep_snapshots", {"day": "2027-02-30"}), ("sleep_snapshots", {"day": "15.01.2027"}),
     ("sleep_snapshots", {"day": "2027-1-15"}), ("sleep_snapshots", {"cycle_id": "slc_"}),
     ("sleep_snapshots", {"record": "[]"}), ("sleep_snapshots", {"created_at": None}),
+    # L1: a reference of its table's id shape only (review S1B1 L1)
+    *(("sleep_agenda", {"ref": ref}) for ref in (
+        "knowledge:abc", "knowledge:1 ", " knowledge:1", "knowledge:\n1", "knowledge:01", "knowledge:0",
+        "knowledge:-1", "knowledge:" + "1" * 20, "Knowledge:1", "task:t-11", "task:" + UUID.upper(), "task:" + UUID[:-1],
+        "task:" + UUID + "0", "task:" + UUID.replace("-", ""), "claim:c-9", "claim:" + "a" * 23, "claim:" + "A" * 24,
+        "claim:" + "a" * 25, "feedback:1.5")),
+    # L2: subject_digest is exactly 16 lowercase hex
+    ("sleep_agenda", {"subject_digest": "0" * 64}), ("sleep_agenda", {"subject_digest": "0" * 17}),
+    ("sleep_agenda", {"subject_digest": DIGEST.upper()}),
+    # L3: a `missed` row is empty, and `missed` is its close reason only
+    ("sleep_cycles", {"state": "missed", "phase": "discover"}), ("sleep_cycles", {"state": "missed", "report": '{"n":1}'}),
+    ("sleep_cycles", {"state": "missed", "close_reason": "work_done"}), ("sleep_cycles", {"close_reason": "missed"}),
+    # L4: times move forward on a row
+    ("sleep_cycles", {"closed_at": T0 + 86400 - 1}),
+    ("sleep_cycles", {"request": "pause", "request_by": "owner:cli", "request_at": T0 + 86400 - 1}),
+    ("sleep_steps", {"finished_at": T0}),
+    # L5: a cap on every JSON value; 5(b): none names an imagined record or an artifact
+    ("sleep_cycles", {"report": json.dumps({"x": "a" * 262144})}), ("sleep_cycles", {"spent": json.dumps({"x": "a" * 65536})}),
+    ("sleep_cycles", {"budget": json.dumps({"x": "a" * 65536})}), ("sleep_steps", {"result": json.dumps({"x": "a" * 65536})}),
+    ("sleep_snapshots", {"record": json.dumps({"x": "a" * 262144})}), ("sleep_cycles", {"report": b'{"n":1}'}),
+    ("sleep_cycles", {"report": json.dumps({"r": "imagined:" + "0" * 32})}),
+    ("sleep_cycles", {"report": json.dumps({"artifact-" + "0" * 32: 1})}),
+    ("sleep_steps", {"result": json.dumps({"r": ["Imagined:x"]})}),
+    ("sleep_steps", {"result": json.dumps({"r": "artifact-1"})}),
+    ("sleep_snapshots", {"record": json.dumps({"r": "IMAGINED:x"})}),
+    ("sleep_snapshots", {"record": json.dumps({"r": "see artifact-9"})}),
 ]
 
 
@@ -238,6 +369,23 @@ def test_every_check_refuses_a_bad_value(instance, table, bad):
     db.execute(f"DELETE FROM {table} WHERE rowid=(SELECT max(rowid) FROM {table})")
     with pytest.raises(sqlite3.IntegrityError):
         WRITERS[table](db, **bad)
+
+
+def test_every_reference_shape_a_missed_row_and_a_value_at_its_cap_are_accepted(instance):
+    db, _ = instance
+    cycle(db)
+    refs = ("knowledge:1", "hypothesis:22", "prediction:9223372036854775807", "feedback:7", "claim:" + "0a" * 12,
+            "task:" + UUID)
+    for n, ref in enumerate(refs):
+        item(db, f"sla_{n:032x}", ref=ref)
+    big, small = ('{"x":"' + "a" * (cap - 8) + '"}' for cap in (262144, 65536))
+    assert (len(big), len(small)) == (262144, 65536)
+    cycle(db, OTHER_CYCLE, start=T0 + 86400, report=big, spent=small, budget=small)
+    step(db, result=small)
+    snapshot(db, record=big)
+    cycle(db, "slc_" + "3" * 32, state="missed", start=T0 + 2 * 86400, opened_at=T0 + 3 * 86400,
+          closed_at=T0 + 3 * 86400)                                   # recorded later: opened = closed = then
+    assert rows(db) == {"sleep_cycles": 3, "sleep_steps": 1, "sleep_agenda": len(refs), "sleep_snapshots": 1}
 
 
 def test_a_cycles_budget_is_fixed_when_it_opens(instance):
@@ -316,9 +464,10 @@ def test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one(insta
     cycle(db)
     item(db, ref="knowledge:999")                                       # stands on a record not held
     item(db, CHILD, ref=f"task:{held}", parent=ITEM)
-    gone_refs = ["knowledge:999", "hypothesis:7", "prediction:8", "claim:c-9", "feedback:10", "task:t-11",
-                 "knowledge:x1", "knowledge:²", "knowledge:" + "9" * 30, ITEM]
-    kept_refs = [f"task:{held}", CHILD, "work_done", "pending:3", "imagined:" + "0" * 32, "12", CYCLE]
+    gone_refs = ["knowledge:999", "hypothesis:7", "prediction:8", "claim:" + "c" * 24, "feedback:10", "task:" + UUID,
+                 "knowledge:0999", "knowledge:" + "9" * 30, "knowledge:" + "9" * 5000, ITEM]
+    kept_refs = [f"task:{held}", CHILD, "work_done", "pending:3", "knowledge:x1", "knowledge:²", "task:t-11",
+                 "claim:c-9", "12", CYCLE]
     report = {"refs": gone_refs + kept_refs, "n": 3, "on": True, "none": None,
               "nested": [{"ref": "hypothesis:7", "keep": "work_done"}, [ITEM, CHILD]],
               **{ref: 1 for ref in gone_refs}, "stays": 1}
@@ -332,6 +481,57 @@ def test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one(insta
         "refs": kept_refs, "n": 3, "on": True, "none": None, "nested": [{"keep": "work_done"}, [CHILD]], "stays": 1}
     with store.write(db):
         assert governance.purge_sleep(db) == {}                         # a second pass finds nothing
+
+
+def test_the_scrub_fails_safe_on_a_reference_inside_other_text(instance):
+    """The review's misses (S1B1_REVIEW M2): a reference to the forgotten task inside a sentence, in another case, after
+    a space, in a key, goes; the same around a task still held stays. A bare id is no reference anyone can recognise:
+    it stays, which is why the writers' helper (sleep/refs.py) refuses to write one."""
+    db, _ = instance
+    gone, held = _research(db, "Who maintains the okapi registry?"), _research(db, "When was the quokka index made?")
+    said = [f"submitted task:{gone}", f"Task:{gone}", f" task:{gone}", f"TASK:{gone.upper()}", f"x-task:{gone}-y"]
+    cycle(db, report=json.dumps({"said": said + [f"submitted task:{held}", "task:skipped"],
+                                 "keys": {f"about task:{gone}": 1, f"task:{held}": 2},
+                                 "deep": [[{"k": f"see Task:{gone}"}]], "bare": gone}))
+    effects = governance.forget_research(db, gone, T0 + 10)["effects"]
+    assert effects["sleep"] == {"cycles": 1}
+    assert json.loads(db.execute("SELECT report FROM sleep_cycles").fetchone()[0]) == {
+        "said": [f"submitted task:{held}", "task:skipped"], "keys": {f"task:{held}": 2}, "deep": [[{}]],
+        "bare": gone}
+
+
+def test_the_scrub_keeps_fixed_words_shaped_like_a_reference(instance):
+    """The review's false positive (S1B1_REVIEW M2), with nothing forgotten: nothing is lost; a reference of the right
+    shape to a record that is not held is still removed, whatever it stands next to."""
+    db, _ = instance
+    probe = {"by_status": {"knowledge:accepted": 3}, "phase_words": ["task:skipped", "work_done"]}
+    cycle(db, report=json.dumps(probe))
+    with store.write(db):
+        assert governance.purge_sleep(db) == {}
+    assert json.loads(db.execute("SELECT report FROM sleep_cycles").fetchone()[0]) == probe
+    db.execute("UPDATE sleep_cycles SET report=?", (json.dumps(probe | {"r": "knowledge:5", "knowledge:5": 1}),))
+    with store.write(db):
+        assert governance.purge_sleep(db) == {"cycles": 1}
+    assert json.loads(db.execute("SELECT report FROM sleep_cycles").fetchone()[0]) == probe
+
+
+def test_a_value_the_scrub_cannot_read_or_rewrite_never_blocks_a_forget(instance):
+    """The review's probe (S1B1_REVIEW M3): a report nested 995 levels deep (SQLite reads it as valid JSON) no longer
+    blocks the forget; nor does a step result whose rewrite would be longer than its cap (1e5 is written 100000.0).
+    Each becomes {} (the forget wins) and is counted."""
+    db, _ = instance
+    gone = _research(db, "Who maintains the okapi registry?")
+    deep = '{"a":' * 995 + json.dumps(f"task:{gone}") + "}" * 995
+    assert db.execute("SELECT json_valid(?)", (deep,)).fetchone()[0] == 1
+    cycle(db, report=deep)
+    near = '{"n":[' + ",".join(["1e5"] * 15000) + f'],"t":"task:{gone}"}}'
+    assert len(near) <= 65536 < len(json.dumps(json.loads(near), separators=(",", ":")))
+    step(db, result=near)
+    effects = governance.forget_research(db, gone, T0 + 10)["effects"]
+    assert effects["sleep"] == {"cycles": 1, "steps": 1, "unreadable": 2}
+    assert db.execute("SELECT count(*) FROM web_tasks WHERE id=?", (gone,)).fetchone()[0] == 0
+    assert db.execute("SELECT report FROM sleep_cycles").fetchone()[0] == "{}"
+    assert db.execute("SELECT result FROM sleep_steps").fetchone()[0] == "{}"
 
 
 # ---- the settings row through a restore ----------------------------------------------------------------------------
