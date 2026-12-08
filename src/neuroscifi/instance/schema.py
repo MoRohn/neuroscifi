@@ -887,6 +887,34 @@ _TRIGGERS_26 = {
                                       f"OR {_w1_minus_zero('NEW.outcome')}"),
 }
 
+# Version 27 (Sleep, docs/sleep; spec section 4): the sleep cycle, its step ledger, its research agenda and its dated
+# snapshots. Sleep is an orchestrator outside MCS (ADR-110): these tables hold no text of the owner's, only ids, fixed
+# words, numbers and JSON of those. A reference to another record of the individual, in sleep_agenda.ref and inside
+# every JSON value of these tables, is the text "<kind>:<id>" with a kind of SLEEP_REF_TABLES (a knowledge item, a
+# hypothesis, ...), or an agenda id: governance.purge_sleep finds what a forget removed by these, and only by these.
+SLEEP_REF_TABLES = {"knowledge": "web_knowledge", "hypothesis": "web_hypotheses", "prediction": "web_predictions",
+                    "claim": "web_claims", "feedback": "web_feedback", "task": "web_tasks"}
+SLEEP_OPEN_STATES = ("running", "paused", "yielding", "closing")
+_SLEEP_STATES = SLEEP_OPEN_STATES + ("completed", "cancelled", "missed")
+
+
+def _sleep_word(column, empty=False):
+    """SQL: `column` is a fixed word (as _word4), or '' when `empty`."""
+    return f"({column} = '' OR ({_word4(column)}))" if empty else f"({_word4(column)})"
+
+
+def _instant(column, null=False):
+    return f"({column} IS NULL OR typeof({column}) IN ('real','integer'))" if null else \
+        f"typeof({column}) IN ('real','integer')"
+
+
+def _object(column):
+    return f"(json_valid({column}) AND json_type({column}) = 'object')"
+
+
+_SLEEP_REF = (f"length(ref) BETWEEN 3 AND 200 AND instr(ref, ':') > 1 AND length(ref) > instr(ref, ':') "
+              f"AND substr(ref, 1, instr(ref, ':') - 1) IN ({_words(SLEEP_REF_TABLES)})")
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -1839,6 +1867,89 @@ MIGRATIONS = [
     -- rowid on any MCS table; no key twice and no -0 in a prediction's JSON. Triggers only, DROP and CREATE IF NOT
     -- EXISTS, so the statements can run again on a file that has them; no row is read or written.
     """ + ";\n".join(_TRIGGERS_26.values()) + ";\n",
+    # ---- version 27 (Sleep, S1-B: the cycle, its steps, the agenda, the daily snapshots; spec section 4) ----------
+    """
+    -- sleep/cycle.py writes cycles and steps, sleep/agenda.py the agenda, sleep/snapshot.py the snapshots; the
+    -- owner's commands (sleep/cli.py, the console) write only a cycle's request columns. Instants are seconds since
+    -- the epoch (REAL); JSON columns hold one object. The lease is the web_tasks pattern: `holder` (host digest, pid
+    -- and process start; '' when none) with `lease_until`, and every write of a slice is fenced on `holder`. Empty
+    -- until sleep is turned on. IF NOT EXISTS throughout, as version 17.
+    CREATE TABLE IF NOT EXISTS sleep_cycles(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "slc_") + """),
+      opened_at REAL NOT NULL CHECK(""" + _instant("opened_at") + """),
+      window_start REAL NOT NULL CHECK(""" + _instant("window_start") + """),
+      window_end REAL NOT NULL CHECK(""" + _instant("window_end") + """ AND window_end > window_start),
+      trigger TEXT NOT NULL CHECK(trigger IN ('schedule','manual')),
+      state TEXT NOT NULL CHECK(state IN (""" + _words(_SLEEP_STATES) + """)),
+      phase TEXT NOT NULL DEFAULT '' CHECK(""" + _sleep_word("phase", empty=True) + """),
+      request TEXT NOT NULL DEFAULT '' CHECK(request IN ('','pause','resume','wake','cancel')),
+      request_by TEXT NOT NULL DEFAULT '' CHECK(request_by = '' OR (""" + _txt("request_by") + """
+        AND length(request_by) BETWEEN 1 AND 64 AND request_by NOT GLOB '*[^a-z0-9_.:-]*')),
+      request_at REAL CHECK(""" + _instant("request_at", null=True) + """),
+      intensity TEXT NOT NULL CHECK(intensity IN ('light','standard','deep')),
+      budget TEXT NOT NULL CHECK(""" + _object("budget") + """),
+      spent TEXT NOT NULL DEFAULT '{}' CHECK(""" + _object("spent") + """),
+      holder TEXT NOT NULL DEFAULT '' CHECK(""" + _txt("holder") + """ AND length(holder) <= 200),
+      lease_until REAL CHECK(""" + _instant("lease_until", null=True) + """),
+      closed_at REAL CHECK(""" + _instant("closed_at", null=True) + """),
+      close_reason TEXT NOT NULL DEFAULT '' CHECK(""" + _sleep_word("close_reason", empty=True) + """),
+      report TEXT NOT NULL DEFAULT '{}' CHECK(""" + _object("report") + """),
+      CHECK((request = '') = (request_by = '') AND (request = '') = (request_at IS NULL)),
+      CHECK((holder = '') = (lease_until IS NULL)),
+      CHECK((state IN (""" + _words(SLEEP_OPEN_STATES) + """)) = (closed_at IS NULL)),
+      CHECK((closed_at IS NULL) = (close_reason = '')),
+      CHECK(closed_at IS NULL OR holder = ''));                     -- a closed cycle holds nothing
+    -- At most one open cycle, and at most one row per scheduled window (a cycle that ran there or its `missed` row).
+    CREATE UNIQUE INDEX IF NOT EXISTS sleep_cycles_one_open ON sleep_cycles((1))
+      WHERE state IN (""" + _words(SLEEP_OPEN_STATES) + """);
+    CREATE UNIQUE INDEX IF NOT EXISTS sleep_cycles_one_per_window ON sleep_cycles(window_start)
+      WHERE trigger = 'schedule';
+    CREATE INDEX IF NOT EXISTS sleep_cycles_opened ON sleep_cycles(opened_at);
+    CREATE TRIGGER IF NOT EXISTS sleep_cycles_budget_fixed BEFORE UPDATE OF budget ON sleep_cycles
+      WHEN NEW.budget IS NOT OLD.budget
+      BEGIN SELECT RAISE(ABORT,'a sleep cycle''s budget is fixed when it opens'); END;
+    -- The step ledger: one row per step of a phase of a cycle; `started` until the step ends.
+    CREATE TABLE IF NOT EXISTS sleep_steps(
+      cycle_id TEXT NOT NULL REFERENCES sleep_cycles(id) ON DELETE CASCADE,
+      phase TEXT NOT NULL CHECK(""" + _sleep_word("phase") + """),
+      step TEXT NOT NULL CHECK(""" + _sleep_word("step") + """),
+      state TEXT NOT NULL CHECK(state IN ('started','done','skipped','refused','failed')),
+      reason TEXT NOT NULL DEFAULT '' CHECK(""" + _sleep_word("reason", empty=True) + """),
+      tries INTEGER NOT NULL DEFAULT 0 CHECK(typeof(tries) = 'integer' AND tries >= 0),
+      started_at REAL NOT NULL CHECK(""" + _instant("started_at") + """),
+      finished_at REAL CHECK(""" + _instant("finished_at", null=True) + """),
+      result TEXT NOT NULL DEFAULT '{}' CHECK(""" + _object("result") + """),
+      CHECK((state = 'started') = (finished_at IS NULL)),
+      PRIMARY KEY(cycle_id, phase, step));
+    -- The research agenda: what was asked, what came of it, what it led to. No question text: it is rebuilt from
+    -- `ref`. `task_id` links the research task (web_tasks.id) a submission made: the stop check reads it by index.
+    CREATE TABLE IF NOT EXISTS sleep_agenda(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "sla_") + """),
+      kind TEXT NOT NULL CHECK(kind IN ('question','recheck','hypothesis')),
+      ref TEXT NOT NULL CHECK(""" + _txt("ref") + " AND " + _SLEEP_REF + """),
+      subject_digest TEXT NOT NULL CHECK(""" + _txt("subject_digest") + """
+        AND length(subject_digest) BETWEEN 16 AND 64 AND subject_digest NOT GLOB '*[^0-9a-f]*'),
+      status TEXT NOT NULL CHECK(status IN ('intent','submitted','kept_provisional','disputed','unresolved',
+        'deferred','dropped')),
+      attempts INTEGER NOT NULL DEFAULT 0 CHECK(typeof(attempts) = 'integer' AND attempts >= 0),
+      created_cycle TEXT NOT NULL CHECK(""" + _id4("created_cycle", "slc_") + """),
+      last_cycle TEXT NOT NULL CHECK(""" + _id4("last_cycle", "slc_") + """),
+      parent TEXT REFERENCES sleep_agenda(id) ON DELETE SET NULL
+        CHECK(parent IS NULL OR (""" + _id4("parent", "sla_") + """)),
+      task_id TEXT CHECK(task_id IS NULL OR (""" + _txt("task_id") + """ AND length(task_id) BETWEEN 1 AND 64)),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= created_at));
+    CREATE INDEX IF NOT EXISTS sleep_agenda_task ON sleep_agenda(task_id);
+    CREATE INDEX IF NOT EXISTS sleep_agenda_subject ON sleep_agenda(subject_digest);
+    CREATE INDEX IF NOT EXISTS sleep_agenda_status ON sleep_agenda(status);
+    -- One dated copy a day of numbers, counts and ids the existing builders returned (ADR-084: not a second builder).
+    CREATE TABLE IF NOT EXISTS sleep_snapshots(
+      day TEXT PRIMARY KEY CHECK(""" + _txt("day") + """ AND day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(day) IS day),
+      cycle_id TEXT NOT NULL CHECK(""" + _id4("cycle_id", "slc_") + """),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      record TEXT NOT NULL CHECK(""" + _object("record") + """));
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

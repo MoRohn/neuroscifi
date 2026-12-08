@@ -41,7 +41,7 @@ def proposed(db):
 
 
 def test_the_words_of_migration_24_are_the_contracts_words():
-    assert schema.MCS_BY_VERSION == 24 < schema.MCS_LAST_VERSION == schema.SCHEMA_VERSION    # 25: test_schema_25
+    assert schema.MCS_BY_VERSION == 24 < schema.MCS_LAST_VERSION == 26 < schema.SCHEMA_VERSION  # 25: test_schema_25
     assert schema._MCS5_PROFILE_BY == contracts.PROFILE_BY[:3] == ("owner", "sentinel", "lifecycle")
     assert schema._MCS5_REJECT_REASONS == contracts.REJECT_REASONS
     assert schema._MCS5_CLOSE_REASONS == contracts.DEFICIENCY_CLOSE_REASONS[:5]

@@ -29,7 +29,7 @@ import sqlite3
 from ..mcs import lineage
 from . import imagined, store
 from .errors import Gone, NotFound, ValidationError
-from .schema import has_consolidated
+from .schema import SLEEP_REF_TABLES, has_consolidated
 
 REASONS = ("forgotten", "expired", "epoch_forgotten", "partner_forgotten")
 MAX_ROWID = 2 ** 63 - 1       # SQLite's largest integer: a larger id cannot be bound, let alone exist
@@ -2081,7 +2081,67 @@ def _premise_cascade(db, effects, now):
     found["reflection_lines_removed"] = reflection.purge(db)
     if any(found.values()):
         effects["premises"] = found
+    sleep = purge_sleep(db)
+    if sleep:
+        effects["sleep"] = sleep
     return effects
+
+
+_SLEEP_AGENDA_ID = re.compile(r"sla_[0-9a-f]{32}")
+
+
+def purge_sleep(db) -> dict:
+    """After records were forgotten (a live web forget or a restore's replay, through _premise_cascade): an agenda
+    item whose `ref` or research task names a record no longer held is deleted (an item it led to keeps its own `ref`
+    and loses the link, also in a copy opened without foreign keys); then every reference to a record or an agenda
+    item no longer held leaves the step results, the cycle reports and the day snapshots: a list loses the element, an
+    object the member whose key or text value is one. A reference is the text "<kind>:<id>" of
+    schema.SLEEP_REF_TABLES (an integer id SQLite cannot hold names nothing held), or an agenda id; any other value is
+    kept. Caller owns the txn. Returns {"agenda_removed", "steps", "cycles", "snapshots"} of what
+    changed, {} when nothing did (always for an individual that never slept: four empty tables)."""
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sleep_agenda'").fetchone() is None:
+        return {}
+    known = {}
+
+    def held(text):
+        if text not in known:
+            kind, sep, rid = text.partition(":")
+            if _SLEEP_AGENDA_ID.fullmatch(text):
+                found = db.execute("SELECT 1 FROM sleep_agenda WHERE id=?", (text,)).fetchone()
+            elif sep and kind in SLEEP_REF_TABLES:
+                key = rid if kind in ("claim", "task") else (
+                    int(rid) if rid.isascii() and rid.isdigit() and int(rid) <= MAX_ROWID else None)
+                found = key is not None and db.execute(f"SELECT 1 FROM {SLEEP_REF_TABLES[kind]} WHERE id=? LIMIT 1",
+                                                       (key,)).fetchone()
+            else:
+                found = True                                    # not a reference: a word, a number's text
+            known[text] = bool(found)
+        return known[text]
+
+    def kept(value):
+        if isinstance(value, dict):
+            return {k: kept(v) for k, v in value.items() if held(k) and not (isinstance(v, str) and not held(v))}
+        if isinstance(value, list):
+            return [kept(v) for v in value if not (isinstance(v, str) and not held(v))]
+        return value
+
+    out = {"agenda_removed": 0}
+    for aid, ref, task_id in db.execute("SELECT id, ref, task_id FROM sleep_agenda").fetchall():
+        if not held(ref) or (task_id is not None and not held("task:" + task_id)):
+            db.execute("UPDATE sleep_agenda SET parent=NULL WHERE parent=?", (aid,))   # also where keys are off
+            out["agenda_removed"] += db.execute("DELETE FROM sleep_agenda WHERE id=?", (aid,)).rowcount
+    known = {k: v for k, v in known.items() if not _SLEEP_AGENDA_ID.fullmatch(k)}     # read again after the deletes
+    for name, table, column, key in (("steps", "sleep_steps", "result", "rowid"),
+                                     ("cycles", "sleep_cycles", "report", "id"),
+                                     ("snapshots", "sleep_snapshots", "record", "day")):
+        out[name] = 0
+        for row_key, text in db.execute(f"SELECT {key}, {column} FROM {table}").fetchall():
+            value = json.loads(text)
+            left = kept(value)
+            if left != value:
+                db.execute(f"UPDATE {table} SET {column}=? WHERE {key}=?", (json.dumps(left), row_key))
+                out[name] += 1
+    return {k: v for k, v in out.items() if v}
 
 
 # effects key of a web forget's core: the earliest creation time of the research it removed (popped by _web_finish,

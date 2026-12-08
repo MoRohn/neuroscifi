@@ -16,7 +16,7 @@ from neuroscifi.instance import checkpoints, evidence, schema, store
 from neuroscifi.mcs import contracts, diagnose, lineage
 import _before
 import _w4_rows as w4
-from test_schema import insert as insert_prediction
+from test_schema import SLEEP_TABLES, insert as insert_prediction
 from test_schema_23 import COLUMNS, DID, PARAM, SCOPE, SOUND, T0, _at, _objects, insert, move, refused, refused_row
 from test_schema_25 import PATH, PID, _bytes, _head_24, _state, _statements, dumps
 
@@ -57,7 +57,8 @@ def _experimenting(db, basis=None):
 # ---- the words -------------------------------------------------------------------------------------------------------
 
 def test_the_words_of_migration_26_are_the_contracts_words():
-    assert schema.MCS_DUE_VERSION == schema.MCS_LAST_VERSION == schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 26
+    assert schema.MCS_DUE_VERSION == schema.MCS_LAST_VERSION == 26
+    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 27                  # Sleep's: tests/sleep
     assert schema._MCS7_BASIS_OPTIONAL == contracts.PROPOSAL_BASIS_OPTIONAL_KEYS == ("paused", "due", "due_f")
     assert schema._MCS7_DUE == contracts.DUE_OUTCOMES == (contracts.SUPPORTED, contracts.UNSUPPORTED)
     assert schema._W7_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS}
@@ -462,7 +463,7 @@ def _populated_25(path, monkeypatch):
         m.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:25])
         m.setattr(schema, "SCHEMA_VERSION", 25)
         m.setattr(store, "SCHEMA_VERSION", 25)
-        m.setattr(schema, "MCS_LAST_VERSION", 25)  # (the safety copy as that software took it)
+        m.setattr(store, "SAFETY_COPY_LAST", 25)  # (the safety copy as that software took it)
         old = store.open_existing(path)
         reasons = iter(schema._MCS6_CLOSE_REASONS)
         with store.write(old):
@@ -511,20 +512,20 @@ def test_a_file_at_25_with_rows_in_every_state_is_copied_and_upgraded_with_every
     before = _bytes(path)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 26
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         taken = checkpoints.listing(db)
         assert len(taken) == 1 and taken[0]["status"] == "valid"           # the safety copy, at 25
         assert checkpoints.verify(db, taken[0]["id"], T0 + 20)["ok"]
     finally:
         db.close()
     after = _bytes(path)
-    assert set(after) == set(before)
+    assert set(after) == set(before) | set(SLEEP_TABLES)               # (and 27's tables, empty)
     assert {t: r for t, r in after.items() if t not in ("checkpoints", "counters")} == \
-        {t: r for t, r in before.items() if t not in ("checkpoints", "counters")}
+        {t: r for t, r in before.items() if t not in ("checkpoints", "counters")} | dict.fromkeys(SLEEP_TABLES, [])
     with closing(sqlite3.connect(path)) as raw:                         # the statements of 26 run again: nothing
         objects = _objects(path)
         raw.executescript("BEGIN IMMEDIATE;" + schema.MIGRATIONS[25] + ";COMMIT;")
-        assert raw.execute("PRAGMA user_version").fetchone()[0] == 26
+        assert raw.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
         assert raw.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
     assert _bytes(path) == after and _objects(path) == objects
     store.open_existing(path).close()                                   # a second open changes nothing
@@ -542,7 +543,7 @@ def test_new_and_upgraded_files_hold_the_same_schema_objects_with_one_safety_cop
     _at(monkeypatch, path, version)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 26 and len(checkpoints.listing(db)) == 1
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION and len(checkpoints.listing(db)) == 1
     finally:
         db.close()
     assert _objects(path) == _objects(tmp_path / "new.sqlite")
@@ -583,7 +584,7 @@ def test_a_failure_in_26_comes_after_the_safety_copy_and_the_next_open_finishes(
     assert after[0] == 25 and after[1] == before[1] and len(after[2]["checkpoints"]) == 1
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 26 and len(checkpoints.listing(db)) == 1
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION and len(checkpoints.listing(db)) == 1
     finally:
         db.close()
 
@@ -599,7 +600,7 @@ def test_the_software_of_schema_25_refuses_a_file_at_26(tmp_path, monkeypatch):
     (where / "open.py").write_text("import sys\nfrom neuroscifi.instance import store\n"
                                    "try:\n    store.open_existing(sys.argv[1])\nexcept Exception as e:\n    print(e)\n")
     said = _before.run(src, where, where / "open.py", path).stdout
-    assert said.startswith("Instance schema 26 is newer than this software (25)")
+    assert said.startswith(f"Instance schema {schema.SCHEMA_VERSION} is newer than this software (25)")
     assert path.read_bytes() == kept
 
 

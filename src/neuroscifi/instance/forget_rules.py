@@ -1,7 +1,7 @@
 """What a forget does to every table (MCS ruling R7): one rule per table of every SQLite file the product owns.
 
 The individual's own file (schema.MIGRATIONS: the core, the Web Cortex, voice, research nodes, the imagined store, the
-artifact index and MCS all live there) and each file kept beside it (the artifact bytes, the public web cache, the Pocket
+artifact index, MCS and sleep all live there) and each file kept beside it (the artifact bytes, the public web cache, the Pocket
 pairing file, the model-call ledger) are listed in RULES, one entry per table. FILES lists the files the product
 writes that are not SQLite and can carry the owner's text (logs, archives, exports, set-aside copies), one rule each. Each entry has exactly one kind (KINDS)
 and carries its evidence: the functions that do it (`by`, "module:qualname"), the functions that do the same in a
@@ -71,7 +71,7 @@ class Gap:
 
 DATABASES = {
     "individual": "The individual's own file `<name>.sqlite` (schema.MIGRATIONS: core, Web Cortex, voice, research "
-                  "nodes, imagined store, artifact index, MCS). In every checkpoint archive; a restore or rewrite replays "
+                  "nodes, imagined store, artifact index, MCS, sleep). In every checkpoint archive; a restore or rewrite replays "
                   "the live file's forgets into the copy (checkpoints._replay).",
     "artifacts": "The artifact store `<stem>.artifacts.sqlite` (artifacts/store.py): bytes, text layers and "
                  "specifications of what the index in the individual names. Never in an archive; a restore gives the "
@@ -222,6 +222,8 @@ _VOICE_NO_DANGLING = _VOICE_REACH + "test_no_reply_names_a_prompt_that_does_not_
 _VOICE_LINK_KEPT = _VOICE_REACH + "test_a_kept_reply_loses_its_link_to_a_prompt_a_later_forget_removed"
 _ROW_REMOVED = _REACH + "test_a_settings_row_the_live_file_does_not_hold_leaves_the_copy"
 _NO_RECORD_IN_COPY = _REACH + "test_a_restored_or_rewritten_copy_holds_no_pending_clean_up"
+_SLEEP = "tests/sleep/test_sleep_schema.py::"
+_SLEEP_REPLAY = ("instance.governance:_premise_cascade", *_WEB_REPLAY)
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
 INDIVIDUAL = {
@@ -968,6 +970,31 @@ INDIVIDUAL = {
               _MCS_W4 + "test_an_expiry_that_catches_up_a_missed_forget_counts_each_under_its_own_word",
               _MCS_W4 + "test_a_forget_that_catches_up_a_missed_expiry_counts_each_under_its_own_word",
               "tests/mcs/test_schema_23.py::test_a_count_is_only_ever_raised_and_kept")),
+    # ---- Sleep (migration 27) ----
+    "sleep_cycles": Rule(
+        "scrub", "One row per sleep cycle (and per scheduled window that passed without one): times, fixed words, the "
+        "lease and budgets as numbers. Its report loses every reference to a record a forget removed (\"<kind>:<id>\" "
+        "or an agenda id), live and in a restored copy; its counts stay (numbers, nothing of what was forgotten).",
+        columns=("report",), by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
+        test=(_SLEEP + "test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored",
+              _SLEEP + "test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one")),
+    "sleep_steps": Rule(
+        "scrub", "The step ledger of each cycle: fixed words, tries and times. Its result loses every reference to a "
+        "record a forget removed, as a cycle's report does.",
+        columns=("result",), by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
+        test=(_SLEEP + "test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored",)),
+    "sleep_agenda": Rule(
+        "orphan", "The research agenda: an item whose `ref` (the record it stands on) or research task is no longer "
+        "held is deleted, and an item it led to loses the link to it. No question text is stored (it is rebuilt from "
+        "`ref`).",
+        by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
+        test=(_SLEEP + "test_an_agenda_item_on_forgotten_research_goes_live_and_restored",
+              _SLEEP + "test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one")),
+    "sleep_snapshots": Rule(
+        "scrub", "One dated copy a day of numbers, counts and ids the existing builders returned. Its record loses "
+        "every reference to a record a forget removed, as a cycle's report does.",
+        columns=("record",), by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
+        test=(_SLEEP + "test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored",)),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
@@ -1156,6 +1183,8 @@ SETTINGS = {
     "voice_handoff": ("kept", "A microphone hand-off request, valid for a minute."),
     "webcortex.renders": ("kept", "The day's count of page renders: a budget, like the autonomy ledger, not a "
                           "choice."),
+    "sleep": ("carried", "The sleep settings (sleep/config.py): the schedule and the switches; no content of the "
+              "owner's."),
 }
 
 # Files the product writes that are not SQLite and can hold the owner's text or what was derived from it, by path

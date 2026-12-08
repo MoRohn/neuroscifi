@@ -24,7 +24,7 @@ Every table of every SQLite file the product owns has exactly one rule saying wh
 
 | database | tables | cascade | scrub | orphan | expires | tombstone | numbers | audit | owner_copy | config | unrelated | gap |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| individual | 70 | 26 | 10 | 12 | 2 | 7 | 4 | 3 | 0 | 1 | 5 | 0 |
+| individual | 74 | 26 | 13 | 13 | 2 | 7 | 4 | 3 | 0 | 1 | 5 | 0 |
 | artifacts | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | webcache | 5 | 2 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | pocket | 13 | 4 | 0 | 0 | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -32,7 +32,7 @@ Every table of every SQLite file the product owns has exactly one rule saying wh
 
 ## individual
 
-The individual's own file `<name>.sqlite` (schema.MIGRATIONS: core, Web Cortex, voice, research nodes, imagined store, artifact index, MCS). In every checkpoint archive; a restore or rewrite replays the live file's forgets into the copy (checkpoints._replay).
+The individual's own file `<name>.sqlite` (schema.MIGRATIONS: core, Web Cortex, voice, research nodes, imagined store, artifact index, MCS, sleep). In every checkpoint archive; a restore or rewrite replays the live file's forgets into the copy (checkpoints._replay).
 
 | table | rule | implemented by | pinned by | notes |
 |---|---|---|---|---|
@@ -105,6 +105,10 @@ The individual's own file `<name>.sqlite` (schema.MIGRATIONS: core, Web Cortex, 
 | `mcs_profiles` | orphan | `mcs.lineage:readings_forgotten`<br>`mcs.lineage:purge_orphans`<br>replay: `mcs.lineage:replay`<br>`instance.checkpoints:_replay` | `tests/mcs/test_lineage_w4.py::test_every_forget_kind_leaves_no_row_of_the_scope_by_name_digest_or_content_key`<br>`tests/mcs/test_lineage_w4.py::test_a_copy_keeps_a_scopes_rows_only_while_the_live_file_holds_them` | A scope's profile revisions (the parameter value in force): digests, an index, a state word, the scope's own counts at apply, the id of the proposal applied (random; it may name an ended row), and who wrote it (owner, sentinel, lifecycle or integrity: a fixed word, from migration 24; integrity from 25). Append-only while the scope lives; deleted with its scope as mcs_deficiencies, from the first revision up (the database refuses any other order), so an archive taken before a forget cannot bring a profile back. |
 | `mcs_holds` | orphan | `mcs.lineage:readings_forgotten`<br>`mcs.lineage:purge_orphans`<br>replay: `mcs.lineage:replay`<br>`instance.checkpoints:_replay` | `tests/mcs/test_lineage_w4.py::test_every_forget_kind_leaves_no_row_of_the_scope_by_name_digest_or_content_key`<br>`tests/mcs/test_lineage_w4.py::test_the_live_holds_are_carried_into_a_copy_and_a_cleared_one_is_cleared` | Holds of M1. A hold on a scope (its digest) is deleted with its scope as mcs_deficiencies. A hold on everything or on a capability holds no scope and is a setting: never deleted (the database refuses it); a restore carries the live file's uncleared holds into the copy and clears there what the owner cleared, so a restore never lifts a suspension nor sets one the owner lifted. |
 | `mcs_counts` | numbers | - | `tests/mcs/test_lineage_w4.py::test_what_a_forget_counts_is_one_event`<br>`tests/mcs/test_lineage_w4.py::test_one_forget_with_a_catch_up_to_do_counts_once`<br>`tests/mcs/test_lineage_w4.py::test_an_expiry_that_catches_up_a_missed_forget_counts_each_under_its_own_word`<br>`tests/mcs/test_lineage_w4.py::test_a_forget_that_catches_up_a_missed_expiry_counts_each_under_its_own_word`<br>`tests/mcs/test_schema_23.py::test_a_count_is_only_ever_raised_and_kept` | Counts per capability and fixed word, only ever raised, never deleted. For each capability, the event's own word (removed_by_forget for a forget, removed_by_expiry for an expiry) rises by one when that event itself removed or ended rows; a catch-up of removals older software made rises the word of what was missed by one, only for rows the event would not have reached (rows reachable both ways are the event's); never per scope or row: nothing of what was forgotten. A copy keeps its archive's counts. |
+| `sleep_cycles` | scrub (report) | `instance.governance:purge_sleep`<br>replay: `instance.governance:_premise_cascade`<br>`instance.governance:replay_web_forgets` | `tests/sleep/test_sleep_schema.py::test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored`<br>`tests/sleep/test_sleep_schema.py::test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one` | One row per sleep cycle (and per scheduled window that passed without one): times, fixed words, the lease and budgets as numbers. Its report loses every reference to a record a forget removed ("<kind>:<id>" or an agenda id), live and in a restored copy; its counts stay (numbers, nothing of what was forgotten). |
+| `sleep_steps` | scrub (result) | `instance.governance:purge_sleep`<br>replay: `instance.governance:_premise_cascade`<br>`instance.governance:replay_web_forgets` | `tests/sleep/test_sleep_schema.py::test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored` | The step ledger of each cycle: fixed words, tries and times. Its result loses every reference to a record a forget removed, as a cycle's report does. |
+| `sleep_agenda` | orphan | `instance.governance:purge_sleep`<br>replay: `instance.governance:_premise_cascade`<br>`instance.governance:replay_web_forgets` | `tests/sleep/test_sleep_schema.py::test_an_agenda_item_on_forgotten_research_goes_live_and_restored`<br>`tests/sleep/test_sleep_schema.py::test_the_scrub_reads_every_kind_of_reference_and_keeps_what_is_not_one` | The research agenda: an item whose `ref` (the record it stands on) or research task is no longer held is deleted, and an item it led to loses the link to it. No question text is stored (it is rebuilt from `ref`). |
+| `sleep_snapshots` | scrub (record) | `instance.governance:purge_sleep`<br>replay: `instance.governance:_premise_cascade`<br>`instance.governance:replay_web_forgets` | `tests/sleep/test_sleep_schema.py::test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored` | One dated copy a day of numbers, counts and ids the existing builders returned. Its record loses every reference to a record a forget removed, as a cycle's report does. |
 | `sqlite_sequence` | numbers | -<br>replay: `instance.checkpoints:_replay` | `tests/instance/test_consolidation.py::test_a_restored_copy_never_issues_an_evidence_seq_the_live_file_used` | The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live file's so no seq is ever issued twice. |
 
 ## artifacts
@@ -180,6 +184,7 @@ Every row of `meta` in the individual's file and what a checkpoint restore or re
 | `forget_cleanup` | removed | What the files beside the live file still hold of its forgets: state of those files, not a choice; in a copy its salted digests would only confirm a guessed URL. A new archive is written without it too. |
 | `voice_handoff` | kept | A microphone hand-off request, valid for a minute. |
 | `webcortex.renders` | kept | The day's count of page renders: a budget, like the autonomy ledger, not a choice. |
+| `sleep` | carried | The sleep settings (sleep/config.py): the schedule and the switches; no content of the owner's. |
 
 ## files
 
