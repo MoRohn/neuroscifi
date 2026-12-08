@@ -90,6 +90,15 @@ def measure(page, cdp, throttle):
     }
 
 
+# Its subject is the DevTools numbers under CPU throttling, which no other engine offers. Playwright's Linux WebKit runs
+# its rendering updates up to about 490 ms apart, so its frame pacing would say nothing about Safari; the engine-neutral
+# part (coalescing, one frame loop, no growth) is test_presence.py's ..._in_any_engine (REVIEW_CW2 point 9). No twin.
+DEVTOOLS_NUMBERS = ("CDP only: Emulation.setCPUThrottlingRate, Performance.getMetrics, HeapProfiler.collectGarbage "
+                    "(DevTools metrics under CPU throttling); Safari's numbers are a manual check on a Mac, "
+                    "Web Inspector's Timelines")
+
+
+@pytest.mark.chromium_only(DEVTOOLS_NUMBERS)
 def test_presence_performance(spark, new_page, browser):
     results = {"measured_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "chromium": browser.version,
                "machine": f"{platform.machine()} {platform.system()} {platform.release()}", "runs": {}}

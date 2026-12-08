@@ -19,7 +19,7 @@ import pytest
 from playwright.sync_api import expect
 
 import nav
-from conftest import AXE, SHOTS
+from conftest import AXE, SHOTS, WEBKIT_STYLE_REFUSAL
 from neuroscifi.artifacts import produce, store as astore
 from neuroscifi.console import artifacts as view
 from neuroscifi.console.server import ConsoleServer
@@ -195,7 +195,10 @@ def test_the_view_in_both_themes_and_at_phone_width_with_axe(console, new_page, 
 def test_under_the_real_policy_nothing_is_refused_and_no_markup_is_written(console, new_page):
     page = new_page(1280, 900)
     violations = []
-    page.on("console", lambda m: violations.append(m.text) if "Content Security Policy" in m.text else None)
+    # WebKit's console line for a style-src refusal names nothing (WEBKIT_STYLE_REFUSAL): there new_page records each
+    # refusal from its violation event in page.problems instead, all but the two of harmless_in_webkit (package CW2)
+    page.on("console", lambda m: violations.append(m.text) if "Content Security Policy" in m.text
+            and m.text != WEBKIT_STYLE_REFUSAL else None)
     go(page, console)
     for which in ("chart", "document", "model", "sound", "week", "picture"):
         show(page, console, which)

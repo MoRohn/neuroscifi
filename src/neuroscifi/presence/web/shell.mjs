@@ -681,9 +681,14 @@ export function mountShell({ app, doc = globalThis.document, win = globalThis.wi
   }
   // Nothing in the header overlaps (§4). Where the entity stands centred in the header and the chip's words would come
   // within 8 px of it (header widths of about 480 to 700 px, with the longer rows), the chip drops its words and keeps
-  // its glyph and count, as below 480 px (shell.css, data-crowded). Measured with the words shown, every time the chip,
-  // the header or the entity's host changes size, and once the page's fonts have loaded (a crowded chip's hidden words
-  // do not change its size). Inside the callback the chip ends at the size it had, so the observer does not fire again.
+  // its glyph and count, as below 480 px (shell.css, data-crowded). Measured with the words shown, every time the chip's
+  // rows change (renderChip), the header, the entity's host or the words change size (a page translation or an
+  // extension rewrites them without renderChip), and once the page's fonts have loaded. The callback writes only
+  // data-crowded, which changes the size of the chip and its words, never of the header or the host. Where only the
+  // header or the host changed, it fits at once: the words lie deeper, so their change is delivered in the same frame.
+  // Where the words are among the entries, it fits in a task of its own: changed inside the callback, they would be an
+  // observed size changed at the depth delivered, a "ResizeObserver loop completed with undelivered notifications"
+  // error (package CW2). The next fit measures the same words and so writes the same state: the round ends there.
   function fitChip() {
     chip.removeAttribute('data-crowded');
     const host = header?.querySelector?.('[data-stage="compact"]');
@@ -692,11 +697,15 @@ export function mountShell({ app, doc = globalThis.document, win = globalThis.wi
     if (a.width && c.width && a.left < c.right + 8 && c.left < a.right + 8) chip.setAttribute('data-crowded', '');
   }
   if (header && typeof win.ResizeObserver === 'function') {
-    const sizes = new win.ResizeObserver(() => fitChip());
+    let later = 0;
+    const sizes = new win.ResizeObserver((entries) => {
+      if (!entries.some((e) => e.target === chipText)) fitChip();
+      else if (!later) later = win.setTimeout(() => { later = 0; fitChip(); }, 0);
+    });
     sizes.observe(header);
-    sizes.observe(chip);
     const host = header.querySelector('[data-stage="compact"]');
     if (host) sizes.observe(host);
+    sizes.observe(chipText);
   }
   doc.fonts?.ready?.then?.(() => fitChip());
   function renderChip() {

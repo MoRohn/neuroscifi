@@ -310,6 +310,11 @@ ALLOWED = """() => { const c = window.__nsfVoice.client;
     Object.assign(c, { session: 'ask-a', mode: 'voice_text', consented: true, consentedHere: true, voiceIn: true,
                        voiceOut: true, outputMuted: false, blocked: false });
     c.changed(); }"""
+# the live audio tracks of the stream the voice client captured: a capture asked for is not yet one that delivers
+# (review L4 of package CW). The stream is kept while the microphone is on, because the stop sets `client.stream` to
+# null: counted there, the "off" check would pass with the tracks never stopped (REVIEW_CW2 M2)
+LIVE_AUDIO = """() => { const s = window.__micStream ??= window.__nsfVoice.client.stream;
+    return s.getAudioTracks().filter((t) => t.readyState === 'live').length; }"""
 
 
 def test_the_microphone_switches_to_and_from_voice_mode(console, new_page):  # noqa: F811
@@ -342,6 +347,7 @@ def test_the_microphone_switches_to_and_from_voice_mode(console, new_page):  # n
     expect(talk).to_have_accessible_name("Microphone on")
     expect(page.locator("html[data-view='presence']")).to_have_count(1)
     assert page.evaluate("window.__captures") == 1
+    assert page.evaluate(LIVE_AUDIO) == 1, "the capture asked for is a live audio track"     # review L4 (CW2)
     assert talk.locator("path").get_attribute("d") != off                    # told apart by shape, not colour alone
     expect(page.locator("#attention")).to_contain_text("Microphone on")
     nav.go(page, "research")                                                # a change of page stops nothing
@@ -350,6 +356,7 @@ def test_the_microphone_switches_to_and_from_voice_mode(console, new_page):  # n
     talk.click()                                                            # live: a tap stops it
     expect(talk).to_have_accessible_name("Talk")
     assert page.evaluate("window.__nsfVoice.client.micOn") is False
+    assert page.evaluate(LIVE_AUDIO) == 0, "off: no audio track is left live"
     assert talk.locator("path").get_attribute("d") == off
     talk.click()                                                            # on again, then the session ends
     expect(talk).to_have_accessible_name("Microphone on")
@@ -440,14 +447,16 @@ COVERED = """() => { const f = document.getElementById('askForm').getBoundingCli
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return null;
     return r.top >= f.top - 0.5 && r.bottom <= f.bottom + 0.5 ? (e.id || e.textContent.trim().slice(0, 40)) : null; }"""
-# The contract after a Tab, its deadline counted in animation frames: the focus is clear of the box by the second frame
-# after the Tab (window.__tabFrame is set to -1 before it; the first call is at once, then one per frame). Chromium scrolls
-# a control reached by Tab into view inside the Tab; WebKit in the rendering update after it, after that update's
-# animation frame and before its paint, and Playwright's WebKit runs those updates up to 460 ms apart (package CW,
-# measured on Research at 390x844: 60 Tabs, the scroll 8-15 ms after the focus, the next frame 350 ms later; never later
-# than the second frame in either engine, Chromium always at once). The frames themselves must come within 2 s.
-CLEAR_BY_FRAME_2 = f"""() => {{ window.__tabFrame += 1;
-    return ({COVERED})() === null ? 'clear' : window.__tabFrame >= 2 ? 'covered at the second frame' : false; }}"""
+# The contract after a Tab: the focus is clear of the box when the first rendering update after the Tab has run, so no
+# painted frame ever shows it covered. Read in a task queued from the first animation frame after the Tab's keydown
+# (that task runs after the update's layout, scroll and paint); the deadline: that frame within 2 s. Chromium scrolls a
+# control reached by Tab into view inside the Tab; WebKit inside the next rendering update, after its animation-frame
+# callbacks and before its paint, and Playwright's WebKit runs those updates up to 490 ms apart (package CW2, measured on
+# Research, 60 Tabs a size: covered at the first animation frame 6 at 390x844, 2 at 1440x900, 2 at 844x390, every one
+# clear in the task queued from it, 2-3 ms later; Chromium none; the first frame came at most 493 ms after the Tab).
+CLEAR_AFTER_FRAME_1 = f"""() => {{ window.__tabSeen = null;
+    addEventListener('keydown', (e) => {{ if (e.key !== 'Tab') return; window.__tabSeen = null;
+      requestAnimationFrame(() => setTimeout(() => {{ window.__tabSeen = ({COVERED})() ?? 'clear'; }}, 0)); }}, true); }}"""
 
 
 @pytest.mark.parametrize("size", [(390, 844), (1440, 900), (844, 390)], ids=["phone", "desktop", "sideways"])
@@ -462,18 +471,17 @@ def test_nothing_focused_is_hidden_under_the_ask_box(research, new_page, size):
     page.locator("#askBtn").click()
     expect(line(page)).to_contain_text("Research queued")
     page.locator("#h-research").focus()
+    page.evaluate(CLEAR_AFTER_FRAME_1)
     hidden = []
     for _ in range(60):
-        page.evaluate("window.__tabFrame = -1")
         page.keyboard.press("Tab")
-        # each Tab waits for the settled state, with a deadline: a covered focus is clear within frames (worst measured
-        # on Pocket's twin: 2 frames, ASK-B round 2; CLEAR_BY_FRAME_2)
+        # each Tab: what the first rendering update after it left on the screen (CLEAR_AFTER_FRAME_1), with a deadline
         try:
-            settled = page.wait_for_function(CLEAR_BY_FRAME_2, polling="raf", timeout=2000).json_value()
+            settled = page.wait_for_function("() => window.__tabSeen", timeout=2000).json_value()
         except PlaywrightTimeoutError:
-            settled = "no second frame within 2 s"
+            settled = "no first frame within 2 s"
         if settled != "clear":
-            hidden.append(page.evaluate(COVERED) or settled)
+            hidden.append(settled)
     assert hidden == [], hidden
     assert page.problems == [], page.problems
 

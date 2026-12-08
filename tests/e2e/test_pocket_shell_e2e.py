@@ -372,6 +372,31 @@ def test_the_header_holds_only_the_brain_icon_the_chip_and_the_menu(bridge, new_
     assert page.problems == [], page.problems
 
 
+def test_pocket_s_chip_refits_when_its_words_change_outside_the_shell(bridge, new_page):
+    """REVIEW_CW2 H1, Pocket's header (the same shell.mjs as the console's): words that a page translation or an
+    extension changes in place are measured again, and the chip keeps 8 px from the entity in the header without a
+    "ResizeObserver loop" error."""
+    page = new_page(820, 900, reduced_motion="reduce")
+    page.add_init_script("window.__errors = []; addEventListener('error', (e) => window.__errors.push(String(e.message)));")
+    page.goto(bridge.url)
+    landed(page, "presence")
+    nav.go(page, "localmem")                                          # a Control page: the entity in the header
+    page.context.set_offline(True)
+    chip = page.locator("#attention")
+    expect(chip).to_contain_text("Phone only · offline")
+    page.wait_for_timeout(300)
+    assert not chip.evaluate("c => c.hasAttribute('data-crowded')")     # the words shown before
+    page.evaluate("(s) => { document.querySelector('#attention .shell-chip-text').firstChild.data = s; }",
+                  "Nur Telefon, keine Verbindung zum Spark, Notizen bleiben hier")
+    page.wait_for_timeout(1000)                                        # WebKit's rendering updates: up to ~0.5 s apart
+    host = page.locator('header > [data-stage="compact"]').bounding_box()
+    pill = chip.bounding_box()
+    assert host["x"] + host["width"] + 8 <= pill["x"] + 0.5, (host, pill)
+    page.context.set_offline(False)
+    assert page.evaluate("window.__errors") == [], page.evaluate("window.__errors")
+    assert page.problems == [], page.problems
+
+
 def test_an_observation_to_review_lights_the_chip_and_goes_to_review(bridge, new_page):
     page = new_page()
     page.goto(bridge.url)
