@@ -232,8 +232,11 @@ def _calibrate(db, scope, since, at):
 
 
 def test_a_change_the_owner_confirms_back_over_the_act_makes_it_wrong():
+    """Spec 18.1: the change starts at #3 (four readings of the camera from there to the act's horizon) and after it
+    the camera reads the other way (six readings after the act), so the act held the old relation."""
     db = resolved()
     tid = first_act(db)
+    add(db, "camera", "cam-a", 1, 6)
     pid = _calibrate(db, "camera:cam-a", 3, T0 + 1100)
     done = executive.resolve(db, pid, "yes, it changed", T0 + 1200, confirm=True)
     assert done["changepoint"]["since_seq"] == 3
@@ -260,10 +263,10 @@ def test_a_change_that_starts_after_the_act_or_one_the_act_knew_settles_nothing(
 def test_the_owner_turns_an_unrefuted_act_into_a_wrong_one():
     db = resolved()
     tid = first_act(db)
-    add(db, "camera", "cam-a", 0, trace.SETTLE_WINDOW)
+    add(db, "camera", "cam-a", 1, trace.SETTLE_WINDOW)
     decide(db, T0 + 1100)
     assert scopes(db, tid)["camera:cam-a"] == ("unrefuted", "window")
-    executive.resolve(db, _calibrate(db, "camera:cam-a", 5, T0 + 1150), "yes", T0 + 1200, confirm=True)
+    executive.resolve(db, _calibrate(db, "camera:cam-a", 3, T0 + 1150), "yes", T0 + 1200, confirm=True)
     assert scopes(db, tid) == {"mechanism": ("unrefuted", "window"), "camera:cam-a": ("wrong", "owner")}
 
 
@@ -286,15 +289,18 @@ def test_reference_readings_of_two_roots_say_an_act_held_the_wrong_mechanism():
     assert scopes(db, tid) == {"mechanism": ("wrong", "reference"), "camera:cam-a": (None, None)}
 
 
-def test_reference_readings_of_two_roots_leave_an_act_unrefuted_and_the_owner_overrides_them():
+def test_reference_readings_of_two_roots_leave_an_act_unrefuted_and_a_confirmation_they_contradict_does_not_override():
+    """Spec 18: the owner confirms a mechanism change since #4 (three camera readings from there to the horizon), but
+    every reading after it still says the mechanism the act held: the `unrefuted` stands (the override itself:
+    test_the_owner_turns_an_unrefuted_act_into_a_wrong_one, test_learning_settle_precision.py)."""
     db = resolved(sources="owner+reference")
     tid = first_act(db)
     add(db, "reference", "r1", 0, 3)
     add(db, "reference", "r2", 0, 3)
     decide(db, T0 + 1100)
     assert scopes(db, tid)["mechanism"] == ("unrefuted", "reference")
-    executive.resolve(db, _calibrate(db, "mechanism", 10, T0 + 1150), "yes", T0 + 1200, confirm=True)
-    assert scopes(db, tid)["mechanism"] == ("wrong", "owner")
+    executive.resolve(db, _calibrate(db, "mechanism", 4, T0 + 1150), "yes", T0 + 1200, confirm=True)
+    assert scopes(db, tid)["mechanism"] == ("unrefuted", "reference")
 
 
 def test_one_root_alone_never_settles_and_the_act_waits():
@@ -420,8 +426,9 @@ def snapshot(db):
 
 def _settling():
     """owner+reference: an act (horizon #18), a reference request by hand at the same horizon, a camera change the
-    owner confirmed after the act (starting after its horizon) and six reference readings of two roots saying the
-    mechanism is the other way."""
+    owner confirmed after the act (starting after its horizon), one starting at #3 that reaches back over the act
+    (spec 18.1: its two recomputes run, and refuse it: the camera reads as it did) and six reference readings of two
+    roots saying the mechanism is the other way."""
     db = resolved(sources="owner+reference")
     tid = first_act(db)
     with store.write(db):
@@ -431,6 +438,8 @@ def _settling():
                    (E, "test_reference", "mechanism", "q (evidence through #18)", T0 + 1010))
         db.execute("INSERT INTO changepoints(epoch,scope,since_seq,pending_id,created_at,confirmed) "
                    "VALUES(?,?,?,?,?,1)", (E, "camera:cam-a", 30, None, T0 + 1050))
+        db.execute("INSERT INTO changepoints(epoch,scope,since_seq,pending_id,created_at,confirmed) "
+                   "VALUES(?,?,?,?,?,1)", (E, "camera:cam-a", 3, None, T0 + 1060))
     request = record.write_trace(db, epoch_digest=seam.digester(db)(E), decision_id=did, state_version=1,
                                  horizon=18, stratum="b.mechanism", rule="rules-v1", features=[0.0] * 14,
                                  allowed={"test_reference": 1.0}, action="test_reference", confidence=0.5,
@@ -449,23 +458,39 @@ def test_settlement_and_its_recomputes_leave_the_evidence_and_changes_as_they_we
         out = trace.settle(db, E, T0 + 1100, at_decision=True)
         assert snapshot(db) == before
     assert snapshot(db) == before
-    assert out == [{"trace": tid, "scope_digest": seam.digester(db)(E), "outcome": "wrong", "references": 6}]
-    assert scopes(db, tid)["mechanism"] == ("wrong", "reference")
+    assert out == {"by_reference": [{"trace": tid, "scope_digest": seam.digester(db)(E), "outcome": "wrong",
+                                     "references": 6}],
+                   "refused": {"held_new_relation": 1, "too_few_readings": 0, "not_corroborated": 0}}
+    assert scopes(db, tid) == {"mechanism": ("wrong", "reference"), "camera:cam-a": (None, None)}
     assert db.execute("SELECT outcome FROM learning_traces WHERE id=?", (request,)).fetchone()[0] in \
         ("informative", "uninformative")
 
 
-@pytest.mark.parametrize("where", ["informative", "acted_bit"])
+@pytest.mark.parametrize("where", ["informative", "acted_bit", "held_relation", "after_change"])
 def test_a_recompute_that_fails_midway_leaves_them_as_they_were_too(monkeypatch, where):
+    """Each fault is raised inside _undone, after its deletes: rules-v1's decision without a request's readings, the
+    beliefs' assessment, the camera's relation at the act (spec 18.1 ii, the first reading_probability) and after
+    the confirmation (the second)."""
     db, tid, request = _settling()
     before = snapshot(db)
+    calls = []
 
     def fault(*a, **k):
         raise ZeroDivisionError("injected")
+
+    def second(*a, **k):
+        calls.append(a)
+        if len(calls) == 2:
+            raise ZeroDivisionError("injected")
+        return 0.5
     if where == "informative":
-        monkeypatch.setattr(executive, "_policy", fault)        # inside _undone, after its deletes
-    else:
+        monkeypatch.setattr(executive, "_policy", fault)
+    elif where == "acted_bit":
         monkeypatch.setattr(trace.beliefs, "_assess", fault)
+    elif where == "held_relation":
+        monkeypatch.setattr(trace.beliefs, "reading_probability", fault)
+    else:
+        monkeypatch.setattr(trace.beliefs, "reading_probability", second)
     with store.write(db):
         with pytest.raises(ZeroDivisionError):
             trace.settle(db, E, T0 + 1100, at_decision=True)
@@ -502,7 +527,7 @@ def _unrefuted(final_after=None):
     if final_after is not None:
         config.save(db, config.LearningConfig(mode="observe", final_after_days=final_after), T0 + 1, by="harness")
     tid = first_act(db)
-    add(db, "camera", "cam-a", 0, trace.SETTLE_WINDOW)
+    add(db, "camera", "cam-a", 1, trace.SETTLE_WINDOW)      # after the act the camera reads the other way
     decide(db, T0 + 1100)
     assert scopes(db, tid)["camera:cam-a"] == ("unrefuted", "window")
     return db, tid
@@ -516,7 +541,7 @@ def test_the_owner_overrides_an_unrefuted_act_before_it_is_final():
     db, tid = _unrefuted()
     decide(db, T0 + 1100 + 13 * DAY)
     assert set(final(db, tid).values()) == {None}
-    executive.resolve(db, _calibrate(db, "camera:cam-a", 5, T0 + 1100 + 13.5 * DAY), "yes", T0 + 1100 + 13.6 * DAY,
+    executive.resolve(db, _calibrate(db, "camera:cam-a", 3, T0 + 1100 + 13.5 * DAY), "yes", T0 + 1100 + 13.6 * DAY,
                       confirm=True)
     assert scopes(db, tid)["camera:cam-a"] == ("wrong", "owner")
 
@@ -526,7 +551,7 @@ def test_after_final_after_days_the_outcome_is_final_and_the_owner_no_longer_ove
     assert config.FINAL_AFTER_DAYS == 14.0
     decide(db, T0 + 1100 + 15 * DAY)
     assert set(final(db, tid).values()) == {T0 + 1100 + 14 * DAY}
-    executive.resolve(db, _calibrate(db, "camera:cam-a", 5, T0 + 1100 + 16 * DAY), "yes", T0 + 1100 + 16 * DAY,
+    executive.resolve(db, _calibrate(db, "camera:cam-a", 3, T0 + 1100 + 16 * DAY), "yes", T0 + 1100 + 16 * DAY,
                       confirm=True)
     assert scopes(db, tid)["camera:cam-a"] == ("unrefuted", "window")
     camera = seam.digester(db)(E, "camera:cam-a")

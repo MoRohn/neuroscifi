@@ -33,7 +33,13 @@ is more than MOST (one half) of them. The tests, in their order:
   environment_change     a change the owner confirmed preceded the act by fewer than beliefs.MIN_AFTER_CHANGE readings
                          of the scope (no change test could have seen it: the system was right to be wrong), and the
                          errors stopped after relearning: the scope's acts issued after that confirmation are settled,
-                         at least one, and none is wrong; in most of the wrong outcomes.
+                         at least one, and none is wrong; in most of the wrong outcomes. (Since spec 18 the change that
+                         makes an owner's `wrong` has at least `wrong_min_readings` readings of the scope before the
+                         act's horizon, 3 by default and so as many as MIN_AFTER_CHANGE. This test, like
+                         missing_information's first part, reads the first change confirmed after the act, which can be
+                         one spec 18 refused before a later one made the outcome `wrong`; otherwise, at the defaults,
+                         only an outcome settled by reference readings or written before spec 18 can meet it. For the
+                         mechanism its count includes reference readings, which spec 18 leaves out.)
   retrieval_failure      the act did not continue an earlier setup (feature continues_setup 0) while one matched, on
                          what was known at the act: inside a savepoint, every epoch's readings after the act's horizon
                          and every change point confirmed after the act are removed, beliefs.match_epochs is read, and

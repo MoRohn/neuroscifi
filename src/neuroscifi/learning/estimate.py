@@ -3,8 +3,11 @@
 as they stand now, the way mcs.competence computes its registry from the prediction ledger.
 
 What an outcome is. An act is scored per scope (learning_trace_scopes): `wrong` when the owner confirmed a change the
-act missed (or, when the owner chose it, reference readings said so), `unrefuted` when the scope's window closed with
-no word against it. There is no `right`: the product cannot know that. So the error share wrong / (wrong + unrefuted)
+act missed, by learning/trace.py's conditions of spec 18 (the act held the relation the change replaced, at least
+`wrong_min_readings` readings of the change lay before the act's horizon, and for the mechanism reference readings
+after the act corroborate it), or, when the owner chose it, reference readings said so; `unrefuted` when the scope's
+window closed with no word against it. An act a confirmed change reached back over without meeting those conditions
+has no outcome and counts nowhere here. There is no `right`: the product cannot know that. So the error share wrong / (wrong + unrefuted)
 is a LOWER BOUND of the share of wrong acts (a policy that never asks is never refuted), and every share of wrong
 outcomes returned here says so in its own record ("reads_as": "lower bound"). An `unrefuted` outcome is provisional
 until its final_at; the two are counted apart ("provisional"). A row has one outcome, so an `unrefuted` the owner later

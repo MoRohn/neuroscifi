@@ -25,6 +25,12 @@ it): the product has no epoch end, and this is its stand-in.
 count and tolerance (learning/estimate.py: a stratum opens a gap with at least `gap_k` wrong outcomes and the lower end
 of its error share's interval above `gap_tolerance`; spec 16.2: the pilot may set k). `gap_k` is a whole number from 1
 to GAP_K_MOST, `gap_tolerance` a number strictly between 0 and 1 (RECURSIVE R3-A1).
+`wrong_min_readings` and `mechanism_corroboration` (optional the same way, defaults WRONG_MIN_READINGS = 3 and
+MECHANISM_CORROBORATION = 0.5) are the two conditions spec 18 puts on an act's `wrong` outcome from the owner
+(learning/trace.py): the readings of the scope that must lie between the confirmed change's start and the act's
+horizon, and the probability with which reference readings after the act must say the mechanism differs from what the
+act held (0 turns that condition off; the harness measures with and without it). `wrong_min_readings` is a whole number
+from 1 to WRONG_MIN_READINGS_MOST, `mechanism_corroboration` a number from 0 to 1 (RECURSIVE R2-C).
 `cost_vector` names the costs in force (COST_VECTORS): the learner practises under them, as the individual's world
 prices its actions. V3 is read as -2 for a confident wrong act and -1 for any other wrong act (spec 16.1 names
 only the confident one; the evaluator reads it the same way). `night` is the budget of one night's learning step (spec
@@ -54,6 +60,9 @@ FINAL_AFTER_MOST = 3650.0
 GAP_K = 3                   # default wrong outcomes a stratum needs before a gap opens (spec 16.2: planned 3)
 GAP_K_MOST = 1_000_000
 GAP_TOLERANCE = 0.10        # default (registered): the lower end of the error share's interval must lie above it
+WRONG_MIN_READINGS = 3      # default (spec 18.1 iii): readings of a scope from a change's start to an act's horizon
+WRONG_MIN_READINGS_MOST = 1_000_000
+MECHANISM_CORROBORATION = 0.5   # default (spec 18.2): P(mechanism differs) from reference readings after the act
 # The costs of a decision's outcome (spec 15.2 and 16.1): a right act (every scored scope right) earns `right_act`; a
 # wrong one costs the penalty of its most confident wrong scope, `wrong_confident` when the probability held for the
 # mapping it acted on was at least `confident_at`, `wrong` otherwise; a reference request, a question and a defer
@@ -78,7 +87,8 @@ CAPS = MappingProxyType({"trace_days": (90, 3650), "traces": (20_000, 1_000_000)
 MAX_BY = 64
 MAX_SET_AT = 2.0**40   # seconds: a saved time beyond about the year 36 000 is damage
 FIELDS = ("version", "mode", "adapter", "cost_vector", "night", "caps")
-OPTIONAL = ("settle_sources", "final_after_days", "gap_k", "gap_tolerance")    # may be absent from a row: absent reads as the default
+OPTIONAL = ("settle_sources", "final_after_days", "gap_k", "gap_tolerance", "wrong_min_readings",
+            "mechanism_corroboration")      # may be absent from a row: absent reads as the default
 RECORD = ("set_by", "set_at")
 # Why a row or a value is refused, as fixed words (ValidationError's message; Loaded.problem).
 ERRORS = (
@@ -93,6 +103,8 @@ ERRORS = (
     "bad_final_after",  # not a number of days above 0 and at most FINAL_AFTER_MOST
     "bad_gap_k",        # not a whole number from 1 to GAP_K_MOST
     "bad_gap_tolerance",    # not a number strictly between 0 and 1
+    "bad_wrong_min_readings",       # not a whole number from 1 to WRONG_MIN_READINGS_MOST
+    "bad_mechanism_corroboration",  # not a number from 0 to 1
     "bad_night",        # not an object of NIGHT's fields, each a whole number from 1 to its largest value
     "bad_caps",         # not an object of CAPS' fields, each a whole number from 1 to its largest value
     "bad_record",       # set_by or set_at missing one of the pair, or not a short text and a time from 0 to MAX_SET_AT
@@ -127,6 +139,8 @@ class LearningConfig:
     final_after_days: float = FINAL_AFTER_DAYS
     gap_k: int = GAP_K
     gap_tolerance: float = GAP_TOLERANCE
+    wrong_min_readings: int = WRONG_MIN_READINGS
+    mechanism_corroboration: float = MECHANISM_CORROBORATION
     night: MappingProxyType = field(default_factory=lambda: _defaults(NIGHT))
     caps: MappingProxyType = field(default_factory=lambda: _defaults(CAPS))
     version: int = VERSION
@@ -150,6 +164,12 @@ class LearningConfig:
         if not store.sound_number(self.gap_tolerance, 0, 1) or not 0 < self.gap_tolerance < 1:
             raise ValidationError("bad_gap_tolerance")
         object.__setattr__(self, "gap_tolerance", float(self.gap_tolerance))
+        if isinstance(self.wrong_min_readings, bool) or not isinstance(self.wrong_min_readings, int) \
+                or not 1 <= self.wrong_min_readings <= WRONG_MIN_READINGS_MOST:
+            raise ValidationError("bad_wrong_min_readings")
+        if not store.sound_number(self.mechanism_corroboration, 0, 1):
+            raise ValidationError("bad_mechanism_corroboration")
+        object.__setattr__(self, "mechanism_corroboration", float(self.mechanism_corroboration))
         object.__setattr__(self, "night", _bounded(self.night, NIGHT, "bad_night"))
         object.__setattr__(self, "caps", _bounded(self.caps, CAPS, "bad_caps"))
 
@@ -186,6 +206,10 @@ def dump(cfg: LearningConfig, *, by: str | None = None, at: float | None = None)
         row["gap_k"] = cfg.gap_k
     if cfg.gap_tolerance != GAP_TOLERANCE:
         row["gap_tolerance"] = cfg.gap_tolerance
+    if cfg.wrong_min_readings != WRONG_MIN_READINGS:
+        row["wrong_min_readings"] = cfg.wrong_min_readings
+    if cfg.mechanism_corroboration != MECHANISM_CORROBORATION:
+        row["mechanism_corroboration"] = cfg.mechanism_corroboration
     if by is not None or at is not None:
         _check_record(by, at)
         row |= {"set_by": by, "set_at": float(at)}
@@ -240,6 +264,8 @@ def _read(raw: dict) -> Loaded:
                          settle_sources=raw.get("settle_sources", SETTLE_SOURCES[0]),
                          final_after_days=raw.get("final_after_days", FINAL_AFTER_DAYS),
                          gap_k=raw.get("gap_k", GAP_K), gap_tolerance=raw.get("gap_tolerance", GAP_TOLERANCE),
+                         wrong_min_readings=raw.get("wrong_min_readings", WRONG_MIN_READINGS),
+                         mechanism_corroboration=raw.get("mechanism_corroboration", MECHANISM_CORROBORATION),
                          night=raw["night"],
                          caps=raw["caps"], version=version)
     if "set_by" in raw:

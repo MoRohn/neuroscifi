@@ -1,4 +1,5 @@
-"""The decision trace and its settlement (spec RECURSIVE 3, 15.1, 15.9, 16.2, 16.3; the lead's two additions to R2-B).
+"""The decision trace and its settlement (spec RECURSIVE 3, 15.1, 15.9, 16.2, 16.3, 18; the lead's two additions to
+R2-B).
 
 Emission. executive._decide calls after_decision() once per recorded decision. With learning at `observe` or
 `propose`, a decision in one of learned-v1's regions (learning/rule.py: a to d_prime, decided by whatever rule is in
@@ -28,15 +29,46 @@ from after_decision() at each recorded decision and from after_answer() when the
                   later reference readings stay in both readings of the decision. They are removed and put back
                   (_undone). `unanswered` when the request ended with no reading (window).
   defer           no outcome: closed when it is written, with its costs.
-  act             per scored scope, provisional: `wrong` (owner) when a change of that scope the owner confirmed after
-                  the act has its start at or before the act's horizon and after the last change of the scope known at
-                  the act; else `unrefuted` (window) once SETTLE_WINDOW further readings of the scope arrived. An owner's
-                  confirmation turns an `unrefuted` into `wrong` (the one permitted move, spec 16.2) while it is not
-                  final. The trace is closed once every scope has an outcome. The product has no epoch end (spec 16.2
-                  makes the epoch's end the moment an outcome is final); its stand-in is `final_after_days`
-                  (learning/config.py, default FINAL_AFTER_DAYS = 14; the harness may set it): an `unrefuted`
-                  outcome becomes final (final_at) that many days after it was settled, and a confirmation the owner
-                  makes later no longer turns it into `wrong` (the schema's trigger refuses it too).
+  act             per scored scope, provisional: `wrong` (owner) from a change of that scope the owner confirmed when
+                  (spec 18, which replaced the rule of timing alone):
+                    (i)   it was confirmed after the act, its start (since_seq) lies at or before the act's horizon and
+                          after the start of the last change of the scope the act knew (the earlier rule, kept);
+                    (ii)  the relation the act held differs from the relation the beliefs hold just after the
+                          confirmation (both recomputed, _undone: the act's from the readings through its horizon and
+                          the changes confirmed by its time; the confirmation's from the readings recorded by then and
+                          the changes up to and including it, read in the segment the act's horizon lies in, so a
+                          change confirmed earlier that starts after the horizon bounds those readings; a camera's or
+                          a partner's relation as the probability of its next corrected reading, the mechanism's as its
+                          p_inverted, each taken at 0.5);
+                    (iii) at least `wrong_min_readings` (learning/config.py, default WRONG_MIN_READINGS = 3) readings of
+                          the scope lie from since_seq to the act's horizon (of the mechanism: its cameras' and
+                          partners' readings, never a reference reading);
+                    and for the mechanism also (18.2) the reference readings among the first SETTLE_WINDOW learning
+                    readings after the act's horizon, by _by_reference's arithmetic, give P(the mechanism differs from
+                    the bit the act held) of at least `mechanism_corroboration` (default MECHANISM_CORROBORATION =
+                    0.5; with no reference reading there, no; at 0 this condition is off).
+                  A confirmation that fails (ii), (iii) or 18.2 gives the act NO outcome; settle() counts each such
+                  refusal under its word (REFUSALS: held_new_relation, too_few_readings, not_corroborated) in its
+                  return value and stores nothing for it. A later confirmation of the same scope can still make the
+                  act `wrong` when it meets them. While a confirmed change reaches back over a scope by (i) and has not
+                  made it `wrong`, the window does not settle it `unrefuted`: it stays with no outcome (counted
+                  nowhere), its trace stays open, and it never becomes final. Otherwise `unrefuted` (window) once
+                  SETTLE_WINDOW further readings of the scope arrived. Within one settlement the order of the two
+                  passes does not matter (the window asks the same question (i) asks); across time, an `unrefuted`
+                  the window wrote before the owner confirmed anything stays `unrefuted` when the confirmation is
+                  refused (no outcome may move back to none). An owner's confirmation that meets the conditions turns
+                  an `unrefuted` into `wrong` (the one permitted move, spec 16.2) while it is not final. The trace is
+                  closed once every scope has an outcome. The product has no epoch end (spec 16.2 makes the epoch's
+                  end the moment an outcome is final); its stand-in is `final_after_days` (learning/config.py,
+                  default FINAL_AFTER_DAYS = 14; the harness may set it): an `unrefuted` outcome becomes final
+                  (final_at) that many days after it was settled, and a confirmation the owner makes later no longer
+                  turns it into `wrong` (the schema's trigger refuses it too).
+                  What `wrong` still cannot tell: a mistaken confirmation of a mechanism change that the reference
+                  readings happen to corroborate (or any mistaken confirmation of a camera or a partner whose readings
+                  after the act read the other way) is taken as true; a change that truly began later than since_seq is
+                  taken to have begun there once WRONG_MIN_READINGS readings lie between since_seq and the act's
+                  horizon, so an act made before the real change can still be marked `wrong`. Outcomes the rule of
+                  timing alone wrote in a database before spec 18 are left as they are.
   The change test of beliefs settles nothing.
 
 Reference readings as a second source (learning settle_sources `owner+reference`, default `owner`, which never reads a
@@ -60,8 +92,8 @@ is unknown (flip probability beliefs.REFERENCE_FLIP): reading = w XOR polarity, 
   camera, word    never settled by reference readings: a camera's or partner's relation is w XOR its own bit, and a
                   reference reading tells nothing about that bit; without a camera or word reading (which this source
                   may not use) the relation is not identified. They settle by the owner and the window only.
-The mechanism bit the act held is recomputed when a verdict is near: beliefs without the readings after the act's
-horizon and without the changes confirmed after the act (_undone; the trace keeps the probability held, not the
+The relation the act held for a scope is recomputed when a verdict is near: beliefs without the readings after the
+act's horizon and without the changes confirmed after the act (_undone; the trace keeps the probability held, not the
 bit). The noise profiles are those in force at the recompute.
 
 Everything a trace holds is numbers, ids, digests and the closed words of learning/record.py, through which every row
@@ -81,6 +113,8 @@ log = logging.getLogger(__name__)
 DAY = 86_400.0
 SETTLE_WINDOW = 12          # registered (spec 15.1): further readings of a scope that close its window
 REFERENCE_SETTLE = 0.9      # the probability from which reference readings alone settle an act's mechanism scope
+# why a change the owner confirmed did not make an act's scope `wrong` (spec 18.3): counted in settle()'s return value
+REFUSALS = ("held_new_relation", "too_few_readings", "not_corroborated")
 _ON = ("observe", "propose")
 
 
@@ -280,51 +314,164 @@ def reference_probability(readings) -> tuple:
     return beliefs._logistic(llr), len(tallies)
 
 
-def _acted_bit(db, epoch, horizon, issued_at) -> int:
-    """The mechanism bit the beliefs held at an act (its MAP): beliefs without the readings after the act's horizon
-    and the changes confirmed after the act (_undone)."""
-    statements = _deleting(db, "epoch=? AND seq>?", (epoch, horizon))
-    if beliefs._has_changepoints(db):
-        statements.append(("DELETE FROM changepoints WHERE epoch=? AND created_at>?", (epoch, issued_at)))
-    p = _undone(db, statements, lambda conn: beliefs._assess(conn, epoch, detect=False, legacy=False)[0]
-                ["mechanism"]["p_inverted"])
+def _relation(conn, epoch, scope) -> int:
+    """The relation the beliefs on `conn` hold for `scope` (its MAP): the mechanism's bit by its p_inverted, a camera's
+    or a partner's by the probability of its next corrected reading (beliefs.reading_probability); 1 at 0.5."""
+    if scope == "mechanism":
+        p = beliefs._assess(conn, epoch, detect=False, legacy=False)[0]["mechanism"]["p_inverted"]
+    else:
+        prefix, root = scope.split(":", 1)
+        p = beliefs.reading_probability(conn, epoch, beliefs._CHANNEL[prefix], root)
     return 1 if p >= 0.5 else 0
 
 
-def _owner_wrong(db, epoch, digest, final_after):
-    """Every act scope a change the owner confirmed after the act reaches back over: wrong (source owner), at the
-    confirmation's time; an `unrefuted` outcome only when the confirmation came before the outcome was final (its
-    final_at, or `final_after` seconds after it was settled where final_at is not written yet)."""
+def _acted_bit(db, epoch, horizon, issued_at, scope="mechanism") -> int:
+    """The relation the beliefs held for `scope` at an act (_relation): beliefs without the readings after the act's
+    horizon and the changes confirmed after the act (_undone)."""
+    statements = _deleting(db, "epoch=? AND seq>?", (epoch, horizon))
+    if beliefs._has_changepoints(db):
+        statements.append(("DELETE FROM changepoints WHERE epoch=? AND created_at>?", (epoch, issued_at)))
+    return _undone(db, statements, lambda conn: _relation(conn, epoch, scope))
+
+
+def _through(db, epoch, at) -> int:
+    """The last seq of the epoch's readings recorded by `at`: a raw reading by its recorded_at, a consolidated one by
+    its consolidated_at; 0 with none."""
+    seqs = [db.execute("SELECT max(seq) FROM evidence WHERE epoch=? AND recorded_at<=?", (epoch, at)).fetchone()[0]]
+    if beliefs._has_table(db, "evidence_consolidated"):
+        seqs.append(db.execute("SELECT max(seq) FROM evidence_consolidated WHERE epoch=? AND consolidated_at<=?",
+                               (epoch, at)).fetchone()[0])
+    return max((s for s in seqs if s is not None), default=0)
+
+
+def _after_bound(db, epoch, change, horizon) -> int:
+    """The last seq _after_change reads for an act with `horizon`: the last reading recorded by the confirmation of
+    `change`, and before the start of any change confirmed by then that starts after the act's horizon (a later
+    segment, which the act never stood in, is not the one its relation is compared with)."""
+    cid, _, _, created = change
+    later = db.execute("SELECT min(since_seq) FROM changepoints WHERE epoch=? AND confirmed=1 AND since_seq>? AND "
+                       "(created_at<? OR (created_at=? AND id<=?))", (epoch, horizon, created, created, cid)
+                       ).fetchone()[0]
+    through = _through(db, epoch, created)
+    return through if later is None else min(through, later - 1)
+
+
+def _after_change(db, epoch, change, through) -> int:
+    """The relation the beliefs hold for the scope of `change` (a row of _confirmed) just after the owner confirmed
+    it (_relation): the readings through #`through` (_after_bound) and the change points up to and including it that
+    start by then (_undone)."""
+    cid, scope, _, created = change
+    statements = _deleting(db, "epoch=? AND seq>?", (epoch, through))
+    statements.append(("DELETE FROM changepoints WHERE epoch=? AND (created_at>? OR (created_at=? AND id>?) OR "
+                       "since_seq>?)", (epoch, created, created, cid, through)))
+    return _undone(db, statements, lambda conn: _relation(conn, epoch, scope))
+
+
+def _readings_between(db, epoch, scope, first, last) -> int:
+    """Learning readings of `scope` with seq from `first` to `last`; of the mechanism, the readings of its cameras and
+    partners (reference readings are left out: spec 18.2)."""
+    if scope != "mechanism":
+        return executive._new_events(db, epoch, scope, first - 1) - executive._new_events(db, epoch, scope, last)
+    n = beliefs.learning_since(db, epoch, first - 1) - beliefs.learning_since(db, epoch, last)
+    sql = "SELECT DISTINCT root FROM {t} WHERE epoch=? AND channel='reference'"
+    tables = ["evidence"] + (["evidence_consolidated"] if beliefs._has_table(db, "evidence_consolidated") else [])
+    for root in sorted({r for t in tables for (r,) in db.execute(sql.format(t=t), (epoch,))}):
+        n -= beliefs.learning_since(db, epoch, first - 1, "reference", root) \
+            - beliefs.learning_since(db, epoch, last, "reference", root)
+    return n
+
+
+def _confirmed(db, epoch) -> list:
+    """[(id, scope, since_seq, created_at)] of the epoch's changes of the mechanism, a camera or a partner that the
+    owner confirmed, in the order they were recorded."""
     if not beliefs._has_changepoints(db):
-        return
-    confirmed = db.execute("SELECT scope, since_seq, created_at FROM changepoints WHERE epoch=? AND confirmed=1 "
-                           "ORDER BY id", (epoch,)).fetchall()
-    for scope, since_seq, created in confirmed:
-        if scope != "mechanism" and not scope.startswith(("camera:", "partner:")):
-            continue
+        return []
+    return [row for row in db.execute("SELECT id, scope, since_seq, created_at FROM changepoints WHERE epoch=? AND "
+                                      "confirmed=1 ORDER BY id", (epoch,)).fetchall()
+            if row[1] == "mechanism" or row[1].startswith(("camera:", "partner:"))]
+
+
+def _reaches(confirmed, change, horizon, issued_at) -> bool:
+    """Spec 18.1 (i): `change` was confirmed after the act, its start lies at or before the act's horizon, and after
+    the last start of a change of that scope the act knew (one confirmed by the act's time)."""
+    _, scope, since, created = change
+    if not (issued_at < created and since <= horizon):
+        return False
+    known = [s for _, sc, s, c in confirmed if sc == scope and c <= issued_at]
+    return not known or since > max(known)
+
+
+def _corroborated(db, epoch, horizon, held, at_least) -> bool:
+    """Spec 18.2: P(the mechanism bit differs from `held`) from the reference readings among the first SETTLE_WINDOW
+    learning readings after the act's horizon, the arithmetic of _by_reference, is at least `at_least`; with no
+    reference reading among them, no. `at_least` 0 turns the condition off."""
+    if at_least <= 0:
+        return True
+    p_one, _ = reference_probability(_readings_after(db, epoch, horizon, SETTLE_WINDOW))
+    if p_one is None:
+        return False
+    return (p_one if held == 0 else 1.0 - p_one) >= at_least
+
+
+def _refusal(db, epoch, change, horizon, issued_at, cfg, after) -> str | None:
+    """Why `change`, which reaches back over an act (18.1 i), does not make the act's scope `wrong`: a word of
+    REFUSALS, or None when it does. The cheap count first (18.1 iii), then the two recomputes (18.1 ii; `after` reads
+    the relation after the change once per change and bound), then the reference readings (18.2)."""
+    _, scope, since, _ = change
+    if _readings_between(db, epoch, scope, since, horizon) < cfg.wrong_min_readings:
+        return "too_few_readings"
+    held = _acted_bit(db, epoch, horizon, issued_at, scope)
+    if held == after(change, _after_bound(db, epoch, change, horizon)):
+        return "held_new_relation"
+    if scope == "mechanism" and not _corroborated(db, epoch, horizon, held, cfg.mechanism_corroboration):
+        return "not_corroborated"
+    return None
+
+
+def _owner_wrong(db, epoch, digest, final_after, cfg, confirmed, refused):
+    """Every act scope a change the owner confirmed after the act reaches back over (18.1 i) and that meets 18.1 ii
+    and iii (and 18.2 for the mechanism): wrong (source owner), at the confirmation's time; an `unrefuted` outcome
+    only when the confirmation came before the outcome was final (its final_at, or `final_after` seconds after it was
+    settled where final_at is not written yet). Each refusal adds one to `refused` under its word."""
+    relations = {}
+
+    def after(change, through):
+        if (change[0], through) not in relations:
+            relations[(change[0], through)] = _after_change(db, epoch, change, through)
+        return relations[(change[0], through)]
+
+    for change in confirmed:
+        _, scope, since_seq, created = change
         rows = db.execute(
-            "SELECT s.trace_id, s.settled_at, t.issued_at FROM learning_trace_scopes s JOIN learning_traces t "
-            "ON t.id = s.trace_id WHERE t.epoch_digest=? AND t.action='act' AND s.scope_digest=? "
-            "AND (s.outcome IS NULL OR (s.outcome='unrefuted' AND coalesce(s.final_at, s.settled_at + ?)>=?)) "
-            "AND t.issued_at<? AND t.horizon>=?",
+            "SELECT s.trace_id, s.settled_at, t.issued_at, t.horizon FROM learning_trace_scopes s "
+            "JOIN learning_traces t ON t.id = s.trace_id WHERE t.epoch_digest=? AND t.action='act' "
+            "AND s.scope_digest=? AND (s.outcome IS NULL OR (s.outcome='unrefuted' "
+            "AND coalesce(s.final_at, s.settled_at + ?)>=?)) AND t.issued_at<? AND t.horizon>=? "
+            "ORDER BY t.issued_at, t.id",
             (digest(epoch), digest(epoch, scope), final_after, created, created, since_seq))
-        for trace_id, settled_at, issued_at in rows.fetchall():
-            known = [s for sc, s, c in confirmed if sc == scope and c <= issued_at]
-            if known and since_seq <= max(known):
+        for trace_id, settled_at, issued_at, horizon in rows.fetchall():
+            if not _reaches(confirmed, change, horizon, issued_at):
                 continue                    # the act already held a change at or after this one
+            word = _refusal(db, epoch, change, horizon, issued_at, cfg, after)
+            if word is not None:
+                refused[word] += 1
+                continue
             record.settle_scope(db, trace_id, digest(epoch, scope), outcome="wrong",
                                 at=max(float(created), settled_at or 0.0))
 
 
-def settle(db, epoch, now, *, at_decision) -> list:
+def settle(db, epoch, now, *, at_decision) -> dict:
     """Settle what the records allow now (module doc); idempotent. `at_decision`: called at a recorded decision (a
     reference request's informativeness is measured only there, at the decision after the reading). Returns
-    [{"trace", "scope_digest", "outcome", "references"}] of the outcomes written from reference readings now, each
-    with the number of reference readings it rested on."""
+    {"by_reference": [{"trace", "scope_digest", "outcome", "references"}] of the outcomes written from reference
+    readings now, each with the number of reference readings it rested on, "refused": {word: count} for every word of
+    REFUSALS: the act scopes a confirmed change reached back over and this settlement did not make `wrong`, one count
+    per (act scope, change), under the first condition that failed}."""
     digest = seam.digester(db)
     cfg = config.load(db).config
     by_reference, final_after = cfg.settle_sources == "owner+reference", cfg.final_after_days * DAY
-    _owner_wrong(db, epoch, digest, final_after)
+    confirmed, refused = _confirmed(db, epoch), dict.fromkeys(REFUSALS, 0)
+    _owner_wrong(db, epoch, digest, final_after, cfg, confirmed, refused)
     names, by_readings = None, []
     for tid, decision_id, horizon, action, issued_at in db.execute(
             "SELECT id, decision_id, horizon, action, issued_at FROM learning_traces WHERE epoch_digest=? "
@@ -377,6 +524,8 @@ def settle(db, epoch, now, *, at_decision) -> list:
                     by_readings.append({"trace": tid, "scope_digest": scope_digest, "outcome": done[0],
                                         "references": done[1]})
                     continue
+            if any(change[1] == name and _reaches(confirmed, change, horizon, issued_at) for change in confirmed):
+                continue                    # a confirmed change reaches back over it and did not settle it (18.1)
             if executive._new_events(db, epoch, name, horizon) >= SETTLE_WINDOW:
                 record.settle_scope(db, tid, scope_digest, outcome="unrefuted", at=now)
         if not db.execute("SELECT 1 FROM learning_trace_scopes WHERE trace_id=? AND outcome IS NULL",
@@ -388,7 +537,7 @@ def settle(db, epoch, now, *, at_decision) -> list:
             "ON t.id = s.trace_id WHERE t.epoch_digest=? AND s.outcome='unrefuted' AND s.final_at IS NULL "
             "AND s.settled_at + ? <= ?", (digest(epoch), final_after, now)).fetchall():
         record.finalise_scope(db, trace_id, scope_digest, settled_at + final_after)
-    return by_readings
+    return {"by_reference": by_readings, "refused": refused}
 
 
 def _by_reference(db, epoch, trace_id, scope_digest, horizon, issued_at, now):
@@ -407,5 +556,5 @@ def _by_reference(db, epoch, trace_id, scope_digest, horizon, issued_at, now):
     return outcome, sum(1 for r in readings if r[1] == "reference")
 
 
-__all__ = ["REFERENCE_SETTLE", "SETTLE_WINDOW", "after_answer", "after_decision", "emit", "informative",
+__all__ = ["REFERENCE_SETTLE", "REFUSALS", "SETTLE_WINDOW", "after_answer", "after_decision", "emit", "informative",
            "reference_probability", "served_by", "settle"]
