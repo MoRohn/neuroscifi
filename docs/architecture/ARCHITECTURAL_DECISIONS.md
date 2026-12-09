@@ -9550,3 +9550,83 @@ report's room). The row is the list's own, drawn as before S1, so it is left as 
 
 Revert the package's commits: the thread is additive in the view model (`line` is unchanged), and the removed
 markup and labels are restored with the commits that removed them.
+
+# ADR-119 The Research page's four management cards move to System and Mind pages. R
+
+Status: accepted, 2026-12-09, on branch `living` (package S3a); the owner's decision (answer 2 of 2026-12-08,
+`LIVING-ANSWERS`). Detail: `docs/ui/PRESENCE_ARCHITECTURE.md` §3.2.
+
+## Context
+
+Under the report, the console's Research page held four cards that block no research task: Web settings, Monitors,
+Provider health and Language model. The owner was asked what should happen to them and chose, verbatim: "They leave
+the Research page and become destinations under the menu's System and Mind groups. Cleaner page, but a larger
+change to where things live." The inventory's rows already named System > Privacy and web as the home of the web
+settings and System > Overview as the home of provider health and the language model (§3.2).
+
+## Decision
+
+1. **Where each card goes.** Web settings: the first card of System > Privacy and web (`#privacy`). Monitors: a new
+   page of Mind (`#monitors`, `order: 15`, second after Knowledge; hint "Topics {agent} re-checks on a schedule"),
+   whose h1 is the card's heading promoted (same id, `h-monitors`). Provider health, then Language model: System >
+   Overview, after Regulation. Two cards join pages the architecture already gave them; one page is new.
+2. **Nothing is lost.** Every control, sentence, status line and live region moves whole, with its id, words and
+   behaviour. The table of homes (checked by `tests/console/test_moved_cards.py` against the page and this table):
+
+   | Card | Home | Kept whole there |
+   |---|---|---|
+   | Web settings | `#privacy`, first card | heading `h-websettings`; `webSummary`; `webSettings` ("Change web settings", still closed by default); `webSwitches` with `swEnabled`, `swAutonomous`, `swPocket`, `swBrowser`, `swPocketRecent`; the status `webSettingsStatus` |
+   | Monitors | `#monitors` | heading `h-monitors` (the page's h1); the sentence "A monitor re-runs a topic on a schedule and records a finding only when something meaningful changed."; `monitorList` with Pause, Resume, Stop and the stop confirmation (`confirmDialog`); `monitorForm` with `monTopic`, `monHours`, `monMode` ("Kind of research"), `monitorBtn` and its why-text `monitorBtn-why`; the status `monitorStatus` |
+   | Provider health | `#overview`, after Regulation | heading `h-providers`; "As recorded by the last research runs; opening this page contacts nothing."; `providerTable` |
+   | Language model | `#overview`, after Provider health | heading `h-reasoning`; its sentence ("Opening this page asks the configured model endpoint for its state", true there too); `llmStatus` with `llmState` |
+
+   The moved h2s take `tabindex="-1"`, so an old deep link focuses them. Two Refresh buttons are new
+   (`refreshPrivacy`, `refreshMonitors`); Research's Refresh used to re-read these cards. The monitors' table has a
+   new accessible name, read only by a screen reader: its caption was "Monitors" and is "Monitored topics". The move
+   forces it: every table's wrapper is a region named by its caption, on a page of its own the section is a region
+   named "Monitors" by its h1, and two regions of one name fail axe's landmark-unique rule (the owner is told).
+3. **Old addresses and links.** Each old address (`#h-websettings`, `#webSummary`, `#webSettings`, `#webSwitches`,
+   `#sw*`, `#h-monitors`, `#monitorList`, `#monitorForm`, `#monTopic`, `#monHours`, `#monMode`, `#h-providers`,
+   `#providerTable`, `#h-reasoning`, `#llmStatus`) opens its new page at that element by the router's anchor rule
+   (§3.1 rule 4), unchanged. Autonomy's "Research → Web settings" (`#research`) becomes "Privacy and web → Web
+   settings" (`#h-websettings`). The notice "Web access is off", which stays on Research because web access off
+   blocks research, links its existing words "Web settings" to `#h-websettings`. An old address whose element cannot
+   take focus (`#webSummary`, `#webSettings`, `#webSwitches`, `#webSettingsStatus`, `#monitorList`, `#monitorForm`,
+   `#monitorStatus`, `#providerTable`, `#llmStatus`, a disabled `#monitorBtn`) leaves the focus on its card's heading,
+   or on Monitors' h1 (`focusCard` in `onRoute`, and on an address inside the page already open, which does not
+   route; the shell is unchanged). On Monitors, while web access is off, the
+   why-text's own words "Turn on web access" link to the notice's button on Research (`#webEnable`), as the ask box's
+   line does; no word is added. The palette finds each card by its heading's words: Overview gains the keyword
+   "provider health" ("language model", "web settings" and "monitors" already matched).
+4. **"Web access is on" is still seen where the person acted.** The notice's "Turn on web access" writes its outcome
+   to Research's own status line, `taskStatusMsg` (`role="status"`, in the Research history card). It stays there
+   until web access goes off (the notice "Web access is off" never stands beside it), the next question is sent, or
+   the person leaves Research; another message in that line is never cleared (`webOnNoLongerNews`). That line is the
+   one live region that says it. The switch's line on Privacy and web, `webSettingsStatus`, is
+   written too, unseen and unsaid while its page is hidden. As before the move, the floating notice (`announce`,
+   6 s, `aria-live="off"`) shows it when the line is out of view: at 1440 x 900 and 1280 x 900 the line is in the
+   first screen, at 390 x 844 it is below it. Focus still goes to the ask field.
+5. **Loading.** Each card is read when its page opens and on its Refresh (`loadPrivacy`, `loadMonitors`,
+   `loadWebHealth` from `loadOverview`), never by Research; no new timer. Research still reads the web status, for
+   its notice. Opening Overview asks the configured model endpoint for its state, as opening Research did (the
+   disclosure moves with it). The research poll (ADR-098) is unchanged.
+
+## Rejected
+
+- **Four new pages.** Privacy and web and Overview were already these cards' recorded homes; four entries would
+  lengthen the menu for three read-only panels.
+- **One folded row under the report** (the lead's recommendation to the owner): not chosen by the owner.
+- **Announcing "Web access is on" only, or showing it in the floating notice only.** A sentence the person could see
+  before must still be seen where they acted, and the notice lasts 6 s; Research's status line keeps it.
+
+## Consequences
+
+`destinations.mjs` (precached by Pocket) gains an entry: Pocket's shell cache name moves up by one. The inventory
+records the new `current` and `target` of the moved rows; Autonomy's link and capability sentence changed under the
+owner's answer 2 (`LIVING-ANSWERS`). The browser tests that used the four cards on Research open their new pages;
+`tests/e2e/test_console_moved_cards.py` walks every old link.
+
+## Rollback
+
+Revert the S3a commits: the cards' markup moves back under Research's grid and `loadResearch` reads them again; the
+ids never changed.

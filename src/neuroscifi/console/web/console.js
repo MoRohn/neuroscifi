@@ -7,7 +7,7 @@ import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText
 
 // Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
 const VIEWS = ['presence', 'overview', 'teach', 'evidence', 'questions', 'research', 'autonomy', 'knowledge', 'artifacts',
-               'graphs', 'checkpoints', 'memory', 'voice', 'phones', 'growth', 'privacy', 'appearance'];
+               'graphs', 'checkpoints', 'memory', 'voice', 'phones', 'growth', 'privacy', 'appearance', 'monitors'];
 const CHANNEL_ROOT = { camera: 'Camera root', word: 'Partner (word root)', reference: 'Reference root' };
 const MAP_TEXT = { 0: 'as declared', 1: 'inverted', null: 'tied' };
 const CHECK_LABELS = {
@@ -410,7 +410,7 @@ async function loadHeader(measure = false) {
 
 async function loadOverview() {
   const slots = ['birth', 'regulation', 'inventory'].map($);
-  loadResources();
+  loadResources(); loadWebHealth();   // Provider health and Language model (LIVING S3a, ADR-119)
   loadSelf();   // its own request: the header and these panels never wait for it or fail with it (review1 A1)
   const inv = await load('overview', slots, () => loadHeader(true));
   if (!inv) return;
@@ -1578,13 +1578,13 @@ function rerender(slot, nodes) {
 }
 
 async function loadResearch() {
-  const result = await load('research', ['webSummary', 'taskList', 'monitorList', 'providerTable'].map($),
-    () => Promise.all([api('GET', '/api/web/status'), loadTaskList(), api('GET', '/api/web/monitors')]));
+  const result = await load('research', [$('taskList')],
+    () => Promise.all([api('GET', '/api/web/status'), loadTaskList()]));
   if (!result) return;
-  const [status, , monitors] = result;
-  renderWebStatus(status);
-  renderMonitors(monitors);
-  loadLlmStatus();
+  const [status] = result;
+  renderWebStatus(status);   // for the notice "Web access is off"; web settings, monitors, provider health and the
+  // language model have pages of their own since LIVING S3a (ADR-119): Privacy and web, Monitors (Mind), Overview
+  // (their loaders are at the end of this file)
   if (web.taskId) await loadTask(web.taskId);
   schedulePoll();
 }
@@ -1669,7 +1669,7 @@ function renderWebStatus(s) {
   web.status = s;
   const c = s.config;
   fillOptions($('monMode'), ['continuous', ...s.modes.filter((m) => m !== 'continuous')], modeLabel);
-  $('webOff').hidden = c.enabled;
+  $('webOff').hidden = c.enabled; if (!c.enabled) webOnNoLongerNews();   // never "on" beside the notice "off"
   for (const box of $('webSwitches').querySelectorAll('input[data-switch]')) {
     if (!state.busy.has(box)) box.checked = !!c[box.dataset.switch];
   }
@@ -2177,7 +2177,7 @@ function monitorFindings(m) {
 
 function renderMonitors(monitors) {
   fill($('monitorList'), monitors.length
-    ? table('Monitors', ['Topic', 'Kind of research', 'Every', 'Status', 'Last run', { label: 'Runs', num: true }, 'Recent findings', 'Actions'], monitors.map((m) => [
+    ? table('Monitored topics', ['Topic', 'Kind of research', 'Every', 'Status', 'Last run', { label: 'Runs', num: true }, 'Recent findings', 'Actions'], monitors.map((m) => [
         h('span', { text: m.topic }), modeLabel(m.mode), `${fmtNum(m.interval_seconds / 3600, 0)} h`, badge(cap(m.status), m.status === 'active' ? 'ok' : m.status === 'proposed' ? 'info' : 'neutral'),
         fmtTime(m.last_run_at), m.runs, monitorFindings(m), { actions: monitorActions(m) }]))
     : empty('No monitors. Add a topic below to re-check it on a schedule.'));
@@ -2505,7 +2505,7 @@ function autoStateBlock(s) {
   }
   if (s.candidates === null) {
     out.push(h('p', { class: 'sub' }, 'Web access is off, so nothing runs whatever this switch says. Turn it on under ',
-      h('a', { href: '#research', text: 'Research → Web settings' }), '.'));
+      h('a', { href: '#h-websettings', text: 'Privacy and web → Web settings' }), '.'));
   }
   return out;
 }
@@ -2803,7 +2803,7 @@ function enable(id, allowed, why = null) {
     el.after(note);
     el.setAttribute('aria-describedby', [el.getAttribute('aria-describedby'), note.id].filter(Boolean).join(' '));
   }
-  note.textContent = allowed ? '' : why;
+  if (note.textContent !== (allowed ? '' : why)) note.textContent = allowed ? '' : why;   // a linked why-text stays
 }
 
 const WEB_OFF_WHY = 'Turn on web access first.';
@@ -2827,7 +2827,7 @@ function syncControls() {
   const webOn = !!web.status?.config?.enabled;
   // the ask box's Send stays usable with web access off: a question then says so on its line, with "Turn on web access"
   askBox?.setOffline(state.offline);
-  enable('monitorBtn', webOn, web.status ? WEB_OFF_WHY : '');
+  enable('monitorBtn', webOn, web.status ? WEB_OFF_WHY : ''); linkWebOn($('monitorBtn-why'));
   for (const b of document.querySelectorAll('#monitorList button')) {
     b.disabled = state.busy.has(b) || !webOn;
     b.setAttribute('aria-describedby', 'monitorBtn-why');
@@ -3102,14 +3102,14 @@ function mountAskBox() {
     api,
     confirmAction,
     async webStatus() {
-      if (!web.status?.config?.enabled) await loadWebStatus();
+      webOnNoLongerNews(); if (!web.status?.config?.enabled) await loadWebStatus();   // a question is sent: not news
       return web.status;
     },
     webOff: syncControls,
     // the ask box says what went wrong on its own line; the console's other reactions stay (a 409 for web access off
     // shows the notice on Research without taking the focus there, a 507 re-reads the header)
     after(error) {
-      if (isWebOff(error)) { if (web.status) web.status.config.enabled = false; $('webOff').hidden = false; syncControls(); return; }
+      if (isWebOff(error)) { if (web.status) web.status.config.enabled = false; $('webOff').hidden = false; webOnNoLongerNews(); syncControls(); return; }
       reactTo(error);
     },
     async accepted(t) {
@@ -3219,11 +3219,11 @@ const SWITCH_LABELS = { enabled: 'Web access', autonomous: 'Autonomous research'
 function wireResearch() {
   $('refreshResearch').addEventListener('click', loadResearch);
   $('refreshKnowledge').addEventListener('click', loadKnowledge);
-  $('webEnable').addEventListener('click', (ev) => act(ev.currentTarget, $('webSettingsStatus'), async () => {
+  $('webEnable').addEventListener('click', (ev) => act(ev.currentTarget, $('taskStatusMsg'), async () => {
     await api('POST', '/api/web/config', { enabled: true });
     await loadWebStatus();
-    $('askObjective').focus();
-    return 'Web access is on. Research tasks may now contact the public web.';
+    $('askObjective').focus(); say($('webSettingsStatus'), webOnText());
+    return $('webSettingsStatus').textContent;   // and on Research's own status line, where the switch was used (ADR-119)
   }));
   for (const box of $('webSwitches').querySelectorAll('input[data-switch]')) {
     box.addEventListener('change', (ev) => {
@@ -3317,7 +3317,7 @@ window.nsfConsoleToken = () => state.token;
 const LOADERS = { overview: loadOverview, teach: loadTeach, evidence: loadEvidence, questions: loadQuestions,
                   research: loadResearch, autonomy: loadAutonomy, knowledge: loadKnowledge, graphs: loadGraphs, checkpoints: loadCheckpoints,
                   memory: loadMemory, voice: loadVoice, phones: () => loadPhones(), artifacts: loadArtifacts, growth: loadGrowth,
-                  appearance: loadAppearance };
+                  appearance: loadAppearance, privacy: loadPrivacy, monitors: loadMonitors };
 
 // "Made and kept" (OMNIMIND lane U, ADR-079; console/web/artifacts.mjs): loaded on first visit, with this page's
 // helpers, so it requests, reports and confirms the way every other view does.
@@ -3460,12 +3460,12 @@ function refreshView() { if (state.token) LOADERS[state.view]?.(); }
 // The shell's `onRoute` (presence/web/shell.mjs): it has set data-mode, data-group and data-view on <html>, and moves the
 // focus to the heading itself when the route came from a link, the menu or code (never at load or on back/forward).
 // This shows the destination's sections, hides the others and runs the destination's loader once.
-function onRoute({ dest, anchor, from }) {
+function onRoute({ dest, anchor, from, focus }) {
   if (!state.token || !VIEWS.includes(dest.id)) return;
   const view = dest.id;
-  settleOn(anchor ? $(anchor) : null);
+  settleOn(anchor ? $(anchor) : null); if (anchor && focus) focusCard(anchor);
   if (view !== 'artifacts') artifactView?.leave();   // an explorable model is unmounted, a sound stops
-  if (from && from.id !== view) state.cameFrom = from.id;
+  if (from && from.id !== view) state.cameFrom = from.id; if (view !== 'research') webOnNoLongerNews();   // left Research
   state.view = view;
   for (const s of document.querySelectorAll('main > section.view')) s.hidden = !dest.sections.includes(s.id);
   // the one ask box, on the pages that have it (`ask: true`): the same element, so its draft goes along
@@ -3538,3 +3538,68 @@ function loadSleep() {
   import('/sleep.mjs').then((m) => m.show(ctx))
     .catch((error) => { fill($('sleepCard'), h('p', { class: 'msg error', text: `The Sleep card could not load: ${errorText(error)}` })); });
 }
+
+// LIVING S3a (ADR-119; the owner's answer 2 of 2026-12-08): Web settings are on Privacy and web, Monitors is a page
+// of Mind, Provider health and Language model are on Overview. Each is read when its page opens and on its Refresh,
+// as Research read them before; no timer of their own. Defined here at the end so that no line above it moves.
+async function loadPrivacy() {
+  const status = await load('privacy', [$('webSummary')], () => api('GET', '/api/web/status'));
+  if (status) renderWebStatus(status);
+}
+
+// the kinds of research and the web-off rule come with the status; the list after it
+async function loadMonitors() {
+  const result = await load('monitors', [$('monitorList')],
+    () => Promise.all([api('GET', '/api/web/status'), api('GET', '/api/web/monitors')]));
+  if (!result) return;
+  renderWebStatus(result[0]);
+  renderMonitors(result[1]);
+  syncControls();
+}
+
+// Overview's Provider health (from the status the last research runs recorded; contacts no provider) and its Language
+// model (asks the configured model endpoint for its state, as opening Research did)
+function loadWebHealth() {
+  load('webhealth', [$('providerTable')], () => api('GET', '/api/web/status'))
+    .then((status) => { if (status) renderWebStatus(status); });
+  loadLlmStatus();
+}
+
+$('refreshPrivacy').addEventListener('click', loadPrivacy);
+$('refreshMonitors').addEventListener('click', loadMonitors);
+
+// Monitors' "Turn on web access first." (ADR-119): the switch is on Research, so its own words lead there, to the
+// notice's button (shown while web access is off); no word is added
+function linkWebOn(note) {
+  if (!note || note.textContent !== WEB_OFF_WHY || note.firstElementChild) return;
+  note.replaceChildren(h('a', { href: '#webEnable', text: 'Turn on web access' }), ' first.');
+}
+
+// An address of an element that cannot take focus (a list, a status line, a disabled button) leaves the focus on its
+// card's heading, or the page's, once the shell has tried the element itself (ADR-119)
+function focusCard(id) {
+  setTimeout(() => {
+    const el = $(id);
+    if (!el || el.contains(document.activeElement)) return;
+    const heading = el.closest('.card')?.querySelector(':scope > h2[tabindex="-1"]')
+      ?? el.closest('.view')?.querySelector('h1[tabindex="-1"]');
+    heading?.focus({ preventScroll: true });
+  });
+}
+
+// "Turn on web access" says so on Research's status line (ADR-119 §4). The line keeps it only while it is news: it is
+// cleared when web access is off again, when the next question is sent and when the person leaves Research; another
+// message in the line is never touched.
+function webOnText() { return 'Web access is on. Research tasks may now contact the public web.'; }
+function webOnNoLongerNews() {
+  const line = $('taskStatusMsg');
+  if (line.textContent === webOnText()) line.textContent = '';
+}
+
+// An address inside the page already open does not route (the shell only focuses and scrolls to it): when its element
+// cannot take focus, the focus lands on its card's heading as for an address on another page
+addEventListener('hashchange', () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const el = id && !id.includes('=') ? document.getElementById(id) : null;
+  if (el && !el.closest('.view')?.hidden) setTimeout(() => { if (document.activeElement === document.body) focusCard(id); });
+});

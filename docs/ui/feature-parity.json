@@ -203,12 +203,15 @@
     {
       "id": "LIVING-ANSWERS",
       "date": "2026-12-08",
-      "summary": "The owner's answers of 2026-12-08, recorded under \"LIVING-ANSWERS. The living entity and adaptive interaction work: answered 2026-12-08\" in .omc/handoffs/presence/OWNER_DECISIONS.md. Answer 3, the console: \"One line, details on demand (Recommended)\": \"The stage is said once by the entity; the line by the ask box holds the step, the page marks and Stop. Stages, counts, who asked, why this kind of research and the budget open from that line.\" Answer 4, Pocket: \"Move into the line (Recommended)\": \"One Cancel and one stage line on Pocket, by the ask box. Ownership and hand-off controls open from the line's details; an offered hand-off still surfaces by itself.\" Package LIVING S1 builds that line, the thread (the ask box's state above the pill, presence/web/ask.mjs, ADR-115). The console's report badge and stage pills were never rows of this inventory, so no approval is needed there. On Pocket (row pocket.research.view): the card's stage line researchstage and its live region go, the stage being said by the thread's status region ask:say; the card's second \"Cancel research\" goes, the thread's Cancel research (ask-state.mjs) being the one left; and the \"Who drives this research\" controls (Take ownership, Release, Offer hand-off, Accept hand-off and the hand-off field, still built by research-ui.mjs) move into the thread's details, \"Accept hand-off\" surfacing on the thread by itself while a hand-off is offered. The row keeps recording these controls and its capability sentence; its note says where they are. So this may excuse only the control and announce fields of that one row; never a control a person loses, an address, who may use it, its privacy, or another row",
+      "summary": "The owner's answers of 2026-12-08, recorded under \"LIVING-ANSWERS. The living entity and adaptive interaction work: answered 2026-12-08\" in .omc/handoffs/presence/OWNER_DECISIONS.md. Answer 3, the console: \"One line, details on demand (Recommended)\": \"The stage is said once by the entity; the line by the ask box holds the step, the page marks and Stop. Stages, counts, who asked, why this kind of research and the budget open from that line.\" Answer 4, Pocket: \"Move into the line (Recommended)\": \"One Cancel and one stage line on Pocket, by the ask box. Ownership and hand-off controls open from the line's details; an offered hand-off still surfaces by itself.\" Package LIVING S1 builds that line, the thread (the ask box's state above the pill, presence/web/ask.mjs, ADR-115). The console's report badge and stage pills were never rows of this inventory, so no approval is needed there. On Pocket (row pocket.research.view): the card's stage line researchstage and its live region go, the stage being said by the thread's status region ask:say; the card's second \"Cancel research\" goes, the thread's Cancel research (ask-state.mjs) being the one left; and the \"Who drives this research\" controls (Take ownership, Release, Offer hand-off, Accept hand-off and the hand-off field, still built by research-ui.mjs) move into the thread's details, \"Accept hand-off\" surfacing on the thread by itself while a hand-off is offered. The row keeps recording these controls and its capability sentence; its note says where they are. So answers 3 and 4 may excuse only the control and announce fields of that one row; never a control a person loses, an address, who may use it, its privacy, or another row. Answer 2, the console's Research page (\"On the console's Research page, what should happen to the four management cards under the answer (Web settings, Monitors, Provider health, Language model)?\"): \"Move to System pages\": \"They leave the Research page and become destinations under the menu's System and Mind groups. Cleaner page, but a larger change to where things live.\" Package LIVING S3a (ADR-119) moves the four cards whole: Web settings to Privacy and web (System), Monitors to a page of Mind, Provider health and Language model to Overview (System). Autonomy's link to the web settings (row console.autonomy.web-off) follows the card: \"Research → Web settings\" becomes \"Privacy and web → Web settings\", and the row's capability sentence names the new link. So answer 2 may excuse only the scripted link and the capability of console.autonomy.web-off; never a control a person loses, an address, who may use it, its privacy, or another row",
       "fields": [
+        "scripted",
+        "capability",
         "control",
         "announce"
       ],
       "rows": [
+        "console.autonomy.web-off",
         "pocket.research.view"
       ]
     }
@@ -221,8 +224,8 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "405889838d8075b6fffcf9777321b6340f471588b956a08dee8f5e67abaf4ac4",
-      "words": 2009
+      "words_sha256": "8a2a49831c7b230ec77f0ae479837eb862cbc42ee3a55a68f674067ba6c335c9",
+      "words": 2011
     },
     "src/neuroscifi/pocket/web/index.html": {
       "words_sha256": "a1290bd7839b96aa1113c22c56c5e37270e33c13b1c5dfbeeebb74c2713de9a2",
@@ -1185,10 +1188,26 @@
       "approved_by_owner_on": "2026-12-08"
     },
     {
+      "row": "console.autonomy.web-off",
+      "field": "scripted",
+      "item": "Research → Web settings",
+      "reason": "LIVING-ANSWERS 2, \"They leave the Research page and become destinations under the menu's System and Mind groups\": the web settings card is on Privacy and web, so Autonomy's link to it reads \"Privacy and web → Web settings\" (#h-websettings) and opens that card, with the switch, as the old link opened Research.",
+      "decision": "LIVING-ANSWERS",
+      "approved_by_owner_on": "2026-12-08"
+    },
+    {
       "row": "pocket.research.view",
       "field": "announce",
       "item": "researchstage",
       "reason": "LIVING-ANSWERS 4, \"the line would announce the stage to screen readers\": each stage is announced by one live region: the ask box's status region ask:say (row pocket.research.ask), the same node through every stage, or the entity's own live region where the entity leads with that task, ask:say then saying only what the entity does not. Open question for the owner: the card's own announcement of each stage is replaced by the thread's (or the entity's); the answer's words cover the line, not that replacement.",
+      "decision": "LIVING-ANSWERS",
+      "approved_by_owner_on": "2026-12-08"
+    },
+    {
+      "row": "console.autonomy.web-off",
+      "field": "capability",
+      "item": null,
+      "reason": "LIVING-ANSWERS 2: the sentence names the link's new words, \"Privacy and web → Web settings\"; what a person is told and can do (turn web access on from there) is unchanged.",
       "decision": "LIVING-ANSWERS",
       "approved_by_owner_on": "2026-12-08"
     }
@@ -1496,6 +1515,11 @@
         {
           "role": "link",
           "name": "Knowledge",
+          "in": "src/neuroscifi/presence/web/destinations.mjs"
+        },
+        {
+          "role": "link",
+          "name": "Monitors",
           "in": "src/neuroscifi/presence/web/destinations.mjs"
         },
         {
@@ -2783,7 +2807,7 @@
       },
       "label": "Web access is off",
       "capability": "Turn on web access when it is off, after reading what that allows and how it is limited.",
-      "note": "Shown only while web access is off.",
+      "note": "Shown only while web access is off. Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) its words 'Web settings' link to the card on Privacy and web; turning web access on here is said and kept on Research's status line taskStatusMsg (the floating notice shows it while that line is out of view), and written to the switch's own status line on Privacy and web.",
       "controls": [
         "webOff",
         "webEnable",
@@ -2803,8 +2827,14 @@
         "route": "#research"
       },
       "kind": "destination",
-      "scripted": [],
-      "check": null,
+      "scripted": [
+        {
+          "role": "link",
+          "name": "Web settings",
+          "in": "src/neuroscifi/console/web/index.html"
+        }
+      ],
+      "check": "tests/e2e/test_console_moved_cards.py::test_every_old_link_opens_the_new_page",
       "announces": [
         {
           "region": "webOffStatus",
@@ -2964,14 +2994,14 @@
       "id": "console.research.web-settings",
       "app": "console",
       "current": {
-        "view": "research",
+        "view": "privacy",
         "section": "webSummary",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 144
+        "line": 446
       },
       "label": "Web settings",
       "capability": "See the web settings and switch web access, autonomous research, research from paired phones, sandboxed page rendering, and showing your latest questions on paired phones.",
-      "note": "The switches sit behind 'Change web settings'.",
+      "note": "The switches sit behind 'Change web settings'. Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) the first card of Privacy and web (System), with its Refresh refreshPrivacy (row console.privacy); Research's notice 'Web access is off' links its words 'Web settings' here.",
       "controls": [
         "webSummary",
         "webSettings",
@@ -2999,7 +3029,7 @@
       },
       "kind": "destination",
       "scripted": [],
-      "check": null,
+      "check": "tests/e2e/test_console_moved_cards.py::test_moved_controls_act_and_say_so_where_the_person_is",
       "announces": [
         {
           "region": "webSettingsStatus",
@@ -3088,15 +3118,17 @@
       "id": "console.research.monitors",
       "app": "console",
       "current": {
-        "view": "research",
+        "view": "monitors",
         "section": "monitorForm",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 167
+        "line": 233
       },
       "label": "Monitors",
       "capability": "Have a topic researched again every few hours and recorded only when something meaningful changed; pause, resume or stop a monitor.",
-      "note": "",
+      "note": "Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) a page of its own in Mind (#monitors, second after Knowledge): the card's heading is the page's h1 (h-monitors), with a Refresh (refreshMonitors); read when the page opens.",
       "controls": [
+        "monitors",
+        "refreshMonitors",
         "monitorList",
         "monitorForm",
         "monTopic",
@@ -3118,9 +3150,9 @@
       ],
       "cli_only": false,
       "target": {
-        "group": "Workspace",
-        "mode": "workspace",
-        "route": "#research"
+        "group": "Mind",
+        "mode": "control",
+        "route": "#monitors"
       },
       "kind": "destination",
       "scripted": [
@@ -3152,7 +3184,7 @@
           ]
         }
       ],
-      "check": null,
+      "check": "tests/e2e/test_console_moved_cards.py::test_moved_controls_act_and_say_so_where_the_person_is",
       "announces": [
         {
           "region": "monitorStatus",
@@ -3166,14 +3198,14 @@
       "id": "console.research.providers",
       "app": "console",
       "current": {
-        "view": "research",
+        "view": "overview",
         "section": "providerTable",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 177
+        "line": 44
       },
       "label": "Provider health",
       "capability": "See how each search provider did in recent research, without contacting any of them.",
-      "note": "Read only.",
+      "note": "Read only. Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) on Overview, after Regulation; read when Overview opens and on its Refresh.",
       "controls": [
         "providerTable"
       ],
@@ -3190,20 +3222,20 @@
       },
       "kind": "destination",
       "scripted": [],
-      "check": null
+      "check": "tests/e2e/test_console_moved_cards.py::test_moved_controls_act_and_say_so_where_the_person_is"
     },
     {
       "id": "console.research.llm",
       "app": "console",
       "current": {
-        "view": "research",
+        "view": "overview",
         "section": "llmStatus",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 180
+        "line": 47
       },
       "label": "Language model",
       "capability": "See the state of the local language model that writes summaries from the collected evidence.",
-      "note": "Read only; opening it asks the model's server for its state.",
+      "note": "Read only; opening it asks the model's server for its state. Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) on Overview, after Provider health: opening Overview asks it, opening Research no longer does.",
       "controls": [
         "llmStatus"
       ],
@@ -3220,7 +3252,7 @@
       },
       "kind": "destination",
       "scripted": [],
-      "check": null
+      "check": "tests/e2e/test_console_moved_cards.py::test_each_card_is_read_by_its_own_page"
     },
     {
       "id": "console.research.curiosity",
@@ -8260,13 +8292,13 @@
         "line": 2507
       },
       "label": "Autonomy while web access is off",
-      "capability": "Told that nothing runs while web access is off, with a link to Research → Web settings to turn it on.",
-      "note": "A link from Autonomy into Research.",
+      "capability": "Told that nothing runs while web access is off, with a link to Privacy and web → Web settings to turn it on.",
+      "note": "A link from Autonomy into Privacy and web, at the web settings card (LIVING S3a, owner decision LIVING-ANSWERS 2, ADR-119).",
       "controls": [],
       "scripted": [
         {
           "role": "link",
-          "name": "Research → Web settings",
+          "name": "Privacy and web → Web settings",
           "in": "src/neuroscifi/console/web/console.js"
         }
       ],
@@ -8279,7 +8311,7 @@
         "mode": "control",
         "route": "#autonomy"
       },
-      "check": null
+      "check": "tests/e2e/test_console_moved_cards.py::test_every_old_link_opens_the_new_page"
     },
     {
       "id": "console.autonomy.no-decision",
@@ -10432,14 +10464,14 @@
       "app": "console",
       "kind": "disclosure",
       "current": {
-        "view": "research",
+        "view": "overview",
         "section": "providerTable",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 176
+        "line": 43
       },
       "label": "Provider health contacts nothing",
       "capability": "Told that the provider health shown is from earlier runs and that opening the page contacts nothing.",
-      "note": "",
+      "note": "Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) on Overview.",
       "controls": [],
       "scripted": [],
       "api": [],
@@ -10451,7 +10483,7 @@
         "mode": "control",
         "route": "#overview"
       },
-      "check": null,
+      "check": "tests/e2e/test_console_moved_cards.py::test_moved_controls_act_and_say_so_where_the_person_is",
       "words": "As recorded by the last research runs; opening this page contacts nothing.",
       "beside": {
         "id": "providerTable"
@@ -10463,14 +10495,14 @@
       "app": "console",
       "kind": "disclosure",
       "current": {
-        "view": "research",
+        "view": "overview",
         "section": "llmStatus",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 179
+        "line": 46
       },
       "label": "The language model",
       "capability": "Told what the local language model does with the evidence and that opening the page asks it for its state.",
-      "note": "",
+      "note": "Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) on Overview, where opening the page asks the model endpoint.",
       "controls": [],
       "scripted": [],
       "api": [],
@@ -10482,7 +10514,7 @@
         "mode": "control",
         "route": "#overview"
       },
-      "check": null,
+      "check": "tests/e2e/test_console_moved_cards.py::test_moved_controls_act_and_say_so_where_the_person_is",
       "words": "The local language model that writes a summary from the collected evidence; each sentence is checked against its cited sources. Opening this page asks the configured model endpoint for its state (nsf llm status).",
       "beside": {
         "id": "llmStatus"
@@ -11124,14 +11156,14 @@
       "app": "console",
       "kind": "disclosure",
       "current": {
-        "view": "research",
+        "view": "monitors",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
         "line": 2191
       },
       "label": "Stopping a monitor",
       "capability": "Told, before stopping a monitor, that a stopped monitor cannot be restarted.",
-      "note": "Asked in the confirmation dialog before anything happens.",
+      "note": "Asked in the confirmation dialog before anything happens. Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) on the Monitors page.",
       "controls": [],
       "scripted": [
         {
@@ -11145,11 +11177,11 @@
       "privacy": [],
       "cli_only": false,
       "target": {
-        "group": "Workspace",
-        "mode": "workspace",
-        "route": "#research"
+        "group": "Mind",
+        "mode": "control",
+        "route": "#monitors"
       },
-      "check": null,
+      "check": "tests/e2e/test_console_moved_cards.py::test_moved_controls_act_and_say_so_where_the_person_is",
       "words": "“${what}” will no longer be re-checked. Stopped monitors cannot be restarted; add a new one instead.",
       "beside": {
         "role": "button",
@@ -12817,7 +12849,7 @@
       "app": "console",
       "kind": "limit",
       "current": {
-        "view": "research",
+        "view": "monitors",
         "section": "monHours",
         "file": "src/neuroscifi/console/web/console.js",
         "line": 3254,
@@ -12825,7 +12857,7 @@
       },
       "label": "Monitor interval",
       "capability": "A monitor re-checks its topic at most once an hour.",
-      "note": "",
+      "note": "Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) on the Monitors page.",
       "controls": [],
       "scripted": [],
       "api": [],
@@ -12833,11 +12865,11 @@
       "privacy": [],
       "cli_only": false,
       "target": {
-        "group": "Workspace",
-        "mode": "workspace",
-        "route": "#research"
+        "group": "Mind",
+        "mode": "control",
+        "route": "#monitors"
       },
-      "check": null,
+      "check": "tests/e2e/test_console_moved_cards.py::test_monitors_on_a_phone_and_while_web_access_is_off",
       "value": 1,
       "unit": "hours at least"
     },
@@ -16239,11 +16271,12 @@
       "id": "console.privacy",
       "app": "console",
       "kind": "destination",
-      "note": "Package 3B: the sentence of row console.disclose.ask (owner decision O27). The web settings move here later (package 5E).",
+      "note": "Package 3B: the sentence of row console.disclose.ask (owner decision O27). Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) the web settings are its first card (row console.research.web-settings), re-read by its Refresh (refreshPrivacy).",
       "controls": [
         "privacy",
         "h-privacy",
-        "h-askprivacy"
+        "h-askprivacy",
+        "refreshPrivacy"
       ],
       "scripted": [],
       "api": [],

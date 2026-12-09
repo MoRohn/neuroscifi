@@ -111,6 +111,7 @@ def enable_web(page):
     page.locator("#webEnable").click()
     expect(page.locator("#webOff")).to_be_hidden()
     expect(page.locator("#webSettingsStatus")).to_have_text("Web access is on. Research tasks may now contact the public web.")
+    expect(page.locator("#taskStatusMsg")).to_have_text("Web access is on. Research tasks may now contact the public web.")
     expect(page.locator("#askObjective")).to_be_focused()
 
 
@@ -220,8 +221,8 @@ def test_research_journey(research, new_page):
     expect(page.locator("#knowledgeList article[data-knowledge]").first).to_contain_text("4.2.0")
     page.screenshot(path=str(SHOTS / "console-knowledge-desktop.png"), full_page=True)
 
-    # monitors and settings live in the Research view
-    go(page, "research")
+    # monitors (Mind), provider health (Overview) and the web settings (Privacy and web) since LIVING S3a (ADR-119)
+    go(page, "monitors")
     page.locator("#monTopic").fill("Zephyr compiler releases")
     page.locator("#monitorBtn").click()
     expect(page.locator("#monitorStatus")).to_contain_text("Monitoring")
@@ -230,10 +231,13 @@ def test_research_journey(research, new_page):
     expect(page.locator("#monitorList tbody")).to_contain_text("none yet")
     page.locator("#monitorList").get_by_role("button", name=re.compile("^Pause monitor")).click()
     expect(page.locator("#monitorList .badge")).to_have_text("Paused")
+    go(page, "overview")
     expect(page.locator("#providerTable")).to_contain_text("corpus")
+    go(page, "privacy")
     page.locator("#webSettings summary").click()
     page.locator("#swEnabled").uncheck()
     expect(page.locator("#webSettingsStatus")).to_have_text("Web access is off.")
+    go(page, "research")
     expect(page.locator("#webOff")).to_be_visible()
     page.locator("#askObjective").fill("Where does the okapi live?")    # with web access off nothing is sent
     page.locator("#askBtn").click()
@@ -281,11 +285,14 @@ def test_accessibility_axe(research, new_page, size):
     finish(page)
     page.locator("#report details.evidence summary").click()
     expect(page.locator("#report details.evidence .evsource").first).to_be_visible()
+    expect(page.locator("html[data-inflight='0']")).to_have_count(1)
+    scan(page, found, "research-report")
+    go(page, "monitors")                       # the monitor's table is on Monitors since LIVING S3a (ADR-119)
     page.locator("#monTopic").fill("Zephyr compiler releases")
     page.locator("#monitorBtn").click()
     expect(page.locator("#monitorList tbody tr")).to_have_count(1)
     expect(page.locator("html[data-inflight='0']")).to_have_count(1)
-    scan(page, found, "research-report")
+    scan(page, found, "monitors")
     go(page, "knowledge")
     expect(page.locator("#knowledgeList article[data-knowledge]").first).to_be_visible()
     scan(page, found, "knowledge")

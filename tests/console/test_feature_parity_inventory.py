@@ -392,7 +392,7 @@ OWNER_DECISIONS_PINNED = {
     "ASK-ANSWERS": "2763a002db17dd96a2c1454b65f961c687497a469af6974515406ea08c97b67c",
     "AGENT-NAME": "274c0fc1c73a301dfdb286af8de0f2b8c0ea3cb7f0c15c84ecbfe4f8f507f90e",                  # package W
     "MACHINE-WORDS-2026-12-05": "03850a4c6fd994aacc48ad6be275961eb71a614e1bc42065f373ec6cd5606441",    # package W
-    "LIVING-ANSWERS": "6d4701829ed5603c1ed25c2087b832101d6bb7766714cf05647979e114db3d07",              # LIVING S1
+    "LIVING-ANSWERS": "b59dd65da7e6af6c437eaca921f738c79711ce3b8687dc1281fd8d05c40a805e",              # LIVING S1, S3a
 }
 # A decision narrower than a row: the only items its approvals may name. PRESENCE-NAV lets the sidebar list itself go,
 # never the counts openCount and activeCount, which are controls of the same row. PRESENCE-NAV-POCKET lets only the two
@@ -402,6 +402,13 @@ OWNER_DECISIONS_PINNED = {
 DECISION_ITEMS = {PRESENCE_NAV: {"nav"}, PRESENCE_NAV_POCKET: {"navresearch", "navvoice", "Sense"},
                   ASK_SIMPLE: {None, *ASK_SIMPLE_GONE, *ASK_SIMPLE_BUILT, *ASK_SIMPLE_POCKET_BUILT},
                   ASK_ANSWERS: {"dictate"}}
+# LIVING-ANSWERS records answers 2, 3 and 4 in one entry, whose fields and rows the loop checks one by one; only these
+# pairs are what the answers cover: answer 2 the link and the capability sentence of Autonomy's web-off notice (S3a,
+# ADR-119), answers 3 and 4 the control and the announcement of Pocket's research card (S1, ADR-115). Any other pair,
+# a capability change on pocket.research.view say, is refused.
+LIVING_ANSWERS = "LIVING-ANSWERS"
+LIVING_ANSWERS_PAIRS = {("console.autonomy.web-off", "scripted"), ("console.autonomy.web-off", "capability"),
+                        ("pocket.research.view", "control"), ("pocket.research.view", "announce")}
 NEW_DECISION = ("a new or changed owner decision: it must be an answer the owner really gave; update the pinned list "
                 "in this test in the same commit")
 # When each disclosure shows, as it did at dc64085 (`shows_at_dc64085` in feature-parity.pages.json), pinned here.
@@ -780,6 +787,10 @@ def approval_problems(inventory, baseline):
                 problems.append(f"{what}: decision {decision['id']} may excuse only "
                                 f"{', '.join(sorted(map(str, DECISION_ITEMS[decision['id']])))}, not {item!r}, so the "
                                 "approval does not count.")
+            if decision["id"] == LIVING_ANSWERS and (entry["row"], field) not in LIVING_ANSWERS_PAIRS:
+                problems.append(f"{what}: decision {LIVING_ANSWERS} excuses only "
+                                f"{', '.join(f'{f} of {r}' for r, f in sorted(LIVING_ANSWERS_PAIRS))}, not {field} of "
+                                f"{entry['row']}, so the approval does not count.")
             if decision["id"] == ASK_SIMPLE and not ask_simple_holds(inventory, entry):
                 problems.append(f"{what}: decision {ASK_SIMPLE} lets in only the new value this test pins "
                                 "(ASK_SIMPLE_NOW, ASK_SIMPLE_SCRIPTED, ASK_SIMPLE_SAY); the row holds another, so the "
@@ -1616,6 +1627,18 @@ def test_an_incomplete_approval_is_refused(entry, words):
     problems = approval_problems(inventory, BASELINE)
     assert any(words in p for p in problems), f"expected '{words}' in {problems}"
     gate_says(inventory, rid, "the row is gone")
+
+
+@pytest.mark.parametrize("entry", [
+    approval("pocket.research.view", "capability", decision="LIVING-ANSWERS", day="2026-12-08"),
+    approval("pocket.research.view", "scripted", "Review evidence", decision="LIVING-ANSWERS", day="2026-12-08"),
+])
+def test_living_answers_excuse_only_their_own_pairs(entry):
+    """Each field and each row of LIVING-ANSWERS is in the decision, but this pair is in no answer: refused."""
+    def add(i):
+        i["owner_approved_changes"].append(entry)
+    problems = approval_problems(tampered(add), BASELINE)
+    assert any(f"not {entry['field']} of pocket.research.view" in p for p in problems), problems
 
 
 def test_an_approval_of_one_control_excuses_that_control_only(decided):

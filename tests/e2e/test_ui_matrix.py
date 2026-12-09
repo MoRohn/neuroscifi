@@ -189,6 +189,7 @@ def test_forced_colours_keep_states_legible(console, spark, new_page):
     expect(current).to_have_attribute("data-dest", "research")
     assert current.evaluate("e => getComputedStyle(e).outlineStyle") != "none"
     page.keyboard.press("Escape")
+    go(page, "monitors")   # the kind of research's list is on Monitors since LIVING S3a (ADR-119)
     assert page.locator("#monMode").evaluate("e => getComputedStyle(e).appearance") != "none"
     go(page, "overview")   # the writes badge moved from the header to Overview in 3B
     badge = page.locator("#writes")

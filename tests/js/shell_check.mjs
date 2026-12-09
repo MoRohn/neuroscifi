@@ -265,6 +265,32 @@ eq(S.rank, D.rank, 'shell.mjs exports the same rank (§6.5)');
 eq(D.search('status', 'console')[0].id, 'overview', '"status" finds Overview (#overview)');
 eq(D.search('health', 'console')[0].id, 'overview', '"health" finds Overview');
 eq(D.search('overview', 'console')[0].id, 'overview', '"overview" finds Overview');
+// LIVING S3a (ADR-119): the Research page's four management cards have pages of their own. Monitors is second in Mind;
+// every old address of the four cards opens its new page by the anchor rule, at the element it names
+const monitors = D.byId('console', 'monitors');
+eq([monitors.group, monitors.mode, monitors.hash, [...monitors.sections], monitors.heading, monitors.label, monitors.order,
+  monitors.ask, monitors.menu], ['Mind', 'control', '#monitors', ['monitors'], 'h-monitors', 'Monitors', 15, false, true],
+'the Monitors entry');
+eq(D.groupsFor('console').find((x) => x.group === 'Mind').entries.slice(0, 2).map((e) => e.id), ['knowledge', 'monitors'],
+  'Monitors is second in Mind, after Knowledge');
+ok(!D.byId('console', 'research').keywords.includes('monitor'), 'Research no longer answers "monitor"');
+const MOVED = { privacy: ['h-websettings', 'webSummary', 'webSettings', 'webSwitches', 'swEnabled', 'swAutonomous', 'swPocket',
+  'swBrowser', 'swPocketRecent', 'webSettingsStatus'],
+monitors: ['h-monitors', 'monitorList', 'monitorForm', 'monTopic', 'monHours', 'monMode', 'monitorBtn', 'monitorStatus'],
+overview: ['h-providers', 'providerTable', 'h-reasoning', 'llmStatus'] };
+for (const [dest, ids] of Object.entries(MOVED)) {
+  for (const id of ids) {
+    const r = D.resolve('console', `#${id}`, PAGE.console);
+    eq([r.dest?.id, r.rule, r.anchor], [dest, 4, id], `the old address #${id} opens ${dest} at #${id}`);
+  }
+}
+eq(D.search('monitor', 'console')[0].id, 'monitors', '"monitor" ranks Monitors first');
+eq(D.search('web settings', 'console')[0].id, 'privacy', '"web settings" finds Privacy and web');
+eq(D.search('web access', 'console')[0].id, 'privacy', '"web access" finds Privacy and web');
+// each of the four cards by its own heading's words
+for (const [q, id] of [['web settings', 'privacy'], ['monitors', 'monitors'], ['provider health', 'overview'],
+  ['language model', 'overview']]) eq(D.search(q, 'console')[0]?.id, id, `"${q}" finds ${id}`);
+eq(D.byId('console', 'privacy').hint, 'What a question sends to search providers', "Privacy and web keeps its hint");
 // the four pages keep today's names until the owner decides otherwise (open decision O28); search still finds the
 // words a rename would have given them
 eq(['Overview', 'Teach & beliefs', 'Memory log', 'Add a phone'], ['overview', 'teach', 'memory', 'phones'].map((id) => D.byId('console', id).label), "today's four names");

@@ -242,10 +242,11 @@ Existing addresses keep their names, their section ids and their heading ids. Ne
 |---|---|---|---|---|
 | `#presence` **new, default** | presence | Presence | Presence | entity (hero), state word and line, composer (the research form moved out of `#research`: `console.research.ask`); "What it is doing now / what we were just doing" (`console.overview.now`) inside the entity's details panel, closed at rest (directive §8, line 825: current cognitive activity belongs to Presence) |
 | `#voice` | presence | Presence | Voice | the voice panel beneath the entity (`console.voice`) |
-| `#research` | workspace | Workspace | Research | report, history, monitors, the web-off notice, the composer for a follow-up |
+| `#research` | workspace | Workspace | Research | report, history, the web-off notice, the composer for a follow-up (monitors, web settings, provider health and the language model left it: ADR-119) |
 | `#questions` | workspace | Workspace | Questions | questions waiting for your answer |
 | `#artifacts` | workspace | Workspace | Made and kept | make, upload, shown, kept |
 | `#knowledge` | control | Mind | Knowledge | `console.knowledge` (the list); `#knowledge/<id>` opens one item in Workspace (section 8.4) |
+| `#monitors` **new** | control | Mind | Monitors | the monitors (from Research: `console.research.monitors`, `console.disclose.stop-monitor`, `console.limit.monitor-hours`; ADR-119, the owner's answer 2 of 2026-12-08); second in Mind |
 | `#teach` | control | Mind | Teach & beliefs | `console.teach.*` |
 | `#evidence` | control | Mind | Evidence | `console.evidence.*` |
 | `#graphs` | control | Mind | Graphs | `console.graphs.*` (the list); `#graphs/<id>` opens one graph in Workspace (section 8.4) |
@@ -927,8 +928,9 @@ checks (too long, private details) run before anything is sent (`check`, §7.3) 
 **What stays behind in `#research`.** `askHistory` (`index.html:150`), the table of a topic's stored versions and
 timeline that a `kind: 'history'` answer fills (`showHistory`, `console.js:3158-3161`), stays in the research
 section: it is a wide table, not a status line, and the `history` outcome opens `#research` (section 2.2). The web-off
-notice `#webOff` and its switch `#webEnable` are in `#research` at ASK-A's start (5E has not moved them to `#privacy`):
-"Turn on web access" opens `#research` and calls `showWebOff` there.
+notice `#webOff` and its switch `#webEnable` stay in `#research` (web access off blocks research; ADR-119 moved the
+web settings card to `#privacy` and kept the notice, whose words "Web settings" link there): "Turn on web access"
+opens `#research` and calls `showWebOff` there.
 
 **The privacy sentence is on the settings page, not in the composer.** Owner decision O27 (answered 2026-12-03):
 "This is not necessary in the always user facing UI. Add this to a settings page instead." The console's `askHelp`
@@ -977,7 +979,7 @@ paragraph after the table):
 | Waiting for you | `awaiting_approval` | a privacy refusal (`kind: 'refused'` or a 400 naming private data, `console.js:3147-3152`): only your explicit "send anyway" and its confirmation resend it, never an automatic resend; a task `proposed` by autonomy (`console.js:1529`) | the voice panel's confirmation (`voice-ui.mjs:152-153`) when the request was spoken |
 | Done | `completed` | `completed`; `partial` as "Done, partly" (the aggregator's words, `aggregator.py:443-445`); a stored answer (`kind: 'history'`) | `completed`, `partial` |
 | Failed | `failed` | `failed` (`console.js:1883`), and any HTTP error with its existing words (`errorText`, `console.js:185-196`) | `failed`; an outbox entry refused for good (`outbox.mjs:40`; state `refused` set at `research-ui.mjs:285`), with "Edit" |
-| Failed (web access off) | `failed`, note `web-off` | the submit's 409 "web access is disabled" (`isWebOff`, `console.js:183`): nothing was sent. The line says today's `WEB_OFF_TEXT` (`console.js:182`) with a link "Turn on web access" (`href="#webEnable"`). Activating it calls the existing `showWebOff` (`console.js:1802-1806`) once the page that holds the switch (`#privacy`) has loaded: that function shows `#webOff` and then focuses `#webEnable`. The anchor rule alone (section 3.1 rule 4) would focus before `#privacy`'s loader shows `#webOff`, so on a first visit the switch would still be hidden. The draft stays in the field | the Spark's answer that research is off (`research-ui.mjs:88`): "Research is not available from this Spark." (the owner turns it on at the Spark; Pocket has no switch for it) |
+| Failed (web access off) | `failed`, note `web-off` | the submit's 409 "web access is disabled" (`isWebOff`, `console.js:183`): nothing was sent. The line says today's `WEB_OFF_TEXT` (`console.js:182`) with a link "Turn on web access" (`href="#webEnable"`). Activating it calls the existing `showWebOff` (`console.js:1802-1806`) once the page that holds the switch (`#research`; the notice stays there, ADR-119) has loaded: that function shows `#webOff` and then focuses `#webEnable`. The anchor rule alone (section 3.1 rule 4) would focus before `#research`'s loader shows `#webOff`, so on a first visit the switch would still be hidden. The draft stays in the field | the Spark's answer that research is off (`research-ui.mjs:88`): "Research is not available from this Spark." (the owner turns it on at the Spark; Pocket has no switch for it) |
 | Paused | `paused` | writes paused by regulation at submit (HTTP 507, `console.js:192-194`: nothing was queued); a running task whose worker stopped responding (`t.worker_alive === false`, `console.js:1907-1908`: resumable) | the Spark held it (`heldBy === 'spark'`, `research-ui.mjs:294`: hourly limit, paused storage, research off; the words of `laterNote`, `:215-225`); the microphone paused because the page went to the background (`voice-ui.mjs:294`) |
 | Offline · waiting to send | `offline` | the console server stopped (`state.offline`, `console.js:288-291`): the draft stays; the word is "Offline", since nothing sends it later | a submit that got no answer or an unconfirmed one, kept in the outbox (`research-ui.mjs:910-922`); an outbox entry waiting because the network or the Spark is out of reach (`state: "waiting"`, `outbox.mjs:13`; `heldBy === 'network'`, `research-ui.mjs:294`) |
 | Cancelled | `cancelled` | `cancelled` | `cancelled` |
