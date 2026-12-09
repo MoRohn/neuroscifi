@@ -404,7 +404,8 @@ function underLead(f) {
 const MAX_BLOCKS = 80;
 // The fields by which a report says it does not answer the question (read from the builders):
 //   reasoning.unanswered      reasoning.py: no sentence survived; "say this rather than an unrelated quote"
-//   reasoning.note            reasoning.py verdict_note: the checked statement is a judgement or not established
+//   reasoning.note            only its verdict-note part (noteKind): the checked statement is a judgement or not
+//                             established
 //   the count sentence (answer[0]) "Notable statements: the request asks no question ..." (synthesis.py W-19: the
 //                             statements listed are not answers), "No usable claims were extracted ...", "No source
 //                             was read: ..." (synthesis.py _lead)
@@ -413,7 +414,23 @@ const MAX_BLOCKS = 80;
 //   reasoning.answer[].insufficiency  reasoning.py insufficiency(): the sentence is one caveat ("the evidence does
 //                             not establish ...") about the question
 // (a weak answer monitor is the weak-evidence rule; a rejected or abstained model answer is model-answer-not-used)
-const NO_ANSWER_LEAD = /^(?:Notable statements: the request asks no question|No usable claims were extracted|No source was read: )/;
+// reasoning.note has two writers (REVIEW_S2A TR1): reasoning.py verdict_note ("... does not establish ..."), written
+// only when verdict.state is insufficient or not_evaluated, and orchestrator.py _sense_note, which appends sense.note
+// to it or writes sense.note alone (an informing note: which sense of a name was answered). 'not-established' when the
+// verdict note is in it, 'sense' when the note is the sense note alone, null for no note, UNKNOWN when this source
+// cannot tell (Pocket: its verdict label insufficient also stands for temporally_unresolved, and it has no sense).
+function noteKind(f) {
+  const note = isObj(f.model) ? f.model.note : null;
+  if (!note) return null;
+  if (isObj(f.sense) && f.sense.note && note === f.sense.note) return 'sense';
+  const v = f.verdict;
+  if (v === U) return U;
+  if (v && (v.state === 'insufficient' || v.state === 'not_evaluated')) return 'not-established';
+  if (v && v.state === U) return v.label === 'insufficient' || v.label === U ? U : 'sense';   // Pocket: label only
+  // no verdict note can be in it; the sense note is its only other writer
+  return f.sense === U ? 'sense' : U;
+}
+const NO_ANSWER_LEAD =/^(?:Notable statements: the request asks no question|No usable claims were extracted|No source was read: )/;
 const NOTHING_USABLE = /^No claim relevant to the question could be extracted|^No source was read, so no claim|^Cancelled before claims were extracted/;
 // the claim states a lead sentence may not rest on in a light form (lead decision on B1)
 const DOUBTFUL = ['disputed', 'insufficient', 'not_evaluated'];
@@ -430,7 +447,9 @@ const RULES = Object.freeze([
   // the report itself says the answer does not answer the question (the second read, case 15): before every light form
   ['not-answered', 'document', (f) => {
     const m = f.model;
-    if (m.unanswered || m.note) return true;                         // reasoning.unanswered, reasoning.note (verdict_note)
+    const note = noteKind(f);
+    if (m.unanswered || note === 'not-established') return true;     // reasoning.unanswered, a verdict note
+    if (note === U) return U;
     if (f.lead && NO_ANSWER_LEAD.test(f.lead)) return true;          // the count sentence says nothing was answered
     if (Array.isArray(f.limitations) && f.limitations.some((x) => NOTHING_USABLE.test(x))) return true;
     const said = Array.isArray(m.sentences) ? m.sentences : [];
@@ -661,7 +680,11 @@ export const CAUTIONS = Object.freeze([
       return m.status === U ? U : null;
     } },
   { id: 'rules-note', fold: 'never', words: 'A rules note says what the evidence does not establish.',
-    fields: ['reasoning.note.text'], test: (f) => (isObj(f.model) && f.model.note ? count(1, [f.model.note]) : null) },
+    // only a verdict note (TR1); a sense note alone is the word-sense row's, said once there
+    fields: ['reasoning.note.text', 'verdict.state', 'sense.note'], test: (f) => {
+      const kind = noteKind(f);
+      return kind === U ? U : kind === 'not-established' ? count(1, [f.model.note]) : null;
+    } },
   { id: 'caution-lines', fold: 'never', words: 'Some statements rest on sources that cannot be shown to be independent.',
     fields: ['task.caution'], test: (f) => {
       if (f.caution === U) return U;

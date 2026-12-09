@@ -228,7 +228,7 @@ ok(CAUTIONS.every((c, i) => c.severity === i + 1 && typeof c.words === 'string' 
     'not-evaluated': (r) => { r.verdict = verdict({ state: 'not_evaluated', label: 'insufficient' }); },
     'model-answer': (r) => { r.reasoning = { generated_by: 'template', status: 'rejected', answer: [], rejected: [], gaps: [] }; },
     'model-unavailable': (r) => { r.reasoning = { generated_by: 'template', status: 'unavailable', answer: [], rejected: [], gaps: [] }; },
-    'rules-note': (r) => { r.reasoning.note = { text: 'A note.', by: 'rules' }; },
+    'rules-note': (r) => { r.verdict = verdict({ label: 'insufficient', state: 'insufficient' }); r.reasoning.note = { text: 'A note.', by: 'rules' }; },
     'caution-lines': (r, t) => { t.caution = { answer: [null, { text: 'These pages may share one origin.' }], verdict: null }; },
     injection: (r) => { r.sources[0].flags.injection = [{ pattern: 'ignore_previous', count: 1 }]; },
     'future-date': (r) => { r.sources[0].future_published_at = 1999999999; },
@@ -588,7 +588,12 @@ ok(!CAUTIONS.some((c) => c.id === 'monitor-weak'), 'the old monitor-weak row is 
     'model-answer|reasoning.status': [null, (r) => { r.reasoning.status = 'rejected'; }],
     'model-answer|reasoning.abstained': [null, (r) => { r.reasoning.abstained = true; }],
     'model-unavailable|reasoning.status': [null, (r) => { r.reasoning.status = 'degraded'; }],
-    'rules-note|reasoning.note.text': [null, (r) => { r.reasoning.note = { text: 'A note.', by: 'rules' }; }],
+    'rules-note|reasoning.note.text': [(r) => { r.verdict = verdict({ label: 'insufficient', state: 'insufficient' }); },
+      (r) => { r.reasoning.note = { text: 'A note.', by: 'rules' }; }],
+    'rules-note|verdict.state': [(r) => { r.verdict = verdict({ label: 'insufficient', state: 'temporally_unresolved' }); r.reasoning.note = { text: 'A note.', by: 'rules' }; },
+      (r) => { r.verdict.state = 'insufficient'; }],
+    'rules-note|sense.note': [(r) => { r.verdict = verdict({ label: 'insufficient', state: 'insufficient' }); r.reasoning.note = { text: 'S.', by: 'rules' };
+      r.sense = { label: 'x', note: 'S.' }; }, (r) => { r.sense.note = 'Another sense note.'; }],
     'caution-lines|task.caution': [null, (r, t) => { t.caution = { answer: [{ text: 'One origin.' }], verdict: null }; }],
     'injection|sources[].flags.injection': [null, (r) => { r.sources[0].flags.injection = [{ pattern: 'p', count: 1 }]; }],
     'injection|uncertainties': [null, (r) => { r.uncertainties = ['Instruction-like content in [1] x.example: p.']; }],
@@ -644,11 +649,21 @@ ok(!ids(cautions(factsFromConsole(task(report({ sources: [source(1, { published_
 
 // ---- the second fix round (REVIEW_S2A "Second review", READER_S2A "Second read") ---------------------------------------
 
+const SENSE_NOTE = 'NeuroSF note: this answer is about Rust, the programming language. Rust also names a video game; those sources were read, not cited.';
+const senseOnly = (extra = {}) => {   // orchestrator.py _sense_note alone: a well-answered question about an ambiguous name
+  const r = report({ sense: { name: 'Rust', sense: 'language', label: 'the programming language', by: 'rules', others: ['game'], sources: {}, set_aside: [], note: SENSE_NOTE }, ...extra });
+  r.reasoning.note = { text: SENSE_NOTE, by: 'rules' };
+  return r;
+};
 { // 1. the report says its answer does not answer the question: document, before every light form, on both adapters
   const rs = (extra) => ({ ...report().reasoning, ...extra });
   for (const [what, edit] of [
     ['reasoning.unanswered', (r) => { r.reasoning = rs({ unanswered: { text: 'The evidence read does not answer the question.', by: 'rules' } }); }],
-    ['reasoning.note', (r) => { r.reasoning = rs({ note: { text: 'NeuroSF note: whether X is recommended is a judgement the evidence does not establish.', by: 'rules' } }); }],
+    ['a verdict note (not_evaluated)', (r) => { r.verdict = verdict({ label: 'insufficient', state: 'not_evaluated' }); r.reasoning = rs({ note: { text: 'NeuroSF note: whether X is recommended is a judgement the evidence does not establish.', by: 'rules' } }); }],
+    ['a verdict note (insufficient)', (r) => { r.verdict = verdict({ label: 'insufficient', state: 'insufficient' }); r.reasoning = rs({ note: { text: 'NeuroSF note: the evidence read does not establish whether X.', by: 'rules' } }); }],
+    ['a verdict note with the sense note appended', (r) => { r.verdict = verdict({ label: 'insufficient', state: 'insufficient' });
+      r.sense = { name: 'Rust', sense: 'language', label: 'the programming language', by: 'rules', others: ['game'], sources: {}, set_aside: [], note: SENSE_NOTE };
+      r.reasoning = rs({ note: { text: 'NeuroSF note: the evidence read does not establish whether X. This answer is about Rust, the programming language.', by: 'rules' } }); }],
     ['a Notable statements count sentence', (r) => { r.answer[0].text = 'Notable statements: the request asks no question, so the most informative sentences of the pages read are listed; they are not answers. 3 sources read.'; }],
     ['a No usable claims count sentence', (r) => { r.answer[0].text = 'No usable claims were extracted from 3 sources read.'; }],
     ['the limitation no relevant claim', (r) => { r.limitations = ['No claim relevant to the question could be extracted from the sources read']; }],
@@ -667,7 +682,6 @@ ok(!ids(cautions(factsFromConsole(task(report({ sources: [source(1, { published_
   }
   // Pocket sends unanswered and note as strings: the same rule reads them (shown with the model status a server would send)
   for (const [what, edit] of [['unanswered', (p) => { p.report.reasoning.unanswered = 'The evidence read does not answer the question.'; }],
-    ['note', (p) => { p.report.reasoning.note = 'NeuroSF note: a judgement the evidence does not establish.'; }],
     ['the limitation no relevant claim', (p) => { p.report.limitations = ['No claim relevant to the question could be extracted from the sources read']; }],
     ['a Notable statements count sentence', (p) => { p.report.answer[0].text = 'Notable statements: the request asks no question, so the most informative sentences of the pages read are listed; they are not answers.'; }]]) {
     const p = pocketOf(task(report()));
@@ -676,6 +690,38 @@ ok(!ids(cautions(factsFromConsole(task(report({ sources: [source(1, { published_
     eq(compose(f).form, 'document', `Pocket, ${what}: document`);
     f.model.status = 'model';
     eq(chooseForm(f), { form: 'document', rule: 'not-answered' }, `Pocket, ${what}: the not-answered rule reads it`);
+  }
+  // TR1: a note is "not answered" only when the verdict note is in it; the sense note alone informs
+  for (const [what, r, form] of [['a good answer', senseOnly(), 'brief'],
+    ['a supported verdict', senseOnly({ mode: 'fact_verification', verdict: verdict() }), 'verdict'],
+    ['an insufficient verdict whose statement got no verdict note', senseOnly({ mode: 'fact_verification', verdict: verdict({ label: 'insufficient', state: 'insufficient' }) }), 'verdict']]) {
+    const resp = compose(factsFromConsole(task(r)));
+    eq(resp.form, form, `TR1: a sense-only note with ${what}: ${form}`);
+    const got = ids(resp.cautions);
+    ok(got.includes('word-sense') && !got.includes('rules-note'), `TR1: ${what}: the sense is said once, by word-sense, and no "does not establish" (${got})`);
+    ok(validateResponse(resp).ok, `TR1: ${what}: valid`);
+  }
+  { // a verdict note gives the rules-note row; the sense note alone does not
+    const r = senseOnly({ verdict: verdict({ label: 'insufficient', state: 'not_evaluated' }) });
+    r.reasoning.note.text = `NeuroSF note: whether X is recommended is a judgement the evidence does not establish. ${SENSE_NOTE.slice(14)}`;
+    const resp = compose(factsFromConsole(task(r)));
+    ok(resp.rule === 'not-answered' && ids(resp.cautions).includes('rules-note') && ids(resp.cautions).includes('word-sense'), 'TR1: a verdict note with the sense appended: document, both rows');
+  }
+  { // Pocket: no sense and a verdict label only
+    const p = pocketOf(task(report()));
+    p.report.reasoning.note = SENSE_NOTE;
+    const f = factsFromPocket(p);
+    f.model.status = 'model';
+    f.model.sentences.forEach((s) => { s.insufficiency = false; });   // as if the server sent these two fields too
+    ok(!chooseForm(f).rule.startsWith('not-answered'), 'TR1, Pocket: a note with no insufficient verdict can only be the sense note: not this rule (a later Pocket unknown decides)');
+    ok(!ids(cautions(f)).includes('rules-note'), 'TR1, Pocket: no rules-note for the sense note');
+    const pv = pocketOf(task(report({ verdict: verdict({ label: 'insufficient', state: 'insufficient' }) })));
+    pv.report.reasoning.note = 'NeuroSF note: the evidence read does not establish whether X.';
+    const fv = factsFromPocket(pv);
+    eq(compose(fv).form, 'document', 'TR1, Pocket: an insufficient verdict with a note: document');
+    fv.model.status = 'model';
+    eq(chooseForm(fv), { form: 'document', rule: 'not-answered-unknown' }, 'TR1, Pocket: label insufficient also stands for temporally_unresolved: not known, so document');
+    ok(unknownCautions(fv).includes('rules-note'), 'TR1, Pocket: the rules-note row is not known here');
   }
   // just missed: none of these fields: a light form (and unknown when the fields cannot be read)
   eq(consoleForm(report()), { form: 'brief', rule: 'brief' }, 'no not-answered field: brief');
@@ -745,7 +791,9 @@ ok(!ids(cautions(factsFromConsole(task(report({ sources: [source(1, { published_
     ['case 09: trust says live beside the cache caution', "pool.some((s) => s.mode === 'cache') || f.live === false ? 'cache' : 'live'",
       "pool.some((s) => s.mode === 'cache') ? 'cache' : 'live'", (m) => m.compose(m.factsFromPocket(pocketOf(task(r09)))),
       (x) => x.rule !== 'invalid-response' && x.cautions.some((c) => c.id === 'not-live') && x.trust.retrieval === 'cache'],
-    ['unanswered does not make a document', 'if (m.unanswered || m.note) return true;', 'if (false) return true;',
+    ['every note is read as not answered (TR1)', "if (isObj(f.sense) && f.sense.note && note === f.sense.note) return 'sense';", '',
+      (m) => m.compose(m.factsFromConsole(task(senseOnly()))), (x) => x.form === 'brief' && !x.cautions.some((c) => c.id === 'rules-note')],
+    ['unanswered does not make a document', "if (m.unanswered || note === 'not-established') return true;", 'if (false) return true;',
       (m) => m.compose(m.factsFromConsole(task(r15))), (x) => x.form === 'document'],
     ['the weak evidence is not said', 'weak ? WEAK_WORDS : null,', 'null,', (m) => m.compose(m.factsFromConsole(task(weak))),
       (x) => x.rule === 'weak-evidence' && x.cautions.some((c) => c.id === 'weak-evidence')],
