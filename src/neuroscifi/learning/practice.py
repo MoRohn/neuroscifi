@@ -62,8 +62,10 @@ gone when run returns. `sample=True` draws each decision from the softmax of the
 reward(records, env, costs) is the utility of spec 15.2 and 16.1 under a cost vector: an act scores `right_act` only
 when every scored scope (the mechanism, and each camera with a reading) holds the truth's relation for that day (its
 probability at or over one half, a tie read as 1), otherwise the penalty of its most confident wrong scope
-(`wrong_confident` at a probability held of at least `confident_at`, else `wrong`); a defer costs `defer`, an observe
-nothing; interruptions are charged once per new question, once per day a reference was served, and once per request
+(`wrong_confident` at a probability held of at least `confident_at`, else `wrong`); an act before any scored scope
+has a reading (no learning reading fed yet in the episode) scores 0; a defer costs `defer`, and so does an observe on a
+day when readings arrived (it waits as a defer does; an observe on a day without readings costs nothing);
+interruptions are charged once per new question, once per day a reference was served, and once per request
 that ended unserved (at the episode's end, an open request no reading served ended unserved). It returns the mean per
 decision with its parts.
 
@@ -469,8 +471,8 @@ def _scopes(assessed):
 def run(env, params=None, *, sample=False, rng=None) -> dict:
     """Live `env` on an in-memory individual (module doc). Returns {"records": one dict per day, "counters": the
     cost counters}. A day's record: its decision, whether learned-v1's candidate scored it, the scored scopes at an
-    act [(scope, bit, probability)], the new questions, whether a reference was served at its start, and the requests
-    that ended unserved that day."""
+    act [(scope, bit, probability)], the new questions, whether a reference was served at its start, the requests
+    that ended unserved that day, the learning readings fed that day and in the episode so far."""
     if sample and params is None:
         raise ValueError("sampling needs a policy's numbers")
     if sample and rng is None:
@@ -478,6 +480,7 @@ def run(env, params=None, *, sample=False, rng=None) -> dict:
     started = time.process_time()
     db, gap = _born(env, params)
     records, confirmed, served_ids, requests = [], set(), set(), set()
+    seen = 0
     try:
         for day in range(1, env["design"]["horizon"] + 1):
             base = START + (day - 1) * DAY
@@ -493,6 +496,8 @@ def run(env, params=None, *, sample=False, rng=None) -> dict:
                 served = True
             for k, reading in enumerate(env["days"][day - 1]):
                 _observe(db, reading, base + 3600 + k * 60)
+            today = len(env["days"][day - 1]) + int(served)
+            seen += today
             if sample:
                 _activate(db, gap, _gumbel(params, rng), base + DAY - 1)
             last = db.execute("SELECT coalesce(max(id), 0) FROM pending").fetchone()[0]
@@ -506,7 +511,8 @@ def run(env, params=None, *, sample=False, rng=None) -> dict:
             records.append({"day": day, "decision": out["decision"],
                             "scored": "learned-v1, candidate" in out["reason"],
                             "scopes": _scopes(assessed) if out["decision"] == "act" and assessed else [],
-                            "questions": questions, "served": served, "unserved": len(ended)})
+                            "questions": questions, "served": served, "unserved": len(ended),
+                            "readings": today, "seen": seen})
             served_ids.update(ended)        # counted once
         still = [pid for (pid,) in db.execute("SELECT id FROM pending WHERE epoch=? AND resolved_at IS NULL AND "
                                               "kind='test_reference'", (EPOCH,)) if pid not in served_ids]
@@ -536,7 +542,9 @@ def reward(records, env, costs) -> dict:
     truth, total, right, wrong = env["truth"], 0.0, 0, 0
     for r in records:
         day = r["day"]
-        if r["decision"] == "act":
+        if r["decision"] == "act" and (not r["seen"] or not r["scopes"]):
+            pass                                # nothing to be right or wrong about yet: scores 0
+        elif r["decision"] == "act":
             worst = None
             for scope, bit, p in r["scopes"]:
                 w = truth["w"][day - 1]
@@ -550,7 +558,7 @@ def reward(records, env, costs) -> dict:
             else:
                 total += worst
                 wrong += 1
-        elif r["decision"] == "defer":
+        elif r["decision"] == "defer" or (r["decision"] == "observe" and r["readings"]):
             total += c["defer"]
         total += c["question"] * r["questions"] + c["reference"] * (int(r["served"]) + r["unserved"])
     n = len(records)

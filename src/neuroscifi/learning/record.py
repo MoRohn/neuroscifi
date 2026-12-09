@@ -72,7 +72,8 @@ _JSON_KEYS = ("decisions", "updates", "cpu_seconds", "wall_seconds", "bytes", "s
               "divergence", "sha256", "base_sha256",
               # learning/candidate.py (RECURSIVE R3-A2)
               "generic", "retention", "interruptions", "observation", "defer_everything", "more_variants",
-              "larger_gain", "new_outcomes", "earlier_sets_kept", "fewer_interruptions", "test_completes")
+              "larger_gain", "new_outcomes", "earlier_sets_kept", "fewer_interruptions", "test_completes", "seeded",
+              "states")
 JSON_WORDS = frozenset((*_JSON_KEYS, *STRATA, *REGIONS, "camera", "word", "mechanism", "act", "observe", "ask",
                         "test_reference", "defer", "rules-v1", "information-v1", "learned-v1", *NEXT_WORDS[:6],
                         *EXECUTIONS, "as_predicted", "not_as_predicted", "no_difference", "not_run", "v1", "v2", "v3",

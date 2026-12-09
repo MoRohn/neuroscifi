@@ -410,6 +410,39 @@ def test_a_learning_record_holds_numbers_and_fixed_words_only(held):
             assert kind in ("TEXT", "REAL", "INTEGER"), (table, name)
 
 
+def test_a_run_of_digits_is_refused_per_element_and_never_in_a_digest_or_an_id(held):
+    """More than 20 digits in a row is refused in a key, in a number as written and in a text, but a 64-hex digest or
+    a learning id whose hex holds such a run by chance is taken."""
+    db, ids = held
+    run = "1234567890" * 2 + "1"                                                   # 21 digits
+    digest, gap_id = run + "ab" * 21 + "c", "lg_" + run + "abcdef0123a"
+    assert len(digest) == 64 and len(gap_id) == 35
+
+    def bad(text):
+        return db.execute(f"SELECT {schema._ldigits_bad(':v')}", {"v": text}).fetchone()[0]
+
+    assert not bad(json.dumps({"variants": [digest, gap_id], "seed": 12345678901234567890}))
+    assert bad(json.dumps({run: 1})) and bad(json.dumps([run])) and bad(json.dumps(["x" + run]))
+    assert bad("[0." + run + "]") and bad("[-" + run + "]") and bad(json.dumps([digest[:-1]]))
+    assert bad(json.dumps(["lx_" + run + "abcdef0123a"]))                          # not one of the records' prefixes
+
+    eid = record.add_experiment(db, ids["gap"], kind="replay", execution="search", verifier="verify-v1", now=T0,
+                                design={"variants": [digest]}, budget={"decisions": 10})
+    assert digest in db.execute("SELECT design FROM learning_experiments WHERE id=?", (eid,)).fetchone()[0]
+    _insert(db, "learning_gaps", _gap_row(id=gap_id, stratum="d.camera"))
+    _insert(db, "learning_candidates", _candidate_row({"gap": gap_id}, id="lc_" + "e" * 32,
+                                                      lineage=json.dumps([gap_id])))
+    for design in ('{"seed":0.' + run + '}', '{"arm":"' + run + '"}'):          # a number in bounds, a free text
+        with pytest.raises(sqlite3.IntegrityError):
+            _insert(db, "learning_experiments", {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
+                                                 "execution": "search", "verifier": "verify-v1", "budget": "{}",
+                                                 "design": design, "state": "planned", "created_at": T0,
+                                                 "updated_at": T0})
+    with pytest.raises(sqlite3.IntegrityError):
+        _insert(db, "learning_policies", {"id": IDS["policy"], "generation": 0, "parameters": "[0." + run + "]",
+                                          "origin": "fixed", "state": "proposed", "created_at": T0, "updated_at": T0})
+
+
 def test_the_closed_word_lists_of_the_schema_and_of_record_py_agree():
     assert record.STRATA == schema.LEARNING_STRATA
     assert record.REGIONS == schema.LEARNING_REGIONS

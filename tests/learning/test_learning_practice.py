@@ -33,17 +33,27 @@ def test_learning_practice_capabilities_are_pinned():
 
 
 def test_learning_practice_emits_nothing_outside_its_capabilities():
-    """Over 2,000 draws: no word reading, no partner change, no copied sample; every design word is declared."""
+    """Over 2,000 draws: no word reading, no partner change, no copied sample (each reading is the generator's own:
+    its fields and nothing else, bits drawn from the variant's truth at its error rate); every design word is
+    declared."""
     caps = practice.CAPABILITIES
     seen = {"factors": set(), "structures": set(), "references": set()}
+    agree = total = 0
     for i in range(2000):
         sig = SIGNATURES[i % len(SIGNATURES)]
         env = practice.environment(sig, i, generic=sig is None)
         readings = [r for today in env["days"] for r in today] + [r for r in env["references"] if r is not None]
         assert {r["channel"] for r in readings} <= set(caps["channels"])
-        assert not any("sample_id" in r for r in readings)
-        ids = [r["id"] for r in readings]
-        assert len(ids) == len(set(ids))                    # no reading is a copy of another
+        assert all(set(r) == {"id", "channel", "root", "action", "bit"} for r in readings)
+        assert all(r["action"] in (0, 1) and r["bit"] in (0, 1) for r in readings)
+        assert {r["root"] for r in readings} <= set(env["cameras"]) | set(practice.REFERENCE_ROOTS)
+        truth = env["truth"]
+        if env["design"]["structure"] in ("no_change", "abrupt"):    # no ramp, no burst: the error is the noise
+            for day, today in enumerate(env["days"]):
+                for r in today:
+                    if r["channel"] == "camera":
+                        total += 1
+                        agree += r["bit"] ^ r["action"] == truth["w"][day] ^ truth["s"][r["root"]][day]
         assert all(f == "mechanism" or f.startswith("camera:") for f in env["truth"]["flips"])
         d = env["design"]
         assert d["factor"] in caps["factors"] and d["structure"] in caps["structures"]
@@ -53,6 +63,7 @@ def test_learning_practice_emits_nothing_outside_its_capabilities():
         seen["structures"].add(d["structure"])
         seen["references"].add(d["reference"])
     assert seen == {k: set(caps[k]) for k in seen}          # and it emits every one of them
+    assert total > 10_000 and 0.8 < agree / total < 0.95    # the noise of the signatures and the default range
 
 
 def test_learning_practice_is_deterministic_by_seed():
@@ -159,7 +170,7 @@ def _env(w, s):
 
 def _act(scopes, **over):
     return {"day": 1, "decision": "act", "scored": False, "scopes": scopes, "questions": 0, "served": False,
-            "unserved": 0} | over
+            "unserved": 0, "readings": 2, "seen": 2} | over
 
 
 def test_learning_practice_reward_hand_computed():
@@ -181,7 +192,14 @@ def test_learning_practice_reward_hand_computed():
     defer = _act([], decision="defer")
     assert practice.reward([defer], env, "V1")["utility"] == 0.0
     assert practice.reward([defer], env, "V3")["utility"] == pytest.approx(-0.1)
-    assert practice.reward([_act([], decision="observe")], env, "V3")["utility"] == 0.0
+    # an observe on a day when readings arrived waits as a defer does; on a day without readings it costs nothing
+    assert practice.reward([_act([], decision="observe")], env, "V3")["utility"] == pytest.approx(-0.1)
+    assert practice.reward([_act([], decision="observe")], env, "V1")["utility"] == 0.0
+    assert practice.reward([_act([], decision="observe", readings=0)], env, "V3")["utility"] == 0.0
+    # an act before any scored scope has a reading scores 0, neither right nor wrong
+    blind = practice.reward([_act([("mechanism", 0, 0.99)], readings=0, seen=0)], env, "V1")
+    assert blind["utility"] == 0.0 and blind["acts_right"] == blind["acts_wrong"] == 0
+    assert practice.reward([_act([], readings=0, seen=0)], env, "V3")["utility"] == 0.0
     charged = _act([], decision="ask", questions=1, served=True, unserved=1)
     assert practice.reward([charged], env, "V1")["utility"] == -3.0
     assert practice.reward([charged], env, "V2")["utility"] == -1.5

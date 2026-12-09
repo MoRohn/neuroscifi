@@ -246,6 +246,8 @@ SITES = {
         (1, "owner", "scripts/learning_train_container.sh: one throwaway training container per stage, one at a time"),
     ("neuroscifi.learning.adapter.runner:_stop_container", "process"):
         (1, "owner", "stops that run's own container by its name, past its time limit or when interrupted"),
+    ("neuroscifi.learning.candidate:test", "process"):
+        (1, "request", "the candidate's fresh-process practice test, inside the night's learning step"),
     ("neuroscifi.sleep.cli:_timer_enabled", "process"):
         (1, "owner", "`nsf sleep status`: `systemctl is-enabled` of the tick timer (system, then user), with a timeout"),
     ("neuroscifi.sleep.cli:_commands", "process"):

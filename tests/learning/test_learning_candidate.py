@@ -115,18 +115,50 @@ def test_learning_candidate_keep_rule():
         assert word in record.JSON_WORDS
 
 
+MID = {"stratum": "d.camera", "noise": 0.12, "change_rate": 3.0, "reference_reliability": 0.6, "cost_vector": "V1"}
+QUIET = {"stratum": "d.camera", "noise": 0.05, "change_rate": 0.5, "reference_reliability": 0.9, "cost_vector": "V1"}
+
+
 def test_learning_candidate_null_is_not_kept():
-    """The parent plus noise is not kept in at least 9 of 10 seeds."""
-    kept = 0
-    for seed in range(10):
-        rng = np.random.default_rng(100 + seed)
-        null = list(candidate.RULES_LIKE)
-        for i in candidate.SEARCH_ORDER:
-            null[i] += float(rng.normal(0.0, 0.3))
-        envs, seeds = practice.variants(None, range(1000 * seed, 1000 * seed + 200), 10, generic=True, horizon=10)
-        result = _in_process(policy.check(null), candidate.RULES_LIKE, _spec(seeds, {}, generic=True))
-        kept += candidate.keep(result)["word"] == "eligible"
-    assert kept <= 1
+    """Real nulls against the search's best, over 20 seeds: on even seeds the best with every searched number moved
+    (sd 1, doubled until it changes a decision on one of four variants), on odd seeds one of the search's own
+    non-best outputs. At most 2 of 20 are kept (measured when written: 0 of 20)."""
+    db, gap = _owner()
+    proposals, real = [], candidate._episodes
+
+    def spy(envs, params, costs):
+        if params is not None:
+            proposals.append(tuple(params))
+        return real(envs, params, costs)
+
+    candidate._episodes = spy
+    try:
+        found = candidate.search(db, gap, 1500, 11, signature=MID, now=T0, n_train=6, n_test=4, horizon=10)
+    finally:
+        candidate._episodes = real
+        db.close()
+    best = tuple(found["parameters"])
+    others = list(dict.fromkeys(p for p in proposals if p != best))
+    assert len(others) >= 10
+    part = practice.generator_part(practice.signature(MID))
+    kept = []
+    for k in range(20):
+        envs, seeds = practice.variants(MID, range(50_000 + 1000 * k, 50_000 + 1000 * k + 300), 12, horizon=10)
+        if k % 2 == 0:
+            rng, scale = np.random.default_rng(900 + k), 1.0
+            while True:
+                null = list(best)
+                for i in candidate.SEARCH_ORDER:
+                    null[i] += float(rng.normal(0.0, scale))
+                null = policy.check(null)
+                if any([r["decision"] for r in practice.run(e, null)["records"]]
+                       != [r["decision"] for r in practice.run(e, best)["records"]] for e in envs[:4]):
+                    break
+                scale *= 2
+        else:
+            null = others[(k // 2) % len(others)]
+        kept.append(candidate.keep(_in_process(null, best, _spec(seeds, part)))["word"] == "eligible")
+    assert sum(kept) <= 2, kept
 
 
 def test_learning_candidate_harmful_is_rejected():
@@ -170,15 +202,35 @@ def test_learning_candidate_planted_better_is_found_and_kept(planted):
     assert record.active(db) is None and store.config(db).executive_rule == "rules-v1"
 
 
+def test_learning_candidate_finds_and_keeps_what_only_a_step_reaches():
+    """On QUIET, "act where it may, defer elsewhere" beats rules-v1 and every start: DEFER_EVERYTHING with the act bias
+    one coordinate step up (ties go to act). The search finds it by that step, and its test keeps it."""
+    db, gap = _owner()
+    found = candidate.search(db, gap, 1500, 3, signature=QUIET, now=T0, n_train=6, n_test=24, horizon=10)
+    params = tuple(found["parameters"])
+    assert params not in (candidate.DEFER_EVERYTHING, candidate.RULES_LIKE) and found["start"] == "defer_everything"
+    assert [i for i in range(policy.SIZE) if params[i] != candidate.DEFER_EVERYTHING[i]] == [candidate._BIAS]
+    assert params[candidate._BIAS] == candidate.DEFER_EVERYTHING[candidate._BIAS] + candidate.SEARCH_STEP
+    kept = candidate.trial(db, found, now=T0 + 1)
+    assert kept["word"] == "eligible" and kept["gain_low"] > 0 and kept["spent"] <= 1500
+    db.close()
+
+
 def test_learning_candidate_writes_its_experiments(planted):
-    db, gap, before, found, _ = planted
+    db, gap, before, found, kept = planted
     rows = db.execute("SELECT kind, execution, design, budget, cost, result, result_word, state FROM "
                       "learning_experiments WHERE gap_id=? ORDER BY created_at, kind", (gap,)).fetchall()
     assert [r[0] for r in rows] == ["search", "test"]
     search, test = ({"design": json.loads(r[2]), "budget": json.loads(r[3]), "cost": json.loads(r[4]),
                      "result": json.loads(r[5]), "word": r[6], "state": r[7]} for r in rows)
     assert search["design"]["prediction"] == {"gain": candidate.KEEP_MIN_GAIN}
-    assert search["budget"] == {"decisions": 900} and 0 < search["cost"]["decisions"] <= 900
+    assert search["budget"] == {"decisions": 900}
+    assert search["design"]["seeded"] is False and search["design"]["states"] == 0     # the gap holds no trace
+    assert search["design"]["variants"] == found["state"]["train"]["digests"]        # whole digests
+    # the test's decisions are the search's reserve, charged to the same night's budget
+    assert test["budget"]["decisions"] == found["reserve"]
+    assert 0 < search["cost"]["decisions"] <= 900 - found["reserve"]
+    assert search["cost"]["decisions"] + test["cost"]["decisions"] == kept["spent"] <= 900
     assert search["result"]["arm"] == "defer_everything" and search["word"] == "as_predicted"
     assert test["design"]["prediction"]["gain"] == pytest.approx(found["gain"], abs=1e-6)
     assert test["word"] == "as_predicted" and test["state"] == "done"
@@ -196,7 +248,7 @@ def test_learning_candidate_retention_tests_earlier_kept_sets(planted):
     later = record.open_gap(db, stratum="d.mechanism", cause="poor_decision", now=T0 + 600, refs=[("decision", did)],
                             boundary={"state_version": 4, "horizon": 9, "settled": 6, "wrong": 3})
     kept = candidate.kept_sets(db, later, "V1")
-    assert [k["seeds"] for k in kept] == [found["state"]["test"]["seeds"]]
+    assert [k["seeds"] for k in kept] == [found["state"]["test"]["seeds"][:candidate.RETENTION_VARIANTS]]
     assert candidate.kept_sets(db, gap, "V1") == []                 # a gap's own set is not an earlier one
     spec = _spec(found["state"]["test"]["seeds"][:4], found["state"]["signature"]) | {"kept": kept}
     body = candidate.payload(candidate.DEFER_EVERYTHING, None, spec)
@@ -204,7 +256,7 @@ def test_learning_candidate_retention_tests_earlier_kept_sets(planted):
     result = _in_process(candidate.DEFER_EVERYTHING, None, spec)
     assert len(candidate.keep(result)["retention"]) == 1
     design = json.loads(db.execute("SELECT design FROM learning_experiments WHERE kind='test'").fetchone()[0])
-    assert all(len(d) == 16 for d in design["variants"])            # recorded as 16-hex prefixes
+    assert design["variants"] == found["state"]["test"]["digests"]  # recorded whole
 
 
 def test_learning_candidate_train_and_test_are_disjoint(planted):
@@ -221,8 +273,16 @@ def test_learning_candidate_budget_is_respected_to_the_decision():
     db, gap = _owner()
     whole = candidate.search(db, gap, 400, 5, signature=NOISY, now=T0, n_train=4, n_test=4, horizon=10)
     train = [practice.environment(whole["state"]["signature"], s, horizon=10) for s in whole["state"]["train"]["seeds"]]
+    test = [practice.environment(whole["state"]["signature"], s, horizon=10) for s in whole["state"]["test"]["seeds"]]
     one = sum(e["design"]["horizon"] for e in train)
-    assert whole["done"] and 400 - one < whole["spent"] <= 400
+    assert whole["reserve"] == 2 * sum(e["design"]["horizon"] for e in test)   # candidate and parent, each variant
+    assert whole["state"]["evaluations"] < candidate.SEARCH_EVALUATIONS
+    assert whole["done"] and 400 - whole["reserve"] - one < whole["spent"] <= 400 - whole["reserve"]
+    db4, gap4 = _owner()
+    capped = candidate.search(db4, gap4, 400, 5, signature=NOISY, now=T0, n_train=4, n_test=4, horizon=10,
+                              evaluations=4)
+    assert capped["done"] and capped["state"]["evaluations"] == 4 and capped["spent"] == 4 * one
+    db4.close()
     # in slices: the same search, the same spend, the same numbers
     db2, gap2 = _owner()
     part = candidate.search(db2, gap2, 400, 5, signature=NOISY, now=T0, n_train=4, n_test=4, horizon=10,
@@ -303,6 +363,55 @@ def test_learning_candidate_killed_test_leaves_no_scratch(tmp_path, monkeypatch)
     assert out == {"sets": [], "failed": "timeout"}
     assert not [p for p in os.listdir(scratch) if p.startswith("learning-scratch-")]
     assert candidate.keep(out)["word"] == "abstained"
+
+
+def test_learning_candidate_test_sweeps_stale_scratch(tmp_path, monkeypatch):
+    """A test starts by removing this user's scratch directories older than TEST_TIMEOUT; a fresh one stays."""
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(candidate.tempfile, "tempdir", str(scratch))
+    old, fresh, other = (scratch / name for name in ("learning-scratch-old", "learning-scratch-fresh", "unrelated"))
+    for path in (old, fresh, other):
+        path.mkdir()
+        (path / "left").write_text("x")
+    stale = os.stat(old).st_mtime - candidate.TEST_TIMEOUT - 60
+    os.utime(old, (stale, stale))
+    os.utime(other, (stale, stale))
+    spec = _spec([1], {}) | {"digests": ["a" * 64], "train": ["a" * 64]}
+    assert candidate.test(candidate.RULES_LIKE, None, spec) == {"sets": [], "failed": "overlap"}
+    assert sorted(os.listdir(scratch)) == ["learning-scratch-fresh", "unrelated"]
+
+
+def test_learning_candidate_child_runs_only_this_copy(tmp_path):
+    """The child's path holds this copy's directory just before the first site-packages entry, never first; a
+    directory without this copy is refused (whatever copy of neuroscifi the interpreter would otherwise import)."""
+    probe = candidate._PLACE + ("i = sys.path.index(root); "
+                                "print(i, next(j for j, p in enumerate(sys.path) if 'site-packages' in p "
+                                "or 'dist-packages' in p))")
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
+    run = subprocess.run([candidate.sys.executable, "-I", "-c", probe, str(candidate.PACKAGE_PARENT)], env=env,
+                         cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    at, site = (int(v) for v in run.stdout.split())
+    assert at >= 1 and at == site - 1
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    refused = subprocess.run([candidate.sys.executable, "-I", "-c", candidate._BOOT, str(empty), "--test"],
+                             env=env, cwd=tmp_path, capture_output=True, text=True, timeout=60, input="{}")
+    assert refused.returncode != 0 and refused.stdout == ""
+    assert "only this copy" in refused.stderr or "No module named 'neuroscifi'" in refused.stderr
+
+
+def test_learning_candidate_design_records_nearest_state_seeding():
+    db, gap = _owner()
+    states = [practice.early_state(e) for e in practice.variants(NOISY, range(40), 6, horizon=8)[0]]
+    states = [x for x in states if x is not None][:3]
+    found = candidate.search(db, gap, 400, 7, signature=NOISY | {"states": states}, now=T0, n_train=3, n_test=3,
+                             horizon=8)
+    design = json.loads(db.execute("SELECT design FROM learning_experiments WHERE id=?",
+                                   (found["experiment"],)).fetchone()[0])
+    assert found["state"]["seeded"] and (design["seeded"], design["states"]) == (True, len(states))
+    db.close()
 
 
 def test_learning_candidate_child_refuses_anything_but_numbers_and_seeds():

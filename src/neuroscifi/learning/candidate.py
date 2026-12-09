@@ -14,24 +14,31 @@ scores choose), trying +step then -step on each, halving the step after a sweep 
 is a random move of all of them. Each step's randomness comes from (seed, step), so a search is the same from its
 seed and its state, and can be run in slices (`slice_budget`, `resume`).
 
-What it can and cannot find at the default night budget (config NIGHT decisions, 2,500): one evaluation runs the
-training set once (TRAIN_VARIANTS variants of 10 to 15 days, about 100 simulated decisions), so a night holds about
-25 evaluations: the three starts and about twenty steps, after the training and test sets are drawn. That finds "defer
+The budget is the night's, test included (the split's constants are in one place, below): the search first
+reserves what the fresh-process test will spend (candidate and parent on each of TEST_VARIANTS unseen variants, and
+on RETENTION_VARIANTS of each earlier kept set; about 900 simulated decisions at 10 to 15 days a variant), and the
+nearest-state probes when they fit; the rest holds at most SEARCH_EVALUATIONS evaluations, each running the
+training set once (TRAIN_VARIANTS variants, about 100 decisions). At the default night budget (config NIGHT
+decisions, 2,500) that is about ten to fifteen evaluations: the three starts and up to a dozen steps. The search
+never spends the reserve; trial() spends it and records it as the test experiment's cost. That finds "defer
 everything" (a start), rules-v1's behaviour (a start), and a threshold on one or two features (a bias and a weight,
-e.g. "act unless the best change hypothesis's gain is above t"): what lies a few coordinate steps from a start. It
+e.g. "act where it may, defer elsewhere", one step from a start): what lies a few coordinate steps from a start. It
 cannot tune many weights together, cannot find a policy whose gain appears only in states the training variants
-never reach, and on eight variants it can overfit them (the test on unseen variants is there for that).
+never reach, and on eight variants it can overfit them (the test on 36 unseen variants is there for that).
 
 "Defer everything" is a legitimate candidate when it beats its parent; the search labels it so (`arm`
 `defer_everything` in the experiment's result and the candidate's training record), because the evaluator separately
 requires a learned arm to beat "always defer".
 
-test(params, parent, spec) runs in a FRESH PROCESS: the interpreter started isolated (-I) on this package's own
-directory (the copy the parent runs, which a bare `-m` could not guarantee in a checkout or worktree), in a new empty
+test(params, parent, spec) runs in a FRESH PROCESS: the interpreter started isolated (-I) with this package's own
+directory placed just before the first site-packages entry of its path (the copy the parent runs, which a bare `-m`
+could not guarantee in a checkout or worktree; the child refuses to run when `neuroscifi` is imported from anywhere
+else), in a new empty
 `learning-scratch-*` directory as its working directory and home, handed on stdin the candidate's numbers, the
 parent's numbers (or null: rules-v1), the name of the cost vector and the test sets' seeds with the numbers and fixed
-words that shape their variants, and nothing else: no database path, no teacher, no training score, no retry. It
-returns paired per-variant utilities of candidate and parent on unseen variants, and separately on the kept test sets
+words that shape their variants, and nothing else: no database path, no teacher, no training score, no retry. A
+scratch directory older than TEST_TIMEOUT left by a test this user's process could not clean (a killed one) is swept
+when the next test starts. It returns paired per-variant utilities of candidate and parent on unseen variants, and separately on the kept test sets
 of earlier gaps (the retention check). The child's variants are checked against the digests the parent drew.
 
 keep(result) is the ONE rule (spec 7 item 6): `eligible` only when the paired gain's lower bound
@@ -52,6 +59,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -80,9 +88,12 @@ REJECTION_OBSERVATIONS = {
 }
 WORDS = {"eligible": "passed its own practice test", "rejected": "did not pass its own practice test",
          "abstained": "did not pass its own practice test (the test did not complete)"}
+# ---- the night's budget, split between the search and its test (module doc) ---------------------------------------------
+TRAIN_VARIANTS = 8              # variants of the training set: one evaluation runs each once
+TEST_VARIANTS = 36              # unseen variants of the fresh-process test, candidate and parent on each
+SEARCH_EVALUATIONS = 15         # the most evaluations of one search, its starts included
+RETENTION_VARIANTS = 6          # variants of each earlier kept set the test runs again
 # ---- the search ------------------------------------------------------------------------------------------------------
-TRAIN_VARIANTS = 8
-TEST_VARIANTS = 12
 POOL = 2                        # nearest-state seeding draws POOL x n variants and keeps n
 SEARCH_STEP = 1.0
 SEARCH_MIN_STEP = 0.125
@@ -107,13 +118,6 @@ SEARCH_ORDER = tuple([_BIAS + policy.ACTIONS.index(a) for a in _MOVED]
 
 
 # ---- evaluation -------------------------------------------------------------------------------------------------------
-
-def _short(digest) -> str:
-    """A variant's digest as a design records it: its first 16 hex characters (the record takes 16 or 64; a run of
-    more than 20 digits, which 64 random hex characters can hold, is refused by the schema's canonical JSON check,
-    and 16 cannot hold one). The checks of disjointness use the whole digest, in memory."""
-    return digest[:16]
-
 
 def _cost(envs) -> int:
     return sum(env["design"]["horizon"] for env in envs)
@@ -193,10 +197,11 @@ def _parent(conn):
         return None, None
 
 
-def _sets(sig, seed, n_train, n_test, horizon, generic, remaining):
+def _sets(sig, seed, n_train, n_test, horizon, generic, room):
     """The training and test sets: seeds even and odd by construction, digests and patterns refused once used (so the
     two are disjoint by digest too), each chosen by nearest-state seeding when the signature holds recorded states
-    and the remaining budget covers the probes. Returns (train, test, decisions spent on probes, seeded)."""
+    and `room` (the budget left after the test's reserve and the three starts) covers the probes. Returns (train,
+    test, decisions spent on probes, seeded)."""
     used = set()
     base = int(seed) * SEED_SPACE
     even = (2 * (base + i) for i in range(SEED_SPACE))
@@ -206,7 +211,7 @@ def _sets(sig, seed, n_train, n_test, horizon, generic, remaining):
     train, train_seeds = practice.variants(sig, even, pool * n_train, generic=generic, horizon=horizon, used=used)
     test, test_seeds = practice.variants(sig, odd, pool * n_test, generic=generic, horizon=horizon, used=used)
     probes = sum(practice.probe_day(e) for e in train + test) if states else 0
-    if states and probes <= remaining:
+    if states and probes <= room:
         train, train_seeds = practice.nearest(train, train_seeds, n_train, states)
         test, test_seeds = practice.nearest(test, test_seeds, n_test, states)
         return (train, train_seeds), (test, test_seeds), probes, True
@@ -216,8 +221,9 @@ def _sets(sig, seed, n_train, n_test, horizon, generic, remaining):
 # ---- the search -------------------------------------------------------------------------------------------------------
 
 def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_VARIANTS, n_test=TEST_VARIANTS,
-           horizon=None, generic=False, slice_budget=None, resume=None) -> dict:
-    """The plain search for `gap` (module doc) within `budget` simulated decisions, from `seed`. `signature`: the
+           evaluations=SEARCH_EVALUATIONS, horizon=None, generic=False, slice_budget=None, resume=None) -> dict:
+    """The plain search for `gap` (module doc) within `budget` simulated decisions, its test's reserve included, from
+    `seed`, in at most `evaluations` evaluations. `signature`: the
     gap's signature (practice.signature; from learning/estimate.py once it lands); without one, the gap's stratum and
     the recorded feature vectors of its failing traces. `generic`: the ablation arm (no signature, no recorded
     state). `slice_budget`: at most this many decisions in this call; then `resume` with the returned "state"
@@ -225,7 +231,7 @@ def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_V
     search ends, its result and the candidate (`proposed`) when one beats the parent. Returns the result with "done"."""
     now = time.time() if now is None else now
     if resume is None:
-        state = _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, generic)
+        state = _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, generic, evaluations)
     else:
         state = json.loads(json.dumps(resume))
     train = [practice.environment(state["signature"], s, generic=state["generic"], horizon=state["horizon"])
@@ -234,12 +240,14 @@ def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_V
         raise ValueError("the training variants are not the ones the search drew")
     cost = _cost(train)
     spent_here = 0
-    allowance = state["budget"] if slice_budget is None else min(state["budget"], state["spent"] + slice_budget)
+    search_budget = state["budget"] - state["reserve"]
+    allowance = search_budget if slice_budget is None else min(search_budget, state["spent"] + slice_budget)
     started = time.process_time()
     while not state["done"]:
+        if state["evaluations"] >= state["most"] or state["spent"] + cost > search_budget:
+            state["done"] = True                # no evaluation left, or the budget cannot hold another
+            break
         if state["spent"] + cost > allowance:
-            if state["spent"] + cost > state["budget"]:
-                state["done"] = True            # the budget cannot hold another evaluation
             break
         if state["starts"]:
             label, params = state["starts"].pop(0)
@@ -265,7 +273,8 @@ def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_V
     state["cpu_seconds"] += time.process_time() - started
     if state["done"]:
         _finish(conn, state, now)
-    return {"done": state["done"], "spent": state["spent"], "spent_here": spent_here, "state": state,
+    return {"done": state["done"], "spent": state["spent"], "spent_here": spent_here, "reserve": state["reserve"],
+            "state": state,
             "candidate": state.get("candidate"), "experiment": state["experiment"],
             "utility": state["utility"], "parent_utility": state["parent_utility"],
             "gain": None if state["utility"] is None or state["parent_utility"] is None
@@ -274,7 +283,7 @@ def search(conn, gap, budget, seed, *, signature=None, now=None, n_train=TRAIN_V
             "label": "defer_everything" if state["deferred"] else None}
 
 
-def _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, generic):
+def _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, generic, evaluations):
     if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
         raise ValueError("a search's budget is a whole number of simulated decisions from 1")
     row = conn.execute("SELECT stratum FROM learning_gaps WHERE id=?", (gap,)).fetchone()
@@ -288,15 +297,18 @@ def _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, ge
     raw["patterns"] = set(raw.get("patterns") or ()) | practice.recorded_patterns(conn)
     sig = practice.signature(raw)
     costs = sig["cost_vector"] or config.load(conn).config.cost_vector
+    kept = kept_sets(conn, gap, costs)
+    top = practice.MAX_HORIZON if horizon is None else horizon
+    room = budget - _test_cost({"seeds": (), "kept": kept}) - 2 * n_test * top - 3 * n_train * top
     (train, train_seeds), (test, test_seeds), probes, seeded = _sets(sig, seed, n_train, n_test, horizon, generic,
-                                                                     budget)
+                                                                     room)
     if {e["digest"] for e in train} & {e["digest"] for e in test}:
         raise ValueError("the training and test variants share a digest")
     parent_id, parent = _parent(conn)
     part = {} if generic else practice.generator_part(sig)
-    design = {"seed": int(seed), "variants": [_short(e["digest"]) for e in train], "worlds": len(train),
-              "generic": bool(generic), "cost_vector": costs.lower(),
-              "prediction": {"gain": KEEP_MIN_GAIN}} | part
+    design = {"seed": int(seed), "variants": [e["digest"] for e in train], "worlds": len(train),
+              "generic": bool(generic), "cost_vector": costs.lower(), "seeded": bool(seeded),
+              "states": len(sig["states"]) if seeded else 0, "prediction": {"gain": KEEP_MIN_GAIN}} | part
     if horizon is not None:
         design["horizon"] = horizon
     experiment = record.add_experiment(conn, gap, kind="search", execution="search", design=design,
@@ -304,8 +316,11 @@ def _begin(conn, gap, budget, seed, signature, now, n_train, n_test, horizon, ge
     record.start_experiment(conn, experiment, now)
     starts = [("parent", None if parent is None else list(parent)),
               ("defer_everything", list(DEFER_EVERYTHING)), ("rules-v1", list(RULES_LIKE))]
+    reserve = _test_cost({"seeds": test_seeds, "signature": part, "generic": bool(generic), "horizon": horizon,
+                          "kept": kept})
     return {"gap": gap, "seed": int(seed), "budget": budget, "costs": costs, "generic": bool(generic),
             "horizon": horizon, "signature": part, "seeded": seeded, "experiment": experiment,
+            "reserve": reserve, "kept": kept, "most": int(evaluations),
             "parent_id": parent_id, "parent": None if parent is None else list(parent),
             "train": {"seeds": train_seeds, "digests": [e["digest"] for e in train]},
             "test": {"seeds": test_seeds, "digests": [e["digest"] for e in test]},
@@ -352,8 +367,14 @@ def _finish(conn, state, now):
 # ---- the fresh-process test -------------------------------------------------------------------------------------------
 
 PACKAGE_PARENT = Path(__file__).resolve().parents[2]       # the directory holding this copy of `neuroscifi`
-_BOOT = ("import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); "
-         "runpy.run_module('neuroscifi.learning.candidate', run_name='__main__', alter_sys=True)")
+# The child's path: this copy's directory just before the first site-packages entry (never at position 0, never
+# after an installed copy), and `neuroscifi` imported from under it or the child refuses to run.
+_PLACE = ("import os, sys; root = os.path.realpath(sys.argv.pop(1)); "
+          "at = next((i for i, p in enumerate(sys.path) if os.path.basename(p) in ('site-packages', "
+          "'dist-packages')), len(sys.path)); sys.path.insert(max(1, at), root); import neuroscifi; "
+          "os.path.realpath(neuroscifi.__file__).startswith(root + os.sep) or sys.exit('the test runs only this "
+          "copy of neuroscifi'); ")
+_BOOT = _PLACE + "import runpy; runpy.run_module('neuroscifi.learning.candidate', run_name='__main__', alter_sys=True)"
 _SET_KEYS = {"seeds", "signature", "generic", "horizon"}
 _PAYLOAD_KEYS = {"candidate", "parent", "costs", "sets"}
 _MAX_PAYLOAD = 1 << 20
@@ -381,6 +402,7 @@ def test(params, parent, spec, *, timeout=TEST_TIMEOUT) -> dict:
     """The candidate `params` against `parent` (None: rules-v1) on the unseen test set of `spec` and its kept sets, in
     a fresh process (module doc). Returns {"sets": [{"candidate": [utility per variant], "parent": [...],
     "candidate_interruptions", "parent_interruptions", "decisions"}], "failed": None or a fixed word}."""
+    _sweep()
     if set(spec.get("digests") or ()) & set(spec.get("train") or ()):
         return {"sets": [], "failed": "overlap"}
     body = json.dumps(payload(params, parent, spec), separators=(",", ":"))
@@ -403,6 +425,30 @@ def test(params, parent, spec, *, timeout=TEST_TIMEOUT) -> dict:
     if [s.get("digests") for s in out["sets"][:1]] != [list(spec.get("digests") or [])]:
         return {"sets": [], "failed": "digests"}
     return {"sets": out["sets"], "failed": None}
+
+
+def _sweep(now=None) -> int:
+    """Remove this user's `learning-scratch-*` directories older than TEST_TIMEOUT in the temporary directory (left
+    by a test whose process was killed before it could clean). Returns how many went."""
+    now = time.time() if now is None else now
+    root, gone = Path(tempfile.gettempdir()), 0
+    try:
+        entries = list(root.iterdir())
+    except OSError:
+        return 0
+    for path in entries:
+        if not path.name.startswith("learning-scratch-"):
+            continue
+        try:
+            info = path.lstat()
+        except OSError:
+            continue
+        if (path.is_symlink() or not path.is_dir() or info.st_uid != os.getuid()
+                or now - info.st_mtime <= TEST_TIMEOUT):
+            continue
+        shutil.rmtree(path, ignore_errors=True)
+        gone += not path.exists()
+    return gone
 
 
 def _child(raw: str) -> dict:
@@ -483,7 +529,7 @@ def keep(result) -> dict:
 
 def kept_sets(conn, gap, costs) -> list:
     """The test sets of earlier gaps whose candidate passed its own practice test, newest first (at most
-    KEEP_RETENTION_SETS), as specs of test()."""
+    KEEP_RETENTION_SETS, the first RETENTION_VARIANTS seeds of each), as specs of test()."""
     out = []
     for (text,) in conn.execute(
             "SELECT e.design FROM learning_experiments e WHERE e.kind='test' AND e.gap_id != ? AND e.state='done' "
@@ -491,7 +537,8 @@ def kept_sets(conn, gap, costs) -> list:
             "AND c.rule_word='eligible') ORDER BY e.created_at DESC, e.id LIMIT ?", (gap, KEEP_RETENTION_SETS)):
         design = json.loads(text)
         part = {k: design[k] for k in ("stratum", "noise", "change_rate", "reference_reliability") if k in design}
-        out.append({"seeds": design["seed"], "signature": part, "generic": bool(design.get("generic")),
+        out.append({"seeds": design["seed"][:RETENTION_VARIANTS], "signature": part,
+                    "generic": bool(design.get("generic")),
                     "horizon": design.get("horizon"), "costs": costs})
     return out
 
@@ -499,20 +546,22 @@ def kept_sets(conn, gap, costs) -> list:
 def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT) -> dict:
     """Test a finished search's candidate (search()'s result with a candidate) in a fresh process and keep it or not:
     the test's experiment row (its prediction written before it runs: the training gain), then the candidate judged
-    `eligible` or `rejected` with the figures. Returns keep()'s result with "experiment"."""
+    `eligible` or `rejected` with the figures. The test spends the search's reserve, recorded as its experiment's
+    cost. Returns keep()'s result with "experiment", "decisions" (the test's) and "spent" (the night's: search, probes
+    and test)."""
     now = time.time() if now is None else now
     state = found["state"]
     if not found["done"] or state.get("candidate") is None:
         raise ValueError("only a finished search's candidate is tested")
     spec = test_set(state)
-    spec["kept"] = kept_sets(conn, state["gap"], state["costs"])
-    design = {"seed": spec["seeds"], "variants": [_short(d) for d in spec["digests"]], "worlds": len(spec["seeds"]),
+    spec["kept"] = state["kept"]                # fixed when the search began: its cost is the reserve
+    design = {"seed": spec["seeds"], "variants": list(spec["digests"]), "worlds": len(spec["seeds"]),
               "generic": spec["generic"], "cost_vector": spec["costs"].lower(),
               "prediction": {"gain": round(state["training"]["gain"], 6)}} | spec["signature"]
     if spec["horizon"] is not None:
         design["horizon"] = spec["horizon"]
     experiment = record.add_experiment(conn, state["gap"], kind="test", execution="search", design=design,
-                                       verifier="verify-v1", budget={"decisions": _test_cost(spec)}, now=now)
+                                       verifier="verify-v1", budget={"decisions": state["reserve"]}, now=now)
     record.start_experiment(conn, experiment, now)
     before, wall = os.times(), time.time()
     result = test(state["parameters"], state["parent"], spec, timeout=timeout)
@@ -538,7 +587,7 @@ def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT) -> dict:
         k: v for k, v in figures.items() if k in ("gain", "gain_low", "n")}
     record.judge(conn, state["candidate"], training=state["training"], divergence=state["divergence"],
                  test=figures, rule_word=kept["word"], now=now, reconsider=reconsider)
-    return kept | {"experiment": experiment, "decisions": decisions}
+    return kept | {"experiment": experiment, "decisions": decisions, "spent": state["spent"] + decisions}
 
 
 def _test_cost(spec) -> int:

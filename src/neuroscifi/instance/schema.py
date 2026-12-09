@@ -1094,9 +1094,10 @@ LEARNING_JSON_WORDS = tuple(dict.fromkeys((
     "threshold", "weights", "parameters", "region", "stratum", "action", "scope_kind", "loss", "steps", "divergence",
     "sha256", "base_sha256",
     # the practice search, its fresh-process test and the keep rule (learning/candidate.py, RECURSIVE R3-A2): a
-    # design's generic arm, a test's retention and interruptions, a rejection's observation and its words
+    # design's generic arm and nearest-state seeding (seeded, from how many states), a test's retention and
+    # interruptions, a rejection's observation and its words
     "generic", "retention", "interruptions", "observation", "defer_everything", "more_variants", "larger_gain",
-    "new_outcomes", "earlier_sets_kept", "fewer_interruptions", "test_completes",
+    "new_outcomes", "earlier_sets_kept", "fewer_interruptions", "test_completes", "seeded", "states",
     # values
     *LEARNING_STRATA, *LEARNING_REGIONS, *LEARNING_SCOPE_KINDS, *LEARNING_ACTIONS, *LEARNING_RULES,
     *LEARNING_EXPERIMENT_KINDS, *LEARNING_EXECUTIONS, *LEARNING_RESULT_WORDS, "v1", "v2", "v3", "abrupt", "paired",
@@ -1112,10 +1113,31 @@ _CLOCK = "((julianday('now') - 2440587.5) * 86400.0)"
 
 def _lcanonical(column, kind):
     """SQL: `column` is one JSON value of that kind as json() writes it, at most _LEARNING_JSON_MAX bytes, with no NUL
-    and no run of more than _MCS_DIGITS digits (as _canonical, with the learning records' larger cap)."""
+    (as _canonical, with the learning records' larger cap). Its run of digits is checked per element, by _ldigits_bad
+    in the triggers that read the value: a CHECK may hold no subquery, and over the whole text it would refuse a
+    digest or an id whose hex happens to hold a long run of digits."""
     return (f"CASE WHEN {_txt(column)} AND json_valid({column}) THEN json_type({column}) = '{kind}' "
-            f"AND {column} = json({column}) AND length(CAST({column} AS BLOB)) <= {_LEARNING_JSON_MAX} "
-            f"AND {column} NOT GLOB '*{'[0-9]' * (_MCS_DIGITS + 1)}*' ELSE 0 END")
+            f"AND {column} = json({column}) AND length(CAST({column} AS BLOB)) <= {_LEARNING_JSON_MAX} ELSE 0 END")
+
+
+_LDIGITS = f"'*{'[0-9]' * (_MCS_DIGITS + 1)}*'"
+
+
+def _lid_text(expr):
+    """SQL: `expr` is an id of one of the learning records' prefixes (LEARNING_ID_PREFIXES): a prefix and 32 hex."""
+    return "(" + " OR ".join(f"{expr} GLOB '{p}{'[0-9a-f]' * 32}'" for p in LEARNING_ID_PREFIXES.values()) + ")"
+
+
+def _ldigits_bad(expr):
+    """SQL: an element of the JSON text `expr` carries a run of more than _MCS_DIGITS digits: a key, a number as it is
+    written, or a text that is neither a digest nor a learning id (a digest's or an id's hex may hold such a run by
+    chance, and is never refused for it), so that no number's digits nor any text can carry the owner's text."""
+    value = f"(CASE WHEN json_valid({expr}) THEN {expr} END)"
+    return (f"({expr} IS NOT NULL AND EXISTS (SELECT 1 FROM json_tree({value}) t WHERE "
+            f"(typeof(t.key) = 'text' AND t.key GLOB {_LDIGITS}) "
+            f"OR (t.type IN ('integer','real') AND ({value} -> t.fullkey) GLOB {_LDIGITS}) "
+            f"OR (t.type = 'text' AND t.atom GLOB {_LDIGITS} AND NOT {_ldigest_text('t.atom')} "
+            f"AND NOT {_lid_text('t.atom')})))")
 
 
 def _lnumber(expr):
@@ -1139,7 +1161,7 @@ def _ljson_bad(expr):
             f"OR (typeof(t.key) = 'text' AND t.key NOT IN ({words})) "
             f"OR (t.type IN ('integer','real') AND NOT {_lnumber('t.atom')}) "
             "OR length(t.fullkey) - length(replace(replace(t.fullkey, '.', ''), '[', '')) > 4) "
-            f"OR {_w1_twice(expr)}))")
+            f"OR {_w1_twice(expr)} OR {_ldigits_bad(expr)}))")
 
 
 def _lnumbers_bad(expr, most):
@@ -1148,7 +1170,7 @@ def _lnumbers_bad(expr, most):
     value = f"(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'array' THEN {expr} END)"
     return (f"({expr} IS NOT NULL AND ({value} IS NULL OR json_array_length({value}) > {most} "
             f"OR EXISTS (SELECT 1 FROM json_each({value}) t WHERE t.type NOT IN ('integer','real') "
-            f"OR NOT {_lnumber('t.atom')})))")
+            f"OR NOT {_lnumber('t.atom')}) OR {_ldigits_bad(expr)}))")
 
 
 def _lscores_bad(expr, keys):
@@ -1156,7 +1178,7 @@ def _lscores_bad(expr, keys):
     value = f"(CASE WHEN json_valid({expr}) AND json_type({expr}) = 'object' THEN {expr} END)"
     return (f"({expr} IS NOT NULL AND ({value} IS NULL OR EXISTS (SELECT 1 FROM json_each({value}) t "
             f"WHERE t.key NOT IN ({_words(keys)}) OR t.type NOT IN ('integer','real') OR NOT {_lnumber('t.atom')}) "
-            f"OR {_w1_twice(expr)}))")
+            f"OR {_w1_twice(expr)} OR {_ldigits_bad(expr)}))")
 
 
 def _lrefuse(message):
@@ -1423,7 +1445,7 @@ _TRIGGERS_28 = {
         "learning_candidates", "NOT EXISTS (SELECT 1 FROM learning_gaps WHERE id = NEW.gap_id) OR (NEW.parent_id IS "
         "NOT NULL AND NOT EXISTS (SELECT 1 FROM learning_candidates WHERE id = NEW.parent_id))", "a candidate"),
     "learning_candidates_lineage": """CREATE TRIGGER IF NOT EXISTS learning_candidates_lineage BEFORE INSERT ON
-      learning_candidates WHEN json_valid(NEW.lineage) AND (
+      learning_candidates WHEN """ + _ldigits_bad("NEW.lineage") + """ OR json_valid(NEW.lineage) AND (
         (SELECT count(DISTINCT j.value) FROM json_each(NEW.lineage) j) != json_array_length(NEW.lineage)
         OR NOT EXISTS (SELECT 1 FROM json_each(NEW.lineage) j WHERE j.value = NEW.gap_id)
         OR (NEW.parent_id IS NULL AND (NEW.generation != 0 OR json_array_length(NEW.lineage) != 1))
