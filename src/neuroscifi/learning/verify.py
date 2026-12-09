@@ -11,17 +11,20 @@ The rule, per decision and per day:
                   confident wrong scope: `wrong_confident` when that scope's probability held is at least
                   `confident_at`, `wrong` otherwise. An act with no scored scope earns 0 (nothing to score it on).
   defer           costs `defer` each time.
-  test_reference, ask, observe
+  observe         on a day when learning readings existed, scored as a defer (it forgoes the act's +1 as a defer
+                  does: V3 -0.1); on a day without readings it costs nothing (there was nothing to act on).
+  test_reference, ask
                   cost nothing as decisions: an interruption is charged per day and per request, below, so a decision
                   that keeps an open request or question is not charged again.
   each day        `reference` once when a requested reference reading was served that day; `reference` once for each
                   reference request that ended that day with no reading; `question` once for each question newly put
                   to the owner that day.
+A reference request still open when the run ends is counted by the caller as unserved on the last day.
 With V1 (+1, -4 / -1, reference -1, question -1, defer 0), an act on six scored scopes, five right and one wrong at
 0.9, is -4; under V3 (-2 / -1, defer -0.1) it is -2.
 
 Input, exactly (plain tuples, lists and dicts; nothing of this module's inside):
-  day_records   a sequence with one dict per day, each with exactly these keys:
+  day_records   a sequence with one dict per day, each with exactly these five keys:
                   "decisions"          a sequence of (action, scopes): action one of "act", "test_reference", "ask",
                                        "defer", "observe"; scopes, for "act", a sequence of (scope, p_one, readings):
                                        scope any hashable name, p_one the individual's predictive probability that the
@@ -31,6 +34,8 @@ Input, exactly (plain tuples, lists and dicts; nothing of this module's inside):
                   "new_questions"      a whole number: questions newly put to the owner that day
                   "reference_served"   True when a requested reference reading was served that day
                   "requests_unserved"  a whole number: reference requests that ended that day with no reading
+                                       (a request still open at the run's end: on the last day)
+                  "readings"           True when learning readings existed that day (an observe is then a defer)
   truth         a sequence of the same length: for each day a dict {scope: relation (0 or 1)}, holding at least every
                 scope that an act of that day scores
   costs         a mapping holding at least right_act, wrong_confident, wrong, confident_at, reference, question,
@@ -43,7 +48,7 @@ from __future__ import annotations
 import math
 
 ACTIONS = ("act", "test_reference", "ask", "defer", "observe")
-DAY_KEYS = frozenset(("decisions", "new_questions", "reference_served", "requests_unserved"))
+DAY_KEYS = frozenset(("decisions", "new_questions", "reference_served", "requests_unserved", "readings"))
 COST_KEYS = ("right_act", "wrong_confident", "wrong", "confident_at", "reference", "question", "defer")
 
 
@@ -85,6 +90,8 @@ def utility(day_records, truth, costs) -> float:
     for day, relations in zip(days, truth):
         if not isinstance(day, dict) or set(day) != DAY_KEYS or not isinstance(relations, dict):
             raise ValueError(f"a day record is a dict of exactly {', '.join(sorted(DAY_KEYS))}; a day's truth a dict")
+        if not isinstance(day["readings"], bool):
+            raise ValueError("readings is True or False")
         for action, scopes in day["decisions"]:
             if action not in ACTIONS:
                 raise ValueError(f"an action is one of {', '.join(ACTIONS)}")
@@ -93,7 +100,7 @@ def utility(day_records, truth, costs) -> float:
                 continue
             if len(scopes):
                 raise ValueError("only an act scores scopes")
-            if action == "defer":
+            if action == "defer" or (action == "observe" and day["readings"]):
                 parts.append(float(costs["defer"]))
         if not isinstance(day["reference_served"], bool):
             raise ValueError("reference_served is True or False")

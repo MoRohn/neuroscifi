@@ -1053,6 +1053,10 @@ LEARNING_EXPERIMENT_KINDS = ("replay", "environment", "search", "local_rl", "tea
 LEARNING_EXECUTIONS = ("search", "memory_update", "supervised", "test_time_rl", "self_distillation")
 LEARNING_VERIFIERS = ("verify-v1",)                          # the practice verifier's versions
 LEARNING_NEXT_WORDS = (*LEARNING_EXPERIMENT_KINDS, "wait_for_outcomes")   # a gap's next question
+# A gap's figures, the closed keys of what decided its cause (learning/diagnose.py): stored as the gap's next values,
+# a list of numbers in this order (the column holds a list of numbers only), so that each position names one key.
+LEARNING_GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "environment_change", "retrieval_failure",
+                        "mistaken_belief", "missing_information", "poor_decision", "linked_unrefuted_share", "reopen")
 # A hypothesis's label, from the fixed table per cause (spec section 6)
 LEARNING_HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_too_long",
                               "readings_too_noisy", "reference_unreliable", "outcome_source_unreliable",

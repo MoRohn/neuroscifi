@@ -28,9 +28,10 @@ outcomes for the gap rule.
 
 The gap rule's figures (spec 15.1, 16.2; learning/diagnose.py opens the gaps): a stratum qualifies with at least k
 `wrong` outcomes and the lower end of its error share's interval above the tolerance; a scope qualifies with RUN (3)
-`wrong` outcomes in a row among its settled outcomes in the order of the acts. k is GAP_K (default 3) and the tolerance
-GAP_TOLERANCE (0.10). The pilot may set k (spec 16.2): gap_rule() reads it at each call from the learning settings'
-field `gap_k` when learning/config.py has one, else from GAP_K, a module constant a harness may set in its own process.
+`wrong` outcomes in a row among its settled outcomes in the order of the acts. k and the tolerance are the learning settings' `gap_k` (default 3)
+and `gap_tolerance` (default 0.10), read at each call (gap_rule): the pilot may set k (spec 16.2), and a harness sets
+it the way the owner sets any learning setting (config.save). holds() asks the same of the outcomes settled after a
+moment only (a closed gap reopens only on outcomes settled after it was closed).
 With settle_sources `owner` a camera's or a partner's scope is refuted only by the owner's confirmation of a change,
 which is rare: a stratum of those scopes may hold too few wrong outcomes for any k, and estimate says so.
 
@@ -50,8 +51,6 @@ from ..mcs import competence, ledger
 from . import config, features, record
 
 DAY = 86_400.0
-GAP_K = 3               # wrong outcomes a stratum needs before a gap opens (spec 16.2: planned 3; the pilot may set it)
-GAP_TOLERANCE = 0.10    # registered: the lower end of the error share's interval must lie above it
 RUN = 3                 # wrong outcomes in a row on one scope that open a gap
 SPARSE = 8              # below this many settled outcomes a stratum borrows from the others
 PSEUDO_MOST = 8         # at most this many pseudo-outcomes are borrowed
@@ -77,8 +76,9 @@ _OUTCOMES = ("SELECT s.trace_id, s.scope_digest, s.scope_kind, s.root_digest, s.
 
 
 def gap_rule(db) -> tuple:
-    """(k, tolerance) in force: the settings' `gap_k` when learning/config.py has that field, else GAP_K."""
-    return getattr(config.load(db).config, "gap_k", GAP_K), GAP_TOLERANCE
+    """(k, tolerance) in force: the learning settings' `gap_k` and `gap_tolerance` (k is at least 1)."""
+    cfg = config.load(db).config
+    return cfg.gap_k, cfg.gap_tolerance
 
 
 def outcomes(db, stratum=None) -> list:
@@ -214,6 +214,21 @@ def runs(rows, length=RUN) -> list:
     return out
 
 
+def _stratum_holds(own, k, tolerance) -> bool:
+    wrong = sum(1 for o in own if o.outcome == "wrong")
+    return wrong >= max(1, k) and _share(wrong, len(own))["interval"][0] > tolerance
+
+
+def holds(db, stratum, scope, k, tolerance, after) -> bool:
+    """Whether the gap rule holds on the outcomes settled after `after` alone: for `scope` None, the stratum's rule
+    on its outcomes settled since; for a scope digest, a run of RUN wrong outcomes on that scope among its outcomes
+    settled since."""
+    rows = [o for o in outcomes(db) if o.settled_at > after]
+    if scope is None:
+        return _stratum_holds([o for o in rows if o.stratum == stratum], k, tolerance)
+    return bool(runs([o for o in rows if o.scope == scope]))
+
+
 def triggered(db, k, tolerance) -> list:
     """[(stratum, scope, [Outcome])] where the gap rule holds now: a stratum with at least k wrong outcomes and its
     error share's interval above `tolerance` (scope None; every wrong outcome of the stratum supports it), then each
@@ -223,9 +238,8 @@ def triggered(db, k, tolerance) -> list:
     out = []
     for stratum in record.STRATA:
         own = [o for o in rows if o.stratum == stratum]
-        wrong = [o for o in own if o.outcome == "wrong"]
-        if len(wrong) >= k and _share(len(wrong), len(own))["interval"][0] > tolerance:
-            out.append((stratum, None, wrong))
+        if _stratum_holds(own, k, tolerance):
+            out.append((stratum, None, [o for o in own if o.outcome == "wrong"]))
     for run in runs(rows):
         last = run[-1]
         out.append((last.stratum, {"scope_digest": last.scope, "scope_kind": last.kind, "root_digest": last.root},
@@ -297,7 +311,9 @@ def signature(db, stratum) -> dict:
     "reference_reliability": {"requested", "arrived", "informative", "open", "arrived_share", "informative_share"},
     "cost_vector" (its name), "costs" (the vector's numbers), "counts": {"traces", "settled", "wrong", "unrefuted",
     "confident_wrong"}}. A figure with nothing to rest on is None. ValueError for a stratum not in record.STRATA.
-    Reads only."""
+    Units: noise a share of readings (0 to 1) over n readings; change_rate confirmed changes per 100 learning readings;
+    reference_reliability counts of requests and shares (0 to 1); costs utility per decision as COST_VECTORS states
+    them (confident_at a probability); counts whole numbers of traces and of settled scope outcomes. Reads only."""
     if stratum not in record.STRATA:
         raise ValueError(f"no stratum {stratum!r}")
     kind = stratum.split(".", 1)[1]
@@ -320,5 +336,5 @@ def trace_features(db, trace_id) -> tuple:
     return dict(zip(features.NAMES, values)), json.loads(row[1]), row[2], row[3]
 
 
-__all__ = ["GAP_K", "GAP_TOLERANCE", "LOWER_BOUND", "PSEUDO_MOST", "RUN", "SPARSE", "Outcome", "estimate", "gap_rule",
-           "outcomes", "runs", "signature", "trace_features", "triggered"]
+__all__ = ["LOWER_BOUND", "PSEUDO_MOST", "RUN", "SPARSE", "Outcome", "estimate", "gap_rule", "holds", "outcomes", "runs",
+           "signature", "trace_features", "triggered"]

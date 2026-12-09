@@ -16,7 +16,8 @@ An adapter candidate (a local change of weights) is exercised by the harness onl
 HARNESS_OWNER may make one active; the owner's adoption refuses it.
 
 Every word these tables hold comes from a closed list (STRATA, HYPOTHESIS_LABELS, VERIFIERS, NEXT_WORDS, EXECUTIONS,
-and JSON_WORDS for every key and string of a JSON value, besides a digest): the same lists the schema declares
+and JSON_WORDS for every key and string of a JSON value, besides a digest; GAP_FIGURES for the keys of a gap's figures,
+stored as its next values in that order): the same lists the schema declares
 (schema.LEARNING_*), written again here so that a change of either is a change a test sees.
 
 Forgetting reaches these tables through the schema's triggers (a deleted decision, owner's question or confirmed
@@ -64,6 +65,8 @@ HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_
 VERIFIERS = ("verify-v1",)
 EXECUTIONS = ("search", "memory_update", "supervised", "test_time_rl", "self_distillation")
 NEXT_WORDS = ("replay", "environment", "search", "local_rl", "teach", "test", "wait_for_outcomes")
+GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "environment_change", "retrieval_failure",
+               "mistaken_belief", "missing_information", "poor_decision", "linked_unrefuted_share", "reopen")
 _JSON_KEYS = ("decisions", "updates", "cpu_seconds", "wall_seconds", "bytes", "seed", "variants", "control", "arm",
               "prediction", "horizon", "worlds", "noise", "change_rate", "reference", "reference_reliability",
               "factor", "onset", "cost_vector", "gain", "gain_low", "gain_high", "utility", "settled", "wrong",
@@ -288,26 +291,46 @@ def settle_scope(db, trace_id, scope_digest, *, outcome, at, final_at=None, sour
 
 # ---- gaps and their references ----------------------------------------------------------------------------------------
 
-def open_gap(db, *, stratum, cause, boundary, now, origin="observed", scope=None, refs=(), capability=CAPABILITY):
+def _figures(figures, what="figures"):
+    """A gap's figures ({key: number}, the keys exactly GAP_FIGURES) as its next values: the numbers in GAP_FIGURES'
+    order, canonical JSON."""
+    if not isinstance(figures, dict) or set(figures) != set(GAP_FIGURES):
+        raise ValidationError(f"a gap's {what} hold exactly the keys {', '.join(GAP_FIGURES)}")
+    return _numbers([figures[k] for k in GAP_FIGURES], what, 256)
+
+
+def gap_figures(text) -> dict | None:
+    """The figures a gap's next values hold ({key: number}), or None when they hold none of that shape."""
+    values = json.loads(text) if text else None
+    return dict(zip(GAP_FIGURES, values)) if isinstance(values, list) and len(values) == len(GAP_FIGURES) else None
+
+
+def open_gap(db, *, stratum, cause, boundary, now, origin="observed", scope=None, refs=(), capability=CAPABILITY,
+             next_word=None, figures=None):
     """Open a gap; returns its id. `boundary`: the information boundary at opening, {"state_version", "horizon",
     "settled", "wrong"}. `scope`: None, or {"scope_digest", "scope_kind", "root_digest"} as a trace's scope.
     `refs`: (kind, ref) pairs, added as add_ref does, at least one of them a trace, a decision, a question
     (`pending`) or a change point: a forget of that record invalidates the gap, so no gap rests on nothing a forget
-    can reach."""
+    can reach. `figures`: what decided its cause ({key: number}, the keys GAP_FIGURES), stored as its next values with
+    its next question `next_word` (both or neither)."""
     if not any(isinstance(r, (list, tuple)) and len(r) == 2 and r[0] in _PRIMARY_REFS for r in refs):
         raise ValidationError("a gap rests on at least one trace, decision, question or change point")
+    if (next_word is None) != (figures is None):
+        raise ValidationError("a gap's figures are stored with its next question")
     gid = new_id("gap")
     scope = scope or {}
     with _tx(db):
         db.execute("INSERT INTO learning_gaps(id,capability,stratum,scope_digest,scope_kind,root_digest,cause,"
-                   "boundary_state_version,boundary_horizon,boundary_settled,boundary_wrong,status,origin,opened_at,"
-                   "updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?)",
+                   "boundary_state_version,boundary_horizon,boundary_settled,boundary_wrong,status,origin,next_word,"
+                   "next_values,opened_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?,?,?)",
                    (gid, _word(capability, schema.LEARNING_CAPABILITIES, "capability"),
                     _word(stratum, STRATA, "stratum"),
                     scope.get("scope_digest"), scope.get("scope_kind"), scope.get("root_digest"),
                     _word(cause, schema.LEARNING_CAUSES, "cause"),
                     *(_count(boundary[k], f"boundary {k}") for k in ("state_version", "horizon", "settled", "wrong")),
-                    _word(origin, schema.LEARNING_ORIGINS, "origin"), _time(now, "now"), now))
+                    _word(origin, schema.LEARNING_ORIGINS, "origin"),
+                    None if next_word is None else _word(next_word, NEXT_WORDS, "the next question"),
+                    None if figures is None else _figures(figures), _time(now, "now"), now))
         for kind, ref in refs:
             add_ref(db, gid, kind, ref)
     return gid
@@ -324,17 +347,35 @@ def add_ref(db, gap_id, kind, ref):
         db.execute("INSERT INTO learning_refs(gap_id,kind,ref) VALUES(?,?,?)", (gap_id, kind, ref))
 
 
-def move_gap(db, gap_id, old, new, now, *, next_word=None, next_values=None):
-    """Move a gap from `old` to `new` (schema.LEARNING_GAP_TRANSITIONS), with its next question when given."""
+def move_gap(db, gap_id, old, new, now, *, next_word=None, next_values=None, figures=None):
+    """Move a gap from `old` to `new` (schema.LEARNING_GAP_TRANSITIONS), with its next question when given, and its
+    next values: `next_values` (numbers) or the gap's `figures` (GAP_FIGURES)."""
     if new == "invalidated":
         raise ValidationError("a gap is invalidated by a forget only (invalidate_for_forget)")
+    if next_values is not None and figures is not None:
+        raise ValidationError("a gap's next values are its figures or other numbers, not both")
     extra = ", updated_at=max(updated_at, ?)", (_time(now, "now"),)
     if next_word is not None:
+        values = _figures(figures) if figures is not None else \
+            None if next_values is None else _numbers(next_values, "next values", 256)
         extra = (extra[0] + ", next_word=?, next_values=?",
-                 extra[1] + (_word(next_word, NEXT_WORDS, "the next question"),
-                             None if next_values is None else _numbers(next_values, "next values", 256)))
+                 extra[1] + (_word(next_word, NEXT_WORDS, "the next question"), values))
     with _tx(db):
         _moved(db, "learning_gaps", gap_id, "status", old, new, _GAP_MOVES, "gap", extra)
+
+
+def refresh_gap(db, gap_id, status, now, *, figures):
+    """Write a gap's fresh figures (GAP_FIGURES) while it stays in `status`, a compare-and-set on that status (Conflict
+    when someone moved it first); its next question stays as it is and must be set."""
+    values = _figures(figures)
+    with _tx(db):
+        done = db.execute("UPDATE learning_gaps SET next_values=?, updated_at=max(updated_at, ?) WHERE id=? AND "
+                          "status=? AND next_word IS NOT NULL", (values, _time(now, "now"), gap_id, status)).rowcount
+        if done != 1:
+            row = db.execute("SELECT status FROM learning_gaps WHERE id=?", (gap_id,)).fetchone()
+            if row is None:
+                raise NotFound(f"no gap {gap_id}")
+            raise Conflict(f"gap {gap_id} is {row[0]}, not {status} with a next question")
 
 
 def invalidate_for_forget(db, gap_ids, now) -> int:

@@ -1,7 +1,7 @@
 """A scratch individual whose learning record is written straight through learning/record.py, for the estimates, the
 gap rule and the causes (RECURSIVE R3-A1): readings, decision rows, acts with their scored scopes, reference requests,
 and changes the owner confirmed or rejected, each placed where a test needs it."""
-from neuroscifi.instance import evidence, governance, store
+from neuroscifi.instance import evidence, executive, governance, store
 from neuroscifi.learning import config, features, record
 from neuroscifi.learning import rule as seam
 
@@ -56,9 +56,9 @@ class Kit:
                 "stratum": stratum, "probability": probability}
 
     def act(self, at, *, scope="camera:" + CAMERA, stratum="d.camera", probability=0.9, epoch=EPOCH, horizon=None,
-            allowed=None, **x) -> str:
-        """An act's trace scoring one scope; `x` sets features by name over NEUTRAL."""
-        vector = [(NEUTRAL | x)[name] for name in features.NAMES]
+            allowed=None, vector=None, **x) -> str:
+        """An act's trace scoring one scope; `x` sets features by name over NEUTRAL (`vector`: the raw list)."""
+        vector = [(NEUTRAL | x)[name] for name in features.NAMES] if vector is None else vector
         return record.write_trace(
             self.db, epoch_digest=self.digest(epoch), decision_id=self.decision(at, epoch=epoch), state_version=1,
             horizon=self.horizon() if horizon is None else horizon, stratum=stratum, rule="rules-v1",
@@ -101,6 +101,15 @@ class Kit:
         with store.write(self.db):
             return self.db.execute("INSERT INTO changepoints(epoch,scope,since_seq,pending_id,created_at,confirmed) "
                                    "VALUES(?,?,?,NULL,?,?)", (epoch, scope, since, at, int(confirmed))).lastrowid
+
+    def answer(self, scope, at, *, confirm, since=None, epoch=EPOCH) -> dict:
+        """The owner's answer to a question about a change of `scope`, as the product records it
+        (executive.resolve): a confirmation of the change since evidence #`since`, or a rejection (the product then
+        records the evidence horizon at the answer). Returns the change point row."""
+        with store.write(self.db):
+            pid = self.db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(?,'ask',?,?,?)",
+                                  (epoch, scope, f"Did {scope} change since evidence #{since or 1}?", at - 1)).lastrowid
+        return executive.resolve(self.db, pid, "yes" if confirm else "no", at, confirm=confirm)["changepoint"]
 
     def rows(self):
         """Every row of every table, for nothing-written checks."""

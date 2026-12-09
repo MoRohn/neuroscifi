@@ -7,7 +7,7 @@ import pytest
 from neuroscifi.learning import config, verify
 
 V1, V2, V3 = (config.COST_VECTORS[name] for name in ("V1", "V2", "V3"))
-QUIET = {"new_questions": 0, "reference_served": False, "requests_unserved": 0}
+QUIET = {"new_questions": 0, "reference_served": False, "requests_unserved": 0, "readings": False}
 
 
 def day(*decisions, **charges):
@@ -60,6 +60,21 @@ def test_defer_costs_the_vector_s_defer_and_other_decisions_cost_nothing_themsel
     assert verify.utility([day(*decisions)], [{}], V3) == pytest.approx(-0.2)
 
 
+def test_an_observe_on_a_day_with_readings_is_scored_as_a_defer():
+    """V3: two observes and a defer on a day with readings: 3 x -0.1; the same on a day without: only the defer."""
+    decisions = [("observe", ()), ("observe", ()), ("defer", ())]
+    assert verify.utility([day(*decisions, readings=True)], [{}], V3) == pytest.approx(-0.3)
+    assert verify.utility([day(*decisions, readings=False)], [{}], V3) == pytest.approx(-0.1)
+    assert verify.utility([day(*decisions, readings=True)], [{}], V1) == 0.0     # V1's defer costs nothing
+
+
+def test_a_request_still_open_at_the_end_is_charged_on_the_last_day_by_the_caller():
+    """Two days; a request made on the first never served: the caller counts it unserved on the last day (V2)."""
+    days = [day(("test_reference", ()), readings=True), day(("observe", ()), readings=True, requests_unserved=1)]
+    assert verify.utility(days, [{}, {}], V2) == -0.25               # the unserved request; V2's defer costs 0
+    assert verify.utility(days, [{}, {}], V3) == pytest.approx(-1.1)  # the request -1, the observe -0.1
+
+
 def test_interruptions_are_charged_per_day_served_per_unserved_request_and_per_new_question():
     served = day(("test_reference", ()), ("test_reference", ()), reference_served=True)
     assert verify.utility([served], [{}], V1) == -1.0               # once that day, not per decision
@@ -86,7 +101,9 @@ def test_a_run_of_days_is_summed():
     ([day(("defer", (("camera:a", 0.9, 1),)))], [{}]),              # only an act scores scopes
     ([day(("wait", ()))], [{}]),                                    # not an action
     ([day()], [{}, {}]),                                            # one truth per day
-    ([{"decisions": []}], [{}]),                                    # a day record holds its four keys
+    ([{"decisions": []}], [{}]),                                    # a day record holds its five keys
+    ([{"decisions": [], "new_questions": 0, "reference_served": False, "requests_unserved": 0}], [{}]),
+    ([day(readings=1)], [{}]),                                      # readings is True or False
     ([day(requests_unserved=-1)], [{}]),
 ])
 def test_input_not_of_the_documented_form_is_refused(days, truth):

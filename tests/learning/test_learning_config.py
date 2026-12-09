@@ -64,6 +64,9 @@ def test_save_writes_one_canonical_row_and_load_reads_it_back(tmp_path):
     ("caps", dict(config.LearningConfig().caps) | {"traces": 10 ** 9}, "bad_caps"),
     ("caps", dict(config.LearningConfig().caps) | {"gaps": 1.5}, "bad_caps"),
     ("version", 2, "unknown_version"),
+    ("gap_k", 0, "bad_gap_k"), ("gap_k", 1.5, "bad_gap_k"), ("gap_k", True, "bad_gap_k"),
+    ("gap_tolerance", 0, "bad_gap_tolerance"), ("gap_tolerance", 1, "bad_gap_tolerance"),
+    ("gap_tolerance", float("nan"), "bad_gap_tolerance"), ("gap_tolerance", "0.1", "bad_gap_tolerance"),
 ])
 def test_a_bad_value_is_refused_with_its_word(field, value, word):
     with pytest.raises(ValidationError, match=word):
@@ -89,7 +92,8 @@ def test_a_whole_row_with_one_field_wrong_is_never_used_in_part():
     good = json.loads(config.dump(config.LearningConfig(mode="propose")))
     for bad, word in ((good | {"mode": "always"}, "bad_mode"), (good | {"extra": 1}, "unknown_field"),
                       (good | {"set_by": "owner:cli"}, "bad_record"),
-                      (good | {"caps": dict(good["caps"]) | {"uses": -1}}, "bad_caps")):
+                      (good | {"caps": dict(good["caps"]) | {"uses": -1}}, "bad_caps"),
+                      (good | {"gap_k": 0}, "bad_gap_k"), (good | {"gap_tolerance": 2}, "bad_gap_tolerance")):
         loaded = config.parse(json.dumps(bad))
         assert (loaded.config, loaded.problem) == (config.LearningConfig(), word)
 
@@ -112,3 +116,13 @@ def test_the_settings_row_is_carried_from_the_live_file_through_a_restore(tmp_pa
     with closing(store.connect(tmp_path / "again.sqlite")) as copy:
         assert copy.execute("SELECT 1 FROM meta WHERE key='learning'").fetchone() is None
         assert config.load(copy).config.mode == "off"
+
+
+def test_the_gap_rule_s_settings_are_optional_and_kept_when_set():
+    """gap_k and gap_tolerance (RECURSIVE R3-A1): absent from the row at their defaults, read back when set."""
+    plain = json.loads(config.dump(config.LearningConfig()))
+    assert "gap_k" not in plain and "gap_tolerance" not in plain
+    assert (config.LearningConfig().gap_k, config.LearningConfig().gap_tolerance) == (3, 0.10)
+    cfg = config.LearningConfig(mode="propose", gap_k=2, gap_tolerance=0.25)
+    loaded = config.parse(config.dump(cfg))
+    assert (loaded.config.gap_k, loaded.config.gap_tolerance, loaded.problem) == (2, 0.25, None)

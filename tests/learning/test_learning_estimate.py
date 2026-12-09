@@ -1,7 +1,7 @@
 """learning/estimate.py (RECURSIVE R3-A1): the estimates computed on read from settled act scopes, with MCS's own
 interval and Brier arithmetic; the error share carried as a lower bound; the sparse route; plain words when too few
 outcomes are settled; the gap rule's figures; the gap signature from the individual's own records; nothing written."""
-import math
+import dataclasses
 
 import pytest
 
@@ -203,14 +203,9 @@ def test_reading_writes_nothing_and_gives_the_same_figures_twice(tmp_path):
     assert not kit.db.in_transaction
 
 
-def test_k_is_a_named_constant_read_at_each_call_or_the_settings_field(tmp_path, monkeypatch):
+def test_k_and_the_tolerance_are_read_from_the_learning_settings_at_each_call(tmp_path):
     kit = Kit(tmp_path)
     assert estimate.gap_rule(kit.db) == (3, 0.10)
-    monkeypatch.setattr(estimate, "GAP_K", 5)
-    assert estimate.gap_rule(kit.db) == (5, 0.10)
-
-    class Settings:                       # a settings row of a later version that holds the field
-        gap_k = 7
-    monkeypatch.setattr(config, "load", lambda db: type("Loaded", (), {"config": Settings})())
-    assert estimate.gap_rule(kit.db) == (7, 0.10)
-    assert math.isclose(estimate.GAP_TOLERANCE, 0.10)
+    config.save(kit.db, dataclasses.replace(config.load(kit.db).config, gap_k=5, gap_tolerance=0.2), T0,
+                by="owner:cli")
+    assert estimate.gap_rule(kit.db) == (5, 0.2)

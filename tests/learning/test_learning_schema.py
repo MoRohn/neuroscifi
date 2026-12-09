@@ -449,6 +449,7 @@ def test_the_closed_word_lists_of_the_schema_and_of_record_py_agree():
     assert record.HYPOTHESIS_LABELS == schema.LEARNING_HYPOTHESIS_LABELS
     assert record.VERIFIERS == schema.LEARNING_VERIFIERS
     assert record.NEXT_WORDS == schema.LEARNING_NEXT_WORDS
+    assert record.GAP_FIGURES == schema.LEARNING_GAP_FIGURES
     assert record.EXECUTIONS == schema.LEARNING_EXECUTIONS
     assert record.JSON_WORDS == frozenset(schema.LEARNING_JSON_WORDS)
     assert set(schema.LEARNING_STRATA) <= {f"{r}.{k}" for r in schema.LEARNING_REGIONS

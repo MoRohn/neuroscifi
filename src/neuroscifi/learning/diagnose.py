@@ -1,35 +1,44 @@
 """Where the change response is confidently wrong, and why: the gap rule and the cause (spec RECURSIVE 6, 15.1, 16.2).
 
 The gap rule (open_or_update). A gap opens on `wrong` act scopes only (learning/estimate.py's triggered: at least k
-in a stratum with the lower end of the error share's interval above the tolerance, or RUN in a row on one scope). The
-system's own checks settle nothing, so nothing they produce can open one. One gap per (capability, stratum, cause): a
-repeat adds to the gap already there the references (learning_refs) to the traces, decisions and change points that
-support it, and a `closed` gap opens again. A gap is opened, moved and referenced only through learning/record.py, each
-move a compare-and-set, all in one write transaction (the caller's, when one is open); the rule is idempotent: what
-every supporting trace of a gap's stratum is already referenced for is left as it is. It writes only with learning at
-`propose`; at `off` or `observe` it returns at once and writes nothing.
+in a stratum with the lower end of the error share's interval above the tolerance, or RUN in a row on one scope; k and
+the tolerance are learning settings). The system's own checks settle nothing, so nothing they produce can open one.
+One gap per (capability, stratum, cause). A repeat adds to the gap already there the references (learning_refs) to
+the traces, decisions and change points that support it, and refreshes its figures while it is `open` or `no_change`
+(a gap the night step has moved on keeps the next values the night step wrote). A `closed` gap, or one reduced to its
+summary row by record.prune, stands for the outcomes settled up to its last update: it is taken up again only when
+the rule holds on outcomes settled after that moment alone (estimate.holds), so one new wrong outcome on top of old
+ones never reopens it, and a gap whose references were pruned never makes the same old outcomes open a second gap. A
+closed gap then opens again (to `no_change` again for a cause that proposes no change); a reduced one cannot move, and
+a new gap opens beside it. A gap is opened, moved and referenced only through learning/record.py, each move a
+compare-and-set, all in one write transaction (the caller's, when one is open). The rule is idempotent. It writes only
+with learning at `propose`; at `off` or `observe` it returns at once and writes nothing.
 
 The cause (diagnose), from observables only, by spec 6's fixed order: the first cause whose test holds is the cause.
 Each test looks at each wrong outcome that supports the gap (an act's scope) and counts those where it holds; "most"
 is more than MOST (one half) of them. The tests, in their order:
 
   tool_failure           the act came after a reference request of the same epoch (a test_reference trace issued
-                         within the question lifetime before it) and no reference reading served any such request by
-                         the act's horizon; in most of the wrong outcomes. (An unreadable reference reading leaves no
-                         record in the product: "arrived unreadable" cannot be observed.)
-  unreliable_evaluation  the owner's answers contradict the outcome: after the act the owner rejected a change of that
-                         scope with the same start as a change they confirmed (two answers about one change disagree),
-                         or, for an outcome settled by reference readings, rejected a change of that scope starting at
-                         or before the act's horizon; in more than UNRELIABLE_RATE of the wrong outcomes (the
-                         registered rate is not in the parts this lane may read; UNRELIABLE_RATE stands for it).
+                         within the question lifetime before it), and every such request's own trace is settled
+                         `unanswered` (it closed with no reading); in most of the wrong outcomes. A request whose
+                         reading arrived, even after the act, is no failure of the tool. (An unreadable reference
+                         reading leaves no record in the product: "arrived unreadable" cannot be observed.)
+  unreliable_evaluation  the owner's answers contradict each other: the owner rejected a change of that scope (a
+                         rejection's since_seq is the evidence horizon when they answered, executive._record_answer)
+                         at or after the start of a change of it they confirmed later, the rejection made before that
+                         confirmation; or, for an outcome settled by reference readings, the owner rejected a change of
+                         that scope after the act having seen the evidence through the act's horizon (since_seq at or
+                         after it); in more than UNRELIABLE_RATE of the wrong outcomes (the registered rate is not in
+                         the parts this lane may read; UNRELIABLE_RATE, a named constant, stands for it).
   environment_change     a change the owner confirmed preceded the act by fewer than beliefs.MIN_AFTER_CHANGE readings
                          of the scope (no change test could have seen it: the system was right to be wrong), and the
                          errors stopped after relearning: the scope's acts issued after that confirmation are settled,
                          at least one, and none is wrong; in most of the wrong outcomes.
-  retrieval_failure      the act did not continue an earlier setup (feature continues_setup 0) while one matched: the
-                         epoch's readings up to the act's horizon rank an earlier epoch at a posterior of at least
-                         beliefs.MATCH_POSTERIOR (beliefs.match_epochs on the readings to the horizon, read with the
-                         later ones removed and put back); in most of the wrong outcomes.
+  retrieval_failure      the act did not continue an earlier setup (feature continues_setup 0) while one matched, on
+                         what was known at the act: inside a savepoint, every epoch's readings after the act's horizon
+                         and every change point confirmed after the act are removed, beliefs.match_epochs is read, and
+                         everything is rolled back (also when the read raises); an earlier epoch at a posterior of at
+                         least beliefs.MATCH_POSTERIOR is a match; in most of the wrong outcomes.
   mistaken_belief        the act continued an earlier setup (continues_setup 1) in most of the wrong outcomes, and in a
                          larger share of them than of the stratum's unrefuted outcomes: the errors concentrate where a
                          linked earlier setup supplied the mapping.
@@ -37,27 +46,31 @@ is more than MOST (one half) of them. The tests, in their order:
                          from the confirmed change's start to the act's horizon, or no reference root, no change
                          hypothesis with a positive gain and no informative question (features reference_root 0,
                          gain_share at most 0, question_bits 0); in most of the wrong outcomes.
-  poor_decision          information was available (not the above) and a different allowed action scores better when
-                         the trace is re-decided with it: the act's expected utility under the costs in force, with
-                         the probability held discounted by the change the trace's own features showed (P(change) =
-                         logistic(gain_share x ln 19) when a hypothesis was tried, else 0), is below the cost of
-                         another action allowed in its region (defer, a reference request, a question); in most of the
-                         wrong outcomes. The owner's evidence is not replayed: only the trace's stored features,
-                         allowed actions and probability held are used.
+  poor_decision          information was available (not the above) and another allowed action scores better when the
+                         trace is re-decided with what it recorded. Exactly compared: the act's expected utility under
+                         the costs in force, q x right_act + (1 - q) x penalty, where penalty is wrong_confident when the
+                         probability the trace recorded for the scope (p) is at least confident_at, else wrong, and
+                         q = min(p, 1 - e) with e the trace's feature confident_errors (the stratum's share of
+                         confident wrong outcomes among its settled ones when it decided: other outcomes than this
+                         scope's readings, which p already holds, so nothing is counted twice); against the largest
+                         cost of the other actions the trace allowed (defer, a reference request, a question). The
+                         change test's gain is not used: it is a likelihood ratio with no prior in the trace. A trace
+                         without that feature, or that allowed no other action, cannot support the comparison and
+                         counts as not meeting it, so such outcomes end `undetermined`. In most of the wrong outcomes.
+                         The owner's evidence is not replayed.
   undetermined           none of the above.
 
-A cause of `tool_failure`, `unreliable_evaluation` or `undetermined` (NO_CHANGE) sets the gap's next step to "no
-change": the gap moves to `no_change` with the next question `wait_for_outcomes`, and its figures as next values, in
-FIGURES' order: how many wrong outcomes were examined, how many met each cause's test, the linked share of the
-stratum's unrefuted outcomes, and what would reopen it (REOPEN: the share of wrong outcomes meeting this cause's test at
-or below which a later diagnosis names another cause, which opens a gap of its own). learning_gaps has no column for
-a cause's figures and record.open_gap takes none, so a gap whose cause leads to work keeps them only in what
-open_or_update returns (the night step moves it on with its own next question).
+The figures that decided the cause are stored with the gap for every cause (record.open_gap, record.move_gap,
+record.refresh_gap; record.GAP_FIGURES's keys as the gap's next values, in that order): how many wrong outcomes were
+examined, how many met each cause's test, the linked share of the stratum's unrefuted outcomes, and what would reopen
+it (REOPEN: for a cause that proposes no change, the share of wrong outcomes meeting its test at or below which a later
+diagnosis names another cause, which opens a gap of its own; 0 for the others). The next question goes with them
+(NEXT): a cause of `tool_failure`, `unreliable_evaluation` or `undetermined` (NO_CHANGE) sets the gap's next step to
+"no change", the gap moving to `no_change` with `wait_for_outcomes`; any other cause leaves the gap `open` with the
+experiment kind its cause points to, which the night step may replace with its own.
 """
 
 from __future__ import annotations
-
-import math
 
 from ..instance import beliefs, executive, store
 from . import config, estimate, record, trace
@@ -70,20 +83,25 @@ NO_CHANGE = ("tool_failure", "unreliable_evaluation", UNDETERMINED)
 MOST = 0.5
 UNRELIABLE_RATE = 0.25
 REOPEN = {"tool_failure": MOST, "unreliable_evaluation": UNRELIABLE_RATE, UNDETERMINED: MOST}
-FIGURES = ("failing", *CAUSES, "linked_unrefuted_share", "reopen")
+FIGURES = record.GAP_FIGURES
+# the next question a cause points to (spec 6: each cause leads to a different experiment; NO_CHANGE: none)
+NEXT = {"tool_failure": "wait_for_outcomes", "unreliable_evaluation": "wait_for_outcomes",
+        UNDETERMINED: "wait_for_outcomes", "environment_change": "environment", "retrieval_failure": "replay",
+        "mistaken_belief": "replay", "missing_information": "environment", "poor_decision": "search"}
 REASONS = {
-    "tool_failure": ("the reference requested before most of these acts was never served by a reading: the tool "
-                     "failed, so no change to the policy is proposed"),
-    "unreliable_evaluation": ("your answers about these changes contradict each other or the outcome: the evaluation "
-                              "is not reliable enough to learn from, so no change is proposed"),
+    "tool_failure": ("the reference requested before most of these acts closed with no reading: the tool failed, so "
+                     "no change to the policy is proposed"),
+    "unreliable_evaluation": ("your answers about these changes contradict each other: the evaluation is not "
+                              "reliable enough to learn from, so no change is proposed"),
     UNDETERMINED: "no cause could be told from the records, so no change is proposed",
 }
 REOPENS = {
     "tool_failure": "references are served again while wrong outcomes continue",
-    "unreliable_evaluation": "your answers stop contradicting the outcomes while wrong outcomes continue",
+    "unreliable_evaluation": "your answers stop contradicting each other while wrong outcomes continue",
     UNDETERMINED: "more wrong outcomes make one cause's test hold",
 }
 _COST_OF = {"defer": "defer", "test_reference": "reference", "ask": "question"}
+_ACTIVE = ("open", "no_change")      # the statuses whose figures a repeat refreshes
 
 
 def _epochs(db) -> dict:
@@ -104,6 +122,15 @@ def _readings_between(db, epoch, scope, first, last) -> int:
     return executive._new_events(db, epoch, scope, first - 1) - executive._new_events(db, epoch, scope, last)
 
 
+def known_at(db, horizon, issued_at, read):
+    """read(db) on what was known at an act: every epoch's readings after `horizon` and every change point confirmed
+    after `issued_at` removed inside a savepoint, rolled back afterwards, also when read raises (trace._undone)."""
+    statements = trace._deleting(db, "seq>?", (horizon,))
+    if beliefs._has_changepoints(db):
+        statements.append(("DELETE FROM changepoints WHERE confirmed=1 AND created_at>?", (issued_at,)))
+    return trace._undone(db, statements, read)
+
+
 class _Case:
     """What the records say about one wrong outcome (an act's scope)."""
 
@@ -113,8 +140,14 @@ class _Case:
         self.x, self.allowed, self.action, _ = estimate.trace_features(db, o.trace)
         self.refs = [("trace", o.trace), ("decision", o.decision_id)]
         self.confirming = None
-        self.contradicted = self.requested = self.unserved = False
+        self.contradicted = self.unserved = False
         self.since_readings = None
+        requests = db.execute("SELECT id, outcome FROM learning_traces WHERE epoch_digest=? AND "
+                              "action='test_reference' AND issued_at<=? AND issued_at>=? ORDER BY issued_at, id",
+                              (o.epoch_digest, o.issued_at, o.issued_at - executive.QUESTION_TTL_SECONDS)).fetchall()
+        if requests and all(outcome == "unanswered" for _, outcome in requests):
+            self.unserved = True
+            self.refs += [("trace", tid) for tid, _ in requests]
         if self.scope is None:
             return
         confirmed = [c for c in _changes(db, epoch, self.scope, 1) if c[1] <= o.horizon and c[2] > o.issued_at]
@@ -122,20 +155,12 @@ class _Case:
             self.confirming = confirmed[0]
             self.refs.append(("changepoint", confirmed[0][0]))
             self.since_readings = _readings_between(db, epoch, self.scope, confirmed[0][1], o.horizon)
-        starts = {c[1] for c in confirmed}
-        for cid, since, created in _changes(db, epoch, self.scope, 0):
-            if created > o.issued_at and (since in starts or (o.source == "reference" and since <= o.horizon)):
+        for cid, seen_through, created in _changes(db, epoch, self.scope, 0):
+            against = any(seen_through >= start and created < at for _, start, at in confirmed) or (
+                o.source == "reference" and created > o.issued_at and seen_through >= o.horizon)
+            if against:
                 self.contradicted = True
                 self.refs.append(("changepoint", cid))
-        requests = db.execute("SELECT id, horizon FROM learning_traces WHERE epoch_digest=? AND action='test_reference' "
-                              "AND issued_at<=? AND issued_at>=? ORDER BY issued_at, id",
-                              (o.epoch_digest, o.issued_at, o.issued_at - executive.QUESTION_TTL_SECONDS)).fetchall()
-        if requests:
-            self.requested = True
-            served = [seam.first_reference_after(db, epoch, horizon) for _, horizon in requests]
-            self.unserved = all(seq is None or seq > o.horizon for seq in served)
-            if self.unserved:
-                self.refs += [("trace", tid) for tid, _ in requests]
 
     def feature(self, name, default=0.0):
         return float(self.x.get(name, default))
@@ -151,12 +176,11 @@ class _Case:
         return bool(later) and all(outcome == "unrefuted" for (outcome,) in later)
 
     def matched(self, db) -> bool:
-        """An earlier setup matched the epoch's readings up to the act's horizon (beliefs.match_epochs' best)."""
-        key = (self.epoch, self.o.horizon)
+        """An earlier setup matched the epoch's readings on what was known at the act (known_at)."""
+        key = (self.epoch, self.o.horizon, self.o.issued_at)
         if key not in self._matches:
-            self._matches[key] = trace._undone(
-                db, trace._deleting(db, "epoch=? AND seq>?", key),
-                lambda conn: beliefs.match_epochs(conn, self.epoch)["best"]) is not None
+            self._matches[key] = known_at(db, self.o.horizon, self.o.issued_at,
+                                          lambda conn: beliefs.match_epochs(conn, self.epoch)["best"]) is not None
         return self._matches[key]
 
     def uninformative(self) -> bool:
@@ -166,24 +190,22 @@ class _Case:
             and self.feature("question_bits") <= 0
 
     def better_elsewhere(self, costs) -> bool:
-        """Another allowed action's cost is above the act's expected utility re-decided with the trace's features."""
-        gain = self.feature("gain_share", -1.0)
-        change = 1.0 / (1.0 + math.exp(-gain * math.log(19))) if gain > -1.0 else 0.0
-        p = self.o.probability
-        q = p * (1.0 - change)
-        penalty = costs["wrong_confident"] if p >= costs["confident_at"] else costs["wrong"]
-        expected = q * costs["right_act"] + (1.0 - q) * penalty
+        """The poor_decision comparison (module doc); False when the trace cannot support it."""
         others = [costs[_COST_OF[a]] for a in self.allowed if a != "act" and a in _COST_OF]
-        return bool(others) and max(others) > expected
+        if "confident_errors" not in self.x or not others:
+            return False
+        p = self.o.probability
+        q = min(p, 1.0 - self.feature("confident_errors"))
+        penalty = costs["wrong_confident"] if p >= costs["confident_at"] else costs["wrong"]
+        return max(others) > q * costs["right_act"] + (1.0 - q) * penalty
 
 
 def diagnose(db, failing, stratum=None) -> dict:
     """The cause of the wrong outcomes `failing` (estimate.Outcome rows of `wrong` act scopes; their stratum's
     unrefuted outcomes are read for mistaken_belief: `stratum`, or the first outcome's). Returns {"cause", "tests":
-    {cause: bool}, "figures": {name: number} (FIGURES), "values": [numbers in FIGURES' order], "refs": [(kind, ref)]
-    (the traces, decisions and change points the tests rested on), and for a NO_CHANGE cause "reason" and
-    "reopens_when" in plain words}. Deterministic; writes nothing (a match is read inside a savepoint that is
-    rolled back)."""
+    {cause: bool}, "figures": {key: number} (FIGURES), "next_word" (NEXT), "refs": [(kind, ref)] (the traces,
+    decisions and change points the tests rested on), and for a NO_CHANGE cause "reason" and "reopens_when" in plain
+    words}. Deterministic; writes nothing (what was known at an act is read inside a savepoint rolled back)."""
     failing = list(failing)
     if not failing:
         raise ValueError("a cause is diagnosed from at least one wrong outcome")
@@ -217,8 +239,7 @@ def diagnose(db, failing, stratum=None) -> dict:
     cause = next((c for c in CAUSES if tests[c]), UNDETERMINED)
     figures = {"failing": n, **counts, "linked_unrefuted_share": linked_unrefuted, "reopen": REOPEN.get(cause, 0.0)}
     refs = list(dict.fromkeys(ref for c in cases for ref in c.refs))
-    out = {"cause": cause, "tests": tests, "figures": figures, "values": [figures[k] for k in FIGURES],
-           "refs": refs}
+    out = {"cause": cause, "tests": tests, "figures": figures, "next_word": NEXT[cause], "refs": refs}
     if cause in NO_CHANGE:
         out |= {"reason": REASONS[cause], "reopens_when": REOPENS[cause]}
     return out
@@ -230,9 +251,23 @@ def _referenced(db, stratum) -> set:
                                      "WHERE g.stratum=? AND g.status!='invalidated' AND r.kind='trace'", (stratum,))}
 
 
+def _open(db, stratum, scope, support, found, now) -> tuple:
+    """A new gap for `found` (diagnose's result): (id, status)."""
+    settled = estimate.outcomes(db, stratum)
+    boundary = {"state_version": store.state_version(db), "horizon": max(o.horizon for o in support),
+                "settled": len(settled), "wrong": sum(1 for o in settled if o.outcome == "wrong")}
+    gid = record.open_gap(db, stratum=stratum, cause=found["cause"], boundary=boundary, now=now, scope=scope,
+                          refs=found["refs"], next_word=found["next_word"], figures=found["figures"])
+    if found["cause"] in NO_CHANGE:
+        record.move_gap(db, gid, "open", "no_change", now, next_word=found["next_word"], figures=found["figures"])
+        return gid, "no_change"
+    return gid, "open"
+
+
 def open_or_update(db, now) -> list:
-    """Apply the gap rule now (module doc): returns [{"gap", "stratum", "cause", "opened", "refs_added", "status",
-    "figures"}] of every gap it opened or added to; [] and nothing written unless learning is at `propose`."""
+    """Apply the gap rule now (module doc): returns [{"gap", "stratum", "cause", "opened", "reopened", "refs_added",
+    "status", "figures"}] of every gap it opened, reopened or added to; [] and nothing written unless learning is at
+    `propose`."""
     if config.load(db).config.mode != "propose":
         return []
     done = []
@@ -243,34 +278,38 @@ def open_or_update(db, now) -> list:
                 continue
             found = diagnose(db, support, stratum)
             cause = found["cause"]
-            row = db.execute("SELECT id, status FROM learning_gaps WHERE capability=? AND stratum=? AND cause=? AND "
-                             "status!='invalidated' AND reduced=0 ORDER BY opened_at, id LIMIT 1",
-                             (record.CAPABILITY, stratum, cause)).fetchone()
-            if row is None:
-                settled = estimate.outcomes(db, stratum)
-                boundary = {"state_version": store.state_version(db), "horizon": max(o.horizon for o in support),
-                            "settled": len(settled), "wrong": sum(1 for o in settled if o.outcome == "wrong")}
-                gid = record.open_gap(db, stratum=stratum, cause=cause, boundary=boundary, now=now, scope=scope,
-                                      refs=found["refs"])
-                status = "open"
-                if cause in NO_CHANGE:
-                    record.move_gap(db, gid, "open", "no_change", now, next_word="wait_for_outcomes",
-                                    next_values=found["values"])
-                    status = "no_change"
-                done.append({"gap": gid, "stratum": stratum, "cause": cause, "opened": True,
-                             "refs_added": len(found["refs"]), "status": status, "figures": found["figures"]})
+            row = db.execute("SELECT id, status, reduced, updated_at, next_word FROM learning_gaps WHERE capability=? AND "
+                             "stratum=? AND cause=? AND status!='invalidated' ORDER BY reduced, opened_at DESC, id "
+                             "LIMIT 1", (record.CAPABILITY, stratum, cause)).fetchone()
+            entry = {"stratum": stratum, "cause": cause, "opened": False, "reopened": False,
+                     "figures": found["figures"]}
+            fresh = row is not None and (row[2] or row[1] == "closed")
+            if fresh and not estimate.holds(db, stratum, scope and scope["scope_digest"], k, tolerance, row[3]):
+                continue        # nothing settled since it was closed or reduced makes the rule hold again
+            if row is None or row[2]:
+                gid, status = _open(db, stratum, scope, support, found, now)
+                done.append(entry | {"gap": gid, "opened": True, "refs_added": len(found["refs"]),
+                                     "status": status})
                 continue
-            gid, status = row
+            gid, status = row[0], row[1]
             have = set(db.execute("SELECT kind, ref FROM learning_refs WHERE gap_id=?", (gid,)).fetchall())
             added = [(kind, ref) for kind, ref in found["refs"] if (kind, str(ref)) not in have]
             for kind, ref in added:
                 record.add_ref(db, gid, kind, ref)
             if status == "closed":
-                record.move_gap(db, gid, "closed", "open", now)
+                record.move_gap(db, gid, "closed", "open", now, next_word=found["next_word"],
+                                figures=found["figures"])
                 status = "open"
-            done.append({"gap": gid, "stratum": stratum, "cause": cause, "opened": False, "refs_added": len(added),
-                         "status": status, "figures": found["figures"]})
+                if cause in NO_CHANGE:
+                    record.move_gap(db, gid, "open", "no_change", now, next_word=found["next_word"],
+                                    figures=found["figures"])
+                    status = "no_change"
+                entry["reopened"] = True
+            elif status in _ACTIVE and added and row[4] is not None:
+                record.refresh_gap(db, gid, status, now, figures=found["figures"])
+            done.append(entry | {"gap": gid, "refs_added": len(added), "status": status})
     return done
 
 
-__all__ = ["CAUSES", "FIGURES", "MOST", "NO_CHANGE", "UNDETERMINED", "UNRELIABLE_RATE", "diagnose", "open_or_update"]
+__all__ = ["CAUSES", "FIGURES", "MOST", "NEXT", "NO_CHANGE", "UNDETERMINED", "UNRELIABLE_RATE", "diagnose",
+           "known_at", "open_or_update"]

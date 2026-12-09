@@ -188,14 +188,21 @@ def qualify(node, names):
     return None
 
 
-def references(source, names):
+def references(source, names, exact=()):
     """Every qualified name a module refers to through its imports: each bound name and each dotted chain of
-    attributes on one, and getattr(x, "name") with a constant name as x.name."""
-    found = []
+    attributes on one, and getattr(x, "name") with a constant name as x.name. A chain whose whole name is one of
+    `exact` is that name only: the module it starts from is not also counted for it."""
+    found, covered = [], set()
     for node in ast.walk(ast.parse(source)):
-        name = qualify(node, names) if isinstance(node, (ast.Name, ast.Attribute)) else None
+        name = qualify(node, names) if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in covered \
+            else None
         if name:
             found.append(name)
+            if name in exact:
+                inner = node
+                while isinstance(inner, ast.Attribute):
+                    inner = inner.value
+                    covered.add(id(inner))
         if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "getattr" and len(node.args) >= 2:
             target = qualify(node.args[0], names)
             if target and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
@@ -369,7 +376,7 @@ def test_no_product_module_imports_mcs_except_the_named_hooks():
             _, imported = bindings(source, rel)
             used = {m for m in imported if _within(m, ("neuroscifi.mcs",))}
             allowed = SLEEP_MODULES | SLEEP_HOOKS if package in READ_ONLY_PACKAGES else HOOKS.get(rel, set())
-            allowed |= {name.rsplit(".", 1)[0] for name in LEARNING_ARITHMETIC.get(rel, ())}
+            allowed |= {name.rsplit(".", 1)[0] for name in LEARNING_ARITHMETIC.get(rel, ())}     # the import
             if used - allowed:
                 offenders[rel] = sorted(used)
     assert offenders == {}
@@ -380,14 +387,38 @@ def test_sleep_reaches_mcs_only_through_its_read_only_hooks():
     never its cleanup), reached by a plain name: no rebinding, no computed name."""
     offenders = {}
     for rel, source in {k: v for package in READ_ONLY_PACKAGES for k, v in _sources(package).items()}.items():
-        names, _ = bindings(source, rel)
-        used = {n for n in references(source, names) if _within(n, ("neuroscifi.mcs",))}
-        wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
-        wrong -= LEARNING_ARITHMETIC.get(rel, set()) | {n.rsplit(".", 1)[0] for n in LEARNING_ARITHMETIC.get(rel, ())}
-        wrong |= set(evasions(source, names, SLEEP_MODULES))
+        wrong = read_only_offenders(source, rel)
         if wrong:
             offenders[rel] = sorted(wrong)
     assert offenders == {}
+
+
+def read_only_offenders(source, rel):
+    """The names of MCS a sleep or learning module reaches outside SLEEP_HOOKS and, for its file, the exact names of
+    LEARNING_ARITHMETIC, with every evasion of the scan on those modules (rebinding, computed getattr, vars...)."""
+    names, _ = bindings(source, rel)
+    exact = LEARNING_ARITHMETIC.get(rel, set())
+    used = {n for n in references(source, names, exact) if _within(n, ("neuroscifi.mcs",))}
+    wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
+    wrong -= exact
+    return wrong | set(evasions(source, names, SLEEP_MODULES | {n.rsplit(".", 1)[0] for n in exact}))
+
+
+@pytest.mark.parametrize("source, caught", [
+    ("from ..mcs import ledger\n\ndef f(rows):\n    return ledger.score(rows)\n", set()),
+    ("from ..mcs import competence\n\ndef f(k, n):\n    return competence._wilson(k, n), competence.BINS\n", set()),
+    ("from ..mcs import ledger\n\ndef f(db):\n    return getattr(ledger, 'emit')(db)\n",
+     {"neuroscifi.mcs.ledger", "neuroscifi.mcs.ledger.emit"}),
+    ("from ..mcs import ledger\n\ndef f(db, name):\n    return getattr(ledger, name)(db)\n",
+     {"neuroscifi.mcs.ledger", "getattr(neuroscifi.mcs.ledger, <computed>)"}),
+    ("from ..mcs import ledger\n\nscore = ledger\n", {"neuroscifi.mcs.ledger", "rebinds neuroscifi.mcs.ledger"}),
+    ("from ..mcs import ledger\n\ndef f(db):\n    return ledger.emit(db)\n",
+     {"neuroscifi.mcs.ledger", "neuroscifi.mcs.ledger.emit"}),
+])
+def test_the_learning_arithmetic_allowance_is_its_exact_names_only(source, caught):
+    """learning/estimate.py may use competence._wilson, competence.BINS and ledger.score, and nothing else of
+    mcs.ledger: not the bare module, not a getattr, not a rebinding."""
+    assert read_only_offenders(source, "learning/estimate.py") == caught
 
 
 @pytest.mark.parametrize("source, bad", [
