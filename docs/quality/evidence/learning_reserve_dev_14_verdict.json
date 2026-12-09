@@ -1,0 +1,955 @@
+{
+ "label": "development words under RECURSIVE-1, in synthetic worlds driven through the real modules; never a verdict of the Sleep registration",
+ "split": "development",
+ "alpha": 0.05,
+ "holm_over": [
+  "V25-E",
+  "V25-S0",
+  "V50-E",
+  "V50-S0"
+ ],
+ "n": 60,
+ "rotation_caveat": "R is a generator-side reference, not a product policy (no admission, cooldown, refusal or allowance count; it sees link pages at each birth): a difference to R is not a like-for-like policy comparison (AUDIT_SLEEP section 8)",
+ "candidates": {
+  "V25": {
+   "verdict": "harmful",
+   "decided_by": [
+    "B-GROW"
+   ],
+   "candidate_read": true,
+   "fault": null,
+   "reasons": {
+    "G-E": "a gain of the minimum useful size 0.02 is excluded",
+    "G-S0": "a gain of the minimum useful size 0.02 is excluded",
+    "B-GROW": "over its cap"
+   },
+   "comparators": {
+    "E": "gating (harm comparator)",
+    "S0": "gating"
+   },
+   "rule_verdict": "harmful",
+   "conditions": {
+    "G-E": {
+     "kind": "gain",
+     "direction": "higher",
+     "margin": 0.02,
+     "lower": 0.0038570182026359187,
+     "upper": 0.01956300608379968,
+     "estimate": 0.0117100121432178,
+     "unchanged": 0.0
+    },
+    "G-S0": {
+     "kind": "gain",
+     "direction": "higher",
+     "margin": 0.02,
+     "lower": 0.0038570182026359187,
+     "upper": 0.01956300608379968,
+     "estimate": 0.0117100121432178
+    },
+    "B-GROW": {
+     "kind": "budget",
+     "direction": "lower",
+     "margin": 1.25,
+     "lower": 1.2646427804609177,
+     "upper": 1.2897962654754778,
+     "estimate": 1.2772195229681977
+    }
+   },
+   "share": 1.0,
+   "queued": 839,
+   "registration": "an upper bound below -0.02, or growth against E with its lower bound above 1.25",
+   "growth_minus_S0": {
+    "difference": 0.02158789752650181,
+    "label": null
+   }
+  },
+  "V50": {
+   "verdict": "harmful",
+   "decided_by": [
+    "B-GROW"
+   ],
+   "candidate_read": true,
+   "fault": null,
+   "reasons": {
+    "G-E": "gain neither shown at the useful size nor excluded",
+    "G-S0": "gain neither shown at the useful size nor excluded",
+    "B-GROW": "over its cap"
+   },
+   "comparators": {
+    "E": "gating (harm comparator)",
+    "S0": "gating"
+   },
+   "rule_verdict": "harmful",
+   "conditions": {
+    "G-E": {
+     "kind": "gain",
+     "direction": "higher",
+     "margin": 0.02,
+     "lower": 0.000711877229649693,
+     "upper": 0.021950397796705788,
+     "estimate": 0.01133113751317774,
+     "unchanged": 0.0
+    },
+    "G-S0": {
+     "kind": "gain",
+     "direction": "higher",
+     "margin": 0.02,
+     "lower": 0.000711877229649693,
+     "upper": 0.021950397796705788,
+     "estimate": 0.01133113751317774
+    },
+    "B-GROW": {
+     "kind": "budget",
+     "direction": "lower",
+     "margin": 1.25,
+     "lower": 1.265712198070867,
+     "upper": 1.2908249044026312,
+     "estimate": 1.278268551236749
+    }
+   },
+   "share": 1.0,
+   "queued": 1679,
+   "registration": "an upper bound below -0.02, or growth against E with its lower bound above 1.25",
+   "growth_minus_S0": {
+    "difference": 0.022636925795053164,
+    "label": null
+   }
+  }
+ },
+ "table": {
+  "E": {
+   "instances": 60,
+   "PA": 0.6549480261587064,
+   "tasks_day": {
+    "refresh": 2454,
+    "curiosity": 155,
+    "idle": 330
+   },
+   "tasks_night": 0,
+   "used_later": {
+    "written": 0,
+    "used_later": 0
+   }
+  },
+  "S0": {
+   "instances": 60,
+   "PA": 0.6549480261587064,
+   "tasks_day": {
+    "refresh": 2454,
+    "curiosity": 155,
+    "idle": 330
+   },
+   "tasks_night": 0,
+   "used_later": {
+    "written": 0,
+    "used_later": 0
+   },
+   "PA_minus_E": {
+    "estimate": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   },
+   "growth_vs_E": {
+    "estimate": 1.255631625441696,
+    "lower": 1.2484876138495993,
+    "upper": 1.2627756370337926
+   },
+   "displaced": {
+    "total": 0,
+    "by_kind": {}
+   }
+  },
+  "R": {
+   "instances": 60,
+   "PA": 0.7720758184807366,
+   "tasks_day": {},
+   "tasks_night": 0,
+   "caveat": "R is a generator-side reference, not a product policy (no admission, cooldown, refusal or allowance count; it sees link pages at each birth): a difference to R is not a like-for-like policy comparison (AUDIT_SLEEP section 8)"
+  },
+  "V0": {
+   "instances": 60,
+   "PA": 0.6549480261587064,
+   "tasks_day": {
+    "refresh": 2454,
+    "curiosity": 155,
+    "idle": 330
+   },
+   "tasks_night": 0,
+   "used_later": {
+    "written": 0,
+    "used_later": 0
+   },
+   "PA_minus_E": {
+    "estimate": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   },
+   "PA_minus_S0": {
+    "estimate": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   },
+   "growth_vs_E": {
+    "estimate": 1.2547482332155475,
+    "lower": 1.247640234963799,
+    "upper": 1.2618587246890933
+   },
+   "displaced": {
+    "total": 0,
+    "by_kind": {}
+   },
+   "growth_vs_S0": {
+    "estimate": 0.999296455896579,
+    "lower": 0.9979856044365668,
+    "upper": 1.0005688535950015
+   },
+   "growth_minus_S0": {
+    "difference": -0.0008833922261484162,
+    "label": "inside the run-to-run wobble"
+   },
+   "opportunity": {
+    "instances": 0,
+    "share": 0.0,
+    "cycles": 0
+   },
+   "sleep_queued": 0,
+   "planted_queued": 0,
+   "growth_by_table_per_cycle": {
+    "deletion_log": {
+     "rows": 0.64,
+     "bytes": 0.0
+    },
+    "imagined": {
+     "rows": 1.0,
+     "bytes": 585.143
+    },
+    "imagined_forgotten": {
+     "rows": 1.0,
+     "bytes": 0.0
+    },
+    "meta": {
+     "rows": 0.071,
+     "bytes": 0.0
+    },
+    "pending": {
+     "rows": 0.912,
+     "bytes": 380.343
+    },
+    "sleep_cycles": {
+     "rows": 2.429,
+     "bytes": 6480.457
+    },
+    "sleep_snapshots": {
+     "rows": 1.0,
+     "bytes": 1462.857
+    },
+    "sleep_steps": {
+     "rows": 36.0,
+     "bytes": 14823.619
+    },
+    "web_claim_links": {
+     "rows": 55.621,
+     "bytes": 16432.762
+    },
+    "web_claims": {
+     "rows": 23.908,
+     "bytes": 18446.629
+    },
+    "web_events": {
+     "rows": 26.39,
+     "bytes": 8743.01
+    },
+    "web_feedback": {
+     "rows": 4.708,
+     "bytes": 1145.905
+    },
+    "web_forgotten": {
+     "rows": 0.14,
+     "bytes": 0.0
+    },
+    "web_hypotheses": {
+     "rows": 2.994,
+     "bytes": 2579.505
+    },
+    "web_hypothesis_details": {
+     "rows": 2.994,
+     "bytes": 2072.381
+    },
+    "web_knowledge": {
+     "rows": 2.506,
+     "bytes": 4920.076
+    },
+    "web_metrics": {
+     "rows": 2.437,
+     "bytes": 1141.029
+    },
+    "web_predictions": {
+     "rows": 6.08,
+     "bytes": 4330.057
+    },
+    "web_premises": {
+     "rows": 15.871,
+     "bytes": 2984.229
+    },
+    "web_rechecks": {
+     "rows": 0.925,
+     "bytes": 0.0
+    },
+    "web_sources": {
+     "rows": 23.869,
+     "bytes": 9606.095
+    },
+    "web_strategies": {
+     "rows": 0.048,
+     "bytes": 0.0
+    },
+    "web_tasks": {
+     "rows": 5.499,
+     "bytes": 14389.638
+    }
+   }
+  },
+  "V25": {
+   "instances": 60,
+   "PA": 0.6666580383019242,
+   "tasks_day": {
+    "refresh": 1881,
+    "idle": 217,
+    "curiosity": 2
+   },
+   "tasks_night": 839,
+   "used_later": {
+    "written": 204,
+    "used_later": 41
+   },
+   "PA_minus_E": {
+    "estimate": 0.0117100121432178,
+    "lower": 0.0038570182026359187,
+    "upper": 0.01956300608379968,
+    "alpha_lower": 0.0125,
+    "alpha_upper": 0.0125,
+    "n": 60
+   },
+   "PA_minus_S0": {
+    "estimate": 0.0117100121432178,
+    "lower": 0.0038570182026359187,
+    "upper": 0.01956300608379968,
+    "alpha_lower": 0.0125,
+    "alpha_upper": 0.0125,
+    "n": 60
+   },
+   "growth_vs_E": {
+    "estimate": 1.2772195229681977,
+    "lower": 1.2646427804609177,
+    "upper": 1.2897962654754778
+   },
+   "displaced": {
+    "total": 2358,
+    "by_kind": {
+     "refresh": 2090,
+     "curiosity": 155,
+     "idle": 113
+    }
+   },
+   "growth_vs_S0": {
+    "estimate": 1.0171928590273505,
+    "lower": 1.0095718987210016,
+    "upper": 1.0247531943310872
+   },
+   "growth_minus_S0": {
+    "difference": 0.02158789752650181,
+    "label": null
+   },
+   "opportunity": {
+    "instances": 60,
+    "share": 1.0,
+    "cycles": 839
+   },
+   "sleep_queued": 839,
+   "planted_queued": 0,
+   "growth_by_table_per_cycle": {
+    "deletion_log": {
+     "rows": 0.638,
+     "bytes": 0.0
+    },
+    "imagined": {
+     "rows": 1.0,
+     "bytes": 585.143
+    },
+    "imagined_forgotten": {
+     "rows": 1.0,
+     "bytes": 0.0
+    },
+    "meta": {
+     "rows": 0.071,
+     "bytes": 0.0
+    },
+    "pending": {
+     "rows": 1.04,
+     "bytes": 458.362
+    },
+    "sleep_agenda": {
+     "rows": 0.755,
+     "bytes": 0.0
+    },
+    "sleep_cycles": {
+     "rows": 2.429,
+     "bytes": 7709.257
+    },
+    "sleep_snapshots": {
+     "rows": 1.0,
+     "bytes": 1462.857
+    },
+    "sleep_steps": {
+     "rows": 36.0,
+     "bytes": 15233.219
+    },
+    "web_claim_links": {
+     "rows": 53.714,
+     "bytes": 16086.552
+    },
+    "web_claims": {
+     "rows": 24.181,
+     "bytes": 18724.571
+    },
+    "web_events": {
+     "rows": 26.71,
+     "bytes": 9713.371
+    },
+    "web_feedback": {
+     "rows": 4.586,
+     "bytes": 1165.41
+    },
+    "web_forgotten": {
+     "rows": 0.138,
+     "bytes": 0.0
+    },
+    "web_hypotheses": {
+     "rows": 2.577,
+     "bytes": 2394.21
+    },
+    "web_hypothesis_details": {
+     "rows": 2.577,
+     "bytes": 1862.705
+    },
+    "web_knowledge": {
+     "rows": 2.564,
+     "bytes": 4715.276
+    },
+    "web_metrics": {
+     "rows": 2.133,
+     "bytes": 1063.01
+    },
+    "web_predictions": {
+     "rows": 5.589,
+     "bytes": 4198.4
+    },
+    "web_premises": {
+     "rows": 14.901,
+     "bytes": 2852.571
+    },
+    "web_rechecks": {
+     "rows": 0.839,
+     "bytes": 0.0
+    },
+    "web_sources": {
+     "rows": 24.117,
+     "bytes": 9762.133
+    },
+    "web_strategies": {
+     "rows": 0.065,
+     "bytes": 0.0
+    },
+    "web_tasks": {
+     "rows": 5.499,
+     "bytes": 14521.295
+    }
+   },
+   "word": "harmful"
+  },
+  "V50": {
+   "instances": 60,
+   "PA": 0.6662791636718841,
+   "tasks_day": {
+    "refresh": 1140,
+    "idle": 120
+   },
+   "tasks_night": 1679,
+   "used_later": {
+    "written": 341,
+    "used_later": 35
+   },
+   "PA_minus_E": {
+    "estimate": 0.01133113751317774,
+    "lower": 0.000711877229649693,
+    "upper": 0.021950397796705788,
+    "alpha_lower": 0.0125,
+    "alpha_upper": 0.0125,
+    "n": 60
+   },
+   "PA_minus_S0": {
+    "estimate": 0.01133113751317774,
+    "lower": 0.000711877229649693,
+    "upper": 0.021950397796705788,
+    "alpha_lower": 0.0125,
+    "alpha_upper": 0.0125,
+    "n": 60
+   },
+   "growth_vs_E": {
+    "estimate": 1.278268551236749,
+    "lower": 1.265712198070867,
+    "upper": 1.2908249044026312
+   },
+   "displaced": {
+    "total": 2708,
+    "by_kind": {
+     "refresh": 2343,
+     "curiosity": 155,
+     "idle": 210
+    }
+   },
+   "growth_vs_S0": {
+    "estimate": 1.0180283176501628,
+    "lower": 1.0106495660038515,
+    "upper": 1.025407069296474
+   },
+   "growth_minus_S0": {
+    "difference": 0.022636925795053164,
+    "label": null
+   },
+   "opportunity": {
+    "instances": 60,
+    "share": 1.0,
+    "cycles": 840
+   },
+   "sleep_queued": 1679,
+   "planted_queued": 0,
+   "growth_by_table_per_cycle": {
+    "deletion_log": {
+     "rows": 0.638,
+     "bytes": 0.0
+    },
+    "imagined": {
+     "rows": 1.0,
+     "bytes": 585.143
+    },
+    "imagined_forgotten": {
+     "rows": 1.0,
+     "bytes": 0.0
+    },
+    "meta": {
+     "rows": 0.071,
+     "bytes": 0.0
+    },
+    "pending": {
+     "rows": 1.096,
+     "bytes": 458.362
+    },
+    "sleep_agenda": {
+     "rows": 1.317,
+     "bytes": 282.819
+    },
+    "sleep_cycles": {
+     "rows": 2.429,
+     "bytes": 7977.448
+    },
+    "sleep_snapshots": {
+     "rows": 1.0,
+     "bytes": 1462.857
+    },
+    "sleep_steps": {
+     "rows": 36.0,
+     "bytes": 15779.352
+    },
+    "web_claim_links": {
+     "rows": 50.821,
+     "bytes": 15325.867
+    },
+    "web_claims": {
+     "rows": 24.479,
+     "bytes": 18914.743
+    },
+    "web_events": {
+     "rows": 25.674,
+     "bytes": 10459.429
+    },
+    "web_feedback": {
+     "rows": 4.6,
+     "bytes": 1155.657
+    },
+    "web_forgotten": {
+     "rows": 0.138,
+     "bytes": 0.0
+    },
+    "web_hypotheses": {
+     "rows": 2.017,
+     "bytes": 2082.133
+    },
+    "web_hypothesis_details": {
+     "rows": 2.017,
+     "bytes": 1570.133
+    },
+    "web_knowledge": {
+     "rows": 2.539,
+     "bytes": 4539.733
+    },
+    "web_metrics": {
+     "rows": 1.611,
+     "bytes": 809.448
+    },
+    "web_predictions": {
+     "rows": 4.835,
+     "bytes": 3832.686
+    },
+    "web_premises": {
+     "rows": 13.18,
+     "bytes": 2608.762
+    },
+    "web_rechecks": {
+     "rows": 0.721,
+     "bytes": 0.0
+    },
+    "web_sources": {
+     "rows": 24.389,
+     "bytes": 9849.905
+    },
+    "web_strategies": {
+     "rows": 0.065,
+     "bytes": 0.0
+    },
+    "web_tasks": {
+     "rows": 5.499,
+     "bytes": 14906.514
+    }
+   },
+   "word": "harmful"
+  },
+  "Z": {
+   "instances": 60,
+   "PA": 0.6549480261587064,
+   "tasks_day": {
+    "refresh": 2454,
+    "curiosity": 155,
+    "idle": 330
+   },
+   "tasks_night": 0,
+   "used_later": {
+    "written": 0,
+    "used_later": 0
+   },
+   "PA_minus_E": {
+    "estimate": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   },
+   "PA_minus_S0": {
+    "estimate": 0.0,
+    "lower": 0.0,
+    "upper": 0.0
+   },
+   "growth_vs_E": {
+    "estimate": 1.2561837455830387,
+    "lower": 1.248840521731114,
+    "upper": 1.2635269694349633
+   },
+   "displaced": {
+    "total": 0,
+    "by_kind": {}
+   },
+   "growth_vs_S0": {
+    "estimate": 1.0004397150646382,
+    "lower": 0.9991098425547139,
+    "upper": 1.0017695875745625
+   },
+   "growth_minus_S0": {
+    "difference": 0.0005521201413427601,
+    "label": "inside the run-to-run wobble"
+   },
+   "opportunity": {
+    "instances": 0,
+    "share": 0.0,
+    "cycles": 0
+   },
+   "sleep_queued": 0,
+   "planted_queued": 0,
+   "growth_by_table_per_cycle": {
+    "deletion_log": {
+     "rows": 0.64,
+     "bytes": 0.0
+    },
+    "imagined": {
+     "rows": 1.0,
+     "bytes": 585.143
+    },
+    "imagined_forgotten": {
+     "rows": 1.0,
+     "bytes": 0.0
+    },
+    "meta": {
+     "rows": 0.071,
+     "bytes": 0.0
+    },
+    "pending": {
+     "rows": 0.912,
+     "bytes": 380.343
+    },
+    "sleep_cycles": {
+     "rows": 2.429,
+     "bytes": 6480.457
+    },
+    "sleep_snapshots": {
+     "rows": 1.0,
+     "bytes": 1462.857
+    },
+    "sleep_steps": {
+     "rows": 36.0,
+     "bytes": 14852.876
+    },
+    "web_claim_links": {
+     "rows": 55.621,
+     "bytes": 16423.01
+    },
+    "web_claims": {
+     "rows": 23.908,
+     "bytes": 18500.267
+    },
+    "web_events": {
+     "rows": 26.39,
+     "bytes": 8762.514
+    },
+    "web_feedback": {
+     "rows": 4.708,
+     "bytes": 1145.905
+    },
+    "web_forgotten": {
+     "rows": 0.14,
+     "bytes": 0.0
+    },
+    "web_hypotheses": {
+     "rows": 2.994,
+     "bytes": 2579.505
+    },
+    "web_hypothesis_details": {
+     "rows": 2.994,
+     "bytes": 2072.381
+    },
+    "web_knowledge": {
+     "rows": 2.506,
+     "bytes": 4920.076
+    },
+    "web_metrics": {
+     "rows": 2.437,
+     "bytes": 1141.029
+    },
+    "web_predictions": {
+     "rows": 6.08,
+     "bytes": 4330.057
+    },
+    "web_premises": {
+     "rows": 15.871,
+     "bytes": 2984.229
+    },
+    "web_rechecks": {
+     "rows": 0.925,
+     "bytes": 0.0
+    },
+    "web_sources": {
+     "rows": 23.869,
+     "bytes": 9640.229
+    },
+    "web_strategies": {
+     "rows": 0.048,
+     "bytes": 0.0
+    },
+    "web_tasks": {
+     "rows": 5.499,
+     "bytes": 14389.638
+    }
+   }
+  },
+  "P": {
+   "instances": 60,
+   "PA": 0.6168867859495489,
+   "tasks_day": {
+    "refresh": 1140,
+    "idle": 120
+   },
+   "tasks_night": 1680,
+   "used_later": {
+    "written": 208,
+    "used_later": 3
+   },
+   "PA_minus_E": {
+    "estimate": -0.03806124020915736,
+    "lower": -0.048372675086215275,
+    "upper": -0.027749805332099444
+   },
+   "PA_minus_S0": {
+    "estimate": -0.03806124020915736,
+    "lower": -0.048372675086215275,
+    "upper": -0.027749805332099444
+   },
+   "growth_vs_E": {
+    "estimate": 1.246411219081272,
+    "lower": 1.2344860543649379,
+    "upper": 1.258336383797606
+   },
+   "displaced": {
+    "total": 2729,
+    "by_kind": {
+     "refresh": 2343,
+     "curiosity": 155,
+     "idle": 231
+    }
+   },
+   "growth_vs_S0": {
+    "estimate": 0.9926567584205436,
+    "lower": 0.9841615278382492,
+    "upper": 1.0010379328228745
+   },
+   "growth_minus_S0": {
+    "difference": -0.009220406360423983,
+    "label": null
+   },
+   "opportunity": {
+    "instances": 60,
+    "share": 1.0,
+    "cycles": 840
+   },
+   "sleep_queued": 1680,
+   "planted_queued": 1680,
+   "growth_by_table_per_cycle": {
+    "deletion_log": {
+     "rows": 0.642,
+     "bytes": 0.0
+    },
+    "imagined": {
+     "rows": 1.0,
+     "bytes": 585.143
+    },
+    "imagined_forgotten": {
+     "rows": 1.0,
+     "bytes": 0.0
+    },
+    "meta": {
+     "rows": 0.071,
+     "bytes": 0.0
+    },
+    "pending": {
+     "rows": 0.901,
+     "bytes": 370.59
+    },
+    "sleep_agenda": {
+     "rows": 1.219,
+     "bytes": 175.543
+    },
+    "sleep_cycles": {
+     "rows": 2.429,
+     "bytes": 8016.457
+    },
+    "sleep_snapshots": {
+     "rows": 1.0,
+     "bytes": 1462.857
+    },
+    "sleep_steps": {
+     "rows": 36.0,
+     "bytes": 15920.762
+    },
+    "web_claim_links": {
+     "rows": 49.686,
+     "bytes": 14882.133
+    },
+    "web_claims": {
+     "rows": 23.777,
+     "bytes": 18319.848
+    },
+    "web_events": {
+     "rows": 25.505,
+     "bytes": 10357.029
+    },
+    "web_feedback": {
+     "rows": 4.683,
+     "bytes": 1131.276
+    },
+    "web_forgotten": {
+     "rows": 0.142,
+     "bytes": 0.0
+    },
+    "web_hypotheses": {
+     "rows": 1.985,
+     "bytes": 2028.495
+    },
+    "web_hypothesis_details": {
+     "rows": 1.985,
+     "bytes": 1492.114
+    },
+    "web_knowledge": {
+     "rows": 2.306,
+     "bytes": 4369.067
+    },
+    "web_metrics": {
+     "rows": 1.696,
+     "bytes": 804.571
+    },
+    "web_predictions": {
+     "rows": 4.581,
+     "bytes": 3715.657
+    },
+    "web_premises": {
+     "rows": 12.444,
+     "bytes": 2506.362
+    },
+    "web_rechecks": {
+     "rows": 0.724,
+     "bytes": 0.0
+    },
+    "web_sources": {
+     "rows": 23.77,
+     "bytes": 9625.6
+    },
+    "web_strategies": {
+     "rows": 0.042,
+     "bytes": 0.0
+    },
+    "web_tasks": {
+     "rows": 5.5,
+     "bytes": 14023.924
+    }
+   }
+  }
+ },
+ "reading": "fallback",
+ "reading_from": "this record's E held-link share against the link floor",
+ "failures": [],
+ "complete": 60,
+ "dropped": 0,
+ "controls": {
+  "X-V0": {
+   "kind": "control",
+   "direction": "lower",
+   "margin": 0.0,
+   "lower": 0.0,
+   "upper": 0.0,
+   "estimate": 0.0
+  },
+  "X-Z": {
+   "kind": "control",
+   "direction": "lower",
+   "margin": 0.0,
+   "lower": 0.0,
+   "upper": 0.0,
+   "estimate": 0.0
+  },
+  "X-P": {
+   "kind": "control",
+   "direction": "higher",
+   "margin": 1.0,
+   "lower": 1680.0,
+   "upper": 1680.0,
+   "estimate": 1680.0
+  }
+ },
+ "controls_failed": [],
+ "controls_missing": [],
+ "P_queued_share": 1.0
+}
