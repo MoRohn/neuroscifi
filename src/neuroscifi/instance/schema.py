@@ -1093,6 +1093,10 @@ LEARNING_JSON_WORDS = tuple(dict.fromkeys((
     # payloads and training records
     "threshold", "weights", "parameters", "region", "stratum", "action", "scope_kind", "loss", "steps", "divergence",
     "sha256", "base_sha256",
+    # the practice search, its fresh-process test and the keep rule (learning/candidate.py, RECURSIVE R3-A2): a
+    # design's generic arm, a test's retention and interruptions, a rejection's observation and its words
+    "generic", "retention", "interruptions", "observation", "defer_everything", "more_variants", "larger_gain",
+    "new_outcomes", "earlier_sets_kept", "fewer_interruptions", "test_completes",
     # values
     *LEARNING_STRATA, *LEARNING_REGIONS, *LEARNING_SCOPE_KINDS, *LEARNING_ACTIONS, *LEARNING_RULES,
     *LEARNING_EXPERIMENT_KINDS, *LEARNING_EXECUTIONS, *LEARNING_RESULT_WORDS, "v1", "v2", "v3", "abrupt", "paired",
