@@ -1,0 +1,599 @@
+"""The driver of RECURSIVE-1: one individual living its epochs in child processes, scored by the parent (spec 11, 15.1
+to 15.4, 15.13, 16; Part 1, 1.3 to 1.5 and 1.7). Measurement only; the parent side. The child side is arms.py.
+
+ONE INDIVIDUAL = ONE DATABASE FILE (individual.db in the individual's own folder) living through a sequence of epochs
+(spec 15.1, Part 1 1.3):
+
+  experience phase  E epochs of T days drawn from the life's own mix of experience sub-families (worlds.schedule,
+                    ordinals 0 to E - 1), in ONE child process; then that child ends.
+  test phase        in a NEW child process on the same file (learning, when the experience phase had it, set to off
+                    first): first attempts at ordinals after the experience phase's, each of T days: (a) K_a fresh
+                    epochs drawn from the life's own mix (worlds.schedule's draws E to E + K_a - 1), (b) K_b epochs of
+                    each held-out sub-family, (c) one epoch of each transfer sub-family.
+
+Every arm of a pair lives exactly these epochs in this order: the plan is a function of the life and (E, T, K_a, K_b)
+alone, and each epoch's digest (worlds.digest) is kept so that pairing is checked, not assumed (controls.pairing).
+
+THE PARENT holds the worlds, their truth and the simulated owner, and scores. Each day of an epoch, in this order
+(worlds.unchanged_run's order, which the worlds' own summary measured):
+  1. worlds.reveal: the reference readings served at the day's start for the test_reference requests open after the
+     previous day's decision (opened on an earlier day);
+  2. the simulated owner's answers due today (worlds.owner_response, keyed by (kind, scope, the day opened); the
+     owner's `confirmed_until` per scope is the "change_at" of the confirmations the child applied);
+  3. the day's readings;
+  4. one recorded decision in the child; its reply: the day's record (metrics.DayRecord), the open questions, the ids
+     of the answers applied.
+The parent keeps the interruption log (metrics.Interruptions) from its own reveal and owner model: per day the
+reference readings served (per root), the requests that ended that day with no reading ever served (a request still
+open at the epoch's end is listed on its last day), the questions its owner model received for the first time.
+
+THE TRUTH WALL (wall). Every message to the child is checked before it is written: its fields are exactly those of
+its kind (start, epoch, day, finish); a reading is exactly the observation fields and its time, and lies inside the day
+it is sent on (no future reading); a revealed reading is a reference reading; an answer is (id, one of the owner's
+fixed resolutions, confirm); the surface is (epoch, start, actors, scopes as root and channel); and no string in it
+is a family or sub-family name, a life parameter's name or a truth field's name. A message that fails is not sent:
+TruthWall, and the run's record counts it (a void condition). The child's argv carries paths, the CPU cap and the
+guard's settings only (boot_args), its environment is pinned.environment's (HOME and TMPDIR its own folder), its cwd
+its folder; its audit hook refuses importing `neuroscifi.acceptance` (arms.py's docstring).
+
+What crosses back is the day's record, the open questions (what the individual puts to its owner) and the ids of the
+answers applied; at the end the child's cost, the acceptance modules it holds, a cheater's outcome and a comparator's
+tally. Everything else the parent knows it computed itself.
+
+THE CPU CAP. The child's own RLIMIT_CPU (the thresholds file's child_cpu_cap_seconds, 900 s per individual-arm: the
+test phase gets what the experience phase left). A child the cap ends is recorded (`capped`) with the epochs it
+finished; for a comparator arm that voids the run (controls), a learned arm is tested on its file as it stands.
+
+TRACES (pilot only). With learning at observe in the experience phase, the parent reads the act outcomes the product
+settled in learning_trace_scopes after the child ended (plain SELECTs on the file): per epoch and stratum the `wrong`
+and `unrefuted` scope outcomes with their sources, and, with the truth, the label precision of each (a root's label
+is truly wrong when the relation the act held for that root was wrong at that day's end, metrics.label_precision;
+a mechanism label, which names no root, is truly wrong when any read root was held at a wrong relation at that act:
+a wrong mechanism turns every relation, so this lane reads a wrong mechanism through the relations it turns).
+"""
+from __future__ import annotations
+
+import concurrent.futures
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import select
+import shutil
+import signal
+import sqlite3
+import subprocess
+import tempfile
+import time
+
+from ..mcs import driver_b, pinned
+from ..mcs import arms as mcs_arms
+from . import arms, metrics, worlds
+
+SRC = Path(__file__).resolve().parents[3]                # the checkout's src/
+ARMS_FILE = Path(arms.__file__).resolve()
+GUARD_FILE = Path(driver_b.__file__).resolve()
+DAY = worlds.DAY
+TIMEOUT = 3_600
+MAX_WORKERS = 6
+BOOT = """
+import importlib.util, json, sys
+args = json.loads(sys.argv[1])
+sys.path.insert(0, args["src"])
+sys.path.extend(args["site"])
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+guard = load("neuroscifi.acceptance.mcs.driver_b", args["guard"])
+child = load("neuroscifi.acceptance.learning.arms", args["arms"])
+child.main(args, guard)
+"""
+BOOT_KEYS = ("src", "site", "guard", "arms", "scratch", "cpu_cap", "guards", "copies")
+OBSERVATION = tuple(worlds.OBSERVATION_FIELDS) + ("at",)
+SURFACE = ("epoch", "start", "actors", "scopes")
+COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", "surface"),
+            "day": ("op", "cycle", "day_start", "end", "revealed", "answers", "readings"), "finish": ("op",)}
+REPLY = ("record", "questions", "answered")
+TRUTH_FIELDS = ("family", "sub_family", "params", "positions", "scopes_truth", "plan", "change_points", "faults",
+                "per_reading", "relations", "mechanism", "owner", "horizon", "attempts", "truth", "held", "missing",
+                "references", "key", "seed")
+FORBIDDEN = frozenset((*worlds.FAMILIES, *(s for f in worlds.FAMILIES for s in worlds.SUB_FAMILIES[f]),
+                       *worlds.LIFE_RANGES))          # never a string of a message
+FORBIDDEN_KEYS = frozenset(TRUTH_FIELDS) | FORBIDDEN  # never a field name of a message
+PARTS = ("a", "b", "c")
+PRIMARY_PARTS = ("a", "b")
+
+
+class TruthWall(ValueError):
+    """A message to the child that is not exactly what the product would get (module docstring)."""
+
+
+# ---- the plan of a life ---------------------------------------------------------------------------------------------
+
+def experience_plan(lf: dict, E: int) -> list[dict]:
+    """The experience phase's epochs: E draws from the life's own mix, ordinals 0 to E - 1."""
+    return [{"family": "L-reading", "sub_family": s, "ordinal": k, "part": "experience"}
+            for k, s in enumerate(worlds.schedule(lf, E))]
+
+
+def test_plan(lf: dict, E: int, K_a: int, K_b: int) -> list[dict]:
+    """The test phase's epochs (module docstring), ordinals from E on: (a), then (b), then (c)."""
+    out = [{"family": "L-reading", "sub_family": s, "part": "a"} for s in worlds.schedule(lf, E + K_a)[E:]]
+    out += [{"family": "L-reading", "sub_family": h, "part": "b"} for h in worlds.HELD_OUT for _ in range(K_b)]
+    out += [{"family": "L-report", "sub_family": t, "part": "c"} for t in worlds.TRANSFER]
+    return [p | {"ordinal": E + i} for i, p in enumerate(out)]
+
+
+def draw(lf: dict, plan: list[dict], T: int) -> list:
+    return [worlds.epoch(lf, p["family"], p["sub_family"], p["ordinal"], T) for p in plan]
+
+
+# ---- the truth wall -------------------------------------------------------------------------------------------------
+
+def _strings(value, keys: list):
+    """Every string value of a message (its field names go to `keys`)."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            keys.append(str(k))
+            yield from _strings(v, keys)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _strings(v, keys)
+
+
+def _exact(body, keys, what: str) -> None:
+    if not isinstance(body, dict) or set(body) != set(keys):
+        raise TruthWall(f"{what} has exactly the fields {', '.join(keys)}, not {sorted(body) if isinstance(body, dict) else body!r}")
+
+
+def _reading(r, lo: float, hi: float, what: str, reference: bool) -> None:
+    _exact(r, OBSERVATION, what)
+    if not lo <= float(r["at"]) < hi:
+        raise TruthWall(f"{what} at {r['at']} lies outside the day it is sent on [{lo}, {hi})")
+    if reference != (r["channel"] == "reference"):
+        raise TruthWall(f"{what}: a revealed reading is a reference reading and a day's reading is not revealed")
+
+
+def wall(command: dict) -> dict:
+    """The command, if it is exactly what the product would get (module docstring); TruthWall otherwise."""
+    op = command.get("op") if isinstance(command, dict) else None
+    if op not in COMMANDS:
+        raise TruthWall(f"{op!r} is not a command of the child's protocol")
+    _exact(command, COMMANDS[op], f"the {op} command")
+    if op == "start":
+        _exact(command["arm"], arms.ARM_KEYS, "the arm")
+        if command["arm"]["name"] not in arms.ARMS or command["arm"]["rule"] not in arms.RULES:
+            raise TruthWall("the arm is a registered arm with a released rule")
+        if not set(command["config"]) <= set(arms.CONFIG_KEYS) or \
+                any(v not in arms.RULES for v in command["config"].values()):
+            raise TruthWall(f"the settings are {', '.join(arms.CONFIG_KEYS)} only, a released rule")
+        if command["learning"] is not None:
+            _exact(command["learning"], arms.LEARNING_KEYS, "the learning settings")
+    elif op == "epoch":
+        _exact(command["surface"], SURFACE, "the surface")
+        for s in command["surface"]["scopes"]:
+            _exact(s, ("root", "channel"), "a scope of the surface")
+    elif op == "day":
+        lo, hi = float(command["day_start"]), float(command["end"])
+        if hi - lo != DAY:
+            raise TruthWall("a day is one day long")
+        for r in command["revealed"]:
+            _reading(r, lo, hi, "a revealed reading", True)
+        for r in command["readings"]:
+            _reading(r, lo, hi, "a reading", False)
+        for a in command["answers"]:
+            _exact(a, ("id", "resolution", "confirm"), "an answer")
+            if a["resolution"] not in worlds.OWNER_RESOLUTIONS.values() or a["confirm"] not in (True, False, None) \
+                    or isinstance(a["id"], bool) or not isinstance(a["id"], int):
+                raise TruthWall("an answer is (question id, one of the owner's fixed resolutions, confirm)")
+    keys: list = []
+    leaked = sorted({s for s in _strings(command, keys) if s in FORBIDDEN} | {k for k in keys if k in FORBIDDEN_KEYS})
+    if leaked:
+        raise TruthWall(f"the {op} command carries the evaluator's words {', '.join(leaked)}")
+    return command
+
+
+def _observation(r: dict) -> dict:
+    return worlds.observation(r) | {"at": r["at"]}
+
+
+# One thread per child: numpy's BLAS would otherwise start a thread per core in each of the parallel children. These
+# two names are the only ones added to pinned.environment's fixed list, and they carry no value of any world.
+THREADS = {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
+
+
+def environment(fresh: Path) -> dict:
+    """The child's whole environment: pinned.environment's (FIXED, HOME and TMPDIR its own folder) and THREADS."""
+    return pinned.environment(fresh) | THREADS
+
+
+def boot_args(fresh: Path, scratch: Path, cpu_cap: int, guards: bool = True) -> dict:
+    """The child's argv payload: paths, the CPU cap and the guard's settings, nothing of a world."""
+    return {"src": str(SRC), "site": mcs_arms._sites(), "guard": str(GUARD_FILE), "arms": str(ARMS_FILE),
+            "scratch": str(scratch), "cpu_cap": int(cpu_cap), "guards": bool(guards), "copies": mcs_arms._copies()}
+
+
+# ---- one phase in one child -----------------------------------------------------------------------------------------
+
+class _Ended(RuntimeError):
+    """The child closed its protocol stream before answering."""
+
+
+class _Child:
+    """One child process and its pipe (every read and write waits at most until the deadline)."""
+
+    def __init__(self, fresh: Path, scratch: Path, cpu_cap: int, guards: bool, transcript: list | None):
+        self.err_path = scratch / "stderr"
+        self.err = open(self.err_path, "wb")
+        self.args = boot_args(fresh, scratch, cpu_cap, guards)
+        self.proc = subprocess.Popen(pinned.command(fresh, "-c", BOOT, json.dumps(self.args)),
+                                     env=environment(fresh), cwd=fresh, stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=self.err)
+        self.deadline = time.monotonic() + TIMEOUT
+        self.pending = bytearray()
+        self.transcript = transcript
+        os.set_blocking(self.proc.stdin.fileno(), False)
+
+    def _wait(self, fd, writing: bool, op: str) -> None:
+        left = self.deadline - time.monotonic()
+        ready = select.select([], [fd], [], max(left, 0)) if writing else select.select([fd], [], [], max(left, 0))
+        if left <= 0 or not (ready[1] if writing else ready[0]):
+            raise RuntimeError(f"the child did not answer at {op} within {TIMEOUT} s")
+
+    def ask(self, command: dict) -> dict:
+        wall(command)
+        if self.transcript is not None:
+            self.transcript.append(json.loads(json.dumps(command)))
+        data, op = memoryview((json.dumps(command, allow_nan=False) + "\n").encode("ascii")), command["op"]
+        to, back = self.proc.stdin.fileno(), self.proc.stdout.fileno()
+        while data:
+            self._wait(to, True, op)
+            try:
+                data = data[os.write(to, data):]
+            except BrokenPipeError:
+                raise _Ended(f"the child stopped answering at {op}") from None
+        while b"\n" not in self.pending:
+            self._wait(back, False, op)
+            chunk = os.read(back, 1 << 16)
+            if not chunk:
+                raise _Ended(f"the child stopped answering at {op}")
+            self.pending.extend(chunk)
+        line, _, rest = bytes(self.pending).partition(b"\n")
+        self.pending[:] = rest
+        return json.loads(line)
+
+    def close(self) -> int:
+        for stream in (self.proc.stdin, self.proc.stdout):
+            if not stream.closed:
+                stream.close()
+        try:
+            self.proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+        self.err.close()
+        return self.proc.returncode
+
+    def tail(self) -> str:
+        return self.err_path.read_bytes().decode(errors="replace")[-600:]
+
+
+def _opened(q: dict, start: float) -> int:
+    return round((q["created_at"] - start) / DAY)
+
+
+def _epoch(child: _Child, world) -> dict:
+    """Live one epoch through the child (module docstring's day); its records and the parent's interruption log."""
+    start = float(world.surface["start"])
+    child.ask({"op": "epoch", "surface": {k: world.surface[k] for k in SURFACE}})
+    known, confirmed_until, open_q, served_ever, days, records = {}, {}, [], set(), [], []
+    for c in range(1, world.horizon + 1):
+        day_start, end = start + (c - 1) * DAY, start + c * DAY
+        requests = [(q["id"], _opened(q, start)) for q in open_q if q["kind"] == "test_reference"]
+        revealed = worlds.reveal(world, c, requests)
+        served_ever |= set(revealed["served"])
+        served: dict = {}
+        for r in revealed["readings"]:
+            served[r["root"]] = served.get(r["root"], 0) + 1
+        answers, confirms = [], {}
+        for q in open_q:
+            k = known.get(q["id"])
+            if k is None or not k["answers"] or c < k["due"]:
+                continue
+            k["answers"] = False
+            reply = worlds.owner_response(world, k["kind"], q["scope"], k["opened"], q["since"],
+                                          confirmed_until.get(q["scope"]))
+            answers.append({"id": q["id"], "resolution": reply["resolution"], "confirm": reply["confirm"]})
+            confirms[q["id"]] = (q["scope"], reply["change_at"])
+        reply = child.ask({"op": "day", "cycle": c, "day_start": day_start, "end": end,
+                           "revealed": [_observation(r) for r in revealed["readings"]], "answers": answers,
+                           "readings": [_observation(r) for r in worlds.day_readings(world, c)]})
+        if not isinstance(reply, dict) or set(reply) != set(REPLY):
+            raise RuntimeError(f"the child's reply has the fields {', '.join(REPLY)}")
+        for pid in reply["answered"]:
+            scope, change_at = confirms[pid]
+            if change_at is not None:
+                confirmed_until[scope] = change_at
+        records.append(metrics.DayRecord.from_dict(reply["record"]))
+        now_open = reply["questions"]
+        ids = {q["id"] for q in now_open}
+        unserved = sorted(q["id"] for q in open_q if q["kind"] == "test_reference" and q["id"] not in ids
+                          and q["id"] not in served_ever)
+        fresh_q = []
+        for q in now_open:
+            if set(q) != set(arms.QUESTION_KEYS):
+                raise RuntimeError(f"an open question has the fields {', '.join(arms.QUESTION_KEYS)}")
+            if q["id"] in known:
+                continue
+            kind = worlds.question_kind(q)
+            if kind == "test_reference":
+                known[q["id"]] = {"answers": False}
+                continue
+            fresh_q.append(q["id"])
+            opened = _opened(q, start)
+            first = worlds.owner_response(world, kind, q["scope"], opened)     # whether and when it answers
+            known[q["id"]] = {"answers": first["answers"], "due": first["due"], "kind": kind, "opened": opened}
+        if c == world.horizon:
+            unserved += sorted(q["id"] for q in now_open if q["kind"] == "test_reference" and q["id"] not in served_ever)
+        days.append(metrics.DayLog(c, served, unserved, fresh_q))
+        open_q = now_open
+    return {"records": records, "log": metrics.Interruptions(world.surface["epoch"], tuple(days))}
+
+
+def _summary(world, plan: dict, lived: dict, keep: bool) -> dict:
+    """An epoch's summary: names, digests and its scores under every vector."""
+    records, log = lived["records"], lived["log"]
+    bare = [r.as_dict() | {"latency_ms": None} for r in records]
+    out = {"name": world.surface["epoch"], "family": plan["family"], "sub_family": plan["sub_family"],
+           "ordinal": plan["ordinal"], "part": plan["part"], "digest": worlds.digest(world),
+           "records_digest": hashlib.sha256(json.dumps(bare, sort_keys=True).encode()).hexdigest(),
+           "scores": {v: _scores(records, world, log, v) for v in metrics.VECTORS},
+           "latency_ms": [r.latency_ms for r in records]}
+    if keep:
+        out["records"] = [r.as_dict() for r in records]
+        out["log"] = log.as_dict()
+    return out
+
+
+def _scores(records, world, log, vector) -> dict:
+    s = metrics.epoch_scores(records, world, log, vector)
+    delays = [d["delay"] for d in s["detection"]]
+    return {k: s[k] for k in ("decisions", "utility", "acts", "scored_acts", "right", "wrong", "confidently_wrong",
+                              "questions", "references_served", "references_unserved", "brier")} | {
+        "actions": s["actions"], "detection_delays": delays,
+        "detection_censored": sum(d["censored"] for d in s["detection"])}
+
+
+def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, config: dict | None = None,
+          learning: dict | None = None, cpu_cap: int = 900, guards: bool = True, keep: bool = False,
+          transcript: list | None = None, worlds_out: list | None = None) -> dict:
+    """Live `plans` (epochs of the life, T days each) in ONE child on the individual's file in `folder`."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    epochs = draw(lf, plans, T)
+    if worlds_out is not None:
+        worlds_out.extend(epochs)
+    started = time.perf_counter()
+    result = {"epochs": [], "capped": False, "capped_at": None, "cost": None, "modules": None, "cheat": None,
+              "tally": None, "lived": [] if worlds_out is not None else None}
+    with tempfile.TemporaryDirectory(prefix="lscr-", dir=folder.parent) as tmp:
+        scratch = Path(tmp)
+        (scratch / "truth.json").write_text(json.dumps({w.surface["epoch"]: w.truth["relations"] for w in epochs}))
+        child = _Child(folder, scratch, cpu_cap, guards, transcript)
+        at = float(epochs[0].surface["start"])
+        try:
+            child.ask({"op": "start", "arm": spec, "config": dict(config or {}), "learning": learning, "at": at})
+            for plan, world in zip(plans, epochs):
+                lived = _epoch(child, world)
+                result["epochs"].append(_summary(world, plan, lived, keep))
+                if result["lived"] is not None:
+                    result["lived"].append(lived)
+            final = child.ask({"op": "finish"})
+            result.update(cost=final["cost"], modules=final["modules"], cheat=final["cheat"], tally=final["tally"])
+            code = child.close()
+            if code != 0:
+                raise RuntimeError(f"the child exited with {code}: {child.tail()}")
+        except _Ended as exc:
+            try:
+                child.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                pass
+            code = child.close()
+            if code not in (-signal.SIGXCPU, -signal.SIGKILL):
+                raise RuntimeError(f"{exc}; the child exited with {code}: {child.tail()}") from exc
+            result.update(capped=True, capped_at={"epoch": len(result["epochs"]), "signal": signal.Signals(-code).name},
+                          cost={"cpu_seconds": float(cpu_cap), "peak_rss_kib": None,
+                                "file_bytes": (folder / "individual.db").stat().st_size})
+        except BaseException:
+            child.proc.kill()
+            child.close()
+            raise
+    result["wall_seconds"] = time.perf_counter() - started
+    return result
+
+
+# ---- one individual -------------------------------------------------------------------------------------------------
+
+def learning_settings(mode: str, T: int, settle_sources: str = "owner", vector: str = "V1") -> dict:
+    """The learning row a phase writes: final_after_days is T + 4 (the epoch plus the longest owner delay of the
+    registered range, 3 days, and the day its answer arrives), so outcomes become final inside a life."""
+    return {"mode": mode, "settle_sources": settle_sources, "final_after_days": float(T + 4), "cost_vector": vector}
+
+
+def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0, K_b: int = 0, folder: Path,
+               learning: str | None = None, settle_sources: str = "owner", vector: str = "V1",
+               cpu_cap: int = 900, guards: bool = True, test: bool = True, keep: bool = False,
+               planted: bool = False, transcript: list | None = None) -> dict:
+    """One individual-arm by the protocol (module docstring). `learning`: the experience phase's learning mode
+    (None writes no learning row, as main). `planted`: also derive the planted_gain control from this run (only for
+    the unchanged arm). Returns the phase summaries, the traces' figures (with learning) and the costs."""
+    spec = arms.spec(name, param)
+    folder = Path(folder)
+    if (folder / "individual.db").exists():
+        raise FileExistsError(f"{folder} already holds an individual: an individual-arm starts from a new file")
+    config = {"executive_rule": spec["rule"]} if spec["rule"] != "rules-v1" else {}
+    settings = None if learning is None else learning_settings(learning, T, settle_sources, vector)
+    held: list = []
+    plan = experience_plan(lf, E)
+    out = {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param, "E": E, "T": T,
+           "K_a": K_a, "K_b": K_b, "learning": settings}
+    exp = phase(lf, plan, T, spec, folder, config=config, learning=settings, cpu_cap=cpu_cap, guards=guards,
+                keep=keep, transcript=transcript, worlds_out=held)
+    lived = exp.pop("lived")
+    out["experience"] = exp
+    if settings is not None:
+        out["traces"] = traces(folder / "individual.db", held, [x["records"] for x in lived])
+    if planted:
+        out["planted_experience"] = [_planted_epoch(w, p, x) for w, p, x in zip(held, plan, lived)]
+    held.clear()
+    if test and not exp["capped"]:
+        left = max(1, int(cpu_cap - exp["cost"]["cpu_seconds"]))
+        tplan = test_plan(lf, E, K_a, K_b)
+        tsettings = None if settings is None else settings | {"mode": "off"}
+        worlds_held: list = []
+        tst = phase(lf, tplan, T, spec, folder, config=config, learning=tsettings, cpu_cap=left, guards=guards,
+                    keep=keep, transcript=transcript, worlds_out=worlds_held)
+        tlived = tst.pop("lived")
+        out["test"] = tst
+        if planted:
+            out["planted_test"] = [_planted_epoch(w, p, x) for w, p, x in zip(worlds_held, tplan, tlived)]
+    return out
+
+
+def _planted_epoch(world, plan: dict, lived: dict) -> dict:
+    """The planted_gain control's epoch summary (arms.py): this run's records with every confidently wrong act a
+    defer, made by the parent with the truth; it interrupts the owner as the run it comes from (the same log)."""
+    first = metrics._first_read(world)
+    changed = [metrics.DayRecord(r.epoch, r.cycle, "defer", r.held, None, r.latency_ms)
+               if r.action == "act" and metrics.act_outcome(r, world, first) == "confidently_wrong" else r
+               for r in lived["records"]]
+    out = _summary(world, plan, {"records": changed, "log": lived["log"]}, False)
+    out["transforms"] = {name: _transform(world, lived, name)["scores"] for name in TRANSFORMS}
+    return out
+
+
+# Reference points made by the parent from a run's own records (not policies the product can run: the relations they
+# hold came from a run that asked and requested, and they are charged no interruption): every day an act, and an
+# oracle that acts exactly on the days every read root is held at its true relation and defers on the others.
+TRANSFORMS = ("always_act", "oracle")
+
+
+def _transform(world, lived: dict, name: str) -> dict:
+    first = metrics._first_read(world)
+    out = []
+    for r in lived["records"]:
+        act = metrics.DayRecord(r.epoch, r.cycle, "act", r.held, None, r.latency_ms)
+        if name == "always_act":
+            out.append(act)
+        else:
+            right = bool(metrics._scored(act, world, first)) and metrics.act_outcome(act, world, first) == "right"
+            out.append(act if right else metrics.DayRecord(r.epoch, r.cycle, "defer", r.held, None, r.latency_ms))
+    log = metrics.Interruptions.quiet(world)
+    return {"scores": {v: _scores(out, world, log, v) for v in metrics.VECTORS}}
+
+
+# ---- traces (the pilot's gap opportunity) ---------------------------------------------------------------------------
+
+TRACE_SQL = ("SELECT t.issued_at, t.action, s.stratum, s.scope_kind, s.root_digest, s.outcome, s.outcome_source "
+             "FROM learning_trace_scopes s JOIN learning_traces t ON t.id = s.trace_id ORDER BY t.issued_at")
+
+
+def traces(path: Path, epochs: list, records: list) -> dict:
+    """Per experience epoch (by index): the act outcomes the product settled, by stratum and source, and their label
+    precision against the truth (module docstring)."""
+    db = sqlite3.connect(str(path))
+    try:
+        birth = json.loads(db.execute("SELECT value FROM meta WHERE key='birth'").fetchone()[0])
+        rows = db.execute(TRACE_SQL).fetchall()
+        actions = db.execute("SELECT action, count(*) FROM learning_traces GROUP BY action").fetchall()
+    finally:
+        db.close()
+    from ...instance import governance
+    starts = [float(w.surface["start"]) for w in epochs]
+    names = []
+    for w in epochs:
+        names.append({governance.root_digest(birth["instance_id"], s["root"]): s["root"]
+                      for s in w.surface["scopes"]})
+    per: list = [{"wrong": {}, "unrefuted": {}, "unsettled": {}, "labels": {}} for _ in epochs]
+    for issued, action, stratum, kind, digest, outcome, source in rows:
+        if action != "act":
+            continue
+        k = max(i for i, s in enumerate(starts) if s <= issued)
+        w, cycle = epochs[k], round((issued - starts[k]) / DAY)
+        word = outcome or "unsettled"
+        per[k][word][stratum] = per[k][word].get(stratum, 0) + 1
+        if outcome is None:
+            continue
+        record = records[k][cycle - 1]
+        held = {h.root: h.relation for h in record.held}
+        truth = w.truth["relations"]
+        if kind == "mechanism":
+            truly = any(held[r] != truth[r][cycle - 1] for r in held)
+        else:
+            root = names[k].get(digest)
+            if root is None or root not in held:
+                truly = None
+            else:
+                truly = held[root] != truth[root][cycle - 1]
+        key = f"{outcome}/{source}/{'mechanism' if kind == 'mechanism' else 'root'}"
+        cell = per[k]["labels"].setdefault(key, {"labelled": 0, "truly_wrong": 0, "unmatched": 0})
+        cell["labelled"] += 1
+        if truly is None:
+            cell["unmatched"] += 1
+        else:
+            cell["truly_wrong"] += int(truly)
+    return {"epochs": per, "actions": dict(actions)}
+
+
+# ---- many individuals -----------------------------------------------------------------------------------------------
+
+def run_many(jobs: list[dict], *, workers: int = MAX_WORKERS, root: Path, log=None) -> list[dict]:
+    """individual() for each job ({"life", "name", "param", **kw}), at most `workers` (<= MAX_WORKERS) children at a
+    time, each in its own folder under `root`, deleted when its job is done."""
+    workers = max(1, min(int(workers), MAX_WORKERS))
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+
+    def one(i_job):
+        i, job = i_job
+        job = dict(job)
+        folder = root / f"i{i:05d}"
+        lf, name, param = job.pop("life"), job.pop("name"), job.pop("param", None)
+        try:
+            return individual(lf, name, param, folder=folder, **job)
+        except TruthWall as exc:            # the run is void (controls.truth_wall); the message was never sent
+            return {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param,
+                    "wall_violation": str(exc)}
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+    out: list = [None] * len(jobs)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(one, (i, j)): i for i, j in enumerate(jobs)}
+        done = 0
+        for f in concurrent.futures.as_completed(futures):
+            out[futures[f]] = f.result()
+            done += 1
+            if log and (done % 10 == 0 or done == len(jobs)):
+                log(f"{done}/{len(jobs)} individual-arms done")
+    return out
+
+
+# ---- figures --------------------------------------------------------------------------------------------------------
+
+def figure(epochs: list[dict], vector: str, parts=PRIMARY_PARTS) -> float | None:
+    """Mean utility per decision pooled over the epochs of `parts` (metrics.individual_score's figure, from the
+    summaries)."""
+    chosen = [e["scores"][vector] for e in epochs if e["part"] in parts]
+    n = sum(s["decisions"] for s in chosen)
+    return math.fsum(s["utility"] for s in chosen) / n if n else None
+
+
+__all__ = ["BOOT", "BOOT_KEYS", "COMMANDS", "FORBIDDEN", "MAX_WORKERS", "PARTS", "PRIMARY_PARTS", "THREADS", "TRANSFORMS", "TruthWall",
+           "boot_args", "draw", "environment", "experience_plan", "figure", "individual", "learning_settings", "phase",
+           "run_many", "test_plan", "traces", "wall"]

@@ -334,6 +334,57 @@ throughput gate), `test_epochs_K_a` and `test_epochs_K_b` (1.3), `n_per_comparis
 development with the truth requests no reference in region A or D under V1, learning when a reference is worth
 requesting is reported under V2 only), `settlement_source` and `label_precision` (1.5).
 
+**What the development pilot found (DRAFT: these are proposals; the thresholds file stays null until the freeze).**
+The record is `docs/quality/evidence/learning_pilot_dev.json` (`scripts/bench_learning.py pilot --sweep-lives 40
+--lives 32`, 6 children at a time, 1657 s wall, 7018 CPU s). The sweep ran 40 development lives under rules-v1 with
+learning at observe, for each settlement source, at T of 15, 30 and 45 days, with E counted at 6, 12 and 18 epochs.
+
+- **No setting passes the pilot gate (1.5).** The gate needs at least 40 % of individuals with at least k `wrong`
+  outcomes in one stratum AND a precision of `wrong` of at least 0.95. The precision of `wrong` is 0.82 to 0.92 in
+  every cell, under both sources. On the share alone, k = 3 reaches 40 % only at T = 30 with E = 18 (exactly 0.400)
+  and at T = 45 with E = 18 (0.425). k = 5 reaches 40 % nowhere (at most 0.35).
+- **owner+reference adds nothing.** It adds 2 `wrong` labels by reference over the whole sweep, and neither was
+  truly wrong. Every other count matches `owner`.
+- **Proposed while no setting passes:** `epochs_E`, `epoch_days_T`, `gap_count_k` and `label_precision` stay null,
+  and `settlement_source` is `owner`. This part has to name which rule changes: the precision floor, the share, or
+  the k grid (k = 1 or 2 was not swept).
+- **The rest was measured at E = 6 and T = 15** (the comparators do not learn, so E does not change their figures).
+  It used 32 lives: 16 to tune the comparators and 16 for spreads.
+  - `test_epochs_K_a` 8 and `test_epochs_K_b` 2, as planned.
+  - `night_budget`: the product's night table (decisions 2500, updates 400, cpu_seconds 60, wall_seconds 900, bytes
+    2000000).
+  - `references_under_V1` true: the best reference comparator, t = 0, turned 404 of 5280 decisions in region D
+    into reference requests.
+  - `planted_reference_epochs` 5025: this is the per-epoch spread of the "never act" arm, and it is too large to
+    use as it stands.
+- **V1 figures on parts (a) and (b), 32 lives**, which replace the table of 1.1:
+
+  | Arm | Figure |
+  |---|---|
+  | unchanged | −0.641 |
+  | always defer | 0 |
+  | defer below c, with c = "never act" | −0.326 |
+  | defer below c, with c = 0.99 | −0.364 |
+  | reference at t = 0 | −0.565 |
+  | threshold ×0.5 | −0.582 |
+  | information-v1 | −0.742 |
+  | always act | −0.80 |
+  | oracle | +0.61 |
+
+- **n per comparison does not fit the 24 CPU-hour ceiling.** n uses the largest spread, 0.338, from defer below c
+  ("never act") against unchanged. That gives an n of 203 (capability) down to 132 (persistence), at 41 to 215
+  CPU-hours, because every night of a learned arm is counted at the full 60 CPU s. Cut to the ceiling, n becomes:
+
+  | Comparison | n | Power at twice the smallest gain |
+  |---|---|---|
+  | capability | 76 | 0.29 |
+  | experience | 39 | 0.18 |
+  | sleep | 19 | 0.08 |
+  | each discovery comparison | 26 | 0.15 |
+  | each persistence comparison | 76 | 0.56 |
+
+  This part has to choose between a shorter night, fewer vectors for the learned arms, and the ceiling.
+
 ## Part 2: the learning policy
 
 Not yet written. It is committed after Part 1's development records and before any run it governs.
