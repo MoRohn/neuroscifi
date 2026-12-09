@@ -89,8 +89,24 @@ class Domain:
         if key is not _KEY:
             raise DomainError("a Domain is made by Domain.public(split) or Domain.sealed(split, seed) only")
         kind, split, seed = args
-        if kind not in KINDS or not isinstance(seed, bytes) or len(seed) != 32:
-            raise DomainError("a domain has a kind of KINDS and a 32-byte seed")
+        if kind not in KINDS:
+            raise DomainError("a domain has a kind of KINDS")
+        if kind == "public":            # every check lives here, so no way round the constructors builds a domain
+            if split not in PUBLIC_SPLITS:
+                raise DomainError(f"{split} is sealed: its domain is made only from the seed its seal hands in "
+                                  "(Domain.sealed)" if split in SEALED_SPLITS else f"{split!r} is not a split")
+            if seed != public_seed(split):
+                raise DomainError("a public domain's seed is its split's fixed label's SHA-256")
+        else:
+            if split not in SEALED_SPLITS:
+                raise DomainError(f"{split!r} is not a sealed split ({', '.join(SEALED_SPLITS)})")
+            if seed is None:
+                raise DomainError(f"the {split} split is sealed: it is drawn only from the seed its seal hands in, "
+                                  "and none was given")
+            if not isinstance(seed, bytes) or len(seed) != 32:
+                raise DomainError("a sealed seed is 32 bytes")
+            if seed in foreign_seeds():
+                raise DomainError("a sealed seed may not be a public seed of this programme or of the MCS generator")
         self.kind, self.split, self.tag, self._seed = kind, split, f"learning:{kind}:{split}", seed
 
     def __repr__(self) -> str:
@@ -105,16 +121,8 @@ class Domain:
 
     @classmethod
     def sealed(cls, split: str, seed: bytes | None) -> "Domain":
-        """A sealed split's domain from the seed the seal hands in; refused without one (module docstring)."""
-        if split not in SEALED_SPLITS:
-            raise DomainError(f"{split!r} is not a sealed split ({', '.join(SEALED_SPLITS)})")
-        if seed is None:
-            raise DomainError(f"the {split} split is sealed: it is drawn only from the seed its seal hands in, and "
-                              "none was given")
-        if not isinstance(seed, bytes) or len(seed) != 32:
-            raise DomainError("a sealed seed is 32 bytes")
-        if seed in foreign_seeds():
-            raise DomainError("a sealed seed may not be a public seed of this programme or of the MCS generator")
+        """A sealed split's domain from the seed the seal hands in; refused without one (module docstring). The
+        checks are Domain.__init__'s."""
         return cls("sealed", split, seed, key=_KEY)
 
     def stream(self, name: str) -> np.random.Generator:

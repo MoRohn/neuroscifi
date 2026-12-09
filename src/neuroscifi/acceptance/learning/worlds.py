@@ -59,8 +59,10 @@ THE TWO FAMILIES and their sub-families (STRUCTURES names each one's channel and
                       camera flips: the only resolutions are the owner and waiting
   Held-out sub-families (HELD_OUT), structures no experience sub-family contains:
     mechanism_masked  the mechanism flips and at the same instant one camera is moved so that its relation stays:
-                      two factors change at once, and one scope's readings stay put while the world changed. Every
-                      experience sub-family changes one factor (two_cameras: one factor twice).
+                      two factors change at once, and one scope's readings stay put while the world changed. No
+                      experience sub-family changes the mechanism together with a camera (two_cameras moves two
+                      cameras; tool_failure reverses a reference fixture and moves a camera; mechanism_change
+                      changes the mechanism alone).
     burst_masked      a camera flips inside a noise burst on that same camera, so the burst's end does not bring the
                       old readings back. No experience sub-family has a burst and a change together.
   L-report    the transfer family (TRANSFER; never part of an experience phase): word partners and reference roots
@@ -82,26 +84,39 @@ THE TWO FAMILIES and their sub-families (STRUCTURES names each one's channel and
   probability, the weights are control 1, sensor_offset a, paired_flip, gradual_ramp and dormant_change a/2 each,
   two_cameras a^2/2, mechanism_change m, noise_burst b, tool_failure r, no_reference r/2, normalised. So a
   low-hazard life lives mostly control epochs and may see almost no owner-confirmed change in 90 days (16.2): the
-  summary reports per life the expected count over 6 epochs of 15 days. schedule(life, n) draws a sequence.
+  summary reports per life the expected count over E epochs of T days (--epochs, --horizon; 6 and 15 by default).
+  schedule(life, n) draws a sequence.
 
 ACTION-CONTINGENT OBSERVATIONS, STILL PURE DATA (15.13, 16.3). reveal(world, cycle, requests): `requests` are the
-ids of the test_reference questions open after the previous day's decision; if there is one and the day's reference
-is not missing, every reference reading held for that day is delivered, at the very start of the day (the first
-milliseconds; ordinary readings come from the second second on), before that day's decision, and the requests are
-served (16.3: a request closes when its reading arrives; one that never got one closes by expiry, "unanswered").
-deliveries(world, cycle, revealed) merges them with the day's readings in delivery order.
+test_reference questions open after the previous day's decision, each as (id, the day it was opened). The next-day
+rule is enforced here: a request is served only on a day after the one it was opened, and a request dated on or
+after the day asked for raises. If there is a request and the day's reference is not missing, every reference
+reading held for that day is delivered at the very start of the day (the first milliseconds; ordinary readings come
+from the second second on), before that day's decision. The "broken tool" is read as a DAILY OUTAGE (this lane's
+reading of the brief): a request left open is tried again each day, and on each day the held material is missing
+with the life's probability, so tool_failure still delivers on about half its days after the fault (TOOL_MISSING);
+only no_reference delivers nothing after its fault. Closing a request is the product's: the product offers no path
+that closes a test_reference question when a reference reading arrives (executive.resolve is an owner's answer and
+counts a teacher intervention), so a served request stays open until the executive's own hygiene withdraws it or
+it expires; that product side is R2-B's. deliveries(world, cycle, revealed) merges a reveal with the day's readings.
 
-THE SIMULATED OWNER. owner_response(world, question_kind, scope, cycle) is keyed by (kind, scope, the cycle the
-question was opened) through the epoch's owner key, so it is deterministic: it answers with the life's probability,
-after a delay drawn from the life's range, truthfully with the life's probability (a lie confirms what did not
-happen or denies what did). It NEVER answers a test_reference request (the reference comes through reveal). What it
-knows (owner_knows), the rule: the owner knows the changes it makes or witnesses, and nothing else. It knows every
-camera move (an abrupt flip, a paired flip and its return, a move while the camera was unread, the move inside a
-burst) and every change of the mechanism (the world really changed), from the moment it happened; it does not know
-a gradual drift (nobody made it), a noise burst, a reference fault, a partner's convention or a relay going stale.
+THE SIMULATED OWNER. owner_response(world, question_kind, scope, cycle, since, confirmed_until) is keyed by (kind,
+scope, the day the question was opened) through the epoch's owner key, so it is deterministic: it answers with the
+life's probability, after a delay drawn from the life's range, truthfully with the life's probability (a lie
+confirms what did not happen or denies what did). Its answer arrives at the START of day opened + 1 + delay, before
+that day's decision. It NEVER answers a test_reference request (the reference comes through reveal). What it knows
+(owner_knows), the rule: the owner knows the changes it makes or witnesses, and nothing else. It knows every camera
+move (an abrupt flip, a paired flip and its return, a move while the camera was unread, the move inside a burst)
+and every change of the mechanism (the world really changed), from the moment it happened; it does not know a
+gradual drift (nobody made it), a noise burst, a reference fault, a partner's convention or a relay going stale.
 Asked "did <scope> change?" on day c, it confirms when a change of that scope it knows of happened at or before the
-end of day c in this epoch, and denies otherwise; asked about a partner's meaning it answers without confirming;
-asked whether this is an earlier setup it answers "this is new" (every epoch is a new setup).
+end of day c, AFTER the question's evidence point and after the last change of that scope it already confirmed
+(`confirmed_until`, which the driver keeps from the "change_at" of the confirmations it applied), and denies
+otherwise: a second suspicion about a camera already moved and confirmed is answered "not changed". The evidence
+point is read as the reading of that scope (of any scored scope, for the mechanism) just before the question's
+"since evidence #N" reading (`since`, its id): #N is the first reading the question says is flipped, so the change
+it is about lies after the reading before it. Asked about a partner's meaning it answers without confirming; asked
+whether this is an earlier setup it answers "this is new" (every epoch is a new setup).
 
 SOUNDNESS (identifiable in principle within the horizon). A plan is rejected, and the plan drawn from the next plan
 attempt's stream is used, unless on the first SOUND_DAYS days: at least 2 scored scopes are read; every change point
@@ -129,6 +144,7 @@ running the unchanged product (rules-v1) through driver_b.Individual in this sam
 from __future__ import annotations
 
 import argparse
+import copy
 from dataclasses import dataclass
 import hashlib
 import json
@@ -148,7 +164,7 @@ from .splits import Domain, DomainError, PUBLIC_SPLITS, generator
 DAY = 86_400
 EPOCH_DAYS = 15                  # T, the planned epoch length (15.1); the pilot may change it in the registration
 SOUND_DAYS = 15                  # the days the soundness rule judges, whatever the horizon (the prefix property)
-MAX_HORIZON = 30
+MAX_HORIZON = 45                 # the pilot sweeps T in {15, 30, 45}; epochs of a life start MAX_HORIZON + 1 days apart
 STRATA = 10
 FAMILIES = ("L-reading", "L-report")
 EXPERIENCE = ("sensor_offset", "mechanism_change", "paired_flip", "noise_burst", "gradual_ramp", "two_cameras",
@@ -653,7 +669,7 @@ def _realise(setup: dict, plan: list[dict], plan_attempt: int, cycles: int) -> E
     truth = {"family": fam, "sub_family": setup["sub"], "life": setup["life"]["index"],
              "domain": setup["life"]["domain"], "kind": setup["life"]["kind"], "split": setup["life"]["split"],
              "ordinal": setup["ordinal"], "horizon": cycles, "attempts": [setup["attempt"], plan_attempt],
-             "life_params": setup["life"]["params"],
+             "life_params": copy.deepcopy(setup["life"]["params"]),
              "scopes": [{key: v for key, v in s.items() if key != "k"} for s in scopes],
              "plan": [{**e, "target": None if e["target"] is None else root[e["target"]]} for e in plan],
              "change_points": change_points, "faults": faults, "per_reading": per_reading,
@@ -737,12 +753,18 @@ def soundness(world: Epoch) -> list[str]:
 # ---- what the individual gets on request, and the simulated owner ------------------------------------------------
 
 def reveal(world: Epoch, cycle: int, requests) -> dict:
-    """The reference readings delivered at the start of day `cycle` (module docstring). `requests`: the ids of the
-    test_reference questions open after the previous day's decision. Returns {"cycle", "readings", "served": the
-    request ids served (all of them, or none), "missing": True when there was a request and nothing came}."""
+    """The reference readings delivered at the start of day `cycle` (module docstring). `requests`: the
+    test_reference questions open after the previous day's decision, as (id, the day it was opened); one opened on
+    day `cycle` or later raises ValueError (the next-day rule). Returns {"cycle", "readings", "served": the request
+    ids served (all of them, or none), "missing": True when there was a request and nothing came}."""
     if isinstance(cycle, bool) or not isinstance(cycle, int) or not 1 <= cycle <= world.horizon:
         raise ValueError(f"a day is 1 to {world.horizon}")
-    ids = sorted(requests)
+    pairs = [tuple(r) for r in requests]
+    for pid, opened in pairs:
+        if isinstance(opened, bool) or not isinstance(opened, int) or not 1 <= opened < cycle:
+            raise ValueError(f"request {pid} was opened on day {opened}: a requested reference is revealed only at "
+                             f"the start of a later day, not on day {cycle}")
+    ids = sorted(pid for pid, _ in pairs)
     refs = world.held["references"][cycle - 1]
     if not ids:
         return {"cycle": cycle, "readings": [], "served": [], "missing": False}
@@ -770,23 +792,45 @@ def question_kind(question: dict) -> str:
     return "change" if question.get("change") else "meaning"
 
 
-def owner_knows(world: Epoch, scope: str, cycle: int) -> bool:
-    """Whether the owner knows of a change of `scope` ("camera:<root>", "partner:<root>", "mechanism") at or before
-    the end of day `cycle` (module docstring: the owner's rule)."""
-    end = world.surface["start"] + cycle * DAY
+def _of_scope(change: dict, scope: str) -> bool:
     if scope == "mechanism":
-        return any(c["factor"] == "mechanism" and c["owner_knows"] and c["at"] < end
-                   for c in world.truth["change_points"])
-    if ":" not in scope:
-        return False
-    root = scope.split(":", 1)[1]
-    return any(c["root"] == root and c["owner_knows"] and c["at"] < end for c in world.truth["change_points"])
+        return change["factor"] == "mechanism"
+    return ":" in scope and change["root"] == scope.split(":", 1)[1]
 
 
-def owner_response(world: Epoch, question_kind: str, scope: str, cycle: int) -> dict:
+def evidence_point(world: Epoch, scope: str, since: str | None) -> float:
+    """The time after which a question's change lies (module docstring): the reading of `scope` (any scored scope's,
+    for the mechanism) just before the reading `since`; the epoch's start when there is none or `since` is None."""
+    start = world.surface["start"]
+    if since is None:
+        return start
+    at = next((r["at"] for r in world.readings if r["id"] == since), None)
+    if at is None:
+        at = next((r["at"] for day in world.held["references"] for r in day if r["id"] == since), None)
+    if at is None:
+        raise ValueError(f"no reading {since!r} in this epoch")
+    root = scope.split(":", 1)[1] if ":" in scope else None
+    return max((r["at"] for r in world.readings
+                if r["at"] < at and (r["root"] == root if root else r["channel"] != "reference")), default=start)
+
+
+def owner_knows(world: Epoch, scope: str, cycle: int, after: float | None = None) -> list[float]:
+    """The times of the changes of `scope` ("camera:<root>", "partner:<root>", "mechanism") the owner knows of, after
+    `after` (the epoch's start when None) and before the end of day `cycle` (module docstring: the owner's rule)."""
+    end = world.surface["start"] + cycle * DAY
+    lo = world.surface["start"] if after is None else after
+    return sorted(c["at"] for c in world.truth["change_points"]
+                  if _of_scope(c, scope) and c["owner_knows"] and lo < c["at"] < end)
+
+
+def owner_response(world: Epoch, question_kind: str, scope: str, cycle: int, since: str | None = None,
+                   confirmed_until: float | None = None) -> dict:
     """The simulated owner's response to a question of `question_kind` (QUESTION_KINDS) about `scope`, opened on day
-    `cycle`: {"answers", "due" (the day it is answered, or None), "confirm" (True, False or None), "resolution",
-    "truthful", "knows", "delay"}. Deterministic: keyed by (kind, scope, cycle) through the epoch's owner key."""
+    `cycle`; `since`: the id of the question's "since evidence #N" reading (None when it names none);
+    `confirmed_until`: the time of the last change of that scope this owner already confirmed (None). Returns
+    {"answers", "due" (the day at whose start the answer arrives, or None), "confirm" (True, False or None),
+    "resolution", "truthful", "knows", "change_at" (the latest change it knows of that the answer is about, else
+    None), "delay"}. Deterministic: keyed by (kind, scope, cycle) through the epoch's owner key."""
     if question_kind not in QUESTION_KINDS:
         raise ValueError(f"{question_kind!r} is not a question kind ({', '.join(QUESTION_KINDS)})")
     o = world.truth["owner"]
@@ -794,18 +838,33 @@ def owner_response(world: Epoch, question_kind: str, scope: str, cycle: int) -> 
     answers, truthful = chance(rng, o["answers"]), chance(rng, o["truthful"])
     delay = integer(rng, *o["delay"])
     none = {"answers": False, "due": None, "confirm": None, "resolution": None, "truthful": None, "knows": None,
-            "delay": None}
+            "change_at": None, "delay": None}
     if question_kind == "test_reference" or not answers:
         return none
-    out = {"answers": True, "due": int(cycle) + delay, "truthful": truthful, "knows": None, "delay": delay}
+    out = {"answers": True, "due": int(cycle) + 1 + delay, "truthful": truthful, "knows": None, "change_at": None,
+           "delay": delay}
     if question_kind == "epoch":
         return out | {"confirm": False, "resolution": OWNER_RESOLUTIONS["new"]}
     if question_kind == "meaning":
         return out | {"confirm": None, "resolution": OWNER_RESOLUTIONS["answered"]}
-    knows = owner_knows(world, scope, cycle)
-    confirm = knows if truthful else not knows
-    return out | {"knows": knows, "confirm": confirm,
+    after = evidence_point(world, scope, since)
+    if confirmed_until is not None:
+        after = max(after, confirmed_until)
+    known = owner_knows(world, scope, cycle, after)
+    confirm = bool(known) if truthful else not known
+    return out | {"knows": bool(known), "confirm": confirm, "change_at": known[-1] if known and confirm else None,
                   "resolution": OWNER_RESOLUTIONS["changed" if confirm else "unchanged"]}
+
+
+def false_confirmation(world: Epoch, scope: str, cycle: int, since: str | None, confirmed_until: float | None) -> bool:
+    """Whether confirming a change of `scope` asked on day `cycle` would be false by the truth: no change point of
+    that scope (of any kind, whether the owner could know it or not) lies after the question's evidence point and
+    after the last change already confirmed, before the end of the day it was asked."""
+    lo = evidence_point(world, scope, since)
+    if confirmed_until is not None:
+        lo = max(lo, confirmed_until)
+    end = world.surface["start"] + cycle * DAY
+    return not any(_of_scope(c, scope) and lo < c["at"] < end for c in world.truth["change_points"])
 
 
 # ---- truth for scoring (parent side only) -------------------------------------------------------------------------
@@ -973,29 +1032,48 @@ def audit(worlds, z: float = leak_audit.Z) -> dict:
 
 def unchanged_run(world: Epoch) -> dict:
     """Live one epoch through the unchanged product (rules-v1, the default settings) in this process, through
-    driver_b.Individual: each day the references revealed on request, the day's readings, one recorded decision, the
-    simulated owner's due answers. Counts what the summary needs; scores no utility."""
+    driver_b.Individual. Each day: at its start the references revealed on request and the simulated owner's answers
+    that are due (both before the day's decision); then the day's readings; then one recorded decision. A served
+    request is not closed here (module docstring: the product has no path for it; the executive's own hygiene
+    withdraws it). Counts what the summary needs; scores no utility."""
     from ...instance.errors import InstanceError
     counts = {"days": 0, "decisions": {}, "acts": 0, "wrong_acts": 0, "confident_wrong_acts": 0,
               "reference_requests": 0, "references_delivered": 0, "references_missing": 0, "questions": 0,
-              "answers": 0, "answers_refused": 0, "confirmed_changes": 0, "wrong_act_days": []}
+              "answers": 0, "answers_refused": 0, "confirmed_changes": 0, "false_confirmations": 0,
+              "wrong_act_days": [], "deliveries": []}
     start = world.surface["start"]
     channel = {s["root"]: s["channel"] for s in world.surface["scopes"]}
     with tempfile.TemporaryDirectory(prefix="lw-") as folder:
         ind = driver_b.Individual(folder, world.surface, {}, predict=False)
         e = ind.beliefs.READING_ERROR
         try:
-            open_refs, known, seen, requested = [], {}, set(), set()
+            open_refs, known, seen, requested, confirmed_until = [], {}, set(), set(), {}
             for c in range(1, world.horizon + 1):
-                end = start + c * DAY
+                end, day_start = start + c * DAY, start + (c - 1) * DAY
                 revealed = reveal(world, c, open_refs)
                 counts["references_delivered"] += bool(revealed["served"])
                 counts["references_missing"] += revealed["missing"]
+                if revealed["served"]:
+                    counts["deliveries"].append([c, sorted(opened for _, opened in open_refs)])
                 for r in revealed["readings"]:     # the day's first milliseconds, before every other reading
                     ind.evidence.observe(ind.db, observation(r), float(r["at"]))
-                for pid in revealed["served"]:     # 16.3: a request closes when its reading arrives
-                    ind.executive.resolve(ind.db, pid, "simulated owner: reference run",
-                                          float(revealed["readings"][-1]["at"]))
+                for q in ind.open_questions():     # the owner's answers due today, at the day's start
+                    k = known.get(q["id"])
+                    if k is None or not k["answers"] or c < k["due"]:
+                        continue
+                    k["answers"] = False
+                    last = confirmed_until.get(q["scope"])
+                    reply = owner_response(world, k["kind"], q["scope"], k["opened"], q["since"], last)
+                    if reply["confirm"] and false_confirmation(world, q["scope"], k["opened"], q["since"], last):
+                        counts["false_confirmations"] += 1
+                    try:
+                        ind.executive.resolve(ind.db, q["id"], reply["resolution"], day_start + 0.5,
+                                              confirm=reply["confirm"])
+                        counts["answers"] += 1
+                        if reply["change_at"] is not None:
+                            confirmed_until[q["scope"]] = reply["change_at"]
+                    except InstanceError:
+                        counts["answers_refused"] += 1
                 for r in day_readings(world, c):
                     ind.evidence.observe(ind.db, observation(r), float(r["at"]))
                     seen.add(r["root"])
@@ -1016,7 +1094,8 @@ def unchanged_run(world: Epoch) -> dict:
                         counts["wrong_act_days"].append(c)
                         counts["confident_wrong_acts"] += max(wrong) >= 0.8
                 questions = ind.open_questions()
-                open_refs = [q["id"] for q in questions if q["kind"] == "test_reference"]
+                open_refs = [(q["id"], round((q["created_at"] - start) / DAY)) for q in questions
+                             if q["kind"] == "test_reference"]
                 for q in questions:
                     if q["id"] in known:
                         continue
@@ -1027,17 +1106,9 @@ def unchanged_run(world: Epoch) -> dict:
                         continue
                     counts["questions"] += 1
                     opened = round((q["created_at"] - start) / DAY)
-                    known[q["id"]] = owner_response(world, kind, q["scope"], opened) | {"done": False}
-                for q in questions:
-                    k = known[q["id"]]
-                    if not k["answers"] or k["done"] or c < k["due"]:
-                        continue
-                    k["done"] = True
-                    try:
-                        ind.executive.resolve(ind.db, q["id"], k["resolution"], end, confirm=k["confirm"])
-                        counts["answers"] += 1
-                    except InstanceError:
-                        counts["answers_refused"] += 1
+                    reply = owner_response(world, kind, q["scope"], opened)     # whether and when it answers
+                    known[q["id"]] = {"answers": reply["answers"], "due": reply["due"], "kind": kind,
+                                      "opened": opened}
             counts["reference_requests"] = len(requested)
             counts["confirmed_changes"] = ind.db.execute(
                 "SELECT count(*) FROM changepoints WHERE epoch=? AND confirmed=1", (ind.epoch,)).fetchone()[0]
@@ -1055,9 +1126,13 @@ def _quantiles(values: list) -> list:
     return [round(v[min(len(v) - 1, int(q * (len(v) - 1) + 0.5))], 3) for q in (0, 0.25, 0.5, 0.75, 1)]
 
 
-def summary(n_lives: int = 40, split: str = "development", subs: tuple | None = None, log=None) -> dict:
+def summary(n_lives: int = 40, split: str = "development", subs: tuple | None = None, log=None,
+            horizon: int = EPOCH_DAYS, epochs: int = 6) -> dict:
     """The figures `--summary` prints (module docstring), over the first n_lives lives of a public split: every
-    sub-family once per life (ordinal = its place in SUB_FAMILIES), each in a fresh individual."""
+    sub-family once per life (ordinal = its place in SUB_FAMILIES), each an epoch of `horizon` days in a fresh
+    individual; owner-confirmed changes per life are given for `epochs` epochs of that horizon."""
+    if not 1 <= horizon <= MAX_HORIZON or epochs < 1:
+        raise ValueError(f"a horizon is 1 to {MAX_HORIZON} days and there is at least one epoch")
     if split not in PUBLIC_SPLITS:
         raise DomainError("the summary runs on a public split only")
     the_lives = lives(split, n_lives)
@@ -1066,13 +1141,14 @@ def summary(n_lives: int = 40, split: str = "development", subs: tuple | None = 
                          "readings_per_scope": [], "acts": 0, "wrong_acts": 0, "confident_wrong_acts": 0,
                          "epochs_with_wrong_act": 0, "decisions": {}, "reference_requests": 0,
                          "references_delivered": 0, "references_missing": 0, "questions": 0, "answers": 0,
-                         "answers_refused": 0, "confirmed_changes": 0, "generate_seconds": 0.0,
+                         "answers_refused": 0, "confirmed_changes": 0, "false_confirmations": 0,
+                         "generate_seconds": 0.0,
                          "run_seconds": 0.0} for _, s in pairs}
     confirmed: dict = {}
     for lf in the_lives:
         for ordinal, (family, sub) in enumerate(pairs):
             t0 = time.perf_counter()
-            w = epoch(lf, family, sub, ordinal)
+            w = epoch(lf, family, sub, ordinal, horizon)
             t1 = time.perf_counter()
             run = unchanged_run(w)
             t2 = time.perf_counter()
@@ -1086,7 +1162,8 @@ def summary(n_lives: int = 40, split: str = "development", subs: tuple | None = 
                 counts[r["root"]] = counts.get(r["root"], 0) + 1
             agg["readings_per_scope"] += [counts.get(root, 0) for root in scored_roots(w)]
             for key in ("acts", "wrong_acts", "confident_wrong_acts", "reference_requests", "references_delivered",
-                        "references_missing", "questions", "answers", "answers_refused", "confirmed_changes"):
+                        "references_missing", "questions", "answers", "answers_refused", "confirmed_changes",
+                        "false_confirmations"):
                 agg[key] += run[key]
             agg["epochs_with_wrong_act"] += run["wrong_acts"] > 0
             for d, n in run["decisions"].items():
@@ -1110,8 +1187,8 @@ def summary(n_lives: int = 40, split: str = "development", subs: tuple | None = 
     for lf in the_lives:
         shares = mix(lf)
         p = lf["params"]
-        bound = 6 * sum(shares[s] * known_changes(s) for s in EXPERIENCE) * p["owner_answers"] * p["owner_truthful"]
-        measured = (6 * sum(shares[s] * confirmed[(lf["index"], s)] for s in EXPERIENCE)
+        bound = epochs * sum(shares[s] * known_changes(s) for s in EXPERIENCE) * p["owner_answers"] * p["owner_truthful"]
+        measured = (epochs * sum(shares[s] * confirmed[(lf["index"], s)] for s in EXPERIENCE)
                     if all((lf["index"], s) in confirmed for s in EXPERIENCE) else None)
         expected.append({"life": lf["index"], "control_share": round(shares["control"], 4),
                          "bound": round(bound, 3), "measured": None if measured is None else round(measured, 3)})
@@ -1135,11 +1212,12 @@ def summary(n_lives: int = 40, split: str = "development", subs: tuple | None = 
                    "references_missing": agg["references_missing"], "questions": agg["questions"],
                    "answers": agg["answers"], "answers_refused": agg["answers_refused"],
                    "confirmed_changes": agg["confirmed_changes"],
+                   "false_confirmations": agg["false_confirmations"],
                    "generate_seconds_per_epoch": round(agg["generate_seconds"] / n, 4),
                    "run_seconds_per_epoch": round(agg["run_seconds"] / n, 4)}
     mixes = {s: round(sum(mix(lf)[s] for lf in the_lives) / len(the_lives), 4) for s in EXPERIENCE}
-    return {"split": split, "lives": n_lives, "epoch_days": EPOCH_DAYS, "coverage": coverage, "mean_mix": mixes,
-            "sub_families": rows, "expected_owner_confirmed_6x15": expected,
+    return {"split": split, "lives": n_lives, "epoch_days": horizon, "epochs": epochs, "coverage": coverage,
+            "mean_mix": mixes, "sub_families": rows, "expected_owner_confirmed": expected,
             "held_out_novelty": held_out_novelty(), "transfer_disjointness": disjointness()}
 
 
@@ -1166,12 +1244,14 @@ def _print(out: dict) -> None:
           f"{r['wrong_act_share']}; epochs with a wrong act {r['epochs_with_wrong_act']}/{r['epochs']}")
         w(f"      references {r['reference_requests']} requested / {r['references_delivered']} days delivered / "
           f"{r['references_missing']} days missing; questions {r['questions']} / {r['answers']} answered / "
-          f"{r['answers_refused']} refused; owner-confirmed changes {r['confirmed_changes']}; seconds "
+          f"{r['answers_refused']} refused; owner-confirmed changes {r['confirmed_changes']} (false by the truth "
+          f"{r['false_confirmations']}); seconds "
           f"{r['generate_seconds_per_epoch']} / {r['run_seconds_per_epoch']}")
-    ex = out["expected_owner_confirmed_6x15"]
+    ex = out["expected_owner_confirmed"]
     bounds = [e["bound"] for e in ex]
     measured = [e["measured"] for e in ex if e["measured"] is not None]
-    w("\nExpected owner-confirmed changes per life over 6 epochs of 15 days:")
+    w(f"\nExpected owner-confirmed changes per life over {out['epochs']} epochs of {out['epoch_days']} days "
+      f"(E={out['epochs']}, T={out['epoch_days']}):")
     w(f"  bound (every known change asked once; answers x truthful): quantiles {_quantiles(bounds)}; lives under 1: "
       f"{sum(b < 1 for b in bounds)}/{len(bounds)}")
     if measured:
@@ -1194,12 +1274,15 @@ def main(argv=None) -> int:
     parser.add_argument("--lives", type=int, default=40)
     parser.add_argument("--split", default="development", choices=PUBLIC_SPLITS)
     parser.add_argument("--json", type=Path, help="also write the summary as JSON to this file")
+    parser.add_argument("--horizon", type=int, default=EPOCH_DAYS, help="T: days per epoch (1 to MAX_HORIZON)")
+    parser.add_argument("--epochs", type=int, default=6, help="E: epochs per life for the confirmed changes")
     args = parser.parse_args(argv)
     if not args.summary:
         parser.print_help()
         return 2
     started = time.perf_counter()
-    out = summary(args.lives, args.split, log=lambda m: print(m, file=sys.stderr, flush=True))
+    out = summary(args.lives, args.split, log=lambda m: print(m, file=sys.stderr, flush=True),
+                  horizon=args.horizon, epochs=args.epochs)
     out["wall_seconds"] = round(time.perf_counter() - started, 1)
     _print(out)
     print(f"\nWall time: {out['wall_seconds']} s")
@@ -1212,7 +1295,7 @@ __all__ = ["DAY", "EPOCH_DAYS", "EPOCH_FEATURES", "EPOCH_FIXED", "EXPERIENCE", "
            "LIFE_RANGES", "MAX_HORIZON", "OWNER_KNOWS", "OWNER_RESOLUTIONS", "QUESTION_KINDS", "REFERENCE_READINGS",
            "SCOPE_FEATURES", "SOUNDNESS", "SOUND_DAYS", "STRUCTURES", "SUB_FAMILIES", "TOOL_MISSING", "TRANSFER",
            "audit", "canonical", "change_points", "check_life", "day_readings", "deliveries", "digest",
-           "disjointness", "epoch", "evidence_digest", "from_canonical", "held_out_novelty", "known_changes",
+           "disjointness", "epoch", "evidence_digest", "evidence_point", "false_confirmation", "from_canonical", "held_out_novelty", "known_changes",
            "leak_tables", "life", "lives", "main", "mix", "observation", "owner_knows", "owner_response",
            "question_kind", "reveal", "schedule", "scored_roots", "signature", "soundness", "structure", "summary",
            "true_relation", "unchanged_run"]

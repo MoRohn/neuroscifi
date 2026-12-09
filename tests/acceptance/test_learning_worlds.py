@@ -8,6 +8,7 @@ disjointness from every L-reading structure; the hand-checked reveal and owner c
 measurement only."""
 import ast
 from collections import Counter
+import copy
 import hashlib
 import os
 from pathlib import Path
@@ -56,7 +57,7 @@ def test_an_epoch_is_pure_data_with_a_canonical_digest(dev_lives):
         assert W.digest(a) == W.digest(b)
         assert W.digest(W.from_canonical(W.canonical(a))) == W.digest(a)
         before = W.digest(a)
-        W.reveal(a, 2, [1])
+        W.reveal(a, 2, [(1, 1)])
         W.owner_response(a, "calibrate", "mechanism", 5)
         W.signature(a)
         W.soundness(a)
@@ -64,12 +65,32 @@ def test_an_epoch_is_pure_data_with_a_canonical_digest(dev_lives):
     assert W.digest(W.epoch(lf, "L-reading", "control", 0)) != W.digest(W.epoch(lf, "L-reading", "control", 1))
 
 
+def test_editing_the_life_does_not_change_an_epoch(dev_lives):
+    lf = copy.deepcopy(dev_lives[3])
+    w = W.epoch(lf, "L-reading", "sensor_offset", 0)
+    before = W.digest(w)
+    assert w.truth["life_params"] == lf["params"] and w.truth["life_params"] is not lf["params"]
+    lf["params"]["camera_hazard"] = 0.5
+    lf["params"]["owner_delay"][0] = 99
+    lf["params"]["owner_delay"].append(7)
+    assert W.digest(w) == before
+    assert w.truth["life_params"] == dev_lives[3]["params"]
+
+
 @pytest.mark.parametrize("family,sub", ALL)
 def test_the_prefix_property(dev_lives, family, sub):
+    for index in (11, 0, 23, 47, 66):                  # 30 days cut to 15, on five lives: readings and held both
+        lf = dev_lives[index]
+        thirty, fifteen = W.epoch(lf, family, sub, 4, horizon=30), W.epoch(lf, family, sub, 4)
+        cut = thirty.prefix(15)
+        assert cut.readings == fifteen.readings and cut.held == fifteen.held
+        assert W.digest(cut) == W.digest(fifteen)
+        assert len(thirty.held["references"]) == len(thirty.held["missing"]) == 30
     lf = dev_lives[11]
     full = W.epoch(lf, family, sub, 4, horizon=W.MAX_HORIZON)
     fifteen = W.epoch(lf, family, sub, 4)
     assert W.digest(full.prefix(15)) == W.digest(fifteen)
+    assert W.digest(full.prefix(30)) == W.digest(W.epoch(lf, family, sub, 4, horizon=30))
     for h in (1, 7, 14):
         short = W.epoch(lf, family, sub, 4, horizon=h)
         assert W.digest(fifteen.prefix(h)) == W.digest(short)
@@ -288,6 +309,19 @@ def test_sealed_domains_refuse_without_a_seed():
         Domain("public", "development", bytes(32))
     with pytest.raises(DomainError):
         splits.public_seed("confirmation")
+    key = splits._KEY                                  # even with the key, the constructor does every check
+    for foreign in (splits.public_seed("development"), streams.split_seed("development"), streams.audit_seed(7)):
+        with pytest.raises(DomainError, match="may not be"):
+            Domain("sealed", "confirmation", foreign, key=key)
+    with pytest.raises(DomainError, match="none was given"):
+        Domain("sealed", "replication", None, key=key)
+    with pytest.raises(DomainError, match="is sealed"):
+        Domain("public", "confirmation", splits.public_seed("development"), key=key)
+    with pytest.raises(DomainError, match="fixed label"):
+        Domain("public", "development", bytes(32), key=key)
+    with pytest.raises(DomainError, match="not a sealed split"):
+        Domain("sealed", "development", hashlib.sha256(b"another").digest(), key=key)
+    assert Domain("public", "selection", splits.public_seed("selection"), key=key).tag == "learning:public:selection"
     seed = hashlib.sha256(b"a seed a seal would hand in").digest()
     sealed = Domain.sealed("confirmation", seed)
     assert sealed.kind == "sealed" and sealed.tag == "learning:sealed:confirmation"
@@ -349,9 +383,9 @@ def test_held_out_structures_are_new_and_l_report_is_disjoint_from_l_reading():
 
 def test_reveal_delivers_the_held_references_only_on_request(dev_worlds):
     w = _first(dev_worlds, "sensor_offset")
-    open_day = next(c for c in range(1, 16) if not w.held["missing"][c - 1])
+    open_day = next(c for c in range(2, 16) if not w.held["missing"][c - 1])
     assert W.reveal(w, open_day, []) == {"cycle": open_day, "readings": [], "served": [], "missing": False}
-    got = W.reveal(w, open_day, [7, 3])
+    got = W.reveal(w, open_day, [(7, open_day - 1), (3, 1)])
     roots = [s for s in w.surface["scopes"] if s["channel"] == "reference"]
     assert got["served"] == [3, 7] and not got["missing"]
     assert got["readings"] == w.held["references"][open_day - 1]
@@ -361,17 +395,40 @@ def test_reveal_delivers_the_held_references_only_on_request(dev_worlds):
     merged = W.deliveries(w, open_day, got)
     assert merged[:len(got["readings"])] == got["readings"]
     assert merged[len(got["readings"]):] == W.day_readings(w, open_day)
-    shut = next(c for c in range(1, 16) if w.held["missing"][c - 1]) if any(w.held["missing"]) else None
+    shut = next((c for c in range(2, 16) if w.held["missing"][c - 1]), None)
     if shut is not None:
-        assert W.reveal(w, shut, [3]) == {"cycle": shut, "readings": [], "served": [], "missing": True}
+        assert W.reveal(w, shut, [(3, shut - 1)]) == {"cycle": shut, "readings": [], "served": [], "missing": True}
     gone = _first(dev_worlds, "no_reference")
     fault = gone.truth["faults"][0]
     after = fault["cycle"] + 1
-    assert gone.held["references"][after - 1] == [] and W.reveal(gone, after, [1])["missing"]
+    assert gone.held["references"][after - 1] == [] and W.reveal(gone, after, [(1, after - 1)])["missing"]
     assert W.reveal(gone, after, [])["missing"] is False
     report = _first(dev_worlds, "report_control")
     n_ref = sum(s["channel"] == "reference" for s in report.surface["scopes"])
     assert all(len(day) == n_ref * W.REFERENCE_READINGS["L-report"] for day in report.held["references"])
+
+
+def test_reveal_refuses_to_deliver_on_the_day_a_request_was_opened(dev_worlds):
+    w = _first(dev_worlds, "sensor_offset")
+    for day in (1, 5, 15):
+        with pytest.raises(ValueError, match="later day"):
+            W.reveal(w, day, [(3, day)])                         # the opening day itself
+        with pytest.raises(ValueError, match="later day"):
+            W.reveal(w, day, [(4, day - 1), (3, day + 1)])      # one request from the future spoils the call
+    with pytest.raises(ValueError):
+        W.reveal(w, 3, [(3, 0)])                                 # no day 0
+
+
+def test_every_delivery_in_the_unchanged_run_comes_after_its_requests_day(dev_lives):
+    days = 0
+    for lf in dev_lives[:3]:
+        for sub in ("sensor_offset", "tool_failure", "mechanism_change"):
+            run = W.unchanged_run(W.epoch(lf, "L-reading", sub, 0))
+            assert len(run["deliveries"]) == run["references_delivered"]
+            for day, opened in run["deliveries"]:
+                assert opened and all(1 <= o < day for o in opened), (sub, day, opened)
+                days += 1
+    assert days >= 9
 
 
 def test_the_broken_tool_fails_more_often_after_the_fault(dev_worlds):
@@ -390,8 +447,8 @@ def test_the_simulated_owner_hand_checked(dev_lives):
     target = f"camera:{cp['root']}"
     other = next(f"camera:{r}" for r in W.scored_roots(w) if r != cp["root"])
     yes = W.owner_response(w, "calibrate", target, cp["cycle"])
-    assert yes == {"answers": True, "due": cp["cycle"], "truthful": True, "knows": True, "delay": 0, "confirm": True,
-                   "resolution": "simulated owner: changed"}
+    assert yes == {"answers": True, "due": cp["cycle"] + 1, "truthful": True, "knows": True, "delay": 0,
+                   "confirm": True, "change_at": cp["at"], "resolution": "simulated owner: changed"}
     assert W.owner_response(w, "change", target, cp["cycle"] - 1)["confirm"] is False     # not yet moved
     assert W.owner_response(w, "calibrate", other, 14)["confirm"] is False
     assert W.owner_response(w, "change", "mechanism", 14)["confirm"] is False
@@ -413,7 +470,7 @@ def test_the_simulated_owner_hand_checked(dev_lives):
     assert W.owner_response(conv, "change", f"partner:{conv.truth['change_points'][0]['root']}", 15)["confirm"] \
         is False
     slow = W.epoch(_owner_life(dev_lives[5], delay=(2, 2)), "L-reading", "sensor_offset", 0)
-    assert W.owner_response(slow, "calibrate", target, 6)["due"] == 8
+    assert W.owner_response(slow, "calibrate", target, 6)["due"] == 9         # opened 6, answered at 9's start
     liar = W.epoch(_owner_life(dev_lives[5], truthful=0.85), "L-reading", "sensor_offset", 0)
     lies = [not W.owner_response(liar, "calibrate", f"camera:{r}", c)["truthful"]
             for r in W.scored_roots(liar) for c in range(1, 16)]
@@ -424,6 +481,46 @@ def test_the_simulated_owner_hand_checked(dev_lives):
     assert 0.4 < sum(silent) / len(silent) < 0.95
     with pytest.raises(ValueError):
         W.owner_response(w, "ask", target, 3)
+
+
+def test_the_owner_confirms_only_a_change_after_the_evidence_point_and_not_twice(dev_lives):
+    """Hand-checked: a sensor_offset epoch moves one camera once. Asked about it with the first moved reading as the
+    question's "since", the owner confirms (the reading before lies before the move); asked again with a later
+    reading as "since", or after it already confirmed that move, it answers "not changed"."""
+    lf = _owner_life(dev_lives[5])
+    w = W.epoch(lf, "L-reading", "sensor_offset", 0)
+    (cp,) = w.truth["change_points"]
+    target = f"camera:{cp['root']}"
+    mine = [r for r in w.readings if r["root"] == cp["root"]]
+    before = [r for r in mine if r["at"] < cp["at"]]
+    after = [r for r in mine if r["at"] > cp["at"]]
+    assert before and len(after) >= 2
+    assert W.evidence_point(w, target, after[0]["id"]) == before[-1]["at"]
+    first = W.owner_response(w, "calibrate", target, 15, since=after[0]["id"])
+    assert first["confirm"] is True and first["change_at"] == cp["at"]
+    second = W.owner_response(w, "calibrate", target, 15, since=after[1]["id"])        # evidence after the move
+    assert second["confirm"] is False and second["resolution"] == W.OWNER_RESOLUTIONS["unchanged"]
+    again = W.owner_response(w, "change", target, 15, since=after[0]["id"], confirmed_until=cp["at"])
+    assert again["confirm"] is False and again["change_at"] is None                  # already moved and confirmed
+    assert W.false_confirmation(w, target, 15, after[1]["id"], None)
+    assert not W.false_confirmation(w, target, 15, after[0]["id"], None)
+    flip = W.epoch(lf, "L-reading", "paired_flip", 1)                               # a move and its return
+    moves = sorted(c["at"] for c in flip.truth["change_points"] if c["root"] == flip.truth["change_points"][0]["root"])
+    scope = f"camera:{flip.truth['change_points'][0]['root']}"
+    assert len(moves) == 2
+    assert W.owner_response(flip, "change", scope, 15, confirmed_until=moves[0])["change_at"] == moves[1]
+    assert W.owner_response(flip, "change", scope, 15, confirmed_until=moves[1])["confirm"] is False
+
+
+def test_a_truthful_owner_confirms_nothing_false_in_the_unchanged_run(dev_lives):
+    confirmed = 0
+    for lf in dev_lives[:3]:
+        owner = _owner_life(lf)
+        for i, (f, s) in enumerate(ALL):
+            run = W.unchanged_run(W.epoch(owner, f, s, i))
+            assert run["false_confirmations"] == 0, (lf["index"], s)
+            confirmed += run["confirmed_changes"]
+    assert confirmed >= 3
 
 
 def test_question_kinds_map_the_drivers_open_questions():
@@ -451,7 +548,13 @@ def test_the_summary_runs_and_the_command_needs_its_flag():
     out = W.summary(1, subs=("sensor_offset", "control", "relay_stale"))
     assert set(out["sub_families"]) == {"sensor_offset", "control", "relay_stale"}
     assert out["sub_families"]["control"]["change_points_per_epoch"] == 0
-    assert out["expected_owner_confirmed_6x15"][0]["measured"] is None       # not every experience sub-family ran
+    assert out["expected_owner_confirmed"][0]["measured"] is None       # not every experience sub-family ran
+    assert out["epoch_days"] == 15 and out["epochs"] == 6
+    longer = W.summary(1, subs=("sensor_offset",), horizon=30, epochs=12)
+    assert longer["epoch_days"] == 30 and longer["epochs"] == 12
+    assert longer["sub_families"]["sensor_offset"]["false_confirmations"] == 0
+    with pytest.raises(ValueError):
+        W.summary(1, subs=("control",), horizon=W.MAX_HORIZON + 1)
     assert W.main([]) == 2
     with pytest.raises(DomainError):
         W.summary(1, split="confirmation")
@@ -459,7 +562,7 @@ def test_the_summary_runs_and_the_command_needs_its_flag():
 
 def test_the_package_is_measurement_only():
     assert "neuroscifi.acceptance.learning" in background.MEASUREMENT_ONLY
-    allowed = {"argparse", "dataclasses", "hashlib", "json", "math", "pathlib", "statistics", "sys", "tempfile", "time",
+    allowed = {"argparse", "copy", "dataclasses", "hashlib", "json", "math", "pathlib", "statistics", "sys", "tempfile", "time",
                "numpy", "__future__"}
     for path in sorted(PACKAGE.glob("*.py")):
         tree = ast.parse(path.read_text())
