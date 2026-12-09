@@ -9857,3 +9857,218 @@ controls and scripted names (no approval); its note and check say the list. No p
 ## Rollback
 
 Revert the S3b commits: `renderTaskList` draws the table again; the ids and the buttons never changed.
+
+# ADR-121 An optional adapter trained on generated practice material only; the one row of ADR-093 it supersedes. R
+
+Status: accepted (design), 2026-12-09, on branch `recursive-learning`; not merged. The owner's directive of
+2026-12-09 ("Autonomous discovery, continual learning and recursive improvement") orders it. Supersedes ADR-093's
+row "Autonomous model-weight adaptation; any training on the owner's material" and ADR-112 item 7, each only as far
+as stated here. Pending owner decisions: D-R2 (training on the owner's records) and D-R6 (the answer model).
+
+## Context
+
+ADR-093 refuses weight adaptation, ADR-112 item 7 repeats it "now or as a candidate", and
+`evolution.model_adaptation_guard` refuses autonomous requests. The directive says: "Use optional PyTorch and
+PEFT/LoRA or a compatible equivalent. Verify a real parameter change, checkpoint reload, inference selection and
+rollback", and "Introduce explicit opt-in for any new training behavior." What this machine can do was probed
+(`docs/learning/OPERATIONS.md`): the answer model as launched takes no adapter and cannot be trained here; PyTorch
+exists only inside the model server's image; a 0.6B model with the same tokenizer is on disk.
+
+## Decision
+
+1. An adapter is an optional second form of a candidate (`learning/adapter/`, the only place PyTorch may be
+   imported). It is trained on **generated practice material and harness worlds only**: never on the owner's
+   evidence, questions, answers or documents, and never on the answer model.
+2. In this landing it runs in the harness and in a throwaway container started from the image already on the
+   machine, with no network. It is **not** a backend of the product's decision seam; its line in the closing table
+   reads "active: no".
+3. It has its own setting, off by default and set by no setup step. The core stays usable with no model, no GPU and
+   no PyTorch: the trainable copy of the core path is the small linear policy of ADR-122.
+4. Every adapter file is bound in the database by its sha256 and its base model's sha256. Reload, selection and
+   rollback are exercised and recorded. An adapter derives from no owner record; invalidating its parent gap still
+   invalidates it.
+5. `model_adaptation_guard` is unchanged: it keeps refusing autonomous requests against the answer model.
+
+## Alternatives rejected
+
+- **Training on the owner's records.** Deletion would have to rebuild the adapter, and no gain has been shown that
+  would justify it. It is the owner's decision (D-R2), built as "never".
+- **Restarting the model server with adapters enabled, or a separate environment with PEFT.** The first touches
+  the owner's running service, the second is a download of several gigabytes. Both are the owner's (D-R6).
+
+## Consequences
+
+"Real weights changed" is shown on a small model on generated material. Nothing is shown about the model that
+answers the owner.
+
+## Rollback
+
+Leave the setting off; delete the adapter files. Nothing else reads them.
+
+# ADR-122 The learning cycle: a package outside the Metaplastic Cognitive System, one seam (`learned-v1`), nothing applies itself. R (H for the schema)
+
+Status: accepted (design), 2026-12-09, on branch `recursive-learning`; not merged. Directive of 2026-12-09. Extends
+ADR-084, ADR-089, ADR-110 and ADR-112. Supersedes ADR-112 item 5 and two answers the owner had not given (D-S7 items
+2 and 3), each only for an individual whose owner has turned the learning setting on.
+
+## Context
+
+The directive asks for one closed cycle "in the same developing individual that answers the user today", in which
+"every accepted improvement must affect a real future decision". The audits found that today no settled outcome can
+change any decision: MCS records predictions and nothing reads them when deciding; Sleep's phase E reads and applies
+nothing. Standing rules: MCS is not an agent loop and holds no model call (ADR-084); no learner reaches its
+evaluator (ADR-089); nothing imagined or replayed is evidence (ADR-049, 087, 111); nothing applies itself and a
+verdict comes only from the harness (ADR-112).
+
+## Decision
+
+1. The cycle is a package of its own, `src/neuroscifi/learning/`, outside `mcs/` and `sleep/`. It reads MCS and is
+   called by one step of Sleep's phase E. `mcs/` imports nothing of it. Its evaluator is
+   `src/neuroscifi/acceptance/learning/` (measurement only); no product module imports that.
+2. **One seam.** A change the cycle keeps can alter behaviour only through a third executive rule version,
+   `learned-v1`, which the owner adopts as any rule version. It keeps rules 1, 2, 4 and 4b. Where rules-v1 would run
+   rule 3 or rules 5 to 7 it takes the best-scoring action of the active candidate's small linear policy among the
+   actions allowed in that region. It uses the existing question texts only, never puts a question to the owner
+   where rules-v1 would not, and counts every reference it requests against the ask budget. With no active
+   candidate, or on any failure, it decides by rules-v1 and says so.
+3. **Nothing applies itself.** A candidate that passes the product's own test becomes `eligible` and waits; the
+   owner adopts it or rolls it back with one command. Each adoption and rollback is a row of `improvement_ledger`.
+   Every decision a candidate changed is a `learning_uses` row naming the gap that produced it.
+4. **No verdict in the product** (ADR-112 item 3 stands). The product says "passed its own practice test" and
+   gives the figures. The six verdict words belong to the harness.
+5. **What is recorded** (supersedes ADR-112 item 5, by the directive's "Capture what Neuro knew at the decision,
+   its prediction and confidence, available alternatives, selected action"): with the setting at `observe` or
+   `propose`, one trace per decision about a possible change, holding numbers, fixed words and ids only, bounded in
+   age and count. With the setting off nothing is recorded and the file is identical to one that never had it.
+6. **Outcomes come from records the product already has**: the owner's confirmation or rejection, a change point
+   the owner later confirmed, a reference reading. The system's own hindsight settles nothing. An act is never
+   "right", only `wrong` or `unrefuted`; the error share from traces is a lower bound and is shown as one.
+7. **Practice is not evidence.** Practice runs happen in in-memory individuals filled with generated streams and
+   leave no row in `evidence`, `web_knowledge` or any support count. The owner's evidence is never copied.
+8. **The regulator** (supersedes the unanswered D-S7 item 3, by the directive's "Make metaplasticity operational"):
+   settled outcomes set the practice mix, step size, bound and whether to train at all, inside the opt-in cycle
+   only. It changes no belief, threshold or decision rule directly.
+9. **Outside the learner's reach, by construction**: the feature list, the action set, rules 1, 2 and 4, the ask
+   budget, every threshold of `beliefs`, the evaluator, the registered rule, the budgets, adoption and rollback.
+10. **Forgetting.** Every new table has a forget rule. A forget that reaches a trace, a gap's references or a
+    candidate's lineage invalidates the candidate and returns to the last clean version; a restore replays forgets.
+11. Everything ships off: `learning` = `off` | `observe` | `propose`, set by no setup step.
+
+## Alternatives rejected
+
+- **Extending MCS's tables and contracts.** They are pinned by a frozen registration; MCS may hold no agent loop.
+  MCS's own arithmetic is imported for the estimates, and its status shows them beside its figures.
+- **Completing M1's look first.** A backlog of weeks, and M1 could still change no decision afterwards.
+- **Acting on the ask-box path.** The executive is not on it. It is named as the next seam (D-R7), not built.
+
+## Consequences
+
+The decision that can be learned is narrow: what to do about a suspected or possible change of a reading. Far
+transfer to the ask box is neither built nor tested.
+
+## Rollback
+
+Set `learning` off and `executive_rule` back to `rules-v1`: no trace is written, no candidate is read. The tables
+stay, empty of effect.
+
+# ADR-123 Search and bandits exist as controls and as proposers of the learning policy, on copies only. R
+
+Status: accepted (design), 2026-12-09, on branch `recursive-learning`; not merged. Directive of 2026-12-09.
+Supersedes ADR-093's row "Contextual and strategy bandits" only as stated here.
+
+## Context
+
+ADR-093 refused bandits because about 1,500 rewarded decisions per arm would be needed on a live individual. The
+directive says of the policy that improves how Neuro learns: "Use a fixed heuristic and a simple search or bandit as
+strong controls", and "The accepted learning policy must actually select or alter the next intervention." Practice
+runs on generated individuals supply thousands of decisions a night, which removes ADR-093's arithmetic for choices
+made inside practice, and leaves it standing for choices made on the owner's decisions.
+
+## Decision
+
+1. A fixed heuristic, a plain search and a bandit are **comparators** in the harness and **proposers** of the
+   learning policy (which practice to run, where teaching starts, how large a step). They act on generated practice
+   individuals and on copies of learning rows only.
+2. No bandit, search or learned chooser acts on the ask-box path or on any decision the owner sees. Those decisions
+   change only through ADR-122's seam after adoption.
+3. A proposed learning policy records its prediction and its rejection condition before its trial, is tried from
+   identical starting rows, and is kept or not by a registered rule. Its versions are stored and revertible.
+4. Whether a kept learning policy takes effect without the owner was put to the owner as D-R1 with option (a)
+   recommended (it advances inside the opt-in cycle, logged and revertible). The owner's instruction of 2026-12-09
+   was to decide by the recommendations, so (a) is built: with `learning` at `propose`, a learning policy that
+   passed its trial takes effect for the following nights. `nsf learning policy hold` keeps the current one,
+   `revert` returns to the one before, and the status line always names the one in force. It still changes no
+   decision the owner sees.
+
+## Alternatives rejected
+
+- **A bandit over the executive's own actions on the live individual.** ADR-093's arithmetic still holds there.
+- **No learned chooser at all.** The directive's second question could then not be tested.
+
+## Consequences
+
+The search cost of proposing learning policies is real and is counted in every comparison that claims a gain.
+
+## Rollback
+
+`nsf learning policy revert` to the first policy (fixed settings), or `learning` off.
+
+# ADR-124 How the learning cycle is judged: RECURSIVE-1, a registration of its own, with a local seal. R
+
+Status: accepted (design), 2026-12-09, on branch `recursive-learning`; not merged. Directive of 2026-12-09. Applies
+ADR-089, ADR-090, ADR-092 and ADR-113. Pending owner decisions: D-R3 (Sleep's held-out sets) and D-R4 (the sealed
+look).
+
+## Context
+
+The directive says: "Honor frozen registrations. Version new experiments separately", and asks for evidence able to
+disprove the result. The Sleep and MCS registrations are frozen, their held-out sets unspent, and their questions
+are other questions. A first design of this measurement was rejected in review because it could have been won
+without learning; the points below are what the review required.
+
+## Decision
+
+1. A new registration, `docs/learning/PREREGISTRATION.md`, with thresholds in
+   `docs/quality/evidence/learning_thresholds.json`. Part 0: the allowance reserve for the sleep window, on
+   development seeds. Part 1: the capability, persistence and sleep comparisons. Part 2: the learning policy,
+   written after Part 1's development records and before any run it governs. The Sleep and MCS registrations and
+   sets are not edited, opened or cited as support.
+2. **No truth reaches the learner.** A harness child receives what the product receives: readings, the simulated
+   owner's answers and the references it asked for. The parent scores with the truth; a test fails if a truth
+   field crosses.
+3. **A utility that does not hide the failure.** An act scores +1 only when every scored scope is right, otherwise
+   the penalty of its most confident wrong scope. A reference and a question each cost the owner an interruption.
+   Three cost vectors are registered and every individual is run under each; a claim needs the first and must not
+   reverse under the others.
+4. **Simple comparators must be beaten**: the unchanged rule, the information rule, a threshold grid, "defer below
+   a confidence" and "reference at a share of the threshold", each tuned on development with the same information.
+5. **Its own experience must matter.** Individuals differ in drawn life parameters. The arm `generic_practice`
+   runs the same cycle with no gap signature and no recorded states; if the learned arm does not beat it, the
+   result reads "practice helps; this individual's experience was not shown to matter".
+6. **Transfer is held out by construction** and called near transfer: the product's practice generator emits
+   camera and mechanism structures only (a pinned capability set); the transfer family uses the word channel.
+7. **The keep rule's errors are measured** on planted candidates (null, good, harmful, overfit to practice); a
+   false acceptance above 0.10 voids every "eligible" of the run.
+8. Verdict words and statistics are the existing ones (`acceptance/mcs/rule.decide`, `acceptance/mcs/stats`).
+   Sizes come from development spreads; a comparison estimated above 24 CPU-hours is reduced in the registration.
+   An arm that never had the opportunity reads `not_exercised`.
+9. **Seal.** Confirmation and replication sets are drawn at look time from a public randomness round named in the
+   ledger before the round exists, bound to the freeze commit; one look per set. Without a pushed freeze commit
+   nobody outside this machine can check the order of events, so such a look is labelled "locally sealed".
+   "Replication" here means a second sealed draw by the same code, run by a second operator.
+10. Isolation of the evaluator's authors from the mechanism's authors is by brief and by digest checks; every
+    author could read the repository, and each result says so.
+
+## Alternatives rejected
+
+- **Using Sleep's held-out sets or MCS's sealed sets.** Different questions, and spending is not reversible.
+- **Scoring from the individual's own traces.** A policy that never asks is never refuted.
+
+## Consequences
+
+A null result is a normal outcome and is kept. Far transfer and the answer model are outside what any of these
+comparisons can show.
+
+## Rollback
+
+Not applicable: measurement only. A changed design is a new version of the registration, not an edit.
