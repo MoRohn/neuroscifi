@@ -92,7 +92,7 @@ export function drawAnswer(task, source, options = {}) {
   }
 }
 
-// The same drawing for a response given here (tests/js/answer_frame_check.mjs gives broken ones); the pages call
+// The same drawing for a response given here (tests/presence/answer_frame_check.mjs gives broken ones); the pages call
 // drawAnswer, which draws only what compose() returns.
 export function drawResponse(response, task, source, options = {}) {
   try {

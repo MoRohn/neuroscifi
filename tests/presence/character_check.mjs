@@ -65,22 +65,10 @@ function eyeGap(s, px = COMPACT_PX) {
   const a = g.bbox(s.slots.eyeL.pts), b = g.bbox(s.slots.eyeR.pts), units = b[0] - a[2] - STROKE[s.slots.eyeL.width];
   return { units, px: (units * px) / VIEWBOX };
 }
-const segs = (p) => { const out = []; for (let i = 0; i + 3 < p.length; i += 2) out.push([p[i], p[i + 1], p[i + 2], p[i + 3]]); return out; };
-function segDist([ax, ay, bx, by], [cx, cy, dx, dy]) {
-  const pt = (px, py, x0, y0, x1, y1) => {
-    const vx = x1 - x0, vy = y1 - y0, L = vx * vx + vy * vy, t = L ? Math.max(0, Math.min(1, ((px - x0) * vx + (py - y0) * vy) / L)) : 0;
-    return Math.hypot(px - x0 - t * vx, py - y0 - t * vy);
-  };
-  const cross = (x0, y0, x1, y1, x2, y2) => (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
-  const d1 = cross(ax, ay, bx, by, cx, cy), d2 = cross(ax, ay, bx, by, dx, dy), d3 = cross(cx, cy, dx, dy, ax, ay), d4 = cross(cx, cy, dx, dy, bx, by);
-  if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) return 0;
-  return Math.min(pt(ax, ay, cx, cy, dx, dy), pt(bx, by, cx, cy, dx, dy), pt(cx, cy, ax, ay, bx, by), pt(dx, dy, ax, ay, bx, by));
-}
-// the clear space between two drawn marks, ink edge to ink edge (their centre lines' distance less both half strokes)
+// the clear space between two drawn marks, ink edge to ink edge (their centre lines' distance less both half strokes;
+// geometry.mjs lineDistance, shared with the behaviour engine's eye room)
 function clearance(s, a, b) {
-  let d = Infinity;
-  for (const x of segs(s.slots[a].pts)) for (const y of segs(s.slots[b].pts)) d = Math.min(d, segDist(x, y));
-  return d - STROKE[s.slots[a].width] / 2 - STROKE[s.slots[b].width] / 2;
+  return g.lineDistance(s.slots[a].pts, s.slots[b].pts) - STROKE[s.slots[a].width] / 2 - STROKE[s.slots[b].width] / 2;
 }
 function inside(p, x, y) {   // point in polygon (even-odd), p a closed outline's points
   let c = false;

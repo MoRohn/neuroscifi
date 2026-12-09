@@ -158,8 +158,8 @@ Three faults planted in a scratch copy were each caught by the check (2026-12-08
 Each activity scene names the object its creature attends to (`focus` in the composition: a list of its marks).
 `canonical.composition` turns it into a point, the middle of those marks' extent at rest, in scene units (the canvas
 is 0 to 100), and the planner passes it to the scene as `scene.focus` (`[x, y]`, or null where the creature
-attends to nothing, as in *present*). It is data only: nothing here moves the eyes. The behaviour layer (package
-L2b) may turn the eyes toward it through the pose rig's eye channels (MOTION_ENGINE.md), within the eye rule above.
+attends to nothing, as in *present*). It is data only: nothing moves the eyes toward it; the drawing's own look
+carries the attention (`look` above), and the behaviour layer (package L2b) moves nothing for it (MOTION_ENGINE.md).
 The validator accepts a point on the canvas (-4 to 104 on each axis) or null; the check holds that every activity
 scene has one, outside the creature's outline, the same at every size.
 

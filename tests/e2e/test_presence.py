@@ -469,6 +469,25 @@ def test_the_entity_is_alive_and_follows_its_environment(idle_spark, new_page):
     assert page.problems == []
 
 
+def test_the_eye_limit_is_given_on_the_page(idle_spark, new_page):
+    """presence.mjs gives each scene's eye limit to the engine: on the idle figure (its eyes drawn up and right of
+    centre) the pointer far up and to the right moves the eyes only a little, and far to the left the full way."""
+    page = new_page(1280, 900)
+    open_console(page, idle_spark)
+    expect(page.locator(".nsf-presence")).to_have_attribute("data-concept", "present")
+    box = page.locator(".nsf-presence .pc-svg").bounding_box()
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(cx + 600, max(1, cy - 600))
+    page.wait_for_timeout(1200)
+    m = page.evaluate("window.__nsfPresence.motion()")
+    assert m["eyeLimited"] is True and (m["eyes"][0] ** 2 + m["eyes"][1] ** 2) ** 0.5 < 0.8, m["eyes"]
+    page.mouse.move(2, cy)
+    page.wait_for_timeout(1200)
+    m = page.evaluate("window.__nsfPresence.motion()")
+    assert m["eyes"][0] < -1.9, m["eyes"]
+    assert page.problems == []
+
+
 def test_the_pose_rig_moves_the_figure_within_its_limits(idle_spark, new_page):
     """The engine's pose rig in the production frame loop (docs/presence/MOTION_ENGINE.md §Pose rig): targets beyond the
     hard limits are clamped, the body leans and comes back when the hold runs out, and reduced motion ignores it."""
@@ -500,6 +519,145 @@ def test_the_pose_rig_moves_the_figure_within_its_limits(idle_spark, new_page):
     assert stats(page)["maxConcurrentLoops"] <= 1 and stats(page)["paths"] == 14
     assert page.problems == []
 
+
+
+# ---- LIVING L2b: the behaviour engine (docs/presence/MOTION_ENGINE.md §Behaviour engine) ---------------------------
+
+RIG_SAMPLES = """(ms) => new Promise((done) => { const out = []; const t0 = performance.now();
+  const f = () => { out.push(window.__nsfPresence.motion().rig); if (performance.now() - t0 < ms) requestAnimationFrame(f); else done(out); };
+  requestAnimationFrame(f); })"""
+BOX_DIRECTION = """() => { const b = document.querySelector('#askForm').getBoundingClientRect();
+  const f = document.querySelector('.nsf-presence svg').getBoundingClientRect();
+  const dx = b.left + b.width / 2 - (f.left + f.width / 2), dy = b.top + b.height / 2 - (f.top + f.height / 2);
+  const m = Math.hypot(dx, dy); return [dx / m, dy / m]; }"""
+
+
+def behaviour(page):
+    return page.evaluate("window.__nsfPresence.behaviour()")
+
+
+def test_typing_leans_the_figure_toward_the_ask_box_and_back(idle_spark, new_page):
+    """Lean-in while the person types (gaze to the ask box, eyes first, then a lean) and back to rest when typing
+    stops: no keystroke for 2.5 s (the one re-commit), from the clock and nothing else."""
+    page = new_page(1280, 900)
+    open_console(page, idle_spark)
+    page.mouse.move(2, 2)
+    page.wait_for_timeout(1500)
+    ux, uy = page.evaluate(BOX_DIRECTION)
+    page.locator("#askObjective").click()
+    page.locator("#askObjective").press_sequentially("Where does the okapi live", delay=40)
+    page.wait_for_timeout(500)
+    b = behaviour(page)
+    assert b["behaviour"]["posture"] == "lean-in" and b["behaviour"]["gaze"] == "ask", b["behaviour"]
+    assert any(e["type"] == "typing.started" for e in b["events"]) or b["reading"]["typing"]["active"], b
+    rig = page.evaluate("window.__nsfPresence.motion()")["rig"]
+    eye = (rig["eyeX"]["value"], rig["eyeY"]["value"])
+    assert eye[0] * ux + eye[1] * uy > 1.5, (eye, ux, uy)                       # the eyes look toward the box
+    assert abs(rig["lean"]["target"] - 6 * ux) < 1e-6 and rig["lean"]["value"] * ux >= 0, (rig["lean"], ux)
+    assert rig["shiftX"]["target"] * ux + rig["shiftY"]["target"] * uy > 3, rig    # the body moves toward the box
+    assert not [g for g in b["played"] if g["event"].startswith("typing")], "typing is a posture, not a gesture"
+    page.wait_for_timeout(3200)                                                 # typing stopped: the re-commit
+    b = behaviour(page)
+    assert b["behaviour"]["posture"] == "upright" and b["behaviour"]["gaze"] != "ask", b["behaviour"]
+    page.wait_for_timeout(1200)
+    rig = page.evaluate("window.__nsfPresence.motion()")["rig"]
+    assert all(abs(c["value"] - (1 if k == "eyeOpen" else 0)) < 0.05 for k, c in rig.items()), rig
+    assert page.problems == []
+
+
+def test_an_accepted_question_nods(spark, new_page):
+    """Sending a question the console accepts (a task id came back to the ask box: nsf:ask accepted) plays one nod,
+    with that task id as its evidence; the rig moves within its limits and returns. The paced Spark: on one whose run
+    finishes at once, the finish can arrive in the same commit as the acceptance and outrank it (A6), by design."""
+    page = new_page(1280, 900)
+    open_console(page, spark)
+    page.mouse.move(2, 2)
+    page.wait_for_timeout(1500)
+    page.locator("#askObjective").fill("Where does the okapi live?")
+    page.locator("#askObjective").press("Enter")
+    samples = page.evaluate(RIG_SAMPLES, 900)
+    deadline = time.monotonic() + 5     # wait_for_function evaluates a string: the console's CSP refuses it
+    while not any(g["event"] == "task.accepted" for g in behaviour(page)["played"]) and time.monotonic() < deadline:
+        page.wait_for_timeout(100)
+    played = behaviour(page)["played"]
+    nod = next((g for g in played if g["event"] == "task.accepted"), None)
+    assert nod and nod["name"] == "nod", played
+    with closing(store.connect(spark.path)) as db:
+        newest = db.execute("SELECT id FROM web_tasks ORDER BY created_at DESC LIMIT 1").fetchone()[0]
+    assert newest in nod["evidence"]["what"] and nod["key"] == f"task.accepted|{newest}|", nod
+    dips = [s["shiftY"]["value"] for s in samples]
+    assert max(dips) > 1.0 and min(dips) < -0.3, "rise, then dip"
+    assert all(-8 <= s["lean"]["value"] <= 8 and abs(s["squash"]["value"]) <= 0.074 for s in samples)
+    assert page.problems == []
+
+
+def test_reconnecting_shows_only_while_a_retry_is_in_flight(idle_spark, new_page):
+    """A9: the page hidden and shown restarts the channel (a new epoch); its request fails (lost, "Not connected");
+    the retry after the back-off is held in flight: "Reconnecting…" and the broken ring turning; it fails again: "Not
+    connected" between attempts; the next retry succeeds: restored, a wake, and the word goes."""
+    page = new_page(1280, 900)
+    open_console(page, idle_spark)
+    page.mouse.move(2, 2)
+    mode, held = {"v": "pass"}, []
+
+    def handle(route):
+        if mode["v"] == "fail":
+            route.fulfill(status=503, body="")
+        elif mode["v"] == "hold":
+            held.append(route)
+        else:
+            route.continue_()
+    page.route(re.compile(r".*/api/presence\?.*"), handle)
+    page.evaluate("""() => { window.__words = []; const w = document.querySelector('.nsf-presence .pc-word');
+      new MutationObserver(() => window.__words.push([w.textContent, window.__nsfPresence.stats().connection])).observe(w,
+        { childList: true, characterData: true, subtree: true }); }""")
+    mode["v"] = "fail"
+    page.evaluate("""() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange')); }""")
+    expect(page.locator(".nsf-presence .pc-word")).to_have_text("Not connected", timeout=5000)
+    mode["v"] = "hold"
+    expect(page.locator(".nsf-presence .pc-word")).to_have_text("Reconnecting…", timeout=5000)
+    assert stats(page)["connection"] == "retrying" and page.evaluate("window.__nsfPresence.scene().concept") == "disconnected"
+    m0 = page.evaluate("document.querySelector('.nsf-presence path[data-slot=m0]').getAttribute('d')")
+    page.wait_for_timeout(400)
+    assert page.evaluate("document.querySelector('.nsf-presence path[data-slot=m0]').getAttribute('d')") != m0, "the ring turns"
+    assert "Reconnecting" not in page.evaluate("document.querySelector('.nsf-presence [aria-live=polite]')?.textContent ?? ''")
+    mode["v"] = "fail"
+    held.pop().fulfill(status=503, body="")
+    expect(page.locator(".nsf-presence .pc-word")).to_have_text("Not connected", timeout=5000)
+    mode["v"] = "pass"
+    expect(page.locator(".nsf-presence .pc-word")).not_to_have_text(re.compile("Not connected|Reconnecting"), timeout=8000)
+    words = page.evaluate("window.__words")
+    assert any(w == "Reconnecting…" for w, _ in words), words
+    assert all(c == "retrying" for w, c in words if w == "Reconnecting…"), words
+    assert all(c != "retrying" for w, c in words if w == "Not connected"), words
+    b = behaviour(page)
+    assert b["played"][-1]["name"] == "wake" and b["played"][-1]["event"] == "connection.restored", b["played"]
+    assert not [g for g in b["played"] if g["event"].startswith("connection.") and g["event"] != "connection.restored"]
+    assert page.problems == [] or all("503" in str(x) for x in page.problems), page.problems
+
+
+def test_reduced_motion_plays_no_gesture(idle_spark, new_page):
+    """Under reduced motion the director is silenced: no lean while typing, no nod for an accepted question, the rig
+    stays at rest and the loop draws no frame; the words and the still scene carry the facts."""
+    page = new_page(1280, 900)
+    page.emulate_media(reduced_motion="reduce")
+    open_console(page, idle_spark)
+    page.locator("#askObjective").press_sequentially("Where does the okapi live?", delay=20)
+    page.wait_for_timeout(400)
+    assert behaviour(page)["behaviour"]["posture"] == "upright" and behaviour(page)["behaviour"]["silenced"] == "reduced"
+    page.locator("#askObjective").press("Enter")
+    expect(page.locator("#askStatus")).not_to_be_empty(timeout=5000)
+    page.wait_for_timeout(1500)
+    b = behaviour(page)
+    assert b["played"] == [] and b["behaviour"]["gesture"] is None, b
+    rig = page.evaluate("window.__nsfPresence.motion()")["rig"]
+    assert all(c["value"] == c["target"] == (1 if k == "eyeOpen" else 0) for k, c in rig.items()), rig
+    s = stats(page)
+    assert s["reduced"] is True and s["frames"] == 0, s
+    assert page.problems == []
 
 # ---- L: reduced motion -----------------------------------------------------------------------------------------------
 

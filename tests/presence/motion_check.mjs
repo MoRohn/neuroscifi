@@ -136,6 +136,21 @@ const moved = (c) => ({ ...c, slots: Object.fromEntries(Object.entries(c.slots).
   ok(n < 120, `and the change settles within 2 s (${(n * dt).toFixed(2)} s)`);
 }
 
+// a mark waiting to start whose role changes inside the delay (the same new shape, now held): it starts with the
+// newer role, not the one it was waiting with (motion.mjs setScene: the pending role follows the latest scene)
+{
+  const e = engine(finalize(heldComp([])));
+  let t = run(e, 0, 1);
+  const shift = (c) => ({ ...c, slots: { ...c.slots, m0: { ...c.slots.m0, shape: g.transform(c.slots.m0.shape, { dx: -10, dy: 4 }) } } });
+  e.setScene(finalize(shift(heldComp([]))), { t });
+  ok(e.slots.get('m0').pending?.role === 'standing', 'a new shape, not held: it waits as a standing mark');
+  e.setScene(finalize(shift(heldComp(['m0']))), { t: t + 0.01 });
+  ok(e.slots.get('m0').pending?.role === 'held', 'the same shape held, inside the delay: it waits as a held mark');
+  t = run(e, t + 0.01, 0.4);
+  ok(!e.slots.get('m0').pending && e.slots.get('m0').role === 'held' && e.slots.get('m0').k === ROLES.held.stiffness,
+    'after the start the mark is held, on the held spring');
+}
+
 // ---- 3. interruption during a delay -------------------------------------------------------------------------------
 {
   const A = finalize(heldComp()), B = finalize(moved(heldComp())), C = finalize(moved(moved(heldComp())));

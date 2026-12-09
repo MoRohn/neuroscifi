@@ -310,11 +310,16 @@ export const SYSTEM = {
   recovering: () => ({ roles: roles({ standing: 'm0 m1' }), focus: ['m0', 'm1'], slots: { body: S(presentBody()), ...eyesOpen(55, 42),
     m0: S(g.arc(81, 19, 9, -60, 230), 'blue', { anims: [{ k: 'spin', speed: 1.2, ox: 81, oy: 19 }] }),
     m1: S(g.poly([[86, 6], [88.5, 11.2], [83, 12.5]]), 'blue', { anims: [{ k: 'spin', speed: 1.2, ox: 81, oy: 19 }] }) } }),
-  disconnected: () => ({ roles: roles({ standing: 'm0 m1' }), slots: {
-    body: S(g.smoothClosed([[22, 71], [26, 62], [34, 53], [44, 48], [56, 48], [67, 53], [75, 62], [80, 71], [70, 73],
-      [51, 73.5], [31, 73]], 8), 'secondary'),
-    ...eyesClosed(44, 62, 13, 3.8, 'secondary'),   // dormant: calm marks, grey
-    m0: S(g.arc(80, 22, 10, 200, 320), 'secondary', { width: 'fine' }), m1: S(g.arc(80, 22, 10, 20, 140), 'secondary', { width: 'fine' }) } }),
+  // retrying (the channel's request after a failure is in flight): the same broken ring turns about its centre
+  disconnected: ({ retrying = false } = {}) => {
+    const turn = retrying ? { anims: [{ k: 'spin', speed: 1.2, ox: 80, oy: 22 }] } : {};
+    return { roles: roles({ standing: 'm0 m1' }), slots: {
+      body: S(g.smoothClosed([[22, 71], [26, 62], [34, 53], [44, 48], [56, 48], [67, 53], [75, 62], [80, 71], [70, 73],
+        [51, 73.5], [31, 73]], 8), 'secondary'),
+      ...eyesClosed(44, 62, 13, 3.8, 'secondary'),   // dormant: calm marks, grey
+      m0: S(g.arc(80, 22, 10, 200, 320), 'secondary', { width: 'fine', ...turn }),
+      m1: S(g.arc(80, 22, 10, 20, 140), 'secondary', { width: 'fine', ...turn }) } };
+  },
 };
 
 export const CANONICAL = { ...ENTITY, ...DOODLES };
@@ -341,7 +346,7 @@ export const ACCENT = {
   construction: () => S(g.regular(15, 15, 7, 6, 0), 'ink', { width: 'fine', anims: [{ k: 'converge', dx: 2, dy: 2, period: 3.2, phase: 0 }] }),
 };
 
-// A composition by name. held: the marks whose role is held.
+// A composition by name (options: what a maker takes, e.g. disconnected's retrying). held: the marks whose role is held.
 // focus: the place of the object the creature attends to, in scene units (the middle of the named marks' extent, at
 // rest), or null where there is none (the eyes rest). Data only: the behaviour layer may turn the eyes toward it.
 function focusOf(c) {
@@ -350,10 +355,10 @@ function focusOf(c) {
   const mid = (v) => Math.round(((Math.min(...v) + Math.max(...v)) / 2) * 100) / 100;
   return [mid(xs), mid(ys)];
 }
-export function composition(name) {
+export function composition(name, options = {}) {
   const make = Object.hasOwn(CANONICAL, name) ? CANONICAL[name] : Object.hasOwn(SYSTEM, name) ? SYSTEM[name] : null;
   if (!make) return null;
-  const c = make();
+  const c = make(options);
   const r = { ...(c.roles ?? {}) };
   return { id: name, tier: CANONICAL[name] ? 'A' : 'A-system', breathe: !!c.breathe, roles: r,
     held: Object.keys(r).filter((k) => r[k] === 'held'), indicator: Array.isArray(c.indicator) ? [...c.indicator] : null,

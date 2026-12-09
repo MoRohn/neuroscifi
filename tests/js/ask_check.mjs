@@ -2182,5 +2182,93 @@ function keeper() {
   eq(o.moved.length, 1, 'M3: the dock on top: covered, brought clear');
 }
 
+// ---- 9. what the ask box tells the page (nsf:ask, the entity's behaviour engine; LIVING L2b) -----------------------
+{
+  // a page with window events: every told event is recorded; the ask box's own words and behaviour are unchanged
+  const told = (m) => {
+    const got = [];
+    m.win.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init.detail; } };
+    m.win.dispatchEvent = (e) => { got.push(e); return true; };
+    return got;
+  };
+  const kinds = (got) => got.map((e) => (e.detail.taskId ? `${e.detail.kind}:${e.detail.taskId}` : e.detail.kind));
+  const m = mount();
+  const got = told(m);
+  // transitions only: typing once per run, however many keystrokes, at whatever pace
+  for (const [i, text] of ['I', 'Is', 'Is n', 'Is nu', 'Is num'].entries()) { m.win.advance(i * 300); type(m.parts.field, text); }
+  ok(got.every((e) => e.type === 'nsf:ask'), 'nsf:ask on the window');
+  eq(kinds(got), ['typing'], 'a run of typing: typing once, not per keystroke');
+  // the detail is exactly { kind } or { kind, taskId }: no element, no text, no length, no time (P9: an added key fails)
+  ok(got.every((e) => JSON.stringify(Object.keys(e.detail)) === '["kind"]'), 'the detail of typing: exactly its kind');
+  m.win.advance(C.TYPING_MS - 1);
+  eq(kinds(got), ['typing'], 'no change for less than TYPING_MS: still the same run');
+  m.win.advance(1);
+  eq(kinds(got), ['typing', 'stopped'], 'no change for TYPING_MS: stopped, by the ask box\'s own clock');
+  type(m.parts.field, 'Is numpy');
+  eq(kinds(got).at(-1), 'typing', 'a new change after the stop: a new run');
+  type(m.parts.field, '');
+  eq(kinds(got).at(-1), 'stopped', 'the field emptied: stopped');
+  m.win.advance(C.TYPING_MS * 2);
+  eq(kinds(got).filter((k) => k === 'stopped').length, 2, 'and its clock says nothing more');
+  type(m.parts.field, 'Is numpy 2.5.5 recommended?');
+  m.parts.field.dispatch('blur');
+  eq(kinds(got).at(-1), 'stopped', 'the field left: stopped');
+  m.parts.field.dispatch('blur');
+  m.win.advance(C.TYPING_MS * 2);
+  eq(kinds(got).filter((k) => k === 'stopped').length, 3, 'a second blur without typing says nothing, nor the clock');
+  type(m.parts.field, 'Is numpy 2.5.5 recommended?');
+  got.length = 0;
+  key(m.parts.field);
+  await tick(); await tick();
+  eq(kinds(got), ['sent', 'accepted:a1b2c3'], 'sent, then the task id that came back');
+  eq(got.map((e) => Object.keys(e.detail).sort().join()), ['kind', 'kind,taskId'], 'the details: exactly kind, and kind with the task id');
+  m.win.advance(C.TYPING_MS * 2);
+  eq(kinds(got), ['sent', 'accepted:a1b2c3'], 'a send ends the run: its clock says nothing after it');
+  for (const [outcome, want] of [[{ kind: 'refused', kinds: ['email'] }, 'refused'], [{ kind: 'offline' }, 'unsent'],
+    [{ kind: 'error', status: 500, message: 'x' }, 'unsent'], [{ kind: 'web-off' }, 'unsent'], [{ kind: 'history', topic: 'numpy' }, null],
+    [{ kind: 'clarify', clarify: 'Which numpy?' }, null], [{ kind: 'task', task: { id: '' } }, null]]) {
+    const n = mount();
+    const g = told(n);
+    n.answer(outcome);
+    type(n.parts.field, 'Is numpy 2.5.5 recommended?');
+    g.length = 0;
+    key(n.parts.field);
+    await tick(); await tick();
+    eq(kinds(g), want ? ['sent', want] : ['sent'], `outcome ${outcome.kind}: ${want ?? 'nothing more'}`);
+  }
+  const t = mount();
+  const tg = told(t);
+  t.answer(() => Promise.reject(new Error('boom')));
+  type(t.parts.field, 'x');
+  tg.length = 0;
+  key(t.parts.field);
+  await tick(); await tick();
+  eq(kinds(tg), ['sent', 'unsent'], 'a submit that throws: unsent');
+  // Pocket: its own check refusing private details sends nothing and says refused; its Spark's private_data too;
+  // a question kept for later in the outbox says nothing more
+  const p = mount({ app: 'pocket', check: (text) => (text.includes('@') ? { kind: 'refused', kinds: ['email'] } : null) });
+  const pg = told(p);
+  type(p.parts.field, 'mail me at a@b.example');
+  pg.length = 0;
+  key(p.parts.field);
+  await tick();
+  eq(kinds(pg), ['refused'], 'Pocket\'s own check: refused, nothing sent');
+  for (const [outcome, want] of [[{ kind: 'error', status: 422, code: 'private_data' }, ['sent', 'refused']],
+    [{ kind: 'offline', kept: true }, ['sent']], [{ kind: 'task', task: { id: 'p9' } }, ['sent', 'accepted:p9']]]) {
+    const q = mount({ app: 'pocket' });
+    const qg = told(q);
+    q.answer(outcome);
+    type(q.parts.field, 'Okapi conservation status');
+    qg.length = 0;
+    key(q.parts.field);
+    await tick(); await tick();
+    eq(kinds(qg), want, `Pocket outcome ${outcome.kind}${outcome.code ? ' ' + outcome.code : ''}${outcome.kept ? ' kept' : ''}`);
+  }
+  // a page without window events (as every other check here): the ask box works as before
+  const quiet = mount();
+  type(quiet.parts.field, 'x');
+  ok(quiet.ask.value === 'x', 'no window events: nothing told, nothing broken');
+}
+
 Date.now = realNow;
 console.log(`ask checks passed (${checks} checks)`);

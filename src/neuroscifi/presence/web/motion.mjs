@@ -7,7 +7,7 @@
 // never frozen while it is on screen, yet the springs keep their settling and no-snapping guarantees. Beside it sits
 // the pose rig (RIG below), also at display time. A slot whose definition did not change keeps its animation phase,
 // its decay age and its alignment across a re-plan, and every slot has the spring and start delay of its role (ROLES).
-import { SLOTS, BUDGET, HOLDABLE, pointsFor } from './contracts.mjs';
+import { SLOTS, BUDGET, HOLDABLE, STROKE, pointsFor } from './contracts.mjs';
 import { align, collapsed, centroid, bbox } from './geometry.mjs';
 
 const TAU = Math.PI * 2;
@@ -30,7 +30,7 @@ export const LIFE = Object.freeze({
   ambientFps: 30,                                                 // frame cap while only the life layer moves
   responsiveFps: 60,                                              // frame cap while it answers an input event
 });
-const ENV0 = () => ({ act: 0, lvl: 0, amp: 0, bAmp: 0, breath: 0, ph: [0, 1.7, 3.1], gx: 0, gy: 0, tx: 0, ty: 0, hold: 0,
+const ENV0 = () => ({ act: 0, lvl: 0, amp: 0, bAmp: 0, breath: 0, ph: [0, 1.7, 3.1], gx: 0, gy: 0, tx: 0, ty: 0, hold: 0, hush: 0,
   swayT: 0, sway: 0, swayV: 0, squash: 0, squashV: 0, rippleT: 0, rippleA: 0, calm: 1, calmT: 1, glow: 0.5,
   ax: 50, ay: 88, bcx: 50, bcy: 55, rb: 30, want: null });
 const finite = (v, fallback = 0) => (Number.isFinite(v) ? v : fallback);
@@ -104,6 +104,7 @@ export class MotionEngine {
     this.rig = RIG0();
     this.rigOn = false;        // some rig channel is away from rest (display work only then)
     this.eyeRigOn = false;
+    this.eyeLimit = null;      // (dx, dy) -> [dx, dy]: the eyes' whole travel kept inside the eye rule (behavior.mjs)
     SLOTS.forEach((name, i) => {
       const n = pointsFor(name) * 2, role = roleOf(name), R = ROLES[role];
       this.slots.set(name, { name, index: i, pos: null, vel: new Float64Array(n), base: null, target: new Float64Array(n),
@@ -157,6 +158,20 @@ export class MotionEngine {
     return took;
   }
   relax() { for (const [name, c] of RIG_ENTRIES) { this.rig[name].target = c.rest; this.rig[name].hold = 0; } }
+  // Where a gesture starts from (behavior.mjs: wake starts with the eyes shut): some channels set at once, at rest
+  // speed, clamped; their targets are left to pose(). Ignored when pose() would be. Returns whether any was set.
+  place(values = {}) {
+    if (!this.alive || this.dim || !values || typeof values !== 'object') return false;
+    let took = false;
+    for (const [name, c] of RIG_ENTRIES) {
+      if (!Number.isFinite(values[name])) continue;
+      this.rig[name].v = clamp(values[name], c.lo, c.hi); this.rig[name].vel = 0; took = true;
+    }
+    return took;
+  }
+  // Hold the whole figure still for `seconds` (behavior.mjs still and yield): the outline's flow, the breath and the
+  // pointer's gaze stop where they are; the rig's springs go on (its targets are the gesture's). 0 ends it.
+  hush(seconds) { this.env.hush = Math.max(0, finite(seconds, 0)); }
   // Read-only view of the rig: each channel's value and target.
   rigState() { return Object.fromEntries(Object.entries(this.rig).map(([k, ch]) => [k, { value: ch.v, target: ch.target }])); }
 
@@ -262,43 +277,48 @@ export class MotionEngine {
     return false;
   }
 
-  // Animated target for one slot at time t (in seconds).
+  // Animated target for one slot at time t (in seconds). The eyes also take the body's own bob, sway and swing (a
+  // composition's motion of the whole creature, as working's bob), so the body never moves across them.
   _target(s, t, dt) {
     const out = s.target, base = s.base;
     out.set(base);
-    if (this.reduced || !s.anims.length) return out;
+    if (this.reduced) return out;
+    const body = s.name === 'eyeL' || s.name === 'eyeR' ? this.slots.get('body') : null;
+    if (body?.pos && body.opTarget > 0) for (const a of body.anims) if (CARRIED.has(a.k)) this._anim(out, body, a, null, t, dt);
+    s.anims.forEach((a, i) => this._anim(out, s, a, s.animState[i], t, dt));
+    return out;
+  }
+
+  // One animation on the points `out` of slot s (its clock, origin and state).
+  _anim(out, s, a, st, t, dt) {
     const E = this.energy;
     const age = t - s.bornAt;
-    s.anims.forEach((a, i) => {
-      const st = s.animState[i];
-      const decay = a.decay ? Math.exp(-age / a.decay) : 1;
-      const ph = a.phase ?? 0;
-      const wave = (period) => Math.sin(TAU * (t / period + ph));
-      const ox = a.ox ?? s.cx, oy = a.oy ?? s.cy;
-      switch (a.k) {
-        case 'swing': rotate(out, ox, oy, ((a.amp * Math.PI) / 180) * E * decay * wave(a.period)); break;
-        case 'spin': st.phase += Math.min(a.speed, BUDGET.maxRotationSpeed) * E * decay * dt; rotate(out, ox, oy, st.phase); break;
-        case 'orbit': {
-          st.phase += a.speed * Math.max(0.4, E) * decay * dt;
-          const [cx, cy] = [s.cx, s.cy];
-          const ang = (a.a0 ?? -Math.PI / 2) + st.phase;
-          translate(out, ox + Math.cos(ang) * a.r - cx, oy + Math.sin(ang) * a.r - cy);
-          break;
-        }
-        case 'shift': { const w = wave(a.period) * E * decay; translate(out, (a.dx ?? 0) * w, (a.dy ?? 0) * w); break; }
-        case 'bob': translate(out, 0, a.amp * E * decay * wave(a.period)); break;
-        case 'twinkle': { const f = 1 + a.amp * E * decay * wave(a.period); scale(out, s.cx, s.cy, f, f); break; }
-        case 'level': if (this.level !== null) scale(out, s.cx, s.cy, 1, a.min + (a.max - a.min) * this.level); break;
-        case 'dots': {
-          const signal = this.level !== null ? this.level : Math.min(1, E);
-          translate(out, 0, -a.amp * signal * Math.abs(Math.sin(TAU * (t / 0.75 + ph))));
-          break;
-        }
-        case 'converge': { const w = E * decay * (0.5 + 0.5 * Math.cos(TAU * (t / a.period + ph))); translate(out, a.dx * w, a.dy * w); break; }
-        default: break;
+    const decay = a.decay ? Math.exp(-age / a.decay) : 1;
+    const ph = a.phase ?? 0;
+    const wave = (period) => Math.sin(TAU * (t / period + ph));
+    const ox = a.ox ?? s.cx, oy = a.oy ?? s.cy;
+    switch (a.k) {
+      case 'swing': rotate(out, ox, oy, ((a.amp * Math.PI) / 180) * E * decay * wave(a.period)); break;
+      case 'spin': st.phase += Math.min(a.speed, BUDGET.maxRotationSpeed) * E * decay * dt; rotate(out, ox, oy, st.phase); break;
+      case 'orbit': {
+        st.phase += a.speed * Math.max(0.4, E) * decay * dt;
+        const [cx, cy] = [s.cx, s.cy];
+        const ang = (a.a0 ?? -Math.PI / 2) + st.phase;
+        translate(out, ox + Math.cos(ang) * a.r - cx, oy + Math.sin(ang) * a.r - cy);
+        break;
       }
-    });
-    return out;
+      case 'shift': { const w = wave(a.period) * E * decay; translate(out, (a.dx ?? 0) * w, (a.dy ?? 0) * w); break; }
+      case 'bob': translate(out, 0, a.amp * E * decay * wave(a.period)); break;
+      case 'twinkle': { const f = 1 + a.amp * E * decay * wave(a.period); scale(out, s.cx, s.cy, f, f); break; }
+      case 'level': if (this.level !== null) scale(out, s.cx, s.cy, 1, a.min + (a.max - a.min) * this.level); break;
+      case 'dots': {
+        const signal = this.level !== null ? this.level : Math.min(1, E);
+        translate(out, 0, -a.amp * signal * Math.abs(Math.sin(TAU * (t / 0.75 + ph))));
+        break;
+      }
+      case 'converge': { const w = E * decay * (0.5 + 0.5 * Math.cos(TAU * (t / a.period + ph))); translate(out, a.dx * w, a.dy * w); break; }
+      default: break;
+    }
   }
 
   // Advance by dt seconds; returns true while anything still moves (the caller keeps its frame loop only then).
@@ -354,6 +374,7 @@ export class MotionEngine {
       if (maxD > 0.02 || maxV > 0.05 || s.opacity !== s.opTarget || s.fill !== !!s.fillWanted) moving = true;
       if (alive) this._display(s);
     }
+    if (alive) this._eyesOff();
     return moving || this.hasContinuousMotion(t);
   }
 
@@ -367,20 +388,24 @@ export class MotionEngine {
       e.ax += (w[0] - e.ax) * k; e.ay += (w[1] - e.ay) * k; e.bcx += (w[2] - e.bcx) * k; e.bcy += (w[3] - e.bcy) * k;
       e.rb += (w[4] - e.rb) * k;
     }
-    e.calm += (e.calmT * (this.dim ? L.dim : 1) - e.calm) * ease(2);
-    e.act += (clamp(finite(this.activity), 0, 1) - e.act) * ease(1.2);
-    const lv = clamp(finite(this.level ?? 0), 0, 1);
-    e.lvl += (lv - e.lvl) * ease(lv > e.lvl ? 18 : 6);
-    const vig = clamp(finite(this.vigor, 1), 0, 1.6) * e.calm;
-    e.amp += ((L.contourIdle + (L.contourActive - L.contourIdle) * e.act + L.contourLevel * e.lvl) * vig - e.amp) * ease(1.5);
-    e.bAmp += ((L.breathIdle + (L.breathActive - L.breathIdle) * e.act) * vig - e.bAmp) * ease(1.5);
-    const speed = (1 + 1.4 * e.act + 2.2 * e.lvl) * (0.6 + 0.4 * e.calm);
-    const periods = [9.1, 6.3, 4.3];
-    for (let k = 0; k < 3; k++) e.ph[k] = (e.ph[k] + (d * TAU * speed) / periods[k]) % TAU;
-    e.breath = (e.breath + (d * TAU) / (L.periodIdle + (L.periodActive - L.periodIdle) * e.act)) % TAU;
+    const hushed = e.hush > 0;   // held still (hush): the flow, the breath, their strength and the gaze keep where they are
+    if (hushed) e.hush = Math.max(0, e.hush - d);
+    else {
+      e.calm += (e.calmT * (this.dim ? L.dim : 1) - e.calm) * ease(2);
+      e.act += (clamp(finite(this.activity), 0, 1) - e.act) * ease(1.2);
+      const lv = clamp(finite(this.level ?? 0), 0, 1);
+      e.lvl += (lv - e.lvl) * ease(lv > e.lvl ? 18 : 6);
+      const vig = clamp(finite(this.vigor, 1), 0, 1.6) * e.calm;
+      e.amp += ((L.contourIdle + (L.contourActive - L.contourIdle) * e.act + L.contourLevel * e.lvl) * vig - e.amp) * ease(1.5);
+      e.bAmp += ((L.breathIdle + (L.breathActive - L.breathIdle) * e.act) * vig - e.bAmp) * ease(1.5);
+      const speed = (1 + 1.4 * e.act + 2.2 * e.lvl) * (0.6 + 0.4 * e.calm);
+      const periods = [9.1, 6.3, 4.3];
+      for (let k = 0; k < 3; k++) e.ph[k] = (e.ph[k] + (d * TAU * speed) / periods[k]) % TAU;
+      e.breath = (e.breath + (d * TAU) / (L.periodIdle + (L.periodActive - L.periodIdle) * e.act)) % TAU;
+    }
     if (e.hold > 0 && (e.hold -= d) <= 0) this.release();
     if (this.dim) this.release();
-    e.gx += (e.tx - e.gx) * ease(7); e.gy += (e.ty - e.gy) * ease(7);
+    if (!hushed) { e.gx += (e.tx - e.gx) * ease(7); e.gy += (e.ty - e.gy) * ease(7); }
     // scroll: the impulse sets where the figure is pushed (decaying), and an underdamped spring follows it; so the
     // push builds over a few frames instead of landing in one, and overshoots a little (the "jelly")
     e.swayT *= Math.exp(-3 * d);
@@ -460,9 +485,12 @@ export class MotionEngine {
     const lean = e.gx * e.rb * LIFE.gazeLean, swell = LIFE.levelSwell * e.lvl * clamp(this.vigor, 0, 1.6);
     if (body || eye) {
       this._carry(out, swell, lean);
-      if (eye) {
-        translate(out, e.gx * e.rb * LIFE.gazeEye, 0.7 * e.gy * e.rb * LIFE.gazeEye);
-        if (this.eyeRigOn) this._eyeRig(out);
+      if (eye) {   // the eyes' whole travel: the pointer's gaze and the rig's eye channels, summed, then limited
+        let tx = e.gx * e.rb * LIFE.gazeEye, ty = 0.7 * e.gy * e.rb * LIFE.gazeEye;
+        if (this.eyeRigOn) { this._eyeRig(out); tx += this.rig.eyeX.v; ty += this.rig.eyeY.v; }
+        if (this.eyeLimit && (tx || ty)) [tx, ty] = this.eyeLimit(tx, ty);
+        this.eyeShownX = tx; this.eyeShownY = ty;   // what was drawn (read by the page's checks)
+        translate(out, tx, ty);
       }
       if (this.rigOn) this._rig(out);
     } else {
@@ -498,7 +526,36 @@ export class MotionEngine {
     if (r.shiftX.v || r.shiftY.v) translate(out, r.shiftX.v, r.shiftY.v);
   }
 
-  // The rig on one eye: its height (open, shut, wide) about its own centre, then the eye channels' move.
+  // The eye rule on the frame as drawn (behavior.mjs eyeLimiter: its floor): the limit keeps the eyes' travel off the
+  // outline at rest, and here whatever else moves the outline against them (its flow under activity and the voice
+  // level, the breath, a squash, a lean) is caught: where the outline as drawn comes nearer than the floor, both eyes
+  // move away from its nearest part by the shortfall (a few tries, each from the part then nearest). eyePushX/Y say
+  // how far. Only when both eyes are drawn inside the body.
+  _eyesOff() {
+    const floor = this.eyeLimit?.floor, B = this.slots.get('body'), L = this.slots.get('eyeL'), R = this.slots.get('eyeR');
+    this.eyePushX = 0; this.eyePushY = 0;
+    if (!(floor > 0) || !B.pos || !B.closed || B.opTarget === 0 || B.lifeAt !== this.stepNo) return;
+    if ([L, R].some((s) => !s.pos || s.opTarget === 0 || s.lifeAt !== this.stepNo || !inside(B.disp, ...centroid(s.disp)))) return;
+    const half = (s) => (STROKE[s.width] ?? STROKE.bold) / 2;
+    for (let k = 0; k < 4; k++) {
+      let worst = Infinity, n = null;
+      for (const s of [L, R]) {
+        const m = nearest(s.disp, B.disp, floor + half(s) + half(B));
+        if (!m) continue;
+        if (m[0] - half(s) - half(B) < worst) { worst = m[0] - half(s) - half(B); n = m; }
+      }
+      const need = floor - worst;
+      if (!n || need <= 0) return;
+      let ux = n[1] - n[3], uy = n[2] - n[4], d = Math.hypot(ux, uy);
+      if (!(d > 1e-6)) { ux = this.env.bcx - n[3]; uy = this.env.bcy - n[4]; d = Math.hypot(ux, uy) || 1; }
+      const mx = (ux / d) * (need + 0.01), my = (uy / d) * (need + 0.01);
+      translate(L.disp, mx, my); translate(R.disp, mx, my);
+      this.eyePushX += mx; this.eyePushY += my;
+    }
+  }
+
+  // The rig on one eye: its height (open, shut, wide) about its own centre (the eye channels' move is added to the
+  // pointer's gaze by _display, so the two are limited together: eyeLimit).
   _eyeRig(out) {
     const r = this.rig, f = r.eyeOpen.v * (1 + r.eyeWide.v);
     if (f !== 1) {
@@ -507,7 +564,6 @@ export class MotionEngine {
       const n = out.length / 2;
       scale(out, x / n, y / n, 1, f);
     }
-    if (r.eyeX.v || r.eyeY.v) translate(out, r.eyeX.v, r.eyeY.v);
   }
 }
 
@@ -520,4 +576,40 @@ function rotate(p, ox, oy, a) {
   }
 }
 function translate(p, dx, dy) { for (let i = 0; i < p.length; i += 2) { p[i] += dx; p[i + 1] += dy; } }
+// The body's own motion that carries the eyes too (motion of the whole creature).
+const CARRIED = new Set(['bob', 'shift', 'swing']);
+// The least distance between an open polyline a and a closed one b (centre lines), and where: [d, ax, ay, bx, by];
+// null when nothing of b comes within `within` of a's box (only b's parts that do are measured).
+function nearest(a, b, within) {
+  const best = [Infinity, 0, 0, 0, 0], na = a.length / 2, nb = b.length / 2;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < na; i++) {
+    x0 = Math.min(x0, a[2 * i]); x1 = Math.max(x1, a[2 * i]); y0 = Math.min(y0, a[2 * i + 1]); y1 = Math.max(y1, a[2 * i + 1]);
+  }
+  x0 -= within; y0 -= within; x1 += within; y1 += within;
+  const out = (x, y) => x < x0 || x > x1 || y < y0 || y > y1;
+  const seg = (px, py, x0, y0, x1, y1, pFirst) => {
+    const vx = x1 - x0, vy = y1 - y0, L = vx * vx + vy * vy, t = L ? Math.max(0, Math.min(1, ((px - x0) * vx + (py - y0) * vy) / L)) : 0;
+    const qx = x0 + t * vx, qy = y0 + t * vy, d = Math.hypot(px - qx, py - qy);
+    if (d < best[0]) { best[0] = d; if (pFirst) { best[1] = px; best[2] = py; best[3] = qx; best[4] = qy; } else { best[1] = qx; best[2] = qy; best[3] = px; best[4] = py; } }
+  };
+  let any = false;
+  for (let j = 0; j < nb; j++) {
+    const k = (j + 1) % nb, bx = b[2 * j], by = b[2 * j + 1], cx = b[2 * k], cy = b[2 * k + 1];
+    if (Math.max(bx, cx) < x0 || Math.min(bx, cx) > x1 || Math.max(by, cy) < y0 || Math.min(by, cy) > y1) continue;
+    any = true;
+    for (let i = 0; i < na; i++) seg(a[2 * i], a[2 * i + 1], bx, by, cx, cy, true);
+    if (!out(bx, by)) for (let i = 0; i + 1 < na; i++) seg(bx, by, a[2 * i], a[2 * i + 1], a[2 * i + 2], a[2 * i + 3], false);
+  }
+  return any ? best : null;
+}
+// Whether (x, y) lies inside the closed polyline p (even-odd).
+function inside(p, x, y) {
+  let c = false;
+  for (let i = 0, n = p.length / 2, j = n - 1; i < n; j = i++) {
+    const xi = p[2 * i], yi = p[2 * i + 1], xj = p[2 * j], yj = p[2 * j + 1];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
 function scale(p, ox, oy, sx, sy) { for (let i = 0; i < p.length; i += 2) { p[i] = ox + (p[i] - ox) * sx; p[i + 1] = oy + (p[i + 1] - oy) * sy; } }

@@ -66,9 +66,19 @@
 // has focus (ask.css then stands the dock on the keyboard); fit() measures the room to the visible part's bottom, and
 // while the keyboard is open the state above the pill keeps at least three lines of room (a phone held sideways).
 // An outcome may carry workerMissing: true (Pocket: its Spark said no research worker runs), given to fromSubmit.
+// What happened, for the page's entity (docs/presence/MOTION_ENGINE.md §Behaviour engine): a window event "nsf:ask"
+// (as the voice panel's "nsf:voice"), detail exactly { kind } or { kind, taskId }, told on transitions only: typing
+// (a run of typing began: once, at its first change that leaves text in the field), stopped (the run ended: no change
+// for TYPING_MS by the ask box's own clock, the field emptied, or left), sent (a question goes to onSubmit; it ends
+// the run), accepted (a task id came back: taskId), refused (private details: the console's privacy screen, Pocket's
+// own check or its Spark), unsent (it could not be sent: offline, an error, web access off, a thrown submit). Never per
+// keystroke and never an element: nothing from which the text, its length or the rhythm of typing can be read. An
+// answer from the stored record, a clarifying question, a question Pocket keeps for later, an empty or too long text
+// tell nothing. The event changes nothing in the ask box's behaviour or words.
 import { ACTIONS, LIMITS, TEXT, disclosure, fromDraft, fromSubmit, fromTask } from './ask-state.mjs';
 
 export const ANNOUNCE_GAP_MS = 1500;
+export const TYPING_MS = 2500;   // no change in the field for this long ends a run of typing (nsf:ask stopped)
 // the thread is one row (fit(): data-compact) whenever, drawn in two rows, it would make the box cover more than this
 // share of the visible height: a phone held sideways, the keyboard open, large text on any screen (fix round 2, R1)
 export const COMPACT_SHARE = 0.4;
@@ -81,6 +91,18 @@ const GLYPH = {
 const PARTS = ['form', 'field', 'send', 'count', 'status', 'say', 'more', 'moreButton', 'attach', 'voice', 'disclose',
   'discloseRow', 'details', 'detailsButton'];
 let made = 0;
+
+// What a submit's outcome tells the page (nsf:ask): [kind, taskId] or [] for nothing
+function outcomeKind(outcome, vm) {
+  const kind = outcome && typeof outcome === 'object' ? outcome.kind : null;
+  if (kind === 'task' && vm.accepted) {
+    const id = outcome.task && typeof outcome.task === 'object' ? outcome.task.id : null;
+    return typeof id === 'string' && id ? ['accepted', id] : [];
+  }
+  if (kind === 'refused' || (kind === 'error' && outcome.code === 'private_data')) return ['refused'];
+  if (kind === 'error' || kind === 'thrown' || kind === 'web-off' || (kind === 'offline' && !vm.accepted)) return ['unsent'];
+  return [];
+}
 
 export function mountAsk(root, options = {}) {
   const app = options.app === 'pocket' ? 'pocket' : 'console';
@@ -105,6 +127,26 @@ export function mountAsk(root, options = {}) {
   const idOf = (part) => (typeof ids[part] === 'string' && ids[part] ? ids[part] : 'ask-' + n + '-' + part);
   const listeners = [];
   const on = (el, type, fn) => { el.addEventListener(type, fn); listeners.push([el, type, fn]); };
+  // nsf:ask (above): told only where the page has window events; a listener's error stays the listener's
+  const tell = (kind, taskId) => {
+    if (!kind || typeof win.dispatchEvent !== 'function' || typeof win.CustomEvent !== 'function') return;
+    try { win.dispatchEvent(new win.CustomEvent('nsf:ask', { detail: taskId ? { kind, taskId } : { kind } })); } catch { /* not ours */ }
+  };
+  let told = false;   // a run of typing was told and has not ended (a stop is told only after it)
+  let quiet = 0;      // the run's clock: TYPING_MS after the last change
+  const endRun = (kind) => {
+    if (quiet && typeof win.clearTimeout === 'function') win.clearTimeout(quiet);
+    quiet = 0;
+    const was = told;
+    told = false;
+    if (was && kind) tell(kind);
+  };
+  const typed = () => {
+    if (!told) { told = true; tell('typing'); }
+    if (typeof win.setTimeout !== 'function') return;
+    if (quiet) win.clearTimeout(quiet);
+    quiet = win.setTimeout(() => { quiet = 0; endRun('stopped'); }, TYPING_MS);
+  };
 
   const el = (tag, cls, attrs = {}) => {
     const node = doc.createElement(tag);
@@ -585,11 +627,14 @@ export function mountAsk(root, options = {}) {
     if (early && typeof early === 'object') {
       clearPrivacy();
       lastSaid = '';
+      if (early.kind === 'refused') tell('refused');
       render(fromSubmit(early, { app }));
       field.focus();
       return;
     }
     busy = true;
+    endRun(null);
+    tell('sent');
     clearPrivacy();                               // a new send closes the refusal; its outcome may open a new one
     lastSaid = '';                                // each attempt is announced, even with the same words as the last
     render(fromSubmit({ kind: 'sending' }, { app }));
@@ -610,6 +655,7 @@ export function mountAsk(root, options = {}) {
       else if (!given && field.value !== text) outcome = { ...outcome, edited: true };
     }
     const vm = fromSubmit(outcome, { app, workerMissing: Boolean(outcome && typeof outcome === 'object' && outcome.workerMissing === true) });
+    tell(...outcomeKind(outcome, vm));
     if (vm.accepted && field.value === text) field.value = '';
     if (vm.override && row) {
       // own: the field's text (it is marked invalid); else the page's own question, which the field does not hold
@@ -629,6 +675,7 @@ export function mountAsk(root, options = {}) {
 
   // ---- events -------------------------------------------------------------------------------------------------------
   on(sendForm, 'submit', (ev) => { ev.preventDefault(); submit(false); });
+  on(field, 'blur', () => endRun('stopped'));
   on(field, 'compositionstart', () => { composing = true; });
   on(field, 'compositionend', () => { composing = false; });
   on(field, 'keydown', (ev) => {
@@ -638,6 +685,7 @@ export function mountAsk(root, options = {}) {
     submit(false);
   });
   on(field, 'input', () => {
+    if (field.value.trim() === '') endRun('stopped'); else typed();
     // as console.js clearPrivacy on input: the override and every action of the last outcome go; a task's own actions
     // stay while the thread follows it (LIVING S1: Cancel stays next to the field while the person types)
     clearPrivacy();
@@ -849,6 +897,7 @@ export function mountAsk(root, options = {}) {
       if (disposed) return;
       disposed = true;
       if (timer) win.clearTimeout(timer);
+      endRun('stopped');   // a run of typing ends with the ask box
       timer = 0;
       if (fitting && typeof win.cancelAnimationFrame === 'function') win.cancelAnimationFrame(fitting);
       if (viewing && typeof win.cancelAnimationFrame === 'function') win.cancelAnimationFrame(viewing);

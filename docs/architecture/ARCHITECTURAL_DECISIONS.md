@@ -9629,6 +9629,93 @@ today's report), charts or illustrations (O-S4).
 Revert the package's commits: the pages call `drawAnswer` in one place each (console.js reportBody, research-ui.mjs
 frameAbove) and draw today's report when it returns null.
 
+# ADR-117 The entity's behaviour: our own small statechart on our own spring engine, no third-party library. R
+
+Status: accepted (design), 2026-12-08, on branch `living` (package L2b); not yet approved by the owner (the gestures
+are to be shown to the owner). Code: `presence/web/events.mjs`,
+`director.mjs`, `behavior.mjs`; documents: `docs/presence/MOTION_ENGINE.md` §Behaviour engine and
+`COGNITIVE_STATE_MAPPING.md` §Events. Library facts: `.omc/handoffs/living/LIB_FACTS.md` (pages read 2026-12-08).
+
+## Context
+
+The LIVING directive asks the existing entity to react to what really happens: a question accepted, a stage passed,
+a run finished or failed, a question for the person, the connection lost and back. The rule above all is that every
+gesture and every state shown is caused by an event that names its evidence. Nothing may come from elapsed time
+alone, from randomness, or from a guess about what a model is doing. When in doubt, nothing plays.
+
+The pages are vanilla ES modules under a strict CSP, with no build step (ADR-001). The figure is 14 SVG paths
+driven by our own spring engine (`motion.mjs`: per-point springs that keep their velocity when the target changes,
+a pose rig with hard limits, reduced motion drawing exact static geometry). The decision logic must be testable
+under node without a DOM, and it must be deterministic.
+
+## Decision
+
+1. **Events** come from a pure diff of two readings (`events.mjs`). Each event has a type, a key and its evidence.
+   A baseline gives no events. Each key fires once. "The reading changed" is never an event.
+2. **The director** is our own statechart (`director.mjs`), pure and total. It has four parallel regions
+   (connection, work, attention, vitality), one table per work state, one table of the gesture per event, a fixed
+   priority (A6), and guards (connection not live, unknown, reduced motion, dim, 600 ms after a gesture). It is
+   about 100 lines and has no dependency.
+3. **Gestures are data** (`behavior.mjs`): three timed beats of rig targets, played through `engine.pose`. The
+   existing springs carry positions and speeds through every interruption. Nothing new is drawn: the rig moves the
+   figure the compositions already draw. The end of a task claims no outcome: every finish plays the same
+   settle (a breath out: wider and lower, no lift; partial reports and runs that were not answered finish too), a
+   failure a still beat (everything stops, the idle motion too; no droop). Each gesture's main movement is on its own
+   channel or direction and is at least 3 px on a 240 px figure. Only events something sends are defined: the
+   answer events and their turn come with the package that sends them.
+   No eye's ink comes within 1.1 units of the outline as drawn: the eyes' travel (pointer and rig) is limited per
+   direction against the outline at rest (`eyeLimiter`, smoothed to at most 0.25 units for a 1° turn of the
+   pointer, without steps), the eyes ride the body's own bob, and on each frame the engine moves the eyes off the
+   outline by any shortfall its flow, breath or squash makes (`motion.mjs` `_eyesOff`). Attention to the work is the drawing's own (the eyes are drawn looking at the object, ADR-114):
+   no gaze is moved toward `scene.focus`, which stays as data.
+5. **What the ask box says** (`nsf:ask`): transitions only, the detail exactly `{ kind }` or `{ kind, taskId }`; never
+   per keystroke and never an element, so no listener can read the text, its length or the rhythm of typing.
+6. **The fact layer first.** `commit()` writes the word, the accessible name and the live region before the
+   behaviour step. Which fact leads is the aggregator's, unchanged by this package: a question waiting for the person
+   leads over a finish notice, as before.
+4. **No third-party library** for animation or state.
+
+## What was rejected, and why
+
+- **Rive.**
+  - The runtime is MIT, but its output is a canvas or WebGL bitmap: no SVG or DOM, no `forced-colors`, no CSS
+    theming. That loses the accessible, themable figure.
+  - Loading it needs `wasm-unsafe-eval` in the CSP, and the wasm is fetched separately (222 KB brotli for
+    canvas-lite, most of it wasm).
+  - Authoring is a separate editor or an account-bound CLI, so it is not code-only.
+  - By our reading it cannot drive arbitrary point sets from our own springs; it plays pre-authored state machines.
+- **GSAP.**
+  - The licence is a proprietary no-charge grant from Webflow, not open source. It can be terminated or changed by
+    posting new terms, and it says nothing on vendoring the files into a public repository.
+  - Its CSP behaviour and whether its springs keep velocity when retargeted were not verified.
+  - It would duplicate what `motion.mjs` already does for our paths.
+- **Motion (motion.dev).**
+  - MIT and small (3.2 kB mini). Its springs carry the velocity of an interrupted animation.
+  - Arbitrary `d` morphing is unverified, and the likely route would be one `animate` per coordinate. That is a
+    second spring integrator beside ours, with no gain we found.
+  - Its source was not audited for `eval`.
+- **XState v5.**
+  - MIT, 14.2 kB gzip, no dependencies. It has parallel states, guards, delayed transitions and a simulated clock.
+  - What we need is four regions and two tables, which fit in a pure function of about 100 lines. The library would
+    add a dependency loaded from a CDN or vendored, a version to track (6.0.0-beta is out, and the v5 to v6
+    migration removes or renames core APIs), and an interpreter whose `after` timers would put the clock inside the
+    state machine. Our rule keeps the clock outside: the page passes `now`, and the only clock that ends something
+    (a run of typing) is the ask box's own.
+
+## Consequences
+
+The behaviour engine adds three modules to both apps' shared list and to Pocket's shell (on `living` with the answer
+frame, 51 to 54 assets, as `tests/js/offline_check.mjs` counts them). Their
+purity is checked like the interpreter's (no clock, randomness, DOM or timer in `events.mjs`, `director.mjs`,
+`behavior.mjs`). Totality, the tables and the guards are tested over every combination. Sequences recorded from the
+real aggregator are played through the client pipeline. Anything a later package wants (idle variation in L2c, the
+answers shown, with a gesture toward them and a real sender) is a new row in a table, not a new mechanism.
+
+## Rollback
+
+Remove the `behave()` call in `presence.mjs`: the rig stays at rest, and every drawing and word is as before
+(nothing in the fact layer depends on the behaviour engine).
+
 # ADR-119 The Research page's four management cards move to System and Mind pages. R
 
 Status: accepted, 2026-12-09, on branch `living` (package S3a); the owner's decision (answer 2 of 2026-12-08,

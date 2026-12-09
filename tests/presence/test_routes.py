@@ -270,6 +270,9 @@ def test_both_apps_serve_the_shell_modules_with_their_types(console, tmp_path):
 ASK_FILES = {"ask.mjs": "text/javascript; charset=utf-8", "ask-state.mjs": "text/javascript; charset=utf-8",
              "ask.css": "text/css; charset=utf-8", "agent.mjs": "text/javascript; charset=utf-8",
              "answer-model.mjs": "text/javascript; charset=utf-8"}
+# LIVING L2b: the entity's behaviour engine, imported by presence.mjs on both apps
+BEHAVIOUR_FILES = {"events.mjs": "text/javascript; charset=utf-8", "director.mjs": "text/javascript; charset=utf-8",
+                   "behavior.mjs": "text/javascript; charset=utf-8"}
 
 
 def test_both_apps_serve_the_composer_files_with_their_types(console, tmp_path):
@@ -280,7 +283,7 @@ def test_both_apps_serve_the_composer_files_with_their_types(console, tmp_path):
     (tmp_path / "pocket").mkdir()
     pocket = Spark(tmp_path / "pocket")
     try:
-        for name, mime in ASK_FILES.items():
+        for name, mime in {**ASK_FILES, **BEHAVIOUR_FILES}.items():
             assert name in presence.SHARED and name in presence.POCKET and name in presence.CONSOLE
             on_disk = (presence.WEB / name).read_bytes()
             for port, csp in ((console.server_port, console_server.HEADERS["Content-Security-Policy"]),
@@ -304,7 +307,7 @@ def test_the_shell_modules_are_package_data():
     root = Path(__file__).resolve().parents[2]
     patterns = tomllib.loads((root / "pyproject.toml").read_text())["tool"]["setuptools"]["package-data"][
         "neuroscifi.presence"]
-    for name in (*SHELL_FILES, *ASK_FILES):
+    for name in (*SHELL_FILES, *ASK_FILES, *BEHAVIOUR_FILES):
         assert any(fnmatch.fnmatch("web/" + name, p) for p in patterns), name
         assert (resources.files("neuroscifi.presence") / "web" / name).is_file(), name
 

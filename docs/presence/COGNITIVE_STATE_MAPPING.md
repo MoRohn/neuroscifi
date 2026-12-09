@@ -201,6 +201,43 @@ the shell (package 4A); nothing calls `cue()` yet.
   including the blend's partner and the lead's priority (`planner.mjs planKey`, used by `presence.mjs`; test: `equal
   plan keys give equal plans`).
 
+## Events
+
+LIVING L2b (`events.mjs`; `MOTION_ENGINE.md` §Behaviour engine). An event exists only when two readings, or an act
+of the person, show it. Every event below names the evidence it is read from and the gesture the director plays for
+it. The first reading of an epoch is a baseline and gives no event.
+
+| Event | Evidence (source: what) | Key | Gesture |
+|---|---|---|---|
+| `connection.lost` | channel: the status went from ok to disconnected or retrying | the commit | none (the drawing goes dormant) |
+| `connection.retrying` | channel: a request after a failure is in flight | the commit | none (the broken ring turns, "Reconnecting…") |
+| `connection.restored` | channel: the status went from disconnected or retrying to ok | the commit | wake |
+| `activity.changed` | server: the lead activity changed (both known) | from, to, commit | none |
+| `rest.entered` | server: the server's lead activity became resting (the doze plays only where the page draws rest) | the commit | doze |
+| `rest.left` | server: the server's lead activity left resting (the page's own rule that a click shows idle for 60 s is not an event: it would end by the clock alone) | the commit | wake |
+| `stage.advanced` | server: the same task at a later stage (queued counts as stage 0) | task, stage | perk |
+| `task.finished` | server: the lead is a finished candidate with a task id | task | settle |
+| `task.failed` | server: the lead is a failed candidate with a task id | task | still |
+| `question.arrived` | server: `signals.open_questions` rose between two known readings | the commit | tilt |
+| `question.cleared` | server: open questions went to 0 | the commit | none |
+| `typing.started` | ask: `nsf:ask` typing, told once when a run of typing begins | the run's start | none (lean-in while it lasts) |
+| `typing.stopped` | ask: `nsf:ask` stopped (no change for 2.5 s by the ask box's own clock, the field emptied or left) or sent | the run's start | none (back upright) |
+| `send.started` | ask: `nsf:ask` sent | the record | none |
+| `task.accepted` | ask: `nsf:ask` accepted with the task id the ask box received | task | nod |
+| `send.refused` | ask: `nsf:ask` refused (private details: the console's screen, Pocket's own check or its machine) | the record | shake |
+| `send.failed` | ask: `nsf:ask` unsent (offline and not kept, an error, web access off, a submit that threw) | the record | shake |
+| `speech.started` | voice: this page started speaking an answer (`nsf:voice` speaking, not muted) | the commit | none |
+| `speech.interrupted` | voice: the person interrupted (`nsf:voice` interrupted) | its time | yield |
+
+- **Questions.** They are counted only between two known readings. A question that came while the page could not
+  see is drawn, not announced late. A question waiting for the person leads over a finish notice, whether it was
+  open before or the finishing run opened it as it finished (one gesture: tilt; the finish stays among the
+  activities, and a finish that never leads is not marked).
+- **Ask box records.** The ask box tells the page what happened with the window event `nsf:ask` (`ask.mjs`). A
+  history answer, a clarifying question, a question Pocket keeps for later, and an empty or too long text tell
+  nothing.
+- **Priority.** When events arrive together, one gesture plays, in A6 order (`MOTION_ENGINE.md`).
+
 ## Snapshots
 
 `docs/presence/snapshots/` holds one small JSON plan per supported or partly supported state (its first fixture) and
@@ -312,3 +349,8 @@ and the predicting, simulating and analyzing rows (owner records). Global condit
 regulation still apply. `tests/presence/test_routes.py::test_pocket_presence_is_family_scoped` and
 `tests/e2e/test_presence.py::test_pocket_presence_shows_own_family_task` check that nothing of another family
 appears.
+
+Questions are the owner's: only the console receives them. Pocket's state never carries `pending`, so where the
+console shows a waiting question (it leads: user_critical before a finish notice, whether it was open before a run
+finished or the finishing run opened it as it finished), Pocket shows the finish. The two surfaces differ in scope,
+not in truth (`tests/presence/test_aggregator.py::test_a_waiting_question_leads_over_a_finish`).

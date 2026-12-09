@@ -100,7 +100,8 @@ export function planKey(intent, size = 'normal', spec = null) {
   const blend = blendOf(intent);
   const others = Array.isArray(intent.others) ? intent.others : [];
   return JSON.stringify([conceptOf(intent), size, spec ?? null, Array.isArray(intent.condition) ? intent.condition : [],
-    !!intent.subtle, intent.priority ?? null, blend?.id ?? null, others.map((o) => [o?.priority ?? null, o === blend?.partner])]);
+    !!intent.subtle, intent.priority ?? null, blend?.id ?? null, others.map((o) => [o?.priority ?? null, o === blend?.partner]),
+    ...(intent.retrying === true ? ['retrying'] : [])]);
 }
 
 export function plan(intent, { size = 'normal', spec = null } = {}) {
@@ -112,7 +113,7 @@ export function plan(intent, { size = 'normal', spec = null } = {}) {
     if (errors.length) fallbackReason = `model spec rejected: ${errors[0]}`;
     else comp = specToComposition(spec, { tier: 'C' });
   }
-  if (!comp && (CANONICAL[concept] || SYSTEM[concept])) comp = composition(concept);
+  if (!comp && (CANONICAL[concept] || SYSTEM[concept])) comp = composition(concept, { retrying: intent.retrying === true });
   if (!comp) {
     const { spec: sp, template } = composeSpec(concept);
     const errors = validateSpec(sp);

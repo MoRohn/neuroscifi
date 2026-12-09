@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { CANONICAL_NAMES, SYSTEM_NAMES } from '../../src/neuroscifi/presence/web/canonical.mjs';
 import { TEMPLATES, composeSpec } from '../../src/neuroscifi/presence/web/composer.mjs';
 import { validateSpec, validateScene, paletteContrastErrors } from '../../src/neuroscifi/presence/web/validator.mjs';
-import { interpret, ACTIVITY_CONCEPT } from '../../src/neuroscifi/presence/web/interpreter.mjs';
+import { interpret, describe, ACTIVITY_CONCEPT } from '../../src/neuroscifi/presence/web/interpreter.mjs';
 import { MotionEngine, LIFE } from '../../src/neuroscifi/presence/web/motion.mjs';
 import { ACTIVITIES, BUDGET, SLOTS, pointsFor, sizeClass } from '../../src/neuroscifi/presence/web/contracts.mjs';
 
@@ -250,5 +250,23 @@ ok(!commit(two('reasoning')) && page.plans === 1, 'nothing changes: no re-plan')
 ok(commit(two('consolidating')) && page.scene.blend === 'research+consolidation', 'the partner changes kind at the same priority: re-planned, the cube');
 ok(commit(two('generating')) && page.scene.blend === null, 'the blend ends: re-planned, no accent');
 ok(!commit(two('generating')) && page.plans === 3, 'and stays planned while nothing changes');
+
+// ---- retrying (LIVING L2b, A9): only while a request after a failure is in flight; the dormant figure, its broken
+// ring turning, the word "Reconnecting…"; the live text unchanged; the one drawing-side change of the package
+{
+  const lost = interpret(null, { connection: 'disconnected' }, 1000);
+  const retry = interpret(null, { connection: 'retrying' }, 1000);
+  ok(retry.concept === 'disconnected' && retry.retrying === true && lost.retrying === undefined, 'retrying is the disconnected concept, marked');
+  ok(planKey(retry) !== planKey(lost) && planKey(lost) === planKey(interpret(null, { connection: 'disconnected' }, 2000)), 'retrying re-plans; disconnected keys unchanged');
+  const a = plan(lost), b = plan(retry);
+  const strip = (sc) => JSON.stringify(Object.fromEntries(Object.entries(sc.slots).map(([k, s]) => [k, { ...s, anims: undefined }])));
+  ok(strip(a) === strip(b), 'retrying draws the same marks as disconnected');
+  ok(['m0', 'm1'].every((k) => b.slots[k].anims.some((x) => x.k === 'spin' && x.ox === 80 && x.oy === 22)), 'the broken ring turns about its centre');
+  ok(['m0', 'm1'].every((k) => !a.slots[k].anims.some((x) => x.k === 'spin')), 'between attempts the ring stands still');
+  ok(Object.entries(b.slots).every(([k, s]) => ['m0', 'm1'].includes(k) || JSON.stringify(s.anims) === JSON.stringify(a.slots[k].anims)), 'nothing else moves');
+  ok(describe(retry).short === 'Reconnecting…' && describe(lost).short === 'Not connected', 'the word: Reconnecting…');
+  ok(describe(retry).text === describe(lost).text, 'the live text is unchanged (no announcement per attempt)');
+  ok(validateScene(b).length === 0, 'the retrying scene is valid');
+}
 
 console.log(`presence client checks passed: ${checks}`);
