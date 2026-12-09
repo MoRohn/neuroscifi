@@ -206,7 +206,7 @@ FORWARDERS = {
 # A package that only measures (its functions appear in RUNNERS): no module of the product outside it may import it,
 # so no service can start its work; scripts/bench_cognition.py is its one caller. The MCS measurement tools
 # (statistics, the verdict rule, the seal) are measurement only too. tests/webcortex/test_background.py checks it.
-MEASUREMENT_ONLY = ("neuroscifi.acceptance.cognition", "neuroscifi.acceptance.mcs")
+MEASUREMENT_ONLY = ("neuroscifi.acceptance.cognition", "neuroscifi.acceptance.mcs", "neuroscifi.acceptance.learning")
 
 # systemd units that start something on their own (deploy/systemd), with the activities they run.
 UNITS = {
