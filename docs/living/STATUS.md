@@ -125,6 +125,11 @@ evaluation: a later wave, the owner's call.
     figure, in one frame on a blink or wake; 3.35 units under a changing voice level, above the rig's eye limit of
     3); after typing, an accepted question's nod shows only its dip (the return from the lean takes up the rise); no
     separate lane reviewed its merge with the other packages or the two fixes after it: shipped as built / fix first.
+18. **How often the new answer forms appear** is not measured. By the rules a report keeps the usual document order
+    when no model wrote the answer (the built-in template: always), when the evidence is weak, or when any sentence
+    rests on a disputed, not established or not evaluated claim, so many claim checks open as the usual report; no
+    test shows the verdict-first form on a report made by the server's own code: shipped as built / let a claim
+    check keep the verdict form when only a side sentence is doubtful (a confident word above a doubtful sentence).
 
 ## Landed after this was drafted
 
