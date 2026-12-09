@@ -9357,8 +9357,8 @@ ledger line, never an edit in place.
 
 # ADR-114 Neuro in every activity scene: the creature uses its object; the 22 px indicator keeps the object alone. R
 
-Status: accepted, except item 5: not approved, to be shown to the owner. 2026-12-08, on branch `living` (package
-L1); the owner's decision. Detail: `docs/presence/CHARACTER.md`.
+Status: accepted, except item 5: not approved, to be shown to the owner. 2026-12-08, round six 2026-12-09, on branch
+`living` (package L1); the owner's decision. Detail: `docs/presence/CHARACTER.md`.
 
 ## Context
 
@@ -9390,17 +9390,27 @@ the summit by the flag). The objects from your reference grid stay; the tiny 28 
    2026-12-08 against today's renderer: six of the nine are today's picture within 0.22 px at 22 px; execution's
    gear differs by up to 0.45 px (an object slot has 28 points where the body slot had 72); experiment's liquid is
    smaller than today's by up to 2.7 px, because in the scene it must stay clear of the flask's stroke.
-5. **Beyond the letter: the indicator of reading, computing, researching and growth.** Today reading, computing and
-   researching drew the same bare figure at 22 px, so the indicator could not tell them apart, and growth's mound,
-   stem and one leaf read as a joystick. The lead read the owner's purpose (the indicator tells activities apart by
-   their objects) and asked for the book, the laptop and the telescope, and both leaves of the seedling. This changes
-   four indicators the owner's words would keep; the today | new pairs (`.omc/handoffs/living/l1/indicator-*.png`)
-   are to be shown to the owner, who may restore today's. In the fourth round construction's indicator changed too:
-   today's two cubes side by side read as spectacles at 22 px, so it keeps both cubes whole, one above the other, as
-   the scene draws them building. Also in this item: the owner's example puts Neuro "on the
-   summit by the flag". Drawn there, at the size the eye rule needs, the creature was taller than the mountain and the
-   seat read as an arm hugging it (independent reader, 2026-12-08), so Neuro sits at the foot of the mountain, which
-   stands above its head, and looks up at the flag. The owner may prefer the summit.
+5. **Not approved, to be shown to the owner** (round six, 2026-12-09; the picks are provisional until the owner has
+   seen them; the owner's sheet is `.omc/handoffs/living/l1/owner-choices-*.png`, the kept drawings
+   `tests/presence/variants.mjs`, test data only, never shipped):
+   - **Five indicators differ from today's** (measured at 22 px against today's renderer; the other seven equal
+     today's within 0.45 px, construction among them again, as it draws today's two cubes below the one being
+     added): reading, computing and researching (today the same bare figure for all three; now the book, the laptop
+     and the telescope); growth (both leaves of the seedling; today's one leaf read as a joystick); experiment (its
+     liquid smaller than today's by up to 2.7 px, because in the scene it must stay clear of the flask's stroke).
+     The owner may restore today's (`.omc/handoffs/living/l1/indicator-*.png`).
+   - **The achievement seat.** The owner's example puts Neuro "on the summit by the flag". Drawn there in the first
+     rounds, the creature was taller than the mountain and the seat read as an arm hugging it, so it ships sitting at
+     the foot of the mountain, looking up at the flag. A drawing on the summit (a flat-topped peak) and one with the
+     flag planted beside it are kept.
+   - **The rocket for discovery.** Four cold readers read every rocket drawn as a launch, none as a discovery. It
+     ships with the rocket, the owner's reference object; a drawing without a rocket (a shining find on the ground)
+     is kept.
+   - **Computing: the laptop against the monitor.** It ships with today's laptop and a blinking cursor; a reader
+     found a screen with code brackets clearer at 40 px; it is kept.
+   - **An offered improvement: the achievement indicator with its flag.** Today's indicator and the shipped one drop
+     the flag, and what is left reads as a tent or a mast at 22 px (three readers). The shipped indicator stays
+     today's; a kept variant keeps a flag a third larger.
 
 6. **Focus.** Each activity scene names the object its creature attends to; the planner passes it to the scene as
    a point in scene units (`scene.focus`), data only, for the behaviour layer to turn the eyes toward.
@@ -9427,7 +9437,7 @@ the summit by the flag). The objects from your reference grid stay; the tiny 28 
 - **The creature on the right in discovery, with smoke on the ground** (third round): a fresh reader saw a launch,
   the smoke as a second little creature, and a creature that did not watch. It sits on the left like every scene.
 - **A carried cube held against the side** (third round): nothing was brought anywhere, in the still or the clip.
-  The second cube now hangs above the first and is set down on it.
+  The top cube of today's three now hangs over the two below and is set down into the notch between them.
 
 ## Consequences
 
@@ -9435,7 +9445,7 @@ Re-recorded on purpose: the plan snapshots, the gallery pictures (and two new on
 reduced-motion digests of `motion_check.mjs` (the static geometry and the re-plan sequence), and Pocket's shell cache
 name with its pin in `tests/js/offline_check.mjs`. Changed pins: `client_check.mjs` (reading's indicator draws its
 book; body and eyes are pinned on `present`), the e2e indicator tests in `tests/e2e/test_presence.py` (listening in
-Pocket's navigation; all twelve in the gallery's indicator panel; construction keeps both cubes). Scenes carry a
+Pocket's navigation; all twelve in the gallery's indicator panel; construction keeps today's cubes). Scenes carry a
 `focus` field (validated: a point on the canvas, or null). State fixtures are unchanged.
 `tests/presence/character_check.mjs` holds the size, eye, face, ground, role and indicator rules for every scene.
 

@@ -18,8 +18,23 @@ bold ink). It is drawn by `creature(cx, base, { look })`:
 - It sits upright in every scene. It does not lean: a tilt of 12° or less was drawn in the first two rounds and no
   reader saw it at 112 px, so it was taken out. The attention is carried by the eyes alone.
 - `look` places the eyes inside the body (fractions of the radius), so the gaze turns to the object. The eyes keep
-  at least 2 units of clear space to the outline in every scene (2.35 to 4.65; the solo figure has 1.5). That rule
-  bounds how far they can turn: up and to the left, at most a tenth of the radius left at 0.4 of it up.
+  at least 2 units of clear space to the outline in every scene (the solo figure has 1.5). That rule bounds how far
+  they can turn. Near the top of the drop the outline leaves them little room to the side (0.2 of the radius at
+  0.3 up); at the height of the body's centre it leaves the most. So in every scene but *ideation* the pair sits
+  there, turned toward the object as far as the rule allows: `TOWARD` = 0.35 of the radius to the right, 6.8 units
+  from centred (14.6 px in a 240 px figure, 6.8 px at 112 px; the third round's looks were 2.9 to 4.9 units). In
+  *ideation* the bulb is straight above, so the eyes look up (0.1 right, 0.45 up). The check holds both rules: half
+  a unit further toward the object and the eyes would come within 2.2 units of the outline.
+- Round five (2026-12-08) drew variants of four scenes for a reader and the lead to pick from; round six
+  (2026-12-09) shipped the picks, which stay provisional until the owner has seen them (ADR-114, item 5). The
+  variants kept for the owner live in the tests only, `tests/presence/variants.mjs`: achievement on the summit,
+  achievement with the flag planted beside it, achievement whose small indicator keeps the flag, computing with a
+  screen and code brackets, discovery with today's rocket low beside it, and discovery without a rocket (a shining
+  find on the ground). No page reaches them and Pocket does not precache them. The character check holds every rule
+  for each of them as for the shipped scene (`drawVariant(canonical, name, key)` draws one in place of the shipped
+  scene; without a key it puts the shipped one back). On the summit the creature sits on a seat above the common
+  ground: the ground stroke stays, and a change of scene into or out of it morphs the body up onto the summit or
+  down to the ground. The owner's sheet is `.omc/handoffs/living/l1/owner-choices-*.png`.
 
 Its size: the square root of its area over the solo (present) body's area is 0.67 in all twelve. The rule (A3) is at
 least 0.62.
@@ -40,17 +55,17 @@ The object is today's drawing, the one the reference grid gave and the 22 px ind
 | Scene | What Neuro does | Object marks (role) | Accent | Indicator keeps |
 |---|---|---|---|---|
 | reading | reads the open book beside it | two pages, their top and bottom edges curved into the spine, and a line on each (standing) | purple strokes (spark) | the two pages and the left page's line |
-| computing | works at the laptop beside it | screen, base, two lines of text on the screen (standing; a dot there read as an eye) | mint strokes (spark) | screen, base, both lines |
+| computing | works at the laptop beside it (today's laptop, its deck clear of the ground stroke) | screen, base, a line of text on the screen (standing; a dot there read as an eye, two lines as a card) | a mint block cursor after the text, blinking (spark) | screen, base, text and cursor |
 | researching | looks through the telescope | tube, two legs (standing) | yellow sparkle (spark) | tube and legs |
-| discovery | sits on the left, as in every scene, its eyes turned up and right as far as the eye rule allows, at the rocket in flight above it; the rocket rises and comes back (no smoke on the ground: it said "launch" and read as a second creature) | hull, window, fins (standing) | yellow flame behind the rocket (standing) | hull, window, a fin |
+| discovery | sits on the left, as in every scene, its eyes turned toward the rocket (see `look`); the rocket, at today's size, flies near and above it, rising and coming back (no smoke on the ground: it said "launch" and read as a second creature) | hull, window, fins (standing) | yellow flame behind the rocket (standing) | hull, window, a fin: today's |
 | ideation | the bulb lights above its head, a clear stroke width above it (touching, it read as a hat); it looks up | bulb, filament, one base line (held) | yellow rays (held) | bulb, filament, base line |
 | experiment | watches the flask, bubbles rising from it | flask, rim (standing) | purple liquid inside the flask, clear of its stroke (standing); two solid bubbles, a smaller one above a larger (spark) | flask, rim, liquid |
 | exploration | holds the map up against its side and studies the route | map, folds, dashed route, cross (held) | purple pin and its dot (held) | map and its folds |
-| construction | builds: the second cube hangs above the first, half over it, and is set down on it and lifted again; each cube 0.8 of its height | the cube on the ground; the cube above, moving (standing) | a mint arrow beside the cube above, pointing down, moving with it (spark) | both cubes whole, one above the other |
+| construction | builds: today's three cubes beside it, the top one being added; it hangs over the notch between the two below and is set down into it and lifted again (it touches them at the bottom of its travel) | the two cubes on the ground and their inner edges; the top cube, moving (standing) | the top cube's inner edges, moving with it: the new cube (spark) | the left cube whole and the right one's outline: today's |
 | execution | watches the big gear turn, with a clear gap to it; the small gear turns with it | two gears, two hubs (standing) | two blue arcs on opposite sides of the big gear, which say it turns (two on one side read as a wifi sign) (spark) | big gear, hub, small gear |
 | listening | wears the headphones: the band arches clear over its head, a cup on each side | band, cups (held) | mint level bars, measured microphone level only (standing) | band and cups |
 | growth | sits by the seedling and watches it grow | mound, stem, two leaves (standing) | mint vein; a mint tick rising above (spark) | mound, stem, both leaves |
-| achievement | sits on the ground at the foot of the mountain, clear of its slope, its eyes turned up and right toward the flag as far as the eye rule allows; a short dashed trail goes up the slope from its side; the peak stands above its head (the mountain is today's, at today's size, its base on the ground line) | mountain, snow line, pole, trail (standing) | purple flag (standing) | mountain, snow line, pole: today's triangle |
+| achievement | sits on the ground at the foot of the mountain, clear of its slope, its eyes turned toward the flag (see `look`); a short dashed trail goes up the slope from its side; the peak stands above its head (the mountain is today's, at today's size, its base on the ground line) | mountain, snow line, pole, trail (standing) | purple flag (standing) | mountain, snow line, pole: today's triangle |
 
 Each object fits at most five ink marks (m0-m4) and three accent marks (a0-a2) in the scene's one accent colour.
 Slots `m5` and `a3` stay free for the condition marks (a question, a failed task, degraded operation, background
@@ -85,23 +100,28 @@ today's weight against it. The check draws the indicator of all twelve scenes th
 compact, then the indicator's renderer) and finds the same picture beside a normal or expanded figure and at the
 planner's indicator size, which the gallery draws.
 
-Against today's indicator, drawn by today's renderer, measured once on 2026-12-08 (the largest distance between a
-path and today's, at 22 px; a script outside the tree, `.omc/handoffs/living/l1/tools/icmp.mjs`; the pairs are in
-`.omc/handoffs/living/l1/indicator-*.png`):
+Against today's indicator, drawn by today's renderer, measured on 2026-12-09 for the scenes of the sixth round (the
+largest distance between a path and today's, at 22 px; a script outside the tree,
+`.omc/handoffs/living/l1/tools/icmp.mjs`; the pairs are in `.omc/handoffs/living/l1/indicator-*.png`):
 
-- listening, achievement, exploration: the same picture (at most 0.02 px apart).
+- listening, achievement, exploration, construction: the same picture (at most 0.02 px apart). Construction draws
+  today's two cubes below the one being added, so its indicator is today's again.
 - ideation, discovery: at most 0.22 px apart.
 - execution: at most 0.45 px apart. The gear was drawn in the body slot, which has 72 points; it is now an object
   slot of 28, so its teeth are a little rounder.
+
+These seven equal today's. Five differ (ADR-114, item 5, to be shown to the owner):
+
 - experiment: up to 2.7 px apart. In the scene the flask is drawn at 0.6 of its size with today's stroke, so the
   liquid had to be drawn smaller to stay clear of the flask's stroke; the indicator enlarges both, so its liquid is
   smaller than today's and sits clear of the glass.
 - growth keeps both leaves (today one), so the drawing reads as a seedling.
 - reading, computing and researching drew the bare figure today, the same for all three; they now show the book, the
-  laptop (with its two lines of text) and the telescope. This goes beyond the letter of the owner's answer (ADR-114).
-- construction (fourth round, 2026-12-08): today's two cubes side by side read as spectacles ("oo") at 22 px; it
-  now keeps both cubes whole, the second above the first and half over it, as the scene draws them. This, too, goes
-  beyond the letter of the owner's answer (ADR-114, item 5).
+  laptop (with its text and cursor) and the telescope. This goes beyond the letter of the owner's answer.
+
+The achievement indicator, today's and the shipped one alike, drops the flag; at 22 px what is left reads as a tent or
+a mast (three readers said so). The shipped indicator stays today's; a kept variant whose indicator keeps a larger
+flag is on the owner's sheet, offered, not approved.
 
 At 40 px the clear gap between the two eye strokes is 3.4 units, 1.21 px, in every scene (the rule is at least
 1 px); the check holds this geometric number. The rendered pixels were measured once, on 2026-12-08, with a render
@@ -159,28 +179,41 @@ waiting, error, recovering: their sign); the rest have none.
 ## Reduced motion
 
 Under reduced motion every scene is drawn still, in its drawn pose: the creature looking at its object, the object
-at rest (COGNITIVE_STATE_MAPPING.md, Reduced motion). In *construction* the second cube then hangs still above the
-first, lifted clear of it.
+at rest (COGNITIVE_STATE_MAPPING.md, Reduced motion). In *construction* the top cube then hangs still over the
+notch between the two below, lifted clear of them.
 
 ## Known limits
 
-- At 40 px on a 1x screen most scenes take effort to read. An independent reader, shown the pictures without being
-  told what they meant (2026-12-08, `.omc/handoffs/living/READER_L1.md`, second look, before this round's redraw),
-  read 1 of the twelve at a glance, 9 with effort and 2 not as meant (construction: its cubes were too small;
-  discovery: it read as a launch). At 240 px the same reader read 9 at a glance, 2 with effort and 1 not as meant.
+- At 40 px on a 1x screen most scenes take effort to read. Independent readings, each by a fresh reader shown the
+  pictures cold before being told what they meant (R reads, E reads with effort, N does not read as meant):
+  - 2026-12-08, before the third round's redraw (`.omc/handoffs/living/READER_L1.md`): 240 px 9 R, 2 E, 1 N; 40 px
+    at 1x 1 R, 9 E, 2 N (construction: its cubes too small; discovery: a launch).
+  - 2026-12-08, third round (`READER_L1B.md`): 240 px 11 R, 1 E; 112 px 10 R, 2 E; 40 px at 1x 6 R, 4 E, 2 N
+    (construction, discovery); 40 px at 3x 9 R, 3 E; the cold guess matched 11 of 12 (discovery read as a launch).
+  - 2026-12-08, fourth round (`READER_L1C.md`): 240 px 8 R, 3 E, 1 N; 112 px 7 R, 4 E, 1 N; 40 px at 1x 3 R, 6 E,
+    3 N; 40 px at 3x 8 R, 3 E, 1 N; four cold misses (construction, achievement, discovery, computing).
+  - 2026-12-08, the fifth round's variants (`READER_L1D.md`), ranked: achievement, the shipped drawing first;
+    construction, today's three cubes first; computing, the screen with code brackets first (the only screen that
+    says "code" at 40 px; the laptop second); discovery, the rocket near and in flight first.
+
   The cause is the size: at 40 px the creature and its object share 40 pixels across, a bold stroke is 1.6 px wide
   and a fine one 1 px, so an object of five marks becomes a few blots. On a 3x screen the same figure reads.
 - What was tried: the object at the size and stroke of today's drawing (it then crowds the creature); a drawing of
   its own for the compact size (construction, first round: Pocket's indicator then showed it instead of today's
   cubes); thinner inner edges at 40 px; one ground and one seat so the figure does not jump. None makes a scene of
   creature and object as quick to read at 40 px on a 1x screen as today's object alone.
-- Discovery is drawn with the rocket, the owner's reference object. Whether a rocket should mean discovery (the
-  first readers saw a launch; the fourth round removed the smoke on the ground, the launch cue) is a question for
-  the owner.
+- No rocket drawing read as discovery. Every reader, cold, read each rocket (today's, the third and fourth rounds'
+  and the three variants of the fifth) as a launch. Discovery ships with the rocket, the owner's reference object;
+  a drawing without one (a shining find on the ground) is kept for the owner.
 - Achievement: the creature sits at the foot of the mountain, not on the summit; its eyes toward the flag and the
-  trail up the slope are the only signs that it has been up there.
+  trail up the slope are the only signs that it has been up there. On the summit is kept for the owner.
+- Computing: the laptop with its blinking cursor says "at the computer", not "running code"; at 40 px the cursor is a
+  block of 3.4 by 4.1 px after a 4.2 px line of text (the fifth round's lone dash was 4.4 by 1.6 px and read as a
+  minus). The screen with code brackets read better at 40 px and is kept for the owner.
 - The eyes can turn only as far as the eye rule allows (above), so a gaze toward an object far to one side is a hint,
-  not a turn of the head.
+  not a turn of the head. Turned to the side as far as they go, they sit at the height of the body's centre, lower
+  than before; whether that reads as looking at the object, or as looking down, is for a reader to say
+  (`gaze-pairs-light.png`).
 - Yellow (rays, flame, sparkle) is faint on the light theme; the tones are the palette's, and a heavier stroke does
   not change their contrast.
 - Reading and computing share a layout and the three-stroke spark fan of today's drawings.

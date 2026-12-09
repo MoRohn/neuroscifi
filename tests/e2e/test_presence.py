@@ -565,7 +565,7 @@ def test_gallery_renders_every_tier_with_the_production_renderer(idle_spark, new
         "fs => Object.fromEntries(fs.map(f => [f.dataset.concept, [...f.querySelectorAll('path:not(.pc-off)')].map(p => p.dataset.slot)]))")
     assert len(kept) == 12, kept
     assert all(not {"body", "eyeL", "eyeR", "ground"} & set(slots) for slots in kept.values()), kept
-    assert sorted(kept["construction"]) == ["m0", "m1", "m2", "m3"], kept     # both cubes whole: one set down, one above it
+    assert sorted(kept["construction"]) == ["m0", "m1", "m3"], kept     # as today: the left cube whole, the right one's outline
     assert sorted(kept["achievement"]) == ["m0", "m1", "m2"], kept      # the peak, its snow line and the pole, as today
     # every visible path stays inside the viewBox (an indicator frames its own, on the marks it keeps)
     out = page.evaluate("""() => [...document.querySelectorAll('#gcontent .gpanel:not(.gind) .gcell path:not(.pc-off)')].filter(p => {

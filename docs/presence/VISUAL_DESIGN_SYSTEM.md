@@ -78,13 +78,13 @@ carrier of a meaning.
 | exploring | Curious/Exploring | scalloped body, eyes, pink "?" | gentle tilt, "?" twinkle |
 | resting | Resting | low dome, closed eyes, purple "z z" | z's bob and decay to stillness (≈55 s) |
 | reading | book | seated creature, open book (page edges curved into the spine), ground, purple strokes | page sways |
-| computing | laptop | seated creature, laptop, two lines of text on the screen, mint strokes | strokes twinkle |
+| computing | laptop | seated creature, today's laptop, a line of text and a mint block cursor on the screen | the cursor blinks |
 | researching | telescope | seated creature, tube, legs, yellow sparkle | tube scans ±7° |
-| discovery | rocket | creature on the left looking up at the rocket in flight above it: hull, window, fins, flame | the rocket rises and comes back, the flame flickers |
+| discovery | rocket | creature on the left looking up at the rocket, at today's size, in flight near and above it: hull, window, fins, flame | the rocket rises and comes back, the flame flickers |
 | ideation | bulb | creature looking up at the bulb a clear stroke width above its head: bulb, filament, one base line, three yellow rays | rays twinkle; the bulb moves with the creature |
 | experiment | flask | creature watching the flask: flask, rim, purple liquid, two solid bubbles, the smaller above | bubbles rise |
 | exploration | map | creature holding the map: folded map, folds, dashed route, x, purple pin | pin bobs; the map moves with the creature |
-| construction | cubes | creature beside a cube on the ground, a second cube above it and half over it, each 0.8 of the creature's height; a mint arrow pointing down | the cube above is set down on the first and lifted again, the arrow with it |
+| construction | cubes | creature beside today's three cubes: two on the ground, the top one above the notch between them, its inner edges mint | the top cube is set down into the notch and lifted again |
 | execution | gears | creature watching the big gear: two gears, hubs, two blue arcs on opposite sides of the big gear | gears counter-rotate |
 | listening | headphones | creature wearing the headphones, three mint level bars beside it | bars scale with the **measured** mic level only |
 | growth | seedling | creature by the seedling: mound, stem, two leaves, mint vein and a mint tick above | leaves sway, the tick bobs |

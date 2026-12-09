@@ -505,8 +505,9 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
 {
   // digest of every drawn slot (look and points to 1e-4) for every composition and template, at every size, with and
   // without an overlay, under reduced motion; recorded on the tree before L2a (8935a6f), re-recorded on purpose when
-  // the nine activity scenes were redrawn with Neuro in them and again in its three review rounds (ADR-114, LIVING L1)
-  const BEFORE = 'c6836f17c89e1e7e13b6d1c938eb1032050c1362394b7d56d8e7e962c4dff1c1';
+  // the nine activity scenes were redrawn with Neuro in them and again in its review rounds (the last: the eyes turned
+  // sideways toward the object) (ADR-114, LIVING L1)
+  const BEFORE = 'e982e4575082e10ba68520c957716219d80528a5acfccef3c681015e029b60c7';
   const h = createHash('sha256');
   let n = 0;
   for (const c of [...CANONICAL_NAMES, ...SYSTEM_NAMES, ...TEMPLATES.map((x) => x.name)]) for (const size of ['indicator', 'compact', 'normal', 'expanded']) {
@@ -522,7 +523,7 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
       }
     }
   }
-  ok(n === 3690 && h.digest('hex') === BEFORE, `reduced motion draws exactly the static geometry it drew before (${n} slots)`);
+  ok(n === 3669 && h.digest('hex') === BEFORE, `reduced motion draws exactly the static geometry it drew before (${n} slots)`);
   // a reduced engine that is not told "instant" still lands on the targets at once, with no delay
   const a = engine(scene('present'), { reduced: true }), b = engine(scene('present'), { reduced: true });
   a.setScene(scene('reading'), { t: 1 }); a.step(1, 1.01);
@@ -531,7 +532,7 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
   // one reduced engine walked through re-plans (not instant): every composition at compact and normal, with and
   // without an overlay; digest of every drawn frame, recorded on the tree before L2a (8935a6f), re-recorded on purpose
   // for ADR-114 (LIVING L1)
-  const SEQ_BEFORE = '7065f1e9ce789f637e311de574236bd85b9528b7abe67047aa253097b36243e0';
+  const SEQ_BEFORE = '5615c90bab5a257daf6d99641f744ec5b1a1b48cc3666d9994a670d7a415d8f5';
   const hs = createHash('sha256');
   const r = new MotionEngine();
   r.reduced = true;
@@ -550,7 +551,7 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
       }
     }
   }
-  ok(frames === 3507 && hs.digest('hex') === SEQ_BEFORE, `reduced motion draws exactly what it drew before across re-plans (${frames} slot frames)`);
+  ok(frames === 3471 && hs.digest('hex') === SEQ_BEFORE, `reduced motion draws exactly what it drew before across re-plans (${frames} slot frames)`);
 }
 
 // ---- 7. determinism: the same inputs give the same frames ---------------------------------------------------------

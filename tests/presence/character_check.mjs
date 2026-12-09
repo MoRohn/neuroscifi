@@ -7,7 +7,9 @@
 import assert from 'node:assert/strict';
 import * as g from '../../src/neuroscifi/presence/web/geometry.mjs';
 import { plan } from '../../src/neuroscifi/presence/web/planner.mjs';
+import * as canonical from '../../src/neuroscifi/presence/web/canonical.mjs';
 import { composition, presentBody, DOODLES, CANONICAL_NAMES, SYSTEM_NAMES, SEAT_EYES } from '../../src/neuroscifi/presence/web/canonical.mjs';
+import { kept, drawVariant as drawKept } from './variants.mjs';
 import { validateScene, eyeMarkKind } from '../../src/neuroscifi/presence/web/validator.mjs';
 import { Renderer, createSvg } from '../../src/neuroscifi/presence/web/renderer.mjs';
 import { MotionEngine } from '../../src/neuroscifi/presence/web/motion.mjs';
@@ -37,10 +39,19 @@ const HELD = { listening: ['m0', 'm1', 'm2'], ideation: ['m0', 'm1', 'm2', 'a0',
   exploration: ['m0', 'm1', 'm2', 'm3', 'm4', 'a0', 'a1'] };
 // what Pocket's indicator draws: the object marks today's indicator showed (body and its first two marks, now m0-m2);
 // growth keeps both leaves; reading, computing and researching show their object, not the bare figure (ADR-114)
-const INDICATOR = { growth: ['m0', 'm1', 'm2', 'm3'], experiment: ['m0', 'm1', 'a0'], construction: ['m0', 'm1', 'm2', 'm3'],
-  computing: ['m0', 'm1', 'm2', 'm3'] };
+const INDICATOR = { growth: ['m0', 'm1', 'm2', 'm3'], experiment: ['m0', 'm1', 'a0'], construction: ['m0', 'm1', 'm3'],
+  computing: ['m0', 'm1', 'm2', 'a0'] };
 // what the creature wears: the only marks that may sit on its head
 const WORN = { listening: ['m0', 'm1', 'm2'] };
+// the variants kept for the owner (tests/presence/variants.mjs, not shipped): every rule below holds for each of them
+// as for the shipped scene; drawVariant(name, key) draws one in place of the shipped scene, drawVariant(name) puts the
+// shipped one back
+const drawVariant = (name, key = null) => drawKept(canonical, name, key);
+const KEPT = kept(canonical.KIT, DOODLES);
+const CASES = [...ACTIVITY.map((n) => [n, null]), ...Object.entries(KEPT).flatMap(([n, by]) => Object.keys(by).map((k) => [n, k]))];
+const label = (name, key) => (key ? `${name} variant ${key}` : name);
+// the mark a variant seats the creature on in place of the ground (on the summit)
+const SEAT = { 'achievement:summit': 'm0' };
 
 // ---- measures -----------------------------------------------------------------------------------------------------
 const soloArea = Math.abs(g.area(g.resample(presentBody(), pointsFor('body'))));
@@ -81,9 +92,10 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 // ---- Neuro is in every activity scene, at every size it is drawn whole; no face beyond its two eyes ------------------
 const rows = [];
-for (const name of ACTIVITY) {
+for (const [name, key] of CASES) {
+  drawVariant(name, key);
   for (const size of ['expanded', 'normal', 'compact']) {
-    const s = scene(name, size), at = `${name} at ${size}`;
+    const s = scene(name, size), at = `${label(name, key)} at ${size}`;
     ok(s.tier === 'A' && !s.fallbackReason && validateScene(s).length === 0, `${at}: a valid Tier A scene`);
     ok(CREATURE.every((k) => s.slots[k]?.visible), `${at}: the creature, body and both eyes`);
     ok([...CREATURE, 'ground'].every((k) => s.slots[k]?.tone === 'ink' && s.slots[k].width === 'bold' && !s.slots[k].fill && !s.slots[k].dash),
@@ -110,7 +122,7 @@ for (const name of ACTIVITY) {
       ok(within.length <= 0.3 * pts.length, `${at}: ${k} lies outside the outline (${within.length} of ${pts.length} points within)`);
       ok(!within.some(([x, y]) => Math.hypot(x - eyeC[0], y - eyeC[1]) < 14), `${at}: nothing of ${k} inside the outline near the eyes`);
       // no limbs: only what it wears or carries touches its outline; anything else keeps a clear gap to it
-      if (!s.held.includes(k) && k !== 'ground') ok(clearance(s, k, 'body') >= 1, `${at}: ${k} clear of the outline, not joined to it (${r2(clearance(s, k, 'body'))} units)`);
+      if (!s.held.includes(k) && k !== 'ground' && SEAT[`${name}:${key}`] !== k) ok(clearance(s, k, 'body') >= 1, `${at}: ${k} clear of the outline, not joined to it (${r2(clearance(s, k, 'body'))} units)`);
       // no hat, no antenna: a mark above the head that it does not wear keeps one stroke width of clear space to it
       const [hx0, hy0, hx1] = g.bbox(s.slots.body.pts), [mx0, , mx1, my1] = g.bbox(m.pts);
       if (!(WORN[name] ?? []).includes(k) && my1 <= hy0 + 6 && mx1 > hx0 && mx0 < hx1) {
@@ -134,6 +146,14 @@ for (const name of ACTIVITY) {
     // the eyes sit inside the outline with room: at least 2 units of clear space to it (the solo body has 1.5)
     const room = Math.min(clearance(s, 'eyeL', 'body'), clearance(s, 'eyeR', 'body'));
     ok(room >= 2, `${at}: the eyes clear of the outline (${r2(room)} units)`);
+    // the gaze: the eye pair turned sideways toward the object as far as that rule allows (half a unit further and it
+    // would come within 2.2 units of the outline); ideation's bulb is straight above, so its eyes look up instead
+    if (name !== 'ideation') {
+      const side = Math.sign(s.focus[0] - (L[0] + R[2]) / 2), moved = (e) => ({ ...s, slots: { ...s.slots, [e]: { ...s.slots[e],
+        pts: Float64Array.from(s.slots[e].pts, (v, i) => (i % 2 ? v : v + 0.5 * side)) } } });
+      const further = Math.min(clearance(moved('eyeL'), 'eyeL', 'body'), clearance(moved('eyeR'), 'eyeR', 'body'));
+      ok(side > 0 && further < 2.2, `${at}: the eyes turned toward the object as far as the eye rule allows (${r2(further)} units half a unit further)`);
+    }
     // the object ensemble: five ink marks and three accent marks at most, m5 and a3 left to the overlays; one accent
     // colour, counted over every slot (the ground and the creature included)
     const objects = Object.keys(s.slots).filter((k) => HOLDABLE.includes(k));
@@ -141,7 +161,7 @@ for (const name of ACTIVITY) {
     ok(objects.every((k) => (k[0] === 'm') === !ACCENT_TONES.includes(s.slots[k].tone)), `${at}: ink marks in m0-m4, accent marks in a0-a2`);
     const tones = new Set(Object.values(s.slots).map((m) => m.tone).filter((t) => ACCENT_TONES.includes(t)));
     ok(tones.size === 1 && tones.has(ACCENT[name]), `${at}: one accent colour, ${ACCENT[name]}`);
-    if (size === 'compact') {
+    if (size === 'compact' && !key) {
       const gap = eyeGap(s);
       // A3: at least 1 px of clear space between the eyes in a 40 px figure, geometrically (the rendered pixels were
       // measured once, CHARACTER.md)
@@ -150,25 +170,30 @@ for (const name of ACTIVITY) {
         expandedPaths: shown(scene(name, 'expanded')).length });
     }
   }
+  drawVariant(name);
 }
 
 // ---- one ground and one seat: a change of scene never moves the ground -------------------------------------------
 {
-  const grounds = ACTIVITY.map((n) => Array.from(scene(n).slots.ground.pts, (v) => v.toFixed(6)).join(','));
-  ok(new Set(grounds).size === 1, 'the twelve scenes draw the same ground stroke');
-  const seat = (n) => Math.max(...pointsOf(scene(n).slots.body.pts).map(([, y]) => y));
-  const groundY = scene('reading').slots.ground.pts[1];
-  for (const n of ACTIVITY) ok(Math.abs(seat(n) - seat('reading')) < 1 && groundY - seat(n) > 1.5 && groundY - seat(n) < 3,
-    `${n}: the creature sits on the ground (its lowest point ${r2(groundY - seat(n))} units above the ground line)`);
+  const planned = CASES.map(([n, k]) => { drawVariant(n, k); const s = scene(n); drawVariant(n); return [label(n, k), s, SEAT[`${n}:${k}`]]; });
+  ok(new Set(planned.map(([, s]) => Array.from(s.slots.ground.pts, (v) => v.toFixed(6)).join(','))).size === 1, 'every scene and variant draws the same ground stroke');
+  const seat = (s) => Math.max(...pointsOf(s.slots.body.pts).map(([, y]) => y));
+  const groundY = scene('reading').slots.ground.pts[1], seat0 = seat(scene('reading'));
+  for (const [n, s, on] of planned) {
+    // on the ground; a variant that seats it elsewhere (the summit) has it rest on that mark's top as on the ground
+    const lineY = on ? g.bbox(s.slots[on].pts)[1] : groundY;
+    ok((on || Math.abs(seat(s) - seat0) < 1) && lineY - seat(s) > 1.5 && lineY - seat(s) < 3,
+      `${n}: the creature sits on ${on ? 'its seat' : 'the ground'} (its lowest point ${r2(lineY - seat(s))} units above it)`);
+  }
   // the morph: an engine (with its life layer) walked from every scene to every other; the ground never moves
   let moved = 0;
-  for (const a of ACTIVITY) {
+  for (const [, a] of planned) {
     const e = new MotionEngine();
     let t = 0;
-    e.setScene(scene(a), { t, instant: true });
-    for (const b of ACTIVITY) {
+    e.setScene(a, { t, instant: true });
+    for (const [, b] of planned) {
       if (b === a) continue;
-      e.setScene(scene(b), { t });
+      e.setScene(b, { t });
       for (let f = 0; f < 40; f++) {
         e.step(1 / 30, t += 1 / 30);
         const p = e.view(e.slots.get('ground'));
@@ -180,38 +205,63 @@ for (const name of ACTIVITY) {
 }
 
 // ---- the creature uses its object: what it holds, and the roles of the marks --------------------------------------
-for (const name of [...CANONICAL_NAMES, ...SYSTEM_NAMES]) {
+for (const [name, key] of [...[...CANONICAL_NAMES, ...SYSTEM_NAMES].map((n) => [n, null]), ...CASES.filter(([, k]) => k)]) {
+  if (key) drawVariant(name, key);
   const c = composition(name);
   const marks = Object.keys(c.slots).filter((k) => HOLDABLE.includes(k));
   ok(marks.every((k) => ROLE_NAMES.includes(c.roles[k])) && Object.keys(c.roles).every((k) => marks.includes(k)),
     `${name}: every mark has its role named, and only its marks`);
   ok(JSON.stringify(c.held) === JSON.stringify(marks.filter((k) => c.roles[k] === 'held')), `${name}: held is the marks whose role is held`);
   const want = HELD[name] ?? [];
-  ok(JSON.stringify(c.held) === JSON.stringify(want), `${name}: holds ${want.join(', ') || 'nothing'}`);
+  ok(JSON.stringify(c.held) === JSON.stringify(want), `${label(name, key)}: holds ${want.join(', ') || 'nothing'}`);
   // a held mark moves exactly with the body: it has no motion of its own that moves it away (a twinkle in place or
   // the level of the bars only)
-  for (const k of c.held) ok(c.slots[k].anims.every((a) => a.k === 'twinkle' || a.k === 'level'), `${name}: held ${k} moves only with the body`);
+  for (const k of c.held) ok(c.slots[k].anims.every((a) => a.k === 'twinkle' || a.k === 'level'), `${label(name, key)}: held ${k} moves only with the body`);
+  if (key) drawVariant(name);
 }
-for (const name of ACTIVITY) for (const size of ['expanded', 'normal', 'compact']) {
+for (const [name, key] of CASES) for (const size of ['expanded', 'normal', 'compact']) {
+  drawVariant(name, key);
   const s = scene(name, size);
-  ok(Object.entries(s.roles).every(([k, v]) => s.slots[k] && ROLE_NAMES.includes(v)), `${name} at ${size}: the scene carries every mark's role`);
+  ok(Object.entries(s.roles).every(([k, v]) => s.slots[k] && ROLE_NAMES.includes(v)), `${label(name, key)} at ${size}: the scene carries every mark's role`);
+  drawVariant(name);
 }
-// the objects a reader must recognise at 40 px are drawn large enough, and where the scene says
+// the acts the scenes draw: a cube set down touches the ones under it at the bottom of its travel (at full energy)
+// and is lifted clear of them at rest; the peak above the creature's head; the liquid inside the flask; the cursor
+// and the text on the laptop's screen, its deck clear of the ground; on the summit the flag stands beside the creature;
+// the planted flag is taller than it; the kept indicator keeps the flag
 {
-  const s = scene('construction');
-  const [, by0, , by1] = g.bbox(s.slots.body.pts), h = by1 - by0, [ax0, ay0, ax1, ay1] = g.bbox(s.slots.m0.pts), [bx0, , bx1, bby1] = g.bbox(s.slots.m2.pts);
-  // the two cubes as large as the canvas allows: the standing one and the one above it fill the height from the
-  // ground to the top of the canvas, so each is 0.7 to 0.85 of the creature's height (they read as cubes at 40 px)
-  ok([[ay0, ay1], g.bbox(s.slots.m2.pts).filter((_, i) => i % 2)].every(([y0, y1]) => (y1 - y0) / h >= 0.7 && (y1 - y0) / h <= 0.85),
-    `construction: each cube 0.7 to 0.85 of the creature's height (${r2((ay1 - ay0) / h)})`);
-  // the act: the second cube above the first, half over it, lifted clear of it, and set down and lifted again
-  ok(bby1 < ay0 + (ay1 - ay0) * 0.5 && (bx0 + bx1) / 2 > (ax0 + ax1) / 2 + 5 && bx0 < ax1, 'construction: the second cube above the first, half over it');
-  ok(clearance(s, 'm2', 'm0') >= 1, `construction: the second cube lifted clear of the first (${r2(clearance(s, 'm2', 'm0'))} units)`);
-  ok(['m2', 'm3'].every((k) => s.slots[k].anims.some((an) => an.k === 'bob')) && s.slots.m0.anims.length === 0, 'construction: the second cube moves down onto the first and back; the first stands');
-  const a = scene('achievement'), [, peak] = g.bbox(a.slots.m0.pts), [, head] = g.bbox(a.slots.body.pts);
-  ok(head - peak >= 6, `achievement: the peak stands above the creature's head (by ${r2(head - peak)} units)`);
-  const x = scene('experiment');
-  ok(clearance(x, 'a0', 'm0') >= 0, `experiment: the liquid inside the flask, clear of its stroke (${r2(clearance(x, 'a0', 'm0'))} units)`);
+  // how far the top mark drops before it touches a mark under it (to 0.01 unit), against how far its bob takes it
+  const lands = (s, top, under) => {
+    const amp = s.slots[top].anims.find((an) => an.k === 'bob').amp;
+    const at = (d) => Math.min(...under.map((u) => clearance({ ...s, slots: { ...s.slots, [top]: { ...s.slots[top], pts: Float64Array.from(s.slots[top].pts, (v, i) => (i % 2 ? v + d : v)) } } }, top, u)));
+    let lo = 0, hi = 3 * amp;
+    while (hi - lo > 0.01) { const mid = (lo + hi) / 2; if (at(mid) > 0) lo = mid; else hi = mid; }
+    return [at(0) >= 1 && lo <= amp && amp - lo < 0.5, lo, amp];
+  };
+  const bboxOf = (s, k) => g.bbox(s.slots[k].pts);
+  let s = scene('construction');
+  const [ok1, gap, amp] = lands(s, 'm2', ['m0', 'm3']);
+  ok(ok1, `construction: the top cube lands between the two below at the bottom of its travel (it drops ${r2(gap)} units to touch, travel ${r2(amp)})`);
+  ok(['m2', 'a0'].every((k) => s.slots[k].anims.some((an) => an.k === 'bob')) && ['m0', 'm1', 'm3', 'm4'].every((k) => !s.slots[k].anims.length),
+    'construction: the top cube moves; the two below stand');
+  s = scene('achievement');
+  ok(bboxOf(s, 'body')[1] - bboxOf(s, 'm0')[1] >= 6, `achievement: the peak stands above the creature's head (by ${r2(bboxOf(s, 'body')[1] - bboxOf(s, 'm0')[1])} units)`);
+  s = scene('experiment');
+  ok(clearance(s, 'a0', 'm0') >= 0, `experiment: the liquid inside the flask, clear of its stroke (${r2(clearance(s, 'a0', 'm0'))} units)`);
+  s = scene('computing');
+  const [sx0, sy0, sx1, sy1] = bboxOf(s, 'm0'), inScreen = (k) => { const [x0, y0, x1, y1] = bboxOf(s, k); return x0 > sx0 && x1 < sx1 && y0 > sy0 && y1 < sy1; };
+  ok(inScreen('m2') && inScreen('a0') && clearance(s, 'm2', 'm0') >= 1 && clearance(s, 'a0', 'm0') >= 1, 'computing: the text and the cursor on the screen, clear of its edges');
+  ok(clearance(s, 'm1', 'ground') >= 1, `computing: the keyboard deck clear of the ground stroke (${r2(clearance(s, 'm1', 'ground'))} units)`);
+  drawVariant('achievement', 'summit');
+  s = scene('achievement');
+  const [, top] = bboxOf(s, 'm0'), [fx0] = bboxOf(s, 'm2'), [, , bx2, by2] = bboxOf(s, 'body');
+  ok(Math.abs(by2 - top) < 3 && fx0 > bx2, 'kept achievement on the summit: the creature on the summit, the flag beside it');
+  drawVariant('achievement', 'planted');
+  s = scene('achievement');
+  ok(bboxOf(s, 'm0')[1] < bboxOf(s, 'body')[1] - 10 && bboxOf(s, 'm1')[1] > bboxOf(s, 'm0')[1], 'kept achievement, flag planted: the flag taller than the creature, the peak below it');
+  drawVariant('achievement', 'flagKept');
+  ok(composition('achievement').indicator.includes('a0'), 'kept achievement indicator: it keeps the flag');
+  drawVariant('achievement');
 }
 // the held object leaves the creature's hold only to an overlay that takes its slot (never here: m5 and a3 are free)
 ok(JSON.stringify(scene('listening', 'normal', { condition: ['awaiting_permission'] }).held) === '["m0","m1","m2"]', 'listening keeps its headphones under a question');
@@ -219,11 +269,13 @@ ok(scene('listening', 'normal', { condition: ['awaiting_permission'] }).roles.m5
   'an overlay names its own roles: the condition mark stands, the dot is a spark');
 
 // ---- the focus: where the creature's attention is, for the behaviour layer ---------------------------------------
-for (const name of ACTIVITY) {
-  const s = scene(name), f = s.focus;
-  ok(Array.isArray(f) && f.length === 2 && f.every((v) => v >= -4 && v <= 104), `${name}: a focus point on the canvas (${f})`);
-  ok(f && !inside(s.slots.body.pts, f[0], f[1]), `${name}: the focus is outside the creature's outline`);
-  ok(JSON.stringify(scene(name, 'compact').focus) === JSON.stringify(f), `${name}: the same focus at every size`);
+for (const [name, key] of CASES) {
+  drawVariant(name, key);
+  const s = scene(name), f = s.focus, at = label(name, key);
+  ok(Array.isArray(f) && f.length === 2 && f.every((v) => v >= -4 && v <= 104), `${at}: a focus point on the canvas (${f})`);
+  ok(f && !inside(s.slots.body.pts, f[0], f[1]), `${at}: the focus is outside the creature's outline`);
+  ok(JSON.stringify(scene(name, 'compact').focus) === JSON.stringify(f), `${at}: the same focus at every size`);
+  drawVariant(name);
 }
 ok(scene('present').focus === null && Array.isArray(scene('asking').focus) && JSON.stringify(scene('asking').focus) === JSON.stringify(composition('asking').focus),
   'present has no focus; asking looks at its question');
@@ -255,10 +307,11 @@ function pocketIndicator(name, heroSize = 'compact') {
     .map((v, i) => ((v - (i % 2 ? vy : vx)) / side).toFixed(3)).join(',')}`).join(' ');
   return { slots: drawn.map((p) => p.getAttribute('data-slot')), shape, side };
 }
-for (const name of ACTIVITY) {
-  const comp = composition(name), want = INDICATOR[name] ?? ['m0', 'm1', 'm2'];
+for (const [name, key] of CASES) {
+  drawVariant(name, key);
+  const comp = composition(name), want = key ? comp.indicator : INDICATOR[name] ?? ['m0', 'm1', 'm2'];
   const pocket = pocketIndicator(name);
-  ok(JSON.stringify(comp.indicator) === JSON.stringify(want), `${name}: the indicator names ${want}`);
+  ok(JSON.stringify(comp.indicator) === JSON.stringify(want), `${label(name, key)}: the indicator names ${want}`);
   ok(JSON.stringify(pocket.slots.slice().sort()) === JSON.stringify(want.slice().sort()), `${name}: Pocket's indicator draws ${want} (drew ${pocket.slots})`);
   ok(!pocket.slots.some((k) => [...CREATURE, 'ground'].includes(k)), `${name}: Pocket's indicator draws no creature and no ground`);
   ok(want.every((k) => scene(name, 'compact').slots[k]?.visible), `${name}: the header figure draws every mark the indicator keeps`);
@@ -269,7 +322,9 @@ for (const name of ACTIVITY) {
   const k = comp.indicatorScale, s = scene(name, 'compact'), [x0, y0, x1, y1] = want.map((m) => g.bbox(s.slots[m].pts))
     .reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
   ok(Math.abs(pocket.side - (Math.max(x1 - x0, y1 - y0) / k + 8)) < 0.05, `${name}: the indicator draws the object at 1 / ${k} of the scene's size`);
+  drawVariant(name);
 }
+ok(ACTIVITY.every((n) => canonical.CANONICAL[n] === DOODLES[n]), 'after the variants the shipped scenes are drawn again');
 ok(pocketIndicator('responding').slots.slice().sort().join() === 'body,m0,m1', 'a scene without eyes that names no indicator keeps body and its first marks');
 ok(pocketIndicator('present').slots.slice().sort().join() === 'body,eyeL,eyeR', 'the figure that is not an activity keeps body and eyes');
 

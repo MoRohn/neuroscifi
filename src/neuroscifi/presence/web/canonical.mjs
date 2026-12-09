@@ -75,7 +75,7 @@ const roles = (by) => Object.fromEntries(Object.entries(by).flatMap(([role, name
 // The seated body is the small body of reading and computing (smallBody, the same harmonics) at SEAT_R units: 0.67 of
 // the solo body by area (the measure; at least 0.62 by rule). Its lowest point is 1.037 r under its centre, so `base`
 // is the line it rests on. It sits upright in every scene (a tilt of 12 degrees or less was not seen at 112 px).
-// look: where the eye pair sits, in body radii from the centre (the upper half, toward what it attends to). The
+// look: where the eye pair sits, in body radii from the centre (toward what it attends to: TOWARD below). The
 // seated eye pair keeps 7.8 units between its strokes (3.4 units clear: at least 1 px in a 40 px figure) and is
 // 6.4 units tall. anims: given to the body and both eyes alike, so the eyes never leave it.
 export const SEAT_R = 19.5;
@@ -102,7 +102,11 @@ export function seatedEyes(cx, cy, anims = []) {
   const { gap, half } = SEAT_EYES, x0 = cx - gap / 2, x1 = cx + gap / 2;
   return { eyeL: S(g.line(x0, cy - half, x0, cy + half), 'ink', { anims }), eyeR: S(g.line(x1, cy - half, x1, cy + half), 'ink', { anims }) };
 }
-function creature(cx, base, { r = SEAT_R, look = [0.2, -0.3], anims = [] } = {}) {
+// TOWARD: the look of a creature whose object is to its right: the eye pair as far sideways as the eye rule allows
+// (2 units of clear space to the outline). Near the top of the drop the outline leaves the eyes little room to the
+// side; at the height of the body's centre it leaves the most (0.35 r, 6.8 units), so the pair sits there.
+export const TOWARD = Object.freeze([0.35, 0]);
+function creature(cx, base, { r = SEAT_R, look = TOWARD, anims = [] } = {}) {
   const cy = base - 1.037 * r;
   return { body: S(smallBody(cx, cy, r), 'ink', { anims }), ...seatedEyes(cx + look[0] * r, cy + look[1] * r, anims) };
 }
@@ -153,39 +157,40 @@ export const DOODLES = {
     const o = copyAt(1, 0, 0);
     const page = (a, b, c, d, top, bottom) => g.shape([...g.quad(a, top, b, 12).pts, c, ...g.quad(c, bottom, d, 12).pts.slice(1)], true);
     return { roles: roles({ standing: 'm0 m1 m2 m4', spark: 'a0 a1 a2' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: 1, focus: ['m0', 'm1'],
-      slots: lift({ ...creature(21, BASE, { look: [0.2, -0.25] }), ground: floor(),
+      slots: lift({ ...creature(21, BASE), ground: floor(),
         m0: o(page([47, 58], [62, 63], [62, 85], [47, 80], [55, 57.5], [55, 79.5])),
         m1: o(page([62, 63], [79, 56], [79, 79], [62, 85], [70, 56.5], [70, 79.5]), 'ink', { anims: [{ k: 'swing', amp: 3, period: 2.6, ox: 62, oy: 74 }] }),
         m2: o(g.line(50.5, 67, 58.5, 69.7), 'ink', { width: 'fine' }),
         m4: o(g.line(65.5, 69.5, 75.5, 65.4), 'ink', { width: 'fine', anims: [{ k: 'swing', amp: 3, period: 2.6, ox: 62, oy: 74 }] }),
         ...fan(74, 18, 'purple') }) };
   },
-  // it works at the laptop beside it; two lines of text on the screen (a dot there read as an eye)
-  computing: () => {
-    const o = copyAt(1, 4, -1);
-    return { roles: roles({ standing: 'm0 m1 m2 m3', spark: 'a0 a1 a2' }), indicator: ['m0', 'm1', 'm2', 'm3'], indicatorScale: 1, focus: ['m0'],
-      slots: lift({ ...creature(24, BASE, { look: [0.25, -0.2] }), ground: floor(),
-        m0: o(g.poly([[48, 56], [82, 56], [77, 82], [44, 82]], true)), m1: o(g.line(38, 86, 86, 86)),
-        m2: o(g.line(55, 64.5, 72, 64.5)), m3: o(g.line(54, 72.5, 66, 72.5)),
-        ...fan(79, 21, 'mint') }) };
-  },
+  // it works at the laptop beside it (today's laptop): the slanted screen stands on a keyboard deck with a front lip,
+  // the deck clear of the ground stroke; on the screen a line of text and a mint cursor that blinks after it (no
+  // sparks: reading has them; a dot there read as an eye, two lines as a card)
+  computing: () => ({ roles: roles({ standing: 'm0 m1 m2', spark: 'a0' }), indicator: ['m0', 'm1', 'm2', 'a0'], indicatorScale: 1, focus: ['m0'],
+    slots: lift({ ...creature(22, BASE), ground: floor(),
+      m0: S(g.poly([[52, 73], [56, 43], [90, 43], [86, 73]])),
+      m1: S(g.poly([[48, 73], [94, 73], [98, 78.5], [44, 78.5]], true)),
+      m2: S(g.line(60, 57, 69, 57), 'ink', { width: 'fine' }),
+      a0: S(g.poly([[74, 53], [79, 53], [79, 60], [74, 60]], true), 'mint', { fill: true, anims: [{ k: 'twinkle', amp: 0.45, period: 1.1 }] }) }) }),
   // it looks through the telescope; the star twinkles
   researching: () => {
     const o = copyAt(1, 0, -1);
     return { roles: roles({ standing: 'm0 m1 m2', spark: 'a0' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: 1, focus: ['m0'],
-      slots: lift({ ...creature(24, BASE, { look: [0.2, -0.3] }), ground: floor(),
+      slots: lift({ ...creature(24, BASE), ground: floor(),
         m0: o(g.transform(g.roundRect(46, 34, 36, 11, 5), { rot: -28, ox: 64, oy: 40 }), 'ink',
           { anims: [{ k: 'swing', amp: 7, period: 3.4, ox: 60, oy: 47 }] }),
         m1: o(g.line(60, 47, 50, 86)), m2: o(g.line(60, 47, 72, 86)),
         a0: o(g.sparkle(87, 14, 7), 'yellow', { fill: true, anims: [{ k: 'twinkle', amp: 0.25, period: 1.8 }] }) }) };
   },
-  // it has found something: its eyes turned up to the rocket in flight above it, which rises and comes back
+  // it has found something: the rocket at today's size, in flight above and near it, rising and coming back; its eyes
+  // turned toward it (the owner's reference object; cold readers read a launch, see CHARACTER.md)
   discovery: () => {
-    const k = 0.72, o = copyAt(k, 31, 0);
+    const o = copyAt(1, 20, -6);
     const rocket = (s) => g.transform(s, { rot: 38, ox: 50, oy: 46 });
-    const fly = [{ k: 'bob', amp: 6, period: 2.6 }];
-    return { roles: roles({ standing: 'm0 m1 m2 m3 a0' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: k, focus: ['m0'],
-      slots: lift({ ...creature(24, BASE, { look: [0.15, -0.35] }), ground: floor(),
+    const fly = [{ k: 'bob', amp: 5, period: 2.6 }];
+    return { roles: roles({ standing: 'm0 m1 m2 m3 a0' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: 1, focus: ['m0'],
+      slots: lift({ ...creature(22, BASE), ground: floor(),
         m0: o(rocket(g.smoothClosed([[50, 12], [58, 24], [60, 42], [57, 58], [43, 58], [40, 42], [42, 24]], 8)), 'ink', { anims: fly }),
         m1: o(rocket(g.circle(50, 34, 4.6)), 'ink', { anims: fly }),
         m2: o(rocket(g.poly([[42, 46], [33, 58], [42, 58]])), 'ink', { anims: fly }),
@@ -208,7 +213,7 @@ export const DOODLES = {
   experiment: () => {
     const k = 0.6, o = copyAt(k, 42, 35.8);
     return { roles: roles({ standing: 'm0 m1 a0', spark: 'a1 a2' }), indicator: ['m0', 'm1', 'a0'], indicatorScale: k, focus: ['m0'],
-      slots: lift({ ...creature(29, BASE, { look: [0.25, -0.15] }), ground: floor(),
+      slots: lift({ ...creature(29, BASE), ground: floor(),
         m0: o(g.poly([[43, 22], [57, 22], [57, 42], [74, 74], [70, 82], [30, 82], [26, 74], [43, 42]], true)),
         m1: o(g.line(38, 22, 62, 22)),
         a0: o(g.poly([[40, 64.4], [45, 61], [50, 64.4], [55, 61], [60, 64.4], [64, 74], [36, 74]], true), 'purple',
@@ -220,7 +225,7 @@ export const DOODLES = {
   exploration: () => {
     const k = 0.52, o = copyAt(k, 39.8, 37.3), pin = copyAt(0.75, 33, 23);   // the pin larger, its point on the map's edge
     return { roles: roles({ held: 'm0 m1 m2 m3 m4 a0 a1' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: k, focus: ['m0'],
-      slots: lift({ ...creature(26, BASE, { look: [0.25, -0.15] }), ground: floor(),
+      slots: lift({ ...creature(26, BASE), ground: floor(),
         m0: o(g.poly([[12, 32], [36, 25], [60, 33], [88, 25], [86, 78], [60, 86], [36, 78], [14, 85]], true)),
         m1: o(g.line(36, 25, 36, 78), 'ink', { width: 'fine' }), m2: o(g.line(60, 33, 60, 86), 'ink', { width: 'fine' }),
         m3: o(g.bezier([20, 70], [32, 52], [46, 72], [58, 56]), 'ink', { width: 'fine', dash: true }),
@@ -228,24 +233,24 @@ export const DOODLES = {
         a0: pin(g.smoothClosed([[56, 8], [64, 12], [66, 20], [56, 36], [46, 20], [48, 12]], 6), 'purple'),
         a1: pin(g.dot(56, 19, 3), 'purple', { fill: true }) }) };
   },
-  // it builds: the second cube hangs above the first, half over it, and is set down on it and lifted again (the
-  // stacking of today's three cubes, two of them); a small arrow beside it points down. Both cubes as large as the
-  // canvas allows, so they read at 40 px.
+  // it builds: today's group of three cubes beside it, the top one being added; it hangs over the notch between the
+  // two below and is set down into it and lifted again, its inner edges in mint (the new cube). The two below are
+  // today's, so the indicator keeps today's picture (the left cube whole, the right one's outline).
   construction: () => {
-    const k = 1.2, a = copyAt(k, 21, -13.4), b = copyAt(k, 6.5, -52.5);
-    const [aH, aY] = cube(35, 68, 14), [bH, bY] = cube(59.2, 68, 14);
-    const down = [{ k: 'bob', amp: 8 / k, period: 2.4 }];
-    return { roles: roles({ standing: 'm0 m1 m2 m3', spark: 'a0' }), indicator: ['m0', 'm1', 'm2', 'm3'], indicatorScale: k, focus: ['m2'],
-      slots: lift({ ...creature(22, BASE, { look: [0.2, -0.3] }), ground: floor(),
-        m0: a(aH), m1: a(aY), m2: b(bH, 'ink', { anims: down }), m3: b(bY, 'ink', { anims: down }),
-        a0: S(g.poly([[51, 13], [51, 31], [46.5, 26.5], [51, 31], [55.5, 26.5]]), 'mint', { anims: [{ k: 'bob', amp: 8, period: 2.4 }] }) }) };
+    const k = 1.02, o = copyAt(k, 26, 0.6), amp = 5;
+    const [aH, aY] = cube(35, 68, 14), [bH, bY] = cube(59.2, 68, 14), [cH, cY] = cube(47.1, 47 - 9.8, 14);   // 9.8 above its place: it drops 5 (x k) to touch
+    const down = [{ k: 'bob', amp, period: 2.4 }];
+    return { roles: roles({ standing: 'm0 m1 m2 m3 m4', spark: 'a0' }), indicator: ['m0', 'm1', 'm3'], indicatorScale: k, focus: ['m2'],
+      slots: lift({ ...creature(22, BASE), ground: floor(),
+        m0: o(aH), m1: o(aY, 'ink', { width: 'fine' }), m2: o(cH, 'ink', { anims: down }), m3: o(bH), m4: o(bY, 'ink', { width: 'fine' }),
+        a0: o(cY, 'mint', { width: 'fine', anims: down }) }) };
   },
   // it watches the big gear turn; the small gear turns the other way; one arc on each side of the big gear, opposed,
   // say it turns (today's opposite arc back; two arcs on one side read as a wifi sign)
   execution: () => {
     const k = 0.7, o = copyAt(k, 41, 26.9);
     return { roles: roles({ standing: 'm0 m1 m2 m3', spark: 'a0 a1' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: k, focus: ['m0'],
-      slots: lift({ ...creature(23, BASE, { look: [0.25, -0.2] }), ground: floor(),
+      slots: lift({ ...creature(23, BASE), ground: floor(),
         m0: o(g.gear(40, 50, 20, 8), 'ink', { anims: [{ k: 'spin', speed: 0.55, ox: 40, oy: 50 }] }),
         m1: o(g.circle(40, 50, 6)),
         m2: o(g.gear(68, 70, 13, 7), 'ink', { anims: [{ k: 'spin', speed: -0.75, ox: 68, oy: 70 }] }),
@@ -258,7 +263,7 @@ export const DOODLES = {
     const k = 0.9, cx = 38, cy = BASE - 1.037 * SEAT_R, o = copyAt(k, cx - 45, cy - 2 - 59.4);
     const bar = (x, h) => S(g.line(x, cy - 2 - h / 2, x, cy - 2 + h / 2), 'mint', { anims: [{ k: 'level', min: 0.3, max: 1.7, drive: 'level' }] });
     return { roles: roles({ held: 'm0 m1 m2', standing: 'a0 a1 a2' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: k, focus: ['a0', 'a1', 'a2'],
-      slots: lift({ ...creature(cx, BASE, { look: [0.12, -0.2] }), ground: floor(),
+      slots: lift({ ...creature(cx, BASE), ground: floor(),
         m0: o(g.arc(50, 58, 31, 180, 360)), m1: o(g.roundRect(13, 54, 12, 24, 5.5)), m2: o(g.roundRect(75, 54, 12, 24, 5.5)),
         a0: bar(79, 10), a1: bar(85, 22), a2: bar(91, 14) }) };
   },
@@ -266,7 +271,7 @@ export const DOODLES = {
   growth: () => {
     const k = 0.75, o = copyAt(k, 34.5, 22);
     return { roles: roles({ standing: 'm0 m1 m2 m3', spark: 'a0 a1' }), indicator: ['m0', 'm1', 'm2', 'm3'], indicatorScale: k, focus: ['m1', 'm2', 'm3'],
-      slots: lift({ ...creature(26, BASE, { look: [0.25, -0.2] }), ground: floor(),
+      slots: lift({ ...creature(26, BASE), ground: floor(),
         m0: o(g.shape([...g.arc(50, 84, 22, 180, 360, 12).pts], true)),
         m1: o(g.quad([50, 72], [48, 60], [50, 48])),
         m2: o(g.smoothClosed([[50, 50], [42, 40], [30, 38], [32, 46], [42, 51]], 6), 'ink', { anims: [{ k: 'swing', amp: 4, period: 3, ox: 50, oy: 50 }] }),
@@ -279,7 +284,7 @@ export const DOODLES = {
   achievement: () => {
     const o = copyAt(1, 18, 3);
     return { roles: roles({ standing: 'm0 m1 m2 m3 a0' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: 1, focus: ['a0'],
-      slots: lift({ ...creature(16, BASE, { look: [0.15, -0.35] }), ground: floor(),
+      slots: lift({ ...creature(16, BASE), ground: floor(),
         m0: o(g.poly([[16, 84], [50, 32], [84, 84]], true)),
         m1: o(g.poly([[39, 49], [44, 54], [50, 48], [56, 55], [61, 49]]), 'ink', { width: 'fine' }),
         m2: o(g.line(50, 32, 50, 9)),
@@ -287,6 +292,10 @@ export const DOODLES = {
         a0: o(g.poly([[50, 9], [67, 12], [61, 16], [67, 21], [50, 21]], true), 'purple', { fill: true, anims: [{ k: 'swing', amp: 5, period: 1.6, ox: 50, oy: 15 }] }) }) };
   },
 };
+
+// The drawing kit of the activity scenes, for the variants kept as test data (tests/presence/variants.mjs: drawings
+// shown to the owner, never shipped); nothing in the product reads it.
+export const KIT = Object.freeze({ g, S, roles, creature, lift, floor, copyAt, cube, fan, BASE, FLOOR });
 
 export const SYSTEM = {
   asking: () => {
