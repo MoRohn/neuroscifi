@@ -128,7 +128,7 @@ def pocket_probe(browser, folder, width, height, keyboard):
         pair(page)
         P.ask(page)
         spark.work(background=True)
-        expect(page.locator(".rstage")).to_contain_text("Reading", timeout=30_000)
+        expect(page.locator("#researchmsg")).to_contain_text("Reading", timeout=30_000)   # the thread's line (LIVING S1)
         result = {"page": "pocket", "size": f"{width}x{height}", "destination": "research",
                   **measure(page, "#objective", height, keyboard)}
         nav.go(page, "presence")
