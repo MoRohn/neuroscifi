@@ -4,14 +4,15 @@
  "image_id": "sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700",
  "material": {
   "generator": "learning.adapter.practice_states (the adapter's own; learning/practice.py had not landed)",
-  "seconds": 0.293
+  "seconds": 0.262
  },
  "memory_limit": "10g",
  "model": "<models>/qwen3-reranker-0.6b",
  "network": "none",
+ "replaces": "This record replaces an earlier run of the same day (2026-12-09) made with the code before the R7-A review fixes; this run is from the committed code, adapters loaded from the checked bytes.",
  "stages": {
   "reload": {
-   "command": "docker run --rm --pull=never --name nsf-learning-adapter-reload-9e7a01cc --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all -v ./src:/repo/src:ro -v ./tests:/repo/tests:ro -v ./pyproject.toml:/repo/pyproject.toml:ro -v <models>/qwen3-reranker-0.6b:/model:ro -v <scratch>:/scratch:rw -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m neuroscifi.learning.adapter.train --stage reload --model /model --scratch /scratch --max-seconds 480",
+   "command": "docker run --rm --pull=never --name nsf-learning-adapter-reload-354137f5 --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all --mount type=bind,source=./src,target=/repo/src,readonly --mount type=bind,source=./tests,target=/repo/tests,readonly --mount type=bind,source=./pyproject.toml,target=/repo/pyproject.toml,readonly --mount type=bind,source=<models>/qwen3-reranker-0.6b,target=/model,readonly --mount type=bind,source=<scratch>,target=/scratch -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m neuroscifi.learning.adapter.train --stage reload --model /model --scratch /scratch --max-seconds 480",
    "record": {
     "checks": {
      "base_logits_across_processes_max_diff": 0.0,
@@ -88,12 +89,12 @@
       "harness_owner"
      ]
     ],
-    "load_seconds": 2.197,
+    "load_seconds": 2.256,
     "memory": {
      "cuda_max_allocated": 1534581760,
      "cuda_max_reserved": 1635778560,
      "memory_max": 10737418240,
-     "memory_peak": 2400268288
+     "memory_peak": 2409918464
     },
     "stage": "reload",
     "versions": {
@@ -105,29 +106,29 @@
      "torch": "2.14.0+cu130",
      "transformers": "5.22.1"
     },
-    "wall_seconds": 22.382
+    "wall_seconds": 23.206
    },
    "returncode": 0,
-   "seconds": 24.161,
+   "seconds": 25.015,
    "stopped": null,
    "tail": [
     "Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]",
-    "Loading weights: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 310/310 [00:00<00:00, 8993.62it/s]",
-    "{\"stage\": \"reload\", \"wall_seconds\": 22.382, \"stopped\": null}"
+    "Loading weights: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 310/310 [00:00<00:00, 4644.99it/s]",
+    "{\"stage\": \"reload\", \"wall_seconds\": 23.206, \"stopped\": null}"
    ]
   },
   "tests": {
-   "command": "docker run --rm --pull=never --name nsf-learning-adapter-tests-06bd955d --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all -v ./src:/repo/src:ro -v ./tests:/repo/tests:ro -v ./pyproject.toml:/repo/pyproject.toml:ro -v <models>/qwen3-reranker-0.6b:/model:ro -v <scratch>:/scratch:rw -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m pytest -q -p no:cacheprovider --basetemp=/tmp/pt tests/learning/test_learning_adapter_container.py",
+   "command": "docker run --rm --pull=never --name nsf-learning-adapter-tests-68c0a12a --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all --mount type=bind,source=./src,target=/repo/src,readonly --mount type=bind,source=./tests,target=/repo/tests,readonly --mount type=bind,source=./pyproject.toml,target=/repo/pyproject.toml,readonly --mount type=bind,source=<models>/qwen3-reranker-0.6b,target=/model,readonly --mount type=bind,source=<scratch>,target=/scratch -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m pytest -q -p no:cacheprovider --basetemp=/tmp/pt tests/learning/test_learning_adapter_container.py",
    "returncode": 0,
-   "seconds": 34.84,
+   "seconds": 34.843,
    "stopped": null,
    "tail": [
     ".....                                                                    [100%]",
-    "5 passed in 32.84s"
+    "5 passed in 32.77s"
    ]
   },
   "train": {
-   "command": "docker run --rm --pull=never --name nsf-learning-adapter-train-506ec15e --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all -v ./src:/repo/src:ro -v ./tests:/repo/tests:ro -v ./pyproject.toml:/repo/pyproject.toml:ro -v <models>/qwen3-reranker-0.6b:/model:ro -v <scratch>:/scratch:rw -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m neuroscifi.learning.adapter.train --stage train --model /model --scratch /scratch --max-seconds 480 --material /scratch/material.json",
+   "command": "docker run --rm --pull=never --name nsf-learning-adapter-train-229a2904 --network none --memory 10g --memory-swap 10g --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges --device nvidia.com/gpu=all --mount type=bind,source=./src,target=/repo/src,readonly --mount type=bind,source=./tests,target=/repo/tests,readonly --mount type=bind,source=./pyproject.toml,target=/repo/pyproject.toml,readonly --mount type=bind,source=<models>/qwen3-reranker-0.6b,target=/model,readonly --mount type=bind,source=<scratch>,target=/scratch -w /repo -e PYTHONPATH=/repo/src -e PYTHONDONTWRITEBYTECODE=1 -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e NSF_LEARNING_CONTAINER=1 --entrypoint python3 vllm/vllm-openai@sha256:48c0a41e8268faf50317ab83dc12c54fe6549b1131b38d06abe5ed15e3009700 -m neuroscifi.learning.adapter.train --stage train --model /model --scratch /scratch --max-seconds 480 --material /scratch/material.json",
    "record": {
     "always_defer_reward": {
      "high": -0.0543915795574305,
@@ -155,7 +156,7 @@
       "value": 0.040057440504262326
      }
     },
-    "base_hash_seconds": 0.626,
+    "base_hash_seconds": 0.634,
     "base_sha256": "713c18e12b81495f15f52aebb137d0e0d24e49c4db5f54e46c2ee8372ddf081b",
     "environment": {
      "change_rate": 0.3,
@@ -167,7 +168,7 @@
      "reference_reliability": 0.8,
      "region": "d"
     },
-    "load_seconds": 2.23,
+    "load_seconds": 2.218,
     "material": {
      "generator": "learning.adapter.practice_states",
      "seed": 20261209,
@@ -177,7 +178,7 @@
      "cuda_max_allocated": 3358676992,
      "cuda_max_reserved": 3552575488,
      "memory_max": 10737418240,
-     "memory_peak": 3132448768
+     "memory_peak": 3107426304
     },
     "not_run": [],
     "oracle_reward": {
@@ -188,23 +189,23 @@
     },
     "parts": {
      "binding": {
-      "active": "lc_d14ac9e4e04680524227f72a260396b1",
+      "active": "lc_0ce315f6504303e1f7fce6bd7d6c89cf",
       "candidates": {
        "continue_round_3": {
-        "id": "lc_51fedb163653509ff5aa55392d6a1875",
+        "id": "lc_16b6977713de3ed2fbf33b400d24b195",
         "rule_word": "eligible"
        },
        "supervised": {
-        "id": "lc_d14ac9e4e04680524227f72a260396b1",
+        "id": "lc_0ce315f6504303e1f7fce6bd7d6c89cf",
         "rule_word": "eligible"
        }
       },
       "experiments": {
-       "self_distillation": "le_b77c6af3285791afc3aa9ab0329455e7",
-       "supervised": "le_641a09a777f1da8da2c0aa56f833bcae",
-       "test_time_rl": "le_45481340bb956c6bb6cb72c2280b7b30"
+       "self_distillation": "le_5a82f3d09b09aba64eb86f1b853e2fc1",
+       "supervised": "le_a7427d14d1781a11b1b28c47e13de99b",
+       "test_time_rl": "le_28553fc8f88f03eb962c614cf6659164"
       },
-      "gap": "lg_6cff8c2e54e2b8073174d2b99ddb48c2",
+      "gap": "lg_42419a1bb6696bd17b54f71024ca50e4",
       "ledger": [
        [
         4,
@@ -840,7 +841,7 @@
        }
       },
       "probe_max_logit_change": 10.4375,
-      "sha256": "42f80bc4bceb20e99a6086876be07c78316a1d8271b0c1c337ad1dc802b864a7",
+      "sha256": "b8605b8e91df3209fc1501a34085fde9b05cab8a6176fc3b9fa8f624915a3bb8",
       "training": {
        "loss_first": 1.7054561376571655,
        "loss_last": 0.18384170681238174,
@@ -948,7 +949,7 @@
         "value": 1.300796841836961
        }
       },
-      "sha256": "1953551b5ba82dba637ea68069a999468674d920a481fdb057e3c75f9ee65b5d",
+      "sha256": "8187d540c15638af37d49e53d38b9b90eed8f30789b0656cf05b6d8cbe933c83",
       "steps": 180
      },
      "supervised": {
@@ -968,17 +969,17 @@
         "value": 1.311310793582223
        }
       },
-      "sha256": "42f80bc4bceb20e99a6086876be07c78316a1d8271b0c1c337ad1dc802b864a7",
+      "sha256": "b8605b8e91df3209fc1501a34085fde9b05cab8a6176fc3b9fa8f624915a3bb8",
       "steps": 160
      }
     },
     "seconds": {
-     "binding": 0.065,
-     "first_measurement": 4.004,
-     "rounds": 73.015,
+     "binding": 0.066,
+     "first_measurement": 3.922,
+     "rounds": 72.629,
      "self_distillation": 0.0,
-     "supervised": 36.0,
-     "test_time_rl": 12.685
+     "supervised": 35.882,
+     "test_time_rl": 12.278
     },
     "settings": {
      "alpha": 16.0,
@@ -1043,19 +1044,19 @@
      "torch": "2.14.0+cu130",
      "transformers": "5.22.1"
     },
-    "wall_seconds": 146.814
+    "wall_seconds": 146.759
    },
    "returncode": 0,
-   "seconds": 148.609,
+   "seconds": 148.507,
    "stopped": null,
    "tail": [
     "Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]",
-    "Loading weights: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 310/310 [00:00<00:00, 7556.21it/s]",
-    "{\"stage\": \"train\", \"wall_seconds\": 146.814, \"stopped\": null}"
+    "Loading weights: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 310/310 [00:00<00:00, 5535.55it/s]",
+    "{\"stage\": \"train\", \"wall_seconds\": 146.759, \"stopped\": null}"
    ]
   }
  },
  "template_digest": "ba31a7f59b3386b68dace3ab290fa10d5ced761258c20d9101381b9177ceae6f",
- "wall_seconds": 207.903,
+ "wall_seconds": 208.639,
  "what": "the optional adapter's run (RECURSIVE R7-A): low-rank adapter on the 0.6B model, trained on generated practice decisions only, in a throwaway container"
 }
