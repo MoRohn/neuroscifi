@@ -63,6 +63,7 @@ STRATA = ("a.camera", "a.word", "a.mechanism", "b.mechanism", "c.word", "d.camer
 HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_too_long", "readings_too_noisy",
                      "reference_unreliable", "outcome_source_unreliable", "earlier_setup_missed", "world_changed")
 VERIFIERS = ("verify-v1",)
+JUDGEMENTS = ("held_new_relation", "too_few_readings", "relation_undecided", "evidence_expired", "not_corroborated")
 EXECUTIONS = ("search", "memory_update", "supervised", "test_time_rl", "self_distillation")
 NEXT_WORDS = ("replay", "environment", "search", "local_rl", "teach", "test", "wait_for_outcomes")
 GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "environment_change", "retrieval_failure",
@@ -292,6 +293,21 @@ def settle_scope(db, trace_id, scope_digest, *, outcome, at, final_at=None, sour
                    (outcome, source, _time(at, "at"),
                     *((_time(final_at, "final_at"),) if final_at is not None and row[1] is None else ()),
                     trace_id, scope_digest))
+
+
+def judge_scope(db, trace_id, scope_digest, change_id, judgement):
+    """Record that an act's scope was judged, finally, against the owner's confirmed change `change_id` (spec 18,
+    learning/trace.py): `judgement` None when the change made the scope `wrong`, else the word of JUDGEMENTS that says
+    why it did not. Every change of the scope up to that id is then judged; a later one can still be. The change must
+    be one this individual holds (the schema refuses others; its forget clears the judgement)."""
+    if judgement is not None:
+        _word(judgement, JUDGEMENTS, "a judgement")
+    if isinstance(change_id, bool) or not isinstance(change_id, int) or change_id < 1:
+        raise ValidationError("a judged change is a change point's id")
+    with _tx(db):
+        if db.execute("UPDATE learning_trace_scopes SET judged_change=?, judgement=? WHERE trace_id=? AND "
+                      "scope_digest=?", (change_id, judgement, trace_id, scope_digest)).rowcount != 1:
+            raise NotFound(f"no scope {scope_digest} of trace {trace_id}")
 
 
 # ---- gaps and their references ----------------------------------------------------------------------------------------

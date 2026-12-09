@@ -1028,6 +1028,10 @@ LEARNING_STRATA = ("a.camera", "a.word", "a.mechanism", "b.mechanism", "c.word",
 LEARNING_TRACE_OUTCOMES = {"ask": ("confirmed", "rejected", "void"),
                            "test_reference": ("informative", "uninformative", "unanswered")}
 LEARNING_SCOPE_OUTCOMES = ("wrong", "unrefuted")
+# Why a change the owner confirmed did not make an act's scope `wrong` (spec 18, learning/trace.py): stored on the scope
+# with the change point judged once the judgement is final (RECURSIVE R2-C review fixes).
+LEARNING_JUDGEMENTS = ("held_new_relation", "too_few_readings", "relation_undecided", "evidence_expired",
+                       "not_corroborated")
 LEARNING_SOURCES = {"confirmed": ("owner",), "rejected": ("owner",), "void": ("owner", "window"),
                     "informative": ("reference",), "uninformative": ("reference",), "unanswered": ("window",),
                     "wrong": ("owner", "reference"), "unrefuted": ("window", "reference")}
@@ -1365,8 +1369,15 @@ _TRIGGERS_28 = {
       END""",
     "learning_trace_scopes_final_once": _lonce("learning_trace_scopes", ("final_at",), "when an outcome is final"),
     "learning_trace_scopes_name_what_is_held": _lheld(
-        "learning_trace_scopes", "NOT EXISTS (SELECT 1 FROM learning_traces WHERE id = NEW.trace_id)",
+        "learning_trace_scopes", "NOT EXISTS (SELECT 1 FROM learning_traces WHERE id = NEW.trace_id) OR "
+        "(NEW.judged_change IS NOT NULL AND NOT EXISTS (SELECT 1 FROM changepoints WHERE id = NEW.judged_change))",
         "a scope of a trace"),
+    # the change point a scope was judged against (learning/trace.py, spec 18) is one this individual holds; its
+    # forget clears the judgement (learning_change_forgotten)
+    "learning_trace_scopes_judged_held": f"""CREATE TRIGGER IF NOT EXISTS learning_trace_scopes_judged_held BEFORE
+      UPDATE OF judged_change ON learning_trace_scopes WHEN NEW.judged_change IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM changepoints WHERE id = NEW.judged_change)
+      {_lrefuse('a scope of a trace names only what this individual holds')}""",
     # ---- learning_gaps ----
     "learning_gaps_fixed": _lfixed("learning_gaps", ("id", "capability", "stratum", "cause",
                                                      "boundary_state_version", "boundary_horizon", "boundary_settled",
@@ -1545,7 +1556,8 @@ _TRIGGERS_28 = {
       changepoints BEGIN
         {_linvalidate("id IN (SELECT gap_id FROM learning_refs WHERE kind = 'changepoint' "
                       "AND ref = CAST(OLD.id AS TEXT))")};
-        DELETE FROM learning_refs WHERE kind = 'changepoint' AND ref = CAST(OLD.id AS TEXT); END""",
+        DELETE FROM learning_refs WHERE kind = 'changepoint' AND ref = CAST(OLD.id AS TEXT);
+        UPDATE learning_trace_scopes SET judged_change = NULL, judgement = NULL WHERE judged_change = OLD.id; END""",
     # a root no channel holds any more, one kind of a root, a camera or partner forgotten by name
     "learning_root_forgotten": f"""CREATE TRIGGER IF NOT EXISTS learning_root_forgotten BEFORE INSERT ON
       forgotten_roots BEGIN {_lroot_forgotten('NEW.digest', None, 'NEW.forgotten_at')} END""",
@@ -1653,6 +1665,9 @@ _MIGRATION_28 = """
         for word in LEARNING_SCOPE_OUTCOMES) + """),
       settled_at REAL CHECK(""" + _instant("settled_at", null=True) + """),
       final_at REAL CHECK(""" + _instant("final_at", null=True) + """),
+      judged_change INTEGER CHECK(judged_change IS NULL OR (typeof(judged_change) = 'integer' AND judged_change >= 1)),
+      judgement TEXT CHECK(""" + _lcheck_words("judgement", LEARNING_JUDGEMENTS, null=True) + """),
+      CHECK(judgement IS NULL OR judged_change IS NOT NULL),
       CHECK((scope_kind = 'mechanism') = (root_digest IS NULL)),
       CHECK((outcome IS NULL) = (outcome_source IS NULL) AND (outcome IS NULL) = (settled_at IS NULL)),
       CHECK(final_at IS NULL OR outcome IS NOT NULL),

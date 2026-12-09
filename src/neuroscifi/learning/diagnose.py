@@ -36,10 +36,11 @@ is more than MOST (one half) of them. The tests, in their order:
                          at least one, and none is wrong; in most of the wrong outcomes. (Since spec 18 the change that
                          makes an owner's `wrong` has at least `wrong_min_readings` readings of the scope before the
                          act's horizon, 3 by default and so as many as MIN_AFTER_CHANGE. This test, like
-                         missing_information's first part, reads the first change confirmed after the act, which can be
-                         one spec 18 refused before a later one made the outcome `wrong`; otherwise, at the defaults,
-                         only an outcome settled by reference readings or written before spec 18 can meet it. For the
-                         mechanism its count includes reference readings, which spec 18 leaves out.)
+                         missing_information's first part, reads the change that made the outcome (_making: the change
+                         the scope was judged against, else the one confirmed when it was settled, else the first
+                         confirmed after the act); at the defaults only an outcome settled by reference readings or
+                         written before spec 18 can meet it. For the mechanism its count includes reference readings,
+                         which spec 18 leaves out.)
   retrieval_failure      the act did not continue an earlier setup (feature continues_setup 0) while one matched, on
                          what was known at the act: inside a savepoint, every epoch's readings after the act's horizon
                          and every change point confirmed after the act are removed, beliefs.match_epochs is read, and
@@ -128,6 +129,19 @@ def _readings_between(db, epoch, scope, first, last) -> int:
     return executive._new_events(db, epoch, scope, first - 1) - executive._new_events(db, epoch, scope, last)
 
 
+def _making(db, o, confirmed):
+    """Of the changes `confirmed` after the act that reach back over it ((id, since_seq, created_at), in the order
+    they were confirmed), the one that made the outcome `wrong`: the change its scope was judged against with no word
+    of refusal (learning/trace.py stores it), else the one confirmed at the moment the outcome was settled, else the
+    first."""
+    row = db.execute("SELECT judged_change FROM learning_trace_scopes WHERE trace_id=? AND scope_digest=? AND "
+                     "judgement IS NULL AND outcome='wrong' AND outcome_source='owner'", (o.trace, o.scope)).fetchone()
+    by_id = {c[0]: c for c in confirmed}
+    if row is not None and row[0] in by_id:
+        return by_id[row[0]]
+    return next((c for c in confirmed if o.source == "owner" and c[2] == o.settled_at), confirmed[0])
+
+
 def known_at(db, horizon, issued_at, read):
     """read(db) on what was known at an act: every epoch's readings after `horizon` and every change point confirmed
     after `issued_at` removed inside a savepoint, rolled back afterwards, also when read raises (trace._undone)."""
@@ -158,9 +172,9 @@ class _Case:
             return
         confirmed = [c for c in _changes(db, epoch, self.scope, 1) if c[1] <= o.horizon and c[2] > o.issued_at]
         if confirmed:
-            self.confirming = confirmed[0]
-            self.refs.append(("changepoint", confirmed[0][0]))
-            self.since_readings = _readings_between(db, epoch, self.scope, confirmed[0][1], o.horizon)
+            self.confirming = _making(db, o, confirmed)
+            self.refs.append(("changepoint", self.confirming[0]))
+            self.since_readings = _readings_between(db, epoch, self.scope, self.confirming[1], o.horizon)
         for cid, seen_through, created in _changes(db, epoch, self.scope, 0):
             against = any(seen_through >= start and created < at for _, start, at in confirmed) or (
                 o.source == "reference" and created > o.issued_at and seen_through >= o.horizon)

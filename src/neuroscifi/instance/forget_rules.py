@@ -1041,11 +1041,14 @@ INDIVIDUAL = {
         "(governance.root_digest), the probability held, a fixed word. A camera or partner whose name is forgotten "
         "(forgotten_roots, forgotten_scopes, a forget by name in deletion_log) takes, by trigger, every scope row of "
         "a trace issued before the forget; a forget of the trace takes its rows. A single reading forgotten while its "
-        "root is still held does not reach a scope, as it does not reach a decision.",
+        "root is still held does not reach a scope, as it does not reach a decision. A scope may name the owner's "
+        "confirmed change it was judged against (judged_change, an id, with a fixed word: learning/trace.py, spec "
+        "18); a forget of that change clears both, by trigger, live and in a restored copy.",
         by=("instance.governance:forget_partner", "instance.governance:forget_camera",
             "instance.governance:forget_evidence"), replay=_LEARN_REPLAY,
         test=(_LEARN + "test_a_partner_forget_takes_its_scopes_and_clears_its_gaps_live_and_restored",
-              _LEARN + "test_a_camera_forgotten_by_name_takes_its_scopes_live_and_restored")),
+              _LEARN + "test_a_camera_forgotten_by_name_takes_its_scopes_live_and_restored",
+              _LEARN + "test_a_forgotten_change_clears_the_judgement_that_names_it_live_and_restored")),
     "learning_gaps": Rule(
         "numbers", "Where Neuro was confidently wrong: a stratum, a cause, counts and a status, never deleted. A gap "
         "whose references name a forgotten decision, owner's question or confirmed change, or a scope of a forgotten "

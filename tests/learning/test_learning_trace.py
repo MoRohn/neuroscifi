@@ -460,17 +460,17 @@ def test_settlement_and_its_recomputes_leave_the_evidence_and_changes_as_they_we
     assert snapshot(db) == before
     assert out == {"by_reference": [{"trace": tid, "scope_digest": seam.digester(db)(E), "outcome": "wrong",
                                      "references": 6}],
-                   "refused": {"held_new_relation": 1, "too_few_readings": 0, "not_corroborated": 0}}
+                   "refused": dict.fromkeys(trace.REFUSALS, 0) | {"held_new_relation": 1}}
     assert scopes(db, tid) == {"mechanism": ("wrong", "reference"), "camera:cam-a": (None, None)}
     assert db.execute("SELECT outcome FROM learning_traces WHERE id=?", (request,)).fetchone()[0] in \
         ("informative", "uninformative")
 
 
-@pytest.mark.parametrize("where", ["informative", "acted_bit", "held_relation", "after_change"])
+@pytest.mark.parametrize("where", ["informative", "acted_bit", "after_change", "held_relation"])
 def test_a_recompute_that_fails_midway_leaves_them_as_they_were_too(monkeypatch, where):
     """Each fault is raised inside _undone, after its deletes: rules-v1's decision without a request's readings, the
-    beliefs' assessment, the camera's relation at the act (spec 18.1 ii, the first reading_probability) and after
-    the confirmation (the second)."""
+    beliefs' assessment, the camera's relation after the confirmation (spec 18.1 ii, the first reading_probability)
+    and at the act (the second)."""
     db, tid, request = _settling()
     before = snapshot(db)
     calls = []
@@ -482,12 +482,12 @@ def test_a_recompute_that_fails_midway_leaves_them_as_they_were_too(monkeypatch,
         calls.append(a)
         if len(calls) == 2:
             raise ZeroDivisionError("injected")
-        return 0.5
+        return 0.9
     if where == "informative":
         monkeypatch.setattr(executive, "_policy", fault)
     elif where == "acted_bit":
         monkeypatch.setattr(trace.beliefs, "_assess", fault)
-    elif where == "held_relation":
+    elif where == "after_change":
         monkeypatch.setattr(trace.beliefs, "reading_probability", fault)
     else:
         monkeypatch.setattr(trace.beliefs, "reading_probability", second)

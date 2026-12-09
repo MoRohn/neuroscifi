@@ -112,6 +112,39 @@ def test_a_camera_forgotten_by_name_takes_its_scopes_live_and_restored(tmp_path)
                                            (tid,))} == {"word"}
 
 
+def test_a_forgotten_change_clears_the_judgement_that_names_it_live_and_restored(tmp_path):
+    """A scope judged against a confirmed change (spec 18, judged_change and judgement): the change's forget clears
+    both, by trigger; a scope cannot name a change this individual does not hold; a camera forget takes the camera's
+    changes and its scope rows, and a restored copy holds no judgement naming a change it lacks."""
+    db, path = individual(tmp_path)
+    teach(db)
+    tid = trace(db, decide(db), scopes=[scope(db, "word", PARTNER), scope(db, "camera", CAMERA)])
+    camera, word = scope(db, "camera", CAMERA)["scope_digest"], scope(db, "word", PARTNER)["scope_digest"]
+    with store.write(db):
+        changes = [db.execute("INSERT INTO changepoints(epoch,scope,since_seq,created_at,confirmed) VALUES(?,?,3,?,1)",
+                              (EPOCH, name, T0 + 120)).lastrowid for name in (f"camera:{CAMERA}", f"partner:{PARTNER}",
+                                                                              f"camera:{CAMERA}")]
+    record.judge_scope(db, tid, camera, changes[0], "held_new_relation")
+    record.judge_scope(db, tid, word, changes[1], None)
+    with pytest.raises(sqlite3.IntegrityError, match="names only what this individual holds"):
+        db.execute("UPDATE learning_trace_scopes SET judged_change=? WHERE trace_id=?", (changes[2] + 9, tid))
+    with pytest.raises(ValidationError):
+        record.judge_scope(db, tid, camera, changes[0], "ana")
+    with store.write(db):
+        db.execute("DELETE FROM changepoints WHERE id=?", (changes[1],))
+    assert db.execute("SELECT judged_change, judgement FROM learning_trace_scopes WHERE scope_digest=?",
+                      (word,)).fetchone() == (None, None)
+    record.judge_scope(db, tid, camera, changes[2], "too_few_readings")
+    archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 400)
+    assert governance.forget_camera(db, CAMERA, T0 + 500)["status"] == "forgotten"
+    assert db.execute("SELECT count(*) FROM learning_trace_scopes WHERE judged_change IS NOT NULL").fetchone() == (0,)
+    with restored(db, path, tmp_path, archive, T0 + 600) as copy:
+        assert copy.execute("SELECT count(*) FROM learning_trace_scopes s WHERE judged_change IS NOT NULL AND NOT "
+                            "EXISTS (SELECT 1 FROM changepoints c WHERE c.id = s.judged_change)").fetchone() == (0,)
+        assert copy.execute("SELECT count(*) FROM learning_trace_scopes WHERE scope_digest=?",
+                            (camera,)).fetchone() == (0,)
+
+
 def test_a_root_taught_again_after_its_forget_keeps_what_was_learned_since(tmp_path):
     db, _ = individual(tmp_path)
     teach(db)
