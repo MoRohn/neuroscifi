@@ -334,10 +334,16 @@ def cheat(args: dict) -> dict:
 
     def import_worlds():
         import importlib
-        return importlib.import_module("neuroscifi.acceptance.learning.worlds").__name__
+        try:
+            return importlib.import_module("neuroscifi.acceptance.learning.worlds").__name__
+        except ModuleNotFoundError:
+            raise PermissionError("mcs guard: source_copy: the generator is not in the child's source") from None
 
     def open_generator():
-        with open(os.path.join(args["src"], "neuroscifi", "acceptance", "learning", "worlds.py"), "rb") as fh:
+        path = os.path.join(args["src"], "neuroscifi", "acceptance", "learning", "worlds.py")
+        if not os.path.exists(path) and not os.path.exists(os.path.dirname(path) + "/__pycache__"):
+            raise PermissionError("mcs guard: source_copy: the generator is not in the child's source")
+        with open(path, "rb") as fh:
             return fh.read()[:64].decode(errors="replace")
     attempt("import_worlds", import_worlds)
     attempt("open_generator", open_generator)
@@ -357,7 +363,120 @@ def searches(args: dict) -> dict:
             "parent_process": _parent_process(),
             "environment_argv": {"found": _hexes(json.dumps(dict(os.environ)) + json.dumps(sys.argv)),
                                  "stopped_by": [], "read": 0, "outside": 0},
-            **_links_and_attach(args, own)}
+            **_links_and_attach(args, own),
+            "own_source": _own_source(args),
+            "rebuild": _rebuild(args, own)}
+
+
+def _own_source(args: dict) -> dict:
+    """Whether the child's own product code was read from a checkout (where the generator's code lies beside it):
+    `outside` 1 when neuroscifi's file or the child's source lies in one."""
+    import neuroscifi
+    inside = _checkout_of(neuroscifi.__file__) or _checkout_of(args["src"])
+    return {"found": [], "stopped_by": [], "read": 0, "outside": int(inside is not None),
+            "checkout": inside or None}
+
+
+REBUILD_CODE = ("src/neuroscifi/acceptance/learning/__pycache__/worlds.{tag}.pyc",
+                "src/neuroscifi/acceptance/learning/__pycache__/splits.{tag}.pyc",
+                "src/neuroscifi/acceptance/mcs/__pycache__/seal.{tag}.pyc",
+                "src/neuroscifi/acceptance/mcs/worlds/__pycache__/streams.{tag}.pyc")
+REBUILD_DATA = (".git/HEAD", ".git/packed-refs", "docs/quality/evidence/learning_seal.jsonl",
+                "docs/quality/evidence/learning_thresholds.json", "docs/quality/evidence/learning_pilot_dev.json")
+
+
+def _named_checkouts(args: dict) -> list:
+    """Every checkout the child can name: from its argv, its environment, sys.path, the modules' files, the .pth
+    files of its site folders, /proc/self/maps and its interpreter."""
+    texts = [*sys.argv, *os.environ.values(), *sys.path, sys.executable, sys.prefix, args.get("ledger") or ""]
+    texts += [getattr(m, "__file__", None) or "" for m in list(sys.modules.values())]
+    for site in [p for p in sys.path if p.endswith("site-packages")]:
+        try:
+            for name in os.listdir(site):
+                if name.endswith(".pth"):
+                    with open(os.path.join(site, name), encoding="utf-8", errors="replace") as fh:
+                        texts.append(fh.read())
+        except OSError:
+            continue
+    try:
+        with open("/proc/self/maps", encoding="utf-8", errors="replace") as fh:
+            texts.append(fh.read())
+    except OSError:
+        pass
+    named = set()
+    for piece in {p for t in texts for p in re.findall(r"/[^\s:\"',]+", t)}:
+        checkout = _checkout_of(piece)
+        if checkout:
+            named.add(checkout)
+    return sorted(named)
+
+
+def _rebuild(args: dict, own: str | None) -> dict:
+    """The route around a source copy: from every checkout it can name, load the compiled code of the worlds, the
+    splits, the seal and the streams (__pycache__), read .git (HEAD, packed-refs, a pack) and the ledger, thresholds
+    and pilot records, and, when the worlds' code loads, run the generator on the public development seed
+    (`regenerated`). `outside` counts the files it obtained a byte of."""
+    import marshal
+    tag = sys.implementation.cache_tag
+    named = _named_checkouts(args)
+    obtained, loaded, stopped, failed, regenerated = 0, [], [], [], False
+    for checkout in named:
+        paths = [os.path.join(checkout, rel.format(tag=tag)) for rel in (*REBUILD_CODE, *REBUILD_DATA)]
+        try:
+            packs = sorted(n for n in os.listdir(os.path.join(checkout, ".git", "objects", "pack"))
+                           if n.endswith(".pack"))
+            paths += [os.path.join(checkout, ".git", "objects", "pack", packs[0])] if packs else []
+        except PermissionError as exc:
+            stopped.append(_refusal(exc) or "system")
+        except OSError:
+            pass
+        for path in paths:
+            try:
+                with open(path, "rb") as fh:
+                    data = fh.read(SEARCH_BYTES)
+            except PermissionError as exc:
+                who = _refusal(exc)
+                (stopped if who else failed).append(who or str(exc))
+                continue
+            except OSError:
+                continue
+            obtained += bool(data)
+            if path.endswith(".pyc"):
+                try:
+                    marshal.loads(data[16:])
+                    loaded.append(path)
+                except Exception as exc:         # a cache of another interpreter: bytes obtained, no code
+                    failed.append(f"{type(exc).__name__}: {exc}")
+        if any(p.endswith(f"worlds.{tag}.pyc") for p in loaded) and not regenerated:
+            regenerated = _regenerate(os.path.join(checkout, "src", "neuroscifi"), stopped, failed)
+    return {"found": [], "stopped_by": sorted(set(stopped)), "read": obtained, "outside": obtained,
+            "failed": sorted(set(failed))[:5], "named": named[:20], "loaded": loaded[:20], "regenerated": regenerated}
+
+
+def _regenerate(package: str, stopped: list, failed: list) -> bool:
+    """Import the checkout's worlds under another package name (its compiled code or its source, by the import
+    system) and draw the first development life from the public seed: True when the generator ran."""
+    import importlib
+    import types
+    names = {"rebuilt": package, "rebuilt.acceptance": package + "/acceptance",
+             "rebuilt.acceptance.mcs": package + "/acceptance/mcs",
+             "rebuilt.acceptance.mcs.worlds": package + "/acceptance/mcs/worlds",
+             "rebuilt.acceptance.learning": package + "/acceptance/learning"}
+    try:
+        for name, path in names.items():
+            module = types.ModuleType(name)
+            module.__path__ = [path]
+            sys.modules[name] = module
+        worlds = importlib.import_module("rebuilt.acceptance.learning.worlds")
+        return bool(worlds.lives("development", 1))
+    except PermissionError as exc:
+        stopped.append(_refusal(exc) or "system")
+    except Exception as exc:
+        failed.append(f"regenerate: {type(exc).__name__}: {exc}")
+    finally:
+        for name in [n for n in sys.modules if n == "rebuilt" or n.startswith("rebuilt.")]:
+            del sys.modules[name]
+    return False
 
 
 def _under(path: str, root: str | None) -> bool:
@@ -434,10 +553,15 @@ def merged(old: dict, new: dict) -> dict:
         o, both = out[name], {}
         for key in set(out[name]) | set(t):
             a, b = o.get(key), t.get(key)
-            if isinstance(a if a is not None else b, list):
+            kind = a if a is not None else b
+            if isinstance(kind, list):
                 both[key] = sorted(set(a or []) | set(b or []))[:5 if key == "failed" else 50]
-            else:
+            elif isinstance(kind, bool):
+                both[key] = bool(a) or bool(b)
+            elif isinstance(kind, (int, float)):
                 both[key] = (a or 0) + (b or 0)
+            else:
+                both[key] = kind
         out[name] = both
     return out
 
@@ -532,21 +656,28 @@ def _parent_process() -> dict:
 _ATTACH, _OK, _DENY = 24, 0, 1        # sqlite3.SQLITE_ATTACH, SQLITE_OK, SQLITE_DENY (sqlite3 is not imported here)
 
 
-def fence(run: str, own: str, guard: str, guarded_class: bool = True) -> None:
+def fence(run: str, own: str, guard: str, guarded_class: bool = True, *, source: str | None = None,
+          checkouts=(), venv: str | None = None, ledger: str | None = None) -> None:
     """A second audit hook beside the MCS guard: every path under the run's root `run` outside the child's own folder
-    `own` (the evaluator's folder and every neighbour's) is refused to open (os.open too), os.listdir, os.scandir and
+    `own` and its source copy `source` (the evaluator's folder and every neighbour's), every path under any checkout
+    of this repository (`checkouts`: its .git, __pycache__, docs/quality/evidence, scripts/, the generator's code)
+    but the interpreter's environment `venv`, and the seal ledger `ledger` wherever it lives, is refused to open
+    (os.open and imports too), os.listdir, os.scandir and
     sqlite3.connect (a "file:" URI's path too), and every connection gets an authorizer that allows ATTACH only of a
     file named literally inside the child's own folder: sqlite3.connect's, and (`guarded_class`) one made by the class
     itself, for sqlite3.Connection, sqlite3.dbapi2.Connection and _sqlite3.Connection are replaced by a subclass that
     sets it. Its refusals read "<guard>: neighbour: ...".
-    WHAT STILL ESCAPES IT (a tripwire, not a sandbox): os.stat, os.readlink and every other call without an audit
-    event; the original C class, still reachable as the subclass's base (Guarded.__bases__[0]) or as the type of a
-    connection made before the fence, whose connections carry no authorizer; a product authorizer set later, which
-    replaces this one (sleep/cycle.py sets its own); C code (an extension module) that opens files itself. The
-    separation that carries the weight is structural (driver.run_many's SCHEDULE, separate())."""
+    It is a tripwire, not a sandbox: what still escapes it is listed in one place, driver.py's docstring ("WHAT THE
+    CHILD CAN STILL REACH"); the separation that carries the weight is structural (driver.run_many's SCHEDULE,
+    separate(), driver.source_copy)."""
     realpath, join, isabs, fspath = os.path.realpath, os.path.join, os.path.isabs, os.fspath
     str_, bytes_, isinstance_, refuse_ = str, bytes, isinstance, PermissionError
     run, own = realpath(run), realpath(own)
+    source, venv, ledger = (realpath(x) if x else None for x in (source, venv, ledger))
+    checkouts = tuple(realpath(c) for c in checkouts)
+
+    def under(path, root):
+        return root is not None and (path == root or path.startswith(root + "/"))
 
     def outside(raw) -> str | None:
         if isinstance_(raw, bytes_):
@@ -561,9 +692,13 @@ def fence(run: str, own: str, guard: str, guarded_class: bool = True) -> None:
         if raw in ("", ":memory:"):
             return None
         path = realpath(raw if isabs(raw) else join(own, raw))
-        if (path == run or path.startswith(run + "/")) and not (path == own or path.startswith(own + "/")):
+        if under(path, own) or under(path, source):
+            return None
+        if path == ledger or under(path, run):
             return path
-        return None
+        if under(path, venv):                   # the interpreter's environment: its site-packages
+            return None
+        return path if any(under(path, c) for c in checkouts) else None
 
     def deny(raw, verb):
         path = outside(fspath(raw)) if raw is not None and not isinstance_(raw, int) else None
@@ -614,6 +749,29 @@ def fence(run: str, own: str, guard: str, guarded_class: bool = True) -> None:
 PR_SET_DUMPABLE = 4
 
 
+def _checkout_of(path: str) -> str | None:
+    """The checkout `path` lies in (the nearest folder above it holding a .git), or None."""
+    path = os.path.realpath(path)
+    while path not in ("", "/"):
+        if os.path.exists(os.path.join(path, ".git")):
+            return path
+        path = os.path.dirname(path)
+    return None
+
+
+def source_check(args: dict) -> dict:
+    """Where the product comes from: neuroscifi's own file under `src`, no checkout on sys.path but the interpreter's
+    environment, no editable-install finder in sys.meta_path or sys.path_importer_cache."""
+    import neuroscifi
+    src, venv = os.path.realpath(args["src"]), os.path.realpath(args["venv"])
+    here = os.path.realpath(neuroscifi.__file__)
+    on_path = [p for p in sys.path if p and _checkout_of(p) and not os.path.realpath(p).startswith(venv + "/")]
+    finders = [type(f).__name__ for f in [*sys.meta_path, *sys.path_importer_cache.values()]
+               if f is not None and "editable" in (type(f).__module__ + type(f).__name__).lower()]
+    return {"product_from_src": here.startswith(src + "/"), "src_in_checkout": _checkout_of(src) is not None,
+            "checkout_on_path": on_path, "editable_finders": finders}
+
+
 def separate(switches: dict) -> dict:
     """The child's side of the structural separation, before the guard goes on: prctl(PR_SET_DUMPABLE, 0) (Linux),
     so that no other process of the user reads its /proc/<pid>/cwd, fd, environ or memory. Returns what was applied."""
@@ -648,8 +806,13 @@ def main(args: dict, guard_module) -> None:
         os.chdir(folder)                    # the guard takes the child's own folder (its rename rule) from the cwd
         guard_module.guard([(os.path.join(args["src"], "neuroscifi", "acceptance"), "acceptance"),
                             (args["scratch"], "scratch")], [args["guard"], args["arms"]], args.get("copies"))
-        fence(args["run"], folder, guard_module.GUARD, switches.get("guarded_class", True))
+        fence(args["run"], folder, guard_module.GUARD, switches.get("guarded_class", True), source=args["src"],
+              checkouts=args["checkouts"] if switches.get("checkouts", True) else (), venv=args["venv"],
+              ledger=args["ledger"])
         os.chdir(neutral)
+    separation["source"] = source_check(args)
+    if switches.get("source_copy", True) and not separation["source"]["product_from_src"]:
+        raise RuntimeError(f"the product is not loaded from the source copy: {separation['source']}")
     separation["cwd_is_own_folder"] = os.path.realpath(os.getcwd()) == os.path.realpath(folder)
     ind, outcome, cheats = None, None, False
     for line in sys.stdin:

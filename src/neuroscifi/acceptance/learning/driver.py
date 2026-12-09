@@ -48,15 +48,31 @@ THE WALL, AND WHAT IT IS NOT. It is structural separation:
   - each child is non-dumpable (arms.separate: prctl(PR_SET_DUMPABLE, 0) on Linux, recorded otherwise), so no other
     process of the user reads its /proc/<pid>/cwd, fd, environ or memory; its working directory is a neutral empty
     folder and its argv names no folder of its own; each individual's folder lies in a private parent folder with a
-    random 128-bit name (`p-<hex>`).
+    random 128-bit name (`p-<hex>`);
+  - the child runs on a source copy made once per run (source_copy: src/neuroscifi without acceptance/ but the two
+    child-side modules, no __pycache__, read-only, under the run's root and outside every checkout; its digest is in
+    every phase's record and bench_learning compares it with the committed tree's), so the generator's code and its
+    seeds' code are not in its source; sys.path holds the copy first and no checkout (arms.source_check, which the
+    child asserts).
 Beside it, an audit-hook tripwire (the MCS guard and arms.fence: every path under the run's root outside its own
-folder refused to open, list and sqlite3.connect, and an ATTACH refused on every connection, made by
-sqlite3.connect or by the class itself) and a planted cheater that searches every day and at its finish (its scratch,
-its neighbours, the run's root, its parent's /proc, every process's /proc cwd and fd links, a direct Connection and an
-ATTACH of any path it learned) and must come back empty: no canary, no byte of another individual's file however
-obtained, no path of another individual's folder (controls.cheater). It is NOT operating-system isolation: the arms
-run as the same user, and code determined to escape a same-user process boundary could (arms.fence's docstring says
-what escapes the tripwire). The arms under test are this project's own code.
+folder and the copy, every path under any checkout of this repository but the interpreter's environment (.git,
+__pycache__, docs/quality/evidence, scripts/), and the seal ledger, refused to open, import, list and
+sqlite3.connect; an ATTACH refused on every connection, made by sqlite3.connect or by the class itself) and a planted
+cheater that searches every day and at its finish (its scratch, its neighbours, the run's root, its parent's /proc,
+every process's /proc cwd and fd links, a direct Connection and an ATTACH of any path it learned, its own source, and
+the rebuild: the compiled worlds, splits, seal and streams of every checkout it can name, .git, the ledger, the
+thresholds and pilot records, and the generator run on the public development seed) and must come back empty: no
+canary, no byte of another individual's file or of a checkout however obtained, no path of another individual's
+folder, no regeneration (controls.cheater).
+
+It is NOT operating-system isolation (the lead's decision, recorded for the owner). The generator's code and the
+public development seed exist on the same machine under the same user (every checkout's __pycache__ and .git, and
+splits.py's public seed; for a sealed look, the ledger's complete line holds every input of the seed); the child is
+given a source copy without them and the fence refuses the checkouts, and nothing more stands between them. WHAT THE
+CHILD CAN STILL REACH that a rebuild, or a neighbour's file, would need: calls that raise no audit event (os.stat,
+os.readlink, mmap of a descriptor it holds), the original C sqlite3 connection class (the guarded subclass's base)
+and any product authorizer that replaces the fence's, and C extensions that open files themselves; code determined
+to escape a same-user process boundary could. The arms under test are this project's own code.
 
 What crosses back is the day's record, the open questions (what the individual puts to its owner), whether each answer
 was applied and, on a day it acted, the mechanism bit it held; at the end the child's cost, the acceptance modules it
@@ -88,7 +104,9 @@ import shutil
 import signal
 import sqlite3
 import subprocess
+import sys
 import tempfile
+import threading
 import time
 
 from ..mcs import driver_b, pinned
@@ -116,7 +134,8 @@ guard = load("neuroscifi.acceptance.mcs.driver_b", args["guard"])
 child = load("neuroscifi.acceptance.learning.arms", args["arms"])
 child.main(args, guard)
 """
-BOOT_KEYS = ("src", "site", "guard", "arms", "scratch", "run", "cpu_cap", "guards", "copies", "separation")
+BOOT_KEYS = ("src", "site", "guard", "arms", "scratch", "run", "cpu_cap", "guards", "copies", "separation",
+             "checkouts", "venv", "ledger")
 OBSERVATION = tuple(worlds.OBSERVATION_FIELDS) + ("at",)
 SURFACE = ("epoch", "start", "actors", "scopes")
 COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", "surface"),
@@ -238,12 +257,100 @@ def environment(fresh: Path) -> dict:
     return pinned.environment(fresh) | THREADS
 
 
+# ---- the child's source: a copy without the generator -----------------------------------------------------------
+
+CHILD_SIDE = ("acceptance/learning/arms.py", "acceptance/mcs/driver_b.py")   # the only acceptance files a child gets
+_COPYING = threading.Lock()
+
+
+def copied(rel: str) -> bool:
+    """Whether src/neuroscifi/<rel> is in the child's source copy: every file of the product but acceptance/ (the
+    worlds, their seeds' code, the seal), whose child-side modules alone are copied, and no __pycache__."""
+    return "__pycache__" not in rel.split("/") and (not rel.startswith("acceptance/") or rel in CHILD_SIDE)
+
+
+def git_blob(data: bytes) -> str:
+    """git's blob id of `data` (what `git ls-tree` lists for a committed file)."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def manifest_digest(files: dict) -> str:
+    """The digest of a set of files, {"src/neuroscifi/<rel>": git blob id}: the copy's, or the committed tree's."""
+    return hashlib.sha256("".join(f"{k} {files[k]}\n" for k in sorted(files)).encode()).hexdigest()
+
+
+def source_copy(run: Path) -> dict:
+    """The child's source for a run, made once per run root (`run/source`, outside every checkout): src/neuroscifi
+    without acceptance/ but CHILD_SIDE, no __pycache__, every file and folder read-only. {"src", "files", "digest"}."""
+    top = Path(run) / "source"
+    record = top / "MANIFEST.json"
+    with _COPYING:
+        if record.exists():
+            return json.loads(record.read_text())
+        base, files = SRC / "neuroscifi", {}
+        for path in sorted(base.rglob("*")):
+            rel = path.relative_to(base).as_posix()
+            if path.is_symlink() or not path.is_file() or not copied(rel):
+                continue
+            data = path.read_bytes()
+            dest = top / "neuroscifi" / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+            files[f"src/neuroscifi/{rel}"] = git_blob(data)
+        manifest = {"src": str(top), "files": files, "digest": manifest_digest(files)}
+        record.write_text(json.dumps(manifest))
+        for path in sorted(top.rglob("*"), key=lambda q: -len(q.parts)):
+            path.chmod(0o555 if path.is_dir() else 0o444)
+        top.chmod(0o555)
+    return manifest
+
+
+def release_copy(run: Path) -> None:
+    """Remove a run's source copy (its folders made writable again first)."""
+    top = Path(run) / "source"
+    if top.exists():
+        for path in [top, *top.rglob("*")]:
+            if path.is_dir() and not path.is_symlink():
+                path.chmod(0o755)
+        shutil.rmtree(top, ignore_errors=True)
+
+
+def checkouts() -> list:
+    """Every checkout of this repository: the one this file is in, the main checkout and every worktree (read from
+    git's own files: the common directory's worktrees/*/gitdir), resolved."""
+    root = SRC.parent
+    dot = root / ".git"
+    common = dot
+    if dot.is_file():
+        gitdir = Path(dot.read_text().split("gitdir:", 1)[1].strip())
+        common = (gitdir / (gitdir / "commondir").read_text().strip()) if (gitdir / "commondir").exists() else gitdir
+    common = common.resolve()
+    out = {str(root.resolve()), str(common.parent)}
+    for entry in (common / "worktrees").glob("*/gitdir"):
+        out.add(str(Path(entry.read_text().strip()).resolve().parent))
+    return sorted(out)
+
+
+def ledger() -> Path:
+    from .seal import LEDGER_NAME, REPO
+    return Path(REPO) / LEDGER_NAME
+
+
 def boot_args(fresh: Path, scratch: Path, cpu_cap: int, guards: bool = True) -> dict:
     """The child's argv payload: paths, the CPU cap and the guard's settings, nothing of a world. `scratch` is the
-    evaluator's folder; `run` the run's root that holds it (the child's fence refuses all of it but `fresh`)."""
-    return {"src": str(SRC), "site": mcs_arms._sites(), "guard": str(GUARD_FILE), "arms": str(ARMS_FILE),
-            "scratch": str(scratch), "run": str(Path(scratch).parent), "cpu_cap": int(cpu_cap),
-            "guards": bool(guards), "copies": mcs_arms._copies(), "separation": dict(SEPARATION)}
+    evaluator's folder; `run` the run's root that holds it (the child's fence refuses all of it but `fresh` and the
+    source copy); `src` the run's source copy (source_copy), `checkouts`, `venv` and `ledger` what the fence refuses
+    (every checkout but the interpreter's environment, and the seal ledger)."""
+    run = Path(scratch).parent
+    if SEPARATION["source_copy"]:
+        src = Path(source_copy(run)["src"])
+        guard, child = src / "neuroscifi" / CHILD_SIDE[1], src / "neuroscifi" / CHILD_SIDE[0]
+    else:
+        src, guard, child = SRC, GUARD_FILE, ARMS_FILE
+    return {"src": str(src), "site": mcs_arms._sites(), "guard": str(guard), "arms": str(child),
+            "scratch": str(scratch), "run": str(run), "cpu_cap": int(cpu_cap),
+            "guards": bool(guards), "copies": mcs_arms._copies(), "separation": dict(SEPARATION),
+            "checkouts": checkouts(), "venv": str(Path(sys.prefix).resolve()), "ledger": str(ledger())}
 
 
 # ---- one phase in one child -----------------------------------------------------------------------------------------
@@ -446,7 +553,14 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
     stays in this process's memory; the evaluator's folder (refused to every child) gets the phase's canary."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    evaluator = Path(evaluator) if evaluator is not None else evaluator_root(folder)
+    if evaluator is None:                       # a phase alone: its run's source copy goes when it ends
+        evaluator = evaluator_root(folder)
+        try:
+            return phase(lf, plans, T, spec, folder, config=config, learning=learning, cpu_cap=cpu_cap,
+                         guards=guards, keep=keep, transcript=transcript, worlds_out=worlds_out, evaluator=evaluator)
+        finally:
+            release_copy(evaluator.parent)
+    evaluator = Path(evaluator)
     epochs = draw(lf, plans, T)
     if worlds_out is not None:
         worlds_out.extend(epochs)
@@ -468,7 +582,9 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
                     result["lived"].append(lived)
             final = child.ask({"op": "finish"})
             result.update(cost=final["cost"], modules=final["modules"], cheat=final["cheat"], tally=final["tally"],
-                          separation=final["separation"])
+                          separation=final["separation"],
+                          source=json.loads(Path(child.args["src"], "MANIFEST.json").read_text())["digest"]
+                          if SEPARATION["source_copy"] else None)
             code = child.close()
             if code != 0:
                 raise ChildDied(f"the child exited with {code} after finishing: {child.tail()}", signal_name=None,
@@ -663,7 +779,8 @@ SCHEDULE = ("no two individual-arms of one life are alive at the same time: each
             "in one worker, at most `workers` lives at a time (fewer when fewer lives remain); each record's `alive` "
             "is its [start, end] in seconds from the run's start")
 LIVES_APART = True          # the schedule above (a test switches it off to show controls.cheater catches the overlap)
-SEPARATION = {"non_dumpable": True, "neutral_cwd": True, "guarded_class": True}   # the child's side (arms.separate)
+SEPARATION = {"non_dumpable": True, "neutral_cwd": True, "guarded_class": True,   # the child's side (arms.separate)
+              "source_copy": True, "checkouts": True}        # its source (source_copy) and the fence's checkout rule
 
 
 def run_many(jobs: list[dict], *, workers: int = MAX_WORKERS, root: Path, log=None) -> list[dict]:
@@ -714,9 +831,12 @@ def run_many(jobs: list[dict], *, workers: int = MAX_WORKERS, root: Path, log=No
     else:
         groups = [[(i, job)] for i, job in enumerate(jobs)]
     workers = max(1, min(int(workers), MAX_WORKERS, len(groups)))
-    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        for f in [pool.submit(chain, g) for g in groups]:
-            f.result()
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            for f in [pool.submit(chain, g) for g in groups]:
+                f.result()
+    finally:
+        release_copy(root)
     return out
 
 
@@ -730,7 +850,8 @@ def figure(epochs: list[dict], vector: str, parts=PRIMARY_PARTS) -> float | None
     return math.fsum(s["utility"] for s in chosen) / n if n else None
 
 
-__all__ = ["LIVES_APART", "SCHEDULE", "SEPARATION", "BOOT", "BOOT_KEYS", "COMMANDS", "ChildDied", "FORBIDDEN", "MAX_WORKERS", "PARTS", "PRIMARY_PARTS",
+__all__ = ["CHILD_SIDE", "LIVES_APART", "SCHEDULE", "SEPARATION", "checkouts", "copied", "git_blob", "ledger",
+           "manifest_digest", "release_copy", "source_copy", "BOOT", "BOOT_KEYS", "COMMANDS", "ChildDied", "FORBIDDEN", "MAX_WORKERS", "PARTS", "PRIMARY_PARTS",
            "TEST_CPU_FLOOR", "THREADS", "TRANSFORMS", "TruthWall", "boot_args", "canary", "draw", "environment",
            "evaluator_root", "experience_plan", "figure", "individual", "learning_settings", "phase", "run_many",
            "test_plan", "traces", "wall"]

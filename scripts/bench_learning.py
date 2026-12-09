@@ -78,6 +78,18 @@ def _git(*args):
         return None
 
 
+def source_record(results: list[dict]) -> dict:
+    """The children's source copy (driver.source_copy): its digest as the individuals report it, and the committed
+    tree's digest of the same files (git ls-tree HEAD); `matches_head` when they are one."""
+    seen = sorted({ind[p]["source"] for ind in results for p in ("experience", "test")
+                   if isinstance(ind.get(p), dict) and ind[p].get("source")})
+    listed = (_git("ls-tree", "-r", "HEAD", "--", "src/neuroscifi") or "").splitlines()
+    head = {line.split("\t", 1)[1]: line.split()[2] for line in listed
+            if driver.copied(line.split("\t", 1)[1].removeprefix("src/neuroscifi/"))}
+    digest = driver.manifest_digest(head) if head else None
+    return {"copy_digests": seen, "head_digest": digest, "matches_head": seen == [digest] if digest else False}
+
+
 def frame(split: str, command: list) -> dict:
     """What every record carries: the command, the tree, versions, digests of the code and worlds, the split's seed."""
     return {"command": command, "commit": _git("rev-parse", "HEAD"), "dirty": bool(_git("status", "--porcelain")),
@@ -230,7 +242,7 @@ def labels_rerun(args) -> dict:
     record["b_gap_opportunity_v2"] = table | {"choice": choose(table), "frame": frame("development", sys.argv),
                                               "budget": {"workers": min(args.workers, 4),
                                                          "sweep_lives": args.sweep_lives},
-                                              "children_died": died,
+                                              "children_died": died, "source": source_record(swept),
                                               "cpu_seconds": sum(r["experience"]["cost"]["cpu_seconds"]
                                                                  for r in swept if "experience" in r),
                                               "wall_seconds": time.perf_counter() - started}
@@ -640,7 +652,7 @@ def run_comparison(args, lives_of=None) -> dict:
         for key in ("planted_experience",):
             r.pop(key, None)
     return {"frame": frame(args.split, sys.argv), "comparison": args.comparison, "tuned": tuned,
-            "lives": split_lives, "individuals": results}
+            "lives": split_lives, "source": source_record(results), "individuals": results}
 
 
 def main(argv=None) -> int:

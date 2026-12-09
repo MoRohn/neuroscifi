@@ -271,10 +271,15 @@ What the wall between the truth and an arm is. It is structural separation: the 
 memory, never in a file; no two arms of one life (identical worlds) are alive at the same time, so no child has a
 neighbour holding its future; each child is non-dumpable (Linux `prctl(PR_SET_DUMPABLE, 0)`, so no other process of
 the user reads its `/proc` links, environment or memory) and works in a neutral empty folder, with its own folder's
-name in no argv and no working directory. Beside that it has an audit-hook tripwire (the MCS guard and the learning
-fence) and a planted cheater that must come back empty. It is NOT operating-system isolation: the arms run as the same
-user, and code determined to escape a same-user process boundary could. The arms under test are this project's own
-code.
+name in no argv and no working directory; each child runs on a read-only copy of the product's source made for the
+run, without the worlds' generator, its seeds' code and the seal (the copy's digest is recorded beside the committed
+tree's). Beside that it has an audit-hook tripwire (the MCS guard and the learning fence, which also refuses every
+checkout of this repository but the interpreter's environment, and the seal ledger) and a planted cheater that must
+come back empty, including when it tries to rebuild its own world from a checkout's compiled code and a seed. It is
+NOT operating-system isolation (the lead's decision, recorded for the owner): the generator's code and the public
+development seed exist on the same machine under the same user (for a sealed look, the ledger's complete line holds
+every input of the seed), the arms run as that user, and code determined to escape a same-user process boundary
+could. The arms under test are this project's own code.
 
 ### 1.8 The keep rule's measured errors
 

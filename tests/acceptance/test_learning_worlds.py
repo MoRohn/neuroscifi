@@ -568,7 +568,7 @@ def test_the_package_is_measurement_only():
     # The evaluator's driver (R1-B) and its child side need more of the standard library; each file names what it may
     # add (worlds.py, metrics.py, splits.py keep the rule above). arms.py is the child side: no relative import.
     extra = {"arms.py": ({"os", "re", "resource"}, set(), False),
-             "driver.py": ({"os", "subprocess", "select", "signal", "sqlite3", "shutil", "concurrent", "secrets"},
+             "driver.py": ({"os", "subprocess", "select", "signal", "sqlite3", "shutil", "concurrent", "secrets", "threading"},
                            {"arms", "metrics", "worlds"}, True),
              "seal.py": ({"subprocess"}, {"metrics", "splits", "worlds"}, True),
              "controls.py": (set(), {"arms", "driver", "metrics"}, True),

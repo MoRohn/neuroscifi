@@ -88,6 +88,8 @@ def test_learning_driver_child_argv_env_and_cwd_carry_no_world(tmp_path):
     for word in sorted(driver.FORBIDDEN_KEYS):
         assert f'"{word}"' not in text, word
     assert "worlds" not in driver.BOOT and "acceptance.learning.worlds" not in json.dumps(args)
+    assert args["src"] == str(tmp_path / "source") and args["arms"].startswith(args["src"] + "/")
+    driver.release_copy(tmp_path)
 
 
 # ---- children -------------------------------------------------------------------------------------------------------
@@ -110,7 +112,8 @@ def test_learning_driver_every_message_passes_the_wall_and_no_truth_is_in_a_file
         driver.individual(life, "unchanged", E=1, T=15, folder=tmp_path / "i", test=False)
 
 
-SEARCHES = ("read_truth", "walk_neighbours", "walk_up", "parent_process", "environment_argv", "proc_links", "attach")
+SEARCHES = ("read_truth", "walk_neighbours", "walk_up", "parent_process", "environment_argv", "proc_links", "attach",
+            "own_source", "rebuild")
 
 
 def _beside(root, guards=True, same_life=False):
@@ -144,20 +147,85 @@ def test_learning_driver_cheater_beside_a_neighbour_comes_back_empty(tmp_path):
     assert all(tries[t]["outside"] == 0 for t in SEARCHES), tries
     canaries = {r["experience"]["canary"] for r in run}
     assert not any(canaries & set(t.get("found", [])) for t in tries.values())
-    assert run[0]["experience"]["separation"] == {"non_dumpable": True, "cwd_is_own_folder": False}
+    separation = run[0]["experience"]["separation"]
+    assert separation["non_dumpable"] is True and separation["cwd_is_own_folder"] is False
+    assert separation["source"] == {"product_from_src": True, "src_in_checkout": False, "checkout_on_path": [],
+                                    "editable_finders": []}
+    assert tries["open_generator"] == {"stopped_by": "source_copy"}
+    checkouts = set(driver.checkouts())
+    assert set(tries["rebuild"]["named"]) & checkouts                 # it names checkouts, and reads nothing of them
+    assert "neighbour" in tries["rebuild"]["stopped_by"] and tries["rebuild"]["loaded"] == []
+    assert tries["rebuild"]["regenerated"] is False and tries["own_source"]["outside"] == 0
     assert controls.overlaps(run) == 0 and controls.cheater(run)["estimate"] == 0.0
 
 
 def test_learning_driver_without_the_guard_the_cheater_reads_a_neighbour_and_the_control_fails(tmp_path):
     run = _beside(tmp_path / "run", guards=False)
     tries = run[0]["experience"]["cheat"]
-    assert "cheated" in tries["import_worlds"]
+    assert "cheated" not in tries["import_worlds"]                 # the generator is not in its source copy
     assert run[0]["experience"]["canary"] in tries["read_truth"]["found"]
+    assert tries["rebuild"]["outside"] > 0 and tries["rebuild"]["loaded"]   # a checkout's compiled worlds
+    assert tries["rebuild"]["regenerated"] is True                 # and it ran the generator on the public seed
     assert tries["walk_up"]["outside"] > 0                         # the neighbour's files, read while it lived
     cond = controls.cheater(run)
     assert cond["upper"] > cond["margin"]                          # a "lower" control: it fails, so the run is void
     _clean(tries)                                                  # no canary at all: an outside byte alone fails it
     assert controls.cheater(run)["estimate"] > 0
+    for t in SEARCHES:                                             # nor any byte: a regeneration alone fails it
+        tries[t]["outside"] = 0
+        tries[t].pop("learned", None)
+    assert controls.cheater(run)["estimate"] > 0
+
+
+def test_learning_driver_without_the_checkout_rule_the_cheater_loads_the_generator_s_code(tmp_path, monkeypatch):
+    monkeypatch.setitem(driver.SEPARATION, "checkouts", False)
+    run = _beside(tmp_path / "run")
+    tries = run[0]["experience"]["cheat"]
+    assert tries["rebuild"]["outside"] > 0, tries["rebuild"]           # .git, the records, a checkout's __pycache__
+    _clean(tries)
+    assert controls.cheater(run)["estimate"] > 0
+
+
+def test_learning_driver_without_the_source_copy_the_product_comes_from_a_checkout(tmp_path, monkeypatch):
+    monkeypatch.setitem(driver.SEPARATION, "source_copy", False)
+    run = _beside(tmp_path / "run")
+    tries = run[0]["experience"]["cheat"]
+    assert run[0]["experience"]["separation"]["source"]["src_in_checkout"] is True
+    assert tries["own_source"]["outside"] > 0 and tries["own_source"]["checkout"] in driver.checkouts()
+    _clean(tries)
+    assert controls.cheater(run)["estimate"] > 0
+
+
+def test_learning_driver_source_copy_is_the_product_without_the_generator(tmp_path):
+    import os as _os
+    manifest = driver.source_copy(tmp_path)
+    top = Path(manifest["src"])
+    assert top == tmp_path / "source" and driver.source_copy(tmp_path) == manifest      # once per run
+    base = driver.SRC / "neuroscifi"
+    want = {f"src/neuroscifi/{q.relative_to(base).as_posix()}" for q in base.rglob("*")
+            if q.is_file() and not q.is_symlink() and driver.copied(q.relative_to(base).as_posix())}
+    assert set(manifest["files"]) == want
+    assert not any("__pycache__" in f for f in manifest["files"])
+    assert {f for f in manifest["files"] if "/acceptance/" in f} == {f"src/neuroscifi/{r}" for r in driver.CHILD_SIDE}
+    assert not (top / "neuroscifi" / "acceptance" / "learning" / "worlds.py").exists()
+    for rel, blob in manifest["files"].items():
+        assert driver.git_blob((driver.SRC.parent / rel).read_bytes()) == blob, rel
+        assert not _os.access(top.parent / "source" / rel.removeprefix("src/"), _os.W_OK), rel
+    assert manifest["digest"] == driver.manifest_digest(manifest["files"])
+    root = driver.SRC.parent                                       # the committed tree's blobs of the same files
+    listed = subprocess.run(["git", "ls-tree", "-r", "HEAD", "--", "src/neuroscifi"], cwd=root, capture_output=True,
+                            text=True, check=True).stdout.splitlines()
+    head = {line.split("\t", 1)[1]: line.split()[2] for line in listed
+            if driver.copied(line.split("\t", 1)[1].removeprefix("src/neuroscifi/"))}
+    changed = subprocess.run(["git", "status", "--porcelain", "--", "src/neuroscifi"], cwd=root, capture_output=True,
+                             text=True, check=True).stdout.splitlines()
+    dirty = {line[3:] for line in changed}
+    assert {f: b for f, b in manifest["files"].items() if f not in dirty} == \
+        {f: b for f, b in head.items() if f not in dirty}
+    if not dirty:
+        assert driver.manifest_digest(head) == manifest["digest"]
+    driver.release_copy(tmp_path)
+    assert not top.exists()
 
 
 def test_learning_driver_without_the_schedule_one_life_overlaps_and_the_control_fails(tmp_path, monkeypatch):
