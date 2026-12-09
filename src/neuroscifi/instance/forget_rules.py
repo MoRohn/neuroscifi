@@ -1038,9 +1038,10 @@ INDIVIDUAL = {
         test=(_LEARN + "test_an_epoch_forget_takes_its_traces_and_invalidates_their_gaps_live_and_restored",)),
     "learning_trace_scopes": Rule(
         "cascade", "The outcome of an act on each scored scope: the scope's digest, the digest of its root "
-        "(governance.root_digest), the probability held, a fixed word. A camera or partner whose name is forgotten "
-        "(forgotten_roots, forgotten_scopes, a forget by name in deletion_log) takes, by trigger, every scope row of "
-        "a trace issued before the forget; a forget of the trace takes its rows. A single reading forgotten while its "
+        "(governance.root_digest), the probability held, the relation the act held (held, 0 or 1), a fixed word. A "
+        "camera or partner whose name is forgotten (forgotten_roots, forgotten_scopes, a forget by name in "
+        "deletion_log) takes, by trigger, every scope row of a trace issued before the forget, its held relation "
+        "with it; a forget of the trace takes its rows. A single reading forgotten while its "
         "root is still held does not reach a scope, as it does not reach a decision. A scope may name the owner's "
         "confirmed change it was judged against (judged_change, an id, with a fixed word: learning/trace.py, spec "
         "18); a forget of that change clears both, by trigger, live and in a restored copy.",

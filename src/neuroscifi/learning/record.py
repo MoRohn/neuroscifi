@@ -63,7 +63,8 @@ STRATA = ("a.camera", "a.word", "a.mechanism", "b.mechanism", "c.word", "d.camer
 HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_too_long", "readings_too_noisy",
                      "reference_unreliable", "outcome_source_unreliable", "earlier_setup_missed", "world_changed")
 VERIFIERS = ("verify-v1",)
-JUDGEMENTS = ("held_new_relation", "too_few_readings", "relation_undecided", "evidence_expired", "not_corroborated")
+JUDGEMENTS = ("held_new_relation", "too_few_readings", "relation_undecided", "evidence_expired", "not_corroborated",
+              "awaiting_references")
 EXECUTIONS = ("search", "memory_update", "supervised", "test_time_rl", "self_distillation")
 NEXT_WORDS = ("replay", "environment", "search", "local_rl", "teach", "test", "wait_for_outcomes")
 GAP_FIGURES = ("failing", "tool_failure", "unreliable_evaluation", "environment_change", "retrieval_failure",
@@ -218,7 +219,15 @@ def write_trace(db, *, epoch_digest, decision_id, state_version, horizon, stratu
     """Record one decision; returns the trace id. `allowed`: {action: score} of the allowed actions. `scopes`: the
     scored scopes, each {"scope_digest": lineage.digest, "scope_kind": camera | word | mechanism, "root_digest":
     governance.root_digest of its root (None for the mechanism), "stratum", "probability": the probability held for
-    the mapping acted on}: a forget of the root by name finds the scope by that digest."""
+    the mapping acted on, "held": the relation the act held, 0 or 1 (its MAP, learning/trace.py; required)}: a forget
+    of the root by name finds the scope by that digest. Only an act has scored scopes."""
+    scopes = list(scopes)
+    if scopes and action != "act":
+        raise ValidationError("only an act has scored scopes")
+    for scope in scopes:
+        held = scope.get("held")
+        if isinstance(held, bool) or held not in (0, 1):
+            raise ValidationError("an act's scope holds the relation the act held, 0 or 1")
     tid = new_id("trace")
     with _tx(db):
         db.execute("INSERT INTO learning_traces(id,epoch_digest,decision_id,state_version,horizon,stratum,rule,"
@@ -235,10 +244,10 @@ def write_trace(db, *, epoch_digest, decision_id, state_version, horizon, stratu
                     _time(issued_at, "issued_at")))
         for scope in scopes:
             db.execute("INSERT INTO learning_trace_scopes(trace_id,scope_digest,scope_kind,root_digest,stratum,"
-                       "probability) VALUES(?,?,?,?,?,?)",
+                       "probability,held) VALUES(?,?,?,?,?,?,?)",
                        (tid, scope["scope_digest"], _word(scope["scope_kind"], schema.LEARNING_SCOPE_KINDS, "scope"),
                         scope.get("root_digest"), _word(scope["stratum"], STRATA, "stratum"),
-                        _number(scope["probability"], "probability", 0, 1)))
+                        _number(scope["probability"], "probability", 0, 1), int(scope["held"])))
     return tid
 
 

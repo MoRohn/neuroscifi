@@ -1029,9 +1029,10 @@ LEARNING_TRACE_OUTCOMES = {"ask": ("confirmed", "rejected", "void"),
                            "test_reference": ("informative", "uninformative", "unanswered")}
 LEARNING_SCOPE_OUTCOMES = ("wrong", "unrefuted")
 # Why a change the owner confirmed did not make an act's scope `wrong` (spec 18, learning/trace.py): stored on the scope
-# with the change point judged once the judgement is final (RECURSIVE R2-C review fixes).
+# with the change point judged (RECURSIVE R2-C review fixes). Every word is final but `awaiting_references`: a mechanism
+# scope that met 18.1 and waits for the reference readings of 18.2 (it becomes `wrong` or `not_corroborated`).
 LEARNING_JUDGEMENTS = ("held_new_relation", "too_few_readings", "relation_undecided", "evidence_expired",
-                       "not_corroborated")
+                       "not_corroborated", "awaiting_references")
 LEARNING_SOURCES = {"confirmed": ("owner",), "rejected": ("owner",), "void": ("owner", "window"),
                     "informative": ("reference",), "uninformative": ("reference",), "unanswered": ("window",),
                     "wrong": ("owner", "reference"), "unrefuted": ("window", "reference")}
@@ -1356,7 +1357,7 @@ _TRIGGERS_28 = {
         DELETE FROM learning_refs WHERE kind = 'trace' AND ref = OLD.id; END""",
     # ---- learning_trace_scopes ----
     "learning_trace_scopes_fixed": _lfixed("learning_trace_scopes", ("trace_id", "scope_digest", "scope_kind",
-                                                                     "root_digest", "stratum", "probability"),
+                                                                     "root_digest", "stratum", "probability", "held"),
                                            "a scope of a trace"),
     # An act's outcome on a scope is settled once, with the one move spec 16.2 permits: `unrefuted` (provisional)
     # becomes `wrong` when an owner-confirmed change reaches back over the act, while it is not yet final
@@ -1659,6 +1660,7 @@ _MIGRATION_28 = """
       root_digest TEXT CHECK(root_digest IS NULL OR (""" + _digest4("root_digest") + """)),
       stratum TEXT NOT NULL CHECK(""" + _lcheck_words("stratum", LEARNING_STRATA) + """),
       probability REAL NOT NULL CHECK(""" + _lprobability("probability") + """),
+      held INTEGER NOT NULL CHECK(typeof(held) = 'integer' AND held IN (0, 1)),
       outcome TEXT CHECK(""" + _lcheck_words("outcome", LEARNING_SCOPE_OUTCOMES, null=True) + """),
       outcome_source TEXT CHECK(outcome_source IS NULL OR """ + " OR ".join(
         f"(outcome = '{word}' AND outcome_source IN ({_words(LEARNING_SOURCES[word])}))"

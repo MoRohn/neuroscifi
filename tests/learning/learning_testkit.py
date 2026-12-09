@@ -38,11 +38,11 @@ def question(db, epoch=EPOCH, now=T0 + 100):
                           (epoch, now)).lastrowid
 
 
-def scope(db, kind, root, *, epoch=EPOCH, stratum="d.camera", probability=0.9):
-    """One scored scope of a trace: digests of the scope and of its root."""
+def scope(db, kind, root, *, epoch=EPOCH, stratum="d.camera", probability=0.9, held=1):
+    """One scored scope of a trace: digests of the scope and of its root, the relation the act held."""
     return {"scope_digest": lineage.digest(db, epoch, kind, root), "scope_kind": kind,
             "root_digest": governance.root_digest(store.birth(db)["instance_id"], root), "stratum": stratum,
-            "probability": probability}
+            "probability": probability, "held": held}
 
 
 def trace(db, decision_id, *, scopes=(), action="act", issued_at=T0 + 100, stratum="d.camera", **over):

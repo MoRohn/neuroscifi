@@ -221,7 +221,7 @@ def held(tmp_path):
     teach(db)
     did = decide(db)
     tid = trace(db, did, scopes=[{"scope_digest": "a" * 16, "scope_kind": "mechanism", "root_digest": None,
-                                  "stratum": "d.mechanism", "probability": 0.6}])
+                                  "stratum": "d.mechanism", "probability": 0.6, "held": 1}])
     gid = gap(db, [("trace", tid)])
     cid = record.propose(db, gid, destination="procedural", payload={"threshold": 0.5}, now=T0 + 300)
     pid = record.add_policy(db, parameters=[1, 2.5], origin="fixed", now=T0, prediction={"gain": 1},
@@ -273,12 +273,22 @@ BAD = [
     ("learning_traces", lambda ids: _trace_row(ids, stratum="camera.moved")),            # not one of the strata
     ("learning_traces", lambda ids: _trace_row(ids, stratum="c.camera")),                # C scores a partner only
     ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16, "scope_kind": "word",
-                                           "root_digest": None, "stratum": "a.word", "probability": 0.5}),
+                                           "root_digest": None, "stratum": "a.word", "probability": 0.5,
+                                           "held": 1}),
     ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16,
                                            "scope_kind": "mechanism", "stratum": "b.mechanism", "probability": 0.5,
-                                           "outcome": "wrong", "outcome_source": "window", "settled_at": T0}),
+                                           "held": 1, "outcome": "wrong", "outcome_source": "window", "settled_at": T0}),
     ("learning_trace_scopes", lambda ids: {"trace_id": IDS["trace"], "scope_digest": "c" * 16,
+                                           "scope_kind": "mechanism", "stratum": "b.mechanism", "probability": 0.5,
+                                           "held": 1}),
+    ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16,   # no held relation
                                            "scope_kind": "mechanism", "stratum": "b.mechanism", "probability": 0.5}),
+    ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16,
+                                           "scope_kind": "mechanism", "stratum": "b.mechanism", "probability": 0.5,
+                                           "held": 0.5}),                                      # a probability
+    ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16,
+                                           "scope_kind": "mechanism", "stratum": "b.mechanism", "probability": 0.5,
+                                           "held": 2}),
     ("learning_gaps", lambda ids: _gap_row(cause="bad_luck")),
     ("learning_gaps", lambda ids: _gap_row(status="done")),
     ("learning_gaps", lambda ids: _gap_row(origin="harness")),

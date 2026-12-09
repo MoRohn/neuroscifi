@@ -466,31 +466,22 @@ def test_settlement_and_its_recomputes_leave_the_evidence_and_changes_as_they_we
         ("informative", "uninformative")
 
 
-@pytest.mark.parametrize("where", ["informative", "acted_bit", "after_change", "held_relation"])
+@pytest.mark.parametrize("where", ["informative", "assessment", "after_change"])
 def test_a_recompute_that_fails_midway_leaves_them_as_they_were_too(monkeypatch, where):
     """Each fault is raised inside _undone, after its deletes: rules-v1's decision without a request's readings, the
-    beliefs' assessment, the camera's relation after the confirmation (spec 18.1 ii, the first reading_probability)
-    and at the act (the second)."""
+    beliefs' assessment, the camera's relation after the confirmation (spec 18.1 ii). The relation the act held is
+    stored with its trace and never recomputed."""
     db, tid, request = _settling()
     before = snapshot(db)
-    calls = []
 
     def fault(*a, **k):
         raise ZeroDivisionError("injected")
-
-    def second(*a, **k):
-        calls.append(a)
-        if len(calls) == 2:
-            raise ZeroDivisionError("injected")
-        return 0.9
     if where == "informative":
         monkeypatch.setattr(executive, "_policy", fault)
-    elif where == "acted_bit":
+    elif where == "assessment":
         monkeypatch.setattr(trace.beliefs, "_assess", fault)
-    elif where == "after_change":
-        monkeypatch.setattr(trace.beliefs, "reading_probability", fault)
     else:
-        monkeypatch.setattr(trace.beliefs, "reading_probability", second)
+        monkeypatch.setattr(trace, "relation_of", fault)
     with store.write(db):
         with pytest.raises(ZeroDivisionError):
             trace.settle(db, E, T0 + 1100, at_decision=True)

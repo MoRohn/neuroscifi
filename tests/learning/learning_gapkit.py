@@ -48,23 +48,24 @@ class Kit:
             return self.db.execute("INSERT INTO decisions(epoch,state_version,decision,scope,reason,created_at) "
                                    "VALUES(?,1,?,NULL,'r',?)", (epoch, kind, at)).lastrowid
 
-    def scope(self, name, *, epoch=EPOCH, stratum="d.camera", probability=0.9) -> dict:
+    def scope(self, name, *, epoch=EPOCH, stratum="d.camera", probability=0.9, held=1) -> dict:
         kind = seam.kind_of(name)
         return {"scope_digest": self.digest(epoch, name), "scope_kind": kind,
                 "root_digest": None if kind == "mechanism" else governance.root_digest(self.instance,
                                                                                          name.split(":", 1)[1]),
-                "stratum": stratum, "probability": probability}
+                "stratum": stratum, "probability": probability, "held": held}
 
     def act(self, at, *, scope="camera:" + CAMERA, stratum="d.camera", probability=0.9, epoch=EPOCH, horizon=None,
-            allowed=None, vector=None, **x) -> str:
-        """An act's trace scoring one scope; `x` sets features by name over NEUTRAL (`vector`: the raw list)."""
+            allowed=None, vector=None, held=1, **x) -> str:
+        """An act's trace scoring one scope, which held relation `held`; `x` sets features by name over NEUTRAL
+        (`vector`: the raw list)."""
         vector = [(NEUTRAL | x)[name] for name in features.NAMES] if vector is None else vector
         return record.write_trace(
             self.db, epoch_digest=self.digest(epoch), decision_id=self.decision(at, epoch=epoch), state_version=1,
             horizon=self.horizon() if horizon is None else horizon, stratum=stratum, rule="rules-v1",
             features=vector, allowed=allowed or {"act": 1.0, "test_reference": 0.0, "defer": 0.0}, action="act",
             confidence=probability, issued_at=at,
-            scopes=[self.scope(scope, epoch=epoch, stratum=stratum, probability=probability)])
+            scopes=[self.scope(scope, epoch=epoch, stratum=stratum, probability=probability, held=held)])
 
     def settle(self, tid, outcome, at, *, scope="camera:" + CAMERA, epoch=EPOCH, source=None):
         record.settle_scope(self.db, tid, self.digest(epoch, scope), outcome=outcome, at=at, source=source)

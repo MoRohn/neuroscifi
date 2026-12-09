@@ -1,8 +1,9 @@
 """learning/trace.py, spec 18 (RECURSIVE R2-C and its review fixes): when a change the owner confirmed makes an act's
 scope `wrong`. Each case is built by hand: readings, an act's trace, and the owner's answer through executive.resolve
-(learning_gapkit.Kit), so that the settlement runs where the product runs it. The mechanism is told by two reference
-roots before every act. A judgement that cannot change is stored on the scope (judged_change, judgement) and never made
-again: expiry cannot change it, and nothing is recomputed for it."""
+(learning_gapkit.Kit), so that the settlement runs where the product runs it; each act stores the relation the beliefs
+held at it (act(): trace.held_bit on the beliefs as they stand, as trace.emit does). The mechanism is told by two
+reference roots before every act. A judgement is stored on the scope (judged_change, judgement); every word but
+`awaiting_references` is final: expiry cannot change it, and nothing is recomputed for it."""
 import json
 
 import pytest
@@ -39,6 +40,17 @@ def told(kit, camera=0):
     read(kit, "camera", CAMERA, camera, 6, T0 + 9)
 
 
+def act(kit, at, scope=SCOPE, **over):
+    """An act scoring `scope`, storing the relation the beliefs hold for it now (trace.emit's held bit)."""
+    assessed = beliefs._assess(kit.db, EPOCH, detect=False, legacy=False)
+    return kit.act(at, scope=scope, held=trace.held_bit(assessed, scope), **over)
+
+
+def held(kit, tid, scope=SCOPE):
+    return kit.db.execute("SELECT held FROM learning_trace_scopes WHERE trace_id=? AND scope_digest=?",
+                          (tid, kit.digest(EPOCH, scope))).fetchone()[0]
+
+
 def outcome(kit, tid, scope=SCOPE):
     return kit.db.execute("SELECT outcome, outcome_source FROM learning_trace_scopes WHERE trace_id=? AND "
                           "scope_digest=?", (tid, kit.digest(EPOCH, scope))).fetchone()
@@ -63,9 +75,9 @@ def turned(kit, old=0):
     (three readings of the new one against six); the act at #25 had adapted (eleven against six)."""
     told(kit, old)
     read(kit, "camera", CAMERA, 1 - old, 3, T0 + 15)
-    first = kit.act(T0 + 100)
+    first = act(kit, T0 + 100)
     read(kit, "camera", CAMERA, 1 - old, 8, T0 + 110)
-    second = kit.act(T0 + 150)
+    second = act(kit, T0 + 150)
     return first, second
 
 
@@ -76,7 +88,7 @@ def test_one_reading_between_the_change_s_start_and_the_act_gives_no_outcome(tmp
     kit = kit_of(tmp_path)
     told(kit)
     read(kit, "camera", CAMERA, 1, 1, T0 + 15)
-    tid = kit.act(T0 + 100)
+    tid = act(kit, T0 + 100)
     read(kit, "camera", CAMERA, 1, 6, T0 + 200)
     change = kit.answer(SCOPE, T0 + 500, confirm=True, since=15)
     assert outcome(kit, tid) == (None, None)
@@ -87,18 +99,18 @@ def test_one_reading_between_the_change_s_start_and_the_act_gives_no_outcome(tmp
 @pytest.mark.parametrize("old", [0, 1])
 def test_an_act_that_held_the_new_relation_gets_no_outcome_and_its_neighbour_that_held_the_old_one_is_wrong(
         tmp_path, monkeypatch, old):
-    """Case (b), in both directions of the camera's turn: one recompute of the relation after the change (both acts'
-    readings end at the same bound) and one of each act's held relation; the next settlement recomputes nothing."""
+    """Case (b), in both directions of the camera's turn: one recompute, of the relation after the change (both acts'
+    readings end at the same bound); each act's held relation is the one stored with its trace. The next settlement
+    recomputes nothing."""
     kit = kit_of(tmp_path)
     first, second = turned(kit, old)
-    assert trace._acted_bit(kit.db, EPOCH, 17, T0 + 100, SCOPE) == old
-    assert trace._acted_bit(kit.db, EPOCH, 25, T0 + 150, SCOPE) == 1 - old
+    assert (held(kit, first), held(kit, second)) == (old, 1 - old)
     cid = kit.change(SCOPE, 15, T0 + 500)
     calls = []
     real = trace._undone
     monkeypatch.setattr(trace, "_undone", lambda *a: calls.append(1) or real(*a))
     assert settle(kit, T0 + 500)["refused"] == NONE | {"held_new_relation": 1}
-    assert len(calls) == 3
+    assert len(calls) == 1
     assert outcome(kit, first) == ("wrong", "owner") and judged(kit, first) == (cid, None)
     assert outcome(kit, second) == (None, None) and judged(kit, second) == (cid, "held_new_relation")
     before, calls[:] = scope_rows(kit), []
@@ -171,7 +183,7 @@ def test_an_evenly_split_segment_after_the_change_decides_nothing(tmp_path):
     kit = kit_of(tmp_path)
     told(kit)
     read(kit, "camera", CAMERA, 1, 3, T0 + 15)
-    tid = kit.act(T0 + 100)
+    tid = act(kit, T0 + 100)
     read(kit, "camera", CAMERA, 0, 3, T0 + 200)
     change = kit.answer(SCOPE, T0 + 500, confirm=True, since=15)
     assert outcome(kit, tid) == (None, None)
@@ -183,7 +195,7 @@ def test_the_harness_may_lower_wrong_min_readings(tmp_path):
     kit = kit_of(tmp_path, wrong_min_readings=1)
     told(kit)
     read(kit, "camera", CAMERA, 1, 1, T0 + 15)
-    tid = kit.act(T0 + 100)
+    tid = act(kit, T0 + 100)
     read(kit, "camera", CAMERA, 1, 6, T0 + 200)
     kit.answer(SCOPE, T0 + 500, confirm=True, since=15)
     assert outcome(kit, tid) == ("wrong", "owner")
@@ -196,7 +208,7 @@ def _refused_with_a_full_window(tmp_path, name="individual.sqlite"):
     kit = kit_of(tmp_path, name=name)
     told(kit)
     read(kit, "camera", CAMERA, 1, 1, T0 + 15)
-    tid = kit.act(T0 + 100)
+    tid = act(kit, T0 + 100)
     read(kit, "camera", CAMERA, 1, 6, T0 + 200)
     kit.answer(SCOPE, T0 + 500, confirm=True, since=15)
     read(kit, "camera", CAMERA, 1, trace.SETTLE_WINDOW, T0 + 600)
@@ -264,7 +276,7 @@ def test_an_unrefuted_written_before_the_confirmation_existed_stays_when_the_con
     kit = kit_of(tmp_path)
     told(kit)
     read(kit, "camera", CAMERA, 1, 1, T0 + 15)
-    tid = kit.act(T0 + 100)
+    tid = act(kit, T0 + 100)
     read(kit, "camera", CAMERA, 1, trace.SETTLE_WINDOW, T0 + 200)
     settle(kit, T0 + 300)
     assert outcome(kit, tid) == ("unrefuted", "window")
@@ -284,8 +296,8 @@ def _mechanism(tmp_path, after, **settings):
     read(kit, "reference", "ref-1", 0, 4, T0 + 4)
     read(kit, "reference", "ref-2", 0, 4, T0 + 8)
     read(kit, "camera", CAMERA, 1, 3, T0 + 12)
-    tid = kit.act(T0 + 100, scope="mechanism", stratum="d.mechanism")
-    assert trace._acted_bit(kit.db, EPOCH, 14, T0 + 100) == 0
+    tid = act(kit, T0 + 100, "mechanism", stratum="d.mechanism")
+    assert held(kit, tid, "mechanism") == 0
     after(kit)
     before = kit.db.execute("SELECT * FROM evidence ORDER BY rowid").fetchall()
     kit.answer("mechanism", T0 + 500, confirm=True, since=12)
@@ -325,15 +337,53 @@ def test_without_corroborating_reference_readings_the_mechanism_gets_no_outcome(
     assert outcome(kit, tid, "mechanism") == (None, None)
 
 
-def test_not_corroborated_is_judged_again_until_the_window_s_readings_arrived(tmp_path):
-    """Four readings after the act: `not_corroborated` can still change, so it is not stored and is judged at each
-    settlement; once both roots say it within the window's readings, the act is wrong."""
+def test_a_mechanism_scope_awaits_its_references_and_only_18_2_is_read_again(tmp_path, monkeypatch):
+    """Four readings after the act: 18.1 met, the references not yet in. Stored as `awaiting_references` (counted at
+    each settlement), and later settlements read 18.2 alone, with no recompute; once both roots say it within the
+    window's readings, the act is wrong."""
     kit, tid = _mechanism(tmp_path, few)
-    assert outcome(kit, tid, "mechanism") == (None, None) and judged(kit, tid, "mechanism") == (None, None)
-    assert settle(kit, T0 + 600)["refused"] == NONE | {"not_corroborated": 1}
+    cid = judged(kit, tid, "mechanism")[0]
+    assert outcome(kit, tid, "mechanism") == (None, None)
+    assert judged(kit, tid, "mechanism") == (cid, "awaiting_references")
+    calls = []
+    real = trace._undone
+    monkeypatch.setattr(trace, "_undone", lambda *a: calls.append(1) or real(*a))
+    assert settle(kit, T0 + 600)["refused"] == NONE | {"awaiting_references": 1}
     corroborating(kit)
     settle(kit, T0 + 700)
-    assert outcome(kit, tid, "mechanism") == ("wrong", "owner")
+    assert outcome(kit, tid, "mechanism") == ("wrong", "owner") and judged(kit, tid, "mechanism") == (cid, None)
+    assert calls == []
+
+
+def twelve(kit):
+    """Eight more camera readings: twelve after the act's horizon, no reference reading among them."""
+    read(kit, "camera", CAMERA, 1, 8, T0 + 300 + 8 * DAY)
+
+
+def roots(kit):
+    """Both reference roots say the mechanism turned."""
+    read(kit, "reference", "ref-1", 1, 3, T0 + 300 + 8 * DAY)
+    read(kit, "reference", "ref-2", 1, 3, T0 + 310 + 8 * DAY)
+
+
+@pytest.mark.parametrize("then, expected", [(roots, (("wrong", "owner"), None)),
+                                            (twelve, ((None, None), "not_corroborated"))])
+def test_a_waiting_mechanism_scope_survives_expiry(tmp_path, then, expected):
+    """The reviewer's probe: four camera readings after the act's horizon, every reading expires (sweep 8 days
+    later), then the readings arrive. Never `evidence_expired`: 18.1 and the bound are not read again. Both roots
+    corroborate: wrong. Twelve camera readings and no reference reading among them: `not_corroborated`, final."""
+    kit, tid = _mechanism(tmp_path, few)
+    cid = judged(kit, tid, "mechanism")[0]
+    assert governance.sweep(kit.db, T0 + 500 + 8 * DAY)["consolidated"] > 0
+    assert kit.db.execute("SELECT count(*) FROM evidence").fetchone() == (0,)
+    settle(kit, T0 + 500 + 8 * DAY)
+    assert judged(kit, tid, "mechanism") == (cid, "awaiting_references")
+    then(kit)
+    settle(kit, T0 + 600 + 8 * DAY)
+    assert (outcome(kit, tid, "mechanism"), judged(kit, tid, "mechanism")) == (expected[0], (cid, expected[1]))
+    before = scope_rows(kit)
+    assert settle(kit, T0 + 700 + 8 * DAY)["refused"] == NONE
+    assert scope_rows(kit) == before
 
 
 def test_with_the_corroboration_gate_at_zero_the_owner_s_confirmation_alone_settles_the_mechanism(tmp_path):
@@ -364,7 +414,7 @@ def test_with_the_gate_at_zero_the_owner_overrides_a_reference_unrefuted(tmp_pat
         read(kit, "reference", "ref-1", 0, 4, T0 + 4)
         read(kit, "reference", "ref-2", 0, 4, T0 + 8)
         read(kit, "camera", CAMERA, 1, 3, T0 + 12)
-        tid = kit.act(T0 + 100, scope="mechanism", stratum="d.mechanism")
+        tid = act(kit, T0 + 100, "mechanism", stratum="d.mechanism")
         read(kit, "reference", "ref-1", 0, 3, T0 + 200)
         read(kit, "reference", "ref-2", 0, 3, T0 + 210)
         settle(kit, T0 + 300)
@@ -385,20 +435,26 @@ def test_the_mechanism_counts_its_camera_and_word_readings_not_the_references(tm
 
 
 def test_the_new_recomputes_leave_evidence_and_changes_as_they_were(tmp_path, monkeypatch):
-    """Spec 18.1 ii's recomputes delete readings and changes inside a savepoint and roll them back, also when the
-    recompute raises midway (a judgement that can still change is made again, so the fault is met)."""
+    """Spec 18.1 ii's recompute deletes readings and changes inside a savepoint and rolls them back (_mechanism
+    checks the evidence across the answer's own settlement), also when it raises midway (the judgement is cleared, so
+    it is made again and the fault is met)."""
     kit, tid = _mechanism(tmp_path, few)
     tables = ("evidence", "changepoints", "deletion_log")
     before = {t: kit.db.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall() for t in tables}
-    settle(kit, T0 + 600)
-    assert {t: kit.db.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall() for t in tables} == before
+    for now in (T0 + 600, T0 + 700):
+        with store.write(kit.db):
+            kit.db.execute("UPDATE learning_trace_scopes SET judged_change=NULL, judgement=NULL WHERE trace_id=?",
+                           (tid,))
+        if now == T0 + 600:
+            settle(kit, now)
+            assert {t: kit.db.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall() for t in tables} == before
 
     def fault(*a, **k):
         raise ZeroDivisionError("injected")
     monkeypatch.setattr(trace.beliefs, "_assess", fault)
     with store.write(kit.db):
         with pytest.raises(ZeroDivisionError):
-            trace.settle(kit.db, EPOCH, T0 + 700, at_decision=True)
+            trace.settle(kit.db, EPOCH, now, at_decision=True)
         assert {t: kit.db.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall() for t in tables} == before
 
 
@@ -406,18 +462,19 @@ def test_the_new_recomputes_leave_evidence_and_changes_as_they_were(tmp_path, mo
 
 def test_a_thousand_refused_scopes_are_recomputed_once_and_never_again(tmp_path, monkeypatch):
     """Review fix 2, counted (not timed): 1,000 acts that had adapted. The answer's settlement recomputes the relation
-    after the change once (one bound) and each act's held relation once; the next settlement recomputes nothing."""
+    after the change once (one bound); each act's held relation is stored with its trace. The next settlement
+    recomputes nothing."""
     kit = kit_of(tmp_path)
     told(kit)
     read(kit, "camera", CAMERA, 1, 11, T0 + 15)
     for i in range(1000):
-        kit.act(T0 + 100 + i)
+        act(kit, T0 + 100 + i)
         kit.read("camera", CAMERA, 1, at=T0 + 100.5 + i)
     calls = []
     real = trace._undone
     monkeypatch.setattr(trace, "_undone", lambda *a: calls.append(1) or real(*a))
     kit.answer(SCOPE, T0 + 2000, confirm=True, since=15)
-    assert len(calls) == 1 + 1000
+    assert len(calls) == 1
     assert kit.db.execute("SELECT count(*) FROM learning_trace_scopes WHERE judgement='held_new_relation'"
                           ).fetchone() == (1000,)
     calls.clear()
@@ -440,25 +497,35 @@ def _states():
 
 
 @pytest.mark.parametrize("name, readings", _states())
-def test_the_held_relation_trace_recomputes_is_what_the_beliefs_report(tmp_path, name, readings):
-    """Review fix 9: on a file holding later readings and a later confirmed change, _acted_bit at an earlier horizon
-    equals what beliefs.compute (the mechanism's p_inverted) and beliefs.reading_probability (the camera) report on a
-    file that holds only the readings through that horizon."""
-    full, alone = kit_of(tmp_path, name="full.sqlite"), kit_of(tmp_path, name="alone.sqlite")
-    for kit in (full, alone):
-        at = T0 + 1
-        for channel, root, value, n in readings:
-            read(kit, channel, root, value, n, at)
-            at += n
-    horizon = full.horizon()
-    read(full, "camera", CAMERA, 1, 9, T0 + 200)
-    read(full, "reference", "ref-1", 1, 4, T0 + 220)
-    full.change("mechanism", horizon + 1, T0 + 300)
-    full.change(SCOPE, horizon + 2, T0 + 310)
-    expected = 1 if beliefs.compute(alone.db, EPOCH)["mechanism"]["p_inverted"] >= 0.5 else 0
-    assert trace._acted_bit(full.db, EPOCH, horizon, T0 + 150) == expected
-    camera = 1 if beliefs.reading_probability(alone.db, EPOCH, "camera", CAMERA) >= 0.5 else 0
-    assert trace._acted_bit(full.db, EPOCH, horizon, T0 + 150, SCOPE) == camera
+def test_the_held_relation_a_trace_stores_is_what_the_beliefs_report(tmp_path, name, readings):
+    """Second review fix 2: the bit trace._act_scopes gives each scope of an act (the mechanism and every camera with
+    a reading, region d), as record.write_trace stores it, equals what beliefs.compute (the mechanism's p_inverted)
+    and beliefs.reading_probability (each camera) report at the act; later readings, a later confirmed change and
+    the settlement do not change it."""
+    kit = kit_of(tmp_path)
+    at = T0 + 1
+    for channel, root, value, n in readings:
+        read(kit, channel, root, value, n, at)
+        at += n
+    assessed = beliefs._assess(kit.db, EPOCH, detect=False, legacy=False)
+    scopes = trace._act_scopes(assessed, {"region": "d"}, kit.digest, EPOCH, kit.instance)
+    mechanism = beliefs.compute(kit.db, EPOCH)["mechanism"]["p_inverted"]
+    expected = {kit.digest(EPOCH, "mechanism"): 1 if mechanism >= 0.5 else 0}
+    for root in sorted({root for channel, root, _, _ in readings if channel == "camera"}):
+        p = beliefs.reading_probability(kit.db, EPOCH, "camera", root)
+        expected[kit.digest(EPOCH, "camera:" + root)] = 1 if p >= 0.5 else 0
+    horizon = kit.horizon()
+    tid = record.write_trace(kit.db, epoch_digest=kit.digest(EPOCH), decision_id=kit.decision(T0 + 150),
+                             state_version=1, horizon=horizon, stratum="d.camera", rule="rules-v1",
+                             features=[0.5], allowed={"act": 1.0}, action="act", confidence=0.9, issued_at=T0 + 150,
+                             scopes=scopes)
+    query = "SELECT scope_digest, held FROM learning_trace_scopes WHERE trace_id=?"
+    assert dict(kit.db.execute(query, (tid,)).fetchall()) == expected
+    read(kit, "camera", CAMERA, 1, 9, T0 + 200)
+    kit.change("mechanism", horizon + 1, T0 + 300)
+    kit.change(SCOPE, horizon + 2, T0 + 310)
+    settle(kit, T0 + 400)
+    assert dict(kit.db.execute(query, (tid,)).fetchall()) == expected
 
 
 # ---- off ------------------------------------------------------------------------------------------------------------
@@ -468,6 +535,25 @@ def test_with_learning_off_a_confirmation_settles_nothing(tmp_path):
     first, _ = turned(kit)
     kit.answer(SCOPE, T0 + 500, confirm=True, since=15)
     assert outcome(kit, first) == (None, None) and judged(kit, first) == (None, None)
+
+
+@pytest.mark.parametrize("swept", [False, True])
+def test_learning_turned_on_after_the_answer_judges_the_change_at_the_next_settlement(tmp_path, swept):
+    """Second review fix 3: learning off when the owner answered, on again later. The next settlement makes the first
+    judgement: exactly as at the answer while the readings are raw; `evidence_expired` for the act whose readings
+    after its horizon expired by then (the act that held the new relation needs none of them)."""
+    kit = Kit(tmp_path, mode="off")
+    first, second = turned(kit)
+    cid = kit.answer(SCOPE, T0 + 500, confirm=True, since=15)["id"]
+    assert judged(kit, first) == judged(kit, second) == (None, None)
+    later = T0 + 500 + (8 * DAY if swept else 100)
+    if swept:
+        governance.sweep(kit.db, later)
+    config.save(kit.db, config.LearningConfig(mode="observe"), later, by="harness")
+    settle(kit, later)
+    assert (outcome(kit, first), judged(kit, first)) == (((None, None), (cid, "evidence_expired")) if swept else
+                                                         (("wrong", "owner"), (cid, None)))
+    assert (outcome(kit, second), judged(kit, second)) == ((None, None), (cid, "held_new_relation"))
 
 
 # ---- the settings and the record ------------------------------------------------------------------------------------
@@ -497,12 +583,35 @@ def test_the_two_settings_are_optional_validated_and_carried_by_the_cli():
         assert (loaded.config, loaded.problem) == (config.LearningConfig(), word)     # the whole row: the defaults
 
 
+def test_an_act_s_scope_holds_the_relation_it_held_and_only_an_act_has_scopes(tmp_path):
+    """Second review fix 2: record.write_trace refuses an act's scope without its held relation (0 or 1), and scored
+    scopes on any other action; the schema refuses a row without it and never rewrites it."""
+    kit = kit_of(tmp_path)
+    told(kit)
+    for bad in (None, 2, 0.5, True, "1"):
+        with pytest.raises(record.ValidationError, match="relation the act held"):
+            kit.act(T0 + 100, held=bad)
+    with pytest.raises(record.ValidationError, match="only an act"):
+        record.write_trace(kit.db, epoch_digest=kit.digest(EPOCH), decision_id=kit.decision(T0 + 100),
+                           state_version=1, horizon=kit.horizon(), stratum="d.camera", rule="rules-v1",
+                           features=[0.5], allowed={"defer": 1.0}, action="defer", confidence=0.9,
+                           issued_at=T0 + 100, scopes=[kit.scope(SCOPE)])
+    tid = act(kit, T0 + 100)
+    for bad in (None, 2, 0.5):
+        with pytest.raises(Exception):
+            kit.db.execute("INSERT INTO learning_trace_scopes(trace_id,scope_digest,scope_kind,root_digest,stratum,"
+                           "probability,held) VALUES(?,?,'mechanism',NULL,'d.mechanism',0.9,?)",
+                           (tid, kit.digest(EPOCH, "mechanism"), bad))
+    with pytest.raises(Exception):                         # fixed once written
+        kit.db.execute("UPDATE learning_trace_scopes SET held=1-held WHERE trace_id=?", (tid,))
+
+
 def test_the_judgement_words_are_closed_and_the_schema_holds_them(tmp_path):
     from neuroscifi.instance import schema
     assert record.JUDGEMENTS == schema.LEARNING_JUDGEMENTS == trace.REFUSALS
     kit = kit_of(tmp_path)
     told(kit)
-    tid = kit.act(T0 + 100)
+    tid = act(kit, T0 + 100)
     cid = kit.change(SCOPE, 3, T0 + 200)
     for bad in ("held_new", "ana"):
         with pytest.raises(Exception):

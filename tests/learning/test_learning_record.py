@@ -193,7 +193,8 @@ def test_a_trace_is_settled_once_and_an_acts_scope_by_its_own_words(db):
         record.settle_trace(db, asked, outcome="void", source="owner", settled_at=T0 + 300, elapsed=200,
                             references_requested=0, questions_asked=1)
     acted = trace(db, decide(db, now=T0 + 110), scopes=[{"scope_digest": "a" * 16, "scope_kind": "mechanism",
-                                                         "root_digest": None, "stratum": "d.mechanism", "probability": 0.9}])
+                                                         "root_digest": None, "stratum": "d.mechanism", "probability": 0.9,
+                                                         "held": 1}])
     record.close_trace(db, acted, settled_at=T0 + 200, elapsed=90, references_requested=1, questions_asked=0)
     with pytest.raises(ValidationError):
         record.settle_scope(db, acted, "a" * 16, outcome="right", at=T0 + 200)
