@@ -203,15 +203,16 @@ def test_console_cancel_is_next_to_the_field_and_each_stage_is_said_once(researc
     assert not page.problems, page.problems
 
 
-# what has the focus, outside the ask box, and lies partly under the box or the header as painted (the composer test's
-# rule, for either app): the point where they meet shows neither the control nor what holds it. Not the entity's own
-# button: on the console at 320 px it starts under the header at the top of the page, a layout S1 does not touch
-# (shell.css, ui.css)
-UNDER_BOX = """(sel) => { const e = document.activeElement, box = document.querySelector(sel);
+# what has the focus, outside the ask box, and lies partly under the box, the header or (`band`) the entity's band as
+# painted (the composer test's rule, for either app): the point where they meet shows neither the control nor what
+# holds it. Not the entity's own button: on the console at 320 px it starts under the header at the top of the page, a
+# layout S1 does not touch (shell.css, ui.css). The band is checked on Pocket, whose scroll padding holds it
+# (pocket/web/style.css); the console's does not, a layout outside S1
+UNDER_BOX = """([sel, band]) => { const e = document.activeElement, box = document.querySelector(sel);
     if (!e || e === document.body || box.contains(e) || e.matches('a.skip, [data-presence-toggle]')) return null;
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.height > innerHeight / 2) return null;
-    for (const c of [document.querySelector('body > header'), box]) {
+    for (const c of [document.querySelector('body > header'), band ? document.querySelector('[data-stage="adjacent"]') : null, box]) {
       if (!c || c.contains(e)) continue;
       const b = c.getBoundingClientRect();
       const top = Math.max(r.top, b.top), bottom = Math.min(r.bottom, b.bottom), left = Math.max(r.left, b.left), right = Math.min(r.right, b.right);
@@ -225,7 +226,7 @@ UNDER_BOX = """(sel) => { const e = document.activeElement, box = document.query
 SETTLED = "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 30))))"
 
 
-def walk_clear_of_the_box(page, box, start, presses=70):
+def walk_clear_of_the_box(page, box, start, presses=70, band=False):
     """Tab from `start` through the page; every control reached outside the box is brought whole into view above it
     and under the header (WCAG 2.4.11), read as painted, twice."""
     page.locator(start).focus()
@@ -233,10 +234,10 @@ def walk_clear_of_the_box(page, box, start, presses=70):
     for _ in range(presses):
         page.keyboard.press("Tab")
         page.evaluate(SETTLED)
-        hit = page.evaluate(UNDER_BOX, box)
+        hit = page.evaluate(UNDER_BOX, [box, band])
         if hit:
             page.evaluate(SETTLED)
-            hit = page.evaluate(UNDER_BOX, box)
+            hit = page.evaluate(UNDER_BOX, [box, band])
         if hit:
             hidden.append(hit)
         seen.add(page.evaluate("() => document.activeElement.id || document.activeElement.textContent.trim().slice(0, 30)"))
@@ -267,9 +268,15 @@ def test_pocket_every_control_comes_clear_of_the_ask_box(spark, new_page, size, 
     # the rule: two rows only while they leave the box within the share; the one row is the floor (the pill and one
     # row with the step, Details and Cancel), 0.53 at 320x568 with 200 % text, where the base's box took 0.90
     assert page.locator("#researchform[data-compact]").count() == 1 or share <= 0.4 + 0.005, share
-    hidden, seen = walk_clear_of_the_box(page, "#researchform", "#researchtitle")
+    hidden, seen = walk_clear_of_the_box(page, "#researchform", "#researchtitle", band=True)
     assert hidden == [], hidden
     assert "Close" in seen or any("Open" in s for s in seen), sorted(seen)
+    # and again once the message bar ("Paired.") has gone: the room above the box changes with it (on a slow machine
+    # the first walk outlived the bar; at 320x568 with 200 % text a wrapped control was then 1 px under the box)
+    page.locator("#researchtitle").focus()
+    expect(page.locator("#message")).to_have_text("", timeout=20_000)
+    hidden, _ = walk_clear_of_the_box(page, "#researchform", "#researchtitle", band=True)
+    assert hidden == [], hidden
     assert not page.problems, page.problems
 
 

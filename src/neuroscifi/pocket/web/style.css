@@ -124,9 +124,18 @@ main { min-width: 0; }
    opaque and sticky under the header (shell.css), and what it holds never runs past it ---- */
 :root.shell-root #stageAdjacent { padding: 0; }
 :root.shell-root #stageAdjacent .pc-toggle { flex-direction: var(--adjacent-flow); padding: 0; }
-/* a focused or scrolled-to element is never under the band either (§7.2): upright, the band is under the header */
+/* a focused or scrolled-to element is never under the band either (§7.2): upright, the band is under the header.
+   When the work between the band and the ask box is under 8rem (two lines of controls at the person's text size: a
+   wrapped control on the smallest phone at 200 % text is taller than the 97 px left there), the band is no longer
+   sticky and scrolls with the work at its top, as with a tall keyboard (RESPONSIVE_SPEC §2.6), and the scroll padding
+   leaves it out; --ask-h is the box's real height, --vvh the visible height (both written by ask.mjs) */
 :root.shell-root[data-mode="workspace"][data-orient="portrait"]:is([data-device="phone"], [data-device="tablet"]) {
-  scroll-padding-block-start: calc(var(--header-h) + var(--safe-t) + var(--adjacent-band-h) + 8px); }
+  --band-room: calc(var(--vvh, 100dvh) - var(--header-h) - var(--safe-t) - var(--adjacent-band-h) - var(--ask-h, 0px));
+  scroll-padding-block-start: calc(var(--header-h) + var(--safe-t) + 8px
+    + clamp(0px, (var(--band-room) - 8rem) * 100000, var(--adjacent-band-h))); }
+:root.shell-root[data-mode="workspace"][data-orient="portrait"]:is([data-device="phone"], [data-device="tablet"]):not([data-keyboard="open"]) [data-stage="adjacent"] {
+  inset-block-start: calc(var(--header-h) + var(--safe-t) + var(--adjacent-top)
+    - clamp(0px, (8rem - var(--band-room)) * 100000, 100000px)); }
 
 /* ---- the light measurement's frame reader (mobile.js acquire): in the document, so WebKit starts the camera stream,
    and nothing a person sees, reaches or hears ---- */

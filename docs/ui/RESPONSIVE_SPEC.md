@@ -355,6 +355,12 @@ It scrolls with the work, at the top of it, and the visible area under the heade
 own scrolling is what takes it out of view in that one case. Said plainly: on the smallest phone with a very tall
 keyboard, the report shows about three lines at a time while you type.
 
+The same holds on Pocket without the keyboard when the ask box leaves under 8rem of work between the band and the box
+(two lines of controls at the person's text size; LIVING S1 follow-up): on a 320×568 phone at 200 % text the box takes
+303 px and 97 px are left, less than a wrapped control (98 px). The band then scrolls with the work at its top and
+the scroll padding leaves it out (`pocket/web/style.css`, from `--ask-h` and `--vvh`), so every control can be brought
+whole into view above the box. At 100 % text, and on larger phones at 200 %, the band sticks as before.
+
 Why 72 px with the keyboard: it is the largest size that leaves at least 64 px of work visible with a 300 px keyboard
 on the smallest phone, and it stays in the `normal` size class with the 96–112 px band, so typing never changes the
 drawing's detail. The resize is not animated (it is a resize, not a move between hosts).
