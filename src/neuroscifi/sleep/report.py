@@ -27,7 +27,9 @@ Read functions:
   of(db, cycle_id) -> CYCLE or None
   last(db) -> CYCLE or None          the newest cycle that closed (completed or cancelled)
   where CYCLE = {"cycle", "state", "trigger", "opened_at", "closed_at", "close_reason", "spent": {...},
-                 "wake": WAKE or None}
+                 "wake": WAKE or None, and "learning" (learning/cycle.py summary(): gaps opened, experiments run,
+                 candidates that passed their own practice test or did not, the budget spent, the next question,
+                 in plain fixed words) only for a cycle that ran phase E's learn.N steps}
   policies() -> {"version", "evidence", "policies": [{"policy", "category", "verdict"}], "model_weights": [],
                  "supported": [policy words]}
 """
@@ -113,10 +115,10 @@ def policies() -> dict:
 # ---- building (the closing step) ------------------------------------------------------------------------------------
 
 
-def _order() -> dict:
+def _order(db) -> dict:
     from . import cycle
 
-    steps = cycle.plan() + list(cycle.CLOSING)
+    steps = cycle.plan(db) + list(cycle.CLOSING)
     return {(s.phase, s.step): n for n, s in enumerate(steps)}
 
 
@@ -125,7 +127,7 @@ def build(db, cycle_row) -> dict:
     from . import cycle
 
     cycle_id = cycle_row["id"]
-    order = _order()
+    order = _order(db)
     rows = db.execute(
         "SELECT phase, step, state, reason, result FROM sleep_steps WHERE cycle_id=?",
         (cycle_id,),
@@ -152,7 +154,7 @@ def build(db, cycle_row) -> dict:
                 lines.append(entry)
     reason = cycle_row["report"].get("closing") or "work_done"
     for phase in dict.fromkeys(
-        s.phase for s in cycle.plan()
+        s.phase for s in cycle.plan(db)
     ):  # a working phase with no step row did not run
         if phase not in phases:  # (S1C_REVIEW L3): said, with why the cycle closed
             lines.append(line(phase, "not_run", 0, word=refs.word(reason)))
@@ -251,8 +253,8 @@ def write(db, cycle_id, holder, wake) -> bool:
 # ---- reading ----------------------------------------------------------------------------------------------------------
 
 
-def _view(row) -> dict:
-    return {
+def _view(db, row) -> dict:
+    out = {
         "cycle": row["id"],
         "state": row["state"],
         "trigger": row["trigger"],
@@ -262,6 +264,14 @@ def _view(row) -> dict:
         "spent": row["spent"],
         "wake": row["report"].get("wake"),
     }
+    if db.execute(  # the "Learning" section: only for a cycle that ran phase E's learn.N (learning at propose)
+        "SELECT 1 FROM sleep_steps WHERE cycle_id=? AND phase='improve' AND step LIKE 'learn.%' LIMIT 1",
+        (row["id"],),
+    ).fetchone():
+        from ..learning import cycle as learning
+
+        out["learning"] = learning.summary(db, row["id"])
+    return out
 
 
 def of(db, cycle_id) -> dict | None:
@@ -269,7 +279,7 @@ def of(db, cycle_id) -> dict | None:
     from . import cycle
 
     row = cycle.get(db, cycle_id)
-    return None if row is None else _view(row)
+    return None if row is None else _view(db, row)
 
 
 def last(db) -> dict | None:
@@ -280,4 +290,4 @@ def last(db) -> dict | None:
         "SELECT id FROM sleep_cycles WHERE state IN ('completed','cancelled') ORDER BY closed_at DESC, "
         "opened_at DESC LIMIT 1"
     ).fetchone()
-    return None if found is None else _view(cycle.get(db, found[0]))
+    return None if found is None else _view(db, cycle.get(db, found[0]))

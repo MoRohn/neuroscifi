@@ -42,6 +42,8 @@ PLAN = (
         ("improve", "read", "pure"),
     ]
 )
+# with learning at `propose` (RECURSIVE R3-A3): phase E adds the learning cycle's night step, learn.1 to learn.11
+PLAN_PROPOSE = PLAN + [("improve", f"learn.{n}", "probed") for n in range(1, 12)]
 CLOSING = [
     ("close", "cancel_tasks", "safe"),
     ("close", "defer_items", "own"),
@@ -107,6 +109,21 @@ def test_the_plan_registers_phases_a_to_f_with_their_kinds():
         "validate.mcs",
         "snapshot.read",
     }
+
+
+@pytest.mark.parametrize("mode", ["off", "observe", "propose"])
+def test_the_plan_adds_the_learning_night_step_only_at_learning_propose(tmp_path, mode):
+    from neuroscifi.learning import config as learning_config
+
+    db = create(tmp_path / "p.sqlite")
+    if mode != "off":
+        learning_config.save(db, learning_config.LearningConfig(mode=mode), T0, by="owner:cli")
+    assert [(s.phase, s.step, s.kind) for s in cycle.plan(db)] == (PLAN_PROPOSE if mode == "propose" else PLAN)
+    assert [(s.phase, s.step, s.kind) for s in cycle.plan()] == PLAN
+    assert {s.step for s in cycle.plan(db) if not s.local} == {
+        s.step for s in cycle.plan(db) if s.kind == "probed"
+    } | {"competence"}
+    db.close()
 
 
 def test_a_step_word_fits_the_submission_tag():

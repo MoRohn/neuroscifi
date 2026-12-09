@@ -240,7 +240,8 @@ class Step:
     """One step of the plan. `run(ctx)` and, for a probed step, `probe(ctx)` take a Context; `run` returns the
     step's result, a JSON object of counts and ids (ids as "<kind>:<id>", schema.SLEEP_REF_TABLES, or agenda ids);
     `probe` returns that result when the effect already happened, else None. `local`: the step works on this
-    machine only (the STEP_DEADLINE applies)."""
+    machine only (the STEP_DEADLINE applies). `when(db)`: the step is in plan(db) only while it holds (phase E's
+    learn.N, while learning is at `propose`); None: always."""
 
     phase: str
     step: str
@@ -249,6 +250,7 @@ class Step:
     probe: Callable | None = None
     tries: int = TRIES
     local: bool = True
+    when: Callable | None = None
 
     def __post_init__(self):
         if self.phase not in PHASES + (CLOSE_PHASE,):
@@ -265,6 +267,8 @@ class Step:
             raise ValueError("bad_probe")
         if isinstance(self.tries, bool) or not isinstance(self.tries, int) or self.tries < 1:
             raise ValueError("bad_tries")
+        if self.when is not None and not callable(self.when):
+            raise ValueError("bad_when")
 
 
 @dataclass(frozen=True)
@@ -307,16 +311,18 @@ def register(step: Step) -> Step:
     return step
 
 
-def plan() -> list[Step]:
+def plan(db=None) -> list[Step]:
     """The working steps in phase order (PHASES), each phase's in the order they were registered. Imports PLAN first
     when it exists (a literal import, as the pinned closure's static walk requires), so the module that defines the
-    phases registers its steps without this module being edited."""
+    phases registers its steps without this module being edited. A step with `when` is in the plan only for a
+    connection `db` for which it holds; plan() without one is the plan of every setting."""
     try:
         import neuroscifi.sleep.phases  # noqa: F401 - registers the working steps when it is imported
     except ModuleNotFoundError as error:
         if error.name != PLAN:
             raise
-    return sorted(WORK, key=lambda s: PHASES.index(s.phase))
+    steps = [s for s in WORK if s.when is None or (db is not None and s.when(db))]
+    return sorted(steps, key=lambda s: PHASES.index(s.phase))
 
 
 # ---- the cycle row --------------------------------------------------------------------------------------------------
@@ -1342,7 +1348,6 @@ def _slice(db, cycle_id, holder, now, out) -> dict:
     def clock():
         return now + (_monotonic() - started)
 
-    work = plan()
     ran = False  # a step ran since the last boundary: the slice's bounds are read
     while True:
         tick = _monotonic()
@@ -1412,7 +1417,7 @@ def _slice(db, cycle_id, holder, now, out) -> dict:
             if state == "yielding":
                 move(db, cycle, "running", t, holder=holder)
                 continue
-            step = _next_step(db, cycle_id, work)
+            step = _next_step(db, cycle_id, plan(db))  # read at each boundary: a setting may change the plan
             if step is None:
                 move(db, cycle, "closing", t, holder=holder, reason="work_done")
                 continue

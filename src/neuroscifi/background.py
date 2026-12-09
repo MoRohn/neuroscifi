@@ -88,7 +88,9 @@ ACTIVITIES = {
     "sleep.cycle": {
         "kind": "cognition", "what": "a sleep cycle's work inside its window (sleep/cycle.py: opening a cycle and "
                                      "its working steps, among them phase C's research tasks, admitted by "
-                                     "autonomy.admission; off unless the owner turns sleep on)",
+                                     "autonomy.admission, and with learning at propose phase E's learn.N steps, "
+                                     "whose candidate test runs in a fresh process that ends with its step; off "
+                                     "unless the owner turns sleep on)",
         "sites": ("neuroscifi.sleep.admit:_admit", "neuroscifi.sleep.cycle:advance",
                   "neuroscifi.sleep.phases:_submit")},
     "sleep.close": {

@@ -1102,6 +1102,11 @@ LEARNING_JSON_WORDS = tuple(dict.fromkeys((
     # interruptions, a rejection's observation and its words
     "generic", "retention", "interruptions", "observation", "defer_everything", "more_variants", "larger_gain",
     "new_outcomes", "earlier_sets_kept", "fewer_interruptions", "test_completes", "seeded", "states",
+    # the night step (learning/cycle.py, RECURSIVE R3-A3): what a sub-step ran and what comes next, and the search's
+    # cursor (its budget, the test's reserve, the evaluations done of the most, the coordinate cursor, its sign and
+    # step size, whether the sweep gained, the parent's utility as the baseline, the training set, the training record)
+    "budget", "reserve", "most", "evaluations", "cursor", "sign", "size", "gained", "baseline", "train", "training",
+    "ran", "stage", "detect", "sets", "slice", "done",
     # values
     *LEARNING_STRATA, *LEARNING_REGIONS, *LEARNING_SCOPE_KINDS, *LEARNING_ACTIONS, *LEARNING_RULES,
     *LEARNING_EXPERIMENT_KINDS, *LEARNING_EXECUTIONS, *LEARNING_RESULT_WORDS, "v1", "v2", "v3", "abrupt", "paired",
