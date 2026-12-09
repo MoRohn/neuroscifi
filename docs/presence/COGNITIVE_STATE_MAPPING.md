@@ -22,16 +22,16 @@ drawn).
 | # | State | Key | Status | Real signal (where the server sets it) | What you see |
 |---|---|---|---|---|---|
 | 1 | Idle equilibrium and presence | `idle` | supported | Nothing runs: no task, question or call (`aggregator.py:563-572`); resting after ten quiet minutes or with the quiet switch on | The calm four-lobed figure, breathing; when resting, the low figure with slow "z" marks |
-| 2 | Listening and sensory attention | `listening` | partly | The microphone captures: the voice hub's report (`aggregator.py:547-552`) or this page's `nsf:voice` report with its measured level (`interpreter.mjs voiceCandidates`) | Two ear cups and level bars that follow the measured microphone level |
-| 3 | Reasoning and planning | `reasoning` | supported | The local model writes an answer from the evidence (`aggregator.py:117-119`); the web searches are being planned (`:101-104`); a spoken request is being read (`interpreting`, `activity.track`, read at `:497-510`) | A circle with a slowly swinging ring; a map with a dashed route while searches are planned |
-| 4 | Research and evidence acquisition | `research` | supported | A research task's stage and newest event: searching, reading, verifying (`aggregator.py:101-112`, candidate at `:420-423`); a file you gave being read (`console/artifacts.py:743`) | A telescope, an open book, a magnifier over a page; background research is drawn calmly as the exploring figure |
-| 5 | Data exploration | `data` | partly | A graph job holds its lease (`aggregator.py:460-465`) | A small screen with a blinking point |
-| 6 | Creativity and imagination | `creativity` | supported | A prediction was recorded, or an imagined record was written, in the last 8 s (`aggregator.py:452-459`) | A light bulb (a prediction) or a beaker with bubbles (an imagined record), at half the motion and with the orbiting dot, because it is background work |
-| 7 | Artifact construction | `artifact` | supported | The console's Make runs (`activity.track("generating", subsystem="artifacts")`, `console/artifacts.py:615`; read at `aggregator.py:497-500`) | Three cubes settling together |
+| 2 | Listening and sensory attention | `listening` | partly | The microphone captures: the voice hub's report (`aggregator.py:547-552`) or this page's `nsf:voice` report with its measured level (`interpreter.mjs voiceCandidates`) | Neuro wearing the headphones, level bars beside it that follow the measured microphone level |
+| 3 | Reasoning and planning | `reasoning` | supported | The local model writes an answer from the evidence (`aggregator.py:117-119`); the web searches are being planned (`:101-104`); a spoken request is being read (`interpreting`, `activity.track`, read at `:497-510`) | A circle with a slowly swinging ring; Neuro holding a map with a dashed route while searches are planned |
+| 4 | Research and evidence acquisition | `research` | supported | A research task's stage and newest event: searching, reading, verifying (`aggregator.py:101-112`, candidate at `:420-423`); a file you gave being read (`console/artifacts.py:743`) | Neuro at a telescope or with an open book, a magnifier over a page; background research is drawn calmly as the exploring figure |
+| 5 | Data exploration | `data` | partly | A graph job holds its lease (`aggregator.py:460-465`) | Neuro at a small screen with a blinking point |
+| 6 | Creativity and imagination | `creativity` | supported | A prediction was recorded, or an imagined record was written, in the last 8 s (`aggregator.py:452-459`) | Neuro under a lit bulb (a prediction) or watching a flask with bubbles (an imagined record), at half the motion and with the orbiting dot, because it is background work |
+| 7 | Artifact construction | `artifact` | supported | The console's Make runs (`activity.track("generating", subsystem="artifacts")`, `console/artifacts.py:615`; read at `aggregator.py:497-500`) | Neuro bringing a cube to the one it has set down |
 | 8 | Speaking and communication | `speaking` | supported | The answer is spoken, output not muted (`aggregator.py:553-557`, or this page's `nsf:voice`); a report is written (`:121-123`); a model call streams (`:497-510`) | A speech bubble whose dots follow the measured output level, or the motion energy while a report is written |
 | 9 | Reflection and metacognitive evaluation | `reflection` | unsupported | None reaches the entity: a reflection is stored (`webcortex/reflection.py:190-206`) but the aggregator does not read it | Nothing |
-| 10 | Learning and memory integration | `learning` | partly | A monitor found a meaningful change (`aggregator.py:447-449`) | A rocket lifting off (a finding) |
-| 11 | Consolidation and stabilization | `consolidation` | partly | Verified findings are consolidated into knowledge (`aggregator.py:115-120`) | Three cubes settling together |
+| 10 | Learning and memory integration | `learning` | partly | A monitor found a meaningful change (`aggregator.py:447-449`) | Neuro looking up at a rocket rising over its puff of smoke (a finding) |
+| 11 | Consolidation and stabilization | `consolidation` | partly | Verified findings are consolidated into knowledge (`aggregator.py:115-120`) | Neuro bringing a cube to the one it has set down |
 | 12 | Self-evaluation and improvement | `self_evaluation` | unsupported | None: the Metaplastic Cognitive System ships its first mechanism off and rules out a Presence word (ADR-093) | Nothing |
 | 13 | Uncertainty | `uncertainty` | partly | Sources disagree while claims are evaluated (contradiction links, `aggregator.py:108-111`) | A balance |
 | 14 | Degraded operation | `degraded` | supported | Writes paused, memory pressure, failing search providers, unreachable speech engines (`aggregator.py:516-529`, `:540-544`) | A small broken ring at the lower right, on whatever is shown; the words name the cause |
@@ -50,16 +50,16 @@ report (`tests/presence/cognitive_fixtures.py`); the check draws each one and fi
 | Key | Drawn as | Leads as | Reduced motion | Fixtures |
 |---|---|---|---|---|
 | `idle` | `present`, `resting` | `idle` | The same figure, still: no breath, no drifting "z" | `idle_resting`, `idle_ready` |
-| `listening` | `listening` | `communication` | The bars stand at their drawn heights; the level no longer moves them, the words still say "Listening" | `listening_server`, `listening_local` |
+| `listening` | `listening` | `communication` | Neuro sits still in its headphones; the bars stand at their drawn heights, the level no longer moves them, the words still say "Listening" | `listening_server`, `listening_local` |
 | `reasoning` | `thinking`, `exploration`, `exploring` | `communication`, `foreground`, `background` | The ring stands at its drawn angle | `reasoning_model`, `planning_query`, `interpreting_voice` |
 | `research` | `researching`, `reading`, `evaluating evidence`, `exploring` | `foreground`, `background` | The telescope, the page and the magnifier stand still | `searching`, `reading`, `verifying`, `research_background`, `reading_upload` |
 | `data` | `computing` | `foreground` | The point does not blink | `analyzing_graph` |
-| `creativity` | `ideation`, `experiment` | `background` | The rays and bubbles stand still | `predicting`, `simulating` |
-| `artifact` | `construction` | `foreground` | The cubes stand in their final places | `making_artifact` |
+| `creativity` | `ideation`, `experiment` | `background` | Neuro, the rays and the bubbles stand still | `predicting`, `simulating` |
+| `artifact` | `construction` | `foreground` | Neuro holds the cube it brings still; the other stands in its place | `making_artifact` |
 | `speaking` | `responding`, `exploring` | `communication`, `foreground`, `tool`, `background` | The dots stand in a row | `speaking_voice`, `writing_report`, `model_call` |
 | `reflection` | none | none | none | none |
-| `learning` | `discovery` | `background` | The rocket and its flame stand still | `monitor_finding` |
-| `consolidation` | `construction`, `exploring` | `foreground`, `background` | The cubes stand in their final places | `consolidating` |
+| `learning` | `discovery` | `background` | Neuro, the rocket and its flame stand still | `monitor_finding` |
+| `consolidation` | `construction`, `exploring` | `foreground`, `background` | Neuro holds the cube it brings still; the other stands in its place | `consolidating` |
 | `self_evaluation` | none | none | none | none |
 | `uncertainty` | `comparing`, `exploring` | `foreground`, `background` | The balance stands level | `comparing` |
 | `degraded` | `overlay:degraded` | `overlay` | The broken ring is the same, it never moved | `writes_paused`, `memory_pressure`, `speech_engines_down` |
@@ -137,7 +137,8 @@ partner. Nothing is blended from timing, from a previous state or as decoration.
   background; it is drawn as an orbiting dot. A partner already drawn as an accent is not drawn twice. Near miss: two
   foreground tasks: no orbit.
 - Verifying leads no blend: its magnifier fills every slot an accent could take; the words still say "Also: …".
-- At the compact size the accent stays visible (slots `m3` or `a1`); at the indicator size only the body is drawn.
+- At the compact size the accent stays visible (slots `m3` or `a1`); at the indicator size only the lead's object is
+  drawn (ADR-114).
 
 ## The cue
 
@@ -194,8 +195,8 @@ the shell (package 4A); nothing calls `cue()` yet.
   percentage`).
 - It never changes what it shows under reduced motion, only how it moves (test: `reduced motion changes motion only`).
 - It never draws half a mark: when a question, a failed task, degraded operation or background work is to be shown,
-  slots `m5` and `a3` are the mark's, also for a picture that uses them itself, such as the light bulb of a recorded
-  prediction (test: `the overlay slots are the overlay's`).
+  slots `m5` and `a3` are the mark's; no composition draws in them (the twelve activity scenes keep them free,
+  CHARACTER.md), and a scene that did would give them up (test: `the overlay slots are the overlay's`).
 - It never keeps a picture that no longer holds: the page re-plans whenever anything the planner reads changes,
   including the blend's partner and the lead's priority (`planner.mjs planKey`, used by `presence.mjs`; test: `equal
   plan keys give equal plans`).

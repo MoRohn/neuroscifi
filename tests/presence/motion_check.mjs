@@ -37,7 +37,7 @@ const draw = (e, name) => Float64Array.from(e.view(e.slots.get(name)));
   // the gears spin; a question arriving (overlay m5, a3) and a size change re-plan the scene, the gears go on
   const e = engine(scene('execution'));
   let t = run(e, 0, 2);
-  const gear = e.slots.get('body'), small = e.slots.get('m1');
+  const gear = e.slots.get('m0'), small = e.slots.get('m2');
   const before = { phase: gear.animState[0].phase, phase2: small.animState[0].phase, base: gear.base, born: gear.bornAt, key: gear.key };
   ok(before.phase > 0.5 && Math.abs(before.phase2) > 0.5, `the gears have turned (${before.phase.toFixed(2)} rad)`);
   e.setScene(scene('execution', { condition: ['awaiting_permission'] }), { t });
@@ -49,7 +49,7 @@ const draw = (e, name) => Float64Array.from(e.view(e.slots.get(name)));
   const p1 = gear.animState[0].phase;
   e.setScene(scene('execution', { condition: ['awaiting_permission'] }, 'compact'), { t });
   ok(gear.animState[0].phase === p1 && gear.base === before.base, 'a size change keeps the phase of the slots it still shows');
-  // a changed definition does restart: another composition puts a new shape in the body slot
+  // a changed definition does restart: another composition puts a new shape in the gear's slot
   e.setScene(scene('thinking'), { t });
   t = run(e, t, 0.1);
   ok(gear.key !== before.key && gear.bornAt > before.born, 'a slot whose definition changed takes the new one');
@@ -373,38 +373,38 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
 
 // ---- 4b. the slot key: each field of a definition counts ----------------------------------------------------------
 {
-  const base0 = scene('execution');   // m1 is a gear with a spin: every field is there to change
-  const m1 = base0.slots.m1;
+  const base0 = scene('execution');   // m0 is a gear with a spin: every field is there to change
+  const m0 = base0.slots.m0;
   const variant = (change) => {
-    const slot = { ...m1, pts: Float64Array.from(m1.pts), anims: m1.anims.map((a) => ({ ...a })) };
+    const slot = { ...m0, pts: Float64Array.from(m0.pts), anims: m0.anims.map((a) => ({ ...a })) };
     change(slot);
-    return { ...base0, slots: { ...base0.slots, m1: slot } };
+    return { ...base0, slots: { ...base0.slots, m0: slot } };
   };
   const cases = [
-    ['closed', (s) => { s.closed = !s.closed; }, (d) => d.closed === !m1.closed],
+    ['closed', (s) => { s.closed = !s.closed; }, (d) => d.closed === !m0.closed],
     ['tone', (s) => { s.tone = 'secondary'; }, (d) => d.tone === 'secondary'],
     ['width', (s) => { s.width = 'fine'; }, (d) => d.width === 'fine'],
     ['fill', (s) => { s.fill = true; }, (d) => d.fill === true],
     ['dash', (s) => { s.dash = true; }, (d) => d.dash === true],
     ['animation speed', (s) => { s.anims[0].speed = -0.4; }, (d) => d.anims[0].speed === -0.4],
-    ['animation origin', (s) => { s.anims[0].ox += 1; }, (d) => d.anims[0].ox === m1.anims[0].ox + 1],
+    ['animation origin', (s) => { s.anims[0].ox += 1; }, (d) => d.anims[0].ox === m0.anims[0].ox + 1],
     ['animation kind', (s) => { s.anims[0] = { k: 'bob', amp: 1, period: 2 }; }, (d) => d.anims[0].k === 'bob'],
     ['animation added', (s) => { s.anims.push({ k: 'twinkle', amp: 0.1, period: 2 }); }, (d) => d.anims.length === 2],
     ['animations removed', (s) => { s.anims = []; }, (d) => d.anims.length === 0],
-    ['one point', (s) => { s.pts[7] += 0.5; }, (d) => [...d.base].some((v) => Math.abs(v - (m1.pts[7] + 0.5)) < 1e-9)],
+    ['one point', (s) => { s.pts[7] += 0.5; }, (d) => [...d.base].some((v) => Math.abs(v - (m0.pts[7] + 0.5)) < 1e-9)],
   ];
   for (const [field, change, took] of cases) {
     const next = variant(change);
-    ok(slotKey(next.slots.m1) !== slotKey(m1), `${field}: a change makes another key`);
+    ok(slotKey(next.slots.m0) !== slotKey(m0), `${field}: a change makes another key`);
     const e = engine(base0);
     let t = run(e, 0, 1);
     e.setScene(next, { t });
     t = run(e, t, 0.3);
-    const d = e.slots.get('m1');
-    ok(d.key === slotKey(next.slots.m1) && d.bornAt > 1, `${field}: the slot committed the new definition`);
+    const d = e.slots.get('m0');
+    ok(d.key === slotKey(next.slots.m0) && d.bornAt > 1, `${field}: the slot committed the new definition`);
     ok(took(d), `${field}: the drawn slot carries the new value`);
   }
-  ok(slotKey(variant(() => {}).slots.m1) === slotKey(m1), 'an identical copy has the same key');
+  ok(slotKey(variant(() => {}).slots.m0) === slotKey(m0), 'an identical copy has the same key');
   // a real case where only the tone differs: resting -> disconnected at the compact size (the body's points are the
   // same, its tone says the connection is gone); the drawn body must take the disconnected tone
   const rest = scene('resting', {}, 'compact'), gone = scene('disconnected', {}, 'compact');
@@ -438,15 +438,20 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
   ok(!m0.pending && m0.role === 'held' && m0.holdT === 1 && m0.holdW > 0, 'with its new shape: held');
   const u = engine(finalize(heldComp([])));
   const tu = run(u, 0, 1);
-  u.setScene(finalize(heldComp(['m1'])), { t: tu });
-  ok(!u.slots.get('m1').pending && u.slots.get('m1').role === 'held', 'an unchanged slot becomes held at once');
+  u.setScene(finalize(heldComp(['m0'])), { t: tu });
+  ok(!u.slots.get('m0').pending && u.slots.get('m0').role === 'held', 'an unchanged slot becomes held at once');
 }
 
 // ---- 5. objects that move with the body ---------------------------------------------------------------------------
 {
   for (const c of [...CANONICAL_NAMES, ...SYSTEM_NAMES]) {
-    ok(Array.isArray(composition(c).held) && composition(c).held.length === 0, `${c}: holds nothing today`);
-    for (const size of Object.keys(SIZES)) ok(JSON.stringify(scene(c, {}, size).held) === '[]', `${c} at ${size}: an empty held list in the scene`);
+    // what Neuro wears or carries in its scenes (ADR-114); every other composition holds nothing
+    const want = { listening: 'm0 m1 m2', ideation: 'm0 m1 m2 a0 a1 a2', construction: 'm0 m1', exploration: 'm0 m1 m2 m3 m4 a0 a1' }[c];
+    ok(composition(c).held.join(' ') === (want ?? ''), `${c}: holds ${want ?? 'nothing'}`);
+    for (const size of Object.keys(SIZES)) {
+      const s = scene(c, {}, size);
+      ok(JSON.stringify(s.held) === JSON.stringify(composition(c).held.filter((k) => s.slots[k])), `${c} at ${size}: its held marks, in the scene`);
+    }
   }
   for (const t of TEMPLATES) ok(JSON.stringify(scene(t.name).held) === '[]', `template ${t.name}: holds nothing`);
   const s = finalize(heldComp(['m0', 'a0']));
@@ -499,8 +504,9 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
 // ---- 6. reduced motion: the same static geometry as before these mechanisms ---------------------------------------
 {
   // digest of every drawn slot (look and points to 1e-4) for every composition and template, at every size, with and
-  // without an overlay, under reduced motion; recorded on the tree before L2a (8935a6f)
-  const BEFORE = '0814ba08e5ad877797c2664ba0dcab5745dbf0dfbc072190867cb3ec0c88a664';
+  // without an overlay, under reduced motion; recorded on the tree before L2a (8935a6f), re-recorded on purpose when
+  // the nine activity scenes were redrawn with Neuro in them and again in its two review rounds (ADR-114, LIVING L1)
+  const BEFORE = '02db829c950b75703230a0033f4d3e05f1b80349e2df798151661b77689fac7c';
   const h = createHash('sha256');
   let n = 0;
   for (const c of [...CANONICAL_NAMES, ...SYSTEM_NAMES, ...TEMPLATES.map((x) => x.name)]) for (const size of ['indicator', 'compact', 'normal', 'expanded']) {
@@ -516,15 +522,16 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
       }
     }
   }
-  ok(n === 3489 && h.digest('hex') === BEFORE, `reduced motion draws exactly the static geometry it drew before (${n} slots)`);
+  ok(n === 3669 && h.digest('hex') === BEFORE, `reduced motion draws exactly the static geometry it drew before (${n} slots)`);
   // a reduced engine that is not told "instant" still lands on the targets at once, with no delay
   const a = engine(scene('present'), { reduced: true }), b = engine(scene('present'), { reduced: true });
   a.setScene(scene('reading'), { t: 1 }); a.step(1, 1.01);
   b.setScene(scene('reading'), { t: 1, instant: true }); b.step(1, 1.01);
   ok([...a.slots].every(([n2, s]) => (!s.pos && !b.slots.get(n2).pos) || (s.pos && maxAbsDiff(s.pos, b.slots.get(n2).pos) === 0)), 'reduced: a change lands at once, as instant');
   // one reduced engine walked through re-plans (not instant): every composition at compact and normal, with and
-  // without an overlay; digest of every drawn frame, recorded on the tree before L2a (8935a6f)
-  const SEQ_BEFORE = '0f87d237be80ad2bf52ab61ec8c25d1ab860266465b1756b9dcd431f5b3cae86';
+  // without an overlay; digest of every drawn frame, recorded on the tree before L2a (8935a6f), re-recorded on purpose
+  // for ADR-114 (LIVING L1)
+  const SEQ_BEFORE = '48ff4ad90544c7e0fc4f1dd080690922e382adbc7ce0c81bd1a72a3eee2e6b4b';
   const hs = createHash('sha256');
   const r = new MotionEngine();
   r.reduced = true;
@@ -543,7 +550,7 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
       }
     }
   }
-  ok(frames === 3114 && hs.digest('hex') === SEQ_BEFORE, `reduced motion draws exactly what it drew before across re-plans (${frames} slot frames)`);
+  ok(frames === 3471 && hs.digest('hex') === SEQ_BEFORE, `reduced motion draws exactly what it drew before across re-plans (${frames} slot frames)`);
 }
 
 // ---- 7. determinism: the same inputs give the same frames ---------------------------------------------------------

@@ -47,10 +47,14 @@ export const ROLES = Object.freeze({
   spark: Object.freeze({ delay: 0.13, stiffness: 95, damping: 0.86 }),
 });
 const MAX_DELAY = Math.max(...Object.values(ROLES).map((r) => r.delay));
-export function roleOf(name, held = []) {
+// A mark's role is the one its scene names (planner: roles); a scene that names none (built by hand) falls back to
+// the slot's name: a0-a3 sparks, the rest standing.
+export function roleOf(name, held = [], roles = null) {
   if (name === 'eyeL' || name === 'eyeR') return 'eyes';
   if (name === 'body') return 'body';
   if (HOLDABLE.includes(name) && held.includes(name)) return 'held';
+  const named = roles && Object.hasOwn(roles, name) ? roles[name] : null;
+  if (named === 'standing' || named === 'spark') return named;
   return name[0] === 'a' ? 'spark' : 'standing';
 }
 // What defines a planned slot: its points, outline, look and animations with their parameters. Equal keys: the
@@ -184,7 +188,7 @@ export class MotionEngine {
       const next = scene.slots[name];
       const show = !!next && next.visible !== false;
       const key = show ? slotKey(next) : null;
-      const role = roleOf(name, held), R = ROLES[role];
+      const role = roleOf(name, held, scene.roles), R = ROLES[role];
       if (key === s.key) { s.pending = null; s.goAt = Infinity; this._role(s, role); }   // unchanged: nothing restarts
       else if (now || R.delay <= 0) { s.pending = null; s.goAt = Infinity; this._role(s, role); this._commit(s, show ? next : null, key, t); }
       else if (!s.pending || s.pending.key !== key) {

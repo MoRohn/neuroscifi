@@ -559,9 +559,21 @@ def test_gallery_renders_every_tier_with_the_production_renderer(idle_spark, new
     assert len(tiers) >= 19 and all(t == "B" for _, t in tiers), tiers
     novel = dict(tiers)
     assert novel["quantum gardening"] == "B" and novel["tidal folklore"] == "B"
-    # every visible path stays inside the viewBox
-    out = page.evaluate("""() => [...document.querySelectorAll('#gcontent .gcell path:not(.pc-off)')].filter(p => {
+    # Pocket's 22 px indicator of each activity scene, drawn the way Pocket draws it (the compact header figure through
+    # the indicator's renderer): the object today's indicator showed, never the creature (ADR-114)
+    kept = page.locator("#iLight figure").evaluate_all(
+        "fs => Object.fromEntries(fs.map(f => [f.dataset.concept, [...f.querySelectorAll('path:not(.pc-off)')].map(p => p.dataset.slot)]))")
+    assert len(kept) == 12, kept
+    assert all(not {"body", "eyeL", "eyeR", "ground"} & set(slots) for slots in kept.values()), kept
+    assert sorted(kept["construction"]) == ["m0", "m1", "m2"], kept     # cube A whole and cube B's outline, as today
+    assert sorted(kept["achievement"]) == ["m0", "m1", "m2"], kept      # the peak, its snow line and the pole, as today
+    # every visible path stays inside the viewBox (an indicator frames its own, on the marks it keeps)
+    out = page.evaluate("""() => [...document.querySelectorAll('#gcontent .gpanel:not(.gind) .gcell path:not(.pc-off)')].filter(p => {
         const b = p.getBBox(); return b.x < -5 || b.y < -5 || b.x + b.width > 105 || b.y + b.height > 105; }).length""")
+    assert out == 0
+    out = page.evaluate("""() => [...document.querySelectorAll('#gcontent .gind .gcell path:not(.pc-off)')].filter(p => {
+        const b = p.getBBox(), v = p.ownerSVGElement.viewBox.baseVal;
+        return b.x < v.x || b.y < v.y || b.x + b.width > v.x + v.width || b.y + b.height > v.y + v.height; }).length""")
     assert out == 0
     # Tier C without a configured model: the server says so and the page shows the procedural/canonical fallback
     page.locator("#cConcept").fill("untangling a timeline")
@@ -572,7 +584,8 @@ def test_gallery_renders_every_tier_with_the_production_renderer(idle_spark, new
     if writes:
         SNAPSHOTS.mkdir(parents=True, exist_ok=True)
     for panel, name in (("aLight", "tierA-light"), ("aDark", "tierA-dark"), ("bLight", "tierB-light"), ("bDark", "tierB-dark"),
-                        ("tLight", "tierB-32px-light"), ("tDark", "tierB-32px-dark"), ("sLight", "sizes-light"), ("sDark", "sizes-dark")):
+                        ("tLight", "tierB-32px-light"), ("tDark", "tierB-32px-dark"), ("iLight", "indicator-light"),
+                        ("iDark", "indicator-dark"), ("sLight", "sizes-light"), ("sDark", "sizes-dark")):
         page.evaluate(ON_A_WHOLE_PIXEL, panel)
         if writes:
             page.locator(f"#{panel}").screenshot(path=str(SNAPSHOTS / f"gallery-{name}.png"))
@@ -742,10 +755,16 @@ def test_pocket_navigation_shows_the_small_indicator(bridge, new_page, tmp_path)
     voice(page, mic_capturing=True, speaking=False, output_muted=False, mode="voice_text", level=0.3)
     expect(page.locator(".nsf-presence")).to_have_attribute("data-concept", "listening", timeout=2000)
     page.wait_for_timeout(2000)
+    # the indicator keeps today's drawing (ADR-114): the headphones the hero's Neuro wears, not the creature
+    shown = ind.locator("path:not(.pc-off)").evaluate_all("ps => ps.map(p => p.dataset.slot)")
+    assert sorted(shown) == ["m0", "m1", "m2"] and not {"body", "eyeL", "eyeR"} & set(shown), shown
     # both read in one task: the life layer keeps the figure moving, and a frame may land between two evaluations
-    main, mirror = page.evaluate("['.nsf-presence', '#navresearch'].map(s => "
-                                 "document.querySelector(s + ' path[data-slot=body]').getAttribute('d'))")
-    assert main == mirror
+    main, mirror = page.evaluate("['.nsf-presence', '#navresearch'].map(s => ['m0', 'm1', 'm2'].map(k => "
+                                 "document.querySelector(s + ` path[data-slot=${k}]`).getAttribute('d')))")
+    # the same geometry, the indicator's drawn at 1 / indicatorScale (0.9: the headphones at today's size)
+    nums = [[float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", d)] for d in main + mirror]
+    assert [re.sub(r"[^A-Z]", "", d) for d in main] == [re.sub(r"[^A-Z]", "", d) for d in mirror]
+    assert all(len(a) == len(b) and all(abs(x / 0.9 - y) < 0.02 for x, y in zip(a, b)) for a, b in zip(nums[:3], nums[3:]))
     SHOTS.mkdir(exist_ok=True)
     page.locator("header").screenshot(path=str(SHOTS / "presence-pocket-header.png"))
     page.locator("#menu").screenshot(path=str(SHOTS / "presence-pocket-nav.png"))

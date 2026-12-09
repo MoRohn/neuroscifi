@@ -1,8 +1,12 @@
 // Tier A: curated canonical compositions (docs/presence/VISUAL_DESIGN_SYSTEM.md). The six entity states and the
-// twelve doodles follow docs/assets/presence/reference-*.png (style and complexity ceiling), plus five system
-// compositions in the same grammar (asking, error, waiting, recovering, disconnected).
-// A composition is { id, tier, breathe, held, slots: { slotName: { shape, tone, width, fill, dash, anims } } }; held
-// names the object slots that move with the body (none of today's compositions holds one).
+// twelve activity scenes follow docs/assets/presence/reference-*.png (style and complexity ceiling), plus five system
+// compositions in the same grammar (asking, error, waiting, recovering, disconnected). In every activity scene the
+// creature (body, eyeL, eyeR) is Neuro itself, using the scene's object (docs/presence/CHARACTER.md, ADR-114).
+// A composition is { id, tier, breathe, held, roles, indicator, slots: { slotName: { shape, tone, width, fill, dash,
+// anims } } }. roles names what each mark is to the creature (ROLE_NAMES): `held` (it wears or carries it: the mark
+// moves with the body), `standing` (an object on its own) or `spark` (a small accent stroke); held lists the held
+// marks. indicator: the marks the 22 px indicator keeps for an activity scene (its object; null: body and eyes), and
+// indicatorScale the size that object is drawn at against today's drawing of it (the indicator draws it at 1 / scale).
 import * as g from './geometry.mjs';
 
 const S = (shape, tone = 'ink', o = {}) => ({ shape, tone, width: o.width ?? 'bold', fill: !!o.fill, dash: !!o.dash,
@@ -64,34 +68,72 @@ function cube(cx, cy, r) {
   const v = (deg) => [cx + Math.cos((deg * Math.PI) / 180) * r, cy + Math.sin((deg * Math.PI) / 180) * r];
   return [g.regular(cx, cy, r, 6, 0), g.poly([v(210), [cx, cy], v(-30), [cx, cy], v(90)])];
 }
+// The roles of a composition's marks, written out: { held: 'm0 m1', standing: 'm2', spark: 'a0 a1' }.
+const roles = (by) => Object.fromEntries(Object.entries(by).flatMap(([role, names]) => names.split(' ').filter(Boolean).map((n) => [n, role])));
+
+// ---- the creature in an activity scene (docs/presence/CHARACTER.md) ------------------------------------------------
+// The seated body is the small body of reading and computing (smallBody, the same harmonics) at SEAT_R units: 0.67 of
+// the solo body by area (the measure; at least 0.62 by rule). Its lowest point is 1.037 r under its centre, so `base`
+// is the line it rests on. It sits upright in every scene (a tilt of 12 degrees or less was not seen at 112 px).
+// look: where the eye pair sits, in body radii from the centre (the upper half, toward what it attends to). The
+// seated eye pair keeps 7.8 units between its strokes (3.4 units clear: at least 1 px in a 40 px figure) and is
+// 6.4 units tall. anims: given to the body and both eyes alike, so the eyes never leave it.
+export const SEAT_R = 19.5;
+const BASE = 85, FLOOR = 87;   // the line the creature and the standing objects rest on; the ground stroke under it
+// The twelve scenes are drawn on that line and lifted by LIFT, so the ensemble of creature and object sits near the
+// middle of the canvas rather than on its floor (the ground line is then y 84, the same stroke in all twelve, so a
+// change of scene never moves it). lift() moves a whole drawing: every shape and the origin of every rotation.
+const LIFT = -3;
+const floor = () => ground(FLOOR, 6, 94);
+// Today's object drawing (the reference grid's, as the 22 px indicator has always drawn it) placed in a scene: k times
+// its size, moved by (dx, dy). Shapes, animation origins and animation distances all go through the same similarity,
+// so the object is today's, only smaller. Returns a mark maker like S.
+function copyAt(k, dx, dy) {
+  const anim = (a) => ({ ...a, ...(a.ox !== undefined && { ox: a.ox * k + dx, oy: a.oy * k + dy }),
+    ...(a.k === 'bob' && { amp: a.amp * k }), ...((a.k === 'shift' || a.k === 'converge') && { dx: a.dx * k, dy: a.dy * k }) });
+  return (shape, tone = 'ink', o = {}) => S(g.transform(shape, { scale: k, ox: 0, oy: 0, dx, dy }), tone, { ...o, anims: (o.anims ?? []).map(anim) });
+}
+function lift(slots, dy = LIFT) {
+  return Object.fromEntries(Object.entries(slots).map(([k, s]) => [k, { ...s, shape: g.transform(s.shape, { dy }),
+    anims: s.anims.map((a) => (a.oy === undefined ? a : { ...a, oy: a.oy + dy })) }]));
+}
+export const SEAT_EYES = Object.freeze({ gap: 7.8, half: 3.2 });
+export function seatedEyes(cx, cy, anims = []) {
+  const { gap, half } = SEAT_EYES, x0 = cx - gap / 2, x1 = cx + gap / 2;
+  return { eyeL: S(g.line(x0, cy - half, x0, cy + half), 'ink', { anims }), eyeR: S(g.line(x1, cy - half, x1, cy + half), 'ink', { anims }) };
+}
+function creature(cx, base, { r = SEAT_R, look = [0.2, -0.3], anims = [] } = {}) {
+  const cy = base - 1.037 * r;
+  return { body: S(smallBody(cx, cy, r), 'ink', { anims }), ...seatedEyes(cx + look[0] * r, cy + look[1] * r, anims) };
+}
 
 // Centre of the eye pair of each entity body (Tier B seats the same bodies and moves the pair with them).
 export const ENTITY_EYES = Object.freeze({ present: [58.5, 45.5], thinking: [50, 47], working: [69, 46], responding: [47, 47],
   exploring: [42.5, 54.5], resting: [50.5, 62] });
 
 export const ENTITY = {
-  present: () => ({ breathe: true, slots: { body: S(presentBody()), ...eyesOpen(55, 42), ...fan(76, 14, 'purple') } }),
-  thinking: () => ({ slots: { body: S(g.circle(50, 50, 24)),
+  present: () => ({ breathe: true, roles: roles({ spark: 'a0 a1 a2' }), slots: { body: S(presentBody()), ...eyesOpen(55, 42), ...fan(76, 14, 'purple') } }),
+  thinking: () => ({ roles: roles({ standing: 'm0', spark: 'a0 a1 a2' }), slots: { body: S(g.circle(50, 50, 24)),
     m0: S(g.ellipse(50, 52, 39, 12, -18), 'ink', { anims: [{ k: 'swing', amp: 9, period: 7.5, ox: 50, oy: 52 }] }),
     ...eyesClosed(43.5, 47), ...fan(77, 9, 'blue') } }),
-  working: () => ({ slots: {
+  working: () => ({ roles: roles({ spark: 'a0 a1 a2' }), slots: {
     body: S(g.smoothClosed([[58, 30], [72, 30], [83, 37], [86, 48], [80, 58], [66, 63], [44, 64], [24, 65], [19, 62],
       [26, 58], [36, 54], [42, 44], [48, 35]], 8), 'ink', { anims: [{ k: 'bob', amp: 1.2, period: 1.6 }] }),
     ...eyeMarks('working', 69, 46),
     a0: S(g.line(8, 40, 30, 40), 'mint', { anims: [{ k: 'shift', dx: -5, period: 0.9 }] }),
     a1: S(g.line(4, 49, 22, 49), 'mint', { anims: [{ k: 'shift', dx: -6, period: 0.9, phase: 0.3 }] }),
     a2: S(g.line(12, 57, 20, 57), 'mint', { anims: [{ k: 'shift', dx: -4, period: 0.9, phase: 0.6 }] }) } }),
-  responding: () => ({ slots: { body: S(bubble(47, 48, 30, 22, [76, 74])),
+  responding: () => ({ roles: roles({ standing: 'm0 m1 m2', spark: 'a0 a1 a2' }), slots: { body: S(bubble(47, 48, 30, 22, [76, 74])),
     m0: S(g.dot(37, 48, 2.3), 'ink', { fill: true, anims: [{ k: 'dots', amp: 4, phase: 0, drive: 'signal' }] }),
     m1: S(g.dot(47, 48, 2.3), 'ink', { fill: true, anims: [{ k: 'dots', amp: 4, phase: 0.33, drive: 'signal' }] }),
     m2: S(g.dot(57, 48, 2.3), 'ink', { fill: true, anims: [{ k: 'dots', amp: 4, phase: 0.66, drive: 'signal' }] }),
     ...fan(79, 12, 'yellow') } }),
   exploring: () => {
     const q = question(78, 26, 10, 'pink', { anims: [{ k: 'twinkle', amp: 0.1, period: 2.2 }] });
-    return { slots: { body: S(g.flower(44, 56, 25, 5, 0.17), 'ink', { anims: [{ k: 'swing', amp: 4, period: 3.4, ox: 44, oy: 70 }] }),
+    return { roles: roles({ spark: 'a0 a1' }), slots: { body: S(g.flower(44, 56, 25, 5, 0.17), 'ink', { anims: [{ k: 'swing', amp: 4, period: 3.4, ox: 44, oy: 70 }] }),
       ...eyesOpen(39, 51), a0: q.hook, a1: q.dot } };
   },
-  resting: () => ({ slots: {
+  resting: () => ({ roles: roles({ spark: 'a0 a1' }), slots: {
     body: S(g.smoothClosed([[22, 71], [26, 62], [34, 53], [44, 48], [56, 48], [67, 53], [75, 62], [80, 71], [70, 73],
       [51, 73.5], [31, 73]], 8)),
     ...eyesClosed(44, 62, 13, 3.8),
@@ -99,109 +141,165 @@ export const ENTITY = {
     a1: S(g.poly(g.zee(80, 25, 10)), 'purple', { anims: [{ k: 'bob', amp: 2.2, period: 4.2, phase: 0.5, decay: 12 }] }) } }),
 };
 
+// The twelve activity scenes: Neuro (body, eyeL, eyeR) with the object of the reference grid, using it. The object
+// ensemble keeps to five ink marks (m0-m4) and three accent marks (a0-a2); m5 and a3 stay free for the overlays.
+// The object is today's drawing (the one the 22 px indicator has always shown), placed by copyAt(); `indicator` names
+// the marks that drawing kept, and `indicatorScale` the size it is drawn at here, so the indicator shows it unchanged.
+// Every scene sits on the same ground line with the creature's base on BASE (achievement: on its ledge).
 export const DOODLES = {
-  reading: () => ({ slots: { body: S(smallBody(31, 50, 19)), ...eyesOpen(31, 42, 6, 5), ground: ground(),
-    m0: S(g.poly([[47, 58], [62, 63], [62, 85], [47, 80]], true)),
-    m1: S(g.poly([[62, 63], [79, 56], [79, 79], [62, 85]], true), 'ink', { anims: [{ k: 'swing', amp: 3, period: 2.6, ox: 62, oy: 74 }] }),
-    ...fan(74, 18, 'purple') } }),
-  computing: () => ({ slots: { body: S(smallBody(31, 50, 19)), ...eyesOpen(31, 42, 6, 5), ground: ground(),
-    m0: S(g.poly([[48, 56], [82, 56], [77, 82], [44, 82]], true)), m1: S(g.line(38, 86, 86, 86)),
-    m2: S(g.dot(63, 69, 2), 'ink', { fill: true, anims: [{ k: 'twinkle', amp: 0.35, period: 1.1 }] }),
-    ...fan(75, 22, 'mint') } }),
-  researching: () => ({ slots: { body: S(smallBody(27, 58, 16)), ...eyesOpen(26, 51, 6, 4), ground: ground(),
-    m0: S(g.transform(g.roundRect(46, 34, 36, 11, 5), { rot: -28, ox: 64, oy: 40 }), 'ink',
-      { anims: [{ k: 'swing', amp: 7, period: 3.4, ox: 60, oy: 47 }] }),
-    m1: S(g.line(60, 47, 50, 86)), m2: S(g.line(60, 47, 72, 86)),
-    a0: S(g.sparkle(87, 14, 7), 'yellow', { fill: true, anims: [{ k: 'twinkle', amp: 0.25, period: 1.8 }] }) } }),
+  // it reads the open book beside it; a line on each page (m3 stays free: a blend's accent takes it at 40 px). Each
+  // page is today's, its top and bottom edges curved toward the spine as an open book's are.
+  reading: () => {
+    const o = copyAt(1, 0, 0);
+    const page = (a, b, c, d, top, bottom) => g.shape([...g.quad(a, top, b, 12).pts, c, ...g.quad(c, bottom, d, 12).pts.slice(1)], true);
+    return { roles: roles({ standing: 'm0 m1 m2 m4', spark: 'a0 a1 a2' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: 1,
+      slots: lift({ ...creature(21, BASE, { look: [0.2, -0.25] }), ground: floor(),
+        m0: o(page([47, 58], [62, 63], [62, 85], [47, 80], [55, 57.5], [55, 79.5])),
+        m1: o(page([62, 63], [79, 56], [79, 79], [62, 85], [70, 56.5], [70, 79.5]), 'ink', { anims: [{ k: 'swing', amp: 3, period: 2.6, ox: 62, oy: 74 }] }),
+        m2: o(g.line(50.5, 67, 58.5, 69.7), 'ink', { width: 'fine' }),
+        m4: o(g.line(65.5, 69.5, 75.5, 65.4), 'ink', { width: 'fine', anims: [{ k: 'swing', amp: 3, period: 2.6, ox: 62, oy: 74 }] }),
+        ...fan(74, 18, 'purple') }) };
+  },
+  // it works at the laptop beside it; the point on the screen blinks
+  computing: () => {
+    const o = copyAt(1, 4, -1);
+    return { roles: roles({ standing: 'm0 m1 m2', spark: 'a0 a1 a2' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: 1,
+      slots: lift({ ...creature(24, BASE, { look: [0.25, -0.2] }), ground: floor(),
+        m0: o(g.poly([[48, 56], [82, 56], [77, 82], [44, 82]], true)), m1: o(g.line(38, 86, 86, 86)),
+        m2: o(g.dot(63, 69, 2), 'ink', { fill: true, anims: [{ k: 'twinkle', amp: 0.35, period: 1.1 }] }),
+        ...fan(79, 21, 'mint') }) };
+  },
+  // it looks through the telescope; the star twinkles
+  researching: () => {
+    const o = copyAt(1, 0, -1);
+    return { roles: roles({ standing: 'm0 m1 m2', spark: 'a0' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: 1,
+      slots: lift({ ...creature(24, BASE, { look: [0.2, -0.3] }), ground: floor(),
+        m0: o(g.transform(g.roundRect(46, 34, 36, 11, 5), { rot: -28, ox: 64, oy: 40 }), 'ink',
+          { anims: [{ k: 'swing', amp: 7, period: 3.4, ox: 60, oy: 47 }] }),
+        m1: o(g.line(60, 47, 50, 86)), m2: o(g.line(60, 47, 72, 86)),
+        a0: o(g.sparkle(87, 14, 7), 'yellow', { fill: true, anims: [{ k: 'twinkle', amp: 0.25, period: 1.8 }] }) }) };
+  },
+  // it has found something: its eyes turned up to the rocket, which rises over its puff of smoke and comes back
   discovery: () => {
+    const k = 0.72, o = copyAt(k, -14, 4);
     const rocket = (s) => g.transform(s, { rot: 38, ox: 50, oy: 46 });
-    return { slots: {
-      body: S(rocket(g.smoothClosed([[50, 12], [58, 24], [60, 42], [57, 58], [43, 58], [40, 42], [42, 24]], 8)), 'ink',
-        { anims: [{ k: 'bob', amp: 1.8, period: 1.4 }] }),
-      m0: S(rocket(g.circle(50, 34, 4.6)), 'ink', { anims: [{ k: 'bob', amp: 1.8, period: 1.4 }] }),
-      m1: S(rocket(g.poly([[42, 46], [33, 58], [42, 58]]))), m2: S(rocket(g.poly([[58, 46], [67, 58], [58, 58]]))),
-      a0: S(rocket(g.poly([[45, 60], [50, 72], [55, 60]], true)), 'yellow', { fill: true, anims: [{ k: 'twinkle', amp: 0.3, period: 0.5 }] }),
-      ground: S(g.shape(Array.from({ length: 49 }, (_, i) => [12 + i * 1.6, 86 - 4.5 * Math.abs(Math.sin(i / 48 * Math.PI * 4))]))) } };
+    const fly = [{ k: 'bob', amp: 6, period: 2.6 }];
+    return { roles: roles({ standing: 'm0 m1 m2 m3 m4 a0' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: k,
+      slots: lift({ ...creature(70, BASE, { look: [-0.05, -0.45] }), ground: floor(),
+        m0: o(rocket(g.smoothClosed([[50, 12], [58, 24], [60, 42], [57, 58], [43, 58], [40, 42], [42, 24]], 8)), 'ink', { anims: fly }),
+        m1: o(rocket(g.circle(50, 34, 4.6)), 'ink', { anims: fly }),
+        m2: o(rocket(g.poly([[42, 46], [33, 58], [42, 58]])), 'ink', { anims: fly }),
+        m3: o(rocket(g.poly([[58, 46], [67, 58], [58, 58]])), 'ink', { anims: fly }),
+        m4: S(g.smoothClosed([[3, 85], [3.5, 79.5], [8.5, 77], [13, 79], [17.5, 75], [23.5, 77], [27, 81.5], [26, 85]], 8), 'ink',
+          { anims: [{ k: 'twinkle', amp: 0.12, period: 2.6 }] }),
+        a0: o(rocket(g.poly([[45, 60], [50, 72], [55, 60]], true)), 'yellow', { fill: true, anims: [{ k: 'twinkle', amp: 0.3, period: 0.5 }, ...fly] }) }) };
   },
+  // it has an idea: the bulb lights above its head and it looks up at it (one base line: at this size the reference's
+  // three close into one mass)
   ideation: () => {
-    const ray = (x0, y0, x1, y1, ph) => S(g.line(x0, y0, x1, y1), 'yellow', { anims: [{ k: 'twinkle', amp: 0.3, period: 1.6, phase: ph }] });
-    return { slots: {
-      body: S(g.smoothClosed([[50, 16], [62, 20], [68, 32], [64, 46], [58, 56], [42, 56], [36, 46], [32, 32], [38, 20]], 8)),
-      m0: S(g.poly([[44, 40], [50, 46], [50, 56], [50, 46], [56, 40]]), 'ink', { width: 'fine' }),
-      m1: S(g.line(42, 62, 58, 62)), m2: S(g.line(44, 69, 56, 69)), m3: S(g.line(47, 76, 53, 76)),
-      a0: ray(22, 34, 14, 30, 0), a1: ray(28, 16, 22, 8, 0.2), a2: ray(72, 16, 78, 8, 0.4), a3: ray(78, 34, 86, 30, 0.6),
-      m4: ray(22, 50, 14, 54, 0.8) } };
+    const k = 0.6, o = copyAt(k, 14, -1.2);
+    const ray = (x0, y0, x1, y1, ph) => o(g.line(x0, y0, x1, y1), 'yellow', { anims: [{ k: 'twinkle', amp: 0.3, period: 1.6, phase: ph }] });
+    return { roles: roles({ held: 'm0 m1 m2 a0 a1 a2' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: k,
+      slots: lift({ ...creature(40, BASE, { look: [0.1, -0.45] }), ground: floor(),
+        m0: o(g.smoothClosed([[50, 16], [62, 20], [68, 32], [64, 46], [58, 56], [42, 56], [36, 46], [32, 32], [38, 20]], 8)),
+        m1: o(g.poly([[44, 40], [50, 46], [50, 56], [50, 46], [56, 40]]), 'ink', { width: 'fine' }),
+        m2: o(g.line(42, 62, 58, 62)),
+        a0: ray(22, 34, 14, 30, 0), a1: ray(28, 16, 22, 8, 0.2), a2: ray(72, 16, 78, 8, 0.4) }) };
   },
-  experiment: () => ({ slots: {
-    body: S(g.poly([[43, 22], [57, 22], [57, 42], [74, 74], [70, 82], [30, 82], [26, 74], [43, 42]], true)),
-    m0: S(g.line(38, 22, 62, 22)),
-    m1: S(g.poly([[32, 67], [41, 63], [50, 67], [59, 63], [68, 67], [72, 76], [69, 79], [31, 79], [28, 76]], true), 'purple',
-      { fill: true, anims: [{ k: 'shift', dx: 0, dy: 0.8, period: 2.2 }] }),
-    a0: S(g.circle(56, 13, 3), 'purple', { anims: [{ k: 'bob', amp: 2.5, period: 2, phase: 0 }] }),
-    a1: S(g.circle(66, 8, 4), 'purple', { anims: [{ k: 'bob', amp: 2.5, period: 2, phase: 0.4 }] }),
-    a2: S(g.circle(67, 20, 2.4), 'purple', { anims: [{ k: 'bob', amp: 2, period: 2, phase: 0.7 }] }),
-    ground: ground(88, 16, 84) } }),
-  exploration: () => ({ slots: {
-    body: S(g.poly([[12, 32], [36, 25], [60, 33], [88, 25], [86, 78], [60, 86], [36, 78], [14, 85]], true)),
-    m0: S(g.line(36, 25, 36, 78), 'ink', { width: 'fine' }), m1: S(g.line(60, 33, 60, 86), 'ink', { width: 'fine' }),
-    m2: S(g.bezier([20, 70], [32, 52], [46, 72], [58, 56]), 'ink', { width: 'fine', dash: true }),
-    m3: S(g.poly([[64, 58], [72, 66], [68, 62], [64, 66], [72, 58]]), 'ink', { width: 'fine' }),
-    a0: S(g.smoothClosed([[56, 8], [64, 12], [66, 20], [56, 36], [46, 20], [48, 12]], 6), 'purple',
-      { anims: [{ k: 'bob', amp: 1.8, period: 1.8 }] }),
-    a1: S(g.dot(56, 19, 2.4), 'purple', { fill: true, anims: [{ k: 'bob', amp: 1.8, period: 1.8 }] }) } }),
+  // it watches the flask, a bubble rising from it (the liquid sits inside the flask's stroke at the scene's size)
+  experiment: () => {
+    const k = 0.6, o = copyAt(k, 42, 35.8);
+    return { roles: roles({ standing: 'm0 m1 a0', spark: 'a1 a2' }), indicator: ['m0', 'm1', 'a0'], indicatorScale: k,
+      slots: lift({ ...creature(29, BASE, { look: [0.25, -0.15] }), ground: floor(),
+        m0: o(g.poly([[43, 22], [57, 22], [57, 42], [74, 74], [70, 82], [30, 82], [26, 74], [43, 42]], true)),
+        m1: o(g.line(38, 22, 62, 22)),
+        a0: o(g.poly([[40, 64.4], [45, 61], [50, 64.4], [55, 61], [60, 64.4], [64, 74], [36, 74]], true), 'purple',
+          { fill: true, anims: [{ k: 'shift', dx: 0, dy: 0.8, period: 2.2 }] }),
+        a1: S(g.dot(74, 39, 2.6), 'purple', { fill: true, anims: [{ k: 'bob', amp: 2, period: 2 }] }),
+        a2: S(g.dot(78, 29, 1.5), 'purple', { fill: true, anims: [{ k: 'bob', amp: 2, period: 2, phase: 0.45 }] }) }) };
+  },
+  // it holds the map up against its side and studies the route; the pin marks the place
+  exploration: () => {
+    const k = 0.52, o = copyAt(k, 39.8, 37.3), pin = copyAt(0.75, 33, 23);   // the pin larger, its point on the map's edge
+    return { roles: roles({ held: 'm0 m1 m2 m3 m4 a0 a1' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: k,
+      slots: lift({ ...creature(26, BASE, { look: [0.25, -0.15] }), ground: floor(),
+        m0: o(g.poly([[12, 32], [36, 25], [60, 33], [88, 25], [86, 78], [60, 86], [36, 78], [14, 85]], true)),
+        m1: o(g.line(36, 25, 36, 78), 'ink', { width: 'fine' }), m2: o(g.line(60, 33, 60, 86), 'ink', { width: 'fine' }),
+        m3: o(g.bezier([20, 70], [32, 52], [46, 72], [58, 56]), 'ink', { width: 'fine', dash: true }),
+        m4: o(g.poly([[64, 58], [72, 66], [68, 62], [64, 66], [72, 58]]), 'ink', { width: 'fine' }),
+        a0: pin(g.smoothClosed([[56, 8], [64, 12], [66, 20], [56, 36], [46, 20], [48, 12]], 6), 'purple'),
+        a1: pin(g.dot(56, 19, 3), 'purple', { fill: true }) }) };
+  },
+  // it brings a cube, held against its side, to the one standing beside it; the dashed arc shows where it goes. The
+  // two are today's cubes A and B, at about half the creature's height, so the indicator keeps today's pair.
   construction: () => {
-    const [aH, aY] = cube(35, 68, 14), [bH, bY] = cube(59.2, 68, 14), [cH, cY] = cube(47.1, 47, 14);
-    const conv = (dx, dy, ph) => [{ k: 'converge', dx, dy, period: 3.2, phase: ph }];
-    return { slots: { body: S(aH, 'ink', { anims: conv(-3, 2, 0) }), m0: S(aY, 'ink', { width: 'fine', anims: conv(-3, 2, 0) }),
-      m1: S(bH, 'ink', { anims: conv(3, 2, 0.1) }), m2: S(bY, 'ink', { width: 'fine', anims: conv(3, 2, 0.1) }),
-      m3: S(cH, 'ink', { anims: conv(0, -4, 0.2) }), m4: S(cY, 'ink', { width: 'fine', anims: conv(0, -4, 0.2) }),
-      ground: ground(90, 16, 84), ...fan(78, 16, 'mint') } };
+    const k = 0.8, o = copyAt(k, 25.7, 19.4);
+    const [aH, aY] = cube(35, 68, 14), [bH, bY] = cube(59.2, 68, 14);
+    return { roles: roles({ held: 'm0 m1', standing: 'm2 m4', spark: 'a0' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: k,
+      slots: lift({ ...creature(22, BASE, { look: [0.25, -0.1] }), ground: floor(),
+        m0: o(aH), m1: o(aY, 'ink', { width: 'fine' }), m2: o(bH), m4: o(bY, 'ink', { width: 'fine' }),
+        a0: S(g.arc(63.4, 62, 10, -160, -20), 'mint', { width: 'fine', dash: true }) }) };
   },
-  execution: () => ({ slots: {
-    body: S(g.gear(40, 50, 20, 8), 'ink', { anims: [{ k: 'spin', speed: 0.55, ox: 40, oy: 50 }] }),
-    m0: S(g.circle(40, 50, 6)),
-    m1: S(g.gear(68, 70, 13, 7), 'ink', { anims: [{ k: 'spin', speed: -0.75, ox: 68, oy: 70 }] }),
-    m2: S(g.circle(68, 70, 3.6)),
-    a0: S(g.arc(64, 30, 15, -80, -15), 'blue'), a1: S(g.arc(66, 28, 23, -70, -25), 'blue'),
-    a2: S(g.arc(30, 72, 20, 105, 165), 'blue') } }),
+  // it watches the big gear turn; the small gear turns the other way
+  execution: () => {
+    const k = 0.7, o = copyAt(k, 41, 26.9);
+    return { roles: roles({ standing: 'm0 m1 m2 m3', spark: 'a0 a1' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: k,
+      slots: lift({ ...creature(23, BASE, { look: [0.25, -0.2] }), ground: floor(),
+        m0: o(g.gear(40, 50, 20, 8), 'ink', { anims: [{ k: 'spin', speed: 0.55, ox: 40, oy: 50 }] }),
+        m1: o(g.circle(40, 50, 6)),
+        m2: o(g.gear(68, 70, 13, 7), 'ink', { anims: [{ k: 'spin', speed: -0.75, ox: 68, oy: 70 }] }),
+        m3: o(g.circle(68, 70, 3.6)),
+        a0: o(g.arc(64, 30, 15, -80, -15), 'blue'), a1: o(g.arc(66, 28, 23, -70, -25), 'blue') }) };
+  },
+  // it wears the headphones: the band arches clear over its head, a cup on each side; the level bars beside it follow
+  // the measured microphone level only
   listening: () => {
-    const bar = (x, h, slot) => [slot, S(g.line(x, 68 - h / 2, x, 68 + h / 2), 'mint', { anims: [{ k: 'level', min: 0.3, max: 1.7, drive: 'level' }] })];
-    return { slots: { body: S(g.arc(50, 58, 31, 180, 360)),
-      m0: S(g.roundRect(13, 54, 12, 24, 5.5)), m1: S(g.roundRect(75, 54, 12, 24, 5.5)),
-      ...Object.fromEntries([bar(38, 8, 'a0'), bar(44, 14, 'a1'), bar(50, 20, 'a2'), bar(56, 14, 'a3'), bar(62, 8, 'm2')]),
-      ground: ground(90, 16, 84) } };
+    const k = 0.9, cx = 38, cy = BASE - 1.037 * SEAT_R, o = copyAt(k, cx - 45, cy - 2 - 59.4);
+    const bar = (x, h) => S(g.line(x, cy - 2 - h / 2, x, cy - 2 + h / 2), 'mint', { anims: [{ k: 'level', min: 0.3, max: 1.7, drive: 'level' }] });
+    return { roles: roles({ held: 'm0 m1 m2', standing: 'a0 a1 a2' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: k,
+      slots: lift({ ...creature(cx, BASE, { look: [0.12, -0.2] }), ground: floor(),
+        m0: o(g.arc(50, 58, 31, 180, 360)), m1: o(g.roundRect(13, 54, 12, 24, 5.5)), m2: o(g.roundRect(75, 54, 12, 24, 5.5)),
+        a0: bar(79, 10), a1: bar(85, 22), a2: bar(91, 14) }) };
   },
-  growth: () => ({ slots: {
-    body: S(g.shape([...g.arc(50, 84, 22, 180, 360, 12).pts], true)),
-    m0: S(g.quad([50, 72], [48, 60], [50, 48])),
-    m1: S(g.smoothClosed([[50, 50], [42, 40], [30, 38], [32, 46], [42, 51]], 6), 'ink', { anims: [{ k: 'swing', amp: 4, period: 3, ox: 50, oy: 50 }] }),
-    m2: S(g.smoothClosed([[50, 46], [56, 34], [70, 30], [68, 40], [58, 47]], 6), 'ink', { anims: [{ k: 'swing', amp: 4, period: 3, phase: 0.5, ox: 50, oy: 48 }] }),
-    a0: S(g.line(58, 41, 64, 36), 'mint', { width: 'fine' }), a1: S(g.arc(70, 54, 10, -60, 20), 'mint'),
-    a2: S(g.arc(72, 54, 16, -50, 10), 'mint'), ground: ground(86, 14, 86) } }),
-  achievement: () => ({ slots: {
-    body: S(g.poly([[16, 84], [50, 32], [84, 84]], true)),
-    m0: S(g.poly([[39, 49], [44, 54], [50, 48], [56, 55], [61, 49]]), 'ink', { width: 'fine' }),
-    m1: S(g.line(50, 32, 50, 9)),
-    a0: S(g.poly([[50, 9], [67, 12], [61, 16], [67, 21], [50, 21]], true), 'purple', { fill: true, anims: [{ k: 'swing', amp: 5, period: 1.6, ox: 50, oy: 15 }] }),
-    m2: S(g.shape(Array.from({ length: 25 }, (_, i) => [6 + i * 0.75, 84 - 5 * Math.abs(Math.sin(i / 24 * Math.PI * 2))]))),
-    m3: S(g.shape(Array.from({ length: 25 }, (_, i) => [76 + i * 0.75, 84 - 5 * Math.abs(Math.sin(i / 24 * Math.PI * 2))]))),
-    ground: ground(88, 6, 94) } }),
+  // it sits by the seedling and watches it; the leaves sway and a tick rises above it
+  growth: () => {
+    const k = 0.75, o = copyAt(k, 34.5, 22);
+    return { roles: roles({ standing: 'm0 m1 m2 m3', spark: 'a0 a1' }), indicator: ['m0', 'm1', 'm2', 'm3'], indicatorScale: k,
+      slots: lift({ ...creature(26, BASE, { look: [0.25, -0.2] }), ground: floor(),
+        m0: o(g.shape([...g.arc(50, 84, 22, 180, 360, 12).pts], true)),
+        m1: o(g.quad([50, 72], [48, 60], [50, 48])),
+        m2: o(g.smoothClosed([[50, 50], [42, 40], [30, 38], [32, 46], [42, 51]], 6), 'ink', { anims: [{ k: 'swing', amp: 4, period: 3, ox: 50, oy: 50 }] }),
+        m3: o(g.smoothClosed([[50, 46], [56, 34], [70, 30], [68, 40], [58, 47]], 6), 'ink', { anims: [{ k: 'swing', amp: 4, period: 3, phase: 0.5, ox: 50, oy: 48 }] }),
+        a0: o(g.line(58, 41, 64, 36), 'mint', { width: 'fine' }),
+        a1: S(g.poly([[68, 37], [72, 32], [76, 37]]), 'mint', { anims: [{ k: 'bob', amp: 1.2, period: 2.4 }] }) }) };
+  },
+  // it sits on the ground beside the mountain, today's whole, at today's size: its peak stands above the creature's
+  // head, and the creature looks up at the flag on it. The mountain's base is the ground line.
+  achievement: () => {
+    const o = copyAt(1, 18, 3);
+    return { roles: roles({ standing: 'm0 m1 m2 a0' }), indicator: ['m0', 'm1', 'm2'], indicatorScale: 1,
+      slots: lift({ ...creature(16, BASE, { look: [0.1, -0.45] }), ground: floor(),
+        m0: o(g.poly([[16, 84], [50, 32], [84, 84]], true)),
+        m1: o(g.poly([[39, 49], [44, 54], [50, 48], [56, 55], [61, 49]]), 'ink', { width: 'fine' }),
+        m2: o(g.line(50, 32, 50, 9)),
+        a0: o(g.poly([[50, 9], [67, 12], [61, 16], [67, 21], [50, 21]], true), 'purple', { fill: true, anims: [{ k: 'swing', amp: 5, period: 1.6, ox: 50, oy: 15 }] }) }) };
+  },
 };
 
 export const SYSTEM = {
   asking: () => {
     const q = question(80, 22, 11, 'pink', { anims: [{ k: 'bob', amp: 1.5, period: 1.8 }] });
-    return { breathe: true, slots: { body: S(presentBody()), ...eyesOpen(55, 42), a0: q.hook, a1: q.dot } };
+    return { breathe: true, roles: roles({ spark: 'a0 a1' }), slots: { body: S(presentBody()), ...eyesOpen(55, 42), a0: q.hook, a1: q.dot } };
   },
-  error: () => ({ slots: { body: S(presentBody({ sy: 0.9, oy: 82 })), ...eyesOpen(55, 47, 7, 5),
+  error: () => ({ roles: roles({ standing: 'm0 m1' }), slots: { body: S(presentBody({ sy: 0.9, oy: 82 })), ...eyesOpen(55, 47, 7, 5),
     m0: S(g.line(84, 10, 84, 25)), m1: S(g.dot(84, 32, 2.2), 'ink', { fill: true }) } }),
-  waiting: () => ({ breathe: true, slots: { body: S(presentBody()), ...eyesOpen(55, 42),
+  waiting: () => ({ breathe: true, roles: roles({ standing: 'm0 m1' }), slots: { body: S(presentBody()), ...eyesOpen(55, 42),
     m0: S(g.circle(82, 18, 9), 'secondary', { width: 'fine' }),
     m1: S(g.poly([[82, 12], [82, 18], [86, 21]]), 'secondary', { width: 'fine', anims: [{ k: 'spin', speed: 0.5, ox: 82, oy: 18 }] }) } }),
-  recovering: () => ({ slots: { body: S(presentBody()), ...eyesOpen(55, 42),
+  recovering: () => ({ roles: roles({ standing: 'm0 m1' }), slots: { body: S(presentBody()), ...eyesOpen(55, 42),
     m0: S(g.arc(81, 19, 9, -60, 230), 'blue', { anims: [{ k: 'spin', speed: 1.2, ox: 81, oy: 19 }] }),
     m1: S(g.poly([[86, 6], [88.5, 11.2], [83, 12.5]]), 'blue', { anims: [{ k: 'spin', speed: 1.2, ox: 81, oy: 19 }] }) } }),
-  disconnected: () => ({ slots: {
+  disconnected: () => ({ roles: roles({ standing: 'm0 m1' }), slots: {
     body: S(g.smoothClosed([[22, 71], [26, 62], [34, 53], [44, 48], [56, 48], [67, 53], [75, 62], [80, 71], [70, 73],
       [51, 73.5], [31, 73]], 8), 'secondary'),
     ...eyesClosed(44, 62, 13, 3.8, 'secondary'),   // dormant: calm marks, grey
@@ -232,9 +330,13 @@ export const ACCENT = {
   construction: () => S(g.regular(15, 15, 7, 6, 0), 'ink', { width: 'fine', anims: [{ k: 'converge', dx: 2, dy: 2, period: 3.2, phase: 0 }] }),
 };
 
+// A composition by name. held: the marks whose role is held.
 export function composition(name) {
   const make = Object.hasOwn(CANONICAL, name) ? CANONICAL[name] : Object.hasOwn(SYSTEM, name) ? SYSTEM[name] : null;
   if (!make) return null;
   const c = make();
-  return { id: name, tier: CANONICAL[name] ? 'A' : 'A-system', breathe: !!c.breathe, held: Array.isArray(c.held) ? [...c.held] : [], slots: c.slots };
+  const r = { ...(c.roles ?? {}) };
+  return { id: name, tier: CANONICAL[name] ? 'A' : 'A-system', breathe: !!c.breathe, roles: r,
+    held: Object.keys(r).filter((k) => r[k] === 'held'), indicator: Array.isArray(c.indicator) ? [...c.indicator] : null,
+    indicatorScale: Array.isArray(c.indicator) ? (c.indicatorScale ?? 1) : null, slots: c.slots };
 }

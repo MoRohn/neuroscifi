@@ -9354,3 +9354,82 @@ on a live individual are not run until calendar time has passed with sleep on.
 
 The protocol is a document and a thresholds file; a change to either after a run is a new version with a new
 ledger line, never an edit in place.
+
+# ADR-114 Neuro in every activity scene: the creature uses its object; the 22 px indicator keeps the object alone. R
+
+Status: accepted, except item 5: not approved, to be shown to the owner. 2026-12-08, on branch `living` (package
+L1); the owner's decision. Detail: `docs/presence/CHARACTER.md`.
+
+## Context
+
+Nine of the twelve activity scenes (listening, ideation, construction, achievement, execution, discovery,
+experiment, exploration, growth) drew the object of the reference grid alone: headphones, a bulb, cubes, a
+mountain, gears, a rocket, a flask, a map, a seedling. Reading, computing and researching already drew the entity
+with its object. The entity is the hero of every interaction view, so in nine scenes there was no hero.
+
+## Decision
+
+The owner, verbatim: "The nine object-only drawings are redrawn as Neuro using the object (wearing the headphones, on
+the summit by the flag). The objects from your reference grid stay; the tiny 28 px indicator keeps today's drawing."
+
+1. **One creature.** All twelve scenes draw the same seated creature (`canonical.creature`, body radius 19.5, the
+   seated eye pair) on the same ground line, using the reference object: it wears, carries or holds it, or turns
+   toward it and looks at it. The object is today's drawing, made smaller by a similarity (`copyAt`). The 23
+   names, the 14 slots and one accent colour per scene stay; each object fits five ink marks and three accent
+   marks, and `m5` and `a3` stay free for the condition marks.
+2. **Roles.** Each composition names the role of each mark (`roles`: held, standing, spark), and `held` lists what is
+   worn or carried. The motion engine reads them in place of its old guess from the slot name. A held mark moves
+   exactly with the body.
+3. **Sizes.** The full and compact sizes show the creature, from one drawing per scene. At 40 px the clear gap
+   between the eyes is at least 1 px (1.21 px, 3.4 units), and the creature's area is at least 0.62 of the solo
+   figure (0.67 by scale).
+4. **The indicator keeps today's drawing.** At the indicator size (<= 28 px; Pocket's navigation draws 22 px) a
+   scene draws the object marks it names (`indicator`), no creature. Pocket's indicator is a second renderer on the
+   compact header figure; it keeps those marks whatever size the figure is (`renderer.keeping`) and draws them at
+   1 / `indicatorScale` (`renderer.zoom`), so the object has today's size and stroke weight. Measured once on
+   2026-12-08 against today's renderer: seven of the nine are today's picture within 0.22 px at 22 px; execution's
+   gear differs by up to 0.45 px (an object slot has 28 points where the body slot had 72); experiment's liquid is
+   smaller than today's by up to 2.7 px, because in the scene it must stay clear of the flask's stroke.
+5. **Beyond the letter: the indicator of reading, computing, researching and growth.** Today reading, computing and
+   researching drew the same bare figure at 22 px, so the indicator could not tell them apart, and growth's mound,
+   stem and one leaf read as a joystick. The lead read the owner's purpose (the indicator tells activities apart by
+   their objects) and asked for the book, the laptop and the telescope, and both leaves of the seedling. This changes
+   four indicators the owner's words would keep; the today | new pairs (`.omc/handoffs/living/l1/indicator-*.png`)
+   are to be shown to the owner, who may restore today's. Also in this item: the owner's example puts Neuro "on the
+   summit by the flag". Drawn there, at the size the eye rule needs, the creature was taller than the mountain and the
+   seat read as an arm hugging it (independent reader, 2026-12-08), so Neuro sits at the foot of the mountain, which
+   stands above its head, and looks up at the flag. The owner may prefer the summit.
+
+## Rejected
+
+- **The creature at the indicator size too.** At 22 px the creature and its object together are a few pixels each:
+  the indicator would show one blob for all twelve activities.
+- **A smaller creature beside a full-size object.** Below 0.62 of the solo size the two eyes close into one mark at
+  40 px; the character would not read as the same one.
+- **Redrawing the system and entity states** (responding, waiting, error and the others). Not asked; they are the
+  creature already.
+- **The object in front of the creature, over its face.** Strokes are not filled, so a mark across the body would be
+  read as a feature of it. Objects touch or cross the outline only at its edge (a cup on the ear, the map against
+  the side, the carried cube); nothing lies inside the outline near the eyes, and the check holds this.
+- **A compact drawing of its own for construction.** Tried in the first round: the header figure is compact, so
+  Pocket's indicator showed the compact drawing's cubes, not today's. One drawing per scene; the carried cube moved
+  from the head to the side, which also keeps it clear of the eyes.
+- **A ledge on the mountain for achievement.** Tried in the second round: the stroke from the creature's belly to the
+  slope read as an arm, and the mountain was smaller than the creature. The creature has no arms; only what it wears
+  or carries touches its outline.
+- **A lean toward the object.** Tilts of 3 to 12° were drawn in the first two rounds; no reader saw them at 112 px.
+  The creature sits upright, and its eyes carry the attention.
+
+## Consequences
+
+Re-recorded on purpose: the plan snapshots, the gallery pictures (and two new ones, `gallery-indicator-*.png`), both
+reduced-motion digests of `motion_check.mjs` (the static geometry and the re-plan sequence), and Pocket's shell cache
+name with its pin in `tests/js/offline_check.mjs`. Changed pins: `client_check.mjs` (reading's indicator draws its
+book; body and eyes are pinned on `present`), the e2e indicator tests in `tests/e2e/test_presence.py` (listening in
+Pocket's navigation; all twelve in the gallery's indicator panel). State fixtures are unchanged.
+`tests/presence/character_check.mjs` holds the size, eye, face, ground, role and indicator rules for every scene.
+
+## Rollback
+
+Revert the L1 commits: the drawings, the roles and the indicator marks are data in `canonical.mjs`; the planner,
+validator and renderer read them only when a composition names them.

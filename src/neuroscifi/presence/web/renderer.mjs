@@ -64,14 +64,32 @@ export class Renderer {
     svg.append(this.figure);
   }
 
+  // The slots a view limited by `keep` draws: the scene's indicator marks when it names them (an activity scene: its
+  // object, as the indicator has always drawn it), else body and eyes, or a scene without eyes its first marks.
+  keeping(scene) {
+    if (!this.keep) return null;
+    const ind = scene?.indicator;
+    if (Array.isArray(ind) && ind.length) {
+      if (this.indFor !== ind) { this.indFor = ind; this.indSet = new Set(ind); }
+      return this.indSet;
+    }
+    return scene?.slots?.eyeL || !scene ? this.keep : this.keepWithoutEyes;
+  }
+  // A cropped view of a scene's indicator marks draws them at today's size (1 / indicatorScale; the crop frames them),
+  // so the stroke keeps today's proportion to the object.
+  zoom(scene) {
+    const k = this.crop && Array.isArray(scene?.indicator) && scene.indicator.length ? scene.indicatorScale : null;
+    return Number.isFinite(k) && k > 0 ? 1 / k : 1;
+  }
+
   // Draw engine positions (or, for a static scene, its resampled targets).
   draw(engine, { snap = true } = {}) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    const keep = engine.scene?.slots?.eyeL || !engine.scene ? this.keep : this.keepWithoutEyes;
+    const keep = this.keeping(engine.scene), f = this.zoom(engine.scene);
     for (const [name, s] of engine.slots) {
       const path = this.paths.get(name);
       const visible = s.pos && s.opacity > 0.02 && (!keep || keep.has(name));
-      const p = visible ? engine.view(s) : null;
+      const v = visible ? engine.view(s) : null, p = v && f !== 1 ? v.map((c) => c * f) : v;
       if (visible && this.crop) {
         for (let i = 0; i < p.length; i += 2) {
           const x = p[i], y = p[i + 1];

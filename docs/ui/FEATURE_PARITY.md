@@ -55,9 +55,9 @@ Everything NeuroSciFi's web pages let a person do, tell a person, or hold a pers
 | Owner console | 106 | 57 | 16 | 14 | 53 |
 | Pocket (phones and tablets) | 62 | 26 | 25 | 60 | 14 |
 | Phone setup page | 4 | 3 | 1 | 1 | 1 |
-| Presence gallery (development page) | 5 | 0 | 0 | 0 | 2 |
+| Presence gallery (development page) | 6 | 0 | 0 | 0 | 2 |
 | Only on the command line | 19 | — | — | — | — |
-| **All 399 rows** | **196** | **86** | **42** | **75** | **70** |
+| **All 400 rows** | **197** | **86** | **42** | **75** | **70** |
 
 Live regions are counted once each, under the app whose row records them first; the voice panel's and the Presence figure's regions belong to rows of both the console and Pocket.
 
@@ -263,8 +263,9 @@ A page for developers, opened from the console with its session key. It shows th
 | **Presence gallery**<br>`gallery.page` | the page · `presence/web/gallery.html:6` | A development page: after checking the console's session key it shows every Presence drawing; choose the page theme. | Owner | — | Opened from the console address /presence/gallery with the session key. | System · Control mode · its own page, no address in the apps |
 | **Tier A: canonical compositions**<br>`gallery.canonical` | the page · `presence/web/gallery.html:10` | See every hand-made Presence composition in light and dark. | Owner | — | — | System · Control mode · its own page, no address in the apps |
 | **Tier B: procedural compositions**<br>`gallery.procedural` | the page · `presence/web/gallery.html:12` | See compositions built from parts, at full size and at 32 pixels, and how their detail simplifies as the size shrinks. | Owner | — | — | System · Control mode · its own page, no address in the apps |
-| **Tier C: model-proposed drawing**<br>`gallery.model-proposed` | the page · `presence/web/gallery.html:18` | Ask the local model to propose a drawing for an idea, and see it checked and drawn. | Owner | — | — | System · Control mode · its own page, no address in the apps |
-| **Live harness**<br>`gallery.live` | the page · `presence/web/gallery.html:22` | Drive made-up states through the real drawing pipeline to test transitions and speed. | Owner | — | Not real activity. Without an id: “{activity}” (button). | System · Control mode · its own page, no address in the apps |
+| **Pocket's indicator of each activity scene**<br>`gallery.indicator` | the page · `presence/web/gallery.html:16` | See the small indicator Pocket draws for each activity scene, in light and dark. | Owner | — | — | System · Control mode · its own page, no address in the apps |
+| **Tier C: model-proposed drawing**<br>`gallery.model-proposed` | the page · `presence/web/gallery.html:20` | Ask the local model to propose a drawing for an idea, and see it checked and drawn. | Owner | — | — | System · Control mode · its own page, no address in the apps |
+| **Live harness**<br>`gallery.live` | the page · `presence/web/gallery.html:24` | Drive made-up states through the real drawing pipeline to test transitions and speed. | Owner | — | Not real activity. Without an id: “{activity}” (button). | System · Control mode · its own page, no address in the apps |
 
 ## Disclosures
 
@@ -703,7 +704,7 @@ The visible words of each application page, pinned as a digest in `page_words` (
 | `console/web/index.html` | 2009 | `405889838d8075b6` |
 | `pocket/web/index.html` | 696 | `a1290bd7839b96aa` |
 | `pocket/web/setup.html` | 377 | `e06997b3a4f9ed16` |
-| `presence/web/gallery.html` | 122 | `9c78e59ea7fd1bab` |
+| `presence/web/gallery.html` | 130 | `93bb1254cd1824c9` |
 
 ## Server addresses that no page uses
 

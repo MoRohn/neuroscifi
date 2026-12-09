@@ -4,7 +4,7 @@
 import { plan } from './planner.mjs';
 import { MotionEngine } from './motion.mjs';
 import { Renderer, createSvg } from './renderer.mjs';
-import { CANONICAL_NAMES, SYSTEM_NAMES } from './canonical.mjs';
+import { CANONICAL_NAMES, SYSTEM_NAMES, DOODLES } from './canonical.mjs';
 import { TEMPLATES } from './composer.mjs';
 import { ACTIVITIES, SIZES } from './contracts.mjs';
 import { Presence, expose } from './presence.mjs';
@@ -17,11 +17,12 @@ const INTENT = { condition: [], others: [], secondary: [], priority: 'foreground
 
 export function staticFigure(concept, { size = 'normal', spec = null, caption = concept } = {}) {
   const svg = createSvg();
-  // the indicator is drawn the way the app draws it (Presence.addIndicator): body and eyes, framed on them
+  // the indicator is drawn the way Pocket draws it: its renderer (Presence.addIndicator) on the header figure, which
+  // is compact, so it keeps what that scene names (an activity's object) or body and eyes, framed on them
   const renderer = new Renderer(svg, size === 'indicator' ? { keep: SIZES.indicator.slots, keepWithoutEyes: SIZES.indicator.objectSlots, crop: true } : {});
   const engine = new MotionEngine();
   engine.reduced = true;
-  const scene = plan({ ...INTENT, concept }, { size, spec });
+  const scene = plan({ ...INTENT, concept }, { size: size === 'indicator' ? 'compact' : size, spec });
   engine.setScene(scene, { instant: true });
   renderer.draw(engine);
   const fig = document.createElement('figure');
@@ -94,6 +95,7 @@ async function start() {
   fillPanels('a', [...CANONICAL_NAMES, ...SYSTEM_NAMES]);
   fillPanels('b', PROCEDURAL);
   fillPanels('t', PROCEDURAL, { size: 'compact' });   // Tier B at 32 px: the compact detail level
+  fillPanels('i', Object.keys(DOODLES), { size: 'indicator' });   // Pocket's 22 px indicator of each activity scene
   for (const theme of ['Light', 'Dark']) {
     $('s' + theme).replaceChildren(...['indicator', 'compact', 'normal', 'expanded'].map((size) => {
       const f = staticFigure('researching', { size, caption: size });

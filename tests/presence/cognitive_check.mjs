@@ -289,8 +289,10 @@ test('pure and deterministic', () => {
     for (const [name, f] of Object.entries(FIX)) {
       const a = interpret(clone(f.state), clone(f.local), f.now), b = interpret(clone(f.state), clone(f.local), f.now);
       ok(JSON.stringify(a) === JSON.stringify(b), `${name}: same input, same intent`);
-      const pa = plan(a), pb = plan(b);
-      ok(JSON.stringify(pa, (k, v) => (v instanceof Float64Array ? [...v] : v)) === JSON.stringify(pb, (k, v) => (v instanceof Float64Array ? [...v] : v)), `${name}: same intent, same plan`);
+      for (const size of ['normal', 'compact']) {   // compact too: Pocket's header figure, which its indicator draws
+        const pa = plan(a, { size }), pb = plan(b, { size });
+        ok(JSON.stringify(pa, (k, v) => (v instanceof Float64Array ? [...v] : v)) === JSON.stringify(pb, (k, v) => (v instanceof Float64Array ? [...v] : v)), `${name}: same intent, same plan at ${size}`);
+      }
       const st = clone(f.state);
       interpret(st, f.local, f.now);
       ok(JSON.stringify(st) === JSON.stringify(f.state), `${name}: the state is not changed`);

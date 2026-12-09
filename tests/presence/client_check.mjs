@@ -222,10 +222,14 @@ const still = life((en) => { en.vigor = 0; }, 4);
 ok(still.maxOff < 0.15, 'with no vigour (e.g. motion intensity at zero) the life layer adds nothing');
 const c = plan({ ...base, concept: 'reading' }, { size: 'compact' });
 ok(!c.slots.m3 && c.slots.a2?.visible === false && c.slots.body.visible, 'compact size drops fine detail');
-const ind = plan({ ...base, concept: 'reading' }, { size: 'indicator' });
+const ind = plan({ ...base, concept: 'present' }, { size: 'indicator' });
 ok(Object.entries(ind.slots).every(([k, s]) => s.visible === ['body', 'eyeL', 'eyeR'].includes(k)), 'indicator keeps body and eyes');
+const indRead = plan({ ...base, concept: 'reading' }, { size: 'indicator' });
+ok(Object.entries(indRead.slots).every(([k, s]) => s.visible === ['m0', 'm1', 'm2'].includes(k)), 'indicator of reading keeps its book, not the figure (ADR-114)');
 const indObj = plan({ ...base, concept: 'listening' }, { size: 'indicator' });
-ok(Object.entries(indObj.slots).every(([k, s]) => s.visible === ['body', 'm0', 'm1'].includes(k)), 'indicator of an object doodle keeps its first marks');
+ok(Object.entries(indObj.slots).every(([k, s]) => s.visible === ['m0', 'm1', 'm2'].includes(k)), 'indicator of an object scene keeps its object, the marks the scene names (ADR-114)');
+const indPlain = plan({ ...base, concept: 'responding' }, { size: 'indicator' });
+ok(Object.entries(indPlain.slots).every(([k, s]) => s.visible === ['body', 'm0', 'm1'].includes(k)), 'indicator of an eyeless scene that names none keeps body and its first marks');
 ok(SLOTS.length === 14, 'fixed slot pool');
 
 // ---- re-planning (presence.mjs commit): a new scene exactly when planKey changes

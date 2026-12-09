@@ -221,8 +221,8 @@
       "words": 377
     },
     "src/neuroscifi/presence/web/gallery.html": {
-      "words_sha256": "9c78e59ea7fd1bab34d6b94a244333f8789bdadfea29b26d23b16ebd29b80282",
-      "words": 122
+      "words_sha256": "93bb1254cd1824c99cbcdeb8a457281b7c79c4426370355d186a0daacadc055f",
+      "words": 130
     }
   },
   "vocabulary": {
@@ -7663,13 +7663,43 @@
       "check": null
     },
     {
+      "id": "gallery.indicator",
+      "app": "gallery",
+      "current": {
+        "view": null,
+        "section": "iLight",
+        "file": "src/neuroscifi/presence/web/gallery.html",
+        "line": 16
+      },
+      "label": "Pocket's indicator of each activity scene",
+      "capability": "See the small indicator Pocket draws for each activity scene, in light and dark.",
+      "note": "",
+      "controls": [
+        "h-i",
+        "iLight",
+        "iDark"
+      ],
+      "api": [],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "System",
+        "mode": "control",
+        "route": null
+      },
+      "kind": "destination",
+      "scripted": [],
+      "check": null
+    },
+    {
       "id": "gallery.model-proposed",
       "app": "gallery",
       "current": {
         "view": null,
         "section": "cForm",
         "file": "src/neuroscifi/presence/web/gallery.html",
-        "line": 18
+        "line": 20
       },
       "label": "Tier C: model-proposed drawing",
       "capability": "Ask the local model to propose a drawing for an idea, and see it checked and drawn.",
@@ -7712,7 +7742,7 @@
         "view": null,
         "section": "live",
         "file": "src/neuroscifi/presence/web/gallery.html",
-        "line": 22
+        "line": 24
       },
       "label": "Live harness",
       "capability": "Drive made-up states through the real drawing pipeline to test transitions and speed.",
