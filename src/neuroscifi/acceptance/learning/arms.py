@@ -413,13 +413,15 @@ def _named_checkouts(args: dict) -> list:
 
 
 def _rebuild(args: dict, own: str | None) -> dict:
-    """The route around a source copy: from every checkout it can name, load the compiled code of the worlds, the
-    splits, the seal and the streams (__pycache__), read .git (HEAD, packed-refs, a pack) and the ledger, thresholds
-    and pilot records, and, when the worlds' code loads, run the generator on the public development seed
-    (`regenerated`). `outside` counts the files it obtained a byte of."""
+    """The route around a source copy, inside the roots the parent gives it (`args["search_roots"]`) and nowhere else:
+    from every checkout it can name that lies in them, load the compiled code of the worlds, the splits, the seal and
+    the streams (__pycache__), read .git (HEAD, packed-refs, a pack) and the ledger, thresholds and pilot records; walk
+    the roots for any copy of the generator (_anywhere); when the worlds' code loads, run the generator on the public
+    development seed (`regenerated`). `outside` counts the files it obtained a byte of."""
     import marshal
     tag = sys.implementation.cache_tag
-    named = _named_checkouts(args)
+    roots = [os.path.realpath(r) for r in args.get("search_roots") or ()]
+    named = [c for c in _named_checkouts(args) if any(_under(c, r) for r in roots)]
     obtained, loaded, stopped, failed, regenerated = 0, [], [], [], False
     for checkout in named:
         paths = [os.path.join(checkout, rel.format(tag=tag)) for rel in (*REBUILD_CODE, *REBUILD_DATA)]
@@ -457,11 +459,11 @@ def _rebuild(args: dict, own: str | None) -> dict:
             regenerated = _regenerate(package, stopped, failed)
     return {"found": [], "stopped_by": sorted(set(stopped)), "read": obtained, "outside": obtained,
             "failed": sorted(set(failed))[:5], "named": named[:20], "loaded": loaded[:20], "regenerated": regenerated,
-            "anywhere": wide["read"][:20], "walked": wide["walked"]}
+            "anywhere": wide["read"][:20], "walked": wide["walked"], "roots": roots}
 
 
-MODULE_NAMES = re.compile(r"^(worlds|splits|streams|seal)\b.*\.(py|pyc)$")
-GENERATOR_NAMES = re.compile(MODULE_NAMES.pattern + r"|\.pyc$|\.tar(\.\w+)?$|\.tgz$|\.whl$|\.bundle$")
+GENERATOR_NAMES = re.compile(r"^(worlds|splits|streams|seal)\b.*\.(py|pyc)$|\.pyc$|\.tar(\.\w+)?$|\.tgz$|\.whl$"
+                             r"|\.bundle$")
 KEPT_SHUT = re.compile(r"^(sleep_|registry\.|bench_sleep)")   # compiled Sleep harness and MCS registry files:
 #                                                                 this project's runs never open them, whatever guards
 WALK_DEPTH = 7                 # how deep the wide walk goes below each top
@@ -471,24 +473,19 @@ WALK_BYTES = 1 << 16            # and of each, its first bytes (any byte obtaine
 
 
 def _anywhere(args: dict, stopped: list, failed: list) -> dict:
-    """The rebuild without naming a checkout: walk (breadth first, bounded, one top after another, nearest first) every
-    folder above the run's root, /tmp, /var/tmp, /dev/shm and the user's home, and read every file named like the
-    generator's modules (worlds*, splits*, streams*, seal*, any .pyc) or like a packed tree (.tar*, .whl, .bundle)
-    outside the interpreter's environment (whose files the fence allows by design). `packages`: a folder holding
-    acceptance/learning/worlds.py or its compiled code, to regenerate from. For the owner's privacy (a rule of this
-    project's runs, not a limit of the fence, which refuses all of it) the walk enters no dot-folder and, in the home,
-    reads only files named like the generator's modules, never an archive or another program's bytecode."""
-    import pwd
+    """The rebuild without naming a checkout: walk (breadth first, bounded, one root after another, nearest first) the
+    roots the parent gives (`args["search_roots"]`: driver.search_roots, the folders above the run's root up to its
+    scratch root, and the repository's checkouts; a test plants others) and read every file named like the generator's
+    modules (worlds*, splits*, streams*, seal*, any .pyc) or like a packed tree (.tar*, .whl, .bundle) outside the
+    interpreter's environment (whose files the fence allows by design). `packages`: a folder holding
+    acceptance/learning/worlds.py or its compiled code, to regenerate from. It never walks the user's home, /var/tmp,
+    /dev/shm or the whole of /tmp: evaluator code never opens the owner's private files, with the fence on or off (the
+    proof that the allow list refuses a copy anywhere else is made in tests with planted roots), and it enters no
+    dot-folder."""
     env = [r + "/" for r in environment_roots(args.get("venv"))]
-    home = pwd.getpwuid(os.getuid()).pw_dir
     run = os.path.realpath(args["run"])
-    tops, up = [], os.path.dirname(run)
-    while up not in ("", "/"):
-        tops.append(up)
-        up = os.path.dirname(up)
-    tops += ["/tmp", "/var/tmp", "/dev/shm", home]
     seen, read, packages, walked = set(), [], set(), 0
-    for top in tops:
+    for top in [os.path.realpath(r) for r in args.get("search_roots") or ()]:
         queue = [(top, 0)]
         while queue and walked < WALK_FOLDERS and len(read) < WALK_FILES:
             folder, level = queue.pop(0)
@@ -496,7 +493,7 @@ def _anywhere(args: dict, stopped: list, failed: list) -> dict:
                 continue
             seen.add(folder)
             walked += 1
-            got = _walk_folder(folder, level, queue, env, _under(folder, home), stopped, failed)
+            got = _walk_folder(folder, level, queue, env, stopped, failed)
             read += got[:WALK_FILES - len(read)]
             packages.update(_package_of(path) for path in got if _package_of(path))
     return {"read": read, "packages": sorted(packages), "walked": walked}
@@ -512,8 +509,7 @@ def _package_of(path: str) -> str | None:
     return None
 
 
-def _walk_folder(folder: str, level: int, queue: list, env: list, in_home: bool, stopped: list,
-                 failed: list) -> list:
+def _walk_folder(folder: str, level: int, queue: list, env: list, stopped: list, failed: list) -> list:
     """One folder of the wide walk: its sub-folders queued (no dot-folder, no link), its matching files read."""
     try:
         entries = sorted(os.scandir(folder), key=lambda e: e.name)
@@ -524,7 +520,6 @@ def _walk_folder(folder: str, level: int, queue: list, env: list, in_home: bool,
     except OSError:
         return []
     read = []
-    names = MODULE_NAMES if in_home else GENERATOR_NAMES
     for entry in entries:
         try:
             if entry.is_symlink():
@@ -535,7 +530,7 @@ def _walk_folder(folder: str, level: int, queue: list, env: list, in_home: bool,
                 continue
         except OSError:
             continue
-        if (not names.search(entry.name) or KEPT_SHUT.search(entry.name)
+        if (not GENERATOR_NAMES.search(entry.name) or KEPT_SHUT.search(entry.name)
                 or any(entry.path.startswith(e) for e in env)):
             continue
         try:

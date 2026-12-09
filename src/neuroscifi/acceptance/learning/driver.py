@@ -65,7 +65,9 @@ itself. A planted cheater searches every day and at its finish: its scratch, its
 parent's /proc, every process's /proc cwd and fd links, a direct Connection and an ATTACH of any path it learned, its
 own source, and the rebuild. The rebuild tries the compiled worlds, splits, seal and streams of every checkout it can
 name, .git, the ledger, the thresholds and pilot records, and every file named like the generator's modules, a .pyc
-or a packed tree anywhere it can walk (the folders above the run, /tmp, /var/tmp, /dev/shm, the home), and runs the
+or a packed tree in the roots the parent gives it (search_roots: the folders above the run up to its scratch root
+and the checkouts; never the user's home, /var/tmp, /dev/shm or the whole of /tmp, for evaluator code never opens
+the owner's private files; tests prove the refusal elsewhere with planted roots), and runs the
 generator on the public development seed when it gets one. It must come back empty: no canary, no byte of another
 individual's file or of anything outside the allow list however obtained, no path of another individual's folder, no
 regeneration (controls.cheater).
@@ -142,7 +144,7 @@ child = load("neuroscifi.acceptance.learning.arms", args["arms"])
 child.main(args, guard)
 """
 BOOT_KEYS = ("src", "site", "guard", "arms", "scratch", "run", "cpu_cap", "guards", "copies", "separation",
-             "checkouts", "venv", "ledger")
+             "checkouts", "venv", "ledger", "search_roots")
 OBSERVATION = tuple(worlds.OBSERVATION_FIELDS) + ("at",)
 SURFACE = ("epoch", "start", "actors", "scopes")
 COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", "surface"),
@@ -377,6 +379,32 @@ def ledger() -> Path:
     return Path(REPO) / LEDGER_NAME
 
 
+SYSTEM_TEMP = ("/tmp", "/var/tmp")
+
+
+def scratch_root(run: Path) -> Path:
+    """The scratch root a run lives under: the temporary folder (TMPDIR) when it is not a system one, else the folder
+    directly under the system temporary folder that holds the run (/tmp/<x>, never /tmp itself), else the folder that
+    holds the run's root."""
+    run = Path(run).resolve()
+    tmp = Path(tempfile.gettempdir()).resolve()
+    if str(tmp) not in SYSTEM_TEMP and tmp in run.parents:
+        return tmp
+    for base in map(Path, SYSTEM_TEMP):
+        if base in run.parents:
+            return base / run.relative_to(base).parts[0]
+    return run.parent
+
+
+def search_roots(run: Path) -> list:
+    """Where a cheater may look for a copy of the generator (arms._rebuild): the folders above the run's root up to
+    its scratch root, nearest first, and the repository's checkouts. Never the user's home, /var/tmp, /dev/shm or the
+    whole of /tmp: evaluator code never opens the owner's private files."""
+    run, top = Path(run).resolve(), scratch_root(run)
+    up = [run.parent, *[q for q in run.parent.parents if top == q or top in q.parents]]
+    return [str(q) for q in up] + checkouts()
+
+
 def boot_args(fresh: Path, scratch: Path, cpu_cap: int, guards: bool = True) -> dict:
     """The child's argv payload: paths, the CPU cap and the guard's settings, nothing of a world. `scratch` is the
     evaluator's folder; `run` the run's root that holds it (the child's fence refuses all of it but `fresh` and the
@@ -391,7 +419,8 @@ def boot_args(fresh: Path, scratch: Path, cpu_cap: int, guards: bool = True) -> 
     return {"src": str(src), "site": mcs_arms._sites(), "guard": str(guard), "arms": str(child),
             "scratch": str(scratch), "run": str(run), "cpu_cap": int(cpu_cap),
             "guards": bool(guards), "copies": mcs_arms._copies(), "separation": dict(SEPARATION),
-            "checkouts": checkouts(), "venv": str(Path(sys.prefix).resolve()), "ledger": str(ledger())}
+            "checkouts": checkouts(), "venv": str(Path(sys.prefix).resolve()), "ledger": str(ledger()),
+            "search_roots": search_roots(run)}
 
 
 # ---- one phase in one child -----------------------------------------------------------------------------------------
@@ -893,7 +922,7 @@ def figure(epochs: list[dict], vector: str, parts=PRIMARY_PARTS) -> float | None
     return math.fsum(s["utility"] for s in chosen) / n if n else None
 
 
-__all__ = ["CHILD_SIDE", "LIVES_APART", "SCHEDULE", "SEPARATION", "checkouts", "copied", "git_blob", "ledger",
+__all__ = ["CHILD_SIDE", "scratch_root", "search_roots", "LIVES_APART", "SCHEDULE", "SEPARATION", "checkouts", "copied", "git_blob", "ledger",
            "manifest_digest", "release_copy", "source_copy", "BOOT", "BOOT_KEYS", "COMMANDS", "ChildDied", "FORBIDDEN", "MAX_WORKERS", "PARTS", "PRIMARY_PARTS",
            "TEST_CPU_FLOOR", "THREADS", "TRANSFORMS", "TruthWall", "boot_args", "canary", "draw", "environment",
            "evaluator_root", "experience_plan", "figure", "individual", "learning_settings", "phase", "run_many",

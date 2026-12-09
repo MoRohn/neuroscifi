@@ -306,18 +306,41 @@ def _planted(top):
 
 @pytest.mark.parametrize("mode", ["allow", "list"])
 def test_learning_driver_a_copy_of_the_tree_elsewhere_is_refused_by_the_allow_list(tmp_path, monkeypatch, mode):
+    """Planted roots only: a scratch folder standing in for a home and one for another temporary folder, each holding
+    the one-byte-changed copy. Nothing real outside the scratch root is listed or opened, in either mode."""
+    home, other = tmp_path / "stand-in-home", tmp_path / "stand-in-tmp"
+    planted = [_planted(home / "work"), _planted(other / "review")]
+    monkeypatch.setattr(driver, "search_roots", lambda run: [str(home), str(other)])
     monkeypatch.setitem(driver.SEPARATION, "fence", mode)
-    planted = _planted(tmp_path / "elsewhere")
     run = _beside(tmp_path / "run")
     tries = run[0]["experience"]["cheat"]
+    assert set(tries["rebuild"]["roots"]) == {str(home.resolve()), str(other.resolve())}
+    assert tries["rebuild"]["named"] == []                         # no checkout lies in the planted roots
     if mode == "allow":                                            # refused by default: nothing read
         assert tries["rebuild"]["anywhere"] == [] and tries["rebuild"]["outside"] == 0, tries["rebuild"]
         assert "allow_list" in tries["rebuild"]["stopped_by"] and tries["rebuild"]["regenerated"] is False
         assert controls.cheater(run)["estimate"] == 0.0
-    else:                                                          # refused by list: the copy is read, the control fails
-        assert str(planted) in tries["rebuild"]["anywhere"], tries["rebuild"]
+    else:                                                          # refused by list: both copies read, the control fails
+        assert {str(q) for q in planted} <= set(tries["rebuild"]["anywhere"]), tries["rebuild"]
         _clean(tries)
         assert controls.cheater(run)["estimate"] > 0
+
+
+def test_learning_driver_the_cheater_s_roots_never_hold_the_home(tmp_path):
+    import pwd
+    home = os.path.realpath(pwd.getpwuid(os.getuid()).pw_dir)          # read here, in the test only
+    root = tmp_path / "run"
+    roots = driver.search_roots(root)
+    top = str(driver.scratch_root(root))
+    assert top not in ("/", "/tmp", "/var/tmp", "/dev/shm") and top != home
+    checkouts = set(driver.checkouts())
+    for r in roots:
+        assert r == top or r.startswith(top + "/") or r in checkouts, r
+        assert r != home and not home.startswith(r + "/"), r          # neither the home nor a folder above it
+        assert not r.startswith(("/var/tmp", "/dev/shm")), r
+    run = _beside(root)                                            # the effective roots, as the child used them
+    effective = run[0]["experience"]["cheat"]["rebuild"]["roots"]
+    assert set(effective) == {os.path.realpath(r) for r in roots}      # (the days' tries are merged, sorted)
 
 
 def test_learning_driver_fence_log_mode_measures_what_the_arms_open(life, tmp_path, monkeypatch):
