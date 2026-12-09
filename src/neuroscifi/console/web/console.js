@@ -3,7 +3,7 @@
 // The header, the menu and the router are the shared shell's (presence/web/shell.mjs), mounted by
 // presence/web/console-boot.mjs, which hands this module's hooks to it (`intercept`, `onRoute`, `attach` below).
 // The ask box on Presence and Research is the shared one (presence/web/ask.mjs), through its console adapter.
-import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs';
+import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs'; import { drawAnswer } from './presence/answer-frame.mjs';
 import { TASK_LABELS, TERMINAL, isActive, taskLabel, taskTone, originLabel, historyItem, historyFoot, HISTORY_LIST, NO_WORKER } from './history.mjs';
 
 // Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
@@ -1606,7 +1606,7 @@ function modelAnswerLabel(x) {
   return `Written by ${who ?? 'the local model'} from the collected evidence. Each sentence was checked against its cited sources; single-source statements are marked.`;
 }
 
-function reasoningBlock(r) {
+function reasoningBlock(r, framed = false) {   // framed: the answer's frame above holds the heading and the list
   const x = r.reasoning;
   if (!x) return [];
   if (x.generated_by === 'template' || !x.answer?.length) {
@@ -1616,9 +1616,9 @@ function reasoningBlock(r) {
       h('p', { class: 'msg warn', id: 'reasoningLabel', 'data-generated-by': 'template' }, badge('Extractive summary (template)', 'neutral'), ` ${x.label}`),
       x.reason ? technical(h('p', { text: `Why: ${x.reason}` })) : null];
   }
-  const out = [h('h4', { text: 'Answer' }),
+  const out = [framed ? null : h('h4', { text: 'Answer' }),
     h('p', { class: 'sub', id: 'reasoningLabel', 'data-generated-by': x.generated_by }, badge('Model-written summary', 'info'), ` ${modelAnswerLabel(x)}`),
-    h('ol', { class: 'answers', id: 'modelAnswer' }, x.answer.map((s) => h('li', {}, h('p', { class: 'generated', text: s.text }),
+    framed ? null : h('ol', { class: 'answers', id: 'modelAnswer' }, x.answer.map((s) => h('li', {}, h('p', { class: 'generated', text: s.text }),
       h('p', { class: 'answermeta' }, citeLinks(s.citations), ' ',
         Object.entries(s.states ?? {}).map(([id, st]) => badge(`${id}: ${statusText(st)}`, st === 'corroborated' || st === 'supported' ? 'ok' : 'neutral')),
         s.flag ? badge(`self-check flagged: ${s.flag.problem.replace(/_/g, ' ')} (not confirmed by the checks)`, 'neutral') : null))))];
@@ -1885,7 +1885,7 @@ function renderReport(t) {
   const head = [
     h('h3', { class: 'question', text: t.objective }),
     h('p', { class: 'badges' }, own, live, memory,
-      `${own || live || memory ? ' ' : ''}${modeLabel(t.mode)} · ${originLabel(t)} · created ${fmtTime(t.created_at)}${t.finished_at ? ` · finished ${fmtTime(t.finished_at)}` : ''}`),
+      `${own || live || memory ? ' ' : ''}${modeLabel(t.mode)} · ${originLabel(t)} · created `, h('time', { class: 'nowrap', text: fmtTime(t.created_at) }), t.finished_at ? ' · finished ' : null, t.finished_at ? h('time', { class: 'nowrap', text: fmtTime(t.finished_at) }) : null),
     t.cancel_requested && isActive(t) ? h('p', { class: 'msg busy', text: 'Cancel requested: the run stops before its next network request.' }) : null,
     workerMissing(t) ? queuedHint() : null,
     isActive(t) && t.worker_alive === false
@@ -2030,8 +2030,8 @@ function plainLimitation(text, r) {
 
 function reportBody(r, t) {
   const modelAnswer = r.reasoning && r.reasoning.generated_by !== 'template' && r.reasoning.answer?.length;
-  const out = [...reasoningBlock(r), h('h4', { text: modelAnswer ? 'Extractive summary (quoted evidence)' : 'Answer' }),
-    h('ol', { class: 'answers' }, (r.answer ?? []).map((a, i) => answerItem(a, r, i, t)))];
+  const frame = answerFrame(r, t), doc = frame?.form === 'document', out = [...(doc ? [] : frame?.nodes ?? []), ...reasoningBlock(r, Boolean(frame) && !doc), h('h4', { text: modelAnswer ? 'Extractive summary (quoted evidence)' : 'Answer' }),
+    h('ol', { class: 'answers' }, (r.answer ?? []).map((a, i) => answerItem(a, r, i, t))), ...(doc ? frame.nodes : [])];   // the document form's trust line and cautions: under the answer, never above it
   const claims = (r.sources ?? []).length > 0;
   if (r.verdict && claims) out.push(...verdictBlock(r), cautionLine(t?.caution?.verdict, 'caution-verdict'));
   if (r.comparison?.rows?.length) {
@@ -3523,6 +3523,16 @@ function loadSleep() {
                 ApiError, h, view: () => state.view, offline: () => state.offline };
   import('/sleep.mjs').then((m) => m.show(ctx))
     .catch((error) => { fill($('sleepCard'), h('p', { class: 'msg error', text: `The Sleep card could not load: ${errorText(error)}` })); });
+}
+
+// LIVING S2b-2 (ADR-116): the answer's frame (presence/answer-frame.mjs) above today's report sections: the form the
+// answer model chose, with this page's own model-answer list as its body, one trust line and the cautions in words;
+// null (anything the frame cannot draw) leaves today's report exactly. Defined here at the end so that no line above
+// it moves.
+function answerFrame(r, t) {
+  const x = r.reasoning, model = Boolean(x && x.generated_by !== 'template' && x.answer?.length);
+  return drawAnswer(t, 'console', { h, cite: citeLinks, actions: { 'research-web': () => askBox?.research(t.objective) },
+    list: () => reasoningBlock(r).find((n) => n?.id === 'modelAnswer') ?? null, listCount: model ? x.answer.length : 0 });
 }
 
 // LIVING S3a (ADR-119; the owner's answer 2 of 2026-12-08): Web settings are on Privacy and web, Monitors is a page

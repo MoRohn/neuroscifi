@@ -9551,6 +9551,84 @@ report's room). The row is the list's own, drawn as before S1, so it is left as 
 Revert the package's commits: the thread is additive in the view model (`line` is unchanged), and the removed
 markup and labels are restored with the commits that removed them.
 
+# ADR-116 The answer's frame: one shared module draws the form the answer model chose, above every section of today's report ("stage open"). R
+
+Status: accepted, 2026-12-09, on branch `living`, package LIVING S2b-2. Design: `.omc/handoffs/living/DESIGN_SURFACES.md`
+SD-3, §5 V2-5..V2-8 and §6 V3-2..V3-6; brief `BRIEF_S2B2.md`. The owner's question 7.1 (may the sections under the
+answer be closed by default?) is not answered: this is the stage that needs no answer.
+
+## Context
+
+The answer model (`presence/web/answer-model.mjs`, S2a and S2b-1) chooses a report's form by fixed rules over its
+fields (verdict, compare, memory, brief, findings, document) and composes a validated response
+(`nsf.response/1`) with a trust line and the cautions in words; no page drew it. The console (`console.js`
+reportBody) and Pocket (`research-ui.mjs` show) each drew every report in one fixed order, in their own code.
+
+## Decision
+
+1. **One shared module draws the response**: `presence/web/answer-frame.mjs` `drawAnswer(task, source, {h, cite,
+   actions, list, listCount})`, served by the console and Pocket (precached by Pocket). It reads facts with the
+   source's adapter, composes, validates, and draws one block type or caution per function, as text nodes and the
+   page's own components: its element builder `h`, its citation marks `cite` (links to its own `#src-n` or
+   `#rsrc-n` only), the actions it already offers, and its own model-answer list (`#modelAnswer`, `#rmodelanswer`,
+   as today's code draws it: the claim labels, states and self-check words stay the page's). The frame never parses
+   or writes markup, sets no style, makes no link of its own, and uses only the answer model's words and five fixed
+   words of its own (`WORDS`: Answer, n more, Aspect, the empty cell's dash, an item's two "not known here" sentences).
+2. **Today's report whenever the frame cannot draw**: no report, a response that fails `validateResponse`, a form or
+   block type it has no drawing for, a list that does not hold exactly the response's sentences, compose's own
+   fallback (`invalid-response`, `invalid-facts`), or any throw return null, and the page draws today's report
+   exactly. The person never sees a broken frame.
+3. **Stage open** (`STAGE = 'open'`): the frame stands above today's report and replaces nothing but the model
+   answer's list and its heading, which become the form's body; every section of today's report follows, visible,
+   in today's order (verdict, comparison, the model label and notes, the extractive answer, contradictions, limits,
+   freshness, sources, review link; Budget and usage, Evidence and Technical detail closed as today). The verdict
+   sentence, the comparison and the model label therefore show twice (owner question 7.2, not built). For the
+   document form the frame is the trust line and the cautions only, placed under the report's answer list so that
+   nothing comes before the answer (reader fix 6).
+4. **The forms**: verdict, the model's sentence with the word in `strong` and the contradictions in the same
+   sentence, its citations, then the sentences (not one that only restates the checked claim) and the items;
+   compare (on the console only: Pocket's comparison is the owner's open point O-S3, its compare form waiting for
+   its signed shape, so the frame returns null there and Pocket shows today's report), the conclusion sentence above
+   a real table (caption, column heads, one row head per aspect, citations in
+   cells, an empty side said in words: "The sources read say nothing about this for <item>."); memory, the
+   sentences and, on the console only, "Research this on the web now" (the ask box's research path, as the
+   stored-history answer's button), its trust line only "From a saved copy last checked on <day>, not checked now."
+   (the day from the cited cached sources' `retrieved_at`, left out when any is missing; no counts or checks) and
+   the cache caution not repeated; brief, the sentences in reading type; findings, the sentences and the items each
+   with its own cautions in words. A sentence that cites one source is marked "Cites one source." (the mark the
+   model label promises), and the gaps caution says the gaps themselves ("Missing from the evidence: ...") or is
+   left out (reader fixes 1-5).
+5. **The cautions**: every severe one in words, always; mild ones three at a time, the rest behind one "n more"
+   button (`aria-expanded`), and only those whose facts the page's own sections below always say (`SHOWN_BELOW`:
+   on the console the source flags, Limitations and Uncertainties; on Pocket "Undated" and Limitations, so Pocket
+   folds too, only those two). Any other mild caution is shown on top. Severe rows come first in the table and
+   validateResponse refuses any other order, so none is ever behind "n more". Pocket's citations now move the focus
+   to their source, as the console's do, each leaving one history entry so that Back returns to the citation.
+
+## Alternatives rejected
+
+- **The frame drawing the sentences from the response** (its own list). Rejected: the response does not carry the
+  claim labels or the self-check's problem word that today's list shows, so they would be lost; the page's own
+  list keeps them, and the frame checks it holds the same sentences.
+- **Closing the sections under the answer** (SD-3, R2, O-S2). Not built: it puts visible content behind a
+  disclosure, the owner's question 7.1.
+- **Moving the console's presenter registry** (`console/web/workspace.mjs`) into presence/web. Rejected: it carries
+  the console's artifact viewers; it stays the one registry. No page passes it a `draw.report` today (the code, not
+  the brief), so nothing there changes; a page that does would pass `renderReport`, which draws the frame.
+
+## Consequences
+
+A report's first screen holds the answer in its form, the trust line and the cautions before the evidence; nothing
+that showed is gone or closed. The verdict, the comparison and the model label show twice until the owner answers
+7.2. With no language model every report is the document form (V3-6). The frame does not draw the evidence map
+(S2c), history (S3b), Pocket's compare form or a timeline (O-S3, the owner's open point: a comparison on Pocket is
+today's report), charts or illustrations (O-S4).
+
+## Rollback
+
+Revert the package's commits: the pages call `drawAnswer` in one place each (console.js reportBody, research-ui.mjs
+frameAbove) and draw today's report when it returns null.
+
 # ADR-119 The Research page's four management cards move to System and Mind pages. R
 
 Status: accepted, 2026-12-09, on branch `living` (package S3a); the owner's decision (answer 2 of 2026-12-08,

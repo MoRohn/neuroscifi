@@ -161,8 +161,9 @@ eq(['failed', 'partial', 'cancelled'].map((status) => A.fromTask(task({ status, 
     'Reading · cancelling', 'T1: "· cancelling" with it');
   eq(badges(report({ id: 'A', objective: 'q', status: 'reading', mode: 'quick', created_at: 1 }, false)).length, 1, 'one status word');
   // homes the report keeps whatever the line says (the kind, who asked and the times; the counts and the budget)
-  const all = (nodes) => JSON.stringify(nodes);
-  const kept = all(report({ id: 'A', objective: 'q', status: 'completed', mode: 'quick', created_at: 1, result: {} }, true));
+  // the line read as text: the dates sit in their own no-wrap elements (LIVING S2b-2)
+  const text = (n) => typeof n === 'string' ? n : n ? (n.attrs?.text ?? '') + (n.kids ?? []).map(text).join('') : '';
+  const kept = text(report({ id: 'A', objective: 'q', status: 'completed', mode: 'quick', created_at: 1, result: {} }, true).find((n) => n && n.attrs.class === 'badges'));
   ok(kept.includes('Quick lookup · Asked here · created 1970-01-01 00:00:01 UTC'),
     'console: the kind, who asked, the times stay in the report');
   ok(/usageBlock\(t\)/.test(fn('renderReport')), 'console: the counts and the budget stay in the report (usageBlock)');

@@ -2929,7 +2929,7 @@
       },
       "label": "Report",
       "capability": "Follow a task's progress and read its report, every sentence quoted from or computed from a cited source, and review its evidence.",
-      "note": "Since LIVING S1 (owner decision LIVING-ANSWERS 3) the task's status badge and its five stage pills are the ask box thread's, about the page's focus task (the question sent here, or the report open): its sentence, its step and one mark per page so far, and Details opening the stages (with \"nothing is estimated\"), the counts, who asked, the kind and why, and the budget. The ended focus task's line stays until a new question or another task (no Dismiss). A report the line does not speak for (another task is the focus, a report the page drew without the person opening it, or a message on the line) shows its own status badge. Its status region ask:say (row console.research.ask) says each stage once.",
+      "note": "Since LIVING S1 (owner decision LIVING-ANSWERS 3) the task's status badge and its five stage pills are the ask box thread's, about the page's focus task (the question sent here, or the report open): its sentence, its step and one mark per page so far, and Details opening the stages (with \"nothing is estimated\"), the counts, who asked, the kind and why, and the budget. The ended focus task's line stays until a new question or another task (no Dismiss). A report the line does not speak for (another task is the focus, a report the page drew without the person opening it, or a message on the line) shows its own status badge. Its status region ask:say (row console.research.ask) says each stage once. Since LIVING S2b-2 (ADR-116) the report opens with the answer's frame (presence/web/answer-frame.mjs, stage open): for a model-written answer the form the answer model chose (a verdict sentence, a comparison table with its conclusion above it, from memory with a trust line that says it is a saved copy not checked now, a short answer or findings) with the heading Answer and the model answer's own list (#modelAnswer) as its body; then, for every report, one trust line and the cautions in words, mild ones after the first three behind \"n more\" only where the report's own sections below say the same fact; then every section of before, visible, in its order; for a document the trust line and cautions stand under its answer list instead. A report the frame cannot draw is drawn as before. In the memory form \"Research this on the web now\" sends the question again, as the stored-history answer's button does (console.research.ask.web-now).",
       "controls": [
         "reportCard",
         "report",
@@ -2978,6 +2978,16 @@
           "role": "button",
           "name": "Details",
           "in": "src/neuroscifi/presence/web/ask-state.mjs"
+        },
+        {
+          "role": "button",
+          "name": "{n} more",
+          "in": "src/neuroscifi/presence/web/answer-frame.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Research this on the web now",
+          "in": "src/neuroscifi/presence/web/answer-model.mjs"
         }
       ],
       "check": null,
@@ -6695,7 +6705,7 @@
       },
       "label": "One answer",
       "capability": "Read one answer with its stage, evidence review and sources; take over, hand off, accept or release the research session between devices.",
-      "note": "The answer's buttons are built by research-ui.mjs after the answer loads. Since LIVING S1 (owner decision LIVING-ANSWERS 4) the stage, Cancel research and \"Who drives this research\" are the ask box thread's, about the page's focus task (the one this page last sent or opened): the stage word, the step and one mark per page so far on the line; Cancel research (the only one, ask-state.mjs) beside it, and on the line of a question waiting on the device; the card's own Cancel research and Continue research only while its task is not the focus task, so each shows once; Details opening the stages, the counts and who drives it with its hand-off controls (still built by research-ui.mjs); Accept hand-off on the line itself while a hand-off is offered. While the line does not speak for the card's task (another task is the focus, or a message stands on the line) the card shows the stage line of before S1 (researchcardstage); it is a status region only while the card's task is not the focus task (between an accepted Send and its openTask, or for good when that research_get fails), so each stage is said by one region: the card's then, the thread's status region ask:say (row pocket.research.ask) or the entity's for the focus task.",
+      "note": "The answer's buttons are built by research-ui.mjs after the answer loads. Since LIVING S1 (owner decision LIVING-ANSWERS 4) the stage, Cancel research and \"Who drives this research\" are the ask box thread's, about the page's focus task (the one this page last sent or opened): the stage word, the step and one mark per page so far on the line; Cancel research (the only one, ask-state.mjs) beside it, and on the line of a question waiting on the device; the card's own Cancel research and Continue research only while its task is not the focus task, so each shows once; Details opening the stages, the counts and who drives it with its hand-off controls (still built by research-ui.mjs); Accept hand-off on the line itself while a hand-off is offered. While the line does not speak for the card's task (another task is the focus, or a message stands on the line) the card shows the stage line of before S1 (researchcardstage); it is a status region only while the card's task is not the focus task (between an accepted Send and its openTask, or for good when that research_get fails), so each stage is said by one region: the card's then, the thread's status region ask:say (row pocket.research.ask) or the entity's for the focus task. Since LIVING S2b-2 (ADR-116) the answer opens with the same frame as the console's (stage open): for a model-written answer the form the answer model chose, with the heading Answer and the model answer's own list (#rmodelanswer) as its body; one trust line and the cautions in words (\"n more\" only for undated sources and limitations, which the card says below); then every section of before, visible, in its order. A comparison is shown as before (the owner's open point O-S3). Pocket offers no research from memory. A citation moves the focus to its source; Back returns to it. A report the frame cannot draw, and a saved copy in the shape before S2b-1, are drawn as before or as the document form.",
       "controls": [
         "researchview",
         "researchq",
@@ -6785,6 +6795,11 @@
           "role": "button",
           "name": "Details",
           "in": "src/neuroscifi/presence/web/ask-state.mjs"
+        },
+        {
+          "role": "button",
+          "name": "{n} more",
+          "in": "src/neuroscifi/presence/web/answer-frame.mjs"
         }
       ],
       "check": null,

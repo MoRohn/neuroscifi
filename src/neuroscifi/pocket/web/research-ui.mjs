@@ -8,7 +8,7 @@ import {liveRows} from "./field-model.mjs";
 import * as nodeKey from "./node-key.mjs";
 import * as outbox from "./outbox.mjs";
 import {mountPocketAsk,keeps,outcomeOfError} from "./ask-pocket.mjs";
-import { agentText } from "./presence/agent.mjs";
+import { agentText } from "./presence/agent.mjs"; import { drawAnswer } from "./presence/answer-frame.mjs";
 const $=id=>document.getElementById(id);
 const TERMINAL=["completed","partial","failed","cancelled"], STAGES=["discovering","reading","evaluating","synthesizing"];
 // Labels shared with the console (U-21): stages and statuses as the console's TASK_LABELS.
@@ -325,7 +325,7 @@ async function drain(asked){
 window.addEventListener("beforeunload",e=>{if(tabOutbox.length){e.preventDefault();e.returnValue="";}});
 function cites(numbers){
   const span=node("span",null,"cites");
-  for(const n of numbers){const a=node("a","["+n+"]");a.href="#rsrc-"+n;a.ariaLabel="Source "+n;span.append(" ",a);}
+  for(const n of numbers){const a=node("a","["+n+"]");a.href="#rsrc-"+n;a.ariaLabel="Source "+n;a.onclick=e=>{const to=$("rsrc-"+n);if(to){e.preventDefault();history.pushState(history.state,"",location.href);to.scrollIntoView({block:"center"});to.focus();}};span.append(" ",a);}
   return span;
 }
 function list(title,items,view){
@@ -420,7 +420,7 @@ function show(t,saved=false){
     if(r.freshness?.class)view.append(node("p","Freshness: "+r.freshness.class+(r.freshness.satisfied?" · recent enough":" · may be out of date"),"rfresh"));
     view.append(node("h4","Sources"));const ol=node("ol",null,"rsources");
     for(const s of r.sources||[]){
-      const li=node("li");li.id="rsrc-"+s.n;
+      const li=node("li");li.id="rsrc-"+s.n;li.tabIndex=-1;
       const href=safeUrl(s.url), title=s.title||s.domain||s.url;
       if(href){const a=node("a",title);a.href=href;a.rel="noopener noreferrer";a.target="_blank";li.append(a);}else li.append(node("span",title));
       li.append(node("small",[s.domain,day(s.published_at)?"Published "+day(s.published_at):"Undated",
@@ -428,7 +428,7 @@ function show(t,saved=false){
       if(s.retrieval_mode==="cache"||s.retrieval_mode==="live")li.append(node("span",s.retrieval_mode==="cache"?"From cache":"Live","badge"));
       ol.append(li);
     }
-    view.append(ol);
+    view.append(ol);frameAbove(t,r,view);
   }else if(!saved)view.append(node("p",active(t)?agentText("The report appears here when {agent} finishes."):"No report was produced."));
   const actions=node("div",null,"buttons");
   if(r&&"speechSynthesis" in window&&spoken(r).length){
@@ -1081,3 +1081,22 @@ document.addEventListener("pocketcaps",()=>pocketAsk.setVoice(window.pocketCaps?
 // Back online: the first send is the check that the Spark answers (one request; out of reach, it waits again).
 window.addEventListener("online",()=>{buttons();if(heldBy!=="spark")drain();});window.addEventListener("offline",buttons);
 drawSaved();drawOutbox();
+// LIVING S2b-2 (ADR-116): the answer's frame (presence/answer-frame.mjs) above the report as drawn: the form the answer
+// model chose, with the model answer's list (#rmodelanswer, moved, with its heading left out) as its body, one trust
+// line and the cautions in words; anything the frame cannot draw leaves the report exactly as drawn. Defined here at
+// the end so that no line above it moves.
+function frameAbove(t,r,view){
+  const list=view.querySelector("#rmodelanswer"), at=list&&[list.parentNode,list.nextSibling];
+  const framed=drawAnswer(t,"pocket",{cite:cites,list:()=>list,listCount:list?list.children.length:0});
+  if(!framed){if(list&&!view.contains(list))at[0].insertBefore(list,at[1]);return;}
+  if(framed.form!=="document"){const head=$("rmodellabel")?.previousElementSibling;if(head?.tagName==="H4"&&head.textContent==="Answer")head.remove();}
+  // the document form's trust line and cautions go under the answer (the "Answer" heading and its quoted items and
+  // cautions), never above it; every other form opens the card
+  let under=null;
+  if(framed.form==="document"){
+    const head=[...view.querySelectorAll("h4")].find(x=>x.textContent==="Answer");
+    if(head){under=head.nextElementSibling;while(under&&(under.tagName==="BLOCKQUOTE"||under.tagName==="P"&&(!under.className||under.className==="rcaution")))under=under.nextElementSibling;}
+  }
+  const savedLine=view.querySelector(".rsaved");
+  view.insertBefore(framed.nodes[0],under||(savedLine?savedLine.nextSibling:view.firstChild));
+}
