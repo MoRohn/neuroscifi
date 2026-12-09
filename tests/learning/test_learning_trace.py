@@ -1,0 +1,408 @@
+"""learning/trace.py: one trace per decision in learned-v1's regions while learning observes or proposes, none and no
+read of a learning table while it is off; rules-v1 and information-v1 decide bit for bit as on main with learning off
+and as with learning off at observe; settlement by hand (spec 15.1, 16.2, 16.3 and the lead's two additions): the
+owner's answers, a change the owner confirmed reaching back over an act, the window, a reference request informative,
+uninformative or unanswered, and reference readings as a second source of an act's outcome."""
+import importlib.util
+import io
+import json
+import logging
+from pathlib import Path
+import re
+import subprocess
+import tarfile
+
+import pytest
+
+import learning_worlds as worlds
+from neuroscifi.instance import evidence, executive, store
+from neuroscifi.learning import config, record, trace
+from neuroscifi.learning import rule as seam
+
+HEAD_27 = "788cc4dd"        # main before the RECURSIVE programme
+MCS_TESTS = Path(__file__).resolve().parents[1] / "mcs"
+T0 = 1_800_000_000.0
+DAY = 86_400.0
+E = "desk"
+WORLDS = 20
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, MCS_TESTS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def born(mode="observe", sources="owner"):
+    db = store.create(":memory:", T0)
+    if mode != "off" or sources != "owner":
+        config.save(db, config.LearningConfig(mode=mode, settle_sources=sources), T0, by="owner:cli")
+    evidence.start_epoch(db, E, T0)
+    return db
+
+
+def add(db, channel, root, corrected, n=1):
+    """n readings of `root` whose corrected value (bit XOR action) is `corrected`; returns the last seq."""
+    seq = None
+    for _ in range(n):
+        k = db.execute("SELECT count(*) FROM evidence").fetchone()[0] + 1
+        action = k % 2
+        seq = evidence.observe(db, {"id": f"e{k}", "epoch": E, "channel": channel, "action": action,
+                                    "bit": corrected ^ action, "root": root}, T0 + k)["seq"]
+    return seq
+
+
+def resolved(mode="observe", sources="owner"):
+    """Beliefs resolved (mechanism bit 0 from two reference roots; a camera): the decision acts, at horizon #18."""
+    db = born(mode, sources)
+    add(db, "camera", "cam-a", 0, 6)
+    add(db, "reference", "r1", 0, 6)
+    add(db, "reference", "r2", 0, 6)
+    return db
+
+
+def decide(db, now):
+    return executive.decide(db, E, now, record=True)
+
+
+def traces(db):
+    return db.execute("SELECT id, stratum, action, outcome, outcome_source, settled_at IS NOT NULL, horizon, "
+                      "references_requested, questions_asked FROM learning_traces ORDER BY issued_at, rowid").fetchall()
+
+
+def scopes(db, trace_id):
+    names = {d: n for d, n in trace._names(db, E, seam.digester(db)).items()}
+    return {names[d]: (o, s) for d, o, s in db.execute(
+        "SELECT scope_digest, outcome, outcome_source FROM learning_trace_scopes WHERE trace_id=?", (trace_id,))}
+
+
+def first_act(db):
+    act = decide(db, T0 + 1000)
+    assert act["decision"] == "act"
+    tid, stratum, action, *_ = traces(db)[0]
+    assert action == "act" and stratum.startswith("d")
+    return tid
+
+
+# ---- off, observe, and the twin runs --------------------------------------------------------------------------------
+
+def _main(tmp_path, rule):
+    where = tmp_path / f"head-{rule}"
+    where.mkdir()
+    before = _load("_before")
+    packed = subprocess.run(["git", "-C", str(before.ROOT), "archive", "--format=tar", HEAD_27, "src/neuroscifi"],
+                            capture_output=True, check=True, timeout=120).stdout
+    with tarfile.open(fileobj=io.BytesIO(packed)) as tar:
+        tar.extractall(where, filter="data")
+    script = Path(__file__).with_name("learning_worlds.py")
+    before.run(where / "src", where, script, WORLDS, rule, where / "out.json")
+    return json.loads((where / "out.json").read_text(encoding="utf-8"))
+
+
+def _meta(rows):
+    meta = {key: value for key, value in rows}
+    birth = json.loads(meta.pop("birth"))
+    birth.pop("schema_version")
+    return meta | {"birth": birth}
+
+
+@pytest.mark.parametrize("rule", ["rules-v1", "information-v1"])
+def test_with_learning_off_the_rules_decide_as_on_main_bit_for_bit(tmp_path, rule):
+    """The twin run: 20 development worlds of 15 days on main's code (in a subprocess) and on this tree, learning
+    off: every decision's result and every row of every table main has are the same; the learning tables are empty."""
+    expected = _main(tmp_path, rule)
+    got = worlds.run(WORLDS, rule)
+    assert len(got) == len(expected) == WORLDS
+    for now, then in zip(got, expected):
+        assert now["decided"] == then["decided"]
+        assert set(now["tables"]) - set(then["tables"]) == {n for n in now["tables"] if n.startswith("learning_")}
+        for name, rows in then["tables"].items():
+            if name == "meta":
+                assert _meta(r[:2] for r in now["tables"][name]) == _meta(r[:2] for r in rows)
+            else:
+                assert now["tables"][name] == rows, name
+        assert all(rows == [] for name, rows in now["tables"].items() if name.startswith("learning_"))
+
+
+def _unversioned(row, i):
+    """The row without its state_version column (i; None: it has none), and without the state_version a JSON object
+    in it repeats."""
+    out = []
+    for value in (row if i is None else row[:i] + row[i + 1:]):
+        if isinstance(value, str) and value.startswith("{"):
+            value = {k: v for k, v in json.loads(value).items() if k != "state_version"}
+        out.append(value)
+    return out
+
+
+@pytest.mark.parametrize("rule", ["rules-v1", "information-v1"])
+def test_at_observe_the_rules_decide_as_with_learning_off(rule, caplog):
+    """Learning at observe traces and settles, and changes no decision, question or other row: the same 20 worlds
+    give the same results and rows except the learning tables, the settings row and the state version its saving
+    took (one more in every state_version column). No trace or settlement failed on the way."""
+    off = worlds.run(WORLDS, rule, "off")
+    with caplog.at_level(logging.WARNING, logger="neuroscifi.learning.trace"):
+        on = worlds.run(WORLDS, rule, "observe")
+    assert "learning" not in caplog.text
+    traced = versioned = 0
+    for a, b in zip(off, on):
+        assert a["decided"] == b["decided"]
+        for name, rows in a["tables"].items():
+            if name.startswith("learning_") or name == "meta":
+                continue
+            assert len(b["tables"][name]) == len(rows), name
+            if name == "counters":
+                now, then = dict(map(tuple, b["tables"][name])), dict(map(tuple, rows))
+                assert now.pop("state_version") == then.pop("state_version") + 1 and now == then
+                continue
+            i = a["columns"][name].index("state_version") if "state_version" in a["columns"][name] else None
+            assert [_unversioned(r, i) for r in b["tables"][name]] == [_unversioned(r, i) for r in rows], name
+            if i is not None:
+                assert {y[i] - x[i] for x, y in zip(rows, b["tables"][name])} <= {1}, name
+                versioned += len(rows)
+        traced += len(b["tables"]["learning_traces"])
+    assert traced > 100 and versioned > 300
+
+
+def test_with_learning_off_rules_v1_reads_and_writes_no_learning_table():
+    statements = []
+    for rule in ("rules-v1", "information-v1"):
+        for world in worlds.worlds(3):
+            db = worlds.born(world, rule=rule)
+            db.set_trace_callback(statements.append)
+            worlds.days(db, world)
+            db.close()
+    assert len(statements) > 500
+    assert not [s for s in statements if re.search(r"\blearning_(traces|trace_scopes|gaps|refs|hypotheses|"
+                                                    r"experiments|candidates|uses|policies)\b", s)]
+
+
+def test_a_trace_failure_at_observe_leaves_the_decision_as_it_is(monkeypatch, caplog):
+    db = resolved()
+    monkeypatch.setattr(trace, "emit", lambda *a, **k: 1 / 0)
+    with caplog.at_level(logging.WARNING):
+        made = decide(db, T0 + 1000)
+    assert made["decision"] == "act" and db.execute("SELECT count(*) FROM decisions").fetchone()[0] == 1
+    assert traces(db) == [] and "learning trace failed (ZeroDivisionError)" in caplog.text
+
+
+# ---- what a trace holds ---------------------------------------------------------------------------------------------
+
+def test_a_trace_holds_the_stratum_the_features_the_scores_and_the_scopes():
+    db = resolved()
+    tid = first_act(db)
+    row = db.execute("SELECT rule, features, allowed, confidence, candidate_id, decision_id FROM learning_traces "
+                     "WHERE id=?", (tid,)).fetchone()
+    assert row[0] == "rules-v1" and len(json.loads(row[1])) == 14 and row[4] is None
+    allowed = json.loads(row[2])
+    assert allowed["act"] == 1.0 and set(allowed) <= {"act", "test_reference", "defer"}
+    assert 0.9 < row[3] <= 1.0
+    assert set(scopes(db, tid)) == {"mechanism", "camera:cam-a"}
+    assert db.execute("SELECT decision FROM decisions WHERE id=?", (row[5],)).fetchone()[0] == "act"
+    digests = db.execute("SELECT scope_digest, root_digest, scope_kind FROM learning_trace_scopes").fetchall()
+    assert all(len(d) == 16 for d, _, _ in digests)
+    assert {k for _, r, k in digests if r is None} == {"mechanism"}
+
+
+# ---- settlement: acts -----------------------------------------------------------------------------------------------
+
+def test_an_act_is_unrefuted_once_twelve_further_readings_of_a_scope_arrived():
+    db = resolved()
+    tid = first_act(db)
+    add(db, "camera", "cam-a", 0, trace.SETTLE_WINDOW - 1)
+    decide(db, T0 + 1100)
+    assert scopes(db, tid) == {"mechanism": (None, None), "camera:cam-a": (None, None)}
+    add(db, "camera", "cam-a", 0)
+    decide(db, T0 + 1200)
+    assert scopes(db, tid) == {"mechanism": ("unrefuted", "window"), "camera:cam-a": ("unrefuted", "window")}
+    assert traces(db)[0][5] == 1                                    # closed once every scope has an outcome
+    before = db.execute("SELECT * FROM learning_trace_scopes ORDER BY rowid").fetchall()
+    trace.settle(db, E, T0 + 1300, at_decision=True)                 # idempotent
+    assert db.execute("SELECT * FROM learning_trace_scopes ORDER BY rowid").fetchall() == before
+
+
+def _calibrate(db, scope, since, at):
+    with store.write(db):
+        return db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(?,?,?,?,?)",
+                          (E, "calibrate", scope, f"The readings for {scope} since evidence #{since} fit a flipped "
+                           f"mapping (gain 3.00 nats). Did {scope} change? Please confirm and recalibrate.", at)
+                          ).lastrowid
+
+
+def test_a_change_the_owner_confirms_back_over_the_act_makes_it_wrong():
+    db = resolved()
+    tid = first_act(db)
+    pid = _calibrate(db, "camera:cam-a", 3, T0 + 1100)
+    done = executive.resolve(db, pid, "yes, it changed", T0 + 1200, confirm=True)
+    assert done["changepoint"]["since_seq"] == 3
+    assert scopes(db, tid) == {"mechanism": (None, None), "camera:cam-a": ("wrong", "owner")}
+
+
+def test_a_change_that_starts_after_the_act_or_one_the_act_knew_settles_nothing():
+    db = resolved()
+    with store.write(db):
+        db.execute("INSERT INTO changepoints(epoch,scope,since_seq,pending_id,created_at,confirmed) "
+                   "VALUES(?,?,?,?,?,1)", (E, "camera:cam-a", 4, None, T0 + 500))
+    tid = first_act(db)
+    with store.write(db):
+        db.execute("INSERT INTO changepoints(epoch,scope,since_seq,pending_id,created_at,confirmed) "
+                   "VALUES(?,?,?,?,?,1)", (E, "camera:cam-a", 2, None, T0 + 1100))     # before the one it knew
+        db.execute("INSERT INTO changepoints(epoch,scope,since_seq,pending_id,created_at,confirmed) "
+                   "VALUES(?,?,?,?,?,1)", (E, "mechanism", 19, None, T0 + 1100))       # after its horizon
+        db.execute("INSERT INTO changepoints(epoch,scope,since_seq,pending_id,created_at,confirmed) "
+                   "VALUES(?,?,?,?,?,0)", (E, "mechanism", 3, None, T0 + 1100))        # rejected
+    trace.settle(db, E, T0 + 1200, at_decision=False)
+    assert scopes(db, tid) == {"mechanism": (None, None), "camera:cam-a": (None, None)}
+
+
+def test_the_owner_turns_an_unrefuted_act_into_a_wrong_one():
+    db = resolved()
+    tid = first_act(db)
+    add(db, "camera", "cam-a", 0, trace.SETTLE_WINDOW)
+    decide(db, T0 + 1100)
+    assert scopes(db, tid)["camera:cam-a"] == ("unrefuted", "window")
+    executive.resolve(db, _calibrate(db, "camera:cam-a", 5, T0 + 1150), "yes", T0 + 1200, confirm=True)
+    assert scopes(db, tid) == {"mechanism": ("unrefuted", "window"), "camera:cam-a": ("wrong", "owner")}
+
+
+def test_with_learning_off_nothing_is_traced_or_settled():
+    db = resolved("off")
+    decide(db, T0 + 1000)
+    add(db, "camera", "cam-a", 0, trace.SETTLE_WINDOW)
+    decide(db, T0 + 1100)
+    assert traces(db) == []
+
+
+# ---- settlement: reference readings as a second source (the lead's addition 1) --------------------------------------
+
+def test_reference_readings_of_two_roots_say_an_act_held_the_wrong_mechanism():
+    db = resolved(sources="owner+reference")
+    tid = first_act(db)
+    add(db, "reference", "r1", 1, 3)
+    add(db, "reference", "r2", 1, 3)
+    decide(db, T0 + 1100)
+    assert scopes(db, tid) == {"mechanism": ("wrong", "reference"), "camera:cam-a": (None, None)}
+
+
+def test_reference_readings_of_two_roots_leave_an_act_unrefuted_and_the_owner_overrides_them():
+    db = resolved(sources="owner+reference")
+    tid = first_act(db)
+    add(db, "reference", "r1", 0, 3)
+    add(db, "reference", "r2", 0, 3)
+    decide(db, T0 + 1100)
+    assert scopes(db, tid)["mechanism"] == ("unrefuted", "reference")
+    executive.resolve(db, _calibrate(db, "mechanism", 10, T0 + 1150), "yes", T0 + 1200, confirm=True)
+    assert scopes(db, tid)["mechanism"] == ("wrong", "owner")
+
+
+def test_one_root_alone_never_settles_and_the_act_waits():
+    db = resolved(sources="owner+reference")
+    tid = first_act(db)
+    add(db, "reference", "r1", 1, 8)
+    decide(db, T0 + 1100)
+    p, roots = trace.reference_probability(trace._readings_after(db, E, 18, trace.SETTLE_WINDOW))
+    assert roots == 1 and 0.5 < p < trace.REFERENCE_SETTLE
+    assert scopes(db, tid) == {"mechanism": (None, None), "camera:cam-a": (None, None)}
+
+
+def test_with_settle_sources_owner_no_reference_reading_is_read_for_an_act(monkeypatch):
+    calls = []
+    monkeypatch.setattr(trace, "_readings_after", lambda *a: calls.append(a) or [])
+    monkeypatch.setattr(trace, "reference_probability", lambda *a: calls.append(a) or (None, 0))
+    db = resolved()
+    tid = first_act(db)
+    add(db, "reference", "r1", 1, 3)
+    add(db, "reference", "r2", 1, 3)
+    decide(db, T0 + 1100)
+    assert calls == [] and scopes(db, tid) == {"mechanism": (None, None), "camera:cam-a": (None, None)}
+
+
+def test_a_reference_reading_says_nothing_about_a_camera_or_a_word():
+    readings = [(i, "reference", "r1", 1) for i in range(6)] + [(i, "reference", "r2", 1) for i in range(6, 12)]
+    assert trace.reference_probability(readings)[0] > trace.REFERENCE_SETTLE
+    assert trace.reference_probability([(1, "camera", "cam-a", 1)] * 12) == (None, 0)
+    assert trace.reference_probability([(1, "word", "ana", 1)] * 12) == (None, 0)
+    db = resolved(sources="owner+reference")
+    tid = first_act(db)
+    add(db, "reference", "r1", 1, 6)
+    add(db, "reference", "r2", 1, 6)
+    decide(db, T0 + 1100)
+    assert scopes(db, tid)["camera:cam-a"] == (None, None)        # twelve readings, none of the camera
+
+
+# ---- settlement: reference requests and questions -------------------------------------------------------------------
+
+def unidentified():
+    """Six camera readings: the mechanism is not identifiable, rule 5 asks for a reference (region b)."""
+    db = born()
+    add(db, "camera", "cam-a", 0, 6)
+    made = decide(db, T0 + 1000)
+    assert (made["decision"], made["scope"]) == ("test_reference", "mechanism")
+    return db
+
+
+def test_a_request_is_informative_when_its_readings_change_rules_v1s_decision():
+    db = unidentified()
+    add(db, "reference", "r1", 0, 6)
+    add(db, "reference", "r2", 0, 6)
+    trace.after_answer(db, E, T0 + 1050)                  # measured at a decision only
+    assert traces(db)[0][3] is None
+    assert decide(db, T0 + 1100)["decision"] == "act"
+    assert traces(db)[0][1:] == ("b.mechanism", "test_reference", "informative", "reference", 1, 6, 1, 0)
+
+
+def test_a_request_is_uninformative_when_rules_v1_decides_the_same_without_its_readings():
+    db = unidentified()
+    add(db, "reference", "r1", 0)
+    assert decide(db, T0 + 1100)["decision"] == "test_reference"
+    assert traces(db)[0][3:5] == ("uninformative", "reference")
+
+
+def test_a_request_that_ends_with_no_reading_is_unanswered():
+    db = unidentified()
+    decide(db, T0 + 1000 + 8 * DAY)                         # the question expired in this decision
+    assert traces(db)[0][3:6] == ("unanswered", "window", 1)
+
+
+def test_a_decision_that_keeps_an_open_request_is_closed_with_no_outcome():
+    db = unidentified()
+    decide(db, T0 + 1100)
+    first, second = traces(db)
+    assert second[2] == "test_reference" and second[3:6] == (None, None, 1)
+    assert first[5] == 0
+
+
+def _asked(db, scope, question, at, horizon=6):
+    """An ask decision and its question by hand, with a trace in region a."""
+    with store.write(db):
+        did = db.execute("INSERT INTO decisions(epoch,state_version,decision,scope,reason,created_at) "
+                         "VALUES(?,?,?,?,?,?)", (E, 1, "ask", scope, "by hand", at)).lastrowid
+        pid = db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(?,?,?,?,?)",
+                         (E, "ask", scope, question, at)).lastrowid
+    tid = record.write_trace(db, epoch_digest=seam.digester(db)(E), decision_id=did, state_version=1, horizon=horizon,
+                             stratum="a.camera", rule="rules-v1", features=[0.0] * 14, allowed={"ask": 1.0},
+                             action="ask", confidence=0.5, issued_at=at)
+    return pid, tid
+
+
+@pytest.mark.parametrize("confirm,outcome,source", [(True, "confirmed", "owner"), (False, "rejected", "owner"),
+                                                    (None, "void", "owner")])
+def test_the_owners_answer_settles_a_question(confirm, outcome, source):
+    db = born()
+    add(db, "camera", "cam-a", 0, 6)
+    pid, tid = _asked(db, "camera:cam-a", "Did camera:cam-a change since evidence #3? (evidence through #6)",
+                      T0 + 100)
+    executive.resolve(db, pid, "an answer", T0 + 200, confirm=confirm)
+    row = db.execute("SELECT outcome, outcome_source, questions_asked, settled_at FROM learning_traces WHERE id=?",
+                     (tid,)).fetchone()
+    assert row == (outcome, source, 1, T0 + 200)
+
+
+def test_a_question_the_system_closed_is_void_by_the_window():
+    db = born()
+    add(db, "camera", "cam-a", 0, 6)
+    _, tid = _asked(db, "camera:cam-a", "q", T0 + 100)
+    decide(db, T0 + 100 + 8 * DAY)
+    assert db.execute("SELECT outcome, outcome_source FROM learning_traces WHERE id=?", (tid,)).fetchone() == \
+        ("void", "window")

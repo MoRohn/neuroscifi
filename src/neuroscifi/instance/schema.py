@@ -1022,13 +1022,15 @@ LEARNING_STRATA = ("a.camera", "a.word", "a.mechanism", "b.mechanism", "c.word",
                    "d_prime.camera", "d_prime.word", "d_prime.mechanism")
 # The outcome of a recorded decision (spec 15.1, 16.2): a question is confirmed, rejected or void; a reference request
 # informative, uninformative or unanswered (trace level); an act is wrong or unrefuted for each scored scope (scope
-# level); a defer has none. Each word with the sources that may settle it. There is no `right` and no `harness`.
+# level); a defer has none. Each word with the sources that may settle it. There is no `right` and no `harness`. An
+# act's scope is settled by `reference` only when the owner chose learning's settle_sources `owner+reference`
+# (learning/config.py; reference readings alone, learning/trace.py), added by RECURSIVE R2-B.
 LEARNING_TRACE_OUTCOMES = {"ask": ("confirmed", "rejected", "void"),
                            "test_reference": ("informative", "uninformative", "unanswered")}
 LEARNING_SCOPE_OUTCOMES = ("wrong", "unrefuted")
 LEARNING_SOURCES = {"confirmed": ("owner",), "rejected": ("owner",), "void": ("owner", "window"),
                     "informative": ("reference",), "uninformative": ("reference",), "unanswered": ("window",),
-                    "wrong": ("owner",), "unrefuted": ("window",)}
+                    "wrong": ("owner", "reference"), "unrefuted": ("window", "reference")}
 LEARNING_CAUSES = ("missing_information", "mistaken_belief", "retrieval_failure", "poor_decision", "tool_failure",
                    "environment_change", "unreliable_evaluation", "undetermined")
 LEARNING_GAP_STATUSES = ("open", "investigating", "candidate", "eligible", "adopted", "no_change", "closed",
@@ -1597,8 +1599,9 @@ _MIGRATION_28 = """
       stratum TEXT NOT NULL CHECK(""" + _lcheck_words("stratum", LEARNING_STRATA) + """),
       probability REAL NOT NULL CHECK(""" + _lprobability("probability") + """),
       outcome TEXT CHECK(""" + _lcheck_words("outcome", LEARNING_SCOPE_OUTCOMES, null=True) + """),
-      outcome_source TEXT CHECK(outcome_source IS NULL OR (outcome = 'wrong' AND outcome_source = 'owner')
-        OR (outcome = 'unrefuted' AND outcome_source = 'window')),
+      outcome_source TEXT CHECK(outcome_source IS NULL OR """ + " OR ".join(
+        f"(outcome = '{word}' AND outcome_source IN ({_words(LEARNING_SOURCES[word])}))"
+        for word in LEARNING_SCOPE_OUTCOMES) + """),
       settled_at REAL CHECK(""" + _instant("settled_at", null=True) + """),
       final_at REAL CHECK(""" + _instant("final_at", null=True) + """),
       CHECK((scope_kind = 'mechanism') = (root_digest IS NULL)),
