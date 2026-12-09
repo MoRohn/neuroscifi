@@ -1704,6 +1704,7 @@ _MIGRATION_28 = """
       rules_action TEXT NOT NULL CHECK(""" + _lcheck_words("rules_action", LEARNING_ACTIONS) + """),
       taken_action TEXT NOT NULL CHECK(""" + _lcheck_words("taken_action", LEARNING_ACTIONS) + """),
       at REAL NOT NULL CHECK(""" + _instant("at") + """),
+      pending_id INTEGER CHECK(pending_id IS NULL OR (typeof(pending_id) = 'integer' AND pending_id >= 1)),
       CHECK(rules_action != taken_action));
     CREATE TABLE IF NOT EXISTS learning_policies(
       id TEXT PRIMARY KEY CHECK(""" + _id4("id", "lp_") + """),

@@ -177,7 +177,7 @@ def _set_mode(db, now, frm, to, verb):
 
 def _replace(cfg, **changes):
     fields = {"mode": cfg.mode, "adapter": cfg.adapter, "cost_vector": cfg.cost_vector,
-              "settle_sources": cfg.settle_sources, "night": dict(cfg.night), "caps": dict(cfg.caps)}
+              "settle_sources": cfg.settle_sources, "final_after_days": cfg.final_after_days, "night": dict(cfg.night), "caps": dict(cfg.caps)}
     return config.LearningConfig(**(fields | changes))
 
 

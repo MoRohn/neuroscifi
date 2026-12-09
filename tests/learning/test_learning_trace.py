@@ -42,14 +42,15 @@ def born(mode="observe", sources="owner"):
     return db
 
 
-def add(db, channel, root, corrected, n=1):
-    """n readings of `root` whose corrected value (bit XOR action) is `corrected`; returns the last seq."""
+def add(db, channel, root, corrected, n=1, at=None):
+    """n readings of `root` whose corrected value (bit XOR action) is `corrected`, recorded at T0 + k (or `at`);
+    returns the last seq."""
     seq = None
     for _ in range(n):
         k = db.execute("SELECT count(*) FROM evidence").fetchone()[0] + 1
         action = k % 2
         seq = evidence.observe(db, {"id": f"e{k}", "epoch": E, "channel": channel, "action": action,
-                                    "bit": corrected ^ action, "root": root}, T0 + k)["seq"]
+                                    "bit": corrected ^ action, "root": root}, T0 + k if at is None else at)["seq"]
     return seq
 
 
@@ -406,3 +407,143 @@ def test_a_question_the_system_closed_is_void_by_the_window():
     decide(db, T0 + 100 + 8 * DAY)
     assert db.execute("SELECT outcome, outcome_source FROM learning_traces WHERE id=?", (tid,)).fetchone() == \
         ("void", "window")
+
+
+# ---- review fixes: what settlement leaves untouched, the readings that served a request, final outcomes -------------
+
+SNAPSHOT = ("evidence", "evidence_consolidated", "changepoints", "deletion_log")
+
+
+def snapshot(db):
+    return {t: db.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall() for t in SNAPSHOT}
+
+
+def _settling():
+    """owner+reference: an act (horizon #18), a reference request by hand at the same horizon, a camera change the
+    owner confirmed after the act (starting after its horizon) and six reference readings of two roots saying the
+    mechanism is the other way."""
+    db = resolved(sources="owner+reference")
+    tid = first_act(db)
+    with store.write(db):
+        did = db.execute("INSERT INTO decisions(epoch,state_version,decision,scope,reason,created_at) "
+                         "VALUES(?,?,?,?,?,?)", (E, 1, "test_reference", "mechanism", "by hand", T0 + 1010)).lastrowid
+        db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(?,?,?,?,?)",
+                   (E, "test_reference", "mechanism", "q (evidence through #18)", T0 + 1010))
+        db.execute("INSERT INTO changepoints(epoch,scope,since_seq,pending_id,created_at,confirmed) "
+                   "VALUES(?,?,?,?,?,1)", (E, "camera:cam-a", 30, None, T0 + 1050))
+    request = record.write_trace(db, epoch_digest=seam.digester(db)(E), decision_id=did, state_version=1,
+                                 horizon=18, stratum="b.mechanism", rule="rules-v1", features=[0.0] * 14,
+                                 allowed={"test_reference": 1.0}, action="test_reference", confidence=0.5,
+                                 issued_at=T0 + 1010)
+    add(db, "reference", "r1", 1, 3)
+    add(db, "reference", "r2", 1, 3)
+    return db, tid, request
+
+
+def test_settlement_and_its_recomputes_leave_the_evidence_and_changes_as_they_were():
+    """Review fix 4: evidence, consolidated readings, changes and the deletion log are the same before and after
+    settlement, which removes readings and changes only to read without them."""
+    db, tid, request = _settling()
+    before = snapshot(db)
+    with store.write(db):
+        out = trace.settle(db, E, T0 + 1100, at_decision=True)
+        assert snapshot(db) == before
+    assert snapshot(db) == before
+    assert out == [{"trace": tid, "scope_digest": seam.digester(db)(E), "outcome": "wrong", "references": 6}]
+    assert scopes(db, tid)["mechanism"] == ("wrong", "reference")
+    assert db.execute("SELECT outcome FROM learning_traces WHERE id=?", (request,)).fetchone()[0] in \
+        ("informative", "uninformative")
+
+
+@pytest.mark.parametrize("where", ["informative", "acted_bit"])
+def test_a_recompute_that_fails_midway_leaves_them_as_they_were_too(monkeypatch, where):
+    db, tid, request = _settling()
+    before = snapshot(db)
+
+    def fault(*a, **k):
+        raise ZeroDivisionError("injected")
+    if where == "informative":
+        monkeypatch.setattr(executive, "_policy", fault)        # inside _undone, after its deletes
+    else:
+        monkeypatch.setattr(trace.beliefs, "_assess", fault)
+    with store.write(db):
+        with pytest.raises(ZeroDivisionError):
+            trace.settle(db, E, T0 + 1100, at_decision=True)
+        assert snapshot(db) == before
+    assert snapshot(db) == before
+
+
+def test_a_reference_outcome_is_written_through_record_py():
+    db, tid, _ = _settling()
+    mechanism = seam.digester(db)(E)
+    with pytest.raises(trace.record.ValidationError):
+        record.settle_scope(db, tid, mechanism, outcome="wrong", at=T0 + 1100, source="window")
+    record.settle_scope(db, tid, mechanism, outcome="unrefuted", at=T0 + 1100, source="reference")
+    assert scopes(db, tid)["mechanism"] == ("unrefuted", "reference")
+
+
+def test_informative_takes_away_only_the_readings_that_served_the_request():
+    """Review fix 5: one reading served the request before it was closed; eleven arrived after. Without that one
+    reading rules-v1 decides as it does now: uninformative (taking away every later reading would have said
+    informative)."""
+    db = unidentified()
+    add(db, "reference", "r1", 0, at=T0 + 1050)                             # #7 serves the request
+    executive.resolve(db, 1, "ran it", T0 + 1100)
+    add(db, "reference", "r1", 0, 5, at=T0 + 1200)
+    add(db, "reference", "r2", 0, 6, at=T0 + 1200)
+    assert trace.served_by(db, E, 6, T0 + 1100) == (6, 7) and trace.served_by(db, E, 6, None) == (6, None)
+    assert trace.informative(db, E, 6) and not trace.informative(db, E, 6, 7)
+    assert decide(db, T0 + 1300)["decision"] == "act"
+    assert traces(db)[0][3:5] == ("uninformative", "reference")
+
+
+def _unrefuted(final_after=None):
+    db = resolved()
+    if final_after is not None:
+        config.save(db, config.LearningConfig(mode="observe", final_after_days=final_after), T0 + 1, by="harness")
+    tid = first_act(db)
+    add(db, "camera", "cam-a", 0, trace.SETTLE_WINDOW)
+    decide(db, T0 + 1100)
+    assert scopes(db, tid)["camera:cam-a"] == ("unrefuted", "window")
+    return db, tid
+
+
+def final(db, tid):
+    return dict(db.execute("SELECT scope_digest, final_at FROM learning_trace_scopes WHERE trace_id=?", (tid,)))
+
+
+def test_the_owner_overrides_an_unrefuted_act_before_it_is_final():
+    db, tid = _unrefuted()
+    decide(db, T0 + 1100 + 13 * DAY)
+    assert set(final(db, tid).values()) == {None}
+    executive.resolve(db, _calibrate(db, "camera:cam-a", 5, T0 + 1100 + 13.5 * DAY), "yes", T0 + 1100 + 13.6 * DAY,
+                      confirm=True)
+    assert scopes(db, tid)["camera:cam-a"] == ("wrong", "owner")
+
+
+def test_after_final_after_days_the_outcome_is_final_and_the_owner_no_longer_overrides_it():
+    db, tid = _unrefuted()
+    assert config.FINAL_AFTER_DAYS == 14.0
+    decide(db, T0 + 1100 + 15 * DAY)
+    assert set(final(db, tid).values()) == {T0 + 1100 + 14 * DAY}
+    executive.resolve(db, _calibrate(db, "camera:cam-a", 5, T0 + 1100 + 16 * DAY), "yes", T0 + 1100 + 16 * DAY,
+                      confirm=True)
+    assert scopes(db, tid)["camera:cam-a"] == ("unrefuted", "window")
+    camera = seam.digester(db)(E, "camera:cam-a")
+    with pytest.raises(trace.record.Conflict, match="is unrefuted"):                   # record.py refuses
+        record.settle_scope(db, tid, camera, outcome="wrong", at=T0 + 1100 + 16 * DAY)
+    with pytest.raises(Exception, match="before it is final"):                          # and so does the schema
+        db.execute("UPDATE learning_trace_scopes SET outcome='wrong', outcome_source='owner', settled_at=? "
+                   "WHERE trace_id=? AND scope_digest=?", (T0 + 1100 + 16 * DAY, tid, camera))
+
+
+def test_the_harness_may_set_final_after_days():
+    db, tid = _unrefuted(final_after=2)
+    decide(db, T0 + 1100 + 3 * DAY)
+    assert set(final(db, tid).values()) == {T0 + 1100 + 2 * DAY}
+    text = config.dump(config.LearningConfig(final_after_days=2))
+    assert json.loads(text)["final_after_days"] == 2.0 and config.parse(text).config.final_after_days == 2.0
+    assert "final_after_days" not in config.dump(config.LearningConfig())
+    for bad in (0, -1, "2", True, 1e9):
+        row = json.loads(config.dump(config.LearningConfig())) | {"final_after_days": bad}
+        assert config.parse(json.dumps(row)).problem == "bad_final_after"

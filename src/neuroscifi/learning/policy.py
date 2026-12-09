@@ -32,16 +32,27 @@ ACTIONS = ("act", "test_reference", "ask", "defer")
 TIE_ORDER = ACTIONS
 SIZE = len(ACTIONS) * features.SIZE + len(ACTIONS)
 NEVER = -1e6        # the bias threshold() gives the actions it leaves out: below any score the features can reach
+# The one bound on a policy's numbers, derived here and nowhere else. A trace holds each allowed action's score, and
+# a learning record holds no number beyond SCORE_CAP (schema._LEARNING_NUMBER_MAX, which record.py checks too; a test
+# holds the three equal). A score is a bias plus a weight times each feature, and REACH is the largest the features'
+# magnitudes can sum to (each feature's own range, features.FEATURES: 3 + 4 + 12 x 1 = 19), so with every number
+# within PARAMETER_BOUND a score stays within (REACH + 1) x PARAMETER_BOUND, half the cap: rounding cannot reach it.
+SCORE_CAP = 1e12
+REACH = sum(max(abs(low), abs(high)) for _, _, low, high in features.FEATURES)
+PARAMETER_BOUND = SCORE_CAP / (2 * (REACH + 1))
 
 
 def check(params) -> tuple:
-    """`params` as a tuple of SIZE floats; ValueError when it is not SIZE finite numbers."""
+    """`params` as a tuple of SIZE floats; ValueError when it is not SIZE finite numbers each within
+    +-PARAMETER_BOUND."""
     if isinstance(params, (str, bytes, Mapping)) or not hasattr(params, "__len__") or len(params) != SIZE:
         raise ValueError(f"a policy is {SIZE} numbers")
     out = []
     for value in params:
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise ValueError("a policy holds finite numbers only")
+        if abs(value) > PARAMETER_BOUND:
+            raise ValueError(f"a policy's numbers lie within +-{PARAMETER_BOUND:g}")
         out.append(float(value))
     return tuple(out)
 
@@ -123,5 +134,5 @@ def threshold(feature: str, at: float, above: str, below: str) -> tuple:
     return check(params)
 
 
-__all__ = ["ACTIONS", "SIZE", "TIE_ORDER", "check", "choose", "contributions", "digest", "parse", "scores",
+__all__ = ["ACTIONS", "PARAMETER_BOUND", "REACH", "SCORE_CAP", "SIZE", "TIE_ORDER", "check", "choose", "contributions", "digest", "parse", "scores",
            "serialise", "threshold", "zero"]

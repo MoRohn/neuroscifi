@@ -18,6 +18,9 @@ owner). `settle_sources` names what may settle an act's outcome on a scope (SETT
 (spec 15.1: a change the owner confirmed, or the window), or `owner+reference` (reference readings alone may settle it
 too, by learning/trace.py's arithmetic; RECURSIVE R2-B, the lead's addition). It is optional in the row: a row without
 it reads as `owner`, and the default is never written, so every row written before the field existed reads as it did.
+`final_after_days` (optional the same way, default FINAL_AFTER_DAYS) is how many days after an act's scope was
+settled `unrefuted` with no owner's confirmation its outcome becomes final (learning/trace.py; the harness may set
+it): the product has no epoch end, and this is its stand-in.
 `cost_vector` names the costs in force (COST_VECTORS): the learner practises under them, as the individual's world
 prices its actions. V3 is read as -2 for a confident wrong act and -1 for any other wrong act (spec 16.1 names
 only the confident one; the evaluator reads it the same way). `night` is the budget of one night's learning step (spec
@@ -42,6 +45,8 @@ META_KEY = "learning"
 VERSION = 1
 MODES = ("off", "observe", "propose")
 SETTLE_SOURCES = ("owner", "owner+reference")
+FINAL_AFTER_DAYS = 14.0     # default days from an unrefuted outcome to its being final (no epoch end in the product)
+FINAL_AFTER_MOST = 3650.0
 # The costs of a decision's outcome (spec 15.2 and 16.1): a right act (every scored scope right) earns `right_act`; a
 # wrong one costs the penalty of its most confident wrong scope, `wrong_confident` when the probability held for the
 # mapping it acted on was at least `confident_at`, `wrong` otherwise; a reference request, a question and a defer
@@ -66,7 +71,7 @@ CAPS = MappingProxyType({"trace_days": (90, 3650), "traces": (20_000, 1_000_000)
 MAX_BY = 64
 MAX_SET_AT = 2.0**40   # seconds: a saved time beyond about the year 36 000 is damage
 FIELDS = ("version", "mode", "adapter", "cost_vector", "night", "caps")
-OPTIONAL = ("settle_sources",)    # may be absent from a row: absent reads as the default
+OPTIONAL = ("settle_sources", "final_after_days")    # may be absent from a row: absent reads as the default
 RECORD = ("set_by", "set_at")
 # Why a row or a value is refused, as fixed words (ValidationError's message; Loaded.problem).
 ERRORS = (
@@ -78,6 +83,7 @@ ERRORS = (
     "bad_adapter",      # not true or false
     "bad_cost_vector",  # not one of COST_VECTORS
     "bad_settle_sources",   # not one of SETTLE_SOURCES
+    "bad_final_after",  # not a number of days above 0 and at most FINAL_AFTER_MOST
     "bad_night",        # not an object of NIGHT's fields, each a whole number from 1 to its largest value
     "bad_caps",         # not an object of CAPS' fields, each a whole number from 1 to its largest value
     "bad_record",       # set_by or set_at missing one of the pair, or not a short text and a time from 0 to MAX_SET_AT
@@ -109,6 +115,7 @@ class LearningConfig:
     adapter: bool = False
     cost_vector: str = "V1"
     settle_sources: str = "owner"
+    final_after_days: float = FINAL_AFTER_DAYS
     night: MappingProxyType = field(default_factory=lambda: _defaults(NIGHT))
     caps: MappingProxyType = field(default_factory=lambda: _defaults(CAPS))
     version: int = VERSION
@@ -124,6 +131,9 @@ class LearningConfig:
             raise ValidationError("bad_cost_vector")
         if not isinstance(self.settle_sources, str) or self.settle_sources not in SETTLE_SOURCES:
             raise ValidationError("bad_settle_sources")
+        if not store.sound_number(self.final_after_days, 0, FINAL_AFTER_MOST) or self.final_after_days <= 0:
+            raise ValidationError("bad_final_after")
+        object.__setattr__(self, "final_after_days", float(self.final_after_days))
         object.__setattr__(self, "night", _bounded(self.night, NIGHT, "bad_night"))
         object.__setattr__(self, "caps", _bounded(self.caps, CAPS, "bad_caps"))
 
@@ -154,6 +164,8 @@ def dump(cfg: LearningConfig, *, by: str | None = None, at: float | None = None)
            "night": dict(cfg.night), "caps": dict(cfg.caps)}
     if cfg.settle_sources != SETTLE_SOURCES[0]:
         row["settle_sources"] = cfg.settle_sources
+    if cfg.final_after_days != FINAL_AFTER_DAYS:
+        row["final_after_days"] = cfg.final_after_days
     if by is not None or at is not None:
         _check_record(by, at)
         row |= {"set_by": by, "set_at": float(at)}
@@ -205,7 +217,8 @@ def _read(raw: dict) -> Loaded:
             raise ValidationError("bad_record")
         _check_record(raw["set_by"], raw["set_at"])
     cfg = LearningConfig(mode=raw["mode"], adapter=raw["adapter"], cost_vector=raw["cost_vector"],
-                         settle_sources=raw.get("settle_sources", SETTLE_SOURCES[0]), night=raw["night"],
+                         settle_sources=raw.get("settle_sources", SETTLE_SOURCES[0]),
+                         final_after_days=raw.get("final_after_days", FINAL_AFTER_DAYS), night=raw["night"],
                          caps=raw["caps"], version=version)
     if "set_by" in raw:
         return Loaded(cfg, None, raw["set_by"], float(raw["set_at"]))

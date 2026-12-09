@@ -118,7 +118,7 @@ def _word(value, words, what):
     return value
 
 
-def _number(value, what, low=-1e12, high=1e12):
+def _number(value, what, low=-schema._LEARNING_NUMBER_MAX, high=schema._LEARNING_NUMBER_MAX):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) \
             or not low <= value <= high:
         raise ValidationError(f"{what} must be a number from {low:g} to {high:g}")
@@ -256,13 +256,16 @@ def _settle(db, trace_id, outcome, source, settled_at, elapsed, references, ques
         raise Conflict(f"trace {trace_id} is settled already")
 
 
-def settle_scope(db, trace_id, scope_digest, *, outcome, at, final_at=None):
+def settle_scope(db, trace_id, scope_digest, *, outcome, at, final_at=None, source=None):
     """Settle an act's outcome on one scope: `wrong` (the owner said so) or `unrefuted` (the window closed with no
     word against it; provisional until `final_at`). An `unrefuted` outcome may later become `wrong` once, while it
-    is not final (spec 16.2; the schema refuses any other change)."""
-    source = {"wrong": "owner", "unrefuted": "window"}.get(outcome)
-    if source is None:
+    is not final (spec 16.2; the schema refuses any other change). `source`: by default `owner` for wrong and `window`
+    for unrefuted; `reference` for either when reference readings alone settled it (learning settle_sources
+    `owner+reference`, learning/trace.py; RECURSIVE R2-B)."""
+    if outcome not in schema.LEARNING_SCOPE_OUTCOMES:
         raise ValidationError("an act's outcome on a scope is wrong or unrefuted")
+    source = {"wrong": "owner", "unrefuted": "window"}[outcome] if source is None else \
+        _word(source, schema.LEARNING_SOURCES[outcome], f"the source of {outcome!r}")
     with _tx(db):
         row = db.execute("SELECT outcome, final_at FROM learning_trace_scopes WHERE trace_id=? AND scope_digest=?",
                          (trace_id, scope_digest)).fetchone()
@@ -517,14 +520,25 @@ def rollback(db, candidate_id, now, *, harness=None) -> dict:
     return {"rolled_back": candidate_id}
 
 
-def record_use(db, *, decision_id, candidate_id, trace_id, rules_action, taken_action, at):
-    """A decision the active candidate changed: what rules-v1 would have done, and what was done."""
+def finalise_scope(db, trace_id, scope_digest, at):
+    """Make an `unrefuted` outcome final at `at` (no owner's confirmation may turn it into `wrong` after that); once,
+    and never before it was settled. Returns whether it was made final now."""
     with _tx(db):
-        db.execute("INSERT INTO learning_uses(decision_id,candidate_id,trace_id,rules_action,taken_action,at) "
-                   "VALUES(?,?,?,?,?,?)",
+        return db.execute("UPDATE learning_trace_scopes SET final_at=? WHERE trace_id=? AND scope_digest=? AND "
+                          "outcome='unrefuted' AND final_at IS NULL AND settled_at<=?",
+                          (_time(at, "at"), trace_id, scope_digest, at)).rowcount == 1
+
+
+def record_use(db, *, decision_id, candidate_id, trace_id, rules_action, taken_action, at, pending_id=None):
+    """A decision the active candidate changed: what rules-v1 would have done, what was done, and the question the
+    decision opened (`pending_id`; a reference request learned-v1 made is known by it, learning/rule.py)."""
+    with _tx(db):
+        db.execute("INSERT INTO learning_uses(decision_id,candidate_id,trace_id,rules_action,taken_action,at,"
+                   "pending_id) VALUES(?,?,?,?,?,?,?)",
                    (_count(decision_id, "decision id"), candidate_id, trace_id,
                     _word(rules_action, schema.LEARNING_ACTIONS, "rules action"),
-                    _word(taken_action, schema.LEARNING_ACTIONS, "taken action"), _time(at, "at")))
+                    _word(taken_action, schema.LEARNING_ACTIONS, "taken action"), _time(at, "at"),
+                    None if pending_id is None else _count(pending_id, "question id")))
 
 
 # ---- learning policies ------------------------------------------------------------------------------------------------

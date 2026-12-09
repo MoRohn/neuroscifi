@@ -31,6 +31,33 @@ def test_a_policy_is_sixty_finite_numbers():
             policy.check(bad)
 
 
+def test_no_policy_within_the_bound_can_score_beyond_what_a_trace_holds():
+    """The one bound (review fix 1a): derived from the trace's cap, the features' ranges and the bias; the cap is the
+    schema's and record.py's own."""
+    from neuroscifi.instance import schema
+    from neuroscifi.instance.errors import ValidationError
+    from neuroscifi.learning import record
+    assert policy.SCORE_CAP == schema._LEARNING_NUMBER_MAX == 1e12
+    assert policy.REACH == 19.0 and policy.PARAMETER_BOUND == 1e12 / 40 == 2.5e10
+    with pytest.raises(ValidationError):
+        record._number(policy.SCORE_CAP * 1.0001, "a score")
+    lows = np.array([f[2] for f in features.FEATURES])
+    highs = np.array([f[3] for f in features.FEATURES])
+    corner = np.where(np.abs(highs) >= np.abs(lows), highs, lows)          # every feature at its largest magnitude
+    for sign in (1.0, -1.0):
+        p = tuple(sign * policy.PARAMETER_BOUND * (np.sign(v) or 1.0) for v in corner) * 4 + (
+            sign * policy.PARAMETER_BOUND,) * 4
+        assert all(abs(s) <= policy.SCORE_CAP / 2 * (1 + 1e-12) for s in policy.scores(p, tuple(corner)).values())
+    over = [0.0] * 60
+    over[3] = policy.PARAMETER_BOUND * 1.000001
+    with pytest.raises(ValueError, match="within"):
+        policy.check(over)
+    reviewer = [0.0] * 60
+    reviewer[14 + features.NAMES.index("reference_root")] = 1e12
+    with pytest.raises(ValueError, match="within"):
+        policy.check(reviewer)
+
+
 def test_the_module_imports_nothing_that_reaches_the_world():
     found = set()
     for node in ast.walk(ast.parse(SOURCE.read_text(encoding="utf-8"))):

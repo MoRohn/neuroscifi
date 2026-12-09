@@ -190,6 +190,8 @@ def test_each_reference_request_in_region_d_counts_against_the_ask_budget():
         add(db, "reference", "r1", 0)
     assert [m["decision"] for m in made] == ["test_reference"] * budget + ["defer"] * 2
     assert made[budget]["reason"].startswith(f"ask budget exhausted: {budget} of {budget} questions already asked")
+    assert f"(counting {budget} reference request(s) learned-v1 made where rules-v1 would have acted); deferring " \
+           "instead of: learned-v1, candidate" in made[budget]["reason"]
     assert db.execute("SELECT count(*) FROM pending WHERE kind='test_reference'").fetchone()[0] == budget
     store.set_config(db, {"executive_rule": "rules-v1"}, T0 + 2000)
     assert executive.decide(db, E, T0 + 2000)["asks_used"] == 0         # rules-v1's own count is unchanged
@@ -222,7 +224,7 @@ def test_the_reason_names_the_rule_the_candidate_and_the_two_largest_contributio
                                          ({"parameters": [0.0] * 60, "sha256": "ab" * 32},
                                           "it was made for another list of features"),
                                          ({"parameters": [0.0] * 59, "sha256": features.DIGEST},
-                                          "its policy is not 60 finite numbers")])
+                                          f"its policy is not 60 finite numbers within +-{policy.PARAMETER_BOUND:g}")])
 def test_a_candidate_that_cannot_be_used_leaves_the_decision_to_rules_v1(payload, why):
     db = resolved()
     cid = candidate(db, payload=payload)
@@ -276,3 +278,150 @@ def test_the_candidates_payload_is_its_numbers_and_the_features_digest():
     assert json.loads(json.dumps(seam.payload(params))) == seam.payload(params)
     with pytest.raises(ValueError):
         seam.payload([0.0] * 59)
+
+
+# ---- review fixes: nothing the learning code does takes a decision down; requests known by id -------------------------
+
+REVIEWER = [0.0] * 60       # the review's candidate: weights of 1e12 on two features of test_reference
+REVIEWER[14 + features.NAMES.index("reference_root")] = 1e12
+REVIEWER[14 + features.NAMES.index("kind_mechanism")] = 1e12
+
+
+def learning_rows(db):
+    return {t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+            for t in ("learning_traces", "learning_trace_scopes", "learning_uses")}
+
+
+@pytest.mark.parametrize("mode", ["off", "observe"])
+def test_the_reviewers_candidate_leaves_every_decision_to_rules_v1(mode):
+    db = resolved(mode)
+    executive.decide(db, E, T0 + 40, record=True)
+    cid = candidate(db, payload={"parameters": REVIEWER, "sha256": features.DIGEST})
+    for step in range(3):
+        made = executive.decide(db, E, T0 + 1000 + 100 * step, record=True)
+        assert made["decision"] == "act" == rules_v1(db)[0]
+        assert made["rule_error"] == (f"learned-v1: the active candidate {cid} cannot be used (its policy is not 60 "
+                                      f"finite numbers within +-{policy.PARAMETER_BOUND:g}); decided by rules-v1")
+    assert db.execute("SELECT count(*) FROM decisions").fetchone()[0] == 4
+    assert executive.wanted(db, E) == (None, None)
+
+
+def test_a_score_out_of_range_leaves_the_decision_to_rules_v1(monkeypatch):
+    db = resolved()
+    cid = candidate(db, biases(0.0, 1.0, 2.0, -1.0))
+    monkeypatch.setattr(policy, "scores", lambda p, x: {a: math.inf for a in policy.ACTIONS})
+    made = executive.decide(db, E, T0 + 1000, record=True)
+    assert made["decision"] == "act"
+    assert made["rule_error"] == (f"learned-v1: the active candidate {cid} cannot be used (its scores leave the range "
+                                  "a trace holds (+-1e+12)); decided by rules-v1")
+
+
+@pytest.mark.parametrize("broken", ["write_trace", "record_use", "close_trace"])
+@pytest.mark.parametrize("mode", ["off", "observe"])
+def test_a_learned_decision_whose_record_fails_is_undone_and_rules_v1_decides(monkeypatch, broken, mode):
+    """Review fix 1c: a fault in the trace or the use of a decision the candidate changed leaves no partial row and
+    no question of the attempt; the decision is rules-v1's, recorded, with rule_error."""
+    db = resolved(mode)
+    executive.decide(db, E, T0 + 40, record=True)
+    candidate(db, biases(-1.0, -1.0, -1.0, 1.0) if broken == "close_trace" else biases(0.0, 1.0, 2.0, -1.0))
+    rows, version = learning_rows(db), store.state_version(db)
+
+    def fault(*a, **k):
+        raise RuntimeError("injected")
+    monkeypatch.setattr(record, broken, fault)
+    made = executive.decide(db, E, T0 + 1000, record=True)
+    assert (made["decision"], made["pending_id"]) == ("act", None)
+    assert made["rule_error"] == "learned-v1 failed (RuntimeError); decided by rules-v1"
+    assert made["reason"].endswith("[learned-v1 failed (RuntimeError); decided by rules-v1]")
+    assert db.execute("SELECT count(*) FROM pending").fetchone()[0] == 0
+    assert db.execute("SELECT decision FROM decisions ORDER BY id DESC LIMIT 1").fetchone()[0] == "act"
+    assert learning_rows(db) == rows and store.state_version(db) == version + 1
+
+
+def test_a_candidate_that_cannot_be_read_leaves_the_decision_to_rules_v1(monkeypatch):
+    db = resolved()
+    candidate(db, biases(0.0, 1.0, 2.0, -1.0))
+    monkeypatch.setattr(record, "active", lambda *a: 1 / 0)
+    made = executive.decide(db, E, T0 + 1000, record=True)
+    assert made["decision"] == "act"
+    assert made["rule_error"] == ("learned-v1: the active candidate could not be read (ZeroDivisionError); decided "
+                                  "by rules-v1")
+
+
+def learned_request(db, cid, at, scope="mechanism"):
+    """An open reference request that learned-v1 made where rules-v1 would act (by hand): its decision, the question,
+    the trace and the use naming the question by its id. Returns the question's id."""
+    horizon = executive._horizon(db, E)
+    with store.write(db):
+        did = db.execute("INSERT INTO decisions(epoch,state_version,decision,scope,reason,created_at) "
+                         "VALUES(?,?,?,?,?,?)", (E, 1, "test_reference", scope, "by hand", at)).lastrowid
+        pid = db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(?,?,?,?,?)",
+                         (E, "test_reference", scope, executive.reference_question(scope, "camera:cam-a", 7, horizon),
+                          at)).lastrowid
+        tid = record.write_trace(db, epoch_digest=seam.digester(db)(E), decision_id=did, state_version=1,
+                                 horizon=horizon, stratum="d.mechanism", rule="learned-v1", features=[0.0] * 14,
+                                 allowed={"act": 0.0, "test_reference": 1.0}, action="test_reference",
+                                 confidence=0.9, issued_at=at, candidate_id=cid)
+        record.record_use(db, decision_id=did, candidate_id=cid, trace_id=tid, rules_action="act",
+                          taken_action="test_reference", at=at, pending_id=pid)
+    return pid
+
+
+def test_in_region_c_an_open_request_does_not_hold_the_decision():
+    db = resolved()
+    add(db, "word", "ana", 0, 3)
+    add(db, "word", "ana", 1, 3)
+    executive.decide(db, E, T0 + 40, record=True)
+    cid = candidate(db, biases(0.0, 5.0, 2.0, 0.0))
+    pid = learned_request(db, cid, T0 + 900)
+    assert seam._open_request(db, E, T0 + 1000)[0] == pid
+    made = executive.decide(db, E, T0 + 1000, record=True)
+    assert (made["decision"], made["scope"]) == ("ask", "partner:ana")       # region c's own choice, no hold
+    assert pid in made["closed_pending"]
+
+
+def test_in_region_d_prime_an_open_request_does_not_hold_the_decision(monkeypatch):
+    db = resolved()
+    executive.decide(db, E, T0 + 40, record=True)
+    cid = candidate(db, biases(0.0, 5.0, 0.0, 1.0))
+    pid = learned_request(db, cid, T0 + 900)
+    real = seam.region
+    monkeypatch.setattr(seam, "region", lambda *a: "d_prime" if real(*a) == "d" else real(*a))
+    made = executive.decide(db, E, T0 + 1000, record=True)
+    assert (made["decision"], made["scope"]) == ("defer", None)            # d_prime allows act and defer only
+    assert pid in made["closed_pending"]
+    monkeypatch.setattr(seam, "region", real)                              # in d the same kind of request holds
+    pid = learned_request(db, cid, T0 + 1100)
+    held = executive.decide(db, E, T0 + 1200, record=True)
+    assert held["pending_id"] == pid and "keeps its open request" in held["reason"]
+
+
+def test_a_request_is_learned_v1s_by_its_id_not_by_its_time_and_scope():
+    """Two decisions at the same time and scope: a request rules-v1 opened is not taken for learned-v1's because a
+    use of learned-v1 has that time and scope."""
+    db = resolved()
+    executive.decide(db, E, T0 + 40, record=True)
+    cid = candidate(db, biases(0.0, 1.0, 2.0, -1.0))
+    at = T0 + 900
+    with store.write(db):           # rules-v1's request, its decision at `at`
+        db.execute("INSERT INTO decisions(epoch,state_version,decision,scope,reason,created_at) VALUES(?,?,?,?,?,?)",
+                   (E, 1, "test_reference", "mechanism", "by hand", at))
+        rules_pid = db.execute("INSERT INTO pending(epoch,kind,scope,question,created_at) VALUES(?,?,?,?,?)",
+                               (E, "test_reference", "mechanism", "Please try a known mechanical reference from a "
+                                "distinct root (mechanism p_inverted=0.500). (evidence through #18)", at)).lastrowid
+        did = db.execute("INSERT INTO decisions(epoch,state_version,decision,scope,reason,created_at) "
+                         "VALUES(?,?,?,?,?,?)", (E, 1, "test_reference", "mechanism", "kept", at)).lastrowid
+        tid = record.write_trace(db, epoch_digest=seam.digester(db)(E), decision_id=did, state_version=1,
+                                 horizon=18, stratum="d.mechanism", rule="learned-v1", features=[0.0] * 14,
+                                 allowed={"act": 0.0, "test_reference": 1.0}, action="test_reference",
+                                 confidence=0.9, issued_at=at, candidate_id=cid)
+        record.record_use(db, decision_id=did, candidate_id=cid, trace_id=tid, rules_action="act",
+                          taken_action="test_reference", at=at)          # it kept the request: no id of its own
+    add(db, "reference", "r1", 0)                                       # #19 answers rules-v1's request
+    assert seam.served(db, E) == {} and seam._open_request(db, E, at + 10) is None
+    assert seam.region_d_requests(db, E, at + 10, 0) == 0
+    pid = learned_request(db, cid, at)                                  # learned-v1's, at the same time and scope
+    assert seam._open_request(db, E, at + 10)[0] == pid and seam.served(db, E) == {}
+    add(db, "reference", "r2", 0)
+    assert seam.served(db, E) == {pid: 20} and seam.region_d_requests(db, E, at + 10, 0) == 1
+    assert [r[0] for r in seam._requests(db, E)] == [pid] and rules_pid != pid

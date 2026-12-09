@@ -19,9 +19,15 @@ No new question text exists: an ask is rules-v1's own, a reference request is ru
 the best hypothesis, its rival and "since evidence #N"), so `executive._rule_of` classifies every one as it does today.
 A reference request in region d is the only interruption rules-v1 would not make there; each one counts against the
 ask budget (executive._decide; rules-v1's own arithmetic is unchanged). While a request learned-v1 made is open and no
-reference reading has arrived since its horizon, learned-v1 keeps wanting it, so the executive's hygiene step does not
-withdraw it; when one arrives, the executive closes the request as served by a reading (served(); not an answer of the
-owner's) and learned-v1 decides afresh.
+reference reading has arrived since its horizon, learned-v1 keeps wanting it in a region where a request is one of
+the allowed actions (a, b, d), so the executive's hygiene step does not withdraw it; in c and d_prime the region's own
+choice applies. When a reading arrives, the executive closes the request as served by a reading (served(); not an
+answer of the owner's) and learned-v1 decides afresh. A request is learned-v1's when the use of the decision that
+opened it names its id (learning_uses.pending_id); time and scope never decide that.
+
+A candidate whose numbers lie outside policy.PARAMETER_BOUND, or whose scores leave the range a trace holds, cannot be
+used: the decision is rules-v1's, with `rule_error`, as for any failure here (executive._decide also undoes a learned
+decision whose trace or use cannot be written, and decides by rules-v1).
 
 With no active candidate, a candidate whose payload holds no policy for these features, or any failure, the decision
 is rules-v1's and says so (`rule_error`, as information-v1 does). The reason of a decision the candidate scored names
@@ -41,6 +47,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import re
 
 from ..instance import beliefs, executive, information, store
@@ -54,12 +61,11 @@ REGION_ACTIONS = {"a": ("test_reference", "ask", "defer"), "b": ("test_reference
 KIND_OF = {"camera": "camera", "partner": "word", "mechanism": "mechanism"}
 RECENT = 200            # settled outcomes of a stratum read for its confident-error share
 _HORIZON = re.compile(r"\(evidence through #(\d+)\)")
-# The test_reference questions learned-v1 opened: the decision that opened one has the question's time and scope and
-# a use (a decision rules-v1 would have taken otherwise).
-_LEARNED_REQUESTS = ("SELECT p.id, p.scope, p.question, p.created_at FROM pending p WHERE p.epoch=? "
-                     "AND p.kind='test_reference' AND p.resolved_at IS NULL AND EXISTS (SELECT 1 FROM learning_uses u "
-                     "JOIN decisions d ON d.id = u.decision_id WHERE u.taken_action = 'test_reference' "
-                     "AND d.epoch = p.epoch AND d.created_at = p.created_at AND d.scope IS p.scope) ORDER BY p.id")
+# The open test_reference questions learned-v1 opened: the use of the decision that opened one names it by its id
+# (learning_uses.pending_id), so a request rules-v1 opened at the same time and scope is never taken for one.
+_LEARNED_REQUESTS = ("SELECT p.id, p.scope, p.question, p.created_at FROM pending p JOIN learning_uses u "
+                     "ON u.pending_id = p.id WHERE p.epoch=? AND p.kind='test_reference' AND p.resolved_at IS NULL "
+                     "AND u.taken_action = 'test_reference' ORDER BY p.id")
 
 
 class Damaged(Exception):
@@ -291,7 +297,7 @@ def candidate_policy(db, candidate_id) -> tuple:
     try:
         return policy.check(value["parameters"])
     except ValueError:
-        raise Damaged(f"its policy is not {policy.SIZE} finite numbers") from None
+        raise Damaged(f"its policy is not {policy.SIZE} finite numbers within +-{policy.PARAMETER_BOUND:g}") from None
 
 
 # ---- requests learned-v1 made -----------------------------------------------------------------------------------------
@@ -341,9 +347,8 @@ def region_d_requests(db, epoch, now, window) -> int:
     window): the opening decision is one rules-v1 would have acted on."""
     where = " AND p.created_at>?" if window else ""
     return db.execute(
-        "SELECT count(*) FROM pending p WHERE p.epoch=? AND p.kind='test_reference'" + where + " AND EXISTS (SELECT 1 "
-        "FROM learning_uses u JOIN decisions d ON d.id = u.decision_id WHERE u.rules_action='act' AND "
-        "u.taken_action='test_reference' AND d.epoch = p.epoch AND d.created_at = p.created_at AND d.scope IS p.scope)",
+        "SELECT count(*) FROM pending p JOIN learning_uses u ON u.pending_id = p.id WHERE p.epoch=? "
+        "AND p.kind='test_reference'" + where + " AND u.rules_action='act' AND u.taken_action='test_reference'",
         (epoch, now - window) if window else (epoch,)).fetchone()[0]
 
 
@@ -354,7 +359,14 @@ def decide(db, epoch, chosen, horizon, seen, now):
     Writes nothing; puts what it scored in seen["learned"] for the trace and the use."""
     if "assessed" not in seen:          # writes paused: rule 1 decided, as for every rule version
         return chosen
-    candidate = record.active(db)
+    try:
+        candidate = record.active(db)
+    except Exception as exc:            # noqa: BLE001 - shown with the decision and logged, never silent
+        log.warning("executive rule learned-v1 could not read its candidate (%s); decided by rules-v1",
+                    type(exc).__name__)
+        seen["rule_error"] = f"learned-v1: the active candidate could not be read ({type(exc).__name__}); decided by " \
+                             "rules-v1"
+        return chosen
     if candidate is None:
         seen["rule_error"] = NO_CANDIDATE
         return chosen
@@ -365,6 +377,10 @@ def decide(db, epoch, chosen, horizon, seen, now):
         return chosen
     try:
         return _choose(db, epoch, chosen, horizon, seen, now, candidate, params)
+    except Damaged as exc:
+        seen.pop("learned", None)
+        seen["rule_error"] = f"learned-v1: the active candidate {candidate} cannot be used ({exc}); decided by rules-v1"
+        return chosen
     except Exception as exc:            # noqa: BLE001 - shown with the decision and logged, never silent
         seen.pop("learned", None)
         log.warning("executive rule learned-v1 failed (%s); this decision is made by rules-v1", type(exc).__name__)
@@ -392,8 +408,11 @@ def _choose(db, epoch, chosen, horizon, seen, now, candidate, params):
     ctx = context(db, epoch, assessed, where, chosen, asks_used, budget)
     allowed = allowed_actions(where, chosen)
     scores = policy.scores(params, ctx["x"])
+    if not all(math.isfinite(v) and abs(v) <= policy.SCORE_CAP for v in scores.values()):
+        raise Damaged(f"its scores leave the range a trace holds (+-{policy.SCORE_CAP:g})")
     action = policy.choose(params, ctx["x"], allowed)
-    hold = _open_request(db, epoch, now)
+    # it keeps its own open request only where a request is one of the region's actions (not in c or d_prime)
+    hold = _open_request(db, epoch, now) if "test_reference" in allowed else None
     seen["learned"] = {"candidate": candidate, "region": where, "context": ctx, "rules": chosen,
                        "allowed": {a: scores[a] for a in allowed}, "action": action, "hold": hold and hold[0]}
     if hold is not None:

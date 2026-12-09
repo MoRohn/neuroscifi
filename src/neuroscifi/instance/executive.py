@@ -375,9 +375,41 @@ def _profile_note(db, epoch, asked_at):
     return f"; a noise profile revision ({row[0].rsplit(':', 1)[1]}) of this epoch was recorded after the question was asked"
 
 
+class _LearningFailed(Exception):
+    """A step of learned-v1 after its choice failed (its requests, its trace, its use): _decide undoes the decision's
+    writes and decides again by rules-v1 (RECURSIVE R2-B review fix 1)."""
+
+
 def _decide(db, epoch, now, record, path, *, terms=True, with_assessment=False):
     """decide()'s work. `terms` other than True (beliefs.preview only) is refused with record=True: a decision is only
-    ever recorded under the noise profiles in force. with_assessment=True returns (result, the assessment read)."""
+    ever recorded under the noise profiles in force. with_assessment=True returns (result, the assessment read).
+
+    Under learned-v1 a recorded decision is written inside a savepoint: when anything the learning code does for it
+    fails (counting or closing its requests, writing its trace or its use, settling), the savepoint is rolled back, so
+    no partial row stays, and the decision is made again by rules-v1 with `rule_error` saying why. Nothing the
+    learning code does can take a decision down."""
+    mark = record and rule_version(db) == "learned-v1"
+    if mark:
+        db.execute("SAVEPOINT learned_decision")
+    try:
+        out = _decide_once(db, epoch, now, record, path, terms=terms, with_assessment=with_assessment)
+    except _LearningFailed as exc:
+        if mark:
+            db.execute("ROLLBACK TO learned_decision")
+            db.execute("RELEASE learned_decision")
+        cause = exc.__cause__ if exc.__cause__ is not None else exc
+        log.warning("executive rule learned-v1 failed after its choice (%s); this decision is made by rules-v1",
+                    type(cause).__name__)
+        return _decide_once(db, epoch, now, record, path, terms=terms, with_assessment=with_assessment,
+                            fallback=f"learned-v1 failed ({type(cause).__name__}); decided by rules-v1")
+    if mark:
+        db.execute("RELEASE learned_decision")
+    return out
+
+
+def _decide_once(db, epoch, now, record, path, *, terms=True, with_assessment=False, fallback=None):
+    """One attempt of _decide. `fallback`: learned-v1 failed on a first attempt; decide by rules-v1, say why
+    (rule_error), and leave the learning tables alone."""
     if record and terms is not True:
         raise ValidationError("a decision is recorded only under the noise profiles in force")
     beliefs.require_epoch(db, epoch)
@@ -386,26 +418,37 @@ def _decide(db, epoch, now, record, path, *, terms=True, with_assessment=False):
     asks_used = rules_asks = _asks_used(db, epoch, now, window)
     allowed, why = store.write_allowed(db, path)
     rule, seen, horizon = rule_version(db), {}, _horizon(db, epoch)
-    learned = None
-    if rule == "learned-v1":    # RECURSIVE R2-B: its reference requests in region d count against the budget too
-        from ..learning import rule as learned
-        asks_used += learned.region_d_requests(db, epoch, now, window)
+    learned, requests_before = None, 0
+    if rule == "learned-v1" and fallback is None:   # RECURSIVE R2-B: its region-d requests count against the budget
+        try:
+            from ..learning import rule as learned
+            requests_before = learned.region_d_requests(db, epoch, now, window)
+        except Exception as exc:
+            raise _LearningFailed() from exc
+        asks_used += requests_before
         seen["asks"] = (asks_used, budget)
-    chosen = _policy(db, epoch, allowed, why, horizon, rule, seen, terms, record, now)
+    if fallback is not None:
+        seen["rule_error"] = fallback
+    chosen = _policy(db, epoch, allowed, why, horizon, "rules-v1" if fallback else rule, seen, terms, record, now)
     decision, kind, scope, reason, question = chosen
     if "rule_error" in seen:    # Wave 2 lane X (review2 L3): the stored decision says the fallback decided it
         reason = f"{reason} [{seen['rule_error']}]"
     wanted = (kind, scope)  # the policy's own recommendation, before any budget conversion
     # learned-v1's open requests that a reference reading has served are closed below, by the reading (spec 16.3)
-    served = learned.served(db, epoch) if learned is not None and record and allowed else {}
+    try:
+        served = learned.served(db, epoch) if learned is not None and record and allowed else {}
+    except Exception as exc:
+        raise _LearningFailed() from exc
     pending_id = _open_pending(db, epoch, kind, scope, now) if kind else None
     if pending_id in served:
         pending_id = None
     scored = seen.get("learned")
     requested = scored is not None and scored["region"] == "d" and decision == "test_reference"
     if (decision == "ask" or requested) and pending_id is None and asks_used >= budget:
+        counted = (f" (counting {requests_before} reference request(s) learned-v1 made where rules-v1 would have "
+                   "acted)" if requests_before else "")
         reason = (f"ask budget exhausted: {asks_used} of {budget} questions already asked in epoch {epoch}"
-                  f"{_window_text(window)}; deferring instead of: {reason}")
+                  f"{_window_text(window)}{counted}; deferring instead of: {reason}")
         decision, kind = "defer", None
         requested = False
     rules_final = None
@@ -454,11 +497,19 @@ def _decide(db, epoch, now, record, path, *, terms=True, with_assessment=False):
         # RECURSIVE R2-B: with learning at observe or propose the decision is traced and earlier ones are settled; a
         # decision that learned-v1's candidate changed is traced, and its use written, whatever the setting. With
         # learning off and no candidate this reads the learning settings row and writes nothing.
-        from ..learning import trace as learning_trace
-        learning_trace.after_decision(db, epoch=epoch, now=now, rule=rule, seen=seen, chosen=chosen,
-                                      decision_id=decision_id, state_version=version, horizon=horizon,
-                                      decision=decision, asks_before=asks_before, budget=budget,
-                                      rules_final=rules_final)
+        # A failure here under learned-v1 undoes the decision (_decide); under another rule it is logged.
+        if fallback is None:
+            try:
+                from ..learning import trace as learning_trace
+                learning_trace.after_decision(db, epoch=epoch, now=now, rule=rule, seen=seen, chosen=chosen,
+                                              decision_id=decision_id, state_version=version, horizon=horizon,
+                                              decision=decision, asks_before=asks_before, budget=budget,
+                                              rules_final=rules_final, opened=opened)
+            except Exception as exc:
+                if rule == "learned-v1":
+                    raise _LearningFailed() from exc
+                log.warning("learning failed after the decision (%s); the executive's result is unchanged",
+                            type(exc).__name__)
     out = {"decision": decision, "scope": scope, "reason": reason, "pending_id": pending_id,
            "asks_used": asks_used, "ask_budget": budget, "ask_budget_window_seconds": window,
            "closed_pending": closed, "expired_pending": expired}

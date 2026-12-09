@@ -20,18 +20,23 @@ from after_decision() at each recorded decision and from after_answer() when the
                   `confirmed` or `rejected` by the owner's confirm (source owner), `void` for an answer without
                   confirm (owner) or a question that expired or was withdrawn (window).
   test_reference  the request the decision opened: once a reference reading arrived after its horizon,
-                  `informative` when rules-v1's decision now differs from rules-v1's decision without the reference
-                  readings that arrived since the request (read with them removed and put back, _undone; spec 16.3:
-                  against
-                  rules-v1, not against learned-v1), else `uninformative` (source reference; only at a decision, the
-                  next one after the reading); `unanswered` when the request ended with no reading (window).
+                  `informative` when rules-v1's decision now differs from rules-v1's decision without the readings
+                  that served that request, else `uninformative` (source reference; only at a decision, the next one
+                  after the reading; spec 16.3: against rules-v1, not against learned-v1). A request names no root,
+                  so the readings that served it are the reference readings that arrived after its horizon and up to
+                  its closing (the last reading recorded by the time it was closed; all of them while it is open);
+                  later reference readings stay in both readings of the decision. They are removed and put back
+                  (_undone). `unanswered` when the request ended with no reading (window).
   defer           no outcome: closed when it is written, with its costs.
   act             per scored scope, provisional: `wrong` (owner) when a change of that scope the owner confirmed after
                   the act has its start at or before the act's horizon and after the last change of the scope known at
                   the act; else `unrefuted` (window) once SETTLE_WINDOW further readings of the scope arrived. An owner's
-                  confirmation turns an `unrefuted` into `wrong` (the one permitted move, spec 16.2). The trace is
-                  closed once every scope has an outcome. final_at is left empty: the epoch's end is the harness's to
-                  name (spec 16.2), and the product has none.
+                  confirmation turns an `unrefuted` into `wrong` (the one permitted move, spec 16.2) while it is not
+                  final. The trace is closed once every scope has an outcome. The product has no epoch end (spec 16.2
+                  makes the epoch's end the moment an outcome is final); its stand-in is `final_after_days`
+                  (learning/config.py, default FINAL_AFTER_DAYS = 14; the harness may set it): an `unrefuted`
+                  outcome becomes final (final_at) that many days after it was settled, and a confirmation the owner
+                  makes later no longer turns it into `wrong` (the schema's trigger refuses it too).
   The change test of beliefs settles nothing.
 
 Reference readings as a second source (learning settle_sources `owner+reference`, default `owner`, which never reads a
@@ -44,7 +49,14 @@ is unknown (flip probability beliefs.REFERENCE_FLIP): reading = w XOR polarity, 
                   REFERENCE_SETTLE the outcome is `wrong`, at or below 1 - REFERENCE_SETTLE `unrefuted`, both with
                   source reference; in between it waits for the window. One root alone can never settle: with its
                   polarity unknown, however many of its readings agree, P(w) stays at most 1 - REFERENCE_FLIP = 0.85;
-                  it takes readings of at least two roots that agree.
+                  it takes readings of at least two roots that agree. settle() returns, with each outcome it wrote
+                  from reference readings, the number of reference readings it rested on; no numeric field of a
+                  scope's row fits that count (probability is the probability held at the act, final_at a time), so
+                  it is returned and not stored.
+                  What this cannot tell: readings after the act measure w as it is after the act. A mechanism that
+                  was as the act held it and changed after the act, inside the window, reads exactly as a mechanism
+                  the act held wrongly; reference settlement counts both as `wrong`. Only the owner's confirmation of
+                  a change, with its start, separates them.
   camera, word    never settled by reference readings: a camera's or partner's relation is w XOR its own bit, and a
                   reference reading tells nothing about that bit; without a camera or word reading (which this source
                   may not use) the relation is not identified. They settle by the owner and the window only.
@@ -53,8 +65,7 @@ horizon and without the changes confirmed after the act (_undone; the trace keep
 bit). The noise profiles are those in force at the recompute.
 
 Everything a trace holds is numbers, ids, digests and the closed words of learning/record.py, through which every row
-is written, except the reference source's scope outcome (record.settle_scope names its source from the outcome and
-knows only `owner` and `window`; written here, under the same guard and the schema's own trigger).
+is written (a reference outcome too: record.settle_scope with source `reference`).
 """
 
 from __future__ import annotations
@@ -67,6 +78,7 @@ from . import rule as seam
 
 log = logging.getLogger(__name__)
 
+DAY = 86_400.0
 SETTLE_WINDOW = 12          # registered (spec 15.1): further readings of a scope that close its window
 REFERENCE_SETTLE = 0.9      # the probability from which reference readings alone settle an act's mechanism scope
 _ON = ("observe", "propose")
@@ -91,16 +103,18 @@ def _guarded(db, what, run):
 # ---- emission ---------------------------------------------------------------------------------------------------------
 
 def after_decision(db, *, epoch, now, rule, seen, chosen, decision_id, state_version, horizon, decision, asks_before,
-                   budget, rules_final):
+                   budget, rules_final, opened=None):
     """Inside _decide's transaction, after its decision row: trace it (learning on, or a candidate changed it), then
-    settle the epoch's earlier traces (learning on)."""
+    settle the epoch's earlier traces (learning on). `opened`: the question the decision opened, if any. A failure of
+    a changed decision's trace or use is raised (executive._decide then undoes the decision and decides by
+    rules-v1)."""
     learned = seen.get("learned")
     changed = learned is not None and rules_final != decision
     on = config.load(db).config.mode in _ON
     if changed:                         # the use is part of the decision: a failure here records neither
         emit(db, epoch=epoch, now=now, rule=rule, seen=seen, chosen=chosen, decision_id=decision_id,
              state_version=state_version, horizon=horizon, decision=decision, asks_before=asks_before, budget=budget,
-             use=rules_final)
+             use=rules_final, pending_id=opened)
     elif on:
         _guarded(db, "trace", lambda: emit(db, epoch=epoch, now=now, rule=rule, seen=seen, chosen=chosen,
                                            decision_id=decision_id, state_version=state_version, horizon=horizon,
@@ -134,8 +148,9 @@ def _act_scopes(assessed, ctx, digest, epoch, instance_id):
 
 
 def emit(db, *, epoch, now, rule, seen, chosen, decision_id, state_version, horizon, decision, asks_before, budget,
-         use):
-    """Write the decision's trace (nothing outside the regions); with `use` (rules-v1's action), the candidate's use."""
+         use, pending_id=None):
+    """Write the decision's trace (nothing outside the regions); with `use` (rules-v1's action), the candidate's use,
+    naming the question the decision opened (`pending_id`)."""
     assessed = seen.get("assessed")
     learned = seen.get("learned")
     digest = seam.digester(db)
@@ -162,7 +177,7 @@ def emit(db, *, epoch, now, rule, seen, chosen, decision_id, state_version, hori
         record.close_trace(db, tid, settled_at=now, elapsed=0.0, references_requested=0, questions_asked=0)
     if use is not None:
         record.record_use(db, decision_id=decision_id, candidate_id=candidate, trace_id=tid, rules_action=use,
-                          taken_action=decision, at=now)
+                          taken_action=decision, at=now, pending_id=pending_id)
     return tid
 
 
@@ -170,9 +185,11 @@ def emit(db, *, epoch, now, rule, seen, chosen, decision_id, state_version, hori
 
 def _opened(db, epoch, decision_id, action):
     """(id, resolved_at, resolution) of the question or request the decision opened, or None when it kept one that
-    was open already (the decision that opened a question has its time and scope)."""
+    was open already. The question has the opening decision's time and scope, and of several decisions at that time
+    and scope only the first can have opened it (the later ones found it open)."""
     row = db.execute("SELECT created_at, scope FROM decisions WHERE id=?", (decision_id,)).fetchone()
-    if row is None:
+    if row is None or db.execute("SELECT min(id) FROM decisions WHERE epoch=? AND created_at=? AND scope IS ?",
+                                 (epoch, row[0], row[1])).fetchone()[0] != decision_id:
         return None
     kinds = ("ask", "calibrate") if action == "ask" else ("test_reference",)
     return db.execute(f"SELECT id, resolved_at, resolution FROM pending WHERE epoch=? AND kind IN "
@@ -214,12 +231,26 @@ def _deleting(db, where, params):
     return [(f"DELETE FROM {t} WHERE {where}", params) for t in tables]
 
 
-def informative(db, epoch, after) -> bool:
-    """Whether rules-v1's decision now differs from its decision without the epoch's reference readings after
-    evidence #`after` (spec 16.3; read with those readings removed and put back, _undone)."""
+def served_by(db, epoch, after, closed_at) -> tuple:
+    """(after, through): the seqs bounding the reference readings that served a request with horizon #`after`:
+    those after it and up to the last reading recorded by `closed_at` (None: the request is open; every one)."""
+    if closed_at is None:
+        return after, None
+    through = db.execute("SELECT max(seq) FROM evidence WHERE epoch=? AND recorded_at<=?", (epoch, closed_at)
+                         ).fetchone()[0]
+    return after, max(after, through or 0)
+
+
+def informative(db, epoch, after, through=None) -> bool:
+    """Whether rules-v1's decision now differs from its decision without the epoch's reference readings with seq
+    after `after` and up to `through` (None: no upper bound), the readings that served one request (spec 16.3; read
+    with them removed and put back, _undone)."""
     def choice(conn):
         return executive._policy(conn, epoch, True, None, executive._horizon(conn, epoch), "rules-v1")[:3]
-    without = _undone(db, _deleting(db, "epoch=? AND channel='reference' AND seq>?", (epoch, after)), choice)
+    where, params = "epoch=? AND channel='reference' AND seq>?", (epoch, after)
+    if through is not None:
+        where, params = where + " AND seq<=?", params + (through,)
+    without = _undone(db, _deleting(db, where, params), choice)
     return choice(db) != without
 
 
@@ -260,17 +291,10 @@ def _acted_bit(db, epoch, horizon, issued_at) -> int:
     return 1 if p >= 0.5 else 0
 
 
-def _set_reference(db, trace_id, scope_digest, outcome, now):
-    """An act's scope settled by reference readings (source `reference`), once, under the schema's guard."""
-    done = db.execute("UPDATE learning_trace_scopes SET outcome=?, outcome_source='reference', settled_at=? "
-                      "WHERE trace_id=? AND scope_digest=? AND outcome IS NULL",
-                      (outcome, float(now), trace_id, scope_digest)).rowcount
-    if done != 1:
-        raise RuntimeError("the scope's outcome was settled already")
-
-
-def _owner_wrong(db, epoch, now, digest):
-    """Every act scope a change the owner confirmed after the act reaches back over: wrong (source owner)."""
+def _owner_wrong(db, epoch, digest, final_after):
+    """Every act scope a change the owner confirmed after the act reaches back over: wrong (source owner), at the
+    confirmation's time; an `unrefuted` outcome only when the confirmation came before the outcome was final (its
+    final_at, or `final_after` seconds after it was settled where final_at is not written yet)."""
     if not beliefs._has_changepoints(db):
         return
     confirmed = db.execute("SELECT scope, since_seq, created_at FROM changepoints WHERE epoch=? AND confirmed=1 "
@@ -281,23 +305,27 @@ def _owner_wrong(db, epoch, now, digest):
         rows = db.execute(
             "SELECT s.trace_id, s.settled_at, t.issued_at FROM learning_trace_scopes s JOIN learning_traces t "
             "ON t.id = s.trace_id WHERE t.epoch_digest=? AND t.action='act' AND s.scope_digest=? "
-            "AND (s.outcome IS NULL OR (s.outcome='unrefuted' AND (s.final_at IS NULL OR s.final_at>=?))) "
-            "AND t.issued_at<? AND t.horizon>=?", (digest(epoch), digest(epoch, scope), now, created, since_seq))
+            "AND (s.outcome IS NULL OR (s.outcome='unrefuted' AND coalesce(s.final_at, s.settled_at + ?)>=?)) "
+            "AND t.issued_at<? AND t.horizon>=?",
+            (digest(epoch), digest(epoch, scope), final_after, created, created, since_seq))
         for trace_id, settled_at, issued_at in rows.fetchall():
             known = [s for sc, s, c in confirmed if sc == scope and c <= issued_at]
             if known and since_seq <= max(known):
                 continue                    # the act already held a change at or after this one
             record.settle_scope(db, trace_id, digest(epoch, scope), outcome="wrong",
-                                at=max(float(now), settled_at or 0.0))
+                                at=max(float(created), settled_at or 0.0))
 
 
-def settle(db, epoch, now, *, at_decision):
+def settle(db, epoch, now, *, at_decision) -> list:
     """Settle what the records allow now (module doc); idempotent. `at_decision`: called at a recorded decision (a
-    reference request's informativeness is measured only there, at the decision after the reading)."""
+    reference request's informativeness is measured only there, at the decision after the reading). Returns
+    [{"trace", "scope_digest", "outcome", "references"}] of the outcomes written from reference readings now, each
+    with the number of reference readings it rested on."""
     digest = seam.digester(db)
-    by_reference = config.load(db).config.settle_sources == "owner+reference"
-    _owner_wrong(db, epoch, now, digest)
-    names = None
+    cfg = config.load(db).config
+    by_reference, final_after = cfg.settle_sources == "owner+reference", cfg.final_after_days * DAY
+    _owner_wrong(db, epoch, digest, final_after)
+    names, by_readings = None, []
     for tid, decision_id, horizon, action, issued_at in db.execute(
             "SELECT id, decision_id, horizon, action, issued_at FROM learning_traces WHERE epoch_digest=? "
             "AND settled_at IS NULL ORDER BY issued_at, id", (digest(epoch),)).fetchall():
@@ -325,7 +353,8 @@ def settle(db, epoch, now, *, at_decision):
                 continue
             arrived = seam.first_reference_after(db, epoch, horizon)
             if arrived is not None and at_decision:
-                outcome = "informative" if informative(db, epoch, horizon) else "uninformative"
+                served = served_by(db, epoch, horizon, resolved_at)
+                outcome = "informative" if informative(db, epoch, *served) else "uninformative"
                 record.settle_trace(db, tid, outcome=outcome, source="reference", settled_at=now,
                                     elapsed=now - issued_at, references_requested=1, questions_asked=0)
             elif arrived is None and resolved_at is not None:
@@ -342,33 +371,41 @@ def settle(db, epoch, now, *, at_decision):
             name = names.get(scope_digest)
             if name is None:
                 continue
-            if by_reference and kind == "mechanism" and _by_reference(db, epoch, tid, scope_digest, horizon,
-                                                                       issued_at, now):
-                continue
+            if by_reference and kind == "mechanism":
+                done = _by_reference(db, epoch, tid, scope_digest, horizon, issued_at, now)
+                if done is not None:
+                    by_readings.append({"trace": tid, "scope_digest": scope_digest, "outcome": done[0],
+                                        "references": done[1]})
+                    continue
             if executive._new_events(db, epoch, name, horizon) >= SETTLE_WINDOW:
                 record.settle_scope(db, tid, scope_digest, outcome="unrefuted", at=now)
         if not db.execute("SELECT 1 FROM learning_trace_scopes WHERE trace_id=? AND outcome IS NULL",
                           (tid,)).fetchone():
             record.close_trace(db, tid, settled_at=now, elapsed=now - issued_at, references_requested=0,
                                questions_asked=0)
+    for trace_id, scope_digest, settled_at in db.execute(
+            "SELECT s.trace_id, s.scope_digest, s.settled_at FROM learning_trace_scopes s JOIN learning_traces t "
+            "ON t.id = s.trace_id WHERE t.epoch_digest=? AND s.outcome='unrefuted' AND s.final_at IS NULL "
+            "AND s.settled_at + ? <= ?", (digest(epoch), final_after, now)).fetchall():
+        record.finalise_scope(db, trace_id, scope_digest, settled_at + final_after)
+    return by_readings
 
 
-def _by_reference(db, epoch, trace_id, scope_digest, horizon, issued_at, now) -> bool:
-    """Settle an act's mechanism scope from reference readings alone when they reach REFERENCE_SETTLE either way;
-    True when it was settled."""
-    p_one, roots = reference_probability(_readings_after(db, epoch, horizon, SETTLE_WINDOW))
+def _by_reference(db, epoch, trace_id, scope_digest, horizon, issued_at, now):
+    """Settle an act's mechanism scope from reference readings alone when they reach REFERENCE_SETTLE either way:
+    (the outcome written, the number of reference readings it rested on), or None."""
+    readings = _readings_after(db, epoch, horizon, SETTLE_WINDOW)
+    p_one, roots = reference_probability(readings)
     if p_one is None or not (p_one >= REFERENCE_SETTLE or p_one <= 1 - REFERENCE_SETTLE):
-        return False
+        return None
     bit = _acted_bit(db, epoch, horizon, issued_at)
     p_wrong = p_one if bit == 0 else 1.0 - p_one
-    if p_wrong >= REFERENCE_SETTLE:
-        _set_reference(db, trace_id, scope_digest, "wrong", now)
-    elif p_wrong <= 1 - REFERENCE_SETTLE:
-        _set_reference(db, trace_id, scope_digest, "unrefuted", now)
-    else:
-        return False
-    return True
+    outcome = "wrong" if p_wrong >= REFERENCE_SETTLE else "unrefuted" if p_wrong <= 1 - REFERENCE_SETTLE else None
+    if outcome is None:
+        return None
+    record.settle_scope(db, trace_id, scope_digest, outcome=outcome, at=now, source="reference")
+    return outcome, sum(1 for r in readings if r[1] == "reference")
 
 
 __all__ = ["REFERENCE_SETTLE", "SETTLE_WINDOW", "after_answer", "after_decision", "emit", "informative",
-           "reference_probability", "settle"]
+           "reference_probability", "served_by", "settle"]
