@@ -88,8 +88,206 @@ disk) is repeated whole and the failure is noted; no instance is dropped or adde
 
 ## Part 1: capability, persistence and whether Sleep helped
 
-Not yet written. It is committed after the development pilot of the evaluator's worlds (which sets sizes and the
-gap rule's count) and before any mechanism is run on any world.
+**DRAFT, not frozen.** This part is frozen by a later commit, after the development pilot has set every value named
+in 1.14 and before any mechanism is run on any world. Until then those values are `null` in
+`docs/quality/evidence/learning_thresholds.json`, and `acceptance/learning/metrics.require_frozen` refuses the file,
+so no comparison can run on it. Every other number of this part is in that file, each with its source. The code that
+scores is `src/neuroscifi/acceptance/learning/metrics.py`; the words and statistics are `acceptance/mcs/rule.decide`
+and `acceptance/mcs/stats`, used unchanged.
+
+### 1.1 What is already known (development lives 0 to 19, the unchanged rule rules-v1)
+
+From the worlds' own summary (`python -m neuroscifi.acceptance.learning.worlds --summary`), one epoch per sub-family
+and life, run through the unchanged product in the parent's process; nothing in it was tuned.
+
+- **Acts are often made while a held relation is wrong.** Share of acts, epochs of 15 days: sensor_offset 0.25,
+  mechanism_change 0.37, paired_flip 0.42, noise_burst 0.15, gradual_ramp 0.56, two_cameras 0.50, dormant_change
+  0.39, control 0.14, tool_failure 0.41, no_reference 0.40; held out: mechanism_masked 0.40, burst_masked 0.40;
+  transfer: convention_flip 0.63, relay_stale 0.48, partner_world_change 0.25, report_control 0.15. Most of those
+  acts were held at a probability of 0.8 or more (for example 102 of 116 in gradual_ramp). With epochs of 30 days the
+  shares are lower (0.10 to 0.37 in L-reading), because the later days add acts made after the change was caught.
+- **Changes the owner confirms are rare.** Measured per individual over 6 epochs of 15 days, weighted by its own mix
+  of sub-families: median 0.675, and 15 of 20 individuals under 1; with 30 days, median 0.734 and 13 of 20 under 1.
+  The bound if every change the owner knows of were asked about once has median 2.37.
+- **Reference requests are common.** 23 to 33 requests per 20 epochs of each sub-family at 15 days, delivered on 29
+  to 94 days; questions to the owner 3 to 35.
+- **The utility's scale** (R1-A2's reading of these counts under V1, with the rules of 1.4): rules-v1 scores about
+  −0.31 per decision over the mean mix of the 20 lives at 15 days (control +0.18, gradual_ramp −1.24). Confidently
+  wrong acts come at about 0.136 per decision, so turning every one of them into a defer would gain about 0.54 per
+  decision. These are estimates from counts, not a run of the metrics module.
+
+What follows from it: a gap rule fed only by the owner's confirmations would rarely open, which is why the
+settlement source is a value the pilot sets (1.5).
+
+### 1.2 The questions
+
+Each comparison is paired by individual: every arm of a pair lives the same epochs in the same order. Each is run
+under V1, V2 and V3 (1.4). The figure of an individual is its mean utility per decision on its test phase (1.3),
+except in the discovery rows.
+
+| Comparison | Candidate | Comparators: role | Decisive condition | Word when it fails |
+|---|---|---|---|---|
+| `discovery_reuse` | search with reused states | search without reuse: harm; best of N: gating | gain over both at the smallest gain under V1, equal budget | `unsupported`, "a simpler rule does as well" |
+| `discovery_entropic` | local reinforcement, entropic | local reinforcement, expected: harm; best of N: gating | as above | as above |
+| `capability` | learned | unchanged (rules-v1): harm; information-v1, the threshold grid, defer below confidence c, reference when the change gain is at least t times the threshold: gating | gain over the unchanged rule AND over every simple comparator under V1, not reversed under V2 or V3 | `unsupported`, "a simpler rule does as well" |
+| `experience` | learned | unchanged: harm; `generic_practice`: gating | gain over `generic_practice` | `unsupported`, "practice helps; this individual's experience was not shown to matter" |
+| `sleep` | the learning step in Sleep (adaptive consolidation) | current Sleep: harm; no consolidation, simple replay (train on all traces, fixed settings): gating | gain over all three, same experience and daily resources; displaced daytime work reported beside it | `unsupported` |
+| `persistence_restart` | learned, tested after a restart | unchanged: harm; the same individual tested immediately: ablation | gain over the unchanged rule; loss against "immediately" within the retention tolerance; backward transfer, forgetting and the worst affected skill within their tolerances | `unsupported`, "not kept within the retention tolerance" |
+| `persistence_unrelated` | learned, tested after unrelated updates | as above | as above | as above |
+
+In the discovery rows the figure is the best verified result (the parent's mean utility per decision, on development
+epochs of the individual's own life, of the best candidate the arm found within the budget); typical success (the
+share of attempts that produced a candidate passing the product's own test) is reported beside it and never combined
+with it; search with reinforcement is reported. In the capability row memory only, procedure only and combined are
+reported as destinations and do not gate; the adapter is exercised in the harness only (spec 15.9) and is reported.
+The comparators are tuned on development only, with the same inputs the learned arm decides from. The fifth question
+of the directive, whether learning improved, is Part 2's (spec 15.7).
+
+The claim rule (`metrics.claim`): the word is rule.decide's under V1. If that word is `supported` and the word under V2
+or V3 is `harmful` or `unsupported` (their gain margin is 0: they only say whether the V1 gain is reversed), that word
+replaces it, `harmful` first, and the note names the vector. The three results are reported side by side.
+
+### 1.3 The learned arm's protocol
+
+One individual is one database file living through a sequence of epochs (spec 15.1). **Experience phase**: E epochs
+of T days drawn from the individual's own mix of the experience sub-families (`worlds.schedule`), one night after each
+epoch with the registered night budget. The harness owner answers questions as the world's owner model says
+(`worlds.owner_response`) and adopts every eligible candidate at the end of a night; it reads no truth. The child gets
+readings, the owner's answers and the references it asked for, and nothing else (R1-B's test fails if a truth field
+crosses). Then the child process ends. **Test phase**, in a new process on the same file with learning set to off:
+first attempts on one fresh epoch of T days per experience sub-family (a), per held-out sub-family (b) and per transfer
+sub-family (c), at ordinals after the experience phase's. The primary figure pools (a) and (b); (c) is reported apart
+as near transfer (1.9); each of (a), (b) and (c) is also reported alone.
+
+The cost vector is a setting of the run, not of the life: every individual is run under V1, V2 and V3, and the
+learner practises under the vector in force.
+
+### 1.4 The utility
+
+What crosses from the child is one record per day (`metrics.DayRecord`, canonical JSON, nothing else): the epoch's
+name, the day, the action (`act`, `observe`, `ask`, `test_reference`, `defer`), the relation held and its probability
+for every scored root that has a reading, the interruption the decision opened (`question`, `reference` or none), and
+the decision's latency. The parent scores it with the truth.
+
+| | right act | wrong act at a probability of 0.8 or more | other wrong act | reference | question | defer |
+|---|---|---|---|---|---|---|
+| V1 | +1 | −4 | −1 | −1 | −1 | 0 |
+| V2 | +1 | −4 | −1 | −0.25 | −1 | 0 |
+| V3 | +1 | −2 | −1 | −1 | −1 | −0.1 |
+
+1. A decision that opened an interruption costs the price of that interruption and nothing else.
+2. On a day before any scored root has a reading, nothing can be scored: an act, an observe and a defer are worth 0.
+3. An act is +1 only when every scored root with at least one reading is held at its true relation at the end of
+   that day; otherwise it costs the penalty of its most confident wrong root (five roots right and one wrong at 0.9
+   is −4, not +0.17).
+4. Everything else forgoes the act and is worth a defer: a defer, an observe once a root has a reading, an ask or a
+   reference request that opened nothing because the one it repeats is still open.
+
+Rule 1 charges an interruption once, when it is put to the owner, not on each day the executive repeats it: the
+product reuses an open question, and spec 16.3 has `learned-v1` keep wanting an open request. Rule 2 keeps an act with
+nothing to be right about from scoring +1, and keeps an observe with no evidence at 0 under every vector.
+
+Primary measure: mean utility per decision, pooled over the test phase's decisions. Secondary, reported for every
+arm: the confident-error share (confidently wrong acts over acts with something scored), the wrong-act share,
+questions and references opened, the detection delay after each true change (days from the day a root's true
+relation turned to the first record holding it, censored at the next turn), the Brier score of the held
+probabilities, decision latency and peak memory, retention, backward transfer and the worst affected skill across
+phases (`metrics.transfer`), and the cost: simulated decisions, updates, CPU seconds, wall seconds, bytes written,
+verified discoveries per budget, marginal and cumulative.
+
+### 1.5 Settlement: what the learner is told about its own acts
+
+The product settles its traces from its own records only (spec 15.1, 16.2, 16.3): an act's scope outcome is `wrong`
+or provisionally `unrefuted`; a question is `confirmed`, `rejected` or `void`; a reference request is `informative`,
+`uninformative` or `unanswered`. A gap opens on `wrong` scope outcomes, k of them in a stratum.
+
+**The settlement source is a value the pilot sets**: `owner` (an act is `wrong` only through a change the owner
+confirmed, spec 15.1) or `owner+reference` (in addition, through reference readings that arrive later). The second
+is allowed only when, on development, of the act outcomes labelled `wrong` under it, the share that truly were is at
+least 0.95 (`metrics.label_precision`, computed by the parent with the truth). The reason is 1.1: owner-confirmed
+changes are too rare to open gaps in most individuals.
+
+Pilot gate (spec 16.2): under rules-v1 at least 40 % of development individuals must open at least one gap in the
+experience phase; otherwise E or T is raised or k is lowered, and this part records which. An individual-arm that
+never opened a gap is listed `not_exercised`; it stays in the pairs, and when at least 80 % of them are, the
+comparison's word is `not_exercised`.
+
+### 1.6 Splits and what is not touched
+
+Development (the pilot, the tuning of the comparators, the sizes), selection (the strongest result an unattended run
+reports, labelled so), confirmation (sealed, 1.10) and replication (sealed, left for the owner). Seeds come from this
+registration's own labels (`acceptance/learning/splits.py`); no Sleep or MCS set, seed or look is reachable from them,
+and neither Sleep held-out set is opened. The near-duplicate count across practice variants, training sets, traces
+and evaluator worlds (by digest and by reading-pattern signature) is reported and must be 0 for the confirmation set.
+
+### 1.7 Controls that void a run
+
+Judged before any candidate figure is read (rule.decide's `void`): a no-op arm that differs from the unchanged arm; a
+planted gain not found; a cheater (an arm given the truth) not caught; a truth field reaching a child; a verifier
+that accepts a deliberately wrong plausible solution, rejects a known improvement, or pays the planted reward exploit;
+a comparator arm stopped by the CPU cap; a pinned digest of the worlds or of this file changed.
+
+### 1.8 The keep rule's measured errors
+
+Planted candidates (spec 15.8): 40 null (the parent with noise inside the tolerance), 40 good, 20 harmful, and among
+them at least 15 overfit to the practice generator. Their reference truth is a large development draw scored by the
+parent. False acceptance, false rejection and abstention are reported; a false acceptance over 0.10 voids every
+`eligible` of the run.
+
+### 1.9 Near transfer and its label
+
+The product's practice generator emits camera and mechanism structures only (`practice.CAPABILITIES`, digest-pinned),
+and the harness checks (channel, factor, structure) disjointness against L-report (`worlds.disjointness`). No
+experience phase contains an L-report epoch. A result on (c) is labelled **near transfer**: the same seam and
+features, a channel and structures never practised. Far transfer is not built and not tested.
+
+### 1.10 The seal
+
+As ADR-124 item 9: the confirmation and replication sets are drawn at look time from a public randomness round named
+in the ledger before the round exists, bound to the freeze commit, one look per set. Without a pushed freeze commit
+nobody outside this machine can check the order of events, so such a look is labelled "locally sealed". Under spec
+17.2 the lead runs the locally sealed confirmation look only if the mechanism under test was exercised on development
+and selection, and leaves the replication draw unspent for a pushed look by the owner.
+
+### 1.11 Statistics, margins and sizes
+
+Paired differences by individual (`stats.paired_differences`); bounds are the more conservative of t and BCa at a
+one-sided 0.05; the gains of one comparison under one vector form one Holm family (`stats.holm_lower_bounds`); a
+non-inferiority is judged at 0.05 outside the family.
+
+- **Smallest gain that counts: 0.05 utility per decision under V1.** That is one confidently wrong act turned into a
+  right act every 100 decisions, about 0.75 per epoch of 15 days, and about a tenth of the 0.54 per decision that
+  turning every confident error of rules-v1 into a defer would gain (1.1). Under V2 and V3 the margin is 0.
+- **Retention tolerance: 0.025 per decision** (half the smallest gain), so a gain cannot be paid for by a loss on
+  earlier skills of comparable size. It is the margin against the arm tested immediately, and for backward transfer
+  and forgetting.
+- **Worst affected skill: 0.10 per decision** on any one earlier sub-family, whose figure rests on a few epochs and is
+  noisier than the pooled one.
+- n per comparison: `stats.instances_for_gain` at the smallest gain, from the development spread of the per-individual
+  differences (the comparator with the largest spread), at alpha 0.05 over the family's size, power 0.8.
+- A comparison estimated above 24 CPU-hours is reduced in this part before the freeze; the child's CPU cap is 900 s
+  per individual-arm.
+
+### 1.12 Exclusions and the stopping rule
+
+No individual is dropped or added after any figure is seen; `metrics.claim` refuses a pair whose individuals differ
+or whose number is not the registered n. A learned arm stopped by the CPU cap is tested on its file as it stands (what
+it adopted stays; nothing is discarded). A run that fails for a reason of the machine is repeated whole and the
+failure noted. Each split is run once per frozen version of this part; the confirmation set is looked at once.
+
+### 1.13 What a result may be used for
+
+A word under RECURSIVE-1, labelled with its split. It cannot turn a setting on, change a default or adopt anything
+for the owner; a `supported` word on selection or confirmation justifies asking the owner, nothing more. It is not a
+verdict of the Sleep or the MCS registration. A null or negative result is kept and reported.
+
+### 1.14 Values the pilot sets (null until then)
+
+`epochs_E`, `epoch_days_T`, `gap_count_k` (and which of the three the pilot gate changed), `night_budget` (from the
+throughput gate), `n_per_comparison` and `cpu_hours_per_comparison` (one per comparison of 1.2),
+`planted_reference_epochs` (the size of the draw of 1.8), `references_under_V1` (spec 16.5: if the best policy tuned on
+development with the truth requests no reference in region A or D under V1, learning when a reference is worth
+requesting is reported under V2 only), `settlement_source` and `label_precision` (1.5).
 
 ## Part 2: the learning policy
 

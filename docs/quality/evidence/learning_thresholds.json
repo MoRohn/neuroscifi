@@ -1,0 +1,51 @@
+{
+  "registration": "RECURSIVE-1 Part 1 (docs/learning/PREREGISTRATION.md)",
+  "state": "DRAFT, not frozen: every value under from_pilot is null until the development pilot sets it; acceptance/learning/metrics.require_frozen refuses this file while one is null, so no comparison runs on it",
+  "cost_vectors": {
+    "value": {
+      "V1": {"right_act": 1.0, "confident_wrong_act": -4.0, "wrong_act": -1.0, "reference": -1.0, "question": -1.0, "defer": 0.0},
+      "V2": {"right_act": 1.0, "confident_wrong_act": -4.0, "wrong_act": -1.0, "reference": -0.25, "question": -1.0, "defer": 0.0},
+      "V3": {"right_act": 1.0, "confident_wrong_act": -2.0, "wrong_act": -1.0, "reference": -1.0, "question": -1.0, "defer": -0.1}
+    },
+    "source": "spec 15.2 as corrected by 16.1 and 16.6 (every individual is run under all three); V3 as the lead reads it: only the act penalties and defer differ from V1; the same numbers as metrics.VECTORS (a test compares them)"
+  },
+  "primary_vector": {"value": "V1", "source": "spec 15.2: a claim needs its gain under V1 and no reversal under V2 or V3"},
+  "confidence_line": {"value": 0.8, "source": "spec 15.2 and 16.1: a wrong act whose probability for the relation acted on is at or over 0.8 is confidently wrong (metrics.CONFIDENT)"},
+  "settle_window": {"value": 12, "source": "spec 15.1: SETTLE_WINDOW, the further readings of a scope after which an act not refuted is settled unrefuted"},
+  "alpha": {"value": 0.05, "source": "ADR-124 item 8 and Part 0: one-sided level of every bound; the more conservative of t and BCa (stats.conservative_bounds)"},
+  "resamples": {"value": 10000, "source": "stats.RESAMPLES, used unchanged"},
+  "holm_families": {
+    "value": {
+      "discovery_reuse": ["gain_over_search_without_reuse", "gain_over_best_of_n"],
+      "discovery_entropic": ["gain_over_local_rl_expected", "gain_over_best_of_n"],
+      "capability": ["gain_over_unchanged", "gain_over_information_v1", "gain_over_threshold_grid", "gain_over_defer_below_confidence", "gain_over_reference_at_gain_share"],
+      "experience": ["gain_over_unchanged", "gain_over_generic_practice"],
+      "sleep": ["gain_over_current_sleep", "gain_over_no_consolidation", "gain_over_simple_replay"],
+      "persistence_restart": ["gain_over_unchanged"],
+      "persistence_unrelated": ["gain_over_unchanged"]
+    },
+    "source": "spec 11 and 15.2: one family per comparison and cost vector, the gains of its candidate against its comparators (stats.holm_lower_bounds); a non-inferiority condition is outside the family and judged at alpha"
+  },
+  "min_gain": {"value": 0.05, "source": "proposed by R1-A2 from the utility's scale (Part 1, 1.11): 0.05 utility per decision under V1 is one confidently wrong act turned into a right act every 100 decisions, about a tenth of what removing every confident error of rules-v1 would gain on the development summary (about 0.54 per decision at T = 15); under V2 and V3 the margin is 0 (no reversal)"},
+  "retention_tolerance": {"value": 0.025, "source": "proposed by R1-A2: half the smallest gain, so a gain cannot be paid for by a loss on earlier skills of comparable size; the margin of every non-inferiority to the arm tested immediately, and of backward transfer and forgetting (metrics.transfer, utility per decision under V1)"},
+  "worst_skill_tolerance": {"value": 0.1, "source": "proposed by R1-A2: twice the smallest gain, on one earlier sub-family alone, whose figure rests on a few epochs per individual and is noisier than the pooled one"},
+  "not_exercised_share": {"value": 0.8, "source": "rule.NOT_EXERCISED_SHARE, used unchanged: the comparison reads not_exercised when at least this share of individual-arms opened no gap (spec 16.2)"},
+  "gap_open_share_min": {"value": 0.4, "source": "spec 16.2 pilot gate: under rules-v1 at least 40 % of development individuals open at least one gap in the experience phase, or E, T or k is changed before the freeze"},
+  "planted_candidates": {"value": {"null": 40, "good": 40, "harmful": 20, "overfit_at_least": 15}, "source": "spec 15.8: the keep rule's planted candidates; at least 15 of them overfit to the practice generator"},
+  "false_acceptance_bound": {"value": 0.1, "source": "spec 15.8: a keep rule's false acceptance over 0.10 on the planted candidates voids every eligible of the run"},
+  "label_precision_min": {"value": 0.95, "source": "the lead's condition on the settlement source owner+reference: of act outcomes labelled wrong, the share that truly were (metrics.label_precision)"},
+  "child_cpu_cap_seconds": {"value": 900, "source": "spec 15.4: the learning harness's own child CPU cap per individual-arm, not arms.CPU_CAP"},
+  "comparison_cpu_hours_ceiling": {"value": 24, "source": "spec 15.4 and ADR-124 item 8: a comparison estimated above 24 CPU-hours is reduced in the registration, not at run time (metrics.require_frozen refuses an estimate above it)"},
+  "from_pilot": {
+    "epochs_E": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 15.1: experience epochs per individual (planned 6)"},
+    "epoch_days_T": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 15.1 and 15.4: days per epoch (planned 15; worlds.MAX_HORIZON 45)"},
+    "gap_count_k": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 16.2: wrong scope outcomes in a stratum that open a gap (planned 3)"},
+    "night_budget": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 15.4: simulated decisions, updates, CPU seconds per night, from R2-B's throughput gate (planned 2,500 / 400 / about 60)"},
+    "n_per_comparison": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 11: individuals per comparison from the development spreads by stats.instances_for_gain at min_gain; one entry per comparison of metrics.COMPARISONS"},
+    "cpu_hours_per_comparison": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 15.4: the pilot's CPU-hour estimate per comparison, each at most comparison_cpu_hours_ceiling"},
+    "planted_reference_epochs": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 15.8: the size of the large evaluator development draw, scored by the parent, that is the reference truth of the planted candidates"},
+    "references_under_V1": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 16.5: whether the best policy tuned on development with the truth requests references at a non-zero rate in region A or D under V1; if not, learning when a reference is worth requesting is reported under V2 only"},
+    "settlement_source": {"value": null, "status": "set by the pilot before the freeze", "source": "the lead's decision of 2026-12-09: owner (spec 15.1) or owner+reference, the second only with label_precision at least label_precision_min"},
+    "label_precision": {"value": null, "status": "set by the pilot before the freeze", "source": "measured on development under the chosen settlement source (metrics.label_precision against the parent's truth)"}
+  }
+}
