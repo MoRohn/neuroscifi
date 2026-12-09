@@ -630,6 +630,29 @@ on its own dock, as R5 says. With the on-screen keyboard open, `ask.mjs` writes 
 `data-keyboard="open"` (§3.6 steps 1-3 and 5) and the box stands 8 px above the keyboard; the rest of step 4 (Presence's
 root fixed, the line hidden, the 4 px gaps) is 6B's and not done.
 
+**The thread** (LIVING S1, owner decision `LIVING-ANSWERS` 3 and 4, ADR-115; `PRESENCE_ARCHITECTURE.md` §7.3). While
+the box follows the page's focus task, its state is one quiet line, on every class the same: the sentence, the step
+("2 of 4", tabular figures), the marks (6 px discs, 3 px apart, one per page so far up to 8, then "+n"; the room of
+all 8 and "+n" is kept while a stage runs, so a new mark shifts nothing), "Details", and the task's actions, Cancel
+last. It replaces the console report's status badge and stage pills and Pocket's stage line, its second "Cancel
+research" and its "Who drives this research" box. Every action and "Details" is at least `--control-h` (44 px) high.
+The line wraps, never scrolls sideways: at 320 px and at 200 % text the sentence takes its own line and the step,
+marks, "Details" and actions the next. With the keyboard open the state stands on the pill above the keyboard (the
+rules above), so Cancel stays on screen at 320×568 with the keyboard's height taken away; the actions stay at the
+lower edge of the part that scrolls (sticky, on the state's surface) while a long sentence or the details scroll above
+them. When the line in two rows would make the ask box cover more than 40 % of the visible height (ask.mjs
+`COMPACT_SHARE`, measured on the laid-out box: a phone held sideways, the keyboard open, large text on any screen) the
+line is one row: the sentence clipped with an ellipsis (its whole text first in the details), the step, "Details" and
+the actions, Cancel last; the page marks leave the row, their count whole in the details. That row and the pill are
+the floor: where even they cover more than 40 % (320×568 at 200 % text: 53 %) the box is that floor. When the actions no longer
+share that row all but Accept and the last are in the details, so Cancel stays whole on screen, one Shift+Tab from the
+field. In every mode an offered hand-off keeps its whole sentence and "Accept hand-off" on the line. Reading and Tab
+order: the sentence, the step, "Details", the details it opens, the actions. The details open in place inside the
+part that scrolls (on a phone the state is then a sheet on the pill, capped under the header as M3 says), never inside
+the entity's band; a hairline (`--line`) above and under them. No colour: the inks only (stage marks by
+shape: a filled disc done, a filled ring in progress, an empty ring not reached); hue stays for the warning and danger
+tones of the sentence.
+
 From the concept: the composer's radius is a third of its height on desktop and tablet (rx 9 on a 27-unit box) and
 37.5 % on the phone (rx 6 on 16), hence 18 px and 20 px. The concept draws it at 80 % of the frame's width on all
 three devices; this spec departs twice: on the phone it is 92 % (16 px gutters), so the text field is wider at

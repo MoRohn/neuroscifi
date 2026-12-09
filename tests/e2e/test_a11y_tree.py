@@ -223,15 +223,14 @@ def test_pocket_pairing_and_research_progress_in_the_accessibility_tree(spark, n
     assert_live(ax.node("document.getElementById('researchsay')"))
     watch(page, "#researchsay")
     pocket_ask(page)
-    stage = ax.node("document.getElementById('researchstage')")
-    assert stage["role"] == "status"
-    assert_live(stage)
-    watch(page, "#researchstage")
+    # LIVING S1: the stage line (#researchstage) is gone; the ask box thread's status region says each stage once
+    assert page.locator("#researchstage").count() == 0
     spark.work(background=True)
-    expect(page.locator("#researchstage")).to_have_text("Completed", timeout=45_000)
-    stages = said(page, "#researchstage")
+    expect(page.locator("#researchsay")).to_have_text("Completed", timeout=45_000)
+    stages = said(page, "#researchsay")
     assert stages[-1] == "Completed" and any(s.startswith("Reading") for s in stages), stages
-    assert any(s.startswith("Queued on your machine") for s in said(page, "#researchsay"))
+    assert any(s.startswith("Queued on your machine") for s in stages)
+    assert len(stages) == len(set(stages)), stages     # each said once
     assert unnamed_controls(ax) == []     # the report: sources, citations, read-aloud controls
     assert silent_live_regions(page, ax) == []
     citation = ax.node("document.querySelector('#researchview .cites a')")
@@ -278,9 +277,13 @@ def test_console_research_progress_is_announced_and_focus_follows_the_form(resea
     watch(page, "#askForm .ask-say")
     console_ask(page, CONSOLE_QUESTION)
     finish(page)
-    assert any("Research queued" in s for s in said(page, "#askForm .ask-say"))
-    announced = said(page, "#researchLive")
-    assert announced and any(re.search("Completed|completed", s) for s in announced), announced
+    # the box says at most one thing each 1.5 s (ANNOUNCE_GAP_MS), the latest winning: the ending is said by then
+    expect(page.locator("#askForm .ask-say")).to_contain_text("Completed")
+    # LIVING S1: the task asked here is the page's focus task: its thread says each change, once; the list's region
+    # does not say it again
+    announced = said(page, "#askForm .ask-say")
+    assert any("Research queued" in s for s in announced) and any(re.search("Completed|completed", s) for s in announced), announced
+    assert not any(re.search("Completed|completed", s) for s in said(page, "#researchLive"))
     assert unnamed_controls(ax) == [] and silent_live_regions(page, ax) == []
 
 

@@ -1289,7 +1289,7 @@ def test_send_while_the_address_is_already_research_does_not_wait_for_a_route_th
     nav.go(page, "research")
     page.evaluate("""q => { const f = document.getElementById('askObjective'); f.value = q;
         f.dispatchEvent(new Event('input', { bubbles: true }));
-        document.getElementById('askForm').requestSubmit(); }""", "How long is the Varnel River?")
+        document.querySelector('#askForm form').requestSubmit(); }""", "How long is the Varnel River?")
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
     assert [json.loads(b)["objective"] for b in posts] == ["How long is the Varnel River?"], posts
     page.locator("#askObjective").fill("And the Orrin?")

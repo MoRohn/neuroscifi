@@ -607,12 +607,14 @@ def finished(page, app):
     if app == "console":
         text = page.locator("#askStatus").text_content() if page.locator("#askStatus").count() else ""
         return bool(re.search(r"Completed|Partial|stopped|Failed|Cancelled", text or ""))
-    text = page.locator("#researchstage").text_content() if page.locator("#researchstage").count() else ""
+    # Pocket's stage line until LIVING S1, the ask box's thread (its line, #researchmsg) since
+    sel = "#researchstage" if page.locator("#researchstage").count() else "#researchmsg"
+    text = page.locator(sel).text_content() if page.locator(sel).count() else ""
     return bool(re.search(r"Completed|Partial|Failed|Cancelled", text or ""))
 
 
 def failed_shown(page, app):
-    sel = "#askStatus" if app == "console" else "#researchstage"
+    sel = "#askStatus" if app == "console" else "#researchstage" if page.locator("#researchstage").count() else "#researchmsg"
     text = page.locator(sel).first.text_content() if page.locator(sel).count() else ""
     return bool(re.search(r"Failed|stopped because of an error", text or ""))
 
@@ -712,23 +714,33 @@ TAB_NAME_JS = """() => { const e = document.activeElement; if (!e || e === docum
 
 
 def tab_stops_to_cancel(page, limit=60):
-    """Tab presses from the ask box until a control whose name starts with "Cancel" has the focus, forwards and
-    backwards (Shift+Tab); None when it is not reached within `limit` presses."""
-    out = {}
-    for key, name in (("Tab", "forward"), ("Shift+Tab", "backward")):
-        box = ask_box(page)
-        if box is None:
-            return {"absent": "no ask box"}
-        box.focus()
-        found = None
+    """Tab presses between the ask field and the first control whose name starts with "Cancel", both ways and in both
+    directions: from the field to Cancel (`forward`, `backward`, the baseline's keys) and from Cancel back to the field
+    (`back_to_field_forward`, `back_to_field_backward`); None when not reached within `limit` presses. Never reduced to a minimum (LIVING S1 fix round 2, P1): the forward
+    walk from the field wraps round the page when the only Cancel stands before the field, as since LIVING S1 (owner
+    decision LIVING-ANSWERS 4 left the thread's Cancel the only one); docs/living/BASELINE.md says so."""
+    box = ask_box(page)
+    if box is None:
+        return {"absent": "no ask box"}
+    is_field = "() => document.activeElement && document.activeElement.matches('textarea, input[type=text], [contenteditable]')" \
+        " && !!document.activeElement.closest('.ask-composer, form')"
+
+    def walk(key, reached):
         for i in range(1, limit + 1):
             page.keyboard.press(key)
-            if re.match(r"(?i)cancel", page.evaluate(TAB_NAME_JS)):
-                found = i
-                break
-        out[name] = found
-    reached = [v for v in out.values() if v is not None]
-    out["fewest"] = min(reached) if reached else None
+            if reached():
+                return i
+        return None
+    out = {}
+    for key, name in (("Tab", "forward"), ("Shift+Tab", "backward")):
+        box.focus()
+        out[name] = walk(key, lambda: bool(re.match(r"(?i)cancel", page.evaluate(TAB_NAME_JS))))
+    for key, name in (("Tab", "forward"), ("Shift+Tab", "backward")):
+        box.focus()
+        if walk("Shift+Tab", lambda: bool(re.match(r"(?i)cancel", page.evaluate(TAB_NAME_JS)))) is None:
+            out[f"back_to_field_{name}"] = None
+            continue
+        out[f"back_to_field_{name}"] = walk(key, lambda: page.evaluate(is_field))
     page.keyboard.press("Escape")
     return out
 
@@ -1450,7 +1462,7 @@ def answer_pass(browser, device, work: Path, parts, gaps):
                              "?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height] : null; }", ENTITY)
         box = ask_box(page)
         if box is not None:
-            box.evaluate("e => { window.__living.askRoot = e.closest('form') || e.parentElement; }")
+            box.evaluate("e => { window.__living.askRoot = e.closest('.ask-composer') || e.closest('form') || e.parentElement; }")
         page.evaluate("window.__living.muts = []; window.__living.watch = true;")
         before_act = entity_attr(page, "activity")
         submit(page)

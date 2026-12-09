@@ -392,6 +392,7 @@ OWNER_DECISIONS_PINNED = {
     "ASK-ANSWERS": "2763a002db17dd96a2c1454b65f961c687497a469af6974515406ea08c97b67c",
     "AGENT-NAME": "274c0fc1c73a301dfdb286af8de0f2b8c0ea3cb7f0c15c84ecbfe4f8f507f90e",                  # package W
     "MACHINE-WORDS-2026-12-05": "03850a4c6fd994aacc48ad6be275961eb71a614e1bc42065f373ec6cd5606441",    # package W
+    "LIVING-ANSWERS": "6d4701829ed5603c1ed25c2087b832101d6bb7766714cf05647979e114db3d07",              # LIVING S1
 }
 # A decision narrower than a row: the only items its approvals may name. PRESENCE-NAV lets the sidebar list itself go,
 # never the counts openCount and activeCount, which are controls of the same row. PRESENCE-NAV-POCKET lets only the two

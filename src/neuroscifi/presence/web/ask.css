@@ -35,7 +35,9 @@
   padding-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r));
   background: var(--bg);
 }
-.ask-composer > :is(.ask-more, .ask-foot, .ask-bar) {
+/* the pill's own form (B1) lays out as if it were not there */
+.ask-composer > .ask-pill-form { display: contents; }
+:is(.ask-composer, .ask-pill-form) > :is(.ask-more, .ask-foot, .ask-bar) {
   box-sizing: border-box; inline-size: 100%; max-inline-size: var(--composer-max); margin-inline: auto;
 }
 :root.shell-root[data-mode="workspace"] .ask-composer {
@@ -116,8 +118,8 @@
    The state part is the pill's width and stands on it: one opaque surface (--surface, the pill's own edge), its lower
    edge behind the pill's rounded top corners. That lower edge holds no content: what scrolls (.ask-foot-in) ends at
    the pill's real top edge, whatever the field's height (fix round 2, M2). It grows upward and, past the room the page
-   leaves (ask.mjs fit(): up to 8 px under the header, over the entity if it must, M3), scrolls inside itself with its
-   actions. */
+   leaves (ask.mjs fit(): up to 8 px under the header, over the entity if it must, M3), scrolls inside itself, its
+   actions staying at its lower edge (LIVING S1). */
 .ask-composer .ask-more {
   display: flex; flex-direction: column; gap: var(--sp-2); margin-block-end: var(--sp-1);
   padding: var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface);
@@ -146,9 +148,30 @@
 .ask-composer .ask-foot-in:has(> .ask-status:not(:empty)) > .ask-count { color: var(--ink-muted); }
 .ask-composer .ask-status { flex: 1 1 20ch; margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); }
 .ask-composer .ask-status:empty { display: none; }
+/* the thread (LIVING S1): the sentence on its own line, the step, the marks, Details and the actions together on the
+   next, so the line stays two rows where it can (RESPONSIVE_SPEC §3.5) */
+.ask-composer .ask-foot-in:has(> .ask-toggle:not([hidden])) > .ask-status { flex-basis: 100%; }
+/* a short screen (ask.mjs fit(): data-compact, when the two-row thread would make the box cover more than
+   COMPACT_SHARE of the visible height): the thread is one row: the sentence clipped with an ellipsis (its whole text
+   first in Details), the step, Details and the actions, Cancel last. The page marks leave the row; their count is
+   whole in Details ("n pages so far"). When the actions no longer share one line (data-tight), all but Accept and the
+   last are in Details: the step and Cancel stay on the row (fix round 2, R3). An offered hand-off (data-offer) keeps
+   its whole sentence and Accept on the line in every mode (R2) */
+.ask-composer[data-compact]:not([data-offer]) .ask-foot-in:has(> .ask-toggle:not([hidden])) > .ask-status {
+  flex: 1 1 0; min-inline-size: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ask-composer[data-compact] .ask-foot-in:has(> .ask-toggle:not([hidden])) > .ask-progress .ask-marks { display: none; }
+.ask-composer .ask-details-said, .ask-composer .ask-details-actions { display: none; }
+.ask-composer[data-compact]:not([data-offer]) .ask-details-said:not(:empty) { display: block; margin: 0; font-size: var(--fs-sm); }
+.ask-composer[data-tight] .ask-details-actions:not(:empty) { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.ask-composer[data-tight] .ask-actions > :not(:last-child):not([data-action="accept"]) { display: none; }
 .ask-composer .ask-status[data-tone="warn"] { color: var(--warn); }
 .ask-composer .ask-status[data-tone="danger"] { color: var(--danger); }
-.ask-composer .ask-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+/* the actions (the thread's Cancel last) stay at the scrolling part's lower edge, by the pill, while a long sentence or
+   the details scroll above them: Stop stays on screen above the phone keyboard at any text size (LIVING S1); down to
+   the part's own lower edge, its padding included (the part's padding is --sp-2 on that side) */
+.ask-composer .ask-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2);
+  position: sticky; inset-block-end: calc(-1 * var(--sp-2)); z-index: 1; background: var(--surface); box-shadow: 0 0 0 var(--sp-2) var(--surface); }
+.ask-composer .ask-foot-in { scroll-padding-block-end: calc(var(--control-h) + var(--sp-3)); }
 .ask-composer .ask-actions:empty { display: none; }
 .ask-composer .ask-action { display: inline-flex; align-items: center; min-block-size: var(--control-h); margin: 0; }
 .ask-composer .ask-disclose-row { flex: 1 1 100%; }
@@ -159,6 +182,45 @@
   position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
 }
+
+/* ---- the thread (LIVING S1; owner decision LIVING-ANSWERS 3 and 4): while the line follows the page's focus task, one
+   quiet line in the foot: the sentence (only what the entity does not say), the step, one mark per page so far, Details
+   and the task's actions. No box of its own (it is the foot's), no colour (marks and stage shapes in the inks). The
+   marks keep room for all MARKS_MAX (8, then "+n") while a task runs, so a new mark never moves the line (no layout
+   shift); the step's figures are as wide as each other. Details open in place above the line, inside the part that
+   scrolls (on a phone the foot stands on the keyboard as a sheet), with a hairline under them. */
+.ask-composer .ask-progress {
+  display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--sp-2); min-block-size: var(--control-h); margin: 0;
+  font-size: var(--fs-sm); color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ask-composer .ask-marks { display: inline-flex; align-items: center; gap: 3px; min-inline-size: calc(8 * 9px + 4ch); }
+.ask-composer .ask-mark { flex: none; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--ink-muted); }
+.ask-composer .ask-marks-more { margin-inline-start: var(--sp-1); }
+.ask-composer .ask-toggle {
+  display: inline-flex; align-items: center; min-block-size: var(--control-h); margin: 0; padding-inline: var(--sp-2);
+  border-color: transparent; background: transparent; color: var(--ink); font-weight: 500;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.ask-composer .ask-toggle[aria-expanded="true"] { text-decoration-thickness: 2px; }
+.ask-composer .ask-details {
+  display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5);
+  padding-block: var(--sp-2); border-block: 1px solid var(--line);
+}
+.ask-composer .ask-details-part { flex: 1 1 16ch; min-inline-size: 0; margin: 0; }
+.ask-composer .ask-details-title { margin: 0 0 var(--sp-1); font-size: var(--fs-xs); font-weight: 700; color: var(--ink-muted); }
+.ask-composer .ask-details-list { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--ink); }
+.ask-composer .ask-details-item { display: flex; align-items: baseline; gap: var(--sp-2); }
+.ask-composer .ask-details-item[data-mark="why"], .ask-composer .ask-details-item[data-mark="note"] { display: block; }
+.ask-composer .ask-details-item[data-mark="why"] { color: var(--ink-muted); }
+/* a stage's state by shape as well as by its words: a filled disc done, a ring with a filled centre in progress, an
+   empty ring not reached */
+.ask-composer .ask-details-item:is([data-mark="done"], [data-mark="current"], [data-mark="todo"], [data-mark="finished"])::before {
+  content: ""; flex: none; inline-size: 8px; block-size: 8px; border: 1px solid var(--ink-muted); border-radius: 50%;
+}
+.ask-composer .ask-details-item:is([data-mark="done"], [data-mark="finished"])::before { background: var(--ink-muted); }
+.ask-composer .ask-details-item[data-mark="current"]::before { background: var(--ink); border-color: var(--ink); }
+.ask-composer .ask-details-item[data-mark="todo"] { color: var(--ink-muted); }
+.ask-composer .ask-details > :not(.ask-details-part) { flex: 1 1 100%; }
 
 /* the ask box hides its own parts (More's panel, the state above the pill, the override) without relying on a page
    rule */
@@ -172,10 +234,13 @@
 @media (prefers-contrast: more) {
   .ask-composer .ask-status:not([data-tone="warn"]):not([data-tone="danger"]), .ask-composer .ask-count:not([data-over="true"]) { color: var(--ink); }
   .ask-composer .ask-foot-in:has(> .ask-status:not(:empty)) > .ask-count { color: var(--ink); }
+  .ask-composer .ask-progress, .ask-composer .ask-details-title, .ask-composer .ask-details-item { color: var(--ink); }
 }
 @media (forced-colors: active) {
   .ask-composer .ask-bar { border: 1px solid CanvasText; }
   .ask-composer .ask-bar:focus-within { outline-color: Highlight; }
   .ask-composer .ask-send { border: 1px solid ButtonText; }
   .ask-composer .ask-more, .ask-composer .ask-foot { border: 1px solid CanvasText; }
+  .ask-composer .ask-mark, .ask-composer .ask-details-item:is([data-mark="done"], [data-mark="current"], [data-mark="finished"])::before {
+    background: CanvasText; }
 }

@@ -168,7 +168,7 @@ def test_push_opt_in_test_push_finish_and_opt_out(pushing, new_page):
     wait(page, lambda: len(fake.requests) == 2, 20)
     assert fake.requests[1]["body"] == b"" and fake.requests[1]["path"] == "/push/phone-1"
     assert all(QUESTION not in json.dumps(r["headers"]) + r["path"] for r in fake.requests), "no question text"
-    expect(page.locator(".rstage")).to_have_text("Completed")
+    expect(page.locator("#researchmsg")).to_contain_text("Completed")
 
     nav.go(page, "spark")
     page.locator("#pushswitch").uncheck()

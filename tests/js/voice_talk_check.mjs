@@ -380,6 +380,7 @@ eq(Object.keys(byControl.voices[0]).sort(), ["level", "mic_capturing", "mode", "
   await settle();
   eq([P.client.starting, A.talk.state, asked.getUserMedia - g, A.rec.open - opened], [false, "off", 0, 1], "the lease wait ran out: not starting, no getUserMedia, the voice page opens");
   eq(P.notice(), "The voice service did not answer, so the microphone stays off.", "the panel says why");
+  eq(Boolean(all(P.root).find((n) => n.className === "nsfv-notice").hidden), false, "and shows it: the notice is never hidden (LIVING S1 fix round, M2)");
   S.late.shift()({ granted: true });   // the server answers after all
   await settle();
   eq(S.count("capture", "release") - released, 1, "a lease granted too late is given back");

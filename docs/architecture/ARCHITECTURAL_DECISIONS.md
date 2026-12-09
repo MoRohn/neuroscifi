@@ -9456,3 +9456,97 @@ Pocket's navigation; all twelve in the gallery's indicator panel; construction k
 
 Revert the L1 commits: the drawings, the roles and the indicator marks are data in `canonical.mjs`; the planner,
 validator and renderer read them only when a composition names them.
+
+# ADR-115 One focus task per page, and its state drawn as the ask box's foot ("the thread"), not as a strip under the entity. R
+
+Status: accepted, 2026-12-08, on branch `living`, package LIVING S1. Owner decision: `LIVING-ANSWERS` 3 and 4
+(`OWNER_DECISIONS.md`, answered 2026-12-08). Design: `.omc/handoffs/living/DESIGN_SURFACES.md` §5 V2-1..V2-8 and §6
+V3-1..V3-6.
+
+## Context
+
+A running research task was shown in five places at once on the console (the entity's word, the report's status
+badge, its five stage pills, the history row and the ask box's line) and in three on Pocket (the entity, the card's
+stage line, the ask box's line), with two Cancel buttons on Pocket and the "Who drives this research" box inside the
+card. The owner chose one quiet line joined to the ask box, holding the step, a mark per page read and Stop, with
+the stages, counts, who asked, the kind and why, the budget and (Pocket) the hand-off controls opening from it, and
+the stage said once, by the entity. Two questions follow: which task that line is about, and where it is drawn.
+
+## Decision
+
+1. **One focus task per page**, kept in page memory only by the page's ask-box adapter (`ask-console.mjs`,
+   `ask-pocket.mjs`): the task this page last sent, continued or resumed, or the report or card the person opened.
+   Only what the person does sets it; a poll's row follows the focus task and never makes another task the focus (a
+   monitor's, sleep's or another device's task, or a report the page drew after a reload). A Send whose answer is not
+   a task leaves the earlier focus task the focus. While it runs it is followed; when it ends its outcome and its
+   action stay until a new question is sent or another task is opened. There is no Dismiss and no timer.
+2. **The thread is the ask box's foot**, the state above the pill that already stands on the phone keyboard
+   (`presence/web/ask.mjs`; view model `ask-state.mjs` `thread`, `say`). Cancel is its last action, one Shift+Tab
+   from the field, and while the focus task can be cancelled its Cancel stays in the foot whatever else the line
+   shows (a question back, an error, a question waiting on the device). Reading and Tab order: the sentence, the
+   step, Details, the details it opens, the actions. The details open in place, outside the ask box's form (the
+   pill's form holds nothing else), never in the entity's band. A poll draws the focus task's line over its own
+   thread or an empty line, never over a message. The view model is the ask box's existing state table, extended;
+   `line` keeps today's sentences, so the table's pins hold, and `thread`/`say` carry what is drawn and announced.
+   **The room it takes.** The thread is one row (compact) whenever, drawn in two rows, it would make the ask box cover
+   more than 40 % of the visible height (`COMPACT_SHARE`, measured on the laid-out box, so a phone held sideways, the
+   keyboard open and large text on any screen all count). The one row is the floor: the pill and one row with the
+   step, Details and Cancel; where even that covers more, the box is that floor (measured on Pocket at 320×568 with
+   200 % text: 53 % of the height, where the base's box took 90 %; on a phone at 390×844 with 200 % text 34 %, the
+   base's 53 %). The page's scroll padding follows the box's real height (`--ask-h`), so every control of the page
+   can be brought whole into view above it (`tests/e2e/test_thread_e2e.py`, 100 % and 200 % text, 320 px wide). In compact the sentence is one clipped row (its whole text first in Details) and the page marks leave
+   the row; their count stays whole in Details ("n pages so far"). When the actions no longer share one line (tight),
+   all but Accept and the last move into Details. **In every mode** the step and Cancel stay on the line, and an
+   offered hand-off keeps its whole sentence and Accept on the line and is announced once (`LIVING-ANSWERS` 4, "an
+   offered hand-off still surfaces by itself"; Pocket has no Decline: an offer lapses after five minutes). **A
+   reading the owner can overrule:** answer 3 says the line holds the step, the page marks and Stop; that the marks
+   may leave the line in compact and tight (only then, and only with their count whole in Details) is the lead's
+   reading of it for small rooms, not the owner's words; it is on the owner's list.
+3. **Each stage is announced by one live region.** The page's entity line writes its lead task on the box
+   (`data-lead`). While that is the focus task the entity's own live region says the stage with its step and the
+   thread's status region says only what the entity does not (cancelling, no worker, an offer, an ending, a Send's
+   outcome); otherwise the thread says it. The console's `#researchLive` says every ending and the open report's
+   changes as before S1, never the focus task's. On screen the console's line leaves the running stage word to the
+   entity when the entity shows that task (`LIVING-ANSWERS` 3); Pocket's line says the stage word always
+   (`LIVING-ANSWERS` 4, "one stage line on Pocket, by the ask box"). The entity's detail line (`#presenceLine`) and
+   the voice page's notice show as before S1.
+
+## Alternatives rejected
+
+- **A strip under the entity** (a progress band in the hero or the band beside the work). Rejected: it would sit in
+  the entity's band, which the entity owns on every device (owner rule: the entity is the centrepiece), would add a
+  third place for the same state rather than replace two, would be out of reach of the phone keyboard (Cancel must
+  stay above it and next to the field in Tab order), and would need its own place in every layout class where the
+  ask box's foot already has one, measured and tested (RESPONSIVE_SPEC §3.5).
+- **Following every running task** (a list in the foot). Rejected: the line would be about tasks the person did not
+  ask about on this page (monitors, sleep, other devices), and Cancel would no longer have one obvious target.
+- **Removing the ended focus on a timer**. Rejected: the outcome and its action (Open, Resume, Run again) are the
+  home of the facts the badge and pills held; a timer would take them away while the person reads.
+
+## Consequences
+
+The console report keeps what is about the report (Live or From cache, Answered from memory, kind, origin, times)
+and the sentences that say more than the stage (cancel requested, no worker, the worker stopped, the error, Resume or
+Run again); its stage pills and "nothing is estimated" are the thread's details, and its status badge shows only
+while the line does not speak for it (another task is the focus, a report the page drew without the person opening
+it, or a message on the line). Pocket's card keeps the answer; its stage line (`#researchstage`, a live region) and
+its second Cancel are gone while its task is the focus task and the line speaks for it; otherwise the card shows the
+stage line's text and its own Cancel and Continue. That text is a status region (`#researchcardstage`, one node)
+only while the card's task is not the focus task (between an accepted Send and its `openTask`, or for good when that
+`research_get` fails), the one case nobody else says its stages; for the focus task the thread says them (or its
+line under a message), so each stage is still said once. "Who drives this research" is the thread's details
+(feature-parity approvals under `LIVING-ANSWERS`). For the focus task, Pocket's old stage line announced every stage
+itself; the thread's status region (or the entity's) does now: the owner is asked to confirm that replacement.
+
+Measuring (P2): S1 removed the card's stage line, which ended Pocket's window in `scripts/ui/living_measure.py`'s
+layout part; commit d55aaa49 ends it at the ask box's line instead. With that same window the phone gives 0.035 /
+0.846 / 0.035 / 0.035 on the base and 0.021 to 0.152 on S1. The large runs come from a race that exists on the base
+(the run's end and its report land in different frames, and the list row above the card shrinks by a line between
+them); S1's part of it, the footer pushed off by the report, is gone (`#researchview[data-running]` keeps the
+report's room). The row is the list's own, drawn as before S1, so it is left as it is
+(`docs/living/BASELINE.md`).
+
+## Rollback
+
+Revert the package's commits: the thread is additive in the view model (`line` is unchanged), and the removed
+markup and labels are restored with the commits that removed them.

@@ -19,9 +19,12 @@ import { agentText } from './agent.mjs';
 export const STATES = Object.freeze(['empty', 'drafted', 'submitted', 'queued', 'running', 'awaiting_approval',
   'completed', 'failed', 'paused', 'offline', 'cancelled', 'unknown']);
 export const TONES = Object.freeze(['normal', 'warn', 'danger']);
-// The actions the composer draws under its line (ask.mjs), and nothing else.
+// The actions the composer draws under its line (ask.mjs), and nothing else. 'accept' is the thread's own (LIVING S1):
+// an offered hand-off that surfaces by itself (Pocket).
 export const ACTIONS = Object.freeze(['open', 'cancel', 'resume', 'run-again', 'continue', 'web-on', 'edit', 'remove',
-  'send-now']);
+  'send-now', 'accept']);
+// The thread (LIVING S1, owner decision LIVING-ANSWERS 3 and 4): at most this many page marks, then "+n"
+export const MARKS_MAX = 8;
 // The console's 2000 characters (webcortex MAX_OBJECTIVE) inside its 8192-byte body (console/server.py MAX_TEXT_BODY)
 // less the 200 bytes the console's askCount kept for the rest of the body (console.js at db49f67; the ask box counts
 // now); Pocket's 300 characters and 1024 bytes
@@ -107,7 +110,7 @@ export const TEXT = Object.freeze({
   }),
   pocket: Object.freeze({
     label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', cancel: 'Cancel research',
-      continue: 'Continue research', edit: 'Edit', remove: 'Remove', 'send-now': 'Send now' }),
+      continue: 'Continue research', edit: 'Edit', remove: 'Remove', 'send-now': 'Send now', accept: 'Accept hand-off' }),
     // research-ui.mjs LABEL
     task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
       synthesizing: 'Synthesizing', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled' }),
@@ -181,6 +184,22 @@ export const TEXT = Object.freeze({
     // on the Spark; research-ui.mjs layout()), so no state showed the reason (fix round 2, W4)
     why: Object.freeze({}),
   }),
+  // The thread (LIVING S1): the ask box's foot while it follows the page's focus task, and its details. Both apps.
+  // The stage names are TEXT[app].task's; the stage states are the console's report words (console.js stageList);
+  // the counts are Pocket's (stageText's "so far"); the honesty note is the console report's, which said "the stage
+  // above" of the five pills that give way to the thread.
+  thread: Object.freeze({
+    named: '{word} · “{question}”',
+    step: '{n} of 4',
+    marks: '{n} pages so far', mark: '1 page so far', more: '+{n}',
+    details: 'Details', detailsName: 'Details of this research',
+    stages: 'Stages', counts: 'So far', asked: 'Asked from', kind: 'Chosen as', budget: 'Budget', question: 'Your question',
+    done: '{label} (done)', current: '{label} (in progress)', todo: '{label} (not reached)', finished: '{label} (finished)',
+    honest: 'The stage is the one the worker reports; nothing is estimated.',
+    spent: '{searches} searches, {pages} pages so far', spentSearches: '{searches} searches so far', spentPages: '{pages} pages so far',
+    limit: '{used} of {max} {what}', searches: 'searches', pages: 'pages', seconds: 'seconds',
+    offered: '“{owner}” offers this research to this device.', another: 'Another device',
+  }),
 });
 
 const STAGES = ['discovering', 'reading', 'evaluating', 'synthesizing'];
@@ -233,11 +252,14 @@ const act = (app, action, extra = {}) => ({ action, label: TEXT[app].label[actio
 // the part of `line` that is the person's own question, shown as plain text. `controls`: from a task,
 // an outcome or the outbox, Send and Talk "may show" (the field's text picks one) and `enabled` is false only while a
 // submit is in flight; from a draft, they describe that draft's own text.
+// `thread` (LIVING S1): null, or what the thread draws for the task this model is about (threadOf below); `say`: what
+// the ask box's polite status region announces (the line, or for a running task its stage and step alone, so a count
+// that rises is not announced again).
 function model(state, { from, word = TEXT.word[state], line = word, tone = 'normal', step = null, primary = null,
   secondary = null, accepted = false, invalid = false, override = false, kinds = [], count = null, busy = false,
-  text = null, quote = '' } = {}) {
+  text = null, quote = '', thread = null, say = null } = {}) {
   return deepFreeze({
-    from, state, word, line, tone, step, primary, secondary, accepted, invalid, override, kinds: [...kinds], count, quote,
+    from, state, word, line, say: say ?? line, thread, tone, step, primary, secondary, accepted, invalid, override, kinds: [...kinds], count, quote,
     controls: {
       send: control(text === null ? true : text, !busy && (text === null || (text && !invalid))),
       talk: control(text === null ? true : !text, !busy),
@@ -274,15 +296,126 @@ export function disclosure(kinds, question = null) {
 }
 
 // ---- the task row ------------------------------------------------------------------------------------------------
+// options: app, workerMissing, workerDown (as before); for the thread (LIVING S1): followup ({anaphor, subject}: how
+// the question that started this task was read, from its submit), existing (true: the submit found this task already
+// running), handoff ({owner}: Pocket only, another device offers this research to this one)
 export function fromTask(task, options = {}) {
   try {
-    return taskModel(task, appOf(options), own(options, 'workerMissing') === true, own(options, 'workerDown') === true);
+    return taskModel(task, appOf(options), own(options, 'workerMissing') === true, own(options, 'workerDown') === true, options);
   } catch {
     return unknown('task');
   }
 }
 
-function taskModel(t, app, workerMissing, workerDown) {
+function taskModel(t, app, workerMissing, workerDown, options = {}) {
+  const vm = taskBase(t, app, workerMissing, workerDown);
+  if (vm.state === 'unknown') return vm;
+  const thread = threadOf(t, app, vm, options);
+  // what the status region says: the step's sentence while a stage runs, else the line; an offered hand-off is said
+  // with it the moment it appears ("surfaces by itself", LIVING-ANSWERS 4; fix round 2, minor 8)
+  const said = vm.state === 'running' && !thread.note && thread.step ? fill(TEXT.pocket.line.step, { label: thread.word, n: vm.step, spent: '' }) : vm.line;
+  const say = [said, thread.offered].filter(Boolean).join(' ');
+  return model(vm.state, { ...vm, thread, say });
+}
+
+const countOf = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
+
+// The thread's view of a task (LIVING S1): what the line shows besides the sentence (the step, one mark per page, up to
+// MARKS_MAX then "+n"), the sentence itself when it says more than the stage word (note), its own actions (an offered
+// hand-off), and the details: the stages, the counts, who asked, the kind and why it
+// was chosen, the budget, how the question was read. Only what the task row really holds; a field a source does not
+// send (Pocket sends no origin, choice or budget) is left out, never guessed.
+function threadOf(t, app, vm, options) {
+  const T = TEXT.thread;
+  const status = own(t, 'status');
+  const finished = TERMINAL.includes(status);
+  const labels = TEXT[app].task;
+  const word = own(t, 'proposed') === true && !finished ? TEXT.console.task.proposed : labels[status];
+  const usage = own(t, app === 'pocket' ? 'spent' : 'usage');
+  const pages = countOf(own(usage, 'pages'));
+  const searches = countOf(own(usage, app === 'pocket' ? 'searches' : 'queries'));
+  // the sentence says more than the stage word: cancelling, no worker, the worker stopped, a proposal, an ending with
+  // its reason, the submit's own sentence; a running stage's line (Pocket's step and counts) is the step and the marks
+  const plain = vm.state === 'running' && !own(t, 'cancel_requested');
+  const note = plain || vm.line === word ? '' : vm.line;
+  const actions = [];
+  const handoff = own(options, 'handoff');
+  let offered = '';
+  if (app === 'pocket' && handoff && typeof handoff === 'object') {
+    actions.push(act('pocket', 'accept'));
+    offered = fill(T.offered, { owner: clean(own(handoff, 'owner')) || T.another });
+  }
+  const sections = [];
+  const done = new Set((Array.isArray(own(t, 'stages_done')) ? own(t, 'stages_done') : []).filter((s) => typeof s === 'string'));
+  const stages = STAGES.map((key) => {
+    const state = done.has(key) ? 'done' : status === key ? 'current' : 'todo';
+    return { state, text: fill(T[state], { label: labels[key] }) };
+  });
+  stages.push(finished ? { state: 'finished', text: fill(T.finished, { label: labels[status] }) }
+    : { state: 'todo', text: fill(T.todo, { label: labels.completed }) });
+  sections.push({ title: T.stages, items: [...stages, { state: 'note', text: T.honest }] });
+  if (searches !== null || pages !== null) {
+    // only the counts the task reports: an unknown count is left out, never shown as 0 (fix round 2, minor 5)
+    const spent = searches !== null && pages !== null ? fill(T.spent, { searches, pages })
+      : searches !== null ? fill(T.spentSearches, { searches }) : fill(T.spentPages, { pages });
+    sections.push({ title: T.counts, items: [{ state: 'note', text: spent }] });
+  }
+  const origin = clean(own(t, 'origin_label'));
+  if (origin) sections.push({ title: T.asked, items: [{ state: 'note', text: origin }] });
+  const mode = own(t, 'mode');
+  if (app === 'console' && typeof mode === 'string' && mode) {
+    // the kind, and why it was chosen in the task's own recorded words (owner decision KIND-AUTO: a shown kind says why)
+    const choice = own(t, 'choice');
+    const why = [clean(own(choice, 'because_words')), clean(own(choice, 'fallback_words'))].filter(Boolean);
+    sections.push({ title: T.kind, items: [{ state: 'note', text: lookup(TEXT.console.mode, mode) ?? clean(mode) },
+      ...why.map((text) => ({ state: 'why', text }))] });
+  }
+  const budget = own(t, 'budget');
+  if (app === 'console' && budget && typeof budget === 'object') {
+    const items = [['queries', 'max_queries', T.searches], ['pages', 'max_pages', T.pages], ['seconds', 'max_seconds', T.seconds]]
+      .map(([u, m, what]) => {
+        const max = own(budget, m), used = own(usage, u);
+        // a limit whose use the task does not report is left out, never "0 of N" (fix round 2, minor 5)
+        if (typeof max !== 'number' || !Number.isFinite(max) || typeof used !== 'number' || !Number.isFinite(used)) return null;
+        return { state: 'note', text: fill(T.limit, { used: Math.round(used), max: Math.round(max), what }) };
+      }).filter(Boolean);
+    if (items.length) sections.push({ title: T.budget, items });
+  }
+  const read = [];
+  const followup = own(options, 'followup');
+  if (followup && typeof followup === 'object') {
+    read.push(fill(TEXT.console.line.read, { anaphor: clean(own(followup, 'anaphor')), subject: clean(own(followup, 'subject')) }).trim());
+  }
+  if (own(options, 'existing') === true) read.push(fill(TEXT.console.line.already, { read: '' }).trim());
+  if (read.length) sections.push({ title: T.question, items: read.map((text) => ({ state: 'note', text })) });
+  return sentences({
+    id: clean(own(t, 'id')) || null, status: own(t, 'proposed') === true && !finished ? 'proposed' : status, word,
+    // Pocket's line says the stage word whoever the entity shows (owner decision LIVING-ANSWERS 4: "one stage line on
+    // Pocket, by the ask box"); the console's leaves it to the entity when the entity shows this task (answer 3)
+    question: short(clean(own(t, 'objective')), 60), step: vm.step, note, offered, keepWord: app === 'pocket',
+    // the marks show progress while it runs; once it has ended they would repeat its counts (Details) (G9)
+    pages, marks: pages === null || finished ? 0 : Math.min(pages, MARKS_MAX), more: pages === null || finished ? 0 : Math.max(0, pages - MARKS_MAX),
+    actions, sections,
+  });
+}
+
+// The thread's words, ready to draw (ask.mjs picks one sentence by whether the entity's lead task is this one):
+// quiet, when the entity shows this task: a running stage is the entity's word, so only what the line adds (the note, an
+// offered hand-off); any other state (queued, a proposal, an ending) keeps its own word, which the entity's does not
+// name as precisely; named, when the entity shows another task or none: the stage word, or the note, with the question
+// it belongs to. The step ("2 of 4"), the marks' accessible name and the "+n" after the marks.
+function sentences(th) {
+  const T = TEXT.thread;
+  const quiet = [th.note || (th.step && !th.keepWord ? '' : th.word), th.offered].filter(Boolean).join(' ');
+  const base = th.note || th.word || '';
+  const said = th.question && base && !base.includes(th.question) ? fill(T.named, { word: base, question: th.question }) : base;
+  return { ...th, quiet, named: [said, th.offered].filter(Boolean).join(' '),
+    stepText: th.step ? fill(T.step, { n: th.step }) : '',
+    marksLabel: th.pages ? (th.pages === 1 ? T.mark : fill(T.marks, { n: th.pages })) : '',
+    moreText: th.more ? fill(T.more, { n: th.more }) : '' };
+}
+
+function taskBase(t, app, workerMissing, workerDown) {
   if (t === null || typeof t !== 'object' || Array.isArray(t)) return unknown('task');
   const status = own(t, 'status');
   const at = STAGES.indexOf(status);
@@ -416,9 +549,14 @@ function taskOutcome(task, app, workerMissing) {
     const seen = own(task, 'status') === undefined ? null : taskModel(task, 'pocket', workerMissing, false);
     if (seen && seen.state === 'unknown') return unknown('submit', TEXT.both.unknownSubmit);
     const L = TEXT.pocket.line;
+    const line = workerMissing ? L.queuedNoWorker : L.queued;
+    const row = seen ?? taskModel({ id: own(task, 'id'), status: 'queued' }, 'pocket', workerMissing, false);
+    // the task's Cancel from the moment it is sent, as on the console: since LIVING S1 the card's Cancel is gone and
+    // the thread's is the only one (owner decision LIVING-ANSWERS 4)
     return model(seen ? seen.state : 'queued', { from: 'submit',
-      word: seen ? seen.word : TEXT.word.queued, line: workerMissing ? L.queuedNoWorker : L.queued,
-      tone: workerMissing ? 'warn' : 'normal', primary: act('pocket', 'open'), accepted: true });
+      word: seen ? seen.word : TEXT.word.queued, line,
+      tone: workerMissing ? 'warn' : 'normal', primary: act('pocket', 'open'), secondary: row.secondary, accepted: true,
+      thread: sentences({ ...row.thread, note: line }) });
   }
   const seen = taskModel(task, 'console', false, false);
   if (seen.state === 'unknown') return unknown('submit', TEXT.both.unknownSubmit);
@@ -431,8 +569,10 @@ function taskOutcome(task, app, workerMissing) {
   const modeWord = lookup(TEXT.console.mode, mode) ?? (typeof mode === 'string' ? clean(mode) : TEXT.console.mode.none);
   const line = again ? fill(L.already, { read })
     : fill(L.queued, { mode: modeWord, objective: short(clean(own(task, 'objective')), 90), read });
+  // the thread holds how the question was read and that it was already running, for as long as it follows the task
+  const thread = taskModel(task, 'console', false, false, { followup: followup && typeof followup === 'object' ? followup : null, existing: again }).thread;
   return model(seen.state, { from: 'submit', word: seen.word, line, tone: 'normal', step: seen.step, primary: seen.primary,
-    secondary: seen.secondary, accepted: true });
+    secondary: seen.secondary, accepted: true, thread: sentences({ ...thread, note: line }) });
 }
 
 function refusal(kinds, app, question = null, edited = false) {

@@ -121,8 +121,12 @@ def ask(page, objective):
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
 
 
+# LIVING S1: the report's status badge and stage pills are the ask box thread's: its details list each stage in words
+STAGE = "#askForm .ask-details-item[data-mark='{}']"
+
+
 def finish(page):
-    expect(page.locator("#report .stages li.end-completed")).to_have_text(re.compile("Completed"), timeout=60_000)
+    expect(page.locator(STAGE.format("finished"))).to_have_text("Completed (finished)", timeout=60_000)
     expect(page.locator("html[data-inflight='0']")).to_have_count(1)
 
 
@@ -144,9 +148,9 @@ def test_research_journey(research, new_page):
     expect(page.locator("#report .question")).to_have_text(claim)
     expect(page.locator("#report")).to_contain_text("Check a claim")
     finish(page)
-    expect(page.locator("#report .stages li.done")).to_have_count(5)
+    expect(page.locator(STAGE.format("done"))).to_have_count(4)
     expect(page.locator("#taskList tbody tr").first.locator(".badge")).to_have_text("Completed")
-    expect(page.locator("#researchLive")).to_contain_text("Completed")
+    expect(page.locator("#askForm .ask-say")).to_contain_text("Completed")     # said once, by the thread
 
     # the report: quotes, citations to the source list, live indicator, freshness, sources with their flags
     report = page.locator("#report")
@@ -185,11 +189,11 @@ def test_research_journey(research, new_page):
     # cancel a slow task while it is reading; the report says what was cancelled
     ask(page, "Where does the okapi live?")
     expect(page.locator("#report .question")).to_have_text("Where does the okapi live?")
-    expect(page.locator("#report .stages li.current")).to_contain_text("Reading", timeout=30_000)
+    expect(page.locator(STAGE.format("current"))).to_have_text("Reading (in progress)", timeout=30_000)
     row = page.locator("#taskList tbody tr", has_text="okapi")
     row.get_by_role("button", name=re.compile("^Cancel research task")).click()
     expect(page.locator("#taskStatusMsg")).to_contain_text(re.compile("Cancel requested|Cancelled"))
-    expect(page.locator("#report .stages li.end-cancelled")).to_have_text(re.compile("Cancelled"), timeout=30_000)
+    expect(page.locator(STAGE.format("finished"))).to_have_text("Cancelled (finished)", timeout=30_000)
     expect(page.locator("#report")).to_contain_text("cancelled by request")
     expect(row.get_by_role("button", name=re.compile("^Run again research task"))).to_be_visible()   # W-21: requeue wording
     expect(page.locator("#reportResume")).to_have_text("Run again as a new task")

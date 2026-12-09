@@ -69,6 +69,9 @@
 import { ACTIONS, LIMITS, TEXT, disclosure, fromDraft, fromSubmit, fromTask } from './ask-state.mjs';
 
 export const ANNOUNCE_GAP_MS = 1500;
+// the thread is one row (fit(): data-compact) whenever, drawn in two rows, it would make the box cover more than this
+// share of the visible height: a phone held sideways, the keyboard open, large text on any screen (fix round 2, R1)
+export const COMPACT_SHARE = 0.4;
 const SVG = 'http://www.w3.org/2000/svg';
 const GLYPH = {
   send: 'M12 19V5M5 12l7-7 7 7',
@@ -76,7 +79,7 @@ const GLYPH = {
   attach: 'M20 11l-8 8a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8',
 };
 const PARTS = ['form', 'field', 'send', 'count', 'status', 'say', 'more', 'moreButton', 'attach', 'voice', 'disclose',
-  'discloseRow'];
+  'discloseRow', 'details', 'detailsButton'];
 let made = 0;
 
 export function mountAsk(root, options = {}) {
@@ -141,7 +144,11 @@ export function mountAsk(root, options = {}) {
   const quoteOf = (text) => (text === shownVm.line ? shownVm.quote || '' : '');
 
   // ---- the parts ----------------------------------------------------------------------------------------------------
-  const form = el('form', 'ask-composer', { id: idOf('form'), novalidate: '' });
+  // the box (it carries the page's id) and in it the <form> of the pill alone: the foot, its Details and the page's part
+  // of them (Pocket's hand-off has a form of its own) are outside that form, so no submit from them runs Send (LIVING S1
+  // fix round, B1)
+  const form = el('div', 'ask-composer', { id: idOf('form') });
+  const sendForm = el('form', 'ask-pill-form', { novalidate: '' });
   // More: only when the page gives it content (no page does: Pocket's Dictate folds into the microphone, ASK-ANSWERS)
   const moreNode = slots.more && typeof slots.more === 'object' ? slots.more : null;
   let panel = null, more = null;
@@ -189,7 +196,26 @@ export function mountAsk(root, options = {}) {
   const count = el('p', 'ask-count', app === 'console' ? { id: idOf('count'), 'aria-live': 'polite' } : { id: idOf('count') });
   const status = el('p', 'ask-status', { id: idOf('status') });
   const actions = el('div', 'ask-actions');
-  inner.append(status, actions, count);   // the count on its own line under the sentence (fix round 2, W3)
+  // The thread (LIVING S1; owner decision LIVING-ANSWERS 3 and 4): while the line is about the page's focus task, the
+  // foot is one quiet line: the sentence (only what the entity does not already say), the step ("2 of 4"), one mark
+  // per page so far, Details, and the task's actions, the last of them Cancel (one Shift+Tab from the field). Details
+  // open in place, above the line inside the part that scrolls (on a phone the foot stands on the keyboard as a
+  // sheet), never in the entity's band: the stages, the counts, who asked, the kind and why, the budget, and the page's
+  // own part (Pocket: who drives this research). In reading and Tab order: the sentence, the step, Details, the details
+  // it opens, then the actions, so Cancel stays last, one Shift+Tab from the field (fix round 2, minor 1).
+  // An offered hand-off (data-offer) shows its whole sentence and its Accept on the line in every mode (R2).
+  const details = el('div', 'ask-details', { id: idOf('details'), hidden: '' });
+  const progress = el('p', 'ask-progress', { hidden: '' });
+  const toggle = el('button', 'ask-toggle', { type: 'button', id: idOf('detailsButton'), 'aria-expanded': 'false',
+    'aria-controls': idOf('details'), hidden: '' });
+  toggle.textContent = TEXT.thread.details;
+  toggle.setAttribute('aria-label', TEXT.thread.detailsName);   // its visible word first (fix round 2, minor 1)
+  // a short screen (fit(): data-compact): the sentence is one clipped row and its whole text is first in Details; the
+  // actions the row has no room for (data-tight) are in Details too, Cancel (the last) staying on the row
+  const saidCopy = el('p', 'ask-details-said');
+  const spare = el('div', 'ask-details-actions');
+  let pageDetails = null;    // the page's own part of the details (ask.setDetails)
+  inner.append(status, progress, toggle, details, actions, count);   // the count on its own line under the sentence (fix round 2, W3)
   let box = null, row = null;
   if (app === 'console') {
     row = el('div', 'ask-disclose-row', { id: idOf('discloseRow'), hidden: '' });
@@ -201,7 +227,8 @@ export function mountAsk(root, options = {}) {
   }
   const say = el('p', 'ask-vh ask-say', { id: idOf('say'), role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
   if (panel) form.append(panel);
-  form.append(foot, bar, say);   // the state above the pill, in reading and Tab order too
+  sendForm.append(bar);
+  form.append(foot, sendForm, say);   // the state above the pill, in reading and Tab order too
   root.append(form);
 
   // ---- state: what is on screen, never a record of the request ------------------------------------------------------
@@ -249,11 +276,12 @@ export function mountAsk(root, options = {}) {
     const why = hint(draft, hasText);
     // one state line: while the draft is over a limit the count is that line (an earlier outcome's line waits)
     const over = Boolean(draft.count && draft.count.over);
-    const said = why || (shownVm.from === 'draft' || (over && app === 'console') ? '' : shownVm.line);
+    const said = why || (shownVm.from === 'draft' || (over && app === 'console') ? '' : lineShown());
     write(status, said, quoteOf(said));
+    saidCopy.textContent = status.textContent;
     status.setAttribute('data-tone', why ? (draft.count && draft.count.over ? 'danger' : 'warn') : shownVm.tone);
     const footWasHidden = foot.hidden;
-    foot.hidden = !(count.textContent || status.textContent || actions.childNodes.length || (row && !row.hidden));
+    foot.hidden = !(count.textContent || status.textContent || actions.childNodes.length || (row && !row.hidden) || !toggle.hidden);
     // the count's live region was out of the page while nothing was above the field: its first words go through the
     // announcing line (the console's count only; Pocket's count is not live)
     if (footWasHidden && !foot.hidden && count.textContent && app === 'console') announce(count.textContent);
@@ -270,6 +298,24 @@ export function mountAsk(root, options = {}) {
   // when its entity moves or its word changes size (ask.fit()); never per keystroke.
   function fit() {
     if (disposed || typeof win.getComputedStyle !== 'function' || !field.style || !foot.style) return;
+    const tall = vv && Number.isFinite(vv.height) && vv.height > 0 ? vv.height : win.innerHeight;
+    // the box's share of the visible height with the thread in two rows, measured with that layout (one synchronous
+    // layout, only here, never per keystroke): past COMPACT_SHARE the thread is one row
+    let compact = false;
+    if (typeof tall === 'number' && tall > 0 && !foot.hidden && !toggle.hidden && typeof form.getBoundingClientRect === 'function') {
+      form.removeAttribute('data-compact');
+      form.removeAttribute('data-tight');
+      compact = form.getBoundingClientRect().height > COMPACT_SHARE * tall;
+    }
+    if (compact) form.setAttribute('data-compact', '');
+    else form.removeAttribute('data-compact');
+    fitRow();
+    // the details' focused control is never under the sticky actions, however many rows they take (minor 2)
+    if (inner.style && typeof inner.style.setProperty === 'function' && typeof actions.getBoundingClientRect === 'function') {
+      const h = actions.childNodes.length ? actions.getBoundingClientRect().height : 0;
+      if (h > 0) inner.style.setProperty('scroll-padding-block-end', (h + 12) + 'px');
+      else inner.style.removeProperty('scroll-padding-block-end');
+    }
     const lim = typeof options.top === 'function' ? options.top() : null;
     const edge = (k) => { const v = typeof lim === 'number' ? lim : lim && typeof lim === 'object' ? lim[k] : null;
       return typeof v === 'number' && Number.isFinite(v) ? v : null; };
@@ -279,10 +325,13 @@ export function mountAsk(root, options = {}) {
     if (stateTop === null) foot.style.removeProperty('max-block-size');
     else {
       let room = Math.max(0, bar.getBoundingClientRect().top + under - stateTop);
-      // the keyboard open on a phone held sideways leaves little above the pill: the state keeps three lines
+      // the keyboard open on a phone held sideways leaves little above the pill: the state keeps three lines, or the
+      // actions' rows and one line when they are taller (minor 3)
       if (keyboardOpen()) {
         const cs = win.getComputedStyle(status);
-        room = Math.max(room, 3 * (px(cs.lineHeight) || 1.5 * px(cs.fontSize) || 21) + 16 + under);
+        const line = px(cs.lineHeight) || 1.5 * px(cs.fontSize) || 21;
+        const acts = actions.childNodes.length && typeof actions.getBoundingClientRect === 'function' ? actions.getBoundingClientRect().height : 0;
+        room = Math.max(room, Math.max(3 * line, acts + line) + 16 + under);
       }
       foot.style.setProperty('max-block-size', room + 'px');
     }
@@ -295,6 +344,16 @@ export function mountAsk(root, options = {}) {
     const least = px(win.getComputedStyle(field).minHeight);
     const frame = pill - least;                                     // the pill's padding and border around the field
     field.style.setProperty('--ask-room', Math.max(least, room - frame) + 'px');
+  }
+  // a short screen's row (data-compact): when the actions no longer share one line, all but the last (Cancel while a
+  // task runs) move into Details (data-tight), so Cancel stays whole above the keyboard (G4)
+  function fitRow() {
+    form.removeAttribute('data-tight');
+    if (form.getAttribute('data-compact') === null || foot.hidden || toggle.hidden) return;
+    const kids = [...actions.childNodes].filter((k) => typeof k.getBoundingClientRect === 'function');
+    if (kids.length < 2) return;
+    const top = kids[0].getBoundingClientRect().top;
+    if (kids.some((k) => Math.abs(k.getBoundingClientRect().top - top) > 1)) form.setAttribute('data-tight', '');
   }
   let fitting = 0;
   const later = typeof win.requestAnimationFrame === 'function' ? (fn) => win.requestAnimationFrame(fn) : null;
@@ -350,14 +409,144 @@ export function mountAsk(root, options = {}) {
     // reading its later lines where they are (fix round 3, N7 f)
     if (form.getAttribute('data-state') !== shownVm.state) inner.scrollTop = 0;
     form.setAttribute('data-state', shownVm.state);
-    actions.replaceChildren(...[shownVm.primary, shownVm.secondary].filter((a) => a && ACTIONS.includes(a.action)).map((a) => {
+    // a redraw (the poll's) keeps the focus on the same action, or gives it back to the field when that action is gone
+    const had = doc.activeElement;
+    const kept = had && had !== field && foot.contains(had) && typeof had.getAttribute === 'function' ? had.getAttribute('data-action') : null;
+    const thread = shownVm.thread && typeof shownVm.thread === 'object' ? shownVm.thread : null;
+    const footWas = !foot.hidden && typeof foot.getBoundingClientRect === 'function' ? foot.getBoundingClientRect().height : 0;
+    drawActions([...(thread && Array.isArray(thread.actions) ? thread.actions : []), shownVm.primary, shownVm.secondary]);
+    drawThread(thread);
+    keepRoom(thread, footWas);
+    sync();
+    fitRow();
+    if (kept) {
+      const again = [...actions.childNodes].find((b) => b.getAttribute?.('data-action') === kept);
+      const now = doc.activeElement;
+      if (again) again.focus();
+      // the action is gone (Accept, Cancel): Details, which stays, rather than the field, which raises a phone's
+      // keyboard and cuts the announcement short (minor 9); the field only when there is no Details
+      else if (!now || now === doc.body || now === had) (toggle.hidden ? field : toggle).focus();
+    }
+    if (shownVm.from !== 'draft' && !entitySays(shownVm)) announce(typeof shownVm.say === 'string' ? shownVm.say : shownVm.line);
+  }
+  // When the thread's task ends, the foot keeps the height it had while the task ran, until the line is about something
+  // else: the box stands on the bottom of the screen (its top moves when it shrinks), so the answer's arrival moves
+  // nothing (LIVING S1 fix round, G2). A new thread, a message or the field's text let it take its own height again.
+  let roomOf = null, room = 0;
+  function keepRoom(th, was) {
+    const id = th && typeof th.id === 'string' ? th.id : null;
+    if (id && ['submitted', 'queued', 'running', 'awaiting_approval'].includes(shownVm.state)) { roomOf = id; room = 0; }
+    else if (id && id === roomOf && !room && was > 0) room = was;
+    else if (!id || id !== roomOf) { roomOf = null; room = 0; }
+    if (foot.style) foot.style.minHeight = room ? String(room) + 'px' : '';
+  }
+  // A running stage of the task the entity leads with (data-lead) is announced by the entity's own live region, with its
+  // step: the thread's status region does not say it again; it says what the entity does not (a sentence of its own:
+  // cancelling, no worker, an offer, an ending, a Send's outcome) (LIVING S1 fix round, M3)
+  function entitySays(vm) {
+    const th = vm && vm.thread;
+    if (!th || vm.state !== 'running' || th.note || th.offered) return false;
+    const lead = form.getAttribute('data-lead');
+    return Boolean(lead && th.id && lead === th.id);
+  }
+
+  // The line's actions, and the page's focus task's Cancel (options.keep()) whatever the line shows while that task can
+  // be cancelled, last: a message (an empty Send, a check that sent nothing, an error, a question waiting on the device)
+  // never takes it away (LIVING S1 fix round, B2). The actions but the last are in Details too (a short screen, G4).
+  let offeredNow = [];
+  function drawActions(offered) {
+    offeredNow = offered;
+    const drawn = offered.filter((a) => a && ACTIONS.includes(a.action));
+    let kept = null;
+    try { kept = typeof options.keep === 'function' ? options.keep() : null; } catch { kept = null; }
+    if (kept && kept.action === 'cancel' && !drawn.some((a) => a.action === 'cancel')) drawn.push(kept);
+    const button = (a) => {
       const b = a.href ? el('a', 'ask-action', { href: a.href }) : el('button', 'ask-action', { type: 'button' });
       b.setAttribute('data-action', a.action);
       b.textContent = a.label;
+      if (typeof a.name === 'string' && a.name.startsWith(a.label)) b.setAttribute('aria-label', a.name);   // its label first
       return b;
-    }));
+    };
+    actions.replaceChildren(...drawn.map(button));
+    // Details' copies of the actions a tight row hides: never Accept, which stays on the row (R2)
+    spare.replaceChildren(...drawn.slice(0, -1).filter((a) => a.action !== 'accept').map(button));
+  }
+
+  // the lead task the entity shows (line.mjs writes it on the form as data-lead): the thread names the stage word and
+  // the question only when the entity shows another task, or none; else it says only what the entity does not
+  function lineShown() {
+    const th = shownVm.thread;
+    if (!th || typeof th !== 'object') return shownVm.line;
+    const lead = form.getAttribute('data-lead');
+    return lead && th.id && lead === th.id ? th.quiet : th.named;
+  }
+  // The thread's own parts: data-focus on the form, the step and the marks, Details and its content (the page's own part
+  // last, the same node each time, so a focus inside it survives a redraw). No thread: none of them, and the details
+  // close.
+  function drawThread(th) {
+    if (!th) {
+      form.removeAttribute('data-focus');
+      form.removeAttribute('data-offer');
+      progress.replaceChildren();
+      progress.hidden = true;
+      // the focus inside the details (the hand-off field) goes to the field, not to the page (minor 10)
+      const inside = details.contains(doc.activeElement);
+      if (toggle.getAttribute('aria-expanded') === 'true') openDetails(false, false);
+      if (inside) field.focus();
+      toggle.hidden = true;
+      details.replaceChildren();
+      return;
+    }
+    if (typeof th.id === 'string' && th.id) form.setAttribute('data-focus', th.id); else form.removeAttribute('data-focus');
+    if (th.offered) form.setAttribute('data-offer', ''); else form.removeAttribute('data-offer');
+    const parts = [];
+    if (th.stepText) {
+      const step = el('span', 'ask-step');
+      step.textContent = th.stepText;
+      parts.push(step);
+    }
+    // while a stage runs the marks keep their room from the start (ask.css), so the first page moves nothing
+    if (th.marks > 0 || th.stepText) {
+      const marks = th.marks > 0 ? el('span', 'ask-marks', { role: 'img', 'aria-label': th.marksLabel })
+        : el('span', 'ask-marks', { 'aria-hidden': 'true' });
+      for (let i = 0; i < th.marks; i += 1) marks.append(el('span', 'ask-mark'));
+      if (th.moreText) {
+        const more = el('span', 'ask-marks-more', { 'aria-hidden': 'true' });
+        more.textContent = th.moreText;
+        marks.append(more);
+      }
+      parts.push(marks);
+    }
+    progress.replaceChildren(...parts);
+    progress.hidden = !parts.length;
+    toggle.hidden = false;
+    const sections = (Array.isArray(th.sections) ? th.sections : []).map((s) => {
+      const box = el('section', 'ask-details-part');
+      const title = el('h3', 'ask-details-title');
+      title.textContent = s.title;
+      const list = el('ul', 'ask-details-list');
+      for (const item of s.items) {
+        const li = el('li', 'ask-details-item', { 'data-mark': item.state });
+        li.textContent = item.text;
+        list.append(li);
+      }
+      box.append(title, list);
+      return box;
+    });
+    // the page's own part stays where it is when it is already last: moving it would take the focus from inside it
+    if (pageDetails && pageDetails.parentNode === details && details.lastChild === pageDetails) {
+      while (details.firstChild !== pageDetails) details.firstChild.remove();
+      pageDetails.before(saidCopy, spare, ...sections);
+    } else {
+      details.replaceChildren(saidCopy, spare, ...sections, ...(pageDetails ? [pageDetails] : []));
+    }
+  }
+  function openDetails(open, focus = true) {
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    details.hidden = !open;
+    if (!open && focus && details.contains(doc.activeElement)) toggle.focus();
     sync();
-    if (shownVm.from !== 'draft') announce(shownVm.line);
+    fit();
   }
 
   function clearPrivacy() {
@@ -439,7 +628,7 @@ export function mountAsk(root, options = {}) {
   }
 
   // ---- events -------------------------------------------------------------------------------------------------------
-  on(form, 'submit', (ev) => { ev.preventDefault(); submit(false); });
+  on(sendForm, 'submit', (ev) => { ev.preventDefault(); submit(false); });
   on(field, 'compositionstart', () => { composing = true; });
   on(field, 'compositionend', () => { composing = false; });
   on(field, 'keydown', (ev) => {
@@ -449,9 +638,10 @@ export function mountAsk(root, options = {}) {
     submit(false);
   });
   on(field, 'input', () => {
-    // as console.js clearPrivacy on input: the override and every action of the last outcome go
+    // as console.js clearPrivacy on input: the override and every action of the last outcome go; a task's own actions
+    // stay while the thread follows it (LIVING S1: Cancel stays next to the field while the person types)
     clearPrivacy();
-    actions.replaceChildren();
+    if (!shownVm.thread) { drawActions([]); fitRow(); }        // the focus task's Cancel stays (B2)
     // "write a question first" is no longer true; a page's sentence gives way to the questions that wait, if any (W1)
     if (shownVm.state === 'empty') {
       if (resting && !busy) { shownVm = resting; form.setAttribute('data-state', resting.state); } else shownVm = draftNow();
@@ -482,13 +672,31 @@ export function mountAsk(root, options = {}) {
       submit(true, refused.own ? null : { text: refused.text, extra: refused.extra });
     });
   }
-  on(actions, 'click', (ev) => {
+  const onActionClick = (ev) => {
     const action = ev.target && typeof ev.target.getAttribute === 'function' ? ev.target.getAttribute('data-action') : null;
     if (!action || !ACTIONS.includes(action)) return;
     if (ev.target.tagName === 'A') ev.preventDefault();      // "Turn on web access" waits for the page that holds the switch
     call('onAction', action, shownVm);
-  });
+  };
+  on(actions, 'click', onActionClick);
+  on(spare, 'click', onActionClick);                          // the same actions, in Details on a short screen
   if (more) on(more, 'click', () => openMore(more.getAttribute('aria-expanded') !== 'true'));
+  // Details: a real disclosure; the focus stays on the button; Escape inside the foot closes them and gives the focus
+  // back to the button
+  on(toggle, 'click', () => openDetails(toggle.getAttribute('aria-expanded') !== 'true'));
+  on(foot, 'keydown', (ev) => {
+    if (ev.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
+    ev.preventDefault();
+    openDetails(false, false);
+    toggle.focus();
+  });
+  // the entity's lead task changes (line.mjs writes data-lead): the thread says the stage itself, or leaves it to the
+  // entity
+  let leads = null;
+  if (typeof win.MutationObserver === 'function') {
+    leads = new win.MutationObserver(() => { if (!disposed && shownVm.thread) sync(); });
+    leads.observe(form, { attributes: true, attributeFilter: ['data-lead'] });
+  }
   if (attach) on(attach, 'click', () => call('onAttach'));
   // the real height for the page (scroll-padding: nothing focusable stays under the ask box, WCAG 2.4.11)
   const rootStyle = doc.documentElement && doc.documentElement.style;
@@ -546,11 +754,12 @@ export function mountAsk(root, options = {}) {
   let keeping = 0, held = null;
   const scroller = () => doc.scrollingElement || html;
   const spot = () => [scroller()?.scrollTop, scroller()?.scrollLeft];
-  const hold = (e) => { held = { e, at: spot() }; };
+  const hold = (e, fresh = false) => { held = { e, at: spot(), fresh }; };
   if (typeof doc.addEventListener === 'function') {
     on(doc, 'focusin', (ev) => {
-      hold(ev.target);
-      // a browser brings a control reached by Tab into view after its focus event: where the page then stands is kept
+      hold(ev.target, true);
+      // a browser brings a control reached by Tab into view after its focus event: where the page then stands is kept;
+      // until then (fresh) a re-layout in the same frame (the box growing as the page focuses its view) may act
       if (later) later(() => { if (held && held.e === ev.target) hold(ev.target); });
     });
   }
@@ -566,6 +775,7 @@ export function mountAsk(root, options = {}) {
     if (disposed) return;
     const e = doc.activeElement;
     if (!e || e === doc.body || e === html || form.contains(e) || typeof e.getBoundingClientRect !== 'function') return;
+    if (held && held.e === e && held.fresh) hold(e);
     const at = spot();
     if (!keyboardFocus(e) || !held || held.e !== e || held.at[0] !== at[0] || held.at[1] !== at[1]) return;
     const r = e.getBoundingClientRect();
@@ -598,6 +808,7 @@ export function mountAsk(root, options = {}) {
   return {
     root: form,
     field,
+    sendForm,     // the pill's own form (B1)
     slots: { voice, more: moreNode },
     get value() { return field.value; },
     get busy() { return busy; },
@@ -609,6 +820,16 @@ export function mountAsk(root, options = {}) {
     // Pocket's questions waiting on the device (fix round 2, W1): their model (fromOutbox) is the line's resting state,
     // shown where the person's typing would leave the line empty, and no offline hint is said over it; null: none waits
     rest(vm) { resting = vm && typeof vm === 'object' && vm.from === 'outbox' && typeof vm.line === 'string' ? vm : null; sync(); },
+    // the page's own part of the thread's details (Pocket: who drives this research), or null; shown under the
+    // thread's own while a thread is drawn (LIVING S1)
+    setDetails(node) {
+      pageDetails = node && typeof node === 'object' ? node : null;
+      if (shownVm.thread) drawThread(shownVm.thread); else details.replaceChildren();
+      sync();
+    },
+    // whether the details are open, and open or close them (the page's "Who drives this research" link)
+    get detailsOpen() { return toggle.getAttribute('aria-expanded') === 'true'; },
+    openDetails(open) { if (shownVm.thread) openDetails(open === true); },
     // send: false while the page says Send cannot work (Pocket not paired or research off, the console's server
     // stopped), with reason a key of TEXT[app].why or none; online: false while the device is offline (Pocket's hint)
     setAvailability(state = {}) {
@@ -618,6 +839,12 @@ export function mountAsk(root, options = {}) {
       sync();
     },
     render,
+    // what the line shows now (the adapters draw a task's poll only over its own thread or an empty line: M1)
+    shown: () => shownVm,
+    // a task's change said without drawing it (a message stays on the line: M1), as render() says it (M3)
+    tell(vm) { if (!disposed && vm && typeof vm === 'object' && !entitySays(vm)) announce(typeof vm.say === 'string' ? vm.say : vm.line); },
+    // the actions drawn again (the focus task's Cancel came or went while a message stays: B2)
+    redraw() { if (!disposed) { drawActions(offeredNow); sync(); fitRow(); } },
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -630,6 +857,7 @@ export function mountAsk(root, options = {}) {
       pendingSay = null;
       if (sized) sized.disconnect();
       if (laid) laid.disconnect();
+      if (leads) leads.disconnect();
       if (rootStyle) rootStyle.removeProperty('--ask-h');
       if (vv && rootStyle) { rootStyle.removeProperty('--vvh'); rootStyle.removeProperty('--vv-top'); }
       if (vv && html && typeof html.removeAttribute === 'function') html.removeAttribute('data-keyboard');

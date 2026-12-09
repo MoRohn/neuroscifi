@@ -199,6 +199,18 @@
         "setup.disclose.private",
         "setup.verify"
       ]
+    },
+    {
+      "id": "LIVING-ANSWERS",
+      "date": "2026-12-08",
+      "summary": "The owner's answers of 2026-12-08, recorded under \"LIVING-ANSWERS. The living entity and adaptive interaction work: answered 2026-12-08\" in .omc/handoffs/presence/OWNER_DECISIONS.md. Answer 3, the console: \"One line, details on demand (Recommended)\": \"The stage is said once by the entity; the line by the ask box holds the step, the page marks and Stop. Stages, counts, who asked, why this kind of research and the budget open from that line.\" Answer 4, Pocket: \"Move into the line (Recommended)\": \"One Cancel and one stage line on Pocket, by the ask box. Ownership and hand-off controls open from the line's details; an offered hand-off still surfaces by itself.\" Package LIVING S1 builds that line, the thread (the ask box's state above the pill, presence/web/ask.mjs, ADR-115). The console's report badge and stage pills were never rows of this inventory, so no approval is needed there. On Pocket (row pocket.research.view): the card's stage line researchstage and its live region go, the stage being said by the thread's status region ask:say; the card's second \"Cancel research\" goes, the thread's Cancel research (ask-state.mjs) being the one left; and the \"Who drives this research\" controls (Take ownership, Release, Offer hand-off, Accept hand-off and the hand-off field, still built by research-ui.mjs) move into the thread's details, \"Accept hand-off\" surfacing on the thread by itself while a hand-off is offered. The row keeps recording these controls and its capability sentence; its note says where they are. So this may excuse only the control and announce fields of that one row; never a control a person loses, an address, who may use it, its privacy, or another row",
+      "fields": [
+        "control",
+        "announce"
+      ],
+      "rows": [
+        "pocket.research.view"
+      ]
     }
   ],
   "pages": {
@@ -1163,6 +1175,22 @@
       "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
       "decision": "MACHINE-WORDS-2026-12-05",
       "approved_by_owner_on": "2026-12-05"
+    },
+    {
+      "row": "pocket.research.view",
+      "field": "control",
+      "item": "researchstage",
+      "reason": "LIVING-ANSWERS 4, \"one stage line on Pocket, by the ask box\": the card's stage line goes; the stage is the ask box thread's: the stage word, its step and, in its details, each stage in words; a saved copy says \"Saved copy · {stage}\" in its own body.",
+      "decision": "LIVING-ANSWERS",
+      "approved_by_owner_on": "2026-12-08"
+    },
+    {
+      "row": "pocket.research.view",
+      "field": "announce",
+      "item": "researchstage",
+      "reason": "LIVING-ANSWERS 4, \"the line would announce the stage to screen readers\": each stage is announced by one live region: the ask box's status region ask:say (row pocket.research.ask), the same node through every stage, or the entity's own live region where the entity leads with that task, ask:say then saying only what the entity does not. Open question for the owner: the card's own announcement of each stage is replaced by the thread's (or the entity's); the answer's words cover the line, not that replacement.",
+      "decision": "LIVING-ANSWERS",
+      "approved_by_owner_on": "2026-12-08"
     }
   ],
   "structural_ids": {
@@ -2793,7 +2821,7 @@
         "view": "research",
         "section": "askBar",
         "file": "src/neuroscifi/console/web/ask-console.mjs",
-        "line": 128
+        "line": 138
       },
       "label": "Ask a research question",
       "capability": "Ask a research question of up to 2000 characters, from Presence or Research, in one field with the microphone and Send; the kind of research is chosen automatically. Details that look private are held back unless, after the refusal, you tick the box to send them anyway and confirm.",
@@ -2871,7 +2899,7 @@
       },
       "label": "Report",
       "capability": "Follow a task's progress and read its report, every sentence quoted from or computed from a cited source, and review its evidence.",
-      "note": "",
+      "note": "Since LIVING S1 (owner decision LIVING-ANSWERS 3) the task's status badge and its five stage pills are the ask box thread's, about the page's focus task (the question sent here, or the report open): its sentence, its step and one mark per page so far, and Details opening the stages (with \"nothing is estimated\"), the counts, who asked, the kind and why, and the budget. The ended focus task's line stays until a new question or another task (no Dismiss). A report the line does not speak for (another task is the focus, a report the page drew without the person opening it, or a message on the line) shows its own status badge. Its status region ask:say (row console.research.ask) says each stage once.",
       "controls": [
         "reportCard",
         "report",
@@ -2915,6 +2943,11 @@
           "role": "disclosure",
           "name": "Budget and usage",
           "in": "src/neuroscifi/console/web/console.js"
+        },
+        {
+          "role": "button",
+          "name": "Details",
+          "in": "src/neuroscifi/presence/web/ask-state.mjs"
         }
       ],
       "check": null,
@@ -6253,7 +6286,7 @@
         "view": "presence",
         "section": "researchask",
         "file": "src/neuroscifi/pocket/web/ask-pocket.mjs",
-        "line": 110
+        "line": 125
       },
       "label": "Question for your Spark",
       "capability": "Ask your Spark a question of up to 300 characters, from Presence or Research, in one field with Send, typed or dictated on the device; the kind of research is chosen automatically.",
@@ -6326,7 +6359,7 @@
         "view": "presence",
         "section": "askvoice",
         "file": "src/neuroscifi/pocket/web/ask-pocket.mjs",
-        "line": 79
+        "line": 91
       },
       "label": "Microphone in the ask box",
       "capability": "Speak from the ask box with its one microphone icon: where your Spark offers voice it switches to voice mode (Voice opens, and Type instead brings you back); where it does not but this phone dictates on the device, it dictates into the field, shows its start while it begins, and a second tap stops it or cancels that start; otherwise it is not shown.",
@@ -6630,11 +6663,11 @@
       },
       "label": "One answer",
       "capability": "Read one answer with its stage, evidence review and sources; take over, hand off, accept or release the research session between devices.",
-      "note": "Every button here is built by research-ui.mjs after the answer loads.",
+      "note": "The answer's buttons are built by research-ui.mjs after the answer loads. Since LIVING S1 (owner decision LIVING-ANSWERS 4) the stage, Cancel research and \"Who drives this research\" are the ask box thread's, about the page's focus task (the one this page last sent or opened): the stage word, the step and one mark per page so far on the line; Cancel research (the only one, ask-state.mjs) beside it, and on the line of a question waiting on the device; the card's own Cancel research and Continue research only while its task is not the focus task, so each shows once; Details opening the stages, the counts and who drives it with its hand-off controls (still built by research-ui.mjs); Accept hand-off on the line itself while a hand-off is offered. While the line does not speak for the card's task (another task is the focus, or a message stands on the line) the card shows the stage line of before S1 (researchcardstage); it is a status region only while the card's task is not the focus task (between an accepted Send and its openTask, or for good when that research_get fails), so each stage is said by one region: the card's then, the thread's status region ask:say (row pocket.research.ask) or the entity's for the focus task.",
       "controls": [
         "researchview",
         "researchq",
-        "researchstage",
+        "researchcardstage",
         "researchbody"
       ],
       "api": [
@@ -6660,7 +6693,7 @@
         {
           "role": "button",
           "name": "Cancel research",
-          "in": "src/neuroscifi/pocket/web/research-ui.mjs"
+          "in": "src/neuroscifi/presence/web/ask-state.mjs"
         },
         {
           "role": "button",
@@ -6710,15 +6743,25 @@
             "title=s.title||s.domain||s.url",
             "const a=node(\"a\",title)"
           ]
+        },
+        {
+          "role": "button",
+          "name": "Accept hand-off",
+          "in": "src/neuroscifi/presence/web/ask-state.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Details",
+          "in": "src/neuroscifi/presence/web/ask-state.mjs"
         }
       ],
       "check": null,
       "announces": [
         {
-          "region": "researchstage",
-          "in": "src/neuroscifi/pocket/web/index.html",
-          "match": "id=\"researchstage\"",
-          "says": "the stage of the open research question"
+          "region": "researchcardstage",
+          "in": "src/neuroscifi/pocket/web/research-ui.mjs",
+          "match": "if(shownLive)stage.setAttribute(\"role\",\"status\")",
+          "says": "the stage of the card's task while that task is not the page's focus task (LIVING S1 fix round 2, R4); the thread says the focus task's"
         }
       ]
     },
@@ -7822,7 +7865,7 @@
         "view": null,
         "section": "locked",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3299
+        "line": 3295
       },
       "label": "Unlock with the link nsf console prints",
       "capability": "Open the console from the link nsf console prints: the key after #token= unlocks the page, is kept in memory only and is removed from the address bar at once.",
@@ -7986,7 +8029,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 77
+        "line": 80
       },
       "label": "Already running",
       "capability": "Asking a question that is already being researched opens the running task instead of starting it twice, and the page says 'Already running — opened the existing task'.",
@@ -8047,7 +8090,7 @@
         "view": "research",
         "section": "askHistory",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3199
+        "line": 3195
       },
       "label": "What changed in my understanding",
       "capability": "Ask what changed in your understanding of a topic and get the stored versions, what replaced what and a dated timeline, with no web search.",
@@ -8075,7 +8118,7 @@
         "view": "research",
         "section": "askHistory",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3215
+        "line": 3211
       },
       "label": "Research this on the web now",
       "capability": "From a stored-history answer, research the same topic on the public web with one button.",
@@ -8111,7 +8154,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 80
+        "line": 83
       },
       "label": "Personal details refused",
       "capability": "When a question holds personal details, nothing is sent: the page names what it found and offers to send it anyway only after you confirm.",
@@ -8141,7 +8184,7 @@
         "view": "research",
         "section": "report",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1813
+        "line": 1815
       },
       "label": "From a report to its new knowledge",
       "capability": "From a report, follow the link to Knowledge, opened and filtered to the new provisional items it proposed for your review.",
@@ -8180,7 +8223,7 @@
         "view": "autonomy",
         "section": "autoDecisions",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2789
+        "line": 2785
       },
       "label": "From a decision to its task",
       "capability": "From an autonomy decision, open the research task it started under Research.",
@@ -8214,7 +8257,7 @@
         "view": "autonomy",
         "section": "autoState",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2511
+        "line": 2507
       },
       "label": "Autonomy while web access is off",
       "capability": "Told that nothing runs while web access is off, with a link to Research → Web settings to turn it on.",
@@ -8246,7 +8289,7 @@
         "view": "autonomy",
         "section": "autoState",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2508
+        "line": 2504
       },
       "label": "Switch on without a recorded decision",
       "capability": "Told when the switch is on but no owner decision is recorded, so the investigator stays off until you switch it on here.",
@@ -9839,7 +9882,7 @@
         "view": "research",
         "section": "researchform",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 1020
+        "line": 1053
       },
       "label": "Share a link to Pocket",
       "capability": "Share a web link from another app to Pocket: it fills 'Summarize: <link>' as a research question for you to review and send; nothing is sent until you do.",
@@ -9999,7 +10042,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 104
+        "line": 106
       },
       "label": "Research not available",
       "capability": "Told when research is not available from this Spark, while saved answers stay readable.",
@@ -10025,7 +10068,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 106
+        "line": 108
       },
       "label": "Reply not confirmed",
       "capability": "Nothing is shown from a reply Pocket cannot confirm came from your Spark (it checks the key pinned at pairing), and Pocket says so.",
@@ -10051,7 +10094,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 951
+        "line": 983
       },
       "label": "Personal details refused",
       "capability": "A question with an e-mail address, a login token, an API key, a device address or a file path is refused on the device before anything is sent, and the page names what it found.",
@@ -10077,7 +10120,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 831
+        "line": 859
       },
       "label": "Finished while you were away",
       "capability": "When you come back to Pocket, it lists which of your questions finished while you were away.",
@@ -10105,7 +10148,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 429
+        "line": 443
       },
       "label": "Save an answer for offline",
       "capability": "Save an answer in the encrypted device vault to read it offline for 24 hours.",
@@ -10137,7 +10180,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 420
+        "line": 434
       },
       "label": "Read an answer aloud",
       "capability": "Have the quoted answer read aloud with a voice that runs on this device, and stop it.",
@@ -10279,7 +10322,7 @@
         "view": "research",
         "section": "confirmDialog",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 100
+        "line": 103
       },
       "label": "Sending personal details anyway",
       "capability": "Told, before sending a question with personal details anyway, that it goes as written to search providers and the sites they return, and that this is recorded as your authorisation.",
@@ -10319,7 +10362,7 @@
         "view": "research",
         "section": "confirmDialog",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 101
+        "line": 104
       },
       "label": "Sending the page's own question with personal details anyway",
       "capability": "Told, before sending the page's own question (\"Research this on the web now\") with personal details anyway, which question it is, quoted whole, that it goes as written to search providers and the sites they return, and that this is recorded as your authorisation.",
@@ -10454,7 +10497,7 @@
         "view": "research",
         "section": "report",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1633
+        "line": 1632
       },
       "label": "Model-written summary",
       "capability": "Told, on a report, that a summary was written by the language model and how each sentence was checked.",
@@ -10553,7 +10596,7 @@
         "view": "autonomy",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2763
+        "line": 2759
       },
       "label": "Switching autonomous research on",
       "capability": "Told, before switching autonomous research on, exactly how much it may spend a day, that nothing is accepted without review and that the decision is recorded.",
@@ -10656,7 +10699,7 @@
         "view": "autonomy",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2452
+        "line": 2448
       },
       "label": "Revoking a research node",
       "capability": "Told, before revoking a research node, that its key is deleted and what it can still do.",
@@ -10809,7 +10852,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2934
+        "line": 2930
       },
       "label": "Forgetting an epoch's evidence",
       "capability": "Told, before forgetting an epoch's evidence, everything that is deleted with it.",
@@ -10848,7 +10891,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2949
+        "line": 2945
       },
       "label": "Forgetting a partner",
       "capability": "Told, before forgetting a partner, that every word evidence row from it is deleted.",
@@ -10887,7 +10930,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2964
+        "line": 2960
       },
       "label": "Forgetting a camera",
       "capability": "Told, before forgetting a camera, that every reading from it is deleted.",
@@ -11084,7 +11127,7 @@
         "view": "research",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2196
+        "line": 2191
       },
       "label": "Stopping a monitor",
       "capability": "Told, before stopping a monitor, that a stopped monitor cannot be restarted.",
@@ -11122,7 +11165,7 @@
         "view": "knowledge",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2324
+        "line": 2320
       },
       "label": "Forgetting knowledge",
       "capability": "Told, before forgetting a knowledge item, that it and every earlier version are deleted and that this cannot be undone.",
@@ -11823,7 +11866,7 @@
         "view": "spark",
         "section": "researchhelp",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 153
+        "line": 155
       },
       "label": "Pocket only sends the question",
       "capability": "Told, on Your Spark (System), that your Spark researches the public web and Pocket only sends the question.",
@@ -12222,7 +12265,7 @@
         "view": "research",
         "section": "nodebody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 694
+        "line": 712
       },
       "label": "The node key never leaves",
       "capability": "Told what a research node may do and that its key never leaves this browser.",
@@ -12254,7 +12297,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 368
+        "line": 383
       },
       "label": "Model-written summary",
       "capability": "Told, on an answer, that a summary was written by the language model and how each sentence was checked.",
@@ -12285,7 +12328,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 467
+        "line": 484
       },
       "label": "Read aloud stays on the device",
       "capability": "Told that the answer is read with a voice on this device.",
@@ -12317,7 +12360,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 878
+        "line": 910
       },
       "label": "Dictation stays on the device",
       "capability": "Told, while dictating, that the microphone is on and dictation runs on this device.",
@@ -12466,7 +12509,7 @@
         "view": "research",
         "section": null,
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 274
+        "line": 276
       },
       "label": "Removing a waiting question",
       "capability": "Told, before removing a waiting question, that a copy that already reached your Spark stays there.",
@@ -12719,7 +12762,7 @@
         "view": "research",
         "section": "askCount",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 30,
+        "line": 33,
         "match": "chars: 2000"
       },
       "label": "Question length (console)",
@@ -12777,7 +12820,7 @@
         "view": "research",
         "section": "monHours",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3258,
+        "line": 3254,
         "match": "hours < 1"
       },
       "label": "Monitor interval",
@@ -12951,7 +12994,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3341,
+        "line": 3337,
         "match": "PHONE_RENEWALS = 6"
       },
       "label": "New codes by themselves",
@@ -13684,7 +13727,7 @@
         "view": "autonomy",
         "section": "autonomy",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2357,
+        "line": 2353,
         "match": "AUTO_POLL_MS = 15000"
       },
       "label": "Autonomy refreshes itself",
@@ -13713,7 +13756,7 @@
         "view": "research",
         "section": "taskList",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1521,
+        "line": 1520,
         "match": "POLL_MS = 2000"
       },
       "label": "Research refreshes while a task runs",
@@ -13742,7 +13785,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3425,
+        "line": 3421,
         "match": "}, 2000)"
       },
       "label": "Add a phone checks for the phone",
@@ -13829,7 +13872,7 @@
         "view": "research",
         "section": "researchstage",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 856,
+        "line": 884,
         "match": "setTimeout(poll,3000)"
       },
       "label": "An open question refreshes while it runs",
@@ -14115,7 +14158,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 75
+        "line": 78
       },
       "label": "Empty question",
       "capability": "Told to write a question first; focus returns to the question field.",
@@ -14146,7 +14189,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 80
+        "line": 83
       },
       "label": "Question refused for personal details",
       "capability": "Told that nothing was sent because the question holds personal details, and the two ways on; the field is marked invalid and focused, and the \"send anyway\" tick box appears.",
@@ -14177,7 +14220,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 81
+        "line": 84
       },
       "label": "Question refused after it was changed",
       "capability": "Told that nothing was sent because the question that was sent holds personal details and has been changed since; no \"send anyway\" tick box, the field (which holds the changed question) is not marked and keeps the focus.",
@@ -14208,7 +14251,7 @@
         "view": "research",
         "section": "askStatus",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 82
+        "line": 85
       },
       "label": "The page's own question refused for personal details",
       "capability": "Told, after \"Research this on the web now\", that nothing was sent because that question holds personal details, with the question quoted; the \"send anyway\" tick box appears for it; the field keeps the person's own draft, unmarked; the focus stays on \"Research this on the web now\" (the ask box moves the focus only when it was in the box).",
@@ -14239,7 +14282,7 @@
         "view": "research",
         "section": "askCount",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 90
+        "line": 93
       },
       "label": "Question too long in bytes",
       "capability": "Told by how many bytes the question is too long; submitting focuses the field.",
@@ -14270,7 +14313,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3421
+        "line": 3417
       },
       "label": "Phone codes expired",
       "capability": "Told, after the codes renewed themselves 6 times, that they expired and how to get new ones.",
@@ -14298,7 +14341,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3418
+        "line": 3414
       },
       "label": "Phone codes replaced",
       "capability": "Told that newer codes were made elsewhere and how to use this page again.",
@@ -14354,7 +14397,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 106
+        "line": 108
       },
       "label": "Reply not confirmed",
       "capability": "Told that a reply was not shown because it could not be confirmed as your Spark's, and what to check.",
@@ -14382,7 +14425,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 107
+        "line": 109
       },
       "label": "Pairing without the Spark's key",
       "capability": "Told to pair again because this pairing cannot check the Spark's answers.",
@@ -14410,7 +14453,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 109
+        "line": 111
       },
       "label": "Daily research budget used up",
       "capability": "Told that nothing was queued and when it renews.",
@@ -14438,7 +14481,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 110
+        "line": 112
       },
       "label": "Research driven elsewhere",
       "capability": "Told that another device drives this research and to ask it to hand it over.",
@@ -14466,7 +14509,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 112
+        "line": 114
       },
       "label": "Questions per hour reached",
       "capability": "Told that the hourly limit of the family is reached and to try again later.",
@@ -14494,7 +14537,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 113
+        "line": 115
       },
       "label": "Question refused by the Spark for personal details",
       "capability": "Told that the Spark refused the question for personal details and nothing was stored; the field is marked invalid and focused.",
@@ -14525,7 +14568,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 135
+        "line": 138
       },
       "label": "Question refused by the Spark after it was changed",
       "capability": "Told that nothing was sent because your Spark refused the question that was sent for personal details, and that it has been changed since; the field (which holds the changed question) is not marked and keeps the focus.",
@@ -14556,7 +14599,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 880
+        "line": 912
       },
       "label": "Dictation stopped at the limit",
       "capability": "Told, when dictation reaches the question's 300 characters, that it stopped there and that the words after it were not added; the count is on screen and the microphone is at rest.",
@@ -14587,7 +14630,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 144
+        "line": 147
       },
       "label": "Send with an empty field",
       "capability": "Told, after Send with an empty field, to type a question first; the field keeps the focus.",
@@ -14618,7 +14661,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 145
+        "line": 148
       },
       "label": "Question too long to send",
       "capability": "Told, after Send with a question over its 300 characters, to shorten it to send it; the field keeps the focus.",
@@ -14649,7 +14692,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 148
+        "line": 151
       },
       "label": "Question too long in bytes",
       "capability": "Told, while the question is within its 300 characters but over its 1024 bytes, by how many bytes it is too long; the line says, once, to shorten it to send it.",
@@ -14677,7 +14720,7 @@
         "view": "research",
         "section": "researchhelp",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 154
+        "line": 156
       },
       "label": "A shared link while not paired",
       "capability": "Told, after sharing a link to Pocket while it is not paired, that pairing lets your Spark summarize it and that nothing is sent before you send it.",
@@ -14705,7 +14748,7 @@
         "view": "research",
         "section": "researchhelp",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 155
+        "line": 157
       },
       "label": "Saved findings while not paired",
       "capability": "Told, on Research while Pocket is not paired, that the findings shown are saved on this device and that pairing lets it ask new questions.",
@@ -14733,7 +14776,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 158
+        "line": 161
       },
       "label": "The question that waits, named",
       "capability": "Told, while a question waits on this device for your Spark, which question it is (quoted, cut at 90 characters), with why it has not gone yet; on Presence and on Research.",
@@ -14761,7 +14804,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 159
+        "line": 162
       },
       "label": "Several questions waiting, counted",
       "capability": "Told, while several questions wait on this device for your Spark, which one was asked last (quoted, cut at 90 characters) and how many others wait with it, with why they have not gone yet; on Presence and on Research.",
@@ -14789,7 +14832,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 147
+        "line": 150
       },
       "label": "The question's length near the limit",
       "capability": "Shown, from 80 % of the question's 300 characters or 1024 bytes, how many characters it holds of the 300, on its own line under the state line.",
@@ -14817,7 +14860,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 878
+        "line": 910
       },
       "label": "Dictation stopped",
       "capability": "Told, when dictation stops before it heard a question (a second tap, silence, the page hidden or left), that it stopped; the microphone is at rest and the field keeps what it held.",
@@ -14845,7 +14888,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 879
+        "line": 911
       },
       "label": "The microphone not allowed",
       "capability": "Told, when the browser does not allow the microphone for dictation, that it was not allowed and to type the question; the microphone is at rest.",
@@ -14873,7 +14916,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 114
+        "line": 116
       },
       "label": "Spark storage paused (research)",
       "capability": "Told that nothing was queued while the Spark's storage is paused, and when to try again.",
@@ -14901,7 +14944,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 115
+        "line": 117
       },
       "label": "Request rejected",
       "capability": "Told the limits the question must keep to.",
@@ -14929,7 +14972,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 117
+        "line": 119
       },
       "label": "Spark unreachable (research)",
       "capability": "Told that the Spark cannot be reached and that saved findings stay readable.",
@@ -14957,7 +15000,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 118
+        "line": 120
       },
       "label": "Research request failed",
       "capability": "Told the error number and to try again in a moment.",
@@ -14985,7 +15028,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 146
+        "line": 149
       },
       "label": "Offline: the question waits",
       "capability": "Told, on the ask box's line while the device is offline, that the question waits on the device and is sent later.",
@@ -15013,7 +15056,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 120
+        "line": 123
       },
       "label": "Question refused on the device for personal details",
       "capability": "Told, before anything is sent, which personal details the question holds; focus returns to the question field.",
@@ -15044,7 +15087,7 @@
         "view": "spark",
         "section": "pushstate",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 553
+        "line": 570
       },
       "label": "Push changes per hour reached",
       "capability": "Told how many push changes the Spark accepts an hour and in how many minutes to try again.",
@@ -15072,7 +15115,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 226
+        "line": 228
       },
       "label": "Waiting question: reply not confirmed",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -15100,7 +15143,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 227
+        "line": 229
       },
       "label": "Waiting question: not paired",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -15128,7 +15171,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 229
+        "line": 231
       },
       "label": "Waiting question: daily budget used up",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -15156,7 +15199,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 230
+        "line": 232
       },
       "label": "Waiting question: hourly limit",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -15184,7 +15227,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 231
+        "line": 233
       },
       "label": "Waiting question: Spark storage paused",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -15212,7 +15255,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 232
+        "line": 234
       },
       "label": "Waiting question: research off",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -15240,7 +15283,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 233
+        "line": 235
       },
       "label": "Waiting question: pairing no longer accepted",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -15268,7 +15311,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 234
+        "line": 236
       },
       "label": "Waiting question: other error",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -15296,7 +15339,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 236
+        "line": 238
       },
       "label": "Waiting question refused for personal details",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -15324,7 +15367,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 237
+        "line": 239
       },
       "label": "Waiting question refused as written",
       "capability": "Told, under the question waiting on this device, why it has not gone yet and what happens or what to do.",
@@ -15352,7 +15395,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 121
+        "line": 123
       },
       "label": "Node change not signed",
       "capability": "Told, when the Spark refuses a research-node request from this device, why and what to do.",
@@ -15380,7 +15423,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 122
+        "line": 124
       },
       "label": "Node signature refused",
       "capability": "Told, when the Spark refuses a research-node request from this device, why and what to do.",
@@ -15408,7 +15451,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 123
+        "line": 125
       },
       "label": "Repeated request refused",
       "capability": "Told, when the Spark refuses a research-node request from this device, why and what to do.",
@@ -15436,7 +15479,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 125
+        "line": 127
       },
       "label": "Device clock off",
       "capability": "Told, when the Spark refuses a research-node request from this device, why and what to do.",
@@ -15464,7 +15507,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 126
+        "line": 128
       },
       "label": "Node revoked",
       "capability": "Told, when the Spark refuses a research-node request from this device, why and what to do.",
@@ -15492,7 +15535,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 127
+        "line": 129
       },
       "label": "Node key unknown",
       "capability": "Told, when the Spark refuses a research-node request from this device, why and what to do.",
@@ -15520,7 +15563,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 129
+        "line": 131
       },
       "label": "Node must enrol again",
       "capability": "Told, when the Spark refuses a research-node request from this device, why and what to do.",
@@ -16150,7 +16193,7 @@
         "view": "presence",
         "section": "askBar",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3476
+        "line": 3472
       },
       "capability": "Ask a research question from Presence in the same ask box as Research (one field, the microphone and Send); it runs where you are, its outcome is said on the box's one line, and Open shows its task under Research.",
       "target": {

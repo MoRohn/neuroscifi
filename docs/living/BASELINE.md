@@ -215,7 +215,10 @@ Light theme throughout, plus dark for the pictures. Device scale 1. Motion is no
 - **g a11y**: axe-core (`node_modules/axe-core`, evaluated through DevTools so the page's CSP stays as served),
   violations per state. The entity's accessible name comes from the DevTools accessibility tree, plus the text of its
   live regions. Tab stops: the number of Tab presses (and Shift+Tab) from the ask box to the first control named
-  "Cancel…", while a run is held at Reading.
+  "Cancel…", while a run is held at Reading. Since LIVING S1 (fix round 2, P1) the script reports four numbers and
+  never a minimum: from the ask field to Cancel forward and backward (`forward`, `backward`, as in the baseline), and
+  from Cancel back to the field forward and backward (`back_to_field_forward`, `back_to_field_backward`). The
+  baseline's `fewest` is no longer written. The baseline's numbers below are the first two (field to Cancel).
 - **h pictures**: one picture per state and device, light and dark (`pictures/`). Host-specific text is masked, and
   a picture whose text shows a host path, the host's name or a loopback address is refused. There is also one
   recording per sequence of c and device (`recordings/`). Both come from the real interface with real runs, made by
@@ -519,6 +522,22 @@ Offline until shown 3.7 s, online until shown 3.6 s.
 | disconnected | 0 | 0 | 0 | none | Your Neuro agent: Not connected. Show details | Not connected. Connection lost; activity unknown. Note: connection lost. |
 
 ## Notes on single values
+
+- **Tab stops after LIVING S1 (P1).** With S1 the forward walk from the field to Cancel grows (console 9 to 10, tablet
+  and phone 6 to 13) while the backward walk stays 1 everywhere; from Cancel back to the field it is 1 forward and 9
+  (console) or 12 (tablet, phone) backward (measured 2026-12-09 on S1, `--only a11y`). This is not a longer way to Cancel: before S1 the
+  forward walk reached the card's (Pocket) or the report's second Cancel below the field; the owner's answer 4 left
+  the thread's Cancel, above the field, as the only one, so the forward walk now wraps round the whole page to it. The
+  product is unchanged on this point; the script reports all four walks so neither number is read as the other.
+- **The layout window after LIVING S1 (P2).** The phone's "CLS while the answer arrives" ends when the interface says
+  the run ended. Until S1 Pocket said it on the card's stage line (`#researchstage`); S1 removed that line, so
+  commit d55aaa49 ends Pocket's window at the ask box's line (`#researchmsg`), which says it a little later. Measured
+  with that same window on both trees, the phone gives 0.035 / 0.846 / 0.035 / 0.035 on the base (6150d1c3) and 0.021
+  to 0.152 on S1; the tablet 0.410 to 0.416 on the base and 0.053 to 0.121 on S1. The large runs on both trees come
+  from one race that exists on the base: the run's end and its report arrive in different frames, so the card, the
+  list row above it (its stage text shrinks from two lines to one, 22 px) and the footer move between them. S1 keeps
+  the card's room while its task runs (`data-running`), which removed the footer's part; the 22 px row is the list's
+  own row (`research-ui.mjs drawTasks`), drawn as before S1, so holding its height is a change outside S1's scope.
 
 - **Census, failed task and disconnected.** These two states are measured where the sequence leaves the page. On the
   console that is still the open report (asking from the composer does not navigate), so their counts include the

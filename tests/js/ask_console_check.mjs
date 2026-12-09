@@ -140,7 +140,7 @@ function console_(o = {}) {
   };
   const box = K.mountConsoleAsk(bar, ctx);
   const $ = (id) => doc.getElementById(id);
-  const send = async (text) => { box.ask.field.value = text; box.ask.field.dispatch('input'); $('askForm').dispatch('submit'); await tick(); await tick(); };
+  const send = async (text) => { box.ask.field.value = text; box.ask.field.dispatch('input'); box.ask.sendForm.dispatch('submit'); await tick(); await tick(); };
   return { doc, bar, box, ctx, calls, answers, $, send, talk: globalThis.__talk };
 }
 const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/web/tasks').map(([, , b]) => b);
@@ -157,7 +157,7 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   c.box.ask.field.value = 'q';
   c.box.ask.field.dispatch('input');
   ok(c.$('askBtn').disabled, 'server stopped: Send cannot work');
-  c.$('askForm').dispatch('submit');
+  c.box.ask.sendForm.dispatch('submit');
   await tick();
   eq(posts(c), [], 'and nothing is sent');
   c.box.setOffline(false);
@@ -180,9 +180,33 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   c.box.follow(row({ id: 'other', status: 'completed' }));
   eq(c.$('askStatus').textContent, A.fromSubmit({ kind: 'task', task: row() }).line, 'another task\'s row does not change the line');
   c.box.follow(row({ status: 'reading' }));
-  eq([c.$('askStatus').textContent, c.box.following()], [A.fromTask(row({ status: 'reading' })).line, 'a1b2c3'], 'the poll\'s row: the line follows');
+  // LIVING S1: the line is drawn as the thread's sentence (no entity in this page: the stage with its question)
+  eq([c.$('askStatus').textContent, c.box.following()], [A.fromTask(row({ status: 'reading' })).thread.named, 'a1b2c3'], 'the poll\'s row: the line follows');
   c.box.follow(row({ status: 'completed' }));
-  eq([c.$('askStatus').textContent, c.box.following()], [A.fromTask(row({ status: 'completed' })).line, null], 'finished: the line says so, and the poll stops for it');
+  eq([c.$('askStatus').textContent, c.box.following(), c.box.focused()], [A.fromTask(row({ status: 'completed' })).thread.named, null, 'a1b2c3'],
+    'finished: the line says so, and the poll stops for it; it stays the focus task');
+}
+{
+  // LIVING S1, the focus task (V2-3): a report the person opens (chosen) becomes the focus, followed by the poll while
+  // it runs; a poll's row only follows the focus task and never makes another the focus (fix round, M1); an ended focus
+  // stays until a new question or another task is opened: there is no Dismiss (fix round, M4)
+  const c = console_();
+  eq(c.box.focused(), null, 'no focus after a load');
+  c.box.open(row({ id: 'p1', status: 'reading' }));
+  eq([c.box.focused(), c.$('askStatus').textContent], [null, ''], 'M1: the poll of a report nobody opened sets no focus, writes no line');
+  c.box.open(row({ id: 'o1', status: 'reading' }), true);
+  eq([c.box.focused(), c.box.following(), c.$('askStatus').textContent], ['o1', 'o1', A.fromTask(row({ id: 'o1', status: 'reading' })).thread.named],
+    'opened: the focus, followed while it runs');
+  c.box.open(row({ id: 'p1', status: 'reading' }));
+  eq(c.box.focused(), 'o1', 'M1: another report\'s poll does not take the focus');
+  c.box.open(row({ id: 'o1', status: 'completed' }));
+  eq([c.box.focused(), c.box.following()], ['o1', null], 'its poll: finished, no longer asked for, still the focus');
+  ok(!all(c.bar).some((n) => n.getAttribute('data-action') === 'dismiss'), 'M4: no Dismiss');
+  eq(c.$('askStatus').textContent, A.fromTask(row({ id: 'o1', status: 'completed' })).thread.named, 'its ending stays on the line');
+  c.box.open(row({ id: 'o2', status: 'queued' }), true);
+  eq([c.box.focused(), c.box.following()], ['o2', 'o2'], 'another opened: it is the focus');
+  await c.send('q');
+  eq(c.box.focused(), 'a1b2c3', 'a new question: the focus');
 }
 {
   // web access off: nothing is sent; the line says so, with "Turn on web access", which opens Research's switch
@@ -269,7 +293,7 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   c.answers.post = new Promise((r) => { answer = r; });
   c.box.ask.field.value = 'Is that version secure?';
   c.box.ask.field.dispatch('input');
-  c.$('askForm').dispatch('submit');
+  c.box.ask.sendForm.dispatch('submit');
   await tick(); await tick();
   eq([c.$('askStatus').textContent, c.box.following()], ['Working…', null], 'in flight: "Working…", A no longer followed');
   c.box.follow(row({ status: 'reading' }));
@@ -279,7 +303,9 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   await tick(); await tick(); await tick();
   eq(c.$('askStatus').textContent, 'Which version do you mean?', 'the clarifying question');
   for (let n = 0; n < 3; n += 1) c.box.follow(row({ status: 'reading' }));
-  eq([c.$('askStatus').textContent, c.box.following()], ['Which version do you mean?', null], 'three refreshes of A later: still the question');
+  // LIVING S1 fix round (B2, M1): the question did not become a task, so A is the focus task again and followed, its
+  // rows change the line no more, and its Cancel stays
+  eq([c.$('askStatus').textContent, c.box.following()], ['Which version do you mean?', 'a1b2c3'], 'three refreshes of A later: still the question');
   for (const post of [{ kind: 'refused', kinds: ['email'] }, new ApiError(500, 'boom')]) {
     const d = console_();
     await d.send('Where does the okapi live?');
@@ -287,14 +313,14 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
     await d.send('again');
     const said = d.$('askStatus').textContent;
     d.box.follow(row({ status: 'reading' }));
-    eq([d.$('askStatus').textContent, d.box.following()], [said, null], `after ${post.kind ?? post.message}: A's row changes nothing`);
+    eq([d.$('askStatus').textContent, d.box.following()], [said, 'a1b2c3'], `after ${post.kind ?? post.message}: A's row changes nothing`);
   }
   const w = console_();
   await w.send('Where does the okapi live?');
   w.answers.status = { config: { enabled: false } };
   await w.send('again');
   w.box.follow(row({ status: 'reading' }));
-  eq([w.$('askStatus').textContent, w.box.following()], [A.fromSubmit({ kind: 'web-off' }).line, null], 'after "web access is off": the same');
+  eq([w.$('askStatus').textContent, w.box.following()], [A.fromSubmit({ kind: 'web-off' }).line, 'a1b2c3'], 'after "web access is off": the same');
   // B6: a followed task that is gone (404) is forgotten; another id is not
   const f = console_();
   await f.send('q');
@@ -302,6 +328,59 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   eq(f.box.following(), 'a1b2c3', 'forget names the task it forgets');
   f.box.forget('a1b2c3');
   eq(f.box.following(), null, 'forgotten');
+}
+{
+  // LIVING S1 fix round, M1 and B2: report A open and running (the person opened it), then a Send whose answer is a
+  // message: the clarifying question, an error, web access off, the stored answer. The poll of A's open report
+  // (loadTask -> open) replaces none of them and makes nothing else the focus; A's Cancel stays beside each message,
+  // named with A's question, and it cancels A
+  const POSTS = [[{ kind: 'clarify', clarify: 'Which version do you mean?' }, 'the clarifying question'],
+    [new ApiError(429, 'Too many questions at once.'), 'an error'], [null, 'web access off'],
+    [{ kind: 'history', topic: 'predictive coding', objective: 'What changed?' }, 'the stored answer']];
+  for (const [post, what] of POSTS) {
+    const c = console_();
+    c.box.open(row({ id: 'A', objective: 'Where does the okapi live?', status: 'reading', stages_done: ['discovering'] }), true);
+    if (post === null) c.answers.status = { config: { enabled: false } }; else c.answers.post = post;
+    await c.send('a second question');
+    const said = c.$('askStatus').textContent;
+    ok(said && !said.startsWith('Reading'), `${what}: on the line`);
+    for (const status of ['reading', 'evaluating']) c.box.open(row({ id: 'A', objective: 'Where does the okapi live?', status, stages_done: ['discovering'] }));
+    eq([c.$('askStatus').textContent, c.box.focused()], [said, 'A'], `M1, ${what}: the poll of the open report replaces nothing`);
+    const kept = all(c.bar).filter((n) => n.getAttribute('data-action') === 'cancel' && n.parentNode?.getAttribute?.('class') === 'ask-actions');
+    eq(kept.map((n) => n.getAttribute('aria-label')), ['Cancel · “Where does the okapi live?”'], `B2, ${what}: A's Cancel beside the message`);
+    if (post === null) ok(all(c.bar).some((n) => n.getAttribute('data-action') === 'web-on'), 'web access off: its action stays too');
+    kept[0].dispatch('click');
+    await tick(); await tick();
+    ok(c.calls.api.some(([m, path]) => m === 'POST' && path === '/api/web/tasks/A/cancel'), `${what}: it cancels A`);
+  }
+  // B2, the other messages of the ask box: an empty Send, a refusal (private details), a failure, a throw, typing after
+  // a message, and a Send in flight: A's Cancel stays, last, and cancels A
+  const CASES = [
+    ['an empty Send', async (c) => { await c.send(''); }],
+    ['a refusal', async (c) => { c.answers.post = { kind: 'refused', kinds: ['email'] }; await c.send('mail jo@example.org'); }],
+    ['a failure', async (c) => { c.answers.post = new ApiError(500, 'boom'); await c.send('again'); }],
+    ['a throw', async (c) => { c.answers.post = new Error('x'); await c.send('again'); }],
+    ['typing after a message', async (c) => { await c.send(''); c.box.ask.field.value = 'a draft'; c.box.ask.field.dispatch('input'); }],
+    ['a Send in flight', async (c) => { c.answers.post = new Promise(() => {}); c.box.ask.field.value = 'q2'; c.box.ask.field.dispatch('input'); c.box.ask.sendForm.dispatch('submit'); await tick(); await tick(); }],
+  ];
+  for (const [what, act] of CASES) {
+    const c = console_();
+    c.box.open(row({ id: 'A', objective: 'Where does the okapi live?', status: 'reading' }), true);
+    await act(c);
+    const kept = all(c.bar).filter((n) => n.getAttribute('data-action') === 'cancel' && n.parentNode?.getAttribute?.('class') === 'ask-actions');
+    eq(kept.length, 1, `B2, ${what}: one Cancel`);
+    ok(kept[0] === all(c.bar).filter((n) => n.parentNode?.getAttribute?.('class') === 'ask-actions').at(-1), `B2, ${what}: last`);
+    kept[0].dispatch('click');
+    await tick(); await tick();
+    ok(c.calls.api.some(([m, path]) => m === 'POST' && path === '/api/web/tasks/A/cancel'), `B2, ${what}: it cancels A`);
+  }
+  // A ends while a message shows: its Cancel goes, the message stays
+  const e = console_();
+  e.box.open(row({ id: 'A', status: 'reading' }), true);
+  e.answers.post = { kind: 'clarify', clarify: 'Which?' };
+  await e.send('again');
+  e.box.open(row({ id: 'A', status: 'cancelled' }));
+  eq([e.$('askStatus').textContent, all(e.bar).some((n) => n.getAttribute('data-action') === 'cancel')], ['Which?', false], 'A ended: no Cancel, the question stays');
 }
 {
   // B6: "Research this on the web now" goes through the ask box: busy while in flight (another Send waits), and a
@@ -313,7 +392,7 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   const going = c.box.research('What did jo@example.org write?');
   await tick(); await tick();
   ok(c.box.ask.busy && c.$('askBtn').disabled && c.talk.held.at(-1) === true, 'in flight: busy, Send and the microphone held');
-  c.$('askForm').dispatch('submit');
+  c.box.ask.sendForm.dispatch('submit');
   await tick();
   eq(posts(c).length, 1, 'a Send meanwhile sends nothing');
   answer({ kind: 'refused', kinds: ['email'] });
@@ -355,6 +434,18 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
     every.push(...posts(c));
   }
   ok(every.length === 3 && every.every((b) => b.mode === 'auto'), 'every body says auto');
+}
+
+{
+  // fix round 2, T1: the line speaks for a task (the report then leaves its status word to it) exactly while it shows
+  // that task's thread: not under a message, not for another task
+  const c = console_();
+  c.box.open(row({ id: 'A', objective: 'Where does the okapi live?', status: 'reading' }), true);
+  eq([c.box.saying('A'), c.box.saying('B')], [true, false], 'T1: its thread on the line: it speaks for A only');
+  await c.send('');
+  eq(c.box.saying('A'), false, 'T1: a message on the line: it speaks for no task');
+  c.box.open(row({ id: 'B', objective: 'Why?', status: 'queued' }), true);
+  eq([c.box.saying('A'), c.box.saying('B')], [false, true], 'T1: another task opened: it speaks for that one');
 }
 
 console.log(`ask console check ok (${checks} checks)`);

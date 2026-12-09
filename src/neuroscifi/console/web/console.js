@@ -1514,7 +1514,6 @@ const LIMITATION_TEXT = {
 const RETRIEVAL_TEXT = { live: 'read live', cache: 'from the cache', api: 'from an API', feed: 'from a feed', rendered: 'rendered with JavaScript' };
 const KIND_TEXT = { page: 'Web page', pdf: 'PDF', api: 'Structured record', feed: 'Feed item' };
 const LIVE_MODES = ['live', 'api', 'feed', 'rendered'];
-const STAGES = [['discovering', 'Discovering'], ['reading', 'Reading'], ['evaluating', 'Evaluating'], ['synthesizing', 'Synthesizing']];
 const TASK_LABELS = { queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
                       synthesizing: 'Synthesizing', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled' };
 const TERMINAL = ['completed', 'partial', 'failed', 'cancelled'];
@@ -1724,7 +1723,7 @@ function plainReason(reason) {
 // The queued-without-worker hint depends on the worker state and on time, not only on the task row.
 function rerenderReportIfStalled() {
   const t = web.task;
-  const sig = JSON.stringify([t.id, t.status, t.cancel_requested, t.updated_at, t.worker_alive, workerMissing(t)]);
+  const sig = JSON.stringify([t.id, t.status, t.cancel_requested, t.updated_at, t.worker_alive, workerMissing(t), Boolean(askBox?.saying(t.id))]);
   if (sig !== web.taskSig) { web.taskSig = sig; rerender($('report'), renderReport(t)); }
 }
 
@@ -1738,12 +1737,14 @@ async function loadTaskList() {
   return tasks;
 }
 
-// aria-live: one polite line when a task finishes, and stage changes of the task whose report is open.
+// aria-live: one polite line when a task finishes, and each change of the open report's task, as before S1; the page's
+// focus task (the question sent, the report the person opened) is said by the ask box's thread, or by the entity
+// where it leads with that task, once per change (LIVING S1 fix round, M3), so not here as well.
 function noteChanges(tasks) {
   const lines = [];
   for (const t of tasks) {
     const before = web.seen.get(t.id);
-    if (before && before !== t.status && (TERMINAL.includes(t.status) || t.id === web.taskId)) {
+    if (before && before !== t.status && (TERMINAL.includes(t.status) || t.id === web.taskId) && t.id !== askBox?.focused()) {
       lines.push(`Research “${short(t.objective, 50)}”: ${taskLabel(t)}.`);
     }
     web.seen.set(t.id, t.status);
@@ -1795,6 +1796,7 @@ function resumeTask(t, control, statusEl) {
     web.taskId = next.id;
     web.taskSig = '';
     await refreshTasks();
+    await loadTask(next.id, true);   // the person resumed it: the page's focus task (LIVING S1 fix round, M1)
     if (next.requeued === 'existing' || next.deduplicated) return `Already running — opened the existing task for “${what}”.`;
     return next.id === t.id ? `Queued “${what}” again; it continues from its last checkpoint.`
       : `Continuing “${what}” as a new linked task; sources read before are reused from the cache where possible.`;
@@ -1826,35 +1828,22 @@ async function openTask(id) {
   web.taskId = id;
   web.taskSig = '';
   renderTaskList();
-  await loadTask(id);
+  await loadTask(id, true);
   $('h-report').focus();
 }
 
-async function loadTask(id) {
+// the report shown is the page's focus task: the ask box's thread follows it (its stage, counts and Cancel; LIVING S1)
+async function loadTask(id, chosen = false) {
   let task;
   try { task = await api('GET', `/api/web/tasks/${id}`); } catch (error) { say($('reportStatus'), errorText(error), 'error'); return; }
   if (id !== web.taskId) return;
   web.task = task;
-  const sig = JSON.stringify([task.id, task.status, task.cancel_requested, task.updated_at, task.worker_alive, workerMissing(task)]);
+  askBox?.open(task, chosen);
+  const sig = JSON.stringify([task.id, task.status, task.cancel_requested, task.updated_at, task.worker_alive, workerMissing(task),
+    Boolean(askBox?.saying(task.id))]);
   if (sig === web.taskSig) return;
   web.taskSig = sig;
   rerender($('report'), renderReport(task));
-}
-
-function stageList(t) {
-  const done = new Set(t.stages_done ?? []);
-  const terminal = TERMINAL.includes(t.status);
-  const items = STAGES.map(([key, label]) => {
-    const step = done.has(key) ? 'done' : t.status === key ? 'current' : 'todo';
-    return h('li', { class: step, 'aria-current': step === 'current' ? 'step' : null },
-      h('span', { class: 'mark', 'aria-hidden': 'true', text: step === 'done' ? '✓' : step === 'current' ? '›' : '·' }),
-      label, h('span', { class: 'vh', text: step === 'done' ? ' (done)' : step === 'current' ? ' (in progress)' : ' (not reached)' }));
-  });
-  const end = terminal ? taskLabel(t) : 'Completed';
-  items.push(h('li', { class: terminal ? `done end-${t.status}` : 'todo' },
-    h('span', { class: 'mark', 'aria-hidden': 'true', text: terminal ? (t.status === 'completed' ? '✓' : '!') : '·' }), end,
-    h('span', { class: 'vh', text: terminal ? ' (finished)' : ' (not reached)' })));
-  return h('ol', { class: 'stages', 'aria-label': 'Progress' }, items);
 }
 
 // A queued task nobody picks up: the task's own worker field when the backend reports one, else the worker state
@@ -1897,14 +1886,20 @@ function reportActions(t) {
     onclick: (ev) => resumeTask(t, ev.currentTarget, $('reportStatus')) }));
 }
 
+// The task's status and its stages are the ask box's thread (LIVING S1, owner decision LIVING-ANSWERS 3) while the
+// task is the page's focus task and the line says it: its sentence, its step and its details; a report the line does
+// not speak for (another task asked or opened since, a report the page drew without the person opening it, or a message
+// on the line) says its own status word (G7). The report keeps what is about the report (Live or From
+// cache, Answered from memory, the kind, who asked, the times) and what says more than the stage (cancel requested, no
+// worker, the worker stopped, the error, Resume or Run again).
 function renderReport(t) {
   const r = t.result;
+  const own = askBox?.saying(t.id) ? null : badge(taskLabel(t), taskTone(t));
+  const live = r ? liveBadge(r) : null, memory = r?.memory?.answered_from_memory ? badge('Answered from memory', 'neutral') : null;
   const head = [
     h('h3', { class: 'question', text: t.objective }),
-    h('p', { class: 'badges' }, badge(taskLabel(t), taskTone(t)), r ? liveBadge(r) : null,
-      r?.memory?.answered_from_memory ? badge('Answered from memory', 'neutral') : null,
-      ` ${modeLabel(t.mode)} · ${originLabel(t)} · created ${fmtTime(t.created_at)}${t.finished_at ? ` · finished ${fmtTime(t.finished_at)}` : ''}`),
-    stageList(t),
+    h('p', { class: 'badges' }, own, live, memory,
+      `${own || live || memory ? ' ' : ''}${modeLabel(t.mode)} · ${originLabel(t)} · created ${fmtTime(t.created_at)}${t.finished_at ? ` · finished ${fmtTime(t.finished_at)}` : ''}`),
     t.cancel_requested && isActive(t) ? h('p', { class: 'msg busy', text: 'Cancel requested: the run stops before its next network request.' }) : null,
     workerMissing(t) ? queuedHint() : null,
     isActive(t) && t.worker_alive === false
@@ -1913,7 +1908,7 @@ function renderReport(t) {
     reportActions(t),
   ];
   if (!r) {
-    return [...head, empty(isActive(t) ? 'The report appears when the run finishes. The stage above is the one the worker reports; nothing is estimated.'
+    return [...head, empty(isActive(t) ? 'The report appears when the run finishes.'
       : 'This task ended without a report.')];
   }
   return [...head, ...reportBody(r, t), usageBlock(t), evidenceBlock(t)];
@@ -2236,7 +2231,8 @@ async function poll() {
       if (!web.tasks.some(isActive)) await loadWebStatus();
     }
     const asked = askBox?.following();
-    if (asked) {
+    // the report's task was read just now (loadTask gives it to the ask box): not asked for twice
+    if (asked && !(why === 'research' && asked === web.taskId)) {
       try {
         askBox.follow(await api('GET', `/api/web/tasks/${enc(asked)}`));
       } catch (error) {

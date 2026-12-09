@@ -92,7 +92,7 @@ def test_pocket_queued_message_cleared_and_basis_wording_t4_04(spark, new_page):
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     spark.work()
-    expect(page.locator("#researchstage")).to_contain_text("Completed", timeout=15_000)
+    expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=15_000)
     expect(page.locator("#researchmsg")).not_to_contain_text("Queued on your machine")
     # No on-device voice in this Chromium: nothing to press, so no "Read aloud".
     expect(page.locator("#readaloud")).to_be_hidden()
@@ -115,7 +115,7 @@ def test_pocket_insufficient_basis_says_why_t4_04(spark, new_page):
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     spark.work()
-    expect(page.locator("#researchstage")).to_contain_text("Completed", timeout=15_000)
+    expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=15_000)
     page.get_by_role("button", name="Review evidence").click()
     expect(page.locator(".revbasis").first).not_to_contain_text("not stated", timeout=10_000)
     # R2-06: a statement quoted from a listed source is not "no supporting evidence": say what the basis lacks
@@ -307,7 +307,7 @@ def test_changed_views_axe_clean(spark, owner, new_page, width, theme):
     # the question must be stored on the Spark before the one-shot worker runs, or it finds nothing to claim
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     spark.work()
-    expect(page.locator("#researchstage")).to_contain_text("Completed", timeout=15_000)
+    expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=15_000)
     page.get_by_role("button", name="Review evidence").click()
     expect(page.locator(".revbasis").first).to_contain_text("stated by one source only")
     assert page.evaluate(AXE_ALL) == []

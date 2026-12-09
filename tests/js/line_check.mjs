@@ -25,7 +25,9 @@ const line = { textContent: "", hidden: true, props: new Map(), getBoundingClien
   style: { getPropertyValue(k) { return line.props.get(k) ?? ""; }, setProperty(k, v) { line.props.set(k, v); } } };
 const presence = { intent: null, word: {}, root: {} };
 let composerTop = 400;
-const composer = { getBoundingClientRect: () => ({ top: composerTop }) };
+const attrs = new Map();
+const composer = { getBoundingClientRect: () => ({ top: composerTop }), getAttribute: (k) => attrs.get(k) ?? null,
+  setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k) };
 const fit = lineUnder(presence, line, composer);
 assert.equal(typeof fit, "function");
 assert.deepEqual(observers.map(([k]) => k), ["resize", "mutation", "mutation"], "the line's size, the word, the root");
@@ -49,7 +51,16 @@ composerTop = 0; fit(); assert.equal(line.props.get("--line-fits"), "1", "not la
 // an unknown state shows its own detail even when "resting"
 presence.intent = { short: "Not connected", detail: "The state could not be read", activity: "idle", unknown: true }; show();
 assert.equal(line.hidden, false);
+// LIVING S1, the thread: the entity's lead task is written on the ask box (data-lead); the line is NOT hidden while
+// the ask box follows that same task (data-focus): it carries details the thread never says (fix round, M2)
+presence.intent = { short: "Evaluating", detail: "Comparing sources that disagree (2 contradictions)", activity: "evaluating", taskId: "t1" }; show();
+assert.equal(attrs.get("data-lead"), "t1"); assert.equal(line.hidden, false);
+attrs.set("data-focus", "t1"); show();
+assert.equal(line.hidden, false, "the ask box follows the same task: the line still says its detail");
+assert.equal(line.textContent, "Comparing sources that disagree (2 contradictions)");
+presence.intent = { short: "Present", detail: "Connecting…", activity: "connecting" }; show();
+assert.equal(attrs.has("data-lead"), false, "no lead task: no data-lead");
 // hidden lines are not measured
 presence.intent = null; show(); line.props.clear(); fit();
 assert.equal(line.hidden, true); assert.equal(line.props.size, 0);
-console.log("Passed line under the entity: what adds to the word, hidden at rest and when it repeats the word, lines that fit above the composer.");
+console.log("Passed line under the entity: what adds to the word, hidden at rest and when it repeats the word, lines that fit above the composer, the lead task written on the ask box and the line kept while the thread follows it.");

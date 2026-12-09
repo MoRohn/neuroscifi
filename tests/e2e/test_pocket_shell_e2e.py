@@ -169,7 +169,7 @@ def test_a_research_request_kept_before_pairing_is_dropped_on_any_other_page(spa
     pair(first)
     ask(first)
     spark.work()
-    expect(first.locator(".rstage")).to_have_text("Completed", timeout=45_000)
+    expect(first.locator("#researchmsg")).to_contain_text("Completed", timeout=45_000)
     unlock(first)
     nav.go(first, "research")
     first.get_by_role("button", name="Save for offline").click()
@@ -527,7 +527,7 @@ def test_research_keeps_focus_and_its_last_line_clear_of_the_composer(spark, new
     expect(page.locator("#researchmsg")).not_to_be_empty()        # the status line under the form, right after a send
     assert "researchrefresh" in walk()
     spark.work()
-    expect(page.locator(".rstage")).to_have_text("Completed", timeout=45_000)
+    expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=45_000)
     seen = walk()
     assert "researchrefresh" in seen and any(s.startswith("Open") for s in seen), seen
     page.get_by_role("button", name="Open: " + QUESTION).click()

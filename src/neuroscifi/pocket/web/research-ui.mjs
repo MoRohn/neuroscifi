@@ -24,7 +24,7 @@ const NO_WORKER="Your machine has no research worker running";
 // linked device appears without pressing anything; a hidden page checks nothing.
 const LIST_MS=10000;
 let listTimer=0;
-let sharing=false, notify=false, away=null, reading=null, session=null, shown=null;
+let sharing=false, notify=false, away=null, reading=null, session=null, shown=null, shownSaid=false, shownLive=false;
 let offered=false, push=null, pushOn=false, pushBusy=false, pushOld=false, pushTesting=false;  // push: the Spark's status
 // This device as a research node (ADR-042 draft): the Spark's view (node_enrol status) and this browser's own key.
 let nodeInfo=null, localKey=null, nodeBusy=false;
@@ -42,6 +42,8 @@ const active=t=>!TERMINAL.includes(t.status);
 // Spark; otherwise #researchnote says it, on Your Spark at the end of the page (presence/pocket-boot.mjs moves it), on
 // Presence and Research where the ask box stands. An empty sentence clears both.
 const pocketAsk=mountPocketAsk($("researchask"),{submit:submitQuestion,check:precheck,act:askAction,dictate,cancelDictation:()=>{if(starting)stopDictation();},
+  // the focus task cleared (the pairing ended): no page part in the details
+  cleared:()=>{pocketAsk.ask.setDetails(null);},
   openVoice:()=>document.dispatchEvent(new CustomEvent("pocketgo",{detail:"voice"}))});
 window.pocketAsk=pocketAsk;   // presence/pocket-boot.mjs: the dock's place and the room on each change of page
 function say(t){
@@ -341,14 +343,27 @@ function rated(status,confidence){
   const text=[status==="summary"?null:STATUS[status],pct(confidence)].filter(Boolean).join(" · ");
   return text?node("small",text,"rconf"):null;
 }
-// One persistent live region (#researchstage) announces stage changes; only #researchbody is rebuilt (U-27).
+// Only #researchbody is rebuilt (U-27). The task's stage, its counts, Cancel and who drives it are the ask box's thread
+// (LIVING S1, owner decision LIVING-ANSWERS 3 and 4): the thread's status region says a stage change once. A saved copy
+// is not a task the thread follows: it says so in its body.
 function show(t,saved=false){
   if(reading&&reading.id!==t.id)stopReading();
   shown=saved?null:t;
   $("researchview").hidden=false;$("researchq").textContent=t.objective;
-  const stageLine=saved?"Saved copy · "+(LABEL[t.status]||t.status):stageText(t);
-  if($("researchstage").textContent!==stageLine)$("researchstage").textContent=stageLine;
+  // while its task runs the card keeps the room its report will take (style.css), so the answer's arrival moves
+  // nothing below it (LIVING S1 fix round, G2: the card no longer holds the stage line, Cancel and the session box)
+  $("researchview").toggleAttribute("data-running",!saved&&active(t));
   const view=$("researchbody");view.replaceChildren();
+  if(saved)view.append(node("p","Saved copy · "+(LABEL[t.status]||t.status),"rsaved"));
+  // the stage line of before S1, in the card while the ask box's line does not say this task's state (another task is
+  // the focus, or a message stands on the line): no fact without a home (LIVING S1 fix round, G7 on Pocket)
+  shownSaid=!saved&&pocketAsk.saying(t.id);
+  // a status region (one node, so each change is heard) only while nobody else says this task's stages: the card of a
+  // task that is not the focus task (between an accepted Send and its openTask, or for good when that research_get
+  // fails). For the focus task the thread says them, or its line under a message (ask-pocket tell()) (fix round 2, R4)
+  const stage=$("researchcardstage");shownLive=!saved&&!shownSaid&&pocketAsk.focused()!==t.id;
+  if(shownLive)stage.setAttribute("role","status");else stage.removeAttribute("role");
+  stage.hidden=saved||shownSaid;stage.textContent=saved||shownSaid?"":stageText(t);
   const r=t.report;
   if(r){
     const v=r.verdict;
@@ -415,7 +430,6 @@ function show(t,saved=false){
     }
     view.append(ol);
   }else if(!saved)view.append(node("p",active(t)?agentText("The report appears here when {agent} finishes."):"No report was produced."));
-  if(!saved)view.append(sessionBox(t));
   const actions=node("div",null,"buttons");
   if(r&&"speechSynthesis" in window&&spoken(r).length){
     const aloud=node("button",reading?.id===t.id?"Stop reading":"Read aloud");aloud.id="readaloud";
@@ -429,13 +443,16 @@ function show(t,saved=false){
   }else{
     if(r){const save=node("button","Save for offline");save.onclick=()=>saveOffline(t);actions.append(save);}
     if(r){const review=node("button","Review evidence");review.onclick=()=>reviewEvidence(t.id);actions.append(review);}
-    if(active(t)&&!t.cancel_requested){const stop=node("button","Cancel research");stop.onclick=()=>cancelTask(t.id);actions.append(stop);}
-    if(["partial","cancelled","failed"].includes(t.status)){const more=node("button","Continue research");more.onclick=()=>continueTask(t.id);actions.append(more);}
+    // one Cancel and one Continue: the thread's while this is the page's focus task (LIVING S1, G5, G6), the card's
+    // otherwise (another task asked since this card opened, so its Cancel is never lost)
+    if(active(t)&&!t.cancel_requested&&pocketAsk.focused()!==t.id){const stop=node("button","Cancel research");stop.onclick=()=>cancelTask(t.id);actions.append(stop);}
+    if(["partial","cancelled","failed"].includes(t.status)&&pocketAsk.focused()!==t.id){const more=node("button","Continue research");more.onclick=()=>continueTask(t.id);actions.append(more);}
   }
   const shut=node("button","Close");shut.onclick=()=>{close();$("research").focus();};actions.append(shut);
   view.append(actions);
 }
-function close(){stopReading();current=null;shown=null;session=null;$("researchbody").replaceChildren();$("researchq").textContent="";$("researchstage").textContent="";$("researchview").hidden=true;}
+// the view closes; the task stays the ask box's focus task (its thread, with who drives it, stays until a new question or another task)
+function close(){stopReading();current=null;shown=null;$("researchbody").replaceChildren();$("researchcardstage").textContent="";$("researchcardstage").hidden=true;$("researchcardstage").removeAttribute("role");shownLive=false;$("researchq").textContent="";$("researchview").hidden=true;}
 // Read aloud: only the quoted answer sentences, each followed by "Source n" for its citations. A voice the browser
 // marks as remote (localService false) is never used, so the text stays on this device.
 function spoken(r){
@@ -609,7 +626,8 @@ async function saveOffline(t){
 async function openTask(id){
   if(!paired||!research)return;
   const g=generation;
-  try{const t=await call("research_get",{id});if(g!==generation)return;current={id,saved:false};if(session?.id!==id)session=null;show(t);$("researchview").focus();loadSession(id);}
+  try{const t=await call("research_get",{id});if(g!==generation)return;current={id,saved:false};if(session?.id!==id)session=null;
+    pocketAsk.open(t,workerRunning===false);show(t);drawSession();$("researchview").focus();loadSession(id);}
   catch(e){if(g===generation)fail(e);}
 }
 // Evidence review (ADR-035): each subject's verification state and basis, claim text shown as untrusted web text.
@@ -719,22 +737,32 @@ async function enrolNode(){
 }
 // Session ownership (RESEARCH_POLICY.md section 6): one device of the family drives a research session at a time.
 // Any linked device reads the status; enrolled research nodes take, hand off (to another node by its name), accept
-// and release. While another device drives it, Cancel and Continue are refused here (409 owned).
+// and release. While another device drives it, Cancel and Continue are refused here (409 owned). "Who drives this
+// research" is about the page's focus task, in the ask box thread's details (LIVING S1); an offer of it to this device
+// surfaces on the thread itself, with "Accept hand-off" (owner decision LIVING-ANSWERS 4). Read again with each poll
+// while the task runs.
+const focusOf=id=>!!id&&pocketAsk.focused()===id;
 const SESSION_DONE={take:"This device now drives this research. Your other devices can read it but not cancel or continue it.",
   accept:"Hand-off accepted: this device now drives this research.",
   release:"Released. Any of your linked devices can drive this research again."};
 async function loadSession(id){
   const g=generation;
-  try{const v=await call("research_session",{id,action:"status"});if(g===generation&&current?.id===id)setSession(id,v);}
-  catch(e){if(g===generation&&current?.id===id){session={id,error:true};redrawSession();}}
+  try{const v=await call("research_session",{id,action:"status"});if(g===generation&&focusOf(id))setSession(id,v);}
+  catch(e){if(g===generation&&focusOf(id)&&!session?.view){session={id,error:true};drawSession();}}
 }
-function setSession(id,v){session={id,view:{owner:v.owner??null,you:!!v.you,offered_to:v.offered_to??null,
-  offered_to_you:!!v.offered_to_you,expires_in:v.expires_in}};redrawSession();}
-function redrawSession(focus=false){
-  const old=$("researchbody").querySelector(".rsession");
-  if(!old||!shown)return;
-  const fresh=sessionBox(shown);old.replaceWith(fresh);
-  if(focus)fresh.querySelector(".rsessionstate").focus();
+// drawn again only when what it says changes, so a hand-off name being typed survives the poll
+function setSession(id,v){
+  const said=x=>JSON.stringify(x?[x.owner,x.you,x.offered_to,x.offered_to_you,minutesLeft(x.expires_in)]:null);
+  const before=said(session?.id===id?session.view:null);
+  session={id,view:{owner:v.owner??null,you:!!v.you,offered_to:v.offered_to??null,offered_to_you:!!v.offered_to_you,expires_in:v.expires_in}};
+  pocketAsk.handoff(id,session.view.offered_to_you?{owner:session.view.owner}:null);
+  if(before!==said(session.view))drawSession();
+}
+function drawSession(focus=false){
+  const id=pocketAsk.focused();
+  if(!id){pocketAsk.ask.setDetails(null);return;}
+  const fresh=sessionBox({id});pocketAsk.ask.setDetails(fresh);
+  if(focus&&pocketAsk.ask.detailsOpen)fresh.querySelector(".rsessionstate").focus();
 }
 const minutesLeft=s=>typeof s==="number"&&s>0?Math.max(1,Math.round(s/60)):null;
 function sessionButton(text,action,id){const b=node("button",text);b.type="button";b.onclick=()=>sessionAction(id,action);return b;}
@@ -775,16 +803,16 @@ function sessionBox(t){
 async function sessionAction(id,action,to){
   if(busy)return;
   const g=generation;busy=true;
-  for(const b of $("researchbody").querySelectorAll(".rsession button"))b.disabled=true;
+  for(const b of document.querySelectorAll(".rsession button"))b.disabled=true;
   try{
     const v=await call("research_session",action==="handoff"?{id,action,to}:{id,action});
-    if(g!==generation||current?.id!==id)return;
-    setSession(id,v);redrawSession(true);
+    if(g!==generation||!focusOf(id))return;
+    setSession(id,v);drawSession(true);
     say(action==="handoff"?"Offered to “"+to+"”. It moves when that device accepts, within 5 minutes.":SESSION_DONE[action]);
   }catch(e){
-    if(g!==generation||current?.id!==id)return;
+    if(g!==generation||!focusOf(id))return;
     if(e.body&&"you" in e.body)setSession(id,e.body);
-    redrawSession(true);
+    drawSession(true);
     const owner=e.body?.owner;
     const text=e.code==="not_a_node"?"This device is not enrolled as a research node, so it cannot own research. Ask to enrol it under “This device as a research node”; the owner confirms it on your machine's console."
       :e.code==="reenrol"?NODE_TEXT.reenrol
@@ -794,7 +822,7 @@ async function sessionAction(id,action,to){
         :"Only the device that drives this research can do that. Take ownership first.")
       :null;
     if(text)say(text);else fail(e);
-  }finally{busy=false;buttons();if(session?.id===id)for(const b of $("researchbody").querySelectorAll(".rsession button"))b.disabled=false;}
+  }finally{busy=false;buttons();if(session?.id===id)for(const b of document.querySelectorAll(".rsession button"))b.disabled=false;}
 }
 // Continue a cancelled, partial or failed question; any device of the same family may (unless another device owns it).
 async function continueTask(id,follow=false){
@@ -857,7 +885,11 @@ function schedule(){
 }
 async function poll(){
   const g=generation;
-  for(const t of tasks.filter(active).slice(0,3)){
+  // the page's focus task first (LIVING S1: its thread stays true), then the others that run, three at most
+  const focus=pocketAsk.focused(), running=tasks.filter(active);
+  const first=running.find(t=>t.id===focus);
+  if(first)loadSession(first.id);
+  for(const t of (first?[first,...running.filter(t=>t!==first)]:running).slice(0,3)){
     try{
       const d=await call("research_get",{id:t.id});if(g!==generation)return;
       // the open view as last drawn from research_get, not the list's row (whose fields differ: it was redrawn after
@@ -865,7 +897,7 @@ async function poll(){
       const seen=shown?.id===d.id?shown.status+shown.stage+shown.cancel_requested:null;
       update(d);
       if(!active(d))finished(d);
-      if(current?.id===d.id&&!current.saved&&seen!==d.status+d.stage+d.cancel_requested)keepFocus($("researchbody"),()=>show(d));
+      if(current?.id===d.id&&!current.saved&&(seen!==d.status+d.stage+d.cancel_requested||shownSaid!==pocketAsk.saying(d.id)||shownLive!==(!pocketAsk.saying(d.id)&&pocketAsk.focused()!==d.id)))keepFocus($("researchbody"),()=>show(d));
     }catch(e){if(g!==generation)return;if(e.status===404){tasks=tasks.filter(x=>x.id!==t.id);drawList();}else{fail(e);return;}}
   }
   schedule();
@@ -969,6 +1001,8 @@ async function submitQuestion(data){
     setTimeout(async()=>{
       await refresh();if(g!==generation)return;
       if(workerRunning===false)pocketAsk.workerMissing(id);   // the value this refresh read (C13)
+      // the card still open is no longer the focus task's: it says its own stage until openTask replaces it (R4)
+      if(shown&&shown.id!==id&&current?.id===shown.id)keepFocus($("researchbody"),()=>show(shown));
       openTask(id);
     });
     return {kind:"task",task:{id}};
@@ -996,6 +1030,7 @@ function askAction(action,about){
   }
   if(!about)return;
   if(action==="open"){document.dispatchEvent(new CustomEvent("pocketgo",{detail:"research"}));openTask(about);}
+  else if(action==="accept")sessionAction(about,"accept");
   else if(action==="cancel")cancelTask(about);
   else if(action==="continue")continueTask(about,true);
 }
@@ -1003,7 +1038,7 @@ $("outboxsend").onclick=()=>{outboxTries=0;heldBy=null;drain(true);};
 document.addEventListener("pocketpair",e=>{
   const next=!!e.detail?.paired, allowed=next&&e.detail?.research===true, pushes=allowed&&e.detail?.push===true;
   if(next===paired&&allowed===research&&pushes===offered){refresh();return;}
-  if(paired&&!next)say("");  // a revoked or erased pairing: no stale outcome of the old one (RT-B-08)
+  if(paired&&!next){pocketAsk.clear();session=null;say("");}  // a revoked or erased pairing: no stale outcome of the old one (RT-B-08)
   generation++;clearTimeout(timer);clearTimeout(listTimer);paired=next;research=allowed;offered=pushes;tasks=[];away=null;pushTesting=false;nodeInfo=null;localKey=null;
   if(current&&!current.saved)close();
   drawList();layout();drawNode();refresh();loadPush();drawOptOut();drawOutbox();
