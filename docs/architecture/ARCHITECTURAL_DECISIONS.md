@@ -9408,6 +9408,9 @@ the summit by the flag). The objects from your reference grid stay; the tiny 28 
      is kept.
    - **Computing: the laptop against the monitor.** It ships with today's laptop and a blinking cursor; a reader
      found a screen with code brackets clearer at 40 px; it is kept.
+   - **The eyes toward the object.** In every activity scene the eyes sit toward the object (`TOWARD`, 0.35 of the
+     body's radius to the right; in ideation up toward the bulb) instead of centred. Shown to the owner with the
+     sheet (`gaze-pairs-light.png`); not approved.
    - **An offered improvement: the achievement indicator with its flag.** Today's indicator and the shipped one drop
      the flag, and what is left reads as a tent or a mast at 22 px (three readers). The shipped indicator stays
      today's; a kept variant keeps a flag a third larger.

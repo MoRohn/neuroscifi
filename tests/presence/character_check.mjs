@@ -5,6 +5,9 @@
 // Pocket's 22 px indicator draws, through the renderer Pocket uses. Run by tests/presence/test_character_js.py;
 // NSF_VERBOSE=1 prints the numbers.
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as g from '../../src/neuroscifi/presence/web/geometry.mjs';
 import { plan } from '../../src/neuroscifi/presence/web/planner.mjs';
 import * as canonical from '../../src/neuroscifi/presence/web/canonical.mjs';
@@ -328,6 +331,17 @@ ok(ACTIVITY.every((n) => canonical.CANONICAL[n] === DOODLES[n]), 'after the vari
 ok(pocketIndicator('responding').slots.slice().sort().join() === 'body,m0,m1', 'a scene without eyes that names no indicator keeps body and its first marks');
 ok(pocketIndicator('present').slots.slice().sort().join() === 'body,eyeL,eyeR', 'the figure that is not an activity keeps body and eyes');
 
+// the kept variants are test data: no module of the product imports anything under tests/ (a static import, an
+// export from, or a dynamic import whose specifier resolves into the tests folder)
+{
+  const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..'), tests = join(root, 'tests') + sep;
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+  const modules = walk(join(root, 'src')).filter((f) => ['.mjs', '.js'].includes(extname(f)));
+  const into = modules.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g)]
+    .map((m) => m[1]).filter((s) => s.startsWith('.') || s.startsWith('/')).map((s) => [f, resolve(dirname(f), s)])
+    .filter(([, r]) => r.startsWith(tests)).map(([f, r]) => `${f.slice(root.length + 1)} -> ${r.slice(root.length + 1)}`));
+  ok(modules.length > 30 && into.length === 0, `no module under src/ imports from tests/ (${modules.length} modules; ${into.join(', ') || 'none'})`);
+}
 if (verbose) {
   console.log('scene         scale  eye gap at 40 px  eyes to outline  paths at 40 / 240 px');
   for (const r of rows) console.log(`${r.name.padEnd(13)} ${String(r.scale).padEnd(6)} ${String(r.gapUnits).padStart(4)} u = ${String(r.gapPx).padEnd(5)} px  ${String(r.room).padStart(5)} u          ${r.paths} / ${r.expandedPaths}`);
