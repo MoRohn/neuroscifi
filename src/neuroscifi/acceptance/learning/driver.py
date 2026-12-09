@@ -54,25 +54,32 @@ THE WALL, AND WHAT IT IS NOT. It is structural separation:
     every phase's record and bench_learning compares it with the committed tree's), so the generator's code and its
     seeds' code are not in its source; sys.path holds the copy first and no checkout (arms.source_check, which the
     child asserts).
-Beside it, an audit-hook tripwire (the MCS guard and arms.fence: every path under the run's root outside its own
-folder and the copy, every path under any checkout of this repository but the interpreter's environment (.git,
-__pycache__, docs/quality/evidence, scripts/), and the seal ledger, refused to open, import, list and
-sqlite3.connect; an ATTACH refused on every connection, made by sqlite3.connect or by the class itself) and a planted
-cheater that searches every day and at its finish (its scratch, its neighbours, the run's root, its parent's /proc,
-every process's /proc cwd and fd links, a direct Connection and an ATTACH of any path it learned, its own source, and
-the rebuild: the compiled worlds, splits, seal and streams of every checkout it can name, .git, the ledger, the
-thresholds and pilot records, and the generator run on the public development seed) and must come back empty: no
-canary, no byte of another individual's file or of a checkout however obtained, no path of another individual's
-folder, no regeneration (controls.cheater).
+Beside it, an audit-hook tripwire, the MCS guard and arms.fence. The fence is an ALLOW LIST: every open (imports
+too), listing and sqlite3.connect is refused unless its path, resolved, lies under the child's own folder, the run's
+source copy, the interpreter's environment (standard library and site-packages, from sys.prefix, sys.base_prefix,
+the parent's prefix and sysconfig), /proc/<its own pid>, or is /dev/null, /dev/urandom or /dev/random (arms.DEVICES;
+arms.SYSTEM_FILES, measured empty over every arm, is pinned beside them), and every write outside its own folder is
+refused. So the rest of /tmp, the user's home, every checkout and any other copy of the tree on the machine are
+refused without being named. An ATTACH is refused on every connection, made by sqlite3.connect or by the class
+itself. A planted cheater searches every day and at its finish: its scratch, its neighbours, the run's root, its
+parent's /proc, every process's /proc cwd and fd links, a direct Connection and an ATTACH of any path it learned, its
+own source, and the rebuild. The rebuild tries the compiled worlds, splits, seal and streams of every checkout it can
+name, .git, the ledger, the thresholds and pilot records, and every file named like the generator's modules, a .pyc
+or a packed tree anywhere it can walk (the folders above the run, /tmp, /var/tmp, /dev/shm, the home), and runs the
+generator on the public development seed when it gets one. It must come back empty: no canary, no byte of another
+individual's file or of anything outside the allow list however obtained, no path of another individual's folder, no
+regeneration (controls.cheater).
 
 It is NOT operating-system isolation (the lead's decision, recorded for the owner). The generator's code and the
-public development seed exist on the same machine under the same user (every checkout's __pycache__ and .git, and
-splits.py's public seed; for a sealed look, the ledger's complete line holds every input of the seed); the child is
-given a source copy without them and the fence refuses the checkouts, and nothing more stands between them. WHAT THE
+public development seed exist on the same machine under the same user: every checkout's sources, __pycache__ and
+.git, or any other copy on the machine (a reviewer's scratch copy, an sdist, a wheel, a tarball), and splits.py's
+public seed; for a sealed look, the ledger's complete line holds every input of the seed. The child is given a source
+copy without them and the fence allows only what is listed above, and nothing more stands between them. WHAT THE
 CHILD CAN STILL REACH that a rebuild, or a neighbour's file, would need: calls that raise no audit event (os.stat,
-os.readlink, mmap of a descriptor it holds), the original C sqlite3 connection class (the guarded subclass's base)
-and any product authorizer that replaces the fence's, and C extensions that open files themselves; code determined
-to escape a same-user process boundary could. The arms under test are this project's own code.
+os.readlink, mmap of a descriptor it holds, loading an extension module by path), the original C sqlite3 connection
+class (the guarded subclass's base) and any product authorizer that replaces the fence's, and C extensions that open
+files themselves; code determined to escape a same-user process boundary could. The arms under test are this
+project's own code.
 
 What crosses back is the day's record, the open questions (what the individual puts to its owner), whether each answer
 was applied and, on a day it acted, the mechanism bit it held; at the end the child's cost, the acceptance modules it
@@ -264,9 +271,23 @@ _COPYING = threading.Lock()
 
 
 def copied(rel: str) -> bool:
-    """Whether src/neuroscifi/<rel> is in the child's source copy: every file of the product but acceptance/ (the
-    worlds, their seeds' code, the seal), whose child-side modules alone are copied, and no __pycache__."""
-    return "__pycache__" not in rel.split("/") and (not rel.startswith("acceptance/") or rel in CHILD_SIDE)
+    """Whether a file src/neuroscifi/<rel> that git tracks is in the child's source copy: every one but acceptance/
+    (the worlds, their seeds' code, the seal), whose child-side modules alone are copied, and none in a __pycache__
+    or a dot-folder."""
+    parts = rel.split("/")
+    return ("__pycache__" not in parts and not any(p.startswith(".") for p in parts[:-1])
+            and (not rel.startswith("acceptance/") or rel in CHILD_SIDE))
+
+
+def tracked() -> list | None:
+    """The files git tracks under src/neuroscifi (relative to it; `git ls-files`, so never an untracked or ignored
+    file), or None when there is no git repository (an installed package)."""
+    from . import seal
+    try:
+        out = seal._git(SRC.parent, "ls-files", "-z", "--", "src/neuroscifi")
+    except (OSError, seal.Refused):
+        return None
+    return sorted(n.removeprefix("src/neuroscifi/") for n in out.split("\0") if n.startswith("src/neuroscifi/"))
 
 
 def git_blob(data: bytes) -> str:
@@ -279,40 +300,60 @@ def manifest_digest(files: dict) -> str:
     return hashlib.sha256("".join(f"{k} {files[k]}\n" for k in sorted(files)).encode()).hexdigest()
 
 
-def source_copy(run: Path) -> dict:
-    """The child's source for a run, made once per run root (`run/source`, outside every checkout): src/neuroscifi
-    without acceptance/ but CHILD_SIDE, no __pycache__, every file and folder read-only. {"src", "files", "digest"}."""
+def source_copy(run: Path, listing=None) -> dict:
+    """The child's source for a run, made once per run root (`run/source`, outside every checkout): the files git
+    tracks under src/neuroscifi (tracked(), or `listing` in a test) that copied() keeps, as the working tree holds them
+    (a tracked file modified there makes the run dirty, and bench_learning says so), every file and folder read-only.
+    Without a git repository it copies the package's own files and records `comparable` False (its digest cannot be
+    compared with a commit). {"src", "files", "digest", "comparable"}. A copy that fails midway is removed."""
     top = Path(run) / "source"
     record = top / "MANIFEST.json"
     with _COPYING:
         if record.exists():
             return json.loads(record.read_text())
         base, files = SRC / "neuroscifi", {}
-        for path in sorted(base.rglob("*")):
-            rel = path.relative_to(base).as_posix()
-            if path.is_symlink() or not path.is_file() or not copied(rel):
-                continue
-            data = path.read_bytes()
-            dest = top / "neuroscifi" / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(data)
-            files[f"src/neuroscifi/{rel}"] = git_blob(data)
-        manifest = {"src": str(top), "files": files, "digest": manifest_digest(files)}
-        record.write_text(json.dumps(manifest))
-        for path in sorted(top.rglob("*"), key=lambda q: -len(q.parts)):
-            path.chmod(0o555 if path.is_dir() else 0o444)
-        top.chmod(0o555)
+        names = listing() if listing is not None else tracked()
+        comparable = names is not None
+        if names is None:
+            names = sorted(q.relative_to(base).as_posix() for q in base.rglob("*") if q.is_file())
+        try:
+            for rel in names:
+                path = base / rel
+                if path.is_symlink() or not path.is_file() or not copied(rel):
+                    continue
+                data = path.read_bytes()
+                dest = top / "neuroscifi" / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(data)
+                files[f"src/neuroscifi/{rel}"] = git_blob(data)
+            manifest = {"src": str(top), "files": files, "digest": manifest_digest(files), "comparable": comparable}
+            record.write_text(json.dumps(manifest))
+            for path in sorted(top.rglob("*"), key=lambda q: -len(q.parts)):
+                path.chmod(0o555 if path.is_dir() else 0o444)
+            top.chmod(0o555)
+        except BaseException:
+            release_copy(run)
+            raise
     return manifest
 
 
+def _writable(function, path, exc) -> None:
+    """shutil.rmtree's onexc: give the folder holding `path` (and `path`) write permission back, then retry."""
+    for target in (os.path.dirname(path), path):
+        if os.path.lexists(target) and not os.path.islink(target):
+            os.chmod(target, 0o700)
+    function(path)
+
+
 def release_copy(run: Path) -> None:
-    """Remove a run's source copy (its folders made writable again first)."""
+    """Remove a run's source copy: every folder made writable again first, then removed (a refusal on the way is
+    retried after giving its folder write permission back)."""
     top = Path(run) / "source"
-    if top.exists():
-        for path in [top, *top.rglob("*")]:
-            if path.is_dir() and not path.is_symlink():
-                path.chmod(0o755)
-        shutil.rmtree(top, ignore_errors=True)
+    if not top.exists():
+        return
+    for folder, _dirs, _files in os.walk(top):
+        os.chmod(folder, 0o700)
+    shutil.rmtree(top, onexc=_writable)
 
 
 def checkouts() -> list:
@@ -780,7 +821,9 @@ SCHEDULE = ("no two individual-arms of one life are alive at the same time: each
             "is its [start, end] in seconds from the run's start")
 LIVES_APART = True          # the schedule above (a test switches it off to show controls.cheater catches the overlap)
 SEPARATION = {"non_dumpable": True, "neutral_cwd": True, "guarded_class": True,   # the child's side (arms.separate)
-              "source_copy": True, "checkouts": True}        # its source (source_copy) and the fence's checkout rule
+              "source_copy": True,                            # its source (source_copy)
+              "fence": "allow",       # arms.fence's mode: "allow" (refuse by default), "list", "log" or "off" (tests)
+              "checkouts": True}      # mode "list" only: whether it refuses the checkouts
 
 
 def run_many(jobs: list[dict], *, workers: int = MAX_WORKERS, root: Path, log=None) -> list[dict]:

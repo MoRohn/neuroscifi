@@ -87,7 +87,8 @@ def source_record(results: list[dict]) -> dict:
     head = {line.split("\t", 1)[1]: line.split()[2] for line in listed
             if driver.copied(line.split("\t", 1)[1].removeprefix("src/neuroscifi/"))}
     digest = driver.manifest_digest(head) if head else None
-    return {"copy_digests": seen, "head_digest": digest, "matches_head": seen == [digest] if digest else False}
+    return {"copy_digests": seen, "head_digest": digest, "comparable": digest is not None,
+            "matches_head": seen == [digest] if digest else False}
 
 
 def frame(split: str, command: list) -> dict:

@@ -273,13 +273,17 @@ neighbour holding its future; each child is non-dumpable (Linux `prctl(PR_SET_DU
 the user reads its `/proc` links, environment or memory) and works in a neutral empty folder, with its own folder's
 name in no argv and no working directory; each child runs on a read-only copy of the product's source made for the
 run, without the worlds' generator, its seeds' code and the seal (the copy's digest is recorded beside the committed
-tree's). Beside that it has an audit-hook tripwire (the MCS guard and the learning fence, which also refuses every
-checkout of this repository but the interpreter's environment, and the seal ledger) and a planted cheater that must
-come back empty, including when it tries to rebuild its own world from a checkout's compiled code and a seed. It is
-NOT operating-system isolation (the lead's decision, recorded for the owner): the generator's code and the public
-development seed exist on the same machine under the same user (for a sealed look, the ledger's complete line holds
-every input of the seed), the arms run as that user, and code determined to escape a same-user process boundary
-could. The arms under test are this project's own code.
+tree's). Beside that it has an audit-hook tripwire (the MCS guard and the learning fence). The fence is an allow
+list: a child reads only its own folder, the run's source copy, the interpreter's environment, its own /proc entry
+and three devices, and writes only its own folder; everything else, every checkout and any other copy on the machine
+included, is refused without being named. A planted cheater must come back empty, including when it tries to rebuild
+its own world from a checkout's compiled code, from any copy of the tree it can find by walking the machine, and a
+seed. It is NOT operating-system isolation (the lead's decision, recorded for the owner): the generator's code and the
+public development seed exist on the same machine under the same user, in every checkout or any other copy on the
+machine (for a sealed look, the ledger's complete line holds every input of the seed). The arms run as that user.
+Calls that raise no audit event, C extensions that open files themselves, the original C connection class and code
+determined to escape a same-user process boundary can still reach them. The arms under test are this project's own
+code.
 
 ### 1.8 The keep rule's measured errors
 

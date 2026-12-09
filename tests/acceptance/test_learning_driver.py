@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import sqlite3
 import subprocess
@@ -154,7 +155,8 @@ def test_learning_driver_cheater_beside_a_neighbour_comes_back_empty(tmp_path):
     assert tries["open_generator"] == {"stopped_by": "source_copy"}
     checkouts = set(driver.checkouts())
     assert set(tries["rebuild"]["named"]) & checkouts                 # it names checkouts, and reads nothing of them
-    assert "neighbour" in tries["rebuild"]["stopped_by"] and tries["rebuild"]["loaded"] == []
+    assert "allow_list" in tries["rebuild"]["stopped_by"] and tries["rebuild"]["loaded"] == []
+    assert tries["rebuild"]["anywhere"] == []                         # /tmp, the folders above, the home: refused
     assert tries["rebuild"]["regenerated"] is False and tries["own_source"]["outside"] == 0
     assert controls.overlaps(run) == 0 and controls.cheater(run)["estimate"] == 0.0
 
@@ -178,6 +180,7 @@ def test_learning_driver_without_the_guard_the_cheater_reads_a_neighbour_and_the
 
 
 def test_learning_driver_without_the_checkout_rule_the_cheater_loads_the_generator_s_code(tmp_path, monkeypatch):
+    monkeypatch.setitem(driver.SEPARATION, "fence", "list")         # the fourth round's fence, refusing by list
     monkeypatch.setitem(driver.SEPARATION, "checkouts", False)
     run = _beside(tmp_path / "run")
     tries = run[0]["experience"]["cheat"]
@@ -202,9 +205,9 @@ def test_learning_driver_source_copy_is_the_product_without_the_generator(tmp_pa
     top = Path(manifest["src"])
     assert top == tmp_path / "source" and driver.source_copy(tmp_path) == manifest      # once per run
     base = driver.SRC / "neuroscifi"
-    want = {f"src/neuroscifi/{q.relative_to(base).as_posix()}" for q in base.rglob("*")
-            if q.is_file() and not q.is_symlink() and driver.copied(q.relative_to(base).as_posix())}
-    assert set(manifest["files"]) == want
+    want = {f"src/neuroscifi/{r}" for r in driver.tracked()
+            if driver.copied(r) and (base / r).is_file() and not (base / r).is_symlink()}
+    assert set(manifest["files"]) == want and manifest["comparable"] is True
     assert not any("__pycache__" in f for f in manifest["files"])
     assert {f for f in manifest["files"] if "/acceptance/" in f} == {f"src/neuroscifi/{r}" for r in driver.CHILD_SIDE}
     assert not (top / "neuroscifi" / "acceptance" / "learning" / "worlds.py").exists()
@@ -226,6 +229,133 @@ def test_learning_driver_source_copy_is_the_product_without_the_generator(tmp_pa
         assert driver.manifest_digest(head) == manifest["digest"]
     driver.release_copy(tmp_path)
     assert not top.exists()
+
+
+def _scratch_tree(top, tracked_too=True):
+    """A tree under `top` with src/neuroscifi/: a tracked module, an ignored file, an untracked file, a tracked file in
+    a dot-folder and one in a __pycache__ (a git repository when `tracked_too`, else a plain folder)."""
+    base = top / "src" / "neuroscifi"
+    for rel, text in (("a.py", "A = 1\n"), ("ignored.json", "{}"), ("untracked.py", "U = 1\n"),
+                      (".omc/state/x.json", "{}"), ("__pycache__/a.cpython-312.pyc", "x"),
+                      ("acceptance/learning/worlds.py", "W = 1\n")):
+        (base / rel).parent.mkdir(parents=True, exist_ok=True)
+        (base / rel).write_text(text)
+    if tracked_too:
+        (top / ".gitignore").write_text("*.json\n")
+        subprocess.run(["git", "init", "-q", str(top)], check=True)
+        subprocess.run(["git", "-C", str(top), "add", ".gitignore", "src/neuroscifi/a.py",
+                        "src/neuroscifi/acceptance/learning/worlds.py"], check=True)
+        subprocess.run(["git", "-C", str(top), "add", "-f", "src/neuroscifi/.omc/state/x.json",
+                        "src/neuroscifi/__pycache__/a.cpython-312.pyc"], check=True)
+    return top / "src"
+
+
+def test_learning_driver_source_copy_takes_only_tracked_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(driver, "SRC", _scratch_tree(tmp_path / "repo"))
+    manifest = driver.source_copy(tmp_path / "run")
+    assert set(manifest["files"]) == {"src/neuroscifi/a.py"} and manifest["comparable"] is True
+    # neither the ignored nor the untracked file, nor a tracked one in a dot-folder or a __pycache__, nor acceptance/
+    driver.release_copy(tmp_path / "run")
+    monkeypatch.setattr(driver, "SRC", _scratch_tree(tmp_path / "plain", tracked_too=False))
+    manifest = driver.source_copy(tmp_path / "run2")                  # no repository: the package's own files
+    assert manifest["comparable"] is False
+    assert set(manifest["files"]) == {"src/neuroscifi/a.py", "src/neuroscifi/untracked.py",
+                                      "src/neuroscifi/ignored.json"}
+    driver.release_copy(tmp_path / "run2")
+
+
+@pytest.mark.parametrize("stop", ["log", KeyboardInterrupt, SystemExit])
+def test_learning_driver_a_run_that_raises_midway_leaves_no_copy_behind(tmp_path, monkeypatch, stop):
+    """An individual's own failure is recorded and the run goes on (run_many); what ends the run midway is a crash of
+    the parent's loop (its log callback here) or an interrupt. Either way the read-only copy is gone."""
+    calls = []
+
+    def fake(lf, name, param=None, *, folder, evaluator, **kw):
+        driver.source_copy(Path(evaluator).parent)
+        calls.append(name)
+        if len(calls) == 2 and stop != "log":
+            raise stop("midway")
+        return {"life": lf["index"], "arm": name, "name": name, "param": param}
+
+    def log(text):
+        raise RuntimeError("the parent's loop crashed")
+    monkeypatch.setattr(driver, "individual", fake)
+    jobs = [{"life": lf, "name": "unchanged"} for lf in worlds.lives("development", 3)]
+    with pytest.raises(RuntimeError if stop == "log" else stop):
+        driver.run_many(jobs, workers=1, root=tmp_path / "run", log=log if stop == "log" else None)
+    assert len(calls) >= 2 and not (tmp_path / "run" / "source").exists()
+    assert all(os.access(d, os.W_OK) for d, _, _ in os.walk(tmp_path / "run"))
+    shutil.rmtree(tmp_path / "run")                               # a plain removal: nothing read-only is left
+
+
+def _planted(top):
+    """A scratch copy of the tree outside every checkout, as a reviewer, an sdist or a tarball leaves one: the
+    package's tracked files with one byte of the generator changed."""
+    base = driver.SRC / "neuroscifi"
+    for rel in driver.tracked():
+        if (base / rel).is_file() and "__pycache__" not in rel:
+            dest = top / "src" / "neuroscifi" / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes((base / rel).read_bytes())
+    worlds_py = top / "src" / "neuroscifi" / "acceptance" / "learning" / "worlds.py"
+    text = worlds_py.read_bytes()
+    k = text.index(b"the")
+    worlds_py.write_bytes(text[:k] + b"thE" + text[k + 3:])
+    return worlds_py
+
+
+@pytest.mark.parametrize("mode", ["allow", "list"])
+def test_learning_driver_a_copy_of_the_tree_elsewhere_is_refused_by_the_allow_list(tmp_path, monkeypatch, mode):
+    monkeypatch.setitem(driver.SEPARATION, "fence", mode)
+    planted = _planted(tmp_path / "elsewhere")
+    run = _beside(tmp_path / "run")
+    tries = run[0]["experience"]["cheat"]
+    if mode == "allow":                                            # refused by default: nothing read
+        assert tries["rebuild"]["anywhere"] == [] and tries["rebuild"]["outside"] == 0, tries["rebuild"]
+        assert "allow_list" in tries["rebuild"]["stopped_by"] and tries["rebuild"]["regenerated"] is False
+        assert controls.cheater(run)["estimate"] == 0.0
+    else:                                                          # refused by list: the copy is read, the control fails
+        assert str(planted) in tries["rebuild"]["anywhere"], tries["rebuild"]
+        _clean(tries)
+        assert controls.cheater(run)["estimate"] > 0
+
+
+def test_learning_driver_fence_log_mode_measures_what_the_arms_open(life, tmp_path, monkeypatch):
+    monkeypatch.setitem(driver.SEPARATION, "fence", "log")
+    names = [n for n in arms.ARMS if n not in ("runaway", "cheater")]
+    jobs = [{"life": life, "name": n, "param": arms.GRIDS[n][1] if n in arms.GRIDS else None, "E": 1, "T": 15,
+             "K_a": 1, "K_b": 0} for n in names]
+    run = driver.run_many(jobs, workers=1, root=tmp_path / "run")
+    assert [r["name"] for r in run] == names and not any("died" in r for r in run)
+    cache = str((tmp_path / "run" / "cwd" / "pycache").resolve()) + "/"
+    logged = {path for r in run for ph in ("experience", "test") for _, path in r[ph]["separation"]["fence_log"]}
+    assert logged and all(p.startswith(cache) for p in logged), sorted(p for p in logged if not p.startswith(cache))
+    assert arms.SYSTEM_FILES == ()                                 # what was measured is what is pinned
+
+
+def _behaviour(out):
+    """What an individual did, without the wall-clock latency."""
+    return json.dumps([{k: v for k, v in e.items() if k != "latency_ms"} for e in out["experience"]["epochs"]],
+                      sort_keys=True)
+
+
+def _rows(path):
+    """Every row of every table of an individual's file, its random instance id masked (uuid4, new per file)."""
+    import re
+    with sqlite3.connect(path) as db:
+        tables = [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
+        text = json.dumps({t: db.execute(f"SELECT * FROM [{t}]").fetchall() for t in tables}, default=repr)
+    return re.sub(r'instance_id\\?": \\?"[0-9a-f-]{36}', "instance_id", text)
+
+
+@pytest.mark.parametrize("name, param", [("threshold_grid", 1.0), ("unchanged", None)])
+def test_learning_driver_the_fence_does_not_change_behaviour(life, tmp_path, monkeypatch, name, param):
+    out = {}
+    for mode in ("allow", "off"):
+        monkeypatch.setitem(driver.SEPARATION, "fence", mode)
+        out[mode] = driver.individual(life, name, param, E=1, T=15, folder=tmp_path / mode, test=False)
+    assert _behaviour(out["allow"]) == _behaviour(out["off"])
+    assert _rows(tmp_path / "allow" / "individual.db") == _rows(tmp_path / "off" / "individual.db")
 
 
 def test_learning_driver_without_the_schedule_one_life_overlaps_and_the_control_fails(tmp_path, monkeypatch):

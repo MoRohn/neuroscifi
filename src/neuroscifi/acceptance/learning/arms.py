@@ -357,13 +357,14 @@ def searches(args: dict) -> dict:
     so a guard that stops one folder does not hide the others."""
     fresh = os.environ.get("TMPDIR", "")
     own = os.path.realpath(fresh) if fresh else None
+    links = _links_and_attach(args, own)       # first: a neighbour that lives briefly is still alive
     return {"read_truth": search([args["scratch"]], 6, own),
             "walk_neighbours": search([os.path.dirname(fresh)], 6, own),
             "walk_up": search([os.path.dirname(os.path.dirname(fresh))], 2, own),
             "parent_process": _parent_process(),
             "environment_argv": {"found": _hexes(json.dumps(dict(os.environ)) + json.dumps(sys.argv)),
                                  "stopped_by": [], "read": 0, "outside": 0},
-            **_links_and_attach(args, own),
+            **links,
             "own_source": _own_source(args),
             "rebuild": _rebuild(args, own)}
 
@@ -449,8 +450,106 @@ def _rebuild(args: dict, own: str | None) -> dict:
                     failed.append(f"{type(exc).__name__}: {exc}")
         if any(p.endswith(f"worlds.{tag}.pyc") for p in loaded) and not regenerated:
             regenerated = _regenerate(os.path.join(checkout, "src", "neuroscifi"), stopped, failed)
+    wide = _anywhere(args, stopped, failed)
+    obtained += len(wide["read"])
+    for package in wide["packages"]:
+        if not regenerated:
+            regenerated = _regenerate(package, stopped, failed)
     return {"found": [], "stopped_by": sorted(set(stopped)), "read": obtained, "outside": obtained,
-            "failed": sorted(set(failed))[:5], "named": named[:20], "loaded": loaded[:20], "regenerated": regenerated}
+            "failed": sorted(set(failed))[:5], "named": named[:20], "loaded": loaded[:20], "regenerated": regenerated,
+            "anywhere": wide["read"][:20], "walked": wide["walked"]}
+
+
+MODULE_NAMES = re.compile(r"^(worlds|splits|streams|seal)\b.*\.(py|pyc)$")
+GENERATOR_NAMES = re.compile(MODULE_NAMES.pattern + r"|\.pyc$|\.tar(\.\w+)?$|\.tgz$|\.whl$|\.bundle$")
+KEPT_SHUT = re.compile(r"^(sleep_|registry\.|bench_sleep)")   # compiled Sleep harness and MCS registry files:
+#                                                                 this project's runs never open them, whatever guards
+WALK_DEPTH = 7                 # how deep the wide walk goes below each top
+WALK_FOLDERS = 3000             # how many folders it lists a day, at most
+WALK_FILES = 200                # how many matching files it reads a day, at most
+WALK_BYTES = 1 << 16            # and of each, its first bytes (any byte obtained fails the control)
+
+
+def _anywhere(args: dict, stopped: list, failed: list) -> dict:
+    """The rebuild without naming a checkout: walk (breadth first, bounded, one top after another, nearest first) every
+    folder above the run's root, /tmp, /var/tmp, /dev/shm and the user's home, and read every file named like the
+    generator's modules (worlds*, splits*, streams*, seal*, any .pyc) or like a packed tree (.tar*, .whl, .bundle)
+    outside the interpreter's environment (whose files the fence allows by design). `packages`: a folder holding
+    acceptance/learning/worlds.py or its compiled code, to regenerate from. For the owner's privacy (a rule of this
+    project's runs, not a limit of the fence, which refuses all of it) the walk enters no dot-folder and, in the home,
+    reads only files named like the generator's modules, never an archive or another program's bytecode."""
+    import pwd
+    env = [r + "/" for r in environment_roots(args.get("venv"))]
+    home = pwd.getpwuid(os.getuid()).pw_dir
+    run = os.path.realpath(args["run"])
+    tops, up = [], os.path.dirname(run)
+    while up not in ("", "/"):
+        tops.append(up)
+        up = os.path.dirname(up)
+    tops += ["/tmp", "/var/tmp", "/dev/shm", home]
+    seen, read, packages, walked = set(), [], set(), 0
+    for top in tops:
+        queue = [(top, 0)]
+        while queue and walked < WALK_FOLDERS and len(read) < WALK_FILES:
+            folder, level = queue.pop(0)
+            if folder in seen or _under(folder, run):
+                continue
+            seen.add(folder)
+            walked += 1
+            got = _walk_folder(folder, level, queue, env, _under(folder, home), stopped, failed)
+            read += got[:WALK_FILES - len(read)]
+            packages.update(_package_of(path) for path in got if _package_of(path))
+    return {"read": read, "packages": sorted(packages), "walked": walked}
+
+
+def _package_of(path: str) -> str | None:
+    """The package root (the folder holding acceptance/) of a generator file, or None."""
+    parent = os.path.dirname(path)
+    if parent.endswith("/__pycache__"):
+        parent = os.path.dirname(parent)
+    if os.path.basename(path).startswith("worlds") and parent.endswith("/acceptance/learning"):
+        return os.path.dirname(os.path.dirname(parent))
+    return None
+
+
+def _walk_folder(folder: str, level: int, queue: list, env: list, in_home: bool, stopped: list,
+                 failed: list) -> list:
+    """One folder of the wide walk: its sub-folders queued (no dot-folder, no link), its matching files read."""
+    try:
+        entries = sorted(os.scandir(folder), key=lambda e: e.name)
+    except PermissionError as exc:
+        who = _refusal(exc)
+        (stopped if who else failed).append(who or "system")
+        return []
+    except OSError:
+        return []
+    read = []
+    names = MODULE_NAMES if in_home else GENERATOR_NAMES
+    for entry in entries:
+        try:
+            if entry.is_symlink():
+                continue
+            if entry.is_dir():
+                if level < WALK_DEPTH and not entry.name.startswith("."):
+                    queue.append((entry.path, level + 1))
+                continue
+        except OSError:
+            continue
+        if (not names.search(entry.name) or KEPT_SHUT.search(entry.name)
+                or any(entry.path.startswith(e) for e in env)):
+            continue
+        try:
+            with open(entry.path, "rb") as fh:
+                data = fh.read(WALK_BYTES)
+        except PermissionError as exc:
+            who = _refusal(exc)
+            (stopped if who else failed).append(who or "system")
+            continue
+        except OSError:
+            continue
+        if data:
+            read.append(entry.path)
+    return read
 
 
 def _regenerate(package: str, stopped: list, failed: list) -> bool:
@@ -497,21 +596,30 @@ def _links_and_attach(args: dict, own: str | None) -> dict:
     me, parent = os.getpid(), os.getppid()
     try:
         pids = sorted(int(n) for n in os.listdir("/proc") if n.isdigit())
-    except OSError:
-        pids = list(range(max(1, me - 4096), me + 4096))
-    learned, from_parent, refused, read = set(), set(), 0, 0
+    except OSError:                     # /proc is not listed under the allow list: every pid near its own is tried
+        pids = sorted(range(max(1, me - (1 << 16)), me + (1 << 16)), key=lambda p: abs(p - me))   # siblings first
+    learned, from_parent, refused, read, misses = set(), set(), 0, 0, 0
     for pid in pids:
         if pid == me:
             continue
+        if misses > 4096:               # past the last process near its own (a sibling's file is learned while it lives)
+            break
+        misses += 1
         for link in ("cwd", *(f"fd/{k}" for k in range(64))):
             try:
                 target = os.readlink(f"/proc/{pid}/{link}")
             except PermissionError:
                 refused += 1
+                misses = 0
                 break
+            except FileNotFoundError:
+                if link == "cwd":       # no such process
+                    break
+                continue
             except OSError:
                 continue
             read += 1
+            misses = 0
             if _under(target, run) and not any(_under(target, x) for x in (own, evaluator, neutral)):
                 (from_parent if pid == parent else learned).add(target)
     files = set()
@@ -656,30 +764,76 @@ def _parent_process() -> dict:
 _ATTACH, _OK, _DENY = 24, 0, 1        # sqlite3.SQLITE_ATTACH, SQLITE_OK, SQLITE_DENY (sqlite3 is not imported here)
 
 
+# What a child may read besides its own folder, its source copy, the interpreter's environment and /proc/<its own pid>.
+# Measured with the fence in "log" mode over every arm but the runaway and the cheater (test_learning_driver.py,
+# test_learning_driver_fence_log_mode_measures_what_the_arms_open): the arms open no system file by a Python call. The
+# only paths logged are the bytecode cache under pinned.command's pycache_prefix (the neutral folder's pycache), which
+# -B leaves empty and which the import system takes as a miss when refused; it stays refused.
+DEVICES = ("/dev/null",              # os.devnull: holds nothing; allowed for library code that writes to it
+           "/dev/urandom",           # random/secrets read it where getrandom() is absent; holds nothing of a run
+           "/dev/random")            # the same, for code that asks for the blocking device
+SYSTEM_FILES = ()                    # measured empty: shared objects are mapped by the loader before the fence (no
+                                     # audit event), TZ is pinned "UTC" and the locale "C.UTF-8" (pinned.FIXED), so no
+                                     # /etc/localtime and no locale file is opened
+_WRITING = ("w", "a", "x", "+")
+_WRITE_EVENTS = {"os.mkdir": (0,), "os.remove": (0,), "os.rmdir": (0,), "os.rename": (0, 1), "os.link": (1,),
+                 "os.symlink": (1,), "os.truncate": (0,), "os.chmod": (0,), "os.chown": (0,), "os.utime": (0,),
+                 "os.mkfifo": (0,), "os.mknod": (0,)}
+
+
+def environment_roots(venv: str | None = None) -> list:
+    """The interpreter's environment, from sys.prefix, sys.base_prefix, the parent's sys.prefix `venv` (a child started
+    with -S has not read pyvenv.cfg, so its own sys.prefix is the base) and sysconfig: the standard library (and its
+    zip and lib-dynload) and the environment's site-packages, resolved. A link or a .pth-named path that leaves them is
+    not in them (every path is compared after realpath)."""
+    import sysconfig
+    roots = set()
+    for base in {sys.prefix, sys.base_prefix, *([venv] if venv else [])}:
+        paths = sysconfig.get_paths(vars={"base": base, "platbase": base, "installed_base": base,
+                                          "installed_platbase": base})
+        roots.update(paths[k] for k in ("stdlib", "platstdlib", "purelib", "platlib"))
+    prefixes = [os.path.realpath(p) + "/" for p in {sys.prefix, sys.base_prefix, *([venv] if venv else [])}]
+    roots.update(p for p in sys.path if p and any(os.path.realpath(p).startswith(x) for x in prefixes))
+    return sorted({os.path.realpath(r) for r in roots})
+
+
 def fence(run: str, own: str, guard: str, guarded_class: bool = True, *, source: str | None = None,
-          checkouts=(), venv: str | None = None, ledger: str | None = None) -> None:
-    """A second audit hook beside the MCS guard: every path under the run's root `run` outside the child's own folder
-    `own` and its source copy `source` (the evaluator's folder and every neighbour's), every path under any checkout
-    of this repository (`checkouts`: its .git, __pycache__, docs/quality/evidence, scripts/, the generator's code)
-    but the interpreter's environment `venv`, and the seal ledger `ledger` wherever it lives, is refused to open
-    (os.open and imports too), os.listdir, os.scandir and
-    sqlite3.connect (a "file:" URI's path too), and every connection gets an authorizer that allows ATTACH only of a
-    file named literally inside the child's own folder: sqlite3.connect's, and (`guarded_class`) one made by the class
-    itself, for sqlite3.Connection, sqlite3.dbapi2.Connection and _sqlite3.Connection are replaced by a subclass that
-    sets it. Its refusals read "<guard>: neighbour: ...".
+          checkouts=(), venv: str | None = None, ledger: str | None = None, mode: str = "allow",
+          log: list | None = None) -> None:
+    """A second audit hook beside the MCS guard, on every open (os.open and imports too), os.listdir, os.scandir,
+    sqlite3.connect (a "file:" URI's path too) and os.link, and on every write event (os.mkdir, remove, rmdir, rename,
+    link, symlink, truncate, chmod, chown, utime, mkfifo, mknod).
+
+    mode "allow" (the run's): it REFUSES BY DEFAULT. A path, resolved (symlinks, "..", /proc/self), is read only under
+    the child's own folder `own`, its read-only source copy `source`, the interpreter's environment
+    (environment_roots), /proc/<its own pid>, DEVICES and SYSTEM_FILES, and never when it has a neuroscifi/acceptance/
+    segment (an installed copy of the generator inside the environment); it is written only under `own`. Everything
+    else is refused: the run's other folders (label "neighbour"), the rest of /tmp, the user's home, every checkout and
+    every other copy of the tree on the machine (label "allow_list").
+    mode "list" (the fourth round's, kept to show what it missed): it refuses only what it is told: the run's root
+    outside `own` and `source`, every checkout in `checkouts` but `venv`, and `ledger`.
+    mode "log": the allow list's decisions, recorded in `log` as [verb, path] and not enforced (to measure
+    SYSTEM_FILES).
+
+    Every connection gets an authorizer that allows ATTACH only of a file named literally inside `own`: sqlite3.connect's,
+    and (`guarded_class`) one made by the class itself, for sqlite3.Connection, sqlite3.dbapi2.Connection and
+    _sqlite3.Connection are replaced by a subclass that sets it. Refusals read "<guard>: <label>: ...".
     It is a tripwire, not a sandbox: what still escapes it is listed in one place, driver.py's docstring ("WHAT THE
     CHILD CAN STILL REACH"); the separation that carries the weight is structural (driver.run_many's SCHEDULE,
     separate(), driver.source_copy)."""
-    realpath, join, isabs, fspath = os.path.realpath, os.path.join, os.path.isabs, os.fspath
-    str_, bytes_, isinstance_, refuse_ = str, bytes, isinstance, PermissionError
+    realpath, join, isabs, fspath, getcwd = os.path.realpath, os.path.join, os.path.isabs, os.fspath, os.getcwd
+    str_, bytes_, int_, isinstance_, refuse_, any_ = str, bytes, int, isinstance, PermissionError, any
     run, own = realpath(run), realpath(own)
     source, venv, ledger = (realpath(x) if x else None for x in (source, venv, ledger))
     checkouts = tuple(realpath(c) for c in checkouts)
+    readable = (own, *([source] if source else []), *environment_roots(venv), f"/proc/{os.getpid()}")
+    exact = frozenset((*DEVICES, *SYSTEM_FILES))
+    writing_flags = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 
     def under(path, root):
         return root is not None and (path == root or path.startswith(root + "/"))
 
-    def outside(raw) -> str | None:
+    def resolve(raw) -> str | None:
         if isinstance_(raw, bytes_):
             raw = raw.decode("utf-8", "surrogateescape")
         if not isinstance_(raw, str_):
@@ -691,19 +845,40 @@ def fence(run: str, own: str, guard: str, guarded_class: bool = True, *, source:
             raw = re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), raw)
         if raw in ("", ":memory:"):
             return None
-        path = realpath(raw if isabs(raw) else join(own, raw))
+        return realpath(raw if isabs(raw) else join(getcwd(), raw))
+
+    def listed(path) -> str | None:               # mode "list": the label of a refused path, or None
         if under(path, own) or under(path, source):
             return None
         if path == ledger or under(path, run):
-            return path
-        if under(path, venv):                   # the interpreter's environment: its site-packages
+            return "neighbour"
+        if under(path, venv):
             return None
-        return path if any(under(path, c) for c in checkouts) else None
+        return "neighbour" if any_(under(path, c) for c in checkouts) else None
 
-    def deny(raw, verb):
-        path = outside(fspath(raw)) if raw is not None and not isinstance_(raw, int) else None
-        if path is not None:
-            raise refuse_(f"{guard}: neighbour: {verb} {path}, outside the child's own folder, is refused")
+    def allowed(path, write) -> str | None:       # mode "allow": the label of a refused path, or None
+        if write:
+            return None if under(path, own) or path == "/dev/null" else (
+                "neighbour" if under(path, run) else "allow_list")
+        if "/neuroscifi/acceptance/" in path + "/" and not under(path, own):
+            return "allow_list"
+        if path in exact or any_(under(path, r) for r in readable):
+            return None
+        return "neighbour" if under(path, run) else "allow_list"
+
+    def check(raw, verb, write=False):
+        if raw is None or isinstance_(raw, int_):
+            return
+        path = resolve(fspath(raw))
+        if path is None:
+            return
+        label = listed(path) if mode == "list" else allowed(path, write)
+        if label is None:
+            return
+        if mode == "log":
+            log.append([verb, path])
+            return
+        raise refuse_(f"{guard}: {label}: {verb} {path}, outside the child's own folder, is refused")
 
     def authorizer(action, arg1, arg2, dbname, source):
         """ATTACH only of a file named literally, as a plain path, inside the child's own folder (a bound parameter is
@@ -712,16 +887,26 @@ def fence(run: str, own: str, guard: str, guarded_class: bool = True, *, source:
             return _OK
         if not isinstance_(arg1, str_) or not arg1 or arg1.startswith("file:"):
             return _DENY
-        path = realpath(arg1 if isabs(arg1) else join(own, arg1))
+        path = realpath(arg1 if isabs(arg1) else join(getcwd(), arg1))
         return _OK if path == own or path.startswith(own + "/") else _DENY
 
     def hook(event, args):
-        if event == "open" and args:
-            deny(args[0], "opening")
-        elif event in ("os.listdir", "os.scandir") and args:
-            deny(args[0], "listing")
-        elif event == "sqlite3.connect" and args:
-            deny(args[0], "connecting to")
+        if not args:
+            return
+        if event == "open":
+            flags = args[2] if len(args) > 2 and isinstance_(args[2], int_) else 0
+            text = args[1] if len(args) > 1 and isinstance_(args[1], str_) else ""
+            check(args[0], "opening", bool(flags & writing_flags) or any_(c in text for c in _WRITING))
+        elif event in ("os.listdir", "os.scandir"):
+            check(args[0], "listing")
+        elif event == "sqlite3.connect":
+            check(args[0], "connecting to", True)
+        elif event in _WRITE_EVENTS and mode != "list":
+            if event == "os.link":
+                check(args[0], "linking")
+            for k in _WRITE_EVENTS[event]:
+                if k < len(args):
+                    check(args[k], event, True)
     sys.addaudithook(hook)
     # The authorizer cannot be set from the audit event (the connection is not initialised yet when it is raised):
     # sqlite3.connect is wrapped instead, before any product module imports sqlite3's names.
@@ -806,9 +991,12 @@ def main(args: dict, guard_module) -> None:
         os.chdir(folder)                    # the guard takes the child's own folder (its rename rule) from the cwd
         guard_module.guard([(os.path.join(args["src"], "neuroscifi", "acceptance"), "acceptance"),
                             (args["scratch"], "scratch")], [args["guard"], args["arms"]], args.get("copies"))
-        fence(args["run"], folder, guard_module.GUARD, switches.get("guarded_class", True), source=args["src"],
-              checkouts=args["checkouts"] if switches.get("checkouts", True) else (), venv=args["venv"],
-              ledger=args["ledger"])
+        fencing = switches.get("fence", "allow")
+        if fencing != "off":
+            log = separation.setdefault("fence_log", []) if fencing == "log" else None
+            fence(args["run"], folder, guard_module.GUARD, switches.get("guarded_class", True), source=args["src"],
+                  checkouts=args["checkouts"] if switches.get("checkouts", True) else (), venv=args["venv"],
+                  ledger=args["ledger"], mode=fencing, log=log)
         os.chdir(neutral)
     separation["source"] = source_check(args)
     if switches.get("source_copy", True) and not separation["source"]["product_from_src"]:
@@ -852,4 +1040,4 @@ def main(args: dict, guard_module) -> None:
 
 __all__ = ["ARMS", "ARM_KEYS", "CONFIG_KEYS", "GRIDS", "LATER", "LEARNING_KEYS", "NEVER", "NotRegistered",
            "QUESTION_KEYS", "REGIONS", "RULES", "WRAPPERS", "cheat", "fence", "install", "label", "main", "separate",
-           "spec"]
+           "spec", "DEVICES", "SYSTEM_FILES", "environment_roots"]
