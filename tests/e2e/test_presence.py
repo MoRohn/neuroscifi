@@ -585,8 +585,12 @@ def test_an_accepted_question_nods(spark, new_page):
     with closing(store.connect(spark.path)) as db:
         newest = db.execute("SELECT id FROM web_tasks ORDER BY created_at DESC LIMIT 1").fetchone()[0]
     assert newest in nod["evidence"]["what"] and nod["key"] == f"task.accepted|{newest}|", nod
-    dips = [s["shiftY"]["value"] for s in samples]
-    assert max(dips) > 1.0 and min(dips) < -0.3, "rise, then dip"
+    # what the nod asks of the rig: a rise (-1.5), then a dip (+3); the values also carry the lean-in's way back from
+    # the ask box (typing ended with the send), so the targets are read
+    aims = [s["shiftY"]["target"] for s in samples]
+    rise = next((i for i, v in enumerate(aims) if v < -1), None)
+    assert rise is not None and any(v > 2 for v in aims[rise:]), ("rise, then dip", aims)
+    assert max(s["shiftY"]["value"] for s in samples) > 1.0, "the dip is drawn"
     assert all(-8 <= s["lean"]["value"] <= 8 and abs(s["squash"]["value"]) <= 0.074 for s in samples)
     assert page.problems == []
 
