@@ -214,13 +214,14 @@ def used_today(db, now) -> int:
                       "json_extract(detail,'$.autonomy.recheck') IS NOT NULL", (now - DAY,)).fetchone()[0]
 
 
-def submit(db, pick, admitted, now, *, request=None) -> dict:
+def submit(db, pick, admitted, now, *, request=None, path="day") -> dict:
     """Queue one admitted pick: a refresh task of the item (origin 'refresh:<id>'), its due prediction linked to the
     task, its mark 'queued' (a new mark with reason 'idle' when it had none) and the marks of hypotheses resting on
     it, and the decision event the cooldown and lineage read, all in one transaction (review1 CL5). Conflict, and
     nothing written, when the item's re-verification is already queued or running (a concurrent pass; CL7).
     `request`: the caller's tag, kept in the task's 'submitted' event (orchestrator.by_request finds the task by it;
-    a sleep cycle's step passes its tag, S1C_REVIEW M1). Returns the task."""
+    a sleep cycle's step passes its tag, S1C_REVIEW M1). `path`: whose submission this is for the day's count
+    (orchestrator._within_task_count; R1-C: Sleep passes "sleep"). Returns the task."""
     from ..instance.errors import Conflict
     from . import autonomy, knowledge, orchestrator, premises
     kid = pick["knowledge_id"]
@@ -231,6 +232,9 @@ def submit(db, pick, admitted, now, *, request=None) -> dict:
                                     parent=item["task_id"])
     if request is not None:
         prepared["request"] = request
+    admissible = None       # R1-C: Sleep's admission is ranked before the write lock, never inside it
+    if prepared.get("sleep_reserve") and path == "day":
+        admissible = autonomy.sleep_admissible(db, now)
     inputs = autonomy.decision_inputs(pick, admitted) | {"recheck": {"value": pick.get("value"),
                                                                      "p_current": pick.get("p_current"),
                                                                      "dependents": pick.get("dependents")}}
@@ -242,7 +246,7 @@ def submit(db, pick, admitted, now, *, request=None) -> dict:
             raise Conflict(f"the re-verification of knowledge #{kid} is already queued")
         # review3b N5 (completes security review L6): the day's autonomous task count is checked here, inside the
         # transaction that inserts, so a re-check and the idle investigation cannot both take the last place
-        orchestrator._within_task_count(db, now)
+        orchestrator._within_task_count(db, now, path=path, admissible=admissible)
         task_id = orchestrator.insert(db, prepared, now)
         state.log_event(db, task_id, "decision", {"autonomy": inputs}, now)
         db.execute("UPDATE web_predictions SET task_id=? WHERE knowledge_id=? AND outcome IS NULL AND task_id IS NULL "

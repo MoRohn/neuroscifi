@@ -557,7 +557,9 @@ def _cmd_config(db, args, now):
     if args.money is not None:
         changes["money_cap"] = args.money
     if not changes:
-        return {"settings": json.loads(config.dump(cfg)), "problem": loaded.problem}, _settings_lines(loaded)
+        share, line = _reserve(db)
+        return ({"settings": json.loads(config.dump(cfg)), "problem": loaded.problem, "sleep_reserve": share},
+                _settings_lines(loaded) + [line])
     try:
         new = config.SleepConfig(**{**_fields(cfg), **changes})
     except ValidationError as error:
@@ -575,6 +577,20 @@ def _cmd_config(db, args, now):
                 f"Europe/Berlin, or system ({warning})."
             )
     return _save(db, new, now)
+
+
+def _reserve(db) -> tuple[float | None, str]:
+    """The research setting sleep_reserve (RECURSIVE R1-C), shown beside sleep's own settings: (share, line)."""
+    from ..webcortex import state as web_state
+    try:
+        share = float(web_state.get_config(db).sleep_reserve)
+    except Exception:  # noqa: BLE001 - a research setting that cannot be read is said so, never guessed
+        return None, "Places kept for the sleep window: cannot be read."
+    if not share > 0:
+        return 0.0, ("Places kept for the sleep window: none. Keep a share of the day's research for it: "
+                     "nsf web config --set sleep_reserve=0.25")
+    return share, (f"Places kept for the sleep window: {share:.0%} of the day's research tasks, while sleep has "
+                   "something to look into (nsf web config --set sleep_reserve=0 to keep none).")
 
 
 def _fields(cfg) -> dict:

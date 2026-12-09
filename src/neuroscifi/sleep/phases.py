@@ -791,8 +791,8 @@ def _queue(ctx, prepared, pick, admitted, ref, subject, split=None) -> dict:
             }
         if found is None:
             orchestrator._within_task_count(
-                db, now
-            )  # the day's count, inside the inserting transaction
+                db, now, path="sleep"
+            )  # the day's count, inside the inserting transaction (Sleep's own path: R1-C)
             found = orchestrator.insert(db, prepared, now)
             inputs = autonomy.decision_inputs(pick, admitted)
             if split is not None:
@@ -884,7 +884,7 @@ def _recheck(ctx) -> dict:
     if item is None:
         return _skip("forgotten", "rechecked")
     try:
-        task = recheck.submit(db, pick, chosen["admitted"], now, request=ctx.tag)
+        task = recheck.submit(db, pick, chosen["admitted"], now, request=ctx.tag, path="sleep")
     except Conflict:
         why = "already_queued"
     except autonomy.BudgetRefused:
