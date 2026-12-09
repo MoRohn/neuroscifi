@@ -3,6 +3,7 @@ sub-steps only at learning `propose`, the twin run of whole cycles at `off` and 
 branch before this package, a whole night on a planted history ending with a candidate `eligible` and nothing
 applied, Sleep's own checks between sub-steps (foreground, a second tick, a duplicate start, a cancel, the setting
 switched off), the caps applied in phase B, and the report's "Learning" section."""
+import argparse
 import functools
 import importlib.util
 import io
@@ -20,7 +21,7 @@ import sleep_testkit as sk
 from neuroscifi.instance import store
 from neuroscifi.learning import candidate, config, record
 from neuroscifi.learning import cycle as learning
-from neuroscifi.sleep import cycle, foreground, refs, report
+from neuroscifi.sleep import cli as sleep_cli, cycle, foreground, refs, report
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "learning"))
 from learning_gapkit import CAMERA, DAY, OTHER, Kit  # noqa: E402
@@ -96,8 +97,8 @@ def after(db, step, then):
     """Wrap the night step so that `then(db)` runs right after sub-step learn.`step` is done."""
     real = learning.step
 
-    def wrapped(conn, cycle_id, n, budget=None, *, now=None):
-        out = real(conn, cycle_id, n, budget, now=now)
+    def wrapped(conn, cycle_id, n, budget=None, **kwargs):
+        out = real(conn, cycle_id, n, budget, **kwargs)
         if n == step:
             then(conn, cycle_id)
         return out
@@ -142,7 +143,10 @@ from neuroscifi.sleep import config, window
 T0, DAY = 1_800_000_000.0, 86_400.0
 path, mode = sys.argv[1], sys.argv[2]
 db = store.create(path, T0 - DAY)
-if mode != "off":
+if mode == "caps":          # observe, every storage cap at 1: the night's prune has something over each to remove
+    learning.save(db, learning.LearningConfig(mode="observe", caps={k: 1 for k in learning.CAPS}), T0 - DAY + 1,
+                  by="owner:cli")
+elif mode != "off":
     learning.save(db, learning.LearningConfig(mode=mode), T0 - DAY + 1, by="owner:cli")
 evidence.start_epoch(db, "desk", T0 - DAY + 2)
 for i in range(12):
@@ -150,6 +154,25 @@ for i in range(12):
     evidence.observe(db, {"id": f"e{i}", "epoch": "desk", "channel": channel, "action": i % 2, "bit": 0,
                           "root": root}, T0 - DAY + 10 + i)
     executive.decide(db, "desk", T0 - DAY + 30 + i, record=True)
+if mode == "caps":          # settled gaps with experiments, rejected candidates with payloads, uses, failed policies
+    from neuroscifi.learning import record
+    decisions = [r[0] for r in db.execute("SELECT id FROM decisions ORDER BY id")]
+    traces = [r[0] for r in db.execute("SELECT id FROM learning_traces ORDER BY issued_at, id")]
+    for i, cause in enumerate(("tool_failure", "retrieval_failure", "poor_decision")):
+        at = T0 - DAY + 100 + 10 * i
+        gap = record.open_gap(db, stratum="d.camera", cause=cause, now=at, refs=[("decision", decisions[i])],
+                              boundary={"state_version": 3, "horizon": 8, "settled": 5, "wrong": 3})
+        record.add_experiment(db, gap, kind="replay", execution="search", design={"seed": 1}, verifier="verify-v1",
+                              budget={}, now=at + 1)
+        made = record.propose(db, gap, destination="procedural", payload={"threshold": 0.7}, now=at + 2)
+        record.judge(db, made, training={"updates": 1}, divergence=0.1, test={"gain": 0}, rule_word="rejected",
+                     now=at + 3)
+        record.move_gap(db, gap, "open", "closed", at + 4)
+        tried = record.add_policy(db, parameters=[0.5] * 8, origin="fixed", now=at + 5, prediction={"gain": 0},
+                                  rejection={"gain": -1})
+        record.try_policy(db, tried, trial={"gain": 0}, passed=False, now=at + 6)
+        record.record_use(db, decision_id=decisions[3 + i], candidate_id=made, trace_id=traces[3 + i],
+                          rules_action="defer", taken_action="act", at=at + 7)
 config.save(db, config.SleepConfig(enabled=True, timezone="UTC", schedule=window.Schedule.daily(480, 600)),
             T0 - 3600, by="owner:test")
 '''
@@ -165,11 +188,12 @@ def _before(tmp_path):
     return where / "src"
 
 
-@pytest.mark.parametrize("mode", ["off", "observe"])
+@pytest.mark.parametrize("mode", ["off", "observe", "caps"])
 def test_learning_sleep_at_off_and_observe_a_whole_cycle_is_as_before_the_night_step(tmp_path, mode):
     """The twin run: one individual made by the code before this package (with decisions, so `observe` holds
     traces), copied; a whole sleep cycle run on one copy by that code and on the other by this tree, each in a fresh
-    process: the step plan, every row of every table and the report are the same."""
+    process: the step plan, every row of every table and the report are the same. `caps`: at observe with data over
+    every storage cap, the night's prune removes learning rows, and every other table is still the same."""
     runner = _load("_before")
     old = _before(tmp_path)
     for name, text in (("made.py", MADE), ("twin.py", TWIN)):
@@ -185,10 +209,16 @@ def test_learning_sleep_at_off_and_observe_a_whole_cycle_is_as_before_the_night_
     assert now["done"]["state"] == "completed" and now["plan"] == before["plan"]
     assert set(now["tables"]) == set(before["tables"])
     for name, rows in before["tables"].items():
-        assert now["tables"][name] == rows, name
+        if mode != "caps" or not name.startswith("learning_"):
+            assert now["tables"][name] == rows, name
     assert now["report"] == before["report"] and "learning" not in now["report"]
-    assert sum(len(r) for n, r in now["tables"].items() if n.startswith("learning_traces")) == \
-        (12 if mode == "observe" else 0)
+    if mode == "caps":          # what the caps removed: learning rows only
+        for name in ("learning_traces", "learning_experiments", "learning_candidates", "learning_uses",
+                     "learning_policies"):
+            assert len(now["tables"][name]) < len(before["tables"][name]), name
+    else:
+        assert sum(len(r) for n, r in now["tables"].items() if n.startswith("learning_traces")) == \
+            (12 if mode == "observe" else 0)
 
 
 # ---- a whole night at propose ---------------------------------------------------------------------------------------
@@ -222,7 +252,7 @@ def test_learning_sleep_a_whole_night_ends_with_a_candidate_eligible_and_nothing
     assert (section["gaps_opened"], section["passed"], section["not_passed"]) == (1, 1, 0)
     assert section["experiments"] == 2 and section["next"] == "wait_for_outcomes" and section["spent"] == used
     assert section["lines"][1].startswith("1 candidate passed its own practice test; 0 did not pass")
-    assert section["lines"][2] == "Budget spent: " + ", ".join(
+    assert section["lines"][2] == "Budget spent tonight: " + ", ".join(
         f"{learning._amount(used[k])} of {learning._amount(section['budget'][k])} {learning.BUDGET_WORDS[k]}"
         for k in config.NIGHT) + "."
     assert section["lines"][3] == "Next question: wait for more outcomes."
@@ -367,9 +397,41 @@ def test_learning_sleep_the_report_has_a_learning_section_only_for_a_night_at_pr
     config.save(db, config.LearningConfig(mode="propose"), NIGHT + 7200, by="owner:cli")
     second = night(db, NIGHT + DAY)
     section = report.of(db, second["cycle"])["learning"]
-    assert set(section) == {"gaps_opened", "experiments", "passed", "not_passed", "spent", "budget", "next", "lines"}
+    assert set(section) == {"kept", "gaps_opened", "experiments", "passed", "not_passed", "spent", "budget", "next",
+                            "lines"} and section["kept"] is True
     assert section["lines"][0].startswith("Learning: ") and len(section["lines"]) == 4
     assert "learning" not in report.of(db, first["cycle"])
     for line in section["lines"]:
         assert not re.search(r"lg_|lc_|le_|slc_|[0-9a-f]{16}", line)    # no id, no digest: plain words and numbers
+    # `nsf sleep report` prints the section's lines
+    _, said = sleep_cli._cmd_report(db, argparse.Namespace(cycle=second["cycle"]), NIGHT + 2 * DAY)
+    assert said[-4:] == section["lines"]
+    # once the storage caps have removed the night's rows, it says the detail is no longer kept
+    with store.write(db):
+        db.execute("DELETE FROM learning_experiments WHERE cycle_id=?", (second["cycle"],))
+    assert report.of(db, second["cycle"])["learning"] == {"kept": False, "lines": [learning.NOT_KEPT]}
+    _, said = sleep_cli._cmd_report(db, argparse.Namespace(cycle=second["cycle"]), NIGHT + 2 * DAY)
+    assert said[-1] == learning.NOT_KEPT and not any(line.startswith("Budget spent") for line in said)
+    db.close()
+
+
+def test_learning_sleep_a_forget_mid_night_ends_the_night_normally(tmp_path, monkeypatch):
+    """The epoch is forgotten between two sub-steps of a night at propose: the next sub-step stops its stage
+    (`stopped` gap_moved), every later one does nothing, every learn step is done and the cycle completes its work
+    (not step_failed); no experiment is left running."""
+    from neuroscifi.instance import governance
+
+    kit = planted(tmp_path, monkeypatch, small=True)
+    db = kit.db
+    monkeypatch.setattr(learning, "step", after(db, 3, lambda conn, cid: governance.forget_epoch(conn, "desk",
+                                                                                                    NIGHT + 5)))
+    out = night(db)
+    assert out["state"] == "completed" and out["reason"] == "work_done"
+    steps = learn_steps(db, out["cycle"])
+    assert len(steps) == learning.N and all(state == "done" for state, _ in steps.values())
+    assert learn_rows(db, out["cycle"])[-1] == (4, "slice", "done")
+    assert json.loads(db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? AND substep=4",
+                                 (out["cycle"],)).fetchone()[0])["stopped"] == "gap_moved"
+    assert db.execute("SELECT count(*) FROM learning_experiments WHERE state IN ('planned','running')"
+                      ).fetchone()[0] == 0
     db.close()

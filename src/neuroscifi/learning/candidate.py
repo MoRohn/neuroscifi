@@ -38,7 +38,8 @@ else), in a new empty
 parent's numbers (or null: rules-v1), the name of the cost vector and the test sets' seeds with the numbers and fixed
 words that shape their variants, and nothing else: no database path, no teacher, no training score, no retry. A
 scratch directory older than TEST_TIMEOUT left by a test this user's process could not clean (a killed one) is swept
-when the next test starts. It returns paired per-variant utilities of candidate and parent on unseen variants, and separately on the kept test sets
+when the next test starts. The child runs in its own process group, killed on its timeout, on the caller's stop()
+and when the call ends any other way; on Linux it also dies with its parent (the parent-death signal). It returns paired per-variant utilities of candidate and parent on unseen variants, and separately on the kept test sets
 of earlier gaps (the retention check). The child's variants are checked against the digests the parent drew.
 
 keep(result) is the ONE rule (spec 7 item 6): `eligible` only when the paired gain's lower bound
@@ -56,6 +57,7 @@ prediction written before it ran, the budget, the cost actually spent, the resul
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
@@ -69,6 +71,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..instance import store
 from . import config, features, policy, practice, record
 from . import rule as seam
 
@@ -99,6 +102,7 @@ SEARCH_STEP = 1.0
 SEARCH_MIN_STEP = 0.125
 RANDOM_EVERY = 3
 TEST_TIMEOUT = 900.0            # seconds of the fresh process (spec 15.4: the learning harness's own cap)
+STOP_POLL = 0.5                 # seconds between two asks of the test's stop() while the fresh process runs
 SEED_SPACE = 100_000            # variant seeds of one search: 2 x (seed x SEED_SPACE + i) train, + 1 test
 _N = features.SIZE
 _BIAS = len(policy.ACTIONS) * _N
@@ -398,10 +402,42 @@ def payload(params, parent, spec) -> dict:
                       "generic": bool(one["generic"]), "horizon": one["horizon"]} for one in sets]}
 
 
-def test(params, parent, spec, *, timeout=TEST_TIMEOUT) -> dict:
+def _dies_with_parent():
+    """What the child runs before the interpreter starts, on Linux: the parent-death signal (prctl
+    PR_SET_PDEATHSIG, SIGKILL), so a parent that dies alone leaves no orphan; a parent already gone ends it at once.
+    None elsewhere (the process group still ends with a kill of the group)."""
+    if not sys.platform.startswith("linux"):
+        return None
+    import ctypes
+    import signal
+
+    prctl, parent = ctypes.CDLL(None, use_errno=True).prctl, os.getpid()
+
+    def guard():
+        prctl(1, signal.SIGKILL)            # PR_SET_PDEATHSIG
+        if os.getppid() != parent:
+            os._exit(1)
+    return guard
+
+
+def _end(child):
+    """Kill the child's process group (its own session) and reap it."""
+    import signal
+
+    try:
+        os.killpg(child.pid, signal.SIGKILL)
+    except OSError:
+        pass
+    child.communicate()
+
+
+def test(params, parent, spec, *, timeout=TEST_TIMEOUT, stop=None, started=None) -> dict:
     """The candidate `params` against `parent` (None: rules-v1) on the unseen test set of `spec` and its kept sets, in
-    a fresh process (module doc). Returns {"sets": [{"candidate": [utility per variant], "parent": [...],
-    "candidate_interruptions", "parent_interruptions", "decisions"}], "failed": None or a fixed word}."""
+    a fresh process (module doc) started in its own process group, which is killed when `timeout` seconds pass, when
+    `stop()` (asked every STOP_POLL seconds) is true, or when this call ends any other way; on Linux the child also
+    dies with its parent (_dies_with_parent). `started()` is called once the child runs. Returns {"sets":
+    [{"candidate": [utility per variant], "parent": [...], "candidate_interruptions", "parent_interruptions",
+    "decisions"}], "failed": None or a fixed word (overlap, start, timeout, stopped, child, digests)}."""
     _sweep()
     if set(spec.get("digests") or ()) & set(spec.get("train") or ()):
         return {"sets": [], "failed": "overlap"}
@@ -410,14 +446,30 @@ def test(params, parent, spec, *, timeout=TEST_TIMEOUT) -> dict:
         env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "HOME": fresh,
                "TMPDIR": fresh}
         try:
-            run = subprocess.run([sys.executable, "-I", "-c", _BOOT, str(PACKAGE_PARENT), "--test"], input=body,
-                                 env=env, cwd=fresh, capture_output=True, text=True, timeout=timeout)
-        except subprocess.TimeoutExpired:
-            return {"sets": [], "failed": "timeout"}
+            child = subprocess.Popen([sys.executable, "-I", "-c", _BOOT, str(PACKAGE_PARENT), "--test"],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+                                     cwd=fresh, text=True, start_new_session=True, preexec_fn=_dies_with_parent())
         except OSError:
             return {"sets": [], "failed": "start"}
+        deadline, given, stdout = time.monotonic() + timeout, body, None
+        try:
+            if started is not None:
+                started()
+            while stdout is None:
+                try:
+                    stdout, _ = child.communicate(given, timeout=max(0.0, min(STOP_POLL,
+                                                                               deadline - time.monotonic())))
+                except subprocess.TimeoutExpired:
+                    given = None
+                    if time.monotonic() >= deadline:
+                        return {"sets": [], "failed": "timeout"}
+                    if stop is not None and stop():
+                        return {"sets": [], "failed": "stopped"}
+        finally:
+            if child.returncode is None:
+                _end(child)
     try:
-        out = json.loads(run.stdout) if run.returncode == 0 else None
+        out = json.loads(stdout) if child.returncode == 0 else None
     except ValueError:
         out = None
     if not isinstance(out, dict) or not isinstance(out.get("sets"), list):
@@ -543,12 +595,16 @@ def kept_sets(conn, gap, costs) -> list:
     return out
 
 
-def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT) -> dict:
+def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT, stop=None, then=None) -> dict:
     """Test a finished search's candidate (search()'s result with a candidate) in a fresh process and keep it or not:
-    the test's experiment row (its prediction written before it runs: the training gain), then the candidate judged
-    `eligible` or `rejected` with the figures. The test spends the search's reserve, recorded as its experiment's
-    cost. Returns keep()'s result with "experiment", "decisions" (the test's) and "spent" (the night's: search, probes
-    and test)."""
+    the test's experiment row (its prediction written before it runs: the training gain) `planned`, moved to
+    `running` once the child runs; then, in ONE write transaction after the child, the experiment finished with its
+    cost and figures (and the rule's observation), the candidate judged `eligible`, `rejected` or `abstained`, and
+    `then(kept)` when given (the caller's own writes: the gap's state, the spending). A crash leaves the experiment
+    `planned` (no child ran) or `running` (a child ran; its result was never written), never half judged. A test
+    cut short (timeout, `stop()`) did not complete: `abstained`, charged the reserve it could have spent. The test
+    spends the search's reserve, recorded as its experiment's cost. Returns keep()'s result with "experiment",
+    "decisions" (the test's), "spent" (the night's: search, probes and test) and "then" (what then returned)."""
     now = time.time() if now is None else now
     state = found["state"]
     if not found["done"] or state.get("candidate") is None:
@@ -562,9 +618,9 @@ def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT) -> dict:
         design["horizon"] = spec["horizon"]
     experiment = record.add_experiment(conn, state["gap"], kind="test", execution="search", design=design,
                                        verifier="verify-v1", budget={"decisions": state["reserve"]}, now=now)
-    record.start_experiment(conn, experiment, now)
     before, wall = os.times(), time.time()
-    result = test(state["parameters"], state["parent"], spec, timeout=timeout)
+    result = test(state["parameters"], state["parent"], spec, timeout=timeout, stop=stop,
+                  started=lambda: record.start_experiment(conn, experiment, now))
     after = os.times()          # the fresh process's CPU time with this process's own
     cpu = sum(after[i] - before[i] for i in range(4))
     kept = keep(result)
@@ -577,17 +633,26 @@ def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT) -> dict:
     if kept["interruptions"] is not None:
         figures["interruptions"] = round(kept["interruptions"], 6)
     decisions = 2 * sum(s["decisions"] for s in result["sets"])
-    record.finish_experiment(conn, experiment, cost={"decisions": decisions, "updates": 0,
-                                                     "cpu_seconds": round(cpu, 3),
-                                                     "wall_seconds": round(time.time() - wall, 3)},
-                             result=figures, now=now,
-                             result_word={"eligible": "as_predicted", "rejected": "not_as_predicted",
-                                          "abstained": "not_run"}[kept["word"]])
+    if result["failed"] in ("timeout", "stopped"):
+        decisions = state["reserve"]            # a child cut short reports nothing: charged what it could spend
     reconsider = None if kept["observation"] is None else {"observation": kept["observation"]} | {
         k: v for k, v in figures.items() if k in ("gain", "gain_low", "n")}
-    record.judge(conn, state["candidate"], training=state["training"], divergence=state["divergence"],
-                 test=figures, rule_word=kept["word"], now=now, reconsider=reconsider)
-    return kept | {"experiment": experiment, "decisions": decisions, "spent": state["spent"] + decisions}
+    out = kept | {"experiment": experiment, "decisions": decisions, "spent": state["spent"] + decisions}
+    with (contextlib.nullcontext() if conn.in_transaction else store.write(conn)):
+        if conn.execute("SELECT state FROM learning_experiments WHERE id=?", (experiment,)).fetchone()[0] == "planned":
+            record.start_experiment(conn, experiment, now)      # the child could not start
+        record.finish_experiment(conn, experiment, cost={"decisions": decisions, "updates": 0,
+                                                         "cpu_seconds": round(cpu, 3),
+                                                         "wall_seconds": round(time.time() - wall, 3)},
+                                 result=figures | ({} if kept["observation"] is None
+                                                   else {"observation": kept["observation"]}), now=now,
+                                 result_word={"eligible": "as_predicted", "rejected": "not_as_predicted",
+                                              "abstained": "not_run"}[kept["word"]],
+                                 stopped=result["failed"] == "stopped")
+        record.judge(conn, state["candidate"], training=state["training"], divergence=state["divergence"],
+                     test=figures, rule_word=kept["word"], now=now, reconsider=reconsider)
+        out["then"] = None if then is None else then(out)
+    return out
 
 
 def _test_cost(spec) -> int:

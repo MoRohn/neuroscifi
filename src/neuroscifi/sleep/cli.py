@@ -100,12 +100,14 @@ SKIP_WORDS = {
     "no_worker": "no research worker is running", "unavailable": "a service could not be reached",
     "web_off": "web access is off", "growth_bound": "what is stored grew past its limit since the last snapshot",
     "autonomy_off": "research on its own is not enabled", "allowance_spent": "today’s research allowance is spent",
-    "nothing_admitted": "nothing was admitted", "cycle_budget_spent": "the cycle’s budget is spent",
+    "nothing_admitted": "nothing was admitted",
+    "cycle_budget_spent": "its budget is spent (the cycle’s, or for learning, tonight’s learning budget)",
     "cap_reached": "today’s research cap is reached", "recheck_off": "re-verification is off",
     "recheck_share": "today’s re-verification share is spent", "forgotten": "you forgot a record it stood on",
     "already_queued": "the same research was already queued", "refused_at_submit": "the research was refused",
     "held_for_reaching": "the rest of today’s research places is kept for subjects nothing is known about yet",
-    "gate_closed": "the step before it did not run", "not_observed": "measurement is off",
+    "gate_closed": "it was not let through (research: the gate step before it did not run; learning: learning no "
+    "longer proposes changes)", "not_observed": "measurement is off",
     "not_recorded": "not recorded", "not_measured": "not measured yet", "open": "open",
     "within_bound": "within its limit", "over_bound": "over its limit", "written": "written",
     "refreshed": "refreshed",
@@ -669,6 +671,8 @@ def _cmd_report(db, args, now):
         lines.append(NO_WAKE_WORDS.get(found["state"], NO_WAKE_WORDS["open"]))
     else:
         lines += [_line_words(entry) for entry in wake["lines"]]
+    if found.get("learning"):
+        lines += found["learning"]["lines"]
     return {"report": found, "policies": report.policies()}, lines
 
 

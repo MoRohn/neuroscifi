@@ -1162,8 +1162,16 @@ def _improve(ctx) -> dict:
 
 def _learn(ctx) -> dict:
     """Sub-step learn.N of the learning cycle's night step (learning/cycle.py): one stage, its row written in one
-    transaction; {"n": simulated decisions}, or skipped (cycle_budget_spent, gate_closed)."""
-    return learning.step(ctx.db, ctx.cycle["id"], _number(ctx), now=ctx.now)
+    transaction; {"n": simulated decisions}, or skipped (cycle_budget_spent, gate_closed). The test's fresh process
+    is ended as soon as the owner's activity (foreground.active) or a cancel of the cycle is seen, not only at the
+    next step boundary."""
+    from . import foreground
+
+    def stop() -> bool:
+        asked = ctx.db.execute("SELECT request FROM sleep_cycles WHERE id=?", (ctx.cycle["id"],)).fetchone()
+        return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, ctx.now) is not None
+
+    return learning.step(ctx.db, ctx.cycle["id"], _number(ctx), now=ctx.now, stop=stop)
 
 
 def _learn_probe(ctx) -> dict | None:

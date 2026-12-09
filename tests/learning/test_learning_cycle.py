@@ -8,6 +8,7 @@ tests/sleep/test_learning_sleep_step.py."""
 import functools
 import json
 import os
+import re
 from pathlib import Path
 import signal
 import subprocess
@@ -207,7 +208,8 @@ def test_learning_cycle_a_budget_that_cannot_finish_the_search_leaves_a_resumabl
     assert [r[1:3] for r in rows(db, second)] == [("detect", "slice"), ("slice", "slice")]
     section = learning.summary(db, second)
     assert section["spent"]["decisions"] == cost
-    assert section["lines"][2].startswith(f"Budget spent: {cost} of {low['decisions']} simulated decisions, 0 of ")
+    assert section["lines"][2].startswith(f"Budget spent tonight: {cost} of {low['decisions']} simulated decisions, "
+                                          "0 of ")
     cancel(db, NIGHT + DAY + 10)
     third = opener(NIGHT + 2 * DAY)
     run(db, third, at=NIGHT + 2 * DAY)
@@ -272,11 +274,9 @@ cycle.step(db, sys.argv[2], int(sys.argv[3]), now=float(sys.argv[4]))
 '''
 
 
-def test_learning_cycle_a_sub_step_killed_mid_test_leaves_nothing_after_the_sweep(tmp_path, monkeypatch):
-    """The test sub-step runs in its own process and is killed (its process group: the fresh process too) while the
-    fresh-process test works in its scratch folder. The folder is left; the startup sweep removes it; the sub-step
-    run again stops the orphaned test experiment and tests the candidate once; a forget of the epoch reaches every
-    learning row that rests on it."""
+def _up_to_test(tmp_path, monkeypatch):
+    """A planted individual whose night has run up to its test (its search done, a candidate proposed): (kit, cycle
+    id, the test's sub-step)."""
     kit = Kit(tmp_path)
     history(kit)
     sk.sleep_on(kit.db, at=T0 + 5000)
@@ -286,41 +286,333 @@ def test_learning_cycle_a_sub_step_killed_mid_test_leaves_nothing_after_the_swee
     db = kit.db
     cid = cycle.start_now(db, NIGHT, by="owner:test")["cycle"]
     n = 0
-    while n < 1 or rows(db, cid)[-1][2] != "test":      # up to the test: its search done, a candidate proposed
+    while n < 1 or rows(db, cid)[-1][2] != "test":
         n += 1
         assert n < learning.N
         learning.step(db, cid, n, now=NIGHT + n)
-    n += 1
+    return kit, cid, n + 1
+
+
+def _in(folder) -> list:
+    """The processes of this host working in `folder` or under it."""
+    real, out = os.path.realpath(folder), []
+    for entry in Path("/proc").iterdir():
+        if entry.name.isdigit():
+            try:
+                cwd = os.readlink(entry / "cwd")
+            except OSError:
+                continue
+            if cwd == real or cwd.startswith(real + os.sep):
+                out.append(int(entry.name))
+    return out
+
+
+def _killed(tmp_path, kit, cid, n, *, alone):
+    """Run sub-step learn.n in its own process and kill it while the fresh-process test works in its scratch folder:
+    its whole process group, or (`alone`) the sub-step's process only. Returns the scratch folder."""
     scratch = tmp_path / "tmp"
     scratch.mkdir()
     (tmp_path / "killed.py").write_text(KILLED)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "NSF_"))}
     env |= {"PYTHONPATH": str(SRC), "TMPDIR": str(scratch), "HOME": str(tmp_path)}
     sub = subprocess.Popen([sys.executable, str(tmp_path / "killed.py"), str(tmp_path / "individual.sqlite"), cid,
-                            str(n), str(NIGHT + n)], env=env, start_new_session=True, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
+                            str(n), str(NIGHT + n)],
+                           env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         deadline = time.monotonic() + 60
-        while not list(scratch.glob("learning-scratch-*")) and time.monotonic() < deadline:
+        while not (list(scratch.glob("learning-scratch-*")) and _in(scratch)) and time.monotonic() < deadline:
             time.sleep(0.02)
         time.sleep(0.5)                                   # the fresh process is at work in the folder
         assert sub.poll() is None, "the sub-step ended before it could be killed"
+        assert _in(scratch), "no fresh process works in the scratch folder"
     finally:
-        os.killpg(sub.pid, signal.SIGKILL)
+        if alone:
+            os.kill(sub.pid, signal.SIGKILL)
+        else:
+            os.killpg(sub.pid, signal.SIGKILL)
         sub.wait()
+    return scratch
+
+
+def test_learning_cycle_a_sub_step_killed_mid_test_is_not_tested_again_and_the_sweep_clears_its_folder(
+        tmp_path, monkeypatch):
+    """The crash point "during the child": the test sub-step runs in its own process and is killed (its process
+    group: the fresh process too) while the fresh-process test works. The folder is left; the startup sweep removes
+    it. The sub-step run again does not test the candidate a second time on the same test variants: the test
+    experiment is stopped and charged its reserve, the candidate judged `abstained`, the gap back to a fresh search.
+    A forget of the epoch then reaches every learning row that rests on it."""
+    kit, cid, n = _up_to_test(tmp_path, monkeypatch)
+    db = kit.db
+    reserve = json.loads(db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? AND substep=?",
+                                    (cid, n - 1)).fetchone()[0])["reserve"]
+    scratch = _killed(tmp_path, kit, cid, n, alone=False)
     assert len(list(scratch.glob("learning-scratch-*"))) == 1                  # what the crash left
     assert db.execute("SELECT state FROM learning_experiments WHERE kind='test'").fetchall() == [("running",)]
     monkeypatch.setattr(learning.tempfile, "tempdir", str(scratch))
     monkeypatch.setattr(candidate.tempfile, "tempdir", str(scratch))
     assert learning.sweep(time.time() + learning.GRACE + 1) == 1
     assert list(scratch.iterdir()) == []
-    assert learning.step(db, cid, n, now=NIGHT + n + 100)["n"] > 0             # run again: tested once more, cleanly
-    assert sorted(db.execute("SELECT state FROM learning_experiments WHERE kind='test'").fetchall()) == \
-        [("done",), ("stopped",)]
-    assert list(scratch.iterdir()) == []
-    assert db.execute("SELECT count(*) FROM learning_candidates WHERE rule_word IS NOT NULL").fetchone()[0] == 1
+    started = []
+    monkeypatch.setattr(candidate.subprocess, "Popen", lambda *a, **k: started.append(1))
+    assert learning.step(db, cid, n, now=NIGHT + n + 100) == {"n": reserve}      # charged, not tested again
+    assert started == [] and list(scratch.iterdir()) == []
+    assert db.execute("SELECT state, json_extract(cost, '$.decisions') FROM learning_experiments WHERE kind='test'"
+                      ).fetchall() == [("stopped", reserve)]
+    assert db.execute("SELECT rule_word, state FROM learning_candidates").fetchall() == [("abstained", "rejected")]
+    assert json.loads(db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? AND substep=?",
+                                 (cid, n)).fetchone()[0])["stopped"] == "test_lost"
+    assert db.execute("SELECT status, next_word FROM learning_gaps").fetchone() == ("investigating", "search")
     governance.forget_epoch(db, "desk", NIGHT + DAY)
     assert {s for (s,) in db.execute("SELECT status FROM learning_gaps")} == {"invalidated"}
     assert {s for (s,) in db.execute("SELECT state FROM learning_candidates")} == {"invalidated"}
     assert db.execute("SELECT count(*) FROM learning_traces").fetchone()[0] == 0
     kit.db.close()
+
+
+def test_learning_cycle_a_parent_killed_alone_leaves_no_child_and_no_folder_after_the_sweep(tmp_path, monkeypatch):
+    """Only the sub-step's process is killed, not its group: the fresh process dies with its parent (the
+    parent-death signal) and leaves no process behind; the sweep then removes its folder."""
+    kit, cid, n = _up_to_test(tmp_path, monkeypatch)
+    scratch = _killed(tmp_path, kit, cid, n, alone=True)
+    deadline = time.monotonic() + 10
+    while _in(scratch) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert _in(scratch) == []                                                   # no orphan
+    monkeypatch.setattr(learning.tempfile, "tempdir", str(scratch))
+    assert learning.sweep(time.time() + learning.GRACE + 1) == 1 and list(scratch.iterdir()) == []
+    kit.db.close()
+
+
+class Crash(BaseException):
+    """The process dying at this point: nothing after it runs, nothing catches it."""
+
+
+def test_learning_cycle_a_crash_before_the_child_tests_the_candidate_once_on_resume(tmp_path, monkeypatch):
+    """The crash point "before the child": the test experiment is `planned` and no child ran. The resume stops it
+    (nothing spent) and runs the test: one child in all, the candidate judged once."""
+    kit, cid, n = _up_to_test(tmp_path, monkeypatch)
+    db = kit.db
+    real, started = candidate.subprocess.Popen, []
+
+    def crash(*args, **kwargs):
+        raise Crash()
+    monkeypatch.setattr(candidate.subprocess, "Popen", crash)
+    with pytest.raises(Crash):
+        learning.step(db, cid, n, now=NIGHT + n)
+    assert db.execute("SELECT state FROM learning_experiments WHERE kind='test'").fetchall() == [("planned",)]
+    assert not db.in_transaction and learning.probe(db, cid, n) is None
+
+    def counted(*args, **kwargs):
+        started.append(1)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(candidate.subprocess, "Popen", counted)
+    assert learning.step(db, cid, n, now=NIGHT + n + 1)["n"] > 0
+    assert started == [1]
+    assert sorted(db.execute("SELECT state, json_extract(cost, '$.decisions') > 0 FROM learning_experiments WHERE "
+                             "kind='test'").fetchall()) == [("done", 1), ("stopped", 0)]
+    assert db.execute("SELECT count(*) FROM learning_candidates WHERE rule_word IS NOT NULL").fetchone()[0] == 1
+    kit.db.close()
+
+
+def test_learning_cycle_a_crash_after_the_child_before_its_write_is_charged_and_not_tested_again(tmp_path,
+                                                                                                monkeypatch):
+    """The crash point "after the child, before the write": the writes after the child are one transaction, so
+    nothing of them stays (the experiment `running`, the candidate not judged, no row). The resume does not test the
+    candidate again on the same variants: charged the reserve, judged `abstained`. A finished experiment the code
+    before these fixes left unjudged is judged from its result, with no child either."""
+    kit, cid, n = _up_to_test(tmp_path, monkeypatch)
+    db = kit.db
+    real_judge, real_popen, started = record.judge, candidate.subprocess.Popen, []
+
+    def counted(*args, **kwargs):
+        started.append(1)
+        return real_popen(*args, **kwargs)
+
+    def crash(*args, **kwargs):
+        raise Crash()
+    monkeypatch.setattr(candidate.subprocess, "Popen", counted)
+    monkeypatch.setattr(record, "judge", crash)
+    with pytest.raises(Crash):
+        learning.step(db, cid, n, now=NIGHT + n)
+    assert started == [1] and not db.in_transaction
+    assert db.execute("SELECT state, cost FROM learning_experiments WHERE kind='test'").fetchall() == [("running", None)]
+    assert db.execute("SELECT rule_word FROM learning_candidates").fetchall() == [(None,)]
+    assert learning.probe(db, cid, n) is None
+    # the earlier code's crash between finishing the experiment and judging: judged from the result
+    eid = db.execute("SELECT id FROM learning_experiments WHERE kind='test'").fetchone()[0]
+    record.finish_experiment(db, eid, cost={"decisions": 40, "updates": 0}, now=NIGHT + n,
+                             result={"n": 8, "gain": 0.2, "gain_low": 0.1}, result_word="as_predicted")
+    monkeypatch.setattr(record, "judge", real_judge)
+    assert learning.step(db, cid, n, now=NIGHT + n + 1) == {"n": 40} and started == [1]
+    assert db.execute("SELECT rule_word FROM learning_candidates").fetchall() == [("eligible",)]
+    assert db.execute("SELECT status FROM learning_gaps").fetchone() == ("eligible",)
+    kit.db.close()
+
+
+def test_learning_cycle_the_owners_activity_kills_the_test_and_its_timeout_is_bounded(night, monkeypatch):
+    """stop() true while the fresh process runs: its group is killed at the next poll, the test did not complete
+    (`abstained`, charged its reserve), no process is left in its folder. The timeout handed to the test is the least
+    of the harness's cap, half of Sleep's lease and the night's seconds left."""
+    from neuroscifi.sleep.cycle import LEASE_SECONDS
+
+    kit, opener = night
+    db, cid = kit.db, opener()
+    n = 0
+    while n < 1 or rows(db, cid)[-1][2] != "test":
+        n += 1
+        learning.step(db, cid, n, now=NIGHT + n)
+    real, seen = candidate.trial, {}
+
+    def trial(*args, **kwargs):
+        seen["timeout"] = kwargs["timeout"]
+        return real(*args, **kwargs)
+    monkeypatch.setattr(candidate, "trial", trial)
+    folders = []
+    real_test = candidate.test
+
+    def test(*args, **kwargs):
+        folders.append(Path(candidate.tempfile.gettempdir()))
+        return real_test(*args, **kwargs)
+    monkeypatch.setattr(candidate, "test", test)
+    asked = []
+    began = time.monotonic()
+    used = learning.spent(db, cid)
+    budget = dict(config.LearningConfig().night) | {"wall_seconds": used["wall_seconds"] + 50}   # 50 s left
+    out = learning.step(db, cid, n + 1, budget, now=NIGHT + n + 1, stop=lambda: asked.append(1) or True)
+    assert asked and time.monotonic() - began < 30
+    assert seen["timeout"] == pytest.approx(50) and 50 < min(candidate.TEST_TIMEOUT, LEASE_SECONDS / 2)
+    assert db.execute("SELECT rule_word FROM learning_candidates").fetchall() == [("abstained",)]
+    assert db.execute("SELECT state FROM learning_experiments WHERE kind='test'").fetchall() == [("stopped",)]
+    assert out["n"] > 0 and learning.spent(db, cid)["decisions"] <= config.LearningConfig().night["decisions"]
+    assert not [p for p in folders[0].glob("learning-scratch-*") if _in(p)]
+
+
+# ---- a forget mid-night, lock time, the caps' reads, the night's budget, the search limit ------------------------------
+
+@pytest.mark.parametrize("stage", ["sets", "slice", "test"])
+def test_learning_cycle_a_forget_between_sub_steps_stops_the_stage_cleanly(night, stage):
+    """The epoch is forgotten between two sub-steps (its gap invalidated, its candidate too): the next sub-step,
+    whichever stage it works on, ends normally, its row `stopped` gap_moved, every experiment of the gap stopped,
+    and the later sub-steps do nothing."""
+    kit, opener = night
+    db, cid = kit.db, opener()
+    n = 0
+    while n < 1 or rows(db, cid)[-1][2] != stage:
+        n += 1
+        assert n < learning.N
+        learning.step(db, cid, n, now=NIGHT + n)
+    governance.forget_epoch(db, "desk", NIGHT + n)
+    assert {s for (s,) in db.execute("SELECT status FROM learning_gaps")} == {"invalidated"}
+    assert learning.step(db, cid, n + 1, now=NIGHT + n + 1) == {"n": 0}
+    result = json.loads(db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? AND substep=?",
+                                   (cid, n + 1)).fetchone()[0])
+    assert (result["ran"], result["stage"], result["stopped"]) == (stage, "done", "gap_moved")
+    assert db.execute("SELECT count(*) FROM learning_experiments WHERE state IN ('planned','running')"
+                      ).fetchone()[0] == 0
+    assert [learning.step(db, cid, k, now=NIGHT + k) for k in range(n + 2, learning.N + 1)] == \
+        [{"n": 0}] * (learning.N - n - 1)
+
+
+def test_learning_cycle_sets_and_slices_compute_without_the_write_lock(night, monkeypatch):
+    """While the sets are drawn and while a slice evaluates, another connection writes and commits at once (no busy
+    wait): no stage holds the write lock, or a snapshot that would refuse its own writes after, while it computes."""
+    kit, opener = night
+    db, cid = kit.db, opener()
+    other = store.open_existing(kit.db.execute("PRAGMA database_list").fetchone()[2])
+    other.execute("PRAGMA busy_timeout=0")
+    wrote = []
+
+    def write_elsewhere():
+        other.execute("BEGIN IMMEDIATE")
+        other.execute("UPDATE meta SET value=value WHERE key=(SELECT min(key) FROM meta)")
+        other.execute("COMMIT")
+        wrote.append(1)
+    real_sets, real_episodes = candidate._sets, candidate._episodes
+
+    def sets(*args, **kwargs):
+        write_elsewhere()
+        return real_sets(*args, **kwargs)
+
+    def episodes(*args, **kwargs):
+        write_elsewhere()
+        return real_episodes(*args, **kwargs)
+    monkeypatch.setattr(candidate, "_sets", sets)
+    monkeypatch.setattr(candidate, "_episodes", episodes)
+    try:
+        out = run(db, cid, upto=3)
+    finally:
+        other.close()
+    assert len(wrote) >= 2 and [r[1] for r in rows(db, cid)] == ["detect", "sets", "slice"]
+    assert out[1]["n"] > 0 and out[2]["n"] > 0
+
+
+def test_learning_cycle_prune_at_off_reads_only_the_setting_and_writes_only_learning_tables(tmp_path):
+    kit = Kit(tmp_path, mode="off")
+    history(kit)
+    seen = []
+    kit.db.set_trace_callback(seen.append)
+    assert learning.prune(kit.db, NIGHT) is None
+    kit.db.set_trace_callback(None)
+    assert seen == [f"SELECT value FROM meta WHERE key='{config.META_KEY}'"]           # the setting, nothing else
+    config.save(kit.db, config.LearningConfig(mode="observe", caps=dict(config.LearningConfig().caps) | {
+        "traces": 1, "trace_days": 1}), NIGHT, by="owner:cli")
+    seen.clear()
+    kit.db.set_trace_callback(seen.append)
+    out = learning.prune(kit.db, NIGHT + 3 * DAY)
+    kit.db.set_trace_callback(None)
+    assert out["traces"] > 0
+    writes = [s for s in seen if re.match(r"\s*(INSERT|UPDATE|DELETE|REPLACE)", s, re.I)]
+    assert writes and all(re.match(r"\s*(INSERT INTO|UPDATE|DELETE FROM|REPLACE INTO)\s+learning_", s, re.I)
+                          for s in writes)
+    kit.db.close()
+
+
+def test_learning_cycle_the_budget_is_the_nights_and_a_lost_try_is_charged(night):
+    """A cancel followed by "sleep now" the same night gets no fresh budget: the second cycle's spent() holds the
+    first's. A try of a stage that failed before its row (Sleep's tries) is charged at its stage's most."""
+    kit, opener = night
+    db = kit.db
+    first = opener()
+    run(db, first, upto=3)
+    cancel(db, NIGHT + 10)
+    before = learning.spent(db, first)
+    assert before["decisions"] > 0
+    second = opener(NIGHT + 600)                                    # the same night
+    assert learning.spent(db, second) == before
+    assert learning.summary(db, second)["lines"][2].startswith(f"Budget spent tonight: {before['decisions']} of ")
+    cancel(db, NIGHT + 610)
+    third = opener(NIGHT + DAY)                                    # the next night starts afresh
+    assert learning.spent(db, third)["decisions"] == 0
+    cancel(db, NIGHT + DAY + 10)
+    with store.write(db):                                           # learn.4 of the first cycle: tried twice, failed
+        db.execute("INSERT INTO sleep_steps(cycle_id, phase, step, state, tries, started_at, finished_at, reason) "
+                   "VALUES(?, 'improve', 'learn.4', 'failed', 2, ?, ?, 'out_of_tries')", (first, NIGHT + 5, NIGHT + 6))
+    assert learning.spent(db, second)["decisions"] == before["decisions"] + 2 * learning.LOST["slice"]
+
+
+def test_learning_cycle_a_gap_searched_on_the_limit_of_nights_waits_for_new_outcomes(night):
+    """A gap searched on SEARCH_LIMIT nights without a kept candidate is closed by the next night's detect (next:
+    wait_for_outcomes, `stopped` search_limit) and not searched again; reopened by the gap rule, it is searched
+    again, its count started afresh."""
+    kit, opener = night
+    db = kit.db
+    for k in range(learning.SEARCH_LIMIT):
+        cid = opener(NIGHT + k * DAY)
+        run(db, cid, at=NIGHT + k * DAY, upto=2)                    # detect and the sets: one night of search
+        cancel(db, NIGHT + k * DAY + 10)
+        gap = db.execute("SELECT gap_id FROM learning_experiments WHERE cycle_id=? AND substep=2", (cid,)).fetchone()[0]
+        with store.write(db):                                       # its search came to nothing kept
+            learning._end_experiments(db, gap, NIGHT + k * DAY + 20)
+    at = NIGHT + learning.SEARCH_LIMIT * DAY
+    cid = opener(at)
+    assert run(db, cid, at=at, upto=2) == [{"n": 0}, {"n": 0}]
+    result = json.loads(db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? AND substep=1",
+                                   (cid,)).fetchone()[0])
+    assert (result["stage"], result["stopped"]) == ("done", "search_limit")
+    assert db.execute("SELECT status, next_word FROM learning_gaps WHERE id=?", (gap,)).fetchone() == \
+        ("closed", "wait_for_outcomes")
+    cancel(db, at + 10)
+    record.move_gap(db, gap, "closed", "open", at + 20)               # the gap rule, on outcomes settled later
+    cid = opener(at + DAY)
+    run(db, cid, at=at + DAY, upto=1)
+    assert rows(db, cid)[0][1:3] == ("detect", "sets")

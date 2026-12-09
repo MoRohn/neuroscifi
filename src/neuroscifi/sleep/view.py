@@ -26,8 +26,10 @@ record(db, now) -> {
   "history":    the last HISTORY cycles, newest first (missed windows included): {"id", "trigger", "state",
                 "opened_at", "window_start", "window_end", "closed_at", "close_reason" (None while open), "spent"}
   "report":     None (no cycle has closed yet), or the newest cycle that closed, completed or cancelled (report.last:
-                {"cycle", "state", "trigger", "opened_at", "closed_at", "close_reason", "spent", "wake"}; "wake" is the
-                wake report, None for a cancelled cycle, which runs no closing step) with "steps": that cycle's step
+                {"cycle", "state", "trigger", "opened_at", "closed_at", "close_reason", "spent", "wake", and
+                "learning" only for a cycle that ran phase E's learn.N steps: learning/cycle.py summary(), its "lines"
+                plain sentences; "wake" is the wake report, None for a cancelled cycle, which runs no closing step)
+                with "steps": that cycle's step
                 rows in the order they began, [{"phase", "step", "state", "reason" (None or a fixed word), "skipped"
                 (None or the refs.SKIPS word a done step gave for doing nothing), "tries"}]
   "agenda":     None (the agenda holds no item), or {"counts": agenda.counts, "items": the newest AGENDA_SHOWN items

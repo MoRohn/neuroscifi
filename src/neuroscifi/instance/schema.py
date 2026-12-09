@@ -1107,6 +1107,9 @@ LEARNING_JSON_WORDS = tuple(dict.fromkeys((
     # step size, whether the sweep gained, the parent's utility as the baseline, the training set, the training record)
     "budget", "reserve", "most", "evaluations", "cursor", "sign", "size", "gained", "baseline", "train", "training",
     "ran", "stage", "detect", "sets", "slice", "done",
+    # why a night-step sub-step stopped its stage: its gap moved (a forget, the owner), the candidate in force changed,
+    # the gap's nights of search reached their limit, or a test whose child ran left no result (RECURSIVE R3-A3 review)
+    "stopped", "gap_moved", "parent_changed", "search_limit", "test_lost",
     # values
     *LEARNING_STRATA, *LEARNING_REGIONS, *LEARNING_SCOPE_KINDS, *LEARNING_ACTIONS, *LEARNING_RULES,
     *LEARNING_EXPERIMENT_KINDS, *LEARNING_EXECUTIONS, *LEARNING_RESULT_WORDS, "v1", "v2", "v3", "abrupt", "paired",

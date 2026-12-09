@@ -79,7 +79,9 @@ _JSON_KEYS = ("decisions", "updates", "cpu_seconds", "wall_seconds", "bytes", "s
               "states",
               # the night step's sub-step rows and the search cursor they carry (learning/cycle.py, RECURSIVE R3-A3)
               "budget", "reserve", "most", "evaluations", "cursor", "sign", "size", "gained", "baseline", "train",
-              "training", "ran", "stage", "detect", "sets", "slice", "done")
+              "training", "ran", "stage", "detect", "sets", "slice", "done",
+              # why a sub-step stopped its stage (learning/cycle.py, RECURSIVE R3-A3 review fixes)
+              "stopped", "gap_moved", "parent_changed", "search_limit", "test_lost")
 JSON_WORDS = frozenset((*_JSON_KEYS, *STRATA, *REGIONS, "camera", "word", "mechanism", "act", "observe", "ask",
                         "test_reference", "defer", "rules-v1", "information-v1", "learned-v1", *NEXT_WORDS[:6],
                         *EXECUTIONS, "as_predicted", "not_as_predicted", "no_difference", "not_run", "v1", "v2", "v3",
@@ -437,6 +439,18 @@ def start_experiment(db, experiment_id, now):
                "experiment", (", updated_at=max(updated_at, ?)", (_time(now, "now"),)))
 
 
+def set_cursor(db, experiment_id, evaluations):
+    """Write how many evaluations a search has done (the experiment's `cursor`) while it is planned or running."""
+    with _tx(db):
+        done = db.execute("UPDATE learning_experiments SET cursor=? WHERE id=? AND state IN ('planned','running')",
+                          (_count(evaluations, "the cursor"), experiment_id)).rowcount
+        if done != 1:
+            row = db.execute("SELECT state FROM learning_experiments WHERE id=?", (experiment_id,)).fetchone()
+            if row is None:
+                raise NotFound(f"no experiment {experiment_id}")
+            raise Conflict(f"experiment {experiment_id} is {row[0]}: its cursor is written while it runs")
+
+
 def finish_experiment(db, experiment_id, *, cost, result, result_word, now, stopped=False):
     """Write an experiment's cost and result, once, and end it (`done`, or `stopped` when cut short)."""
     word = _word(result_word, schema.LEARNING_RESULT_WORDS, "result word")
@@ -651,7 +665,8 @@ def prune(db, now, caps=None) -> dict:
     payload after `rejected_payload_days`; the oldest rejected or invalidated candidates beyond `candidates` go when
     nothing refers to them. The oldest uses beyond `uses` go. A failed learning policy keeps its parameters and its
     result only; the oldest failed or retired ones beyond `policies` go when nothing refers to them. (A reference
-    goes with the record it names, by the schema's triggers.)"""
+    goes with the record it names, by the schema's triggers.) It writes the learning tables only: not even the state
+    version moves, so a prune at `observe` leaves every other table as it was (RECURSIVE R3-A3 review)."""
     caps = dict(config.load(db).config.caps if caps is None else caps)
     now = _time(now, "now")
     out = {}
@@ -702,8 +717,6 @@ def prune(db, now, caps=None) -> dict:
             "('failed','retired') AND id NOT IN (SELECT parent_id FROM learning_policies WHERE parent_id IS NOT NULL) "
             "ORDER BY updated_at, id LIMIT max(0, (SELECT count(*) FROM learning_policies) - ?))",
             (caps["policies"],)).rowcount
-        if any(out.values()):
-            store.bump_state_version(db)
     return out
 
 

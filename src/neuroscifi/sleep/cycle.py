@@ -314,14 +314,20 @@ def register(step: Step) -> Step:
 def plan(db=None) -> list[Step]:
     """The working steps in phase order (PHASES), each phase's in the order they were registered. Imports PLAN first
     when it exists (a literal import, as the pinned closure's static walk requires), so the module that defines the
-    phases registers its steps without this module being edited. A step with `when` is in the plan only for a
-    connection `db` for which it holds; plan() without one is the plan of every setting."""
+    phases registers its steps without this module being edited. Returns the steps without `when`, and, given a
+    connection `db`, the steps whose `when(db)` holds (each `when` asked once per call, so the learning setting is
+    loaded once); plan() without a connection leaves every step with `when` out (the plan at learning off or
+    observe)."""
     try:
         import neuroscifi.sleep.phases  # noqa: F401 - registers the working steps when it is imported
     except ModuleNotFoundError as error:
         if error.name != PLAN:
             raise
-    steps = [s for s in WORK if s.when is None or (db is not None and s.when(db))]
+    held: dict = {}
+    for s in WORK:
+        if s.when is not None and db is not None and s.when not in held:
+            held[s.when] = bool(s.when(db))
+    steps = [s for s in WORK if s.when is None or held.get(s.when, False)]
     return sorted(steps, key=lambda s: PHASES.index(s.phase))
 
 

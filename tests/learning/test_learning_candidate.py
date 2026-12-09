@@ -326,14 +326,19 @@ def test_learning_candidate_fresh_process_gets_numbers_and_seeds_only(tmp_path, 
     spec = candidate.test_set(found["state"])
     params = found["parameters"]
     seen = {}
-    real = subprocess.run
 
-    def spy(args, **kw):
-        seen.update(args=args, **kw)
-        seen["listing"] = os.listdir(kw["cwd"])
-        return real(args, **kw)
+    class Spy(subprocess.Popen):        # the child is started in its own process group and polled (RECURSIVE R3-A3)
+        def __init__(self, args, **kw):
+            seen.update(args=args, **kw)
+            seen["listing"] = os.listdir(kw["cwd"])
+            super().__init__(args, **kw)
 
-    monkeypatch.setattr(candidate.subprocess, "run", spy)
+        def communicate(self, input=None, timeout=None):
+            if input is not None:
+                seen["input"] = input
+            return super().communicate(input, timeout)
+
+    monkeypatch.setattr(candidate.subprocess, "Popen", Spy)
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(candidate.tempfile, "tempdir", str(scratch))
