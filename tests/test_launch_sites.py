@@ -240,6 +240,12 @@ SITES = {
     ("neuroscifi.start_cli:_add_phone", "loop"): (1, "owner", "`nsf start`: waits for the phone the owner adds"),
     ("neuroscifi.start_cli:_wait_for_url", "loop"): (1, "owner", "`nsf start`: waits, bounded, for the console"),
     ("neuroscifi.lab.cli:_reproduce", "process"): (1, "owner", "`nsf reproduce`: runs scripts/reproduce.py"),
+    ("neuroscifi.learning.adapter.runner:main", "process"):
+        (1, "owner", "scripts/learning_train_container.sh: looks the pinned image up (docker image inspect, once)"),
+    ("neuroscifi.learning.adapter.runner:run_stage", "process"):
+        (1, "owner", "scripts/learning_train_container.sh: one throwaway training container per stage, one at a time"),
+    ("neuroscifi.learning.adapter.runner:_stop_container", "process"):
+        (1, "owner", "stops that run's own container by its name, past its time limit or when interrupted"),
     ("neuroscifi.sleep.cli:_timer_enabled", "process"):
         (1, "owner", "`nsf sleep status`: `systemctl is-enabled` of the tick timer (system, then user), with a timeout"),
     ("neuroscifi.sleep.cli:_commands", "process"):
