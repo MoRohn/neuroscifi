@@ -15,7 +15,7 @@ from neuroscifi import setup_cli
 from neuroscifi.instance import checkpoints, evidence, schema, store
 from neuroscifi.instance.errors import ValidationError, WritesPaused
 from neuroscifi.mcs import contracts, registry
-from test_schema import SLEEP_TABLES
+from test_schema import LEARNING_TABLES, SLEEP_TABLES
 
 T0 = 1_800_000_000.0
 HEX = "0123456789abcdef"
@@ -134,7 +134,7 @@ def full(db):
 
 def test_version_23_is_the_wave_4_tables_appended_last():
     number = next(i for i, s in enumerate(schema.MIGRATIONS) if "CREATE TABLE IF NOT EXISTS mcs_deficiencies(" in s)
-    assert number + 1 == schema.MCS_W4_VERSION == 23 and schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 27
+    assert number + 1 == schema.MCS_W4_VERSION == 23 and schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 28
     assert all(not any(t + "(" in script for t in W4) for script in schema.MIGRATIONS[:number])
 
 
@@ -805,7 +805,7 @@ def test_an_individual_of_schema_22_is_copied_then_gains_the_five_empty_tables_a
     finally:
         db.close()
     after = _dump(path)
-    added = (*W4, *SLEEP_TABLES)                                             # and Sleep's, at 27
+    added = (*W4, *SLEEP_TABLES, *LEARNING_TABLES)                           # and Sleep's, at 27; learning's, 28
     assert set(after) - set(before) == set(added) and all(after[t] == [] for t in added)
     assert dict(after["counters"]) == dict(before["counters"]) | {
         "state_version": dict(before["counters"])["state_version"] + 1}

@@ -16,7 +16,7 @@ from neuroscifi.instance import checkpoints, evidence, schema, store
 from neuroscifi.mcs import contracts, diagnose, lineage
 import _before
 import _w4_rows as w4
-from test_schema import SLEEP_TABLES, insert as insert_prediction
+from test_schema import LEARNING_TABLES, SLEEP_TABLES, insert as insert_prediction
 from test_schema_23 import COLUMNS, DID, PARAM, SCOPE, SOUND, T0, _at, _objects, insert, move, refused, refused_row
 from test_schema_25 import PATH, PID, _bytes, _head_24, _state, _statements, dumps
 
@@ -58,7 +58,7 @@ def _experimenting(db, basis=None):
 
 def test_the_words_of_migration_26_are_the_contracts_words():
     assert schema.MCS_DUE_VERSION == schema.MCS_LAST_VERSION == 26
-    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 27                  # Sleep's: tests/sleep
+    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == 28        # Sleep's: tests/sleep; 28: tests/learning
     assert schema._MCS7_BASIS_OPTIONAL == contracts.PROPOSAL_BASIS_OPTIONAL_KEYS == ("paused", "due", "due_f")
     assert schema._MCS7_DUE == contracts.DUE_OUTCOMES == (contracts.SUPPORTED, contracts.UNSUPPORTED)
     assert schema._W7_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS}
@@ -519,9 +519,10 @@ def test_a_file_at_25_with_rows_in_every_state_is_copied_and_upgraded_with_every
     finally:
         db.close()
     after = _bytes(path)
-    assert set(after) == set(before) | set(SLEEP_TABLES)               # (and 27's tables, empty)
+    assert set(after) == set(before) | set(SLEEP_TABLES) | set(LEARNING_TABLES)   # (and 27's, 28's tables, empty)
     assert {t: r for t, r in after.items() if t not in ("checkpoints", "counters")} == \
-        {t: r for t, r in before.items() if t not in ("checkpoints", "counters")} | dict.fromkeys(SLEEP_TABLES, [])
+        {t: r for t, r in before.items() if t not in ("checkpoints", "counters")} | \
+        dict.fromkeys((*SLEEP_TABLES, *LEARNING_TABLES), [])
     with closing(sqlite3.connect(path)) as raw:                         # the statements of 26 run again: nothing
         objects = _objects(path)
         raw.executescript("BEGIN IMMEDIATE;" + schema.MIGRATIONS[25] + ";COMMIT;")

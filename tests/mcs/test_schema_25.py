@@ -20,8 +20,8 @@ from neuroscifi.mcs import contracts, lineage
 import _before
 import _identity_script as script
 import _w4_rows as w4
-from test_identity_w4 import ADDED_26, ADDED_27, CHANGED_26, HERE, _objects as _objects_by_name, _rows
-from test_schema import SLEEP_TABLES
+from test_identity_w4 import ADDED_26, ADDED_27, ADDED_28, CHANGED_26, CHANGED_28, HERE, _objects as _objects_by_name, _rows
+from test_schema import LEARNING_TABLES, SLEEP_TABLES
 from test_schema_23 import COLUMNS, SOUND, T0, _at, _dump, _objects, insert, move, refused, refused_row
 
 HEAD_24 = "d91e700"           # the tree this lane started from: schema 24
@@ -77,7 +77,7 @@ def _proposal_in(db, state):
 
 def test_the_words_of_migration_25_are_the_contracts_words():
     assert schema.MCS_PAUSED_VERSION == 25 < schema.MCS_LAST_VERSION == 26 < schema.SCHEMA_VERSION \
-        == len(schema.MIGRATIONS)                                       # 26: test_schema_26; 27: tests/sleep
+        == len(schema.MIGRATIONS)                                # 26: test_schema_26; 27: tests/sleep; 28: tests/learning
     assert schema._MCS6_BASIS_OPTIONAL == contracts.PROPOSAL_BASIS_OPTIONAL_KEYS[:1] == ("paused",)
     assert schema._W6_KINDS == {k: v for k, v in contracts.JSON_KINDS.items() if k in contracts.W4_JSON_KEYS
                                 and k not in contracts.PROPOSAL_BASIS_OPTIONAL_KEYS[1:]}     # (26's: test_schema_26)
@@ -407,7 +407,7 @@ def test_a_file_holding_wave_4_rows_is_copied_and_upgraded_with_every_row_byte_i
     same = set(before) - {"checkpoints", "counters"}
     changed = {t for t in same if after[t] != before[t]}
     assert changed == ({"mcs_profiles"} if version == 23 else set())        # 24's column `by`, read as owner
-    assert set(after) == set(before) | set(SLEEP_TABLES)                     # (and 27's empty tables)
+    assert set(after) == set(before) | set(SLEEP_TABLES) | set(LEARNING_TABLES)    # (and 27's, 28's empty tables)
     with closing(sqlite3.connect(path)) as raw:                 # the statements of 25 (and on) run again: nothing
         objects = _objects(path)
         raw.executescript("BEGIN IMMEDIATE;" + ";\n".join(schema.MIGRATIONS[24:]) + ";COMMIT;")
@@ -510,8 +510,8 @@ def test_s1_against_schema_24_differs_by_migration_25_only(tmp_path):
         ("trigger", "mcs_proposals_moved_by_the_rules"), ("trigger", "mcs_deficiencies_closed_once"),
         ("table", "mcs_profiles"), ("trigger", "mcs_profiles_by_given"),
         ("trigger", "mcs_deficiencies_bounded_json_i"), ("trigger", "mcs_deficiencies_bounded_json_u"),
-        ("trigger", "mcs_profiles_bounded_json")} | CHANGED_26
-    assert set(after) - set(before) == {("index", "mcs_holds_uncleared")} | ADDED_26 | ADDED_27 \
+        ("trigger", "mcs_profiles_bounded_json")} | CHANGED_26 | CHANGED_28
+    assert set(after) - set(before) == {("index", "mcs_holds_uncleared")} | ADDED_26 | ADDED_27 | ADDED_28 \
         and not set(before) - set(after)
     old, new = _rows(where / "head.sqlite"), _rows(tmp_path / "s1.sqlite")
     assert {t: new[t] for t in old if t != "meta"} == {t: old[t] for t in old if t != "meta"}
@@ -737,8 +737,8 @@ def test_a_populated_table_is_rebuilt_row_for_row_and_refuses_what_it_refused(tm
         assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
         assert raw.execute("SELECT name FROM sqlite_temp_master").fetchall() == []
     after = _state(path)
-    assert after[2] == before[2] | dict.fromkeys(SLEEP_TABLES, [])     # every table, mcs_profiles included, row for
-                                                                        # row (and 27's, empty)
+    assert after[2] == before[2] | dict.fromkeys((*SLEEP_TABLES, *LEARNING_TABLES), [])   # every table,
+    # mcs_profiles included, row for row (and 27's and 28's, empty)
     store.create(tmp_path / "new.sqlite", T0).close()
     fresh = _state(tmp_path / "new.sqlite")
     mcs = [r for r in after[1] if "mcs_" in r[2]]

@@ -1,0 +1,114 @@
+"""The learning settings (learning/config.py): one `meta` row "learning", off by default and when damaged, never used
+in part, written only by save()/write_row(), carried from the live file through a restore (checkpoints.CARRIED_ROWS),
+and the fixed cost vectors of spec 15.2 and 16.1."""
+from contextlib import closing
+import json
+
+import pytest
+
+from learning_testkit import T0, individual
+from neuroscifi.instance import checkpoints, store
+from neuroscifi.instance.errors import ValidationError
+from neuroscifi.learning import config
+
+
+def test_learning_ships_off_and_a_missing_row_reads_as_the_defaults(tmp_path):
+    db, _ = individual(tmp_path)
+    loaded = config.load(db)
+    assert loaded == config.Loaded(config.LearningConfig()) and not loaded.damaged
+    cfg = loaded.config
+    assert (cfg.mode, cfg.adapter, cfg.cost_vector) == ("off", False, "V1")
+    assert dict(cfg.night) == {"decisions": 2500, "updates": 400, "cpu_seconds": 60, "wall_seconds": 900,
+                               "bytes": 2_000_000}
+    assert dict(cfg.caps) == {"trace_days": 90, "traces": 20_000, "gaps": 500, "experiments": 5_000,
+                              "candidates": 200, "rejected_payload_days": 180, "uses": 20_000, "policies": 100}
+    assert db.execute("SELECT 1 FROM meta WHERE key='learning'").fetchone() is None     # nothing written at birth
+
+
+def test_the_cost_vectors_are_those_of_the_specification():
+    v1, v2, v3 = (config.COST_VECTORS[v] for v in ("V1", "V2", "V3"))
+    assert dict(v1) == {"right_act": 1.0, "wrong_confident": -4.0, "wrong": -1.0, "confident_at": 0.8,
+                        "reference": -1.0, "question": -1.0, "defer": 0.0}
+    assert dict(v2) == dict(v1) | {"reference": -0.25}
+    assert dict(v3) == dict(v1) | {"wrong_confident": -2.0, "defer": -0.1}
+    assert config.LearningConfig(cost_vector="V2").costs is v2
+    with pytest.raises(TypeError):
+        v1["defer"] = 1.0
+
+
+def test_save_writes_one_canonical_row_and_load_reads_it_back(tmp_path):
+    db, _ = individual(tmp_path)
+    version = store.state_version(db)
+    cfg = config.LearningConfig(mode="propose", cost_vector="V3",
+                                night=dict(config.LearningConfig().night) | {"decisions": 5000})
+    loaded = config.save(db, cfg, T0 + 5, by="owner:cli")
+    assert loaded == config.Loaded(cfg, None, "owner:cli", T0 + 5)
+    assert store.state_version(db) == version + 1
+    text = db.execute("SELECT value FROM meta WHERE key='learning'").fetchone()[0]
+    assert text == json.dumps(json.loads(text), sort_keys=True, separators=(",", ":"))
+    assert json.loads(text)["night"]["decisions"] == 5000 and json.loads(text)["set_by"] == "owner:cli"
+    assert config.dump(config.LearningConfig()) == config.dump(config.parse(config.dump(config.LearningConfig())).config)
+    with pytest.raises(RuntimeError):
+        config.write_row(db, cfg, T0, by="owner:cli")                  # only inside the caller's transaction
+    with pytest.raises(ValidationError, match="bad_config"):
+        config.save(db, {"mode": "propose"}, T0, by="owner:cli")
+    with pytest.raises(ValidationError, match="bad_record"):
+        config.save(db, cfg, T0, by="")
+
+
+@pytest.mark.parametrize("field, value, word", [
+    ("mode", "on", "bad_mode"), ("mode", None, "bad_mode"), ("adapter", 1, "bad_adapter"),
+    ("cost_vector", "V4", "bad_cost_vector"), ("night", {"decisions": 1}, "bad_night"),
+    ("night", dict(config.LearningConfig().night) | {"bytes": 0}, "bad_night"),
+    ("night", dict(config.LearningConfig().night) | {"updates": True}, "bad_night"),
+    ("caps", dict(config.LearningConfig().caps) | {"traces": 10 ** 9}, "bad_caps"),
+    ("caps", dict(config.LearningConfig().caps) | {"gaps": 1.5}, "bad_caps"),
+    ("version", 2, "unknown_version"),
+])
+def test_a_bad_value_is_refused_with_its_word(field, value, word):
+    with pytest.raises(ValidationError, match=word):
+        config.LearningConfig(**{field: value})
+    assert word in config.ERRORS
+
+
+@pytest.mark.parametrize("text, word", [
+    ("not json", "unreadable"), ("[]", "unreadable"), ('{"version":1,"version":1}', "unreadable"),
+    ('{"mode":"off"}', "unknown_version"), ('{"version":2}', "unknown_version"),
+    ('{"version":1}', "missing_field"),
+])
+def test_a_damaged_row_reads_as_off_with_its_word(tmp_path, text, word):
+    db, _ = individual(tmp_path)
+    with store.write(db):
+        db.execute("INSERT INTO meta(key,value) VALUES('learning',?)", (text,))
+    loaded = config.load(db)
+    assert loaded.config == config.LearningConfig() and loaded.config.mode == "off"
+    assert loaded.problem == word and loaded.damaged
+
+
+def test_a_whole_row_with_one_field_wrong_is_never_used_in_part():
+    good = json.loads(config.dump(config.LearningConfig(mode="propose")))
+    for bad, word in ((good | {"mode": "always"}, "bad_mode"), (good | {"extra": 1}, "unknown_field"),
+                      (good | {"set_by": "owner:cli"}, "bad_record"),
+                      (good | {"caps": dict(good["caps"]) | {"uses": -1}}, "bad_caps")):
+        loaded = config.parse(json.dumps(bad))
+        assert (loaded.config, loaded.problem) == (config.LearningConfig(), word)
+
+
+def test_the_settings_row_is_carried_from_the_live_file_through_a_restore(tmp_path):
+    """Turned on before the archive, back off since: the restored copy has the live file's row (off), not the
+    archive's; a row the live file does not hold leaves the copy."""
+    db, path = individual(tmp_path)
+    config.save(db, config.LearningConfig(mode="propose"), T0 + 1, by="owner:cli")
+    archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 10)
+    config.save(db, config.LearningConfig(mode="observe", cost_vector="V2"), T0 + 20, by="owner:console")
+    checkpoints.restore(db, archive["id"], tmp_path / "restored.sqlite", T0 + 30)
+    with closing(store.connect(tmp_path / "restored.sqlite")) as copy:
+        assert config.load(copy) == config.load(db)
+        assert config.load(copy).config.mode == "observe"
+    assert "learning" in checkpoints.CARRIED_ROWS
+    with store.write(db):
+        db.execute("DELETE FROM meta WHERE key='learning'")
+    checkpoints.restore(db, archive["id"], tmp_path / "again.sqlite", T0 + 40)
+    with closing(store.connect(tmp_path / "again.sqlite")) as copy:
+        assert copy.execute("SELECT 1 FROM meta WHERE key='learning'").fetchone() is None
+        assert config.load(copy).config.mode == "off"

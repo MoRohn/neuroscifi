@@ -126,6 +126,8 @@ def _policy(db, epoch, allowed, why, horizon, rule="rules-v1", seen=None, terms=
     result = assessed[0]
     if seen is not None:
         seen["assessed"] = assessed
+    if rule == "learned-v1" and seen is not None:   # RECURSIVE R2-A: the learned rule is chosen before it is built
+        seen["rule_error"] = "learned-v1: no candidate is active; decided by rules-v1"
     change = result["change"]
     through = f" (evidence through #{horizon})"
     if change["suspected"]:

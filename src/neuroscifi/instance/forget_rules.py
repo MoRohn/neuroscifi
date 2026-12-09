@@ -1,7 +1,7 @@
 """What a forget does to every table (MCS ruling R7): one rule per table of every SQLite file the product owns.
 
 The individual's own file (schema.MIGRATIONS: the core, the Web Cortex, voice, research nodes, the imagined store, the
-artifact index, MCS and sleep all live there) and each file kept beside it (the artifact bytes, the public web cache, the Pocket
+artifact index, MCS, sleep and learning all live there) and each file kept beside it (the artifact bytes, the public web cache, the Pocket
 pairing file, the model-call ledger) are listed in RULES, one entry per table. FILES lists the files the product
 writes that are not SQLite and can carry the owner's text (logs, archives, exports, set-aside copies), one rule each. Each entry has exactly one kind (KINDS)
 and carries its evidence: the functions that do it (`by`, "module:qualname"), the functions that do the same in a
@@ -71,7 +71,8 @@ class Gap:
 
 DATABASES = {
     "individual": "The individual's own file `<name>.sqlite` (schema.MIGRATIONS: core, Web Cortex, voice, research "
-                  "nodes, imagined store, artifact index, MCS, sleep). In every checkpoint archive; a restore or rewrite replays "
+                  "nodes, imagined store, artifact index, MCS, sleep, learning). In every checkpoint archive; a restore or "
+                  "rewrite replays "
                   "the live file's forgets into the copy (checkpoints._replay).",
     "artifacts": "The artifact store `<stem>.artifacts.sqlite` (artifacts/store.py): bytes, text layers and "
                  "specifications of what the index in the individual names. Never in an archive; a restore gives the "
@@ -225,6 +226,10 @@ _NO_RECORD_IN_COPY = _REACH + "test_a_restored_or_rewritten_copy_holds_no_pendin
 _SLEEP = "tests/sleep/test_sleep_schema.py::"
 _SLEEP2 = "tests/sleep/test_sleep_review2.py::"
 _SLEEP_REPLAY = ("instance.governance:_premise_cascade", *_WEB_REPLAY)
+_LEARN = "tests/learning/test_learning_forget.py::"
+_LEARN_SCHEMA = "tests/learning/test_learning_schema.py::"
+_LEARN_REPLAY = ("instance.checkpoints:_replay", "learning.record:replay")
+_LEARN_NUMBERS = _LEARN_SCHEMA + "test_a_learning_record_holds_numbers_and_fixed_words_only"
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
 INDIVIDUAL = {
@@ -1023,6 +1028,63 @@ INDIVIDUAL = {
         "same convention).",
         columns=("record",), by=("instance.governance:purge_sleep",), replay=_SLEEP_REPLAY,
         test=(_SLEEP + "test_a_forgotten_tasks_id_leaves_step_results_reports_and_snapshots_live_and_restored",)),
+    # ---- the learning cycle (migration 28; learning/record.py writes them, the schema's triggers forget) ----
+    "learning_traces": Rule(
+        "cascade", "One row per recorded decision: digests, numbers and fixed words (the feature vector, the scores of "
+        "the allowed actions, the action, the probability held). A forget that deletes the decision (an epoch's) "
+        "deletes its trace, by a trigger on `decisions`, with the trace's scopes, uses and references; a restore's "
+        "replay of the forget does the same in the copy, which then keeps only the traces the live file holds.",
+        by=("instance.governance:forget_epoch", "instance.governance:drop_epoch_rows"), replay=_LEARN_REPLAY,
+        test=(_LEARN + "test_an_epoch_forget_takes_its_traces_and_invalidates_their_gaps_live_and_restored",)),
+    "learning_trace_scopes": Rule(
+        "cascade", "The outcome of an act on each scored scope: the scope's digest, the digest of its root "
+        "(governance.root_digest), the probability held, a fixed word. A camera or partner whose name is forgotten "
+        "(forgotten_roots, forgotten_scopes, a forget by name in deletion_log) takes, by trigger, every scope row of "
+        "a trace issued before the forget; a forget of the trace takes its rows. A single reading forgotten while its "
+        "root is still held does not reach a scope, as it does not reach a decision.",
+        by=("instance.governance:forget_partner", "instance.governance:forget_camera",
+            "instance.governance:forget_evidence"), replay=_LEARN_REPLAY,
+        test=(_LEARN + "test_a_partner_forget_takes_its_scopes_and_clears_its_gaps_live_and_restored",
+              _LEARN + "test_a_camera_forgotten_by_name_takes_its_scopes_live_and_restored")),
+    "learning_gaps": Rule(
+        "numbers", "Where Neuro was confidently wrong: a stratum, a cause, counts and a status, never deleted. A gap "
+        "whose references name a forgotten decision, owner's question or confirmed change, or a scope of a forgotten "
+        "camera or partner, is invalidated (by trigger, live and in a restored copy); a gap on a forgotten root also "
+        "loses its scope's digests; an invalidated gap invalidates every candidate whose lineage holds it, the active "
+        "one included, which leaves no candidate active. Settled gaps beyond the cap are reduced to this row.",
+        test=(_LEARN + "test_an_epoch_forget_takes_its_traces_and_invalidates_their_gaps_live_and_restored",
+              _LEARN + "test_a_partner_forget_takes_its_scopes_and_clears_its_gaps_live_and_restored",
+              _LEARN + "test_an_invalidated_gap_leaves_no_active_candidate_in_its_lineage",
+              _LEARN_NUMBERS)),
+    "learning_refs": Rule(
+        "cascade", "A gap's typed references (a kind and an id). A reference to a forgotten decision, owner's question "
+        "or confirmed change goes with it (by trigger), as does one to a deleted trace; one to a record that went "
+        "otherwise (an MCS prediction past its retention, a sleep cycle) is removed by learning/record.prune.",
+        by=("instance.governance:forget_epoch", "instance.governance:drop_epoch_rows", "learning.record:prune"),
+        replay=_LEARN_REPLAY,
+        test=(_LEARN + "test_a_forgotten_question_or_change_invalidates_the_gaps_that_named_it",
+              _LEARN + "test_a_reference_to_a_record_that_is_gone_is_pruned")),
+    "learning_hypotheses": Rule(
+        "numbers", "A gap's hypotheses: a fixed label, a prior, the numbers each experiment kind would show, a "
+        "posterior. Nothing of what was forgotten; they go when their gap is reduced to its summary.",
+        test=(_LEARN_NUMBERS,)),
+    "learning_experiments": Rule(
+        "numbers", "A gap's experiments on generated practice worlds: fixed words, a budget, a cost and a result as "
+        "numbers. Nothing of the owner's evidence is copied into one (spec 15.12).",
+        test=(_LEARN_NUMBERS,)),
+    "learning_candidates": Rule(
+        "numbers", "The changes the cycle built: numbers, fixed words and ids, with the lineage of gap ids they rest "
+        "on. A forget that invalidates a gap of the lineage invalidates the candidate, the active one included.",
+        test=(_LEARN + "test_an_invalidated_gap_leaves_no_active_candidate_in_its_lineage", _LEARN_NUMBERS)),
+    "learning_uses": Rule(
+        "cascade", "Each decision the active candidate changed: the decision's id and two fixed words. A forget that "
+        "deletes the decision deletes the use (by trigger), live and in a restored copy.",
+        by=("instance.governance:forget_epoch", "instance.governance:drop_epoch_rows"), replay=_LEARN_REPLAY,
+        test=(_LEARN + "test_an_epoch_forget_takes_its_traces_and_invalidates_their_gaps_live_and_restored",)),
+    "learning_policies": Rule(
+        "numbers", "The versions of the policy that spends the night's practice: numbers and fixed words; trials are "
+        "run on generated worlds and copies of learning rows only.",
+        test=(_LEARN_NUMBERS,)),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
@@ -1213,6 +1275,8 @@ SETTINGS = {
                           "choice."),
     "sleep": ("carried", "The sleep settings (sleep/config.py): the schedule and the switches; no content of the "
               "owner's."),
+    "learning": ("carried", "The learning settings (learning/config.py): the mode, the night's budget, the costs in "
+                 "force and the storage caps; no content of the owner's."),
 }
 
 # Files the product writes that are not SQLite and can hold the owner's text or what was derived from it, by path

@@ -1,0 +1,226 @@
+"""Learning settings: the one `meta` row "learning" (JSON), and the fixed table of cost vectors.
+
+Learning ships off. A missing row reads as the defaults (off). A row that cannot be read as a JSON object, carries an
+unknown format version, lacks a field, holds a field this version does not know, or holds a value out of range reads
+as the defaults too (off): it is never used in part, and Loaded.problem names why with a fixed word (ERRORS) so that
+status can say so. Reading a row never raises. This is the same contract as the sleep settings (sleep/config.py).
+
+The row, written in canonical JSON (sorted keys, no spaces):
+    {"version": 1, "mode": "off", "adapter": false, "cost_vector": "V1",
+     "night": {"decisions": 2500, "updates": 400, "cpu_seconds": 60, "wall_seconds": 900, "bytes": 2000000},
+     "caps": {"trace_days": 90, "traces": 20000, "gaps": 500, "experiments": 5000, "candidates": 200,
+              "rejected_payload_days": 180, "uses": 20000, "policies": 100},
+     "set_by": "owner:cli", "set_at": 1800000000.0}
+`mode` is `off` (nothing is recorded), `observe` (decisions are traced and settled; nothing else runs) or `propose`
+(the night step runs too; a candidate stops at `eligible` and waits for the owner). `adapter` allows a candidate
+whose destination is a local adapter. `cost_vector` names the costs in force (COST_VECTORS): the learner practises
+under them, as the individual's world prices its actions. `night` is the budget of one night's learning step (spec
+15.4: planned until the throughput gate measures it; wall seconds and bytes written from section 10). `caps` are the
+storage bounds of spec 15.12, which record.prune enforces. `set_by` and `set_at` are written by save() and
+write_row() and are absent from a dumped default. A repeated key anywhere in the row is damage ("unreadable").
+
+load() only reads. save() and write_row() are the only writers of the row. The row is carried through a restore as
+it stands (checkpoints.CARRIED_ROWS): turning learning off is never undone by putting back an older copy.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from types import MappingProxyType
+
+from ..instance import store
+from ..instance.errors import ValidationError
+
+META_KEY = "learning"
+VERSION = 1
+MODES = ("off", "observe", "propose")
+# The costs of a decision's outcome (spec 15.2 and 16.1): a right act (every scored scope right) earns `right_act`; a
+# wrong one costs the penalty of its most confident wrong scope, `wrong_confident` when the probability held for the
+# mapping it acted on was at least `confident_at`, `wrong` otherwise; a reference request, a question and a defer
+# cost theirs. V2 makes a reference cheap; V3 makes a confident error cheaper and a defer cost a little. Spec 16.1
+# says "-2 under V3" of the confident penalty and leaves the other at -1, which V3 keeps.
+COST_VECTORS = MappingProxyType({
+    "V1": MappingProxyType({"right_act": 1.0, "wrong_confident": -4.0, "wrong": -1.0, "confident_at": 0.8,
+                            "reference": -1.0, "question": -1.0, "defer": 0.0}),
+    "V2": MappingProxyType({"right_act": 1.0, "wrong_confident": -4.0, "wrong": -1.0, "confident_at": 0.8,
+                            "reference": -0.25, "question": -1.0, "defer": 0.0}),
+    "V3": MappingProxyType({"right_act": 1.0, "wrong_confident": -2.0, "wrong": -1.0, "confident_at": 0.8,
+                            "reference": -1.0, "question": -1.0, "defer": -0.1}),
+})
+# One night's budget: each field, its default and its largest value.
+NIGHT = MappingProxyType({"decisions": (2500, 1_000_000), "updates": (400, 100_000), "cpu_seconds": (60, 3600),
+                          "wall_seconds": (900, 14_400), "bytes": (2_000_000, 1_000_000_000)})
+# The storage caps of spec 15.12: each field, its default and its largest value.
+CAPS = MappingProxyType({"trace_days": (90, 3650), "traces": (20_000, 1_000_000), "gaps": (500, 100_000),
+                         "experiments": (5_000, 1_000_000), "candidates": (200, 100_000),
+                         "rejected_payload_days": (180, 3650), "uses": (20_000, 1_000_000),
+                         "policies": (100, 100_000)})
+MAX_BY = 64
+MAX_SET_AT = 2.0**40   # seconds: a saved time beyond about the year 36 000 is damage
+FIELDS = ("version", "mode", "adapter", "cost_vector", "night", "caps")
+RECORD = ("set_by", "set_at")
+# Why a row or a value is refused, as fixed words (ValidationError's message; Loaded.problem).
+ERRORS = (
+    "unreadable",       # not a JSON object, or a key repeated anywhere in it
+    "unknown_version",  # no version, or one this software does not know
+    "unknown_field",    # a field this version does not know
+    "missing_field",    # a field this version requires is absent
+    "bad_mode",         # not one of MODES
+    "bad_adapter",      # not true or false
+    "bad_cost_vector",  # not one of COST_VECTORS
+    "bad_night",        # not an object of NIGHT's fields, each a whole number from 1 to its largest value
+    "bad_caps",         # not an object of CAPS' fields, each a whole number from 1 to its largest value
+    "bad_record",       # set_by or set_at missing one of the pair, or not a short text and a time from 0 to MAX_SET_AT
+    "bad_config",       # save() was given something that is not a LearningConfig
+)
+
+
+def _defaults(table) -> MappingProxyType:
+    return MappingProxyType({name: default for name, (default, _) in table.items()})
+
+
+def _bounded(value, table, word) -> MappingProxyType:
+    """`value` (a mapping) as a read-only mapping holding exactly `table`'s fields, each a whole number from 1 to its
+    largest value, or ValidationError(word)."""
+    if not isinstance(value, (dict, MappingProxyType)) or set(value) != set(table):
+        raise ValidationError(word)
+    for name, (_, most) in table.items():
+        number = value[name]
+        if isinstance(number, bool) or not isinstance(number, int) or not 1 <= number <= most:
+            raise ValidationError(word)
+    return MappingProxyType({name: value[name] for name in table})
+
+
+@dataclass(frozen=True)
+class LearningConfig:
+    """The learning settings; every instance holds valid values (ValidationError with a fixed word otherwise)."""
+
+    mode: str = "off"
+    adapter: bool = False
+    cost_vector: str = "V1"
+    night: MappingProxyType = field(default_factory=lambda: _defaults(NIGHT))
+    caps: MappingProxyType = field(default_factory=lambda: _defaults(CAPS))
+    version: int = VERSION
+
+    def __post_init__(self):
+        if isinstance(self.version, bool) or not isinstance(self.version, int) or self.version != VERSION:
+            raise ValidationError("unknown_version")
+        if not isinstance(self.mode, str) or self.mode not in MODES:
+            raise ValidationError("bad_mode")
+        if not isinstance(self.adapter, bool):
+            raise ValidationError("bad_adapter")
+        if not isinstance(self.cost_vector, str) or self.cost_vector not in COST_VECTORS:
+            raise ValidationError("bad_cost_vector")
+        object.__setattr__(self, "night", _bounded(self.night, NIGHT, "bad_night"))
+        object.__setattr__(self, "caps", _bounded(self.caps, CAPS, "bad_caps"))
+
+    @property
+    def costs(self) -> MappingProxyType:
+        """The cost vector in force."""
+        return COST_VECTORS[self.cost_vector]
+
+
+@dataclass(frozen=True)
+class Loaded:
+    """What the saved row reads as: the settings, and `problem`, None or the fixed word (ERRORS) that says why the
+    row was not used (the settings are then the defaults: off). `set_by` and `set_at` say who saved it and when."""
+
+    config: LearningConfig
+    problem: str | None = None
+    set_by: str | None = None
+    set_at: float | None = None
+
+    @property
+    def damaged(self) -> bool:
+        return self.problem is not None
+
+
+def dump(cfg: LearningConfig, *, by: str | None = None, at: float | None = None) -> str:
+    """The row's text for `cfg`, in canonical JSON; with `by` and `at` when both are given."""
+    row = {"version": cfg.version, "mode": cfg.mode, "adapter": cfg.adapter, "cost_vector": cfg.cost_vector,
+           "night": dict(cfg.night), "caps": dict(cfg.caps)}
+    if by is not None or at is not None:
+        _check_record(by, at)
+        row |= {"set_by": by, "set_at": float(at)}
+    return json.dumps(row, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _check_record(by, at) -> None:
+    if not (isinstance(by, str) and 0 < len(by) <= MAX_BY and by.isprintable()) \
+            or not store.sound_number(at, 0, MAX_SET_AT):
+        raise ValidationError("bad_record")
+
+
+def _unique(pairs) -> dict:
+    """A JSON object's members; a repeated key raises (parse reads it as "unreadable")."""
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError("repeated key")
+        out[key] = value
+    return out
+
+
+def parse(text) -> Loaded:
+    """What a saved row's text reads as (None: no row, the defaults with no problem). Never raises."""
+    if text is None:
+        return Loaded(LearningConfig())
+    try:
+        raw = json.loads(text, object_pairs_hook=_unique)
+    except (TypeError, ValueError, RecursionError):
+        return Loaded(LearningConfig(), "unreadable")
+    if not isinstance(raw, dict):
+        return Loaded(LearningConfig(), "unreadable")
+    try:
+        return _read(raw)
+    except ValidationError as exc:
+        return Loaded(LearningConfig(), str(exc))
+
+
+def _read(raw: dict) -> Loaded:
+    version = raw.get("version")
+    if isinstance(version, bool) or not isinstance(version, int) or version != VERSION:
+        raise ValidationError("unknown_version")
+    if set(raw) - set(FIELDS) - set(RECORD):
+        raise ValidationError("unknown_field")
+    if set(FIELDS) - set(raw):
+        raise ValidationError("missing_field")
+    if any(name in raw for name in RECORD):
+        if not all(name in raw for name in RECORD):
+            raise ValidationError("bad_record")
+        _check_record(raw["set_by"], raw["set_at"])
+    cfg = LearningConfig(mode=raw["mode"], adapter=raw["adapter"], cost_vector=raw["cost_vector"],
+                         night=raw["night"], caps=raw["caps"], version=version)
+    if "set_by" in raw:
+        return Loaded(cfg, None, raw["set_by"], float(raw["set_at"]))
+    return Loaded(cfg)
+
+
+def load(db) -> Loaded:
+    """The saved settings (read only). Never raises on the row's content."""
+    row = db.execute("SELECT value FROM meta WHERE key=?", (META_KEY,)).fetchone()
+    return parse(None if row is None else row[0])      # meta.value is NOT NULL: None is no row
+
+
+def write_row(db, cfg: LearningConfig, now: float, *, by: str) -> None:
+    """Write `cfg` as the row, with who saved it (`by`, e.g. "owner:cli") and when (`now`), and bump the state
+    version, INSIDE the caller's write transaction (store.write). RuntimeError when no transaction is open;
+    ValidationError("bad_config") when `cfg` is not a LearningConfig, ("bad_record") for a bad `by` or `now`, raised
+    before anything is written."""
+    if not db.in_transaction:
+        raise RuntimeError("write_row needs the caller's write transaction (store.write)")
+    if not isinstance(cfg, LearningConfig):
+        raise ValidationError("bad_config")
+    text = dump(cfg, by=by, at=now)
+    db.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+               (META_KEY, text))
+    store.bump_state_version(db)
+
+
+def save(db, cfg: LearningConfig, now: float, *, by: str) -> Loaded:
+    """write_row in a short transaction of its own (the caller holds none); returns what the row now reads as. On
+    ValidationError nothing is written."""
+    with store.write(db):
+        write_row(db, cfg, now, by=by)
+    return load(db)

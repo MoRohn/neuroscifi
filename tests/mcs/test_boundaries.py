@@ -109,7 +109,7 @@ NOT_SENTINEL = {"mcs/plasticity.py", "mcs/diagnose.py", "mcs/lifecycle.py"}
 # checkpoints: lineage; beliefs: plasticity.profiles; executive: ledger.emit), each listed here with the MCS module
 # it imports when the lane that wires it adds it. Wired: governance and checkpoints (Wave 1 lane 1-A), the executive
 # (Wave 1 lane 1-B).
-PRODUCT = ("instance", "webcortex", "resources", "sleep")
+PRODUCT = ("instance", "webcortex", "resources", "sleep", "learning")
 HOOKS: dict[str, set] = {"instance/governance.py": {"neuroscifi.mcs.lineage"},
                          "instance/checkpoints.py": {"neuroscifi.mcs.lineage"},
                          "instance/executive.py": {"neuroscifi.mcs.ledger"},
@@ -122,6 +122,8 @@ SLEEP_HOOKS = {"neuroscifi.mcs.competence.registry", "neuroscifi.mcs.competence.
                "neuroscifi.mcs.competence.retention", "neuroscifi.mcs.sentinel.check", "neuroscifi.mcs.status"}
 SLEEP_NEVER = {"neuroscifi.mcs.status.cleanup"}
 SLEEP_MODULES = {"neuroscifi.mcs.competence", "neuroscifi.mcs.sentinel", "neuroscifi.mcs.status"}
+# The learning cycle (RECURSIVE) keeps to the same rules as sleep: these read-only hooks, from any of its files.
+READ_ONLY_PACKAGES = ("sleep", "learning")
 # The modules at the top of the package (outside PRODUCT) that may import neuroscifi.mcs, and which of it: the
 # self-description's `development` section (Wave 1 lane 1-C). `cli.py` names `neuroscifi.mcs.cli` in COMMAND_MODULES
 # (a string it imports by name), and imports nothing of MCS itself.
@@ -361,17 +363,17 @@ def test_no_product_module_imports_mcs_except_the_named_hooks():
         for rel, source in _sources(package).items():
             _, imported = bindings(source, rel)
             used = {m for m in imported if _within(m, ("neuroscifi.mcs",))}
-            allowed = SLEEP_MODULES | SLEEP_HOOKS if package == "sleep" else HOOKS.get(rel, set())
+            allowed = SLEEP_MODULES | SLEEP_HOOKS if package in READ_ONLY_PACKAGES else HOOKS.get(rel, set())
             if used - allowed:
                 offenders[rel] = sorted(used)
     assert offenders == {}
 
 
 def test_sleep_reaches_mcs_only_through_its_read_only_hooks():
-    """Each name of MCS a sleep module refers to is one of SLEEP_HOOKS (or within mcs/status.py, but never its
-    cleanup), reached by a plain name: no rebinding, no computed name."""
+    """Each name of MCS a sleep or learning module refers to is one of SLEEP_HOOKS (or within mcs/status.py, but
+    never its cleanup), reached by a plain name: no rebinding, no computed name."""
     offenders = {}
-    for rel, source in _sources("sleep").items():
+    for rel, source in {k: v for package in READ_ONLY_PACKAGES for k, v in _sources(package).items()}.items():
         names, _ = bindings(source, rel)
         used = {n for n in references(source, names) if _within(n, ("neuroscifi.mcs",))}
         wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
@@ -393,6 +395,19 @@ def test_the_sleep_hook_scan_catches(source, bad):
     used = {n for n in references(source, names) if _within(n, ("neuroscifi.mcs",))}
     wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
     assert wrong == ({bad} if bad else set())
+
+
+def test_mcs_imports_nothing_of_learning():
+    """The MCS observes the learning cycle from outside (spec RECURSIVE 15.11): no module of neuroscifi.mcs imports
+    neuroscifi.learning, and the learning package exists to be scanned."""
+    assert _sources("learning")
+    offenders = {}
+    for rel, source in _sources("mcs").items():
+        _, imported = bindings(source, rel)
+        used = {m for m in imported if _within(m, ("neuroscifi.learning",))}
+        if used:
+            offenders[rel] = sorted(used)
+    assert offenders == {}
 
 
 def test_no_top_level_module_imports_mcs_except_the_named_hooks():

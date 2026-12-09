@@ -1,0 +1,434 @@
+"""Schema 28, the learning cycle's record (spec RECURSIVE sections 5, 15.1, 15.12, 16.2): the nine tables of a new
+individual and of an upgraded one, the upgrade's one safety copy (store.SAFETY_COPY_LAST), the refusal by older
+software, the twin run against main with learning off, the rebuilt improvement ledger, and what the database itself
+refuses: every CHECK and trigger of the nine tables."""
+from contextlib import closing
+import importlib.util
+import io
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import tarfile
+
+import pytest
+
+from learning_testkit import T0, decide, gap, individual, teach, trace
+from neuroscifi.instance import checkpoints, schema, store
+from neuroscifi.instance.errors import ValidationError
+from neuroscifi.learning import record
+
+HEAD_27 = "788cc4dd"         # main before the RECURSIVE programme: schema 27
+MCS_TESTS = Path(__file__).resolve().parents[1] / "mcs"
+HEX = "0123456789abcdef" * 2
+IDS = {kind: prefix + HEX for kind, prefix in schema.LEARNING_ID_PREFIXES.items()}
+IMAGINED, ARTIFACT = "imagined:" + HEX[:24], "artifact-" + HEX
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, MCS_TESTS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _objects(path):
+    with closing(sqlite3.connect(path)) as raw:
+        return {(t, n): sql for t, n, sql in raw.execute("SELECT type, name, sql FROM sqlite_master")}
+
+
+def _rows(path):
+    with closing(sqlite3.connect(path)) as raw:
+        tables = [n for (n,) in raw.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        return {t: raw.execute(f"SELECT rowid, * FROM {t} ORDER BY rowid").fetchall() for t in tables}
+
+
+def _at_27(monkeypatch, path):
+    """A file at 27, written by the software of 27: the MCS identity script's events (readings, decisions, questions,
+    a confirmed change, links, forgets, a sweep), an improvement ledger row and a sleep cycle."""
+    with monkeypatch.context() as m:
+        m.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:27])
+        m.setattr(schema, "SCHEMA_VERSION", 27)
+        m.setattr(store, "SCHEMA_VERSION", 27)
+        _load("_identity_script").run(path)
+        with closing(store.connect(path)) as db, store.write(db):
+            db.execute("INSERT INTO improvement_ledger(capability,level,change,evidence,generalisation,regressions,"
+                       "cost,reproducibility,decision,decided_by,created_at) VALUES('strategy_selection',3,'c','{}',"
+                       "'{}','{}','{}','{}','retain','gate',?)", (T0,))
+            db.execute("INSERT INTO sleep_cycles(id,opened_at,window_start,window_end,trigger,state,intensity,budget,"
+                       "closed_at,close_reason) VALUES(?,?,?,?,'manual','completed','standard','{}',?,'work_done')",
+                       ("slc_" + "1" * 32, T0, T0, T0 + 3600, T0 + 60))
+    with closing(sqlite3.connect(path)) as raw:
+        assert raw.execute("PRAGMA user_version").fetchone()[0] == 27
+
+
+def _added_28():
+    with closing(sqlite3.connect(":memory:")) as raw:
+        schema.migrate(raw)
+        return {(t, n) for t, n in raw.execute("SELECT type, name FROM sqlite_master")
+                if n.startswith(("learning_", "sqlite_autoindex_learning_"))}
+
+
+# ---- the version, the tables and the safety copy --------------------------------------------------------------------
+
+def test_a_new_individual_is_at_28_with_the_nine_learning_tables_empty(tmp_path):
+    db, _ = individual(tmp_path)
+    assert schema.SCHEMA_VERSION == len(schema.MIGRATIONS) == store.SAFETY_COPY_LAST == schema.LEARNING_VERSION == 28
+    assert schema.MCS_LAST_VERSION == 26
+    assert db.execute("PRAGMA user_version").fetchone()[0] == 28
+    held = {n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'learning%'")}
+    assert held == set(schema.LEARNING_TABLES) and len(held) == 9
+    assert all(db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] == 0 for t in held)
+    assert "learning_traces" not in schema.MIGRATIONS[26] and "learning_traces(" in schema.MIGRATIONS[27]
+    assert "learned-v1" in store.RULE_VERSIONS and set(schema.LEARNING_RULES) == set(store.RULE_VERSIONS)
+
+
+def test_a_file_at_27_with_rows_takes_exactly_one_safety_copy_and_keeps_every_row(tmp_path, monkeypatch):
+    path = tmp_path / "at27.sqlite"
+    _at_27(monkeypatch, path)
+    before, objects = _rows(path), _objects(path)
+    taken, create = [], checkpoints.create
+
+    def watched(db, *args, **kwargs):
+        taken.append(db.execute("PRAGMA user_version").fetchone()[0])
+        return create(db, *args, **kwargs)
+    monkeypatch.setattr(checkpoints, "create", watched)
+    db = store.open_existing(path)
+    try:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 28
+        assert taken == [27] and len(checkpoints.listing(db)) == 1
+        assert checkpoints.verify(db, checkpoints.listing(db)[0]["id"], T0 + 20 * 86400)["ok"]
+    finally:
+        db.close()
+    after = _rows(path)
+    assert set(after) - set(before) == set(schema.LEARNING_TABLES)
+    assert all(after[t] == [] for t in schema.LEARNING_TABLES)
+    same = set(before) - {"checkpoints", "counters"}
+    assert {t: after[t] for t in same} == {t: before[t] for t in same}          # the ledger's rows and ids included
+    assert before["improvement_ledger"] and before["decisions"] and before["sleep_cycles"]
+    new = _objects(path)
+    assert {k for k in objects if new.get(k) != objects[k]} == {("table", "improvement_ledger")}
+    assert set(new) - set(objects) == _added_28()
+    store.open_existing(path).close()                                            # a second open takes none
+    assert taken == [27]
+
+
+def test_a_file_at_28_takes_no_safety_copy(tmp_path, monkeypatch):
+    db, path = individual(tmp_path)
+    teach(db)
+    db.close()
+    monkeypatch.setattr(checkpoints, "create", lambda *a, **k: pytest.fail("a copy was taken"))
+    store.open_existing(path).close()
+
+
+def _head(tmp_path):
+    where = tmp_path / "head"
+    where.mkdir()
+    before = _load("_before")
+    packed = subprocess.run(["git", "-C", str(before.ROOT), "archive", "--format=tar", HEAD_27, "src/neuroscifi"],
+                            capture_output=True, check=True, timeout=120).stdout
+    with tarfile.open(fileobj=io.BytesIO(packed)) as tar:
+        tar.extractall(where, filter="data")
+    return before, where
+
+
+def test_the_software_of_schema_27_refuses_a_file_at_28_and_leaves_its_bytes(tmp_path):
+    before, where = _head(tmp_path)
+    db, path = individual(tmp_path)
+    teach(db)
+    db.close()
+    kept = path.read_bytes()
+    (where / "open.py").write_text("import sys\nfrom neuroscifi.instance import store\n"
+                                   "try:\n    store.open_existing(sys.argv[1])\nexcept Exception as e:\n    print(e)\n")
+    said = before.run(where / "src", where, where / "open.py", path).stdout
+    assert said.startswith("Instance schema 28 is newer than this software (27)"), said
+    assert path.read_bytes() == kept
+
+
+def test_with_learning_off_an_individual_is_the_same_as_on_main(tmp_path):
+    """The twin run: the MCS identity script (readings, decisions, questions, a confirmed change, links, every forget
+    kind it has, a sweep) on main's code (HEAD_27, in a subprocess) and on this tree. Every compute, explain, decide
+    and table it reads is the same; the files differ by migration 28's objects, the rebuilt ledger's definition and the
+    schema version, and hold the same rows in every table main has."""
+    before, where = _head(tmp_path)
+    script = MCS_TESTS / "_identity_script.py"
+    before.run(where / "src", where, script, where / "main.sqlite", where / "main.json")
+    expected = json.loads((where / "main.json").read_text(encoding="utf-8"))
+    assert _load("_identity_script").run(tmp_path / "now.sqlite") == expected
+    old, new = _objects(where / "main.sqlite"), _objects(tmp_path / "now.sqlite")
+    assert {k for k in old if new.get(k) != old[k]} == {("table", "improvement_ledger")}
+    assert set(new) - set(old) == _added_28()
+    old_rows, new_rows = _rows(where / "main.sqlite"), _rows(tmp_path / "now.sqlite")
+    assert {t: new_rows[t] for t in old_rows if t != "meta"} == {t: old_rows[t] for t in old_rows if t != "meta"}
+    old_meta, new_meta = dict(r[1:] for r in old_rows["meta"]), dict(r[1:] for r in new_rows["meta"])
+    born, born_before = json.loads(new_meta.pop("birth")), json.loads(old_meta.pop("birth"))
+    assert (born.pop("schema_version"), born_before.pop("schema_version")) == (28, 27)
+    assert born == born_before and new_meta == old_meta
+    assert all(new_rows[t] == [] for t in schema.LEARNING_TABLES)
+
+
+def test_the_statements_of_28_run_again_on_a_file_that_has_them_and_change_nothing(tmp_path):
+    db, path = individual(tmp_path)
+    with store.write(db):
+        db.execute("INSERT INTO improvement_ledger(capability,level,change,evidence,generalisation,regressions,cost,"
+                   "reproducibility,decision,decided_by,created_at) VALUES('x',1,'c','{}','{}','{}','{}','{}',"
+                   "'retain','owner',?)", (T0,))
+    db.close()
+    objects, rows = _objects(path), _rows(path)
+    with closing(sqlite3.connect(path)) as raw:
+        raw.executescript("BEGIN IMMEDIATE;" + schema.MIGRATIONS[27] + ";COMMIT;")
+        assert raw.execute("SELECT name FROM sqlite_temp_master").fetchall() == []
+    assert _objects(path) == objects and _rows(path) == rows
+
+
+# ---- the rebuilt improvement ledger ---------------------------------------------------------------------------------
+
+def _ledger(db, decided_by):
+    db.execute("INSERT INTO improvement_ledger(capability,level,change,evidence,generalisation,regressions,cost,"
+               "reproducibility,decision,decided_by,created_at) VALUES('x',1,'c','{}','{}','{}','{}','{}','retain',"
+               "?,?)", (decided_by, T0))
+
+
+def test_the_ledger_takes_the_harness_owner_and_is_still_append_only(tmp_path):
+    db, _ = individual(tmp_path)
+    for who in schema.LEDGER_DECIDED_BY:
+        _ledger(db, who)
+    with pytest.raises(sqlite3.IntegrityError):
+        _ledger(db, "someone")
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        db.execute("UPDATE improvement_ledger SET decision='revert'")
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute("DELETE FROM improvement_ledger")
+    assert db.execute("SELECT count(*) FROM improvement_ledger").fetchone()[0] == 3
+    plan = " ".join(r[-1] for r in db.execute("EXPLAIN QUERY PLAN SELECT id FROM improvement_ledger WHERE "
+                                              "capability='x' ORDER BY id DESC"))
+    assert "improvement_ledger_capability" in plan
+
+
+# ---- what the database refuses ----------------------------------------------------------------------------------------
+
+@pytest.fixture
+def held(tmp_path):
+    """An individual with one decision, a trace with one scope, a gap with a reference, a candidate, a policy."""
+    db, _ = individual(tmp_path)
+    teach(db)
+    did = decide(db)
+    tid = trace(db, did, scopes=[{"scope_digest": "a" * 16, "scope_kind": "mechanism", "root_digest": None,
+                                  "stratum": "mechanism", "probability": 0.6}])
+    gid = gap(db, [("trace", tid)])
+    cid = record.propose(db, gid, destination="procedural", payload={"threshold": 0.5}, now=T0 + 300)
+    pid = record.add_policy(db, parameters=[1, 2.5], origin="fixed", now=T0, prediction={"gain": 1},
+                            rejection={"gain": 0})
+    yield db, {"decision": did, "trace": tid, "gap": gid, "candidate": cid, "policy": pid}
+    db.close()
+
+
+def _insert(db, table, row):
+    db.execute(f"INSERT INTO {table}({','.join(row)}) VALUES({','.join('?' * len(row))})", tuple(row.values()))
+
+
+def _trace_row(ids, **over):
+    return {"id": IDS["trace"], "epoch_digest": "b" * 16, "decision_id": ids["decision"], "state_version": 1,
+            "horizon": 1, "stratum": "s", "rule": "rules-v1", "features": "[1]", "allowed": '{"act":1}',
+            "action": "act", "confidence": 0.5, "issued_at": T0} | over
+
+
+def _gap_row(**over):
+    return {"id": IDS["gap"], "capability": "change_response", "stratum": "other", "cause": "undetermined",
+            "boundary_state_version": 1, "boundary_horizon": 1, "boundary_settled": 1, "boundary_wrong": 1,
+            "status": "open", "origin": "observed", "opened_at": T0, "updated_at": T0} | over
+
+
+def _candidate_row(ids, **over):
+    return {"id": IDS["candidate"], "capability": "change_response", "gap_id": ids["gap"], "generation": 0,
+            "lineage": json.dumps([ids["gap"]]), "destination": "procedural", "state": "proposed",
+            "created_at": T0, "updated_at": T0} | over
+
+
+BAD = [
+    ("learning_traces", lambda ids: _trace_row(ids, id="lt_xyz")),
+    ("learning_traces", lambda ids: _trace_row(ids, rule="rules-v9")),
+    ("learning_traces", lambda ids: _trace_row(ids, action="guess")),
+    ("learning_traces", lambda ids: _trace_row(ids, confidence=1.5)),
+    ("learning_traces", lambda ids: _trace_row(ids, features='["Ana"]')),
+    ("learning_traces", lambda ids: _trace_row(ids, features='[1, 2]')),                # not as json() writes it
+    ("learning_traces", lambda ids: _trace_row(ids, allowed='{"jump":1}')),
+    ("learning_traces", lambda ids: _trace_row(ids, outcome="right", outcome_source="harness", settled_at=T0,
+                                               elapsed=0, references_requested=0, questions_asked=0)),
+    ("learning_traces", lambda ids: _trace_row(ids, action="ask", outcome="confirmed", outcome_source="window",
+                                               settled_at=T0, elapsed=0, references_requested=0, questions_asked=0)),
+    ("learning_traces", lambda ids: _trace_row(ids, action="act", outcome="confirmed", outcome_source="owner",
+                                               settled_at=T0, elapsed=0, references_requested=0, questions_asked=0)),
+    ("learning_traces", lambda ids: _trace_row(ids, candidate_id=ids["candidate"])),    # only under learned-v1
+    ("learning_traces", lambda ids: _trace_row(ids, decision_id=999)),                   # a decision not held
+    ("learning_traces", lambda ids: _trace_row(ids, stratum="Ana's camera")),
+    ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16, "scope_kind": "word",
+                                           "root_digest": None, "stratum": "s", "probability": 0.5}),
+    ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16,
+                                           "scope_kind": "mechanism", "stratum": "s", "probability": 0.5,
+                                           "outcome": "wrong", "outcome_source": "window", "settled_at": T0}),
+    ("learning_trace_scopes", lambda ids: {"trace_id": IDS["trace"], "scope_digest": "c" * 16,
+                                           "scope_kind": "mechanism", "stratum": "s", "probability": 0.5}),
+    ("learning_gaps", lambda ids: _gap_row(cause="bad_luck")),
+    ("learning_gaps", lambda ids: _gap_row(status="done")),
+    ("learning_gaps", lambda ids: _gap_row(origin="harness")),
+    ("learning_gaps", lambda ids: _gap_row(capability="answer_questions")),
+    ("learning_gaps", lambda ids: _gap_row(status="invalidated")),                   # with no time it was
+    ("learning_gaps", lambda ids: _gap_row(stratum="s", cause="undetermined", id=IDS["gap"][:-1] + "f")
+     | {"stratum": "camera.moved", "cause": "poor_decision"}),                      # a second gap per cause
+    ("learning_gaps", lambda ids: _gap_row(next_values="[1]")),                       # values with no question
+    ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "evidence", "ref": "1"}),
+    ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "decision", "ref": "0999"}),
+    ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "decision", "ref": "999"}),     # not held
+    ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "trace", "ref": IMAGINED}),
+    ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "trace", "ref": ARTIFACT}),
+    ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "sleep_step", "ref": "slc_" + "1" * 32 + ":a:b:c"}),
+    ("learning_hypotheses", lambda ids: {"id": IDS["hypothesis"], "gap_id": ids["gap"], "label": "x", "prior": 2,
+                                         "predictions": "{}", "refutation": "{}", "status": "open",
+                                         "created_at": T0, "updated_at": T0}),
+    ("learning_hypotheses", lambda ids: {"id": IDS["hypothesis"], "gap_id": ids["gap"], "label": "x", "prior": 0.5,
+                                         "predictions": '{"replay":"Ana"}', "refutation": "{}", "status": "open",
+                                         "created_at": T0, "updated_at": T0}),
+    ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "dream",
+                                          "execution": "search", "verifier": "v1", "budget": "{}", "state": "planned",
+                                          "created_at": T0, "updated_at": T0}),
+    ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
+                                          "execution": "search", "verifier": "v1", "budget": '{"note":null}',
+                                          "state": "planned", "created_at": T0, "updated_at": T0}),
+    ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
+                                          "execution": "search", "verifier": "v1", "budget": "{}", "state": "done",
+                                          "created_at": T0, "updated_at": T0}),             # done with no end
+    ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
+                                          "execution": "search", "verifier": "v1", "budget": "{}",
+                                          "state": "planned", "cycle_id": "slc_" + "9" * 32, "substep": 1,
+                                          "created_at": T0, "updated_at": T0}),             # a cycle not held
+    ("learning_candidates", lambda ids: _candidate_row(ids, state="active")),             # never adopted
+    ("learning_candidates", lambda ids: _candidate_row(ids, destination="weights")),
+    ("learning_candidates", lambda ids: _candidate_row(ids, decided_by="harness")),
+    ("learning_candidates", lambda ids: _candidate_row(ids, lineage="[]")),
+    ("learning_candidates", lambda ids: _candidate_row(ids, generation=1)),               # no parent
+    ("learning_candidates", lambda ids: _candidate_row(ids, parent_id=ids["candidate"], generation=1,
+                                                       lineage=json.dumps(sorted([ids["gap"], IDS["gap"]])))),
+    ("learning_candidates", lambda ids: _candidate_row(ids, payload='{"text":"Ana"}')),
+    ("learning_candidates", lambda ids: _candidate_row(ids, lineage=json.dumps([IMAGINED]))),
+    ("learning_uses", lambda ids: {"decision_id": ids["decision"], "candidate_id": ids["candidate"],
+                                   "trace_id": ids["trace"], "rules_action": "act", "taken_action": "act",
+                                   "at": T0}),
+    ("learning_uses", lambda ids: {"decision_id": ids["decision"], "candidate_id": IDS["candidate"],
+                                   "trace_id": ids["trace"], "rules_action": "act", "taken_action": "defer",
+                                   "at": T0}),
+    ("learning_policies", lambda ids: {"id": IDS["policy"], "generation": 0, "parameters": '["a"]',
+                                       "origin": "fixed", "state": "proposed", "created_at": T0, "updated_at": T0}),
+    ("learning_policies", lambda ids: {"id": IDS["policy"], "generation": 0, "parameters": "[1]", "origin": "magic",
+                                       "state": "proposed", "created_at": T0, "updated_at": T0}),
+    ("learning_policies", lambda ids: {"id": IDS["policy"], "generation": 0, "parameters": "[1]", "origin": "fixed",
+                                       "state": "active", "created_at": T0, "updated_at": T0}),
+    ("learning_policies", lambda ids: {"id": IDS["policy"], "generation": 1, "parameters": "[1]", "origin": "fixed",
+                                       "state": "proposed", "created_at": T0, "updated_at": T0}),
+]
+
+
+@pytest.mark.parametrize("table, row", BAD, ids=[f"{t}-{i}" for i, (t, _) in enumerate(BAD)])
+def test_every_check_and_trigger_refuses_what_it_names(held, table, row):
+    db, ids = held
+    before = db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+    with pytest.raises(sqlite3.IntegrityError):
+        _insert(db, table, row(ids))
+    assert db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == before
+
+
+def test_a_learning_record_holds_numbers_and_fixed_words_only(held):
+    """No column holds text of the owner's records: a JSON value of strings that are not fixed words, of a null, of
+    keys that are not fixed words, of a key written twice, deeper than four levels, is refused, through record.py and
+    straight through SQL; the same value of numbers and fixed words is taken."""
+    db, ids = held
+    for bad in ({"note": "Ana's camera"}, {"x": None}, {"Ana": 1}, {"a": {"b": {"c": {"d": {"e": 1}}}}}):
+        with pytest.raises(sqlite3.IntegrityError):
+            record.add_experiment(db, ids["gap"], kind="replay", execution="search", design=bad, verifier="v1",
+                                  budget={"decisions": 10}, now=T0)
+    with pytest.raises(sqlite3.IntegrityError):
+        _insert(db, "learning_experiments", {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
+                                             "execution": "search", "verifier": "v1", "budget": '{"a":1,"a":2}',
+                                             "state": "planned", "created_at": T0, "updated_at": T0})
+    eid = record.add_experiment(db, ids["gap"], kind="replay", execution="search", verifier="v1", now=T0,
+                                design={"seed": 7, "variants": ["camera.moved"], "control": {"arm": "rules-v1"}},
+                                budget={"decisions": 10})
+    record.start_experiment(db, eid, T0 + 1)
+    with pytest.raises(sqlite3.IntegrityError):
+        record.finish_experiment(db, eid, cost={"cpu": "a lot of it"}, result={"gain": 1}, result_word="as_predicted",
+                                 now=T0 + 2)
+    record.finish_experiment(db, eid, cost={"cpu_seconds": 1.5}, result={"gain": 0.1}, result_word="as_predicted",
+                             now=T0 + 2)
+    with pytest.raises(sqlite3.IntegrityError, match="written once"):
+        db.execute("UPDATE learning_experiments SET result='{\"gain\":2}' WHERE id=?", (eid,))
+    with pytest.raises(ValidationError):
+        record.add_policy(db, parameters=[1] * 33, origin="fixed", now=T0)
+    with pytest.raises(sqlite3.IntegrityError):
+        _insert(db, "learning_policies", {"id": IDS["policy"], "generation": 0, "parameters": json.dumps([1] * 33),
+                                          "origin": "fixed", "state": "proposed", "created_at": T0, "updated_at": T0})
+    for table in schema.LEARNING_TABLES:              # no text column of any table but fixed words, ids and JSON
+        for _, name, kind, *_ in db.execute(f"PRAGMA table_info({table})"):
+            assert kind in ("TEXT", "REAL", "INTEGER"), (table, name)
+
+
+def test_states_move_only_along_their_tables(held):
+    db, ids = held
+    with pytest.raises(sqlite3.IntegrityError, match="a gap does not move that way"):
+        db.execute("UPDATE learning_gaps SET status='adopted' WHERE id=?", (ids["gap"],))
+    with pytest.raises(sqlite3.IntegrityError, match="a candidate does not move that way"):
+        db.execute("UPDATE learning_candidates SET state='active', rule_word='eligible', decided_by='owner', "
+                   "decided_at=? WHERE id=?", (T0, ids["candidate"]))
+    with pytest.raises(sqlite3.IntegrityError, match="a learning policy does not move that way"):
+        db.execute("UPDATE learning_policies SET state='retired' WHERE id=?", (ids["policy"],))
+    db.execute("UPDATE learning_gaps SET status='invalidated', invalidated_at=? WHERE id=?", (T0 + 400, ids["gap"]))
+    with pytest.raises(sqlite3.IntegrityError, match="a gap does not move that way"):
+        db.execute("UPDATE learning_gaps SET status='open', invalidated_at=NULL WHERE id=?", (ids["gap"],))
+    with pytest.raises(sqlite3.IntegrityError, match="never rewritten"):
+        db.execute("UPDATE learning_gaps SET cause='tool_failure' WHERE id=?", (ids["gap"],))
+    with pytest.raises(sqlite3.IntegrityError, match="never rewritten"):
+        db.execute("UPDATE learning_traces SET action='defer' WHERE id=?", (ids["trace"],))
+    with pytest.raises(sqlite3.IntegrityError, match="never rewritten"):
+        db.execute("UPDATE learning_refs SET ref='1'")
+
+
+def test_at_most_one_candidate_is_active_and_it_is_never_deleted(held):
+    db, ids = held
+    record.judge(db, ids["candidate"], training={}, divergence=0, test={}, rule_word="eligible", now=T0 + 310)
+    other = record.propose(db, ids["gap"], destination="semantic", payload={}, now=T0 + 320)
+    record.judge(db, other, training={}, divergence=0, test={}, rule_word="eligible", now=T0 + 321)
+    record.activate(db, ids["candidate"], T0 + 330)
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute("UPDATE learning_candidates SET state='active', decided_by='owner', decided_at=? WHERE id=?",
+                   (T0 + 340, other))
+    with pytest.raises(sqlite3.IntegrityError, match="never deleted"):
+        db.execute("DELETE FROM learning_candidates WHERE id=?", (ids["candidate"],))
+
+
+def test_a_row_is_never_replaced(held):
+    db, ids = held
+    for table, key in (("learning_traces", ("id", ids["trace"])), ("learning_gaps", ("id", ids["gap"])),
+                       ("learning_candidates", ("id", ids["candidate"])), ("learning_policies", ("id", ids["policy"]))):
+        row = dict(zip([c[1] for c in db.execute(f"PRAGMA table_info({table})")],
+                       db.execute(f"SELECT * FROM {table} WHERE {key[0]}=?", (key[1],)).fetchone()))
+        with pytest.raises(sqlite3.IntegrityError, match="never written twice"):
+            db.execute(f"INSERT OR REPLACE INTO {table}({','.join(row)}) VALUES({','.join('?' * len(row))})",
+                       tuple(row.values()))
+        with pytest.raises(sqlite3.IntegrityError, match="never written twice"):
+            db.execute(f"UPDATE {table} SET rowid=rowid+100 WHERE {key[0]}=?", (key[1],))
+
+
+def test_an_unrefuted_outcome_may_become_wrong_once_before_it_is_final(held):
+    db, ids = held
+    scope = db.execute("SELECT scope_digest FROM learning_trace_scopes").fetchone()[0]
+    record.settle_scope(db, ids["trace"], scope, outcome="unrefuted", at=T0 + 10, final_at=T0 + 100)
+    with pytest.raises(sqlite3.IntegrityError, match="settled once"):              # after it is final
+        db.execute("UPDATE learning_trace_scopes SET outcome='wrong', outcome_source='owner', settled_at=?",
+                   (T0 + 101,))
+    with pytest.raises(sqlite3.IntegrityError, match="written once"):
+        db.execute("UPDATE learning_trace_scopes SET final_at=?", (T0 + 200,))
+    record.settle_scope(db, ids["trace"], scope, outcome="wrong", at=T0 + 50)
+    assert db.execute("SELECT outcome, outcome_source FROM learning_trace_scopes").fetchone() == ("wrong", "owner")
+    with pytest.raises(sqlite3.IntegrityError, match="settled once"):
+        db.execute("UPDATE learning_trace_scopes SET outcome='unrefuted', outcome_source='window'")
+    with pytest.raises(sqlite3.IntegrityError, match="settled once"):
+        db.execute("UPDATE learning_trace_scopes SET settled_at=?", (T0 + 60,))

@@ -416,7 +416,11 @@ def _as_schema_10(db):
     """Put a live individual back at schema 10: web_forgotten with the v10 kind CHECK (no voice kind), and without
     migration 12's node keys, enrolments and nonces, migration 13's retired keys or migration 14's consolidated
     readings (nor the MCS tables of 22 and 23, whose triggers name the consolidated readings, and one of which
-    migration 24 adds a column to)."""
+    migration 24 adds a column to; nor the learning record of 28, whose triggers name the MCS predictions)."""
+    learning = db.execute("SELECT type, name FROM sqlite_master WHERE name LIKE 'learning^_%' ESCAPE '^' AND type "
+                          "IN ('trigger','table') ORDER BY type DESC").fetchall()
+    db.executescript("BEGIN IMMEDIATE; " + "".join(f"DROP {kind.upper()} IF EXISTS {name}; " for kind, name in learning)
+                     + "COMMIT;")
     db.executescript("BEGIN IMMEDIATE; DROP TABLE mcs_refs; DROP TABLE mcs_predictions; DROP TABLE mcs_profiles; "
                      "DROP TABLE mcs_proposals; DROP TABLE mcs_deficiencies; DROP TABLE mcs_holds; "
                      "DROP TABLE mcs_counts; "
