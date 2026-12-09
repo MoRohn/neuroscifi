@@ -2,7 +2,7 @@
 // builder: every form over one report per form (tests/presence/answer_frame_fixtures.py, the console's task and the
 // Pocket server's own shape of it), hostile inputs, broken responses and throwing helpers (today's report: null),
 // the cautions' fold rule, and a scan of the module for markup and code APIs.
-// Usage: node tests/js/answer_frame_check.mjs FIXTURES.json [CORPUS.json]
+// Usage: node tests/presence/answer_frame_check.mjs FIXTURES.json [CORPUS.json]
 //   FIXTURES.json  {name: {console, pocket, want}} (written by tests/presence/test_answer_frame.py)
 //   CORPUS.json    the rows of scripts/ui/answer_corpus.py (optional): every report drawn on both surfaces
 import assert from 'node:assert/strict';

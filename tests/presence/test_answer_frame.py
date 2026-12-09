@@ -12,7 +12,7 @@ from neuroscifi.pocket.server import task_detail
 import answer_frame_fixtures as F
 
 ROOT = Path(__file__).resolve().parents[2]
-CHECK = ROOT / "tests" / "js" / "answer_frame_check.mjs"
+CHECK = ROOT / "tests" / "presence" / "answer_frame_check.mjs"
 MODULE = ROOT / "src" / "neuroscifi" / "presence" / "web" / "answer-frame.mjs"
 
 
