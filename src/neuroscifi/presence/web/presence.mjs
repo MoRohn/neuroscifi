@@ -407,5 +407,8 @@ export function expose(presence) {
     frames: () => ({ intervals: presence.player.stats.intervals.slice(), scriptMs: presence.player.stats.scriptMs.slice() }),
     intent: () => JSON.parse(JSON.stringify(presence.intent)),
     scene: () => ({ concept: presence.scene?.concept, tier: presence.scene?.tier, fallbackReason: presence.scene?.fallbackReason ?? null, blend: presence.scene?.blend ?? null }),
+    // the engine's rig (each channel's value and target), each slot's role, and how many slots wait for their start
+    motion: () => ({ rig: presence.engine.rigState(), roles: Object.fromEntries([...presence.engine.slots].map(([n, s]) => [n, s.role])),
+      waiting: [...presence.engine.slots.values()].filter((s) => s.pending).length }),
   };
 }

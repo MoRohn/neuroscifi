@@ -40,7 +40,9 @@ export function finalize(comp, sizeName = 'normal') {
     slots[name] = { pts, closed: s.shape.closed, tone: s.tone, width: s.width, fill: s.fill, dash: s.dash,
       anims: s.anims, cx, cy, visible: !keep || keep.includes(name) };
   }
-  return { id: comp.id, tier: comp.tier, breathe: comp.breathe, slots, template: comp.template ?? null, blend: comp.blend ?? null };
+  // held: the object slots that move with the body (motion.mjs), only those the scene draws
+  const held = (Array.isArray(comp.held) ? comp.held : []).filter((name) => slots[name]);
+  return { id: comp.id, tier: comp.tier, breathe: comp.breathe, slots, held, template: comp.template ?? null, blend: comp.blend ?? null };
 }
 
 // Slots a blend accent may take, in order: m3 and a1 stay visible at the compact size; m5 and a3 are the overlays'.
@@ -67,7 +69,9 @@ function withOverlays(comp, intent) {
   // m5 and a3 belong to the overlay whenever one is due: a composition's own mark there gives way, so a question
   // mark, a "!" or a broken ring is always whole, and background work always shows its dot
   if (overlay) Object.assign(slots, overlay);
-  return { ...comp, slots, blend: accent ? blend.id : null };
+  // a slot the overlay took is the overlay's mark, no longer one the body holds
+  const held = (Array.isArray(comp.held) ? comp.held : []).filter((name) => !overlay || !(name in overlay));
+  return { ...comp, slots, held, blend: accent ? blend.id : null };
 }
 
 const conceptOf = (intent) => (typeof intent.concept === 'string' && intent.concept ? intent.concept : 'present');

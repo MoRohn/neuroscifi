@@ -1,7 +1,8 @@
 // Tier A: curated canonical compositions (docs/presence/VISUAL_DESIGN_SYSTEM.md). The six entity states and the
 // twelve doodles follow docs/assets/presence/reference-*.png (style and complexity ceiling), plus five system
 // compositions in the same grammar (asking, error, waiting, recovering, disconnected).
-// A composition is { id, tier, breathe, slots: { slotName: { shape, tone, width, fill, dash, anims } } }.
+// A composition is { id, tier, breathe, held, slots: { slotName: { shape, tone, width, fill, dash, anims } } }; held
+// names the object slots that move with the body (none of today's compositions holds one).
 import * as g from './geometry.mjs';
 
 const S = (shape, tone = 'ink', o = {}) => ({ shape, tone, width: o.width ?? 'bold', fill: !!o.fill, dash: !!o.dash,
@@ -235,5 +236,5 @@ export function composition(name) {
   const make = Object.hasOwn(CANONICAL, name) ? CANONICAL[name] : Object.hasOwn(SYSTEM, name) ? SYSTEM[name] : null;
   if (!make) return null;
   const c = make();
-  return { id: name, tier: CANONICAL[name] ? 'A' : 'A-system', breathe: !!c.breathe, slots: c.slots };
+  return { id: name, tier: CANONICAL[name] ? 'A' : 'A-system', breathe: !!c.breathe, held: Array.isArray(c.held) ? [...c.held] : [], slots: c.slots };
 }

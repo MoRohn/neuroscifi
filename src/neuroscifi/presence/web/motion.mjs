@@ -4,8 +4,10 @@
 // grow out of a point and shapes that leave shrink into one (an intermediate abstraction, not a crossfade).
 // Continuous motion (orbits, scanning, audio level) is applied to the targets, never to positions.
 // On top of the physics sits the life layer (LIFE below): a continuous field added at display time, so the entity is
-// never frozen while it is on screen, yet the springs keep their settling and no-snapping guarantees.
-import { SLOTS, BUDGET, pointsFor } from './contracts.mjs';
+// never frozen while it is on screen, yet the springs keep their settling and no-snapping guarantees. Beside it sits
+// the pose rig (RIG below), also at display time. A slot whose definition did not change keeps its animation phase,
+// its decay age and its alignment across a re-plan, and every slot has the spring and start delay of its role (ROLES).
+import { SLOTS, BUDGET, HOLDABLE, pointsFor } from './contracts.mjs';
 import { align, collapsed, centroid, bbox } from './geometry.mjs';
 
 const TAU = Math.PI * 2;
@@ -33,11 +35,55 @@ const ENV0 = () => ({ act: 0, lvl: 0, amp: 0, bAmp: 0, breath: 0, ph: [0, 1.7, 3
   ax: 50, ay: 88, bcx: 50, bcy: 55, rb: 30, want: null });
 const finite = (v, fallback = 0) => (Number.isFinite(v) ? v : fallback);
 
+// Overlapping action (docs/presence/MOTION_ENGINE.md §Overlapping action): on a change each slot starts after the
+// delay of its role, on its own spring, so a change reads as one creature moving: the eyes first, then the body, then
+// what it holds, then what stands, the sparks last and softest. The whole stagger is under 200 ms. The delay holds
+// back the new target only: until then the spring keeps following the old one, so nothing stops or jumps.
+export const ROLES = Object.freeze({
+  eyes: Object.freeze({ delay: 0, stiffness: 150, damping: 0.8 }),
+  body: Object.freeze({ delay: 0.025, stiffness: 140, damping: 0.8 }),
+  held: Object.freeze({ delay: 0.05, stiffness: 135, damping: 0.78 }),
+  standing: Object.freeze({ delay: 0.08, stiffness: 125, damping: 0.8 }),
+  spark: Object.freeze({ delay: 0.13, stiffness: 95, damping: 0.86 }),
+});
+const MAX_DELAY = Math.max(...Object.values(ROLES).map((r) => r.delay));
+export function roleOf(name, held = []) {
+  if (name === 'eyeL' || name === 'eyeR') return 'eyes';
+  if (name === 'body') return 'body';
+  if (HOLDABLE.includes(name) && held.includes(name)) return 'held';
+  return name[0] === 'a' ? 'spark' : 'standing';
+}
+// What defines a planned slot: its points, outline, look and animations with their parameters. Equal keys: the
+// slot did not change, and a re-plan leaves it alone.
+export function slotKey(slot) {
+  return `${slot.closed}|${slot.tone}|${slot.width}|${slot.fill}|${slot.dash}|${JSON.stringify(slot.anims ?? [])}|${Array.prototype.join.call(slot.pts)}`;
+}
+
+// The pose rig (docs/presence/MOTION_ENGINE.md §Pose rig): display-time channels, each on its own spring, set by
+// pose() and eased back to rest when released. Hard limits: the figure's scale within ±8 % (squash keeps the area:
+// x·(1+q), y/(1+q)), lean within ±8° about the ground contact, travel within 8 units. Eye channels: eyeX/eyeY move
+// the eye pair within 3 units, eyeOpen scales its height (1 as drawn, 0 shut), eyeWide adds up to ±25 % of height.
+// vmax: the fastest a channel may change, per second.
+export const RIG = Object.freeze({
+  shiftX: Object.freeze({ rest: 0, lo: -8, hi: 8, stiffness: 160, damping: 0.75, vmax: 60 }),
+  shiftY: Object.freeze({ rest: 0, lo: -8, hi: 8, stiffness: 160, damping: 0.75, vmax: 60 }),
+  lean: Object.freeze({ rest: 0, lo: -8, hi: 8, stiffness: 160, damping: 0.7, vmax: 40 }),          // degrees
+  squash: Object.freeze({ rest: 0, lo: -0.074, hi: 0.074, stiffness: 220, damping: 0.6, vmax: 0.6 }),
+  eyeX: Object.freeze({ rest: 0, lo: -3, hi: 3, stiffness: 260, damping: 0.85, vmax: 40 }),
+  eyeY: Object.freeze({ rest: 0, lo: -3, hi: 3, stiffness: 260, damping: 0.85, vmax: 40 }),
+  eyeOpen: Object.freeze({ rest: 1, lo: 0, hi: 1, stiffness: 900, damping: 1, vmax: 14 }),
+  eyeWide: Object.freeze({ rest: 0, lo: -0.25, hi: 0.25, stiffness: 260, damping: 0.8, vmax: 3 }),
+});
+export const RIG_TRAVEL = 8;      // |(shiftX, shiftY)| at most, viewBox units
+export const RIG_EYE_TRAVEL = 3;  // |(eyeX, eyeY)| at most
+const RIG_ENTRIES = Object.entries(RIG);
+const RIG0 = () => Object.fromEntries(RIG_ENTRIES.map(([k, c]) => [k, { v: c.rest, vel: 0, target: c.rest, hold: 0 }]));
+// keep the vector (a[f], b[f]) of two channels within a radius (the travel limits), scaling both parts alike
+const within = (a, b, f, r) => { const m = Math.hypot(a[f], b[f]); if (m > r) { a[f] = (a[f] * r) / m; b[f] = (b[f] * r) / m; } };
+
 export class MotionEngine {
-  constructor({ stiffness = 140, damping = 0.8 } = {}) {
-    this.k = stiffness;
-    this.c = 2 * damping * Math.sqrt(stiffness);
-    this.slots = new Map();
+  constructor() {
+    this.slots = new Map();   // each slot's spring comes from its role (ROLES)
     this.energy = 1;
     this.level = null;
     this.reduced = false;
@@ -51,11 +97,16 @@ export class MotionEngine {
     this.dim = false;          // disconnected or not yet known: a faint breath and a low light, no attention
     this.stepNo = 0;
     this.env = ENV0();
+    this.rig = RIG0();
+    this.rigOn = false;        // some rig channel is away from rest (display work only then)
+    this.eyeRigOn = false;
     SLOTS.forEach((name, i) => {
-      const n = pointsFor(name) * 2;
+      const n = pointsFor(name) * 2, role = roleOf(name), R = ROLES[role];
       this.slots.set(name, { name, index: i, pos: null, vel: new Float64Array(n), base: null, target: new Float64Array(n),
-        disp: new Float64Array(n), lifeAt: -1, closed: false, opacity: 0, opTarget: 0, anims: [], animState: [],
-        tone: 'ink', width: 'bold', fill: false, dash: false, cx: 50, cy: 50 });
+        disp: new Float64Array(n), alt: null, lifeAt: -1, closed: false, opacity: 0, opTarget: 0, anims: [], animState: [],
+        tone: 'ink', width: 'bold', fill: false, dash: false, cx: 50, cy: 50,
+        key: null, bornAt: 0, pending: null, goAt: Infinity, role, k: R.stiffness, c: 2 * R.damping * Math.sqrt(R.stiffness),
+        holdT: 0, holdW: 0 });
     });
   }
 
@@ -78,7 +129,32 @@ export class MotionEngine {
     const e = this.env;
     e.swayT = e.sway = e.swayV = 0; e.squash = e.squashV = 0; e.rippleA = 0; e.rippleT = 0;
     this.release(); e.gx = e.gy = 0;
+    this.rig = RIG0(); this.rigOn = this.eyeRigOn = false;
   }
+
+  // The pose rig: set the targets of some channels (others keep theirs), clamped to the hard limits; after `hold`
+  // seconds each named channel eases back to rest. Ignored while the life layer is off (reduced motion) or dim, like
+  // every other input. Returns whether any channel was set (non-finite targets are skipped). hold: seconds, Infinity
+  // (the default) until relax() or a new pose; anything not a number of seconds releases at once.
+  pose(targets = {}, opts) {
+    if (!this.alive || this.dim || !targets || typeof targets !== 'object') return false;
+    const { hold = Infinity } = opts ?? {};
+    const h = hold === Infinity ? Infinity : Number.isFinite(hold) ? Math.max(0, hold) : 0;
+    let took = false;
+    for (const [name, c] of RIG_ENTRIES) {
+      const want = targets[name];
+      if (!Number.isFinite(want)) continue;
+      const ch = this.rig[name];
+      ch.target = clamp(want, c.lo, c.hi); ch.hold = h; took = true;
+    }
+    const r = this.rig;
+    within(r.shiftX, r.shiftY, 'target', RIG_TRAVEL);
+    within(r.eyeX, r.eyeY, 'target', RIG_EYE_TRAVEL);
+    return took;
+  }
+  relax() { for (const [name, c] of RIG_ENTRIES) { this.rig[name].target = c.rest; this.rig[name].hold = 0; } }
+  // Read-only view of the rig: each channel's value and target.
+  rigState() { return Object.fromEntries(Object.entries(this.rig).map(([k, ch]) => [k, { value: ch.v, target: ch.target }])); }
 
   // What to draw for a slot: the physics position plus the life field computed in the latest step.
   view(s) { return this.alive && s.lifeAt === this.stepNo ? s.disp : s.pos; }
@@ -86,10 +162,15 @@ export class MotionEngine {
   // Glow of the light halo, 0..1: the activity, the voice, a stage change; a slow breath at rest.
   glow() { return this.alive ? clamp(this.env.glow + 0.05 * Math.sin(this.env.breath), 0, 1) : 0.55; }
 
-  // Assign a planned scene. instant: jump (reduced motion, first paint).
+  // Assign a planned scene. instant: jump (reduced motion, first paint). A slot whose definition (slotKey) did not
+  // change is left alone: its animation phase, decay age and alignment carry on. A changed slot takes its new
+  // definition after its role's delay (none when instant or reduced); a newer scene inside the delay replaces what
+  // is waiting without moving the start later.
   setScene(scene, { t = 0, instant = false } = {}) {
     this.scene = scene;
     this.sceneAt = t;
+    const held = Array.isArray(scene.held) ? scene.held : [];
+    const now = instant || this.reduced;
     const body = scene.slots.body;
     if (body?.pts) {   // the life layer breathes about the ground contact and deforms about the body's centre
       const [x0, y0, x1, y1] = bbox(body.pts);
@@ -102,27 +183,15 @@ export class MotionEngine {
     for (const [name, s] of this.slots) {
       const next = scene.slots[name];
       const show = !!next && next.visible !== false;
-      if (show) {
-        if (!s.pos) {
-          s.pos = collapsed(pointsFor(name), next.cx, next.cy);   // appear: grow out of a point
-          s.vel.fill(0);
-        }
-        s.base = align(s.pos, next.pts, next.closed);
-        s.closed = next.closed;
-        s.opTarget = 1;
-        s.tone = next.tone; s.width = next.width; s.dash = next.dash;
-        s.fillWanted = next.fill;
-        if (s.opacity < 0.05) s.fill = next.fill;
-        s.anims = next.anims ?? [];
-        s.animState = s.anims.map(() => ({ phase: 0 }));
-        s.cx = next.cx; s.cy = next.cy;
-      } else if (s.pos) {
-        const [cx, cy] = centroid(s.pos);
-        s.base = collapsed(pointsFor(name), cx, cy);                // leave: shrink into a point
-        s.opTarget = 0;
-        s.anims = []; s.animState = [];
-        s.fillWanted = false;
-      }
+      const key = show ? slotKey(next) : null;
+      const role = roleOf(name, held), R = ROLES[role];
+      if (key === s.key) { s.pending = null; s.goAt = Infinity; this._role(s, role); }   // unchanged: nothing restarts
+      else if (now || R.delay <= 0) { s.pending = null; s.goAt = Infinity; this._role(s, role); this._commit(s, show ? next : null, key, t); }
+      else if (!s.pending || s.pending.key !== key) {
+        s.pending = { next: show ? next : null, key, role };                 // the role switches with its definition
+        s.goAt = Math.min(s.goAt, t + R.delay);                               // a newer scene never starts later
+      } else s.pending.role = role;
+      if (now) s.holdW = s.holdT;
       s.lifeAt = -1;
       if (instant && s.base) {
         s.pos = Float64Array.from(s.base);
@@ -134,6 +203,40 @@ export class MotionEngine {
     }
   }
 
+  // A slot's role: its spring, and whether it moves with the body.
+  _role(s, role) {
+    const R = ROLES[s.role = role];
+    s.k = R.stiffness; s.c = 2 * R.damping * Math.sqrt(R.stiffness);
+    s.holdT = role === 'held' ? 1 : 0;
+  }
+
+  // A slot takes a new definition (next) or leaves (next null) at time t: only its targets change.
+  _commit(s, next, key, t) {
+    s.key = key;
+    s.bornAt = t;   // the slot's own decay clock
+    if (next) {
+      if (!s.pos) {
+        s.pos = collapsed(pointsFor(s.name), next.cx, next.cy);   // appear: grow out of a point
+        s.vel.fill(0);
+      }
+      s.base = align(s.pos, next.pts, next.closed);
+      s.closed = next.closed;
+      s.opTarget = 1;
+      s.tone = next.tone; s.width = next.width; s.dash = next.dash;
+      s.fillWanted = next.fill;
+      if (s.opacity < 0.05) s.fill = next.fill;
+      s.anims = next.anims ?? [];
+      s.animState = s.anims.map(() => ({ phase: 0 }));
+      s.cx = next.cx; s.cy = next.cy;
+    } else if (s.pos) {
+      const [cx, cy] = centroid(s.pos);
+      s.base = collapsed(pointsFor(s.name), cx, cy);                // leave: shrink into a point
+      s.opTarget = 0;
+      s.anims = []; s.animState = [];
+      s.fillWanted = false;
+    }
+  }
+
   animatedSlots() {
     let n = 0;
     for (const s of this.slots.values()) if (s.opTarget > 0 && s.anims.length) n++;
@@ -142,10 +245,13 @@ export class MotionEngine {
 
   // True while some visible slot has motion with a real amplitude (decayed motion and level-driven motion without a
   // measured level do not count), so a settled, still scene stops the frame loop.
+  // Each slot's decay counts from when it took its definition (bornAt), so a re-plan that leaves it alone does not
+  // start its decay again. A definition still waiting for its start counts as motion.
   hasContinuousMotion(t = this.sceneAt) {
     if (this.reduced) return false;
-    const age = t - this.sceneAt;
     for (const s of this.slots.values()) {
+      if (s.pending) return true;
+      const age = t - s.bornAt;
       if (s.opTarget > 0 && s.anims.some((a) => !(a.drive === 'level' && this.level === null)
           && !(a.decay && Math.exp(-age / a.decay) < 0.01))) return true;
     }
@@ -158,7 +264,7 @@ export class MotionEngine {
     out.set(base);
     if (this.reduced || !s.anims.length) return out;
     const E = this.energy;
-    const age = t - this.sceneAt;
+    const age = t - s.bornAt;
     s.anims.forEach((a, i) => {
       const st = s.animState[i];
       const decay = a.decay ? Math.exp(-age / a.decay) : 1;
@@ -203,6 +309,14 @@ export class MotionEngine {
     this.stepNo++;
     if (alive) this._life(dt);
     for (const s of this.slots.values()) {
+      // a waiting definition starts at its time (at once under reduced motion, or when the clocks disagree)
+      if (s.pending && (this.reduced || t >= s.goAt || s.goAt - t > MAX_DELAY + 0.25)) {
+        this._role(s, s.pending.role);
+        this._commit(s, s.pending.next, s.pending.key, t);
+        s.pending = null; s.goAt = Infinity;
+      }
+      if (s.pending) moving = true;
+      s.holdW = alive ? s.holdW + (s.holdT - s.holdW) * Math.min(1, dt * 8) : s.holdT;   // held or not, eased
       if (!s.pos) continue;
       const target = this._target(s, t, dt);
       if (this.reduced) {
@@ -210,11 +324,11 @@ export class MotionEngine {
         if (s.opTarget === 0) s.pos = null;
         continue;
       }
-      const p = s.pos, v = s.vel;
+      const p = s.pos, v = s.vel, k = s.k, c = s.c;
       let maxD = 0, maxV = 0;
       for (let j = 0; j < subs; j++) {
         for (let i = 0; i < p.length; i++) {
-          let a = this.k * (target[i] - p[i]) - this.c * v[i];
+          let a = k * (target[i] - p[i]) - c * v[i];
           if (a > amax) a = amax; else if (a < -amax) a = -amax;
           let vi = v[i] + a * h;
           if (vi > vmax) vi = vmax; else if (vi < -vmax) vi = -vmax;
@@ -281,8 +395,38 @@ export class MotionEngine {
       this.excited = false;
       return;
     }
+    const rigMoving = this._rigStep(d);
     this.excited = Math.abs(e.tx - e.gx) + Math.abs(e.ty - e.gy) > 0.004 || Math.abs(e.swayV) > 0.2 || Math.abs(e.sway - e.swayT) > 0.02
-      || Math.abs(e.swayT) > 0.02 || Math.abs(e.squashV) > 0.05 || Math.abs(e.squash) > 0.005 || e.rippleA > 0 || e.lvl > 0.01;
+      || Math.abs(e.swayT) > 0.02 || Math.abs(e.squashV) > 0.05 || Math.abs(e.squash) > 0.005 || e.rippleA > 0 || e.lvl > 0.01 || rigMoving;
+  }
+
+  // The pose rig's springs, sub-stepped like the physics, each channel's speed limited and its value kept inside its
+  // hard limits. A held channel goes back to rest when its hold runs out; while dim every channel goes back to rest.
+  // Returns whether any channel still moves.
+  _rigStep(d) {
+    if (this.dim) this.relax();
+    const r = this.rig, subs = Math.max(1, Math.ceil(d * 120)), h = d / subs;
+    let moving = false;
+    for (const [name, c] of RIG_ENTRIES) {
+      const ch = r[name];
+      if (ch.target !== c.rest && ch.hold !== Infinity && (ch.hold -= d) <= 0) ch.target = c.rest;
+      if (ch.v === ch.target && ch.vel === 0) continue;
+      const k = c.stiffness, damp = 2 * c.damping * Math.sqrt(k);
+      for (let j = 0; j < subs; j++) {
+        ch.vel = clamp(ch.vel + (k * (ch.target - ch.v) - damp * ch.vel) * h, -c.vmax, c.vmax);
+        const v = ch.v + ch.vel * h;
+        ch.v = clamp(v, c.lo, c.hi);
+        if (ch.v !== v) ch.vel = 0;
+      }
+      const span = c.hi - c.lo;
+      if (Math.abs(ch.target - ch.v) < 1e-5 * span && Math.abs(ch.vel) < 1e-4 * span) { ch.v = ch.target; ch.vel = 0; }
+      else moving = true;
+    }
+    within(r.shiftX, r.shiftY, 'v', RIG_TRAVEL);
+    within(r.eyeX, r.eyeY, 'v', RIG_EYE_TRAVEL);
+    this.rigOn = r.shiftX.v !== 0 || r.shiftY.v !== 0 || r.lean.v !== 0 || r.squash.v !== 0;
+    this.eyeRigOn = r.eyeX.v !== 0 || r.eyeY.v !== 0 || r.eyeOpen.v !== 1 || r.eyeWide.v !== 0;
+    return moving;
   }
 
   // The drawn scroll offset: soft limits (no hard stop, so nothing sticks at a bound).
@@ -311,16 +455,55 @@ export class MotionEngine {
     }
     const lean = e.gx * e.rb * LIFE.gazeLean, swell = LIFE.levelSwell * e.lvl * clamp(this.vigor, 0, 1.6);
     if (body || eye) {
-      const b = e.bAmp * Math.sin(e.breath), q = e.squash * 0.035;
-      if (swell > 0) scale(out, e.bcx, e.bcy, 1 + swell, 1 + swell);
-      scale(out, e.ax, e.ay, 1 - 0.55 * b + 0.8 * q, 1 + b - q);
-      translate(out, lean, this._sway());
-      if (eye) translate(out, e.gx * e.rb * LIFE.gazeEye, 0.7 * e.gy * e.rb * LIFE.gazeEye);
+      this._carry(out, swell, lean);
+      if (eye) {
+        translate(out, e.gx * e.rb * LIFE.gazeEye, 0.7 * e.gy * e.rb * LIFE.gazeEye);
+        if (this.eyeRigOn) this._eyeRig(out);
+      }
+      if (this.rigOn) this._rig(out);
     } else {
       const f = LIFE.float * (0.6 + 0.8 * e.act) * clamp(this.vigor, 0, 1.6) * e.calm * Math.sin(0.8 * e.breath + 1.3 * s.index);
       if (swell > 0) scale(out, s.cx, s.cy, 1 + 0.5 * swell, 1 + 0.5 * swell);
       translate(out, 0.4 * lean, f + 0.55 * this._sway());
+      if (s.holdW > 0) {   // a held object moves with the body (eased in and out when it starts or stops being held)
+        const alt = s.alt ??= new Float64Array(out.length);
+        alt.set(s.pos);
+        this._carry(alt, swell, lean);
+        if (this.rigOn) this._rig(alt);
+        const w = s.holdW;
+        for (let i = 0; i < out.length; i++) out[i] += (alt[i] - out[i]) * w;
+      }
     }
+  }
+
+  // The body's display transform, shared by the eyes and what the body holds: the voice swell about the body's
+  // centre, the breath and the keystroke squash about the ground contact, the pointer lean and the scroll inertia.
+  _carry(out, swell, lean) {
+    const e = this.env, b = e.bAmp * Math.sin(e.breath), q = e.squash * 0.035;
+    if (swell > 0) scale(out, e.bcx, e.bcy, 1 + swell, 1 + swell);
+    scale(out, e.ax, e.ay, 1 - 0.55 * b + 0.8 * q, 1 + b - q);
+    translate(out, lean, this._sway());
+  }
+
+  // The rig on the figure (body, eyes, held objects): squash keeping the area and lean about the ground contact,
+  // then the shift. Applied after the life layer, so the two add up (MOTION_ENGINE.md §Pose rig gives the bound).
+  _rig(out) {
+    const r = this.rig, e = this.env, q = r.squash.v;
+    if (q) scale(out, e.ax, e.ay, 1 + q, 1 / (1 + q));
+    rotate(out, e.ax, e.ay, (r.lean.v * Math.PI) / 180);
+    if (r.shiftX.v || r.shiftY.v) translate(out, r.shiftX.v, r.shiftY.v);
+  }
+
+  // The rig on one eye: its height (open, shut, wide) about its own centre, then the eye channels' move.
+  _eyeRig(out) {
+    const r = this.rig, f = r.eyeOpen.v * (1 + r.eyeWide.v);
+    if (f !== 1) {
+      let x = 0, y = 0;
+      for (let i = 0; i < out.length; i += 2) { x += out[i]; y += out[i + 1]; }
+      const n = out.length / 2;
+      scale(out, x / n, y / n, 1, f);
+    }
+    if (r.eyeX.v || r.eyeY.v) translate(out, r.eyeX.v, r.eyeY.v);
   }
 }
 

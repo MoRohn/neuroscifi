@@ -469,6 +469,38 @@ def test_the_entity_is_alive_and_follows_its_environment(idle_spark, new_page):
     assert page.problems == []
 
 
+def test_the_pose_rig_moves_the_figure_within_its_limits(idle_spark, new_page):
+    """The engine's pose rig in the production frame loop (docs/presence/MOTION_ENGINE.md §Pose rig): targets beyond the
+    hard limits are clamped, the body leans and comes back when the hold runs out, and reduced motion ignores it."""
+    page = new_page(1280, 900)
+    page.goto(idle_spark.base + "/presence/gallery#token=" + TOKEN)
+    expect(page.locator("#gcontent")).to_be_visible()
+    page.locator("#live").scroll_into_view_if_needed()   # off screen the loop is paused
+    page.mouse.move(2, 2)
+    page.wait_for_timeout(1500)
+    rest = page.evaluate("window.__nsfPresence.motion()")
+    assert rest["roles"]["body"] == "body" and rest["roles"]["eyeL"] == "eyes" and rest["roles"]["a3"] == "spark", rest
+    assert all(c["value"] == c["target"] for c in rest["rig"].values()), rest["rig"]
+    path = "document.querySelector('#live .nsf-presence path[data-slot=body]').getAttribute('d')"
+    d0 = nums(page.evaluate(path))
+    assert page.evaluate("window.__presenceGallery.pose({lean: 30, squash: 1, shiftX: 50, shiftY: 50}, {hold: 0.8})") is True
+    page.wait_for_timeout(500)
+    rig = page.evaluate("window.__nsfPresence.motion()")["rig"]
+    assert 7 < rig["lean"]["value"] <= 8 and rig["lean"]["target"] == 8, rig
+    assert 0 < rig["squash"]["value"] <= 0.074 and (rig["shiftX"]["value"] ** 2 + rig["shiftY"]["value"] ** 2) ** 0.5 <= 8 + 1e-9, rig
+    d1 = nums(page.evaluate(path))
+    assert len(d0) == len(d1) and max(abs(a - b) for a, b in zip(d0, d1)) > 4, "the body leans and moves"
+    page.wait_for_timeout(2500)
+    rig = page.evaluate("window.__nsfPresence.motion()")["rig"]
+    assert abs(rig["lean"]["value"]) < 0.05 and rig["lean"]["target"] == 0, rig
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_timeout(300)
+    assert page.evaluate("window.__presenceGallery.pose({lean: 5})") is False
+    assert page.evaluate("window.__nsfPresence.motion()")["rig"]["lean"]["target"] == 0
+    assert stats(page)["maxConcurrentLoops"] <= 1 and stats(page)["paths"] == 14
+    assert page.problems == []
+
+
 # ---- L: reduced motion -----------------------------------------------------------------------------------------------
 
 def test_reduced_motion_is_static_and_distinguishable(idle_spark, new_page):

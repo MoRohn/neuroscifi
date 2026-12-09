@@ -66,6 +66,7 @@ function harness() {
   setInterval(stats, 1000);
   window.__presenceGallery = {
     set, stats, presence,
+    pose: (targets, opts) => presence.engine.pose(targets, opts),   // the pose rig, for the browser tests
     // n synthetic transitions, one every gapMs, cycling through every activity (J, perf).
     async run(n, gapMs = 30) {
       for (let i = 0; i < n; i++) {

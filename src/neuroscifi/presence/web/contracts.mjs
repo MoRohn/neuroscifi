@@ -22,6 +22,8 @@ export const RANK = Object.freeze({ user_critical: 5, communication: 4, foregrou
 export const SLOTS = Object.freeze(['ground', 'body', 'eyeL', 'eyeR', 'm0', 'm1', 'm2', 'm3', 'm4', 'm5',
   'a0', 'a1', 'a2', 'a3']);
 export const POINTS = Object.freeze({ body: 72, ground: 24, default: 28 });
+// The object slots a composition may name as held: they move with the body (motion.mjs). Body, eyes, ground never.
+export const HOLDABLE = Object.freeze(['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'a0', 'a1', 'a2', 'a3']);
 export const pointsFor = (slot) => POINTS[slot] ?? POINTS.default;
 
 export const TONES = Object.freeze(['ink', 'secondary', 'purple', 'blue', 'mint', 'yellow', 'pink']);
