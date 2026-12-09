@@ -23,6 +23,7 @@ is counted as unrefuted).
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 import time
@@ -176,8 +177,9 @@ def _set_mode(db, now, frm, to, verb):
 
 
 def _replace(cfg, **changes):
-    fields = {"mode": cfg.mode, "adapter": cfg.adapter, "cost_vector": cfg.cost_vector,
-              "settle_sources": cfg.settle_sources, "final_after_days": cfg.final_after_days, "night": dict(cfg.night), "caps": dict(cfg.caps)}
+    """The settings with `changes` applied; every other field is carried over, whatever fields the settings have."""
+    fields = {f.name: getattr(cfg, f.name) for f in dataclasses.fields(cfg)}
+    fields["night"], fields["caps"] = dict(cfg.night), dict(cfg.caps)
     return config.LearningConfig(**(fields | changes))
 
 

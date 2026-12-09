@@ -1,6 +1,7 @@
 """`nsf learning` on a scratch individual: status, gaps, show, adopt (which leaves the executive's rule alone and says
 so), rollback (to the parent, or to none), pause and resume, config; refusals on stderr with exit 2; plain words with
 no claim that anything improved."""
+import dataclasses
 import json
 
 import pytest
@@ -146,6 +147,23 @@ def test_pause_and_resume_move_between_propose_and_observe_only(capsys, path):
     db = store.open_existing(path)
     assert config.load(db).config.mode == "observe"
     db.close()
+
+
+def test_pause_resume_and_config_keep_every_other_setting(capsys, path):
+    db = store.open_existing(path)
+    loaded = config.load(db)
+    kept = dataclasses.replace(loaded.config, gap_k=5, gap_tolerance=0.2, final_after_days=3.0)
+    config.save(db, kept, T0 + 1, by="owner:cli")
+    db.close()
+    assert nsf(capsys, path, "resume")[0] == 0
+    assert nsf(capsys, path, "pause")[0] == 0
+    assert nsf(capsys, path, "config", "--cost-vector", "V3")[0] == 0
+    db = store.open_existing(path)
+    after = config.load(db).config
+    db.close()
+    assert (after.gap_k, after.gap_tolerance, after.final_after_days, after.cost_vector) == (5, 0.2, 3.0, "V3")
+    carried = {f.name for f in dataclasses.fields(after)} - {"mode", "cost_vector"}
+    assert all(getattr(after, name) == getattr(kept, name) for name in carried)
 
 
 def test_config_shows_and_sets_the_settings(capsys, path):
