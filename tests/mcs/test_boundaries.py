@@ -124,6 +124,11 @@ SLEEP_NEVER = {"neuroscifi.mcs.status.cleanup"}
 SLEEP_MODULES = {"neuroscifi.mcs.competence", "neuroscifi.mcs.sentinel", "neuroscifi.mcs.status"}
 # The learning cycle (RECURSIVE) keeps to the same rules as sleep: these read-only hooks, from any of its files.
 READ_ONLY_PACKAGES = ("sleep", "learning")
+# Besides them, the learning cycle's estimates use MCS's own arithmetic, imported and never copied (spec RECURSIVE
+# 15.11): the 90 % Wilson interval and the forecast bins of the competence registry, and the ledger's Brier score with
+# its decomposition. Pure functions of the numbers handed in; from learning/estimate.py only (RECURSIVE R3-A1).
+LEARNING_ARITHMETIC = {"learning/estimate.py": {"neuroscifi.mcs.competence._wilson", "neuroscifi.mcs.competence.BINS",
+                                                "neuroscifi.mcs.ledger.score"}}
 # The modules at the top of the package (outside PRODUCT) that may import neuroscifi.mcs, and which of it: the
 # self-description's `development` section (Wave 1 lane 1-C). `cli.py` names `neuroscifi.mcs.cli` in COMMAND_MODULES
 # (a string it imports by name), and imports nothing of MCS itself.
@@ -364,6 +369,7 @@ def test_no_product_module_imports_mcs_except_the_named_hooks():
             _, imported = bindings(source, rel)
             used = {m for m in imported if _within(m, ("neuroscifi.mcs",))}
             allowed = SLEEP_MODULES | SLEEP_HOOKS if package in READ_ONLY_PACKAGES else HOOKS.get(rel, set())
+            allowed |= {name.rsplit(".", 1)[0] for name in LEARNING_ARITHMETIC.get(rel, ())}
             if used - allowed:
                 offenders[rel] = sorted(used)
     assert offenders == {}
@@ -377,6 +383,7 @@ def test_sleep_reaches_mcs_only_through_its_read_only_hooks():
         names, _ = bindings(source, rel)
         used = {n for n in references(source, names) if _within(n, ("neuroscifi.mcs",))}
         wrong = {n for n in used if n not in SLEEP_MODULES and not _within(n, SLEEP_HOOKS) or _within(n, SLEEP_NEVER)}
+        wrong -= LEARNING_ARITHMETIC.get(rel, set()) | {n.rsplit(".", 1)[0] for n in LEARNING_ARITHMETIC.get(rel, ())}
         wrong |= set(evasions(source, names, SLEEP_MODULES))
         if wrong:
             offenders[rel] = sorted(wrong)
