@@ -40,17 +40,17 @@ The object is today's drawing, the one the reference grid gave and the 22 px ind
 | Scene | What Neuro does | Object marks (role) | Accent | Indicator keeps |
 |---|---|---|---|---|
 | reading | reads the open book beside it | two pages, their top and bottom edges curved into the spine, and a line on each (standing) | purple strokes (spark) | the two pages and the left page's line |
-| computing | works at the laptop beside it | screen, base, screen dot (standing) | mint strokes (spark) | screen, base, dot |
+| computing | works at the laptop beside it | screen, base, two lines of text on the screen (standing; a dot there read as an eye) | mint strokes (spark) | screen, base, both lines |
 | researching | looks through the telescope | tube, two legs (standing) | yellow sparkle (spark) | tube and legs |
-| discovery | looks up from the right, its eyes as high as the eye rule lets them, at the rocket high above a puff of smoke on the ground; the rocket rises and comes back, the smoke swells and settles | hull, window, fins, puff (standing) | yellow flame, on the far side of the rocket from the creature (standing) | hull, window, a fin |
-| ideation | the bulb lights above its head; it looks up | bulb, filament, one base line (held) | yellow rays (held) | bulb, filament, base line |
+| discovery | sits on the left, as in every scene, its eyes turned up and right as far as the eye rule allows, at the rocket in flight above it; the rocket rises and comes back (no smoke on the ground: it said "launch" and read as a second creature) | hull, window, fins (standing) | yellow flame behind the rocket (standing) | hull, window, a fin |
+| ideation | the bulb lights above its head, a clear stroke width above it (touching, it read as a hat); it looks up | bulb, filament, one base line (held) | yellow rays (held) | bulb, filament, base line |
 | experiment | watches the flask, bubbles rising from it | flask, rim (standing) | purple liquid inside the flask, clear of its stroke (standing); two solid bubbles, a smaller one above a larger (spark) | flask, rim, liquid |
 | exploration | holds the map up against its side and studies the route | map, folds, dashed route, cross (held) | purple pin and its dot (held) | map and its folds |
-| construction | brings a cube, held against its side, to the one standing beside it; each cube about half its height | the cube it brings (held); the standing cube (standing) | a mint dashed arc from one cube over the other (spark) | the two cubes as today: one whole, one outline |
-| execution | watches the big gear turn, with a clear gap to it; the small gear turns with it | two gears, two hubs (standing) | blue motion arcs (spark) | big gear, hub, small gear |
+| construction | builds: the second cube hangs above the first, half over it, and is set down on it and lifted again; each cube 0.8 of its height | the cube on the ground; the cube above, moving (standing) | a mint arrow beside the cube above, pointing down, moving with it (spark) | both cubes whole, one above the other |
+| execution | watches the big gear turn, with a clear gap to it; the small gear turns with it | two gears, two hubs (standing) | two blue arcs on opposite sides of the big gear, which say it turns (two on one side read as a wifi sign) (spark) | big gear, hub, small gear |
 | listening | wears the headphones: the band arches clear over its head, a cup on each side | band, cups (held) | mint level bars, measured microphone level only (standing) | band and cups |
 | growth | sits by the seedling and watches it grow | mound, stem, two leaves (standing) | mint vein; a mint tick rising above (spark) | mound, stem, both leaves |
-| achievement | sits on the ground at the foot of the mountain, clear of its slope, and looks up at the flag; the peak stands above its head (the mountain is today's, at today's size, its base on the ground line) | mountain, snow line, pole (standing) | purple flag (standing) | mountain, snow line, pole: today's triangle |
+| achievement | sits on the ground at the foot of the mountain, clear of its slope, its eyes turned up and right toward the flag as far as the eye rule allows; a short dashed trail goes up the slope from its side; the peak stands above its head (the mountain is today's, at today's size, its base on the ground line) | mountain, snow line, pole, trail (standing) | purple flag (standing) | mountain, snow line, pole: today's triangle |
 
 Each object fits at most five ink marks (m0-m4) and three accent marks (a0-a2) in the scene's one accent colour.
 Slots `m5` and `a3` stay free for the condition marks (a question, a failed task, degraded operation, background
@@ -89,7 +89,7 @@ Against today's indicator, drawn by today's renderer, measured once on 2026-12-0
 path and today's, at 22 px; a script outside the tree, `.omc/handoffs/living/l1/tools/icmp.mjs`; the pairs are in
 `.omc/handoffs/living/l1/indicator-*.png`):
 
-- listening, construction, achievement, exploration: the same picture (at most 0.02 px apart).
+- listening, achievement, exploration: the same picture (at most 0.02 px apart).
 - ideation, discovery: at most 0.22 px apart.
 - execution: at most 0.45 px apart. The gear was drawn in the body slot, which has 72 points; it is now an object
   slot of 28, so its teeth are a little rounder.
@@ -98,7 +98,10 @@ path and today's, at 22 px; a script outside the tree, `.omc/handoffs/living/l1/
   smaller than today's and sits clear of the glass.
 - growth keeps both leaves (today one), so the drawing reads as a seedling.
 - reading, computing and researching drew the bare figure today, the same for all three; they now show the book, the
-  laptop and the telescope. This goes beyond the letter of the owner's answer (ADR-114).
+  laptop (with its two lines of text) and the telescope. This goes beyond the letter of the owner's answer (ADR-114).
+- construction (fourth round, 2026-12-08): today's two cubes side by side read as spectacles ("oo") at 22 px; it
+  now keeps both cubes whole, the second above the first and half over it, as the scene draws them. This, too, goes
+  beyond the letter of the owner's answer (ADR-114, item 5).
 
 At 40 px the clear gap between the two eye strokes is 3.4 units, 1.21 px, in every scene (the rule is at least
 1 px); the check holds this geometric number. The rendered pixels were measured once, on 2026-12-08, with a render
@@ -113,9 +116,13 @@ to a third ink. No test in the suite renders pixels.
 The check holds these in every scene at every size it draws the creature:
 
 - No face beyond the two eyes. Nothing but the eyes lies inside the outline: a mark may touch or cross it (a cup on
-  the ear, the map against the side, the carried cube), but at most 30 % of its points fall within it and none
-  within 14 units of the eyes. No two round marks of about the same size sit side by side at eye scale. On the
-  objects, `validator.faceErrors` finds eye-like marks as well.
+  the ear, the map against the side), but at most 30 % of its points fall within it and none
+  within 14 units of the eyes. No two round marks of about the same size sit side by side at eye scale, and no
+  single filled round dot of about an eye's size (at most 10 units across) sits within 12 units of the eyes'
+  height (the laptop's screen dot read as an eye). On the objects, `validator.faceErrors` finds eye-like marks as
+  well.
+- No hat, no antenna: a mark above the head that the creature does not wear (only the headphones are worn) keeps
+  at least one bold stroke width (4.4 units) of clear space to the outline, so the bulb floats above the head.
 - Nothing in front of the eyes: every other mark keeps at least 1 unit of clear space to them, ink to ink, and no
   closed mark, filled or not, holds an eye inside it.
 - The creature and the ground in ink, bold and unfilled; one accent colour, counted over every slot.
@@ -126,10 +133,34 @@ level only, and no scene suggests progress, a percentage or a feeling.
 Three faults planted in a scratch copy were each caught by the check (2026-12-08): a filled accent circle of radius
 13 over *experiment*'s eyes, *growth*'s ground in blue, and a fine arc 8 units under *growth*'s eyes.
 
+## Focus
+
+Each activity scene names the object its creature attends to (`focus` in the composition: a list of its marks).
+`canonical.composition` turns it into a point, the middle of those marks' extent at rest, in scene units (the canvas
+is 0 to 100), and the planner passes it to the scene as `scene.focus` (`[x, y]`, or null where the creature
+attends to nothing, as in *present*). It is data only: nothing here moves the eyes. The behaviour layer (package
+L2b) may turn the eyes toward it through the pose rig's eye channels (MOTION_ENGINE.md), within the eye rule above.
+The validator accepts a point on the canvas (-4 to 104 on each axis) or null; the check holds that every activity
+scene has one, outside the creature's outline, the same at every size.
+
+| Scene | Focus marks |
+|---|---|
+| reading | both pages |
+| computing, execution, researching, experiment, exploration, ideation | the screen, the big gear, the tube, the flask, the map, the bulb |
+| discovery | the rocket's hull |
+| construction | the cube above |
+| listening | the level bars |
+| growth | the stem and leaves |
+| achievement | the flag |
+
+The figures that are not activities name one where they attend to a mark of their own (asking: its question;
+waiting, error, recovering: their sign); the rest have none.
+
 ## Reduced motion
 
 Under reduced motion every scene is drawn still, in its drawn pose: the creature looking at its object, the object
-at rest (COGNITIVE_STATE_MAPPING.md, Reduced motion).
+at rest (COGNITIVE_STATE_MAPPING.md, Reduced motion). In *construction* the second cube then hangs still above the
+first, lifted clear of it.
 
 ## Known limits
 
@@ -143,8 +174,11 @@ at rest (COGNITIVE_STATE_MAPPING.md, Reduced motion).
   its own for the compact size (construction, first round: Pocket's indicator then showed it instead of today's
   cubes); thinner inner edges at 40 px; one ground and one seat so the figure does not jump. None makes a scene of
   creature and object as quick to read at 40 px on a 1x screen as today's object alone.
-- Discovery is drawn with the rocket, the owner's reference object. Whether a rocket should mean discovery (both
-  readers saw a launch) is a question for the owner.
+- Discovery is drawn with the rocket, the owner's reference object. Whether a rocket should mean discovery (the
+  first readers saw a launch; the fourth round removed the smoke on the ground, the launch cue) is a question for
+  the owner.
+- Achievement: the creature sits at the foot of the mountain, not on the summit; its eyes toward the flag and the
+  trail up the slope are the only signs that it has been up there.
 - The eyes can turn only as far as the eye rule allows (above), so a gaze toward an object far to one side is a hint,
   not a turn of the head.
 - Yellow (rays, flame, sparkle) is faint on the light theme; the tones are the palette's, and a heavier stroke does

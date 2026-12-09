@@ -33,11 +33,14 @@ const ACCENT = { reading: 'purple', computing: 'mint', researching: 'yellow', di
   experiment: 'purple', exploration: 'purple', construction: 'mint', execution: 'blue', listening: 'mint', growth: 'mint',
   achievement: 'purple' };
 // what the creature wears or carries (held: it moves with the body), by scene
-const HELD = { listening: ['m0', 'm1', 'm2'], ideation: ['m0', 'm1', 'm2', 'a0', 'a1', 'a2'], construction: ['m0', 'm1'],
+const HELD = { listening: ['m0', 'm1', 'm2'], ideation: ['m0', 'm1', 'm2', 'a0', 'a1', 'a2'],
   exploration: ['m0', 'm1', 'm2', 'm3', 'm4', 'a0', 'a1'] };
 // what Pocket's indicator draws: the object marks today's indicator showed (body and its first two marks, now m0-m2);
 // growth keeps both leaves; reading, computing and researching show their object, not the bare figure (ADR-114)
-const INDICATOR = { growth: ['m0', 'm1', 'm2', 'm3'], experiment: ['m0', 'm1', 'a0'] };
+const INDICATOR = { growth: ['m0', 'm1', 'm2', 'm3'], experiment: ['m0', 'm1', 'a0'], construction: ['m0', 'm1', 'm2', 'm3'],
+  computing: ['m0', 'm1', 'm2', 'm3'] };
+// what the creature wears: the only marks that may sit on its head
+const WORN = { listening: ['m0', 'm1', 'm2'] };
 
 // ---- measures -----------------------------------------------------------------------------------------------------
 const soloArea = Math.abs(g.area(g.resample(presentBody(), pointsFor('body'))));
@@ -108,6 +111,17 @@ for (const name of ACTIVITY) {
       ok(!within.some(([x, y]) => Math.hypot(x - eyeC[0], y - eyeC[1]) < 14), `${at}: nothing of ${k} inside the outline near the eyes`);
       // no limbs: only what it wears or carries touches its outline; anything else keeps a clear gap to it
       if (!s.held.includes(k) && k !== 'ground') ok(clearance(s, k, 'body') >= 1, `${at}: ${k} clear of the outline, not joined to it (${r2(clearance(s, k, 'body'))} units)`);
+      // no hat, no antenna: a mark above the head that it does not wear keeps one stroke width of clear space to it
+      const [hx0, hy0, hx1] = g.bbox(s.slots.body.pts), [mx0, , mx1, my1] = g.bbox(m.pts);
+      if (!(WORN[name] ?? []).includes(k) && my1 <= hy0 + 6 && mx1 > hx0 && mx0 < hx1) {
+        ok(clearance(s, k, 'body') >= STROKE.bold, `${at}: ${k} above the head, a stroke width clear of it (${r2(clearance(s, k, 'body'))} units)`);
+      }
+      // no single eye on an object: no filled round dot of about an eye's size at the eyes' height
+      const [dx0, dy0, dx1, dy1] = g.bbox(m.pts), side = Math.max(dx1 - dx0, dy1 - dy0);
+      const rad = pointsOf(m.pts).map(([x, y]) => Math.hypot(x - (dx0 + dx1) / 2, y - (dy0 + dy1) / 2));
+      if (m.fill && m.closed && side <= 10 && Math.min(...rad) >= 0.75 * Math.max(...rad)) {
+        ok(Math.abs((dy0 + dy1) / 2 - eyeC[1]) > 12, `${at}: ${k}, a filled dot, is not at the eyes' height (an eye on an object)`);
+      }
     }
     // no second pair of eyes: no two round marks of about the same size side by side at eye scale
     const round = marks.map((k) => [k, g.bbox(s.slots[k].pts)]).filter(([k, [x0, y0, x1, y1]]) => s.slots[k].closed
@@ -184,10 +198,16 @@ for (const name of ACTIVITY) for (const size of ['expanded', 'normal', 'compact'
 }
 // the objects a reader must recognise at 40 px are drawn large enough, and where the scene says
 {
-  const s = scene('construction'), [cx0, cy0, cx1, cy1] = g.bbox(s.slots.m0.pts), [, ey0] = g.bbox(s.slots.eyeL.pts);
-  const [bx0, by0, bx1, by1] = g.bbox(s.slots.body.pts), h = by1 - by0, cubes = ['m0', 'm2'].map((k) => g.bbox(s.slots[k].pts));
-  ok((cy0 + cy1) / 2 > ey0 + 8 && (cx0 + cx1) / 2 > (bx0 + bx1) / 2 + 12, 'construction: the cube it brings is at its side, below its eyes, not on its head');
-  ok(cubes.every(([, y0, , y1]) => (y1 - y0) / h >= 0.45 && (y1 - y0) / h <= 0.6), `construction: each cube about half the creature's height (${cubes.map(([, y0, , y1]) => r2((y1 - y0) / h))})`);
+  const s = scene('construction');
+  const [, by0, , by1] = g.bbox(s.slots.body.pts), h = by1 - by0, [ax0, ay0, ax1, ay1] = g.bbox(s.slots.m0.pts), [bx0, , bx1, bby1] = g.bbox(s.slots.m2.pts);
+  // the two cubes as large as the canvas allows: the standing one and the one above it fill the height from the
+  // ground to the top of the canvas, so each is 0.7 to 0.85 of the creature's height (they read as cubes at 40 px)
+  ok([[ay0, ay1], g.bbox(s.slots.m2.pts).filter((_, i) => i % 2)].every(([y0, y1]) => (y1 - y0) / h >= 0.7 && (y1 - y0) / h <= 0.85),
+    `construction: each cube 0.7 to 0.85 of the creature's height (${r2((ay1 - ay0) / h)})`);
+  // the act: the second cube above the first, half over it, lifted clear of it, and set down and lifted again
+  ok(bby1 < ay0 + (ay1 - ay0) * 0.5 && (bx0 + bx1) / 2 > (ax0 + ax1) / 2 + 5 && bx0 < ax1, 'construction: the second cube above the first, half over it');
+  ok(clearance(s, 'm2', 'm0') >= 1, `construction: the second cube lifted clear of the first (${r2(clearance(s, 'm2', 'm0'))} units)`);
+  ok(['m2', 'm3'].every((k) => s.slots[k].anims.some((an) => an.k === 'bob')) && s.slots.m0.anims.length === 0, 'construction: the second cube moves down onto the first and back; the first stands');
   const a = scene('achievement'), [, peak] = g.bbox(a.slots.m0.pts), [, head] = g.bbox(a.slots.body.pts);
   ok(head - peak >= 6, `achievement: the peak stands above the creature's head (by ${r2(head - peak)} units)`);
   const x = scene('experiment');
@@ -197,6 +217,20 @@ for (const name of ACTIVITY) for (const size of ['expanded', 'normal', 'compact'
 ok(JSON.stringify(scene('listening', 'normal', { condition: ['awaiting_permission'] }).held) === '["m0","m1","m2"]', 'listening keeps its headphones under a question');
 ok(scene('listening', 'normal', { condition: ['awaiting_permission'] }).roles.m5 === 'standing' && scene('present', 'normal', { subtle: true }).roles.a3 === 'spark',
   'an overlay names its own roles: the condition mark stands, the dot is a spark');
+
+// ---- the focus: where the creature's attention is, for the behaviour layer ---------------------------------------
+for (const name of ACTIVITY) {
+  const s = scene(name), f = s.focus;
+  ok(Array.isArray(f) && f.length === 2 && f.every((v) => v >= -4 && v <= 104), `${name}: a focus point on the canvas (${f})`);
+  ok(f && !inside(s.slots.body.pts, f[0], f[1]), `${name}: the focus is outside the creature's outline`);
+  ok(JSON.stringify(scene(name, 'compact').focus) === JSON.stringify(f), `${name}: the same focus at every size`);
+}
+ok(scene('present').focus === null && Array.isArray(scene('asking').focus) && JSON.stringify(scene('asking').focus) === JSON.stringify(composition('asking').focus),
+  'present has no focus; asking looks at its question');
+for (const bad of [[50], [50, 120], [NaN, 10], 'm0', { x: 1, y: 2 }]) {
+  ok(validateScene({ ...scene('reading'), focus: bad }).some((x) => /focus/.test(x)), `focus ${JSON.stringify(bad)} rejected`);
+}
+ok(validateScene(scene('reading')).length === 0 && validateScene({ ...scene('reading'), focus: null }).length === 0, 'a focus point or null is valid');
 
 // ---- Pocket's 22 px indicator, through the path Pocket uses -------------------------------------------------------
 // Pocket's indicator is a second Renderer (Presence.addIndicator: keep, keepWithoutEyes, crop) on the engine of the

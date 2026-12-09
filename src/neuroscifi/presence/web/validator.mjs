@@ -174,5 +174,9 @@ export function validateScene(scene) {
   }
   const k = scene.indicatorScale;
   if (k != null && (ind == null || !Number.isFinite(k) || k < 0.4 || k > 1.2)) errors.push('indicatorScale: 0.4 to 1.2, with an indicator');
+  const f = scene.focus;
+  if (f != null && (!Array.isArray(f) || f.length !== 2 || !f.every((v) => Number.isFinite(v) && v >= -4 && v <= 104))) {
+    errors.push('focus: a point [x, y] on the canvas, or null');
+  }
   return errors;
 }

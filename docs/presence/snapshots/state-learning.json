@@ -24,15 +24,14 @@
   "breathe": false,
   "slots": {
    "ground": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[50,84]},
-   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[70.7,61]},
-   "eyeL": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[65.1,53]},
-   "eyeR": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[72.9,53]},
-   "m0": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["bob"],"centre":[25.4,29.4]},
-   "m1": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["bob"],"centre":[27.3,27.3]},
-   "m2": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["bob"],"centre":[12.2,34]},
-   "m3": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["bob"],"centre":[23.9,43.1]},
-   "m4": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["twinkle"],"centre":[14.7,77.3]},
-   "a0": {"tone":"yellow","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["twinkle","bob"],"centre":[14.6,44.4]}
+   "body": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[24.7,61]},
+   "eyeL": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[23,55]},
+   "eyeR": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[30.8,55]},
+   "m0": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["bob"],"centre":[70.4,25.4]},
+   "m1": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":["bob"],"centre":[72.3,23.3]},
+   "m2": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["bob"],"centre":[57.2,30]},
+   "m3": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["bob"],"centre":[68.9,39.1]},
+   "a0": {"tone":"yellow","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["twinkle","bob"],"centre":[59.6,40.4]}
   }
  }
 }

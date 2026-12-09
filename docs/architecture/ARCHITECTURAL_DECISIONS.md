@@ -9387,7 +9387,7 @@ the summit by the flag). The objects from your reference grid stay; the tiny 28 
    scene draws the object marks it names (`indicator`), no creature. Pocket's indicator is a second renderer on the
    compact header figure; it keeps those marks whatever size the figure is (`renderer.keeping`) and draws them at
    1 / `indicatorScale` (`renderer.zoom`), so the object has today's size and stroke weight. Measured once on
-   2026-12-08 against today's renderer: seven of the nine are today's picture within 0.22 px at 22 px; execution's
+   2026-12-08 against today's renderer: six of the nine are today's picture within 0.22 px at 22 px; execution's
    gear differs by up to 0.45 px (an object slot has 28 points where the body slot had 72); experiment's liquid is
    smaller than today's by up to 2.7 px, because in the scene it must stay clear of the flask's stroke.
 5. **Beyond the letter: the indicator of reading, computing, researching and growth.** Today reading, computing and
@@ -9395,10 +9395,15 @@ the summit by the flag). The objects from your reference grid stay; the tiny 28 
    stem and one leaf read as a joystick. The lead read the owner's purpose (the indicator tells activities apart by
    their objects) and asked for the book, the laptop and the telescope, and both leaves of the seedling. This changes
    four indicators the owner's words would keep; the today | new pairs (`.omc/handoffs/living/l1/indicator-*.png`)
-   are to be shown to the owner, who may restore today's. Also in this item: the owner's example puts Neuro "on the
+   are to be shown to the owner, who may restore today's. In the fourth round construction's indicator changed too:
+   today's two cubes side by side read as spectacles at 22 px, so it keeps both cubes whole, one above the other, as
+   the scene draws them building. Also in this item: the owner's example puts Neuro "on the
    summit by the flag". Drawn there, at the size the eye rule needs, the creature was taller than the mountain and the
    seat read as an arm hugging it (independent reader, 2026-12-08), so Neuro sits at the foot of the mountain, which
    stands above its head, and looks up at the flag. The owner may prefer the summit.
+
+6. **Focus.** Each activity scene names the object its creature attends to; the planner passes it to the scene as
+   a point in scene units (`scene.focus`), data only, for the behaviour layer to turn the eyes toward.
 
 ## Rejected
 
@@ -9410,7 +9415,7 @@ the summit by the flag). The objects from your reference grid stay; the tiny 28 
   creature already.
 - **The object in front of the creature, over its face.** Strokes are not filled, so a mark across the body would be
   read as a feature of it. Objects touch or cross the outline only at its edge (a cup on the ear, the map against
-  the side, the carried cube); nothing lies inside the outline near the eyes, and the check holds this.
+  the side); nothing lies inside the outline near the eyes, and the check holds this.
 - **A compact drawing of its own for construction.** Tried in the first round: the header figure is compact, so
   Pocket's indicator showed the compact drawing's cubes, not today's. One drawing per scene; the carried cube moved
   from the head to the side, which also keeps it clear of the eyes.
@@ -9419,6 +9424,10 @@ the summit by the flag). The objects from your reference grid stay; the tiny 28 
   or carries touches its outline.
 - **A lean toward the object.** Tilts of 3 to 12° were drawn in the first two rounds; no reader saw them at 112 px.
   The creature sits upright, and its eyes carry the attention.
+- **The creature on the right in discovery, with smoke on the ground** (third round): a fresh reader saw a launch,
+  the smoke as a second little creature, and a creature that did not watch. It sits on the left like every scene.
+- **A carried cube held against the side** (third round): nothing was brought anywhere, in the still or the clip.
+  The second cube now hangs above the first and is set down on it.
 
 ## Consequences
 
@@ -9426,7 +9435,8 @@ Re-recorded on purpose: the plan snapshots, the gallery pictures (and two new on
 reduced-motion digests of `motion_check.mjs` (the static geometry and the re-plan sequence), and Pocket's shell cache
 name with its pin in `tests/js/offline_check.mjs`. Changed pins: `client_check.mjs` (reading's indicator draws its
 book; body and eyes are pinned on `present`), the e2e indicator tests in `tests/e2e/test_presence.py` (listening in
-Pocket's navigation; all twelve in the gallery's indicator panel). State fixtures are unchanged.
+Pocket's navigation; all twelve in the gallery's indicator panel; construction keeps both cubes). Scenes carry a
+`focus` field (validated: a point on the canvas, or null). State fixtures are unchanged.
 `tests/presence/character_check.mjs` holds the size, eye, face, ground, role and indicator rules for every scene.
 
 ## Rollback

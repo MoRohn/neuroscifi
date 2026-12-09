@@ -29,7 +29,8 @@
    "eyeR": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[32.8,57.9]},
    "m0": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":true,"visible":true,"anims":[],"centre":[67,65]},
    "m1": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[66,82]},
-   "m2": {"tone":"ink","width":"bold","fill":true,"dash":false,"closed":true,"visible":true,"anims":["twinkle"],"centre":[67,65]},
+   "m2": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[67.5,60.5]},
+   "m3": {"tone":"ink","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":[],"centre":[64,68.5]},
    "a0": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[73,18]},
    "a1": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[81,23.5]},
    "a2": {"tone":"mint","width":"bold","fill":false,"dash":false,"closed":false,"visible":true,"anims":["twinkle"],"centre":[84,32.5]}

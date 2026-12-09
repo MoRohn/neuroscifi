@@ -560,12 +560,12 @@ def test_gallery_renders_every_tier_with_the_production_renderer(idle_spark, new
     novel = dict(tiers)
     assert novel["quantum gardening"] == "B" and novel["tidal folklore"] == "B"
     # Pocket's 22 px indicator of each activity scene, drawn the way Pocket draws it (the compact header figure through
-    # the indicator's renderer): the object today's indicator showed, never the creature (ADR-114)
+    # the indicator's renderer): the object, never the creature (ADR-114)
     kept = page.locator("#iLight figure").evaluate_all(
         "fs => Object.fromEntries(fs.map(f => [f.dataset.concept, [...f.querySelectorAll('path:not(.pc-off)')].map(p => p.dataset.slot)]))")
     assert len(kept) == 12, kept
     assert all(not {"body", "eyeL", "eyeR", "ground"} & set(slots) for slots in kept.values()), kept
-    assert sorted(kept["construction"]) == ["m0", "m1", "m2"], kept     # cube A whole and cube B's outline, as today
+    assert sorted(kept["construction"]) == ["m0", "m1", "m2", "m3"], kept     # both cubes whole: one set down, one above it
     assert sorted(kept["achievement"]) == ["m0", "m1", "m2"], kept      # the peak, its snow line and the pole, as today
     # every visible path stays inside the viewBox (an indicator frames its own, on the marks it keeps)
     out = page.evaluate("""() => [...document.querySelectorAll('#gcontent .gpanel:not(.gind) .gcell path:not(.pc-off)')].filter(p => {

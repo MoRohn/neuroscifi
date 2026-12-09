@@ -55,7 +55,7 @@ export function finalize(comp, sizeName = 'normal') {
     held.includes(name) ? 'held' : Object.hasOwn(named, name) && named[name] !== 'held' ? named[name] : defaultRole(name, held)]));
   return { id: comp.id, tier: comp.tier, breathe: comp.breathe, slots, held, roles,
     indicator: indicator ? indicator.filter((name) => slots[name]) : null, indicatorScale: indicator ? (comp.indicatorScale ?? 1) : null,
-    template: comp.template ?? null, blend: comp.blend ?? null };
+    focus: Array.isArray(comp.focus) ? [...comp.focus] : null, template: comp.template ?? null, blend: comp.blend ?? null };
 }
 
 // Slots a blend accent may take, in order: m3 and a1 stay visible at the compact size; m5 and a3 are the overlays'.

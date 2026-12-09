@@ -78,17 +78,17 @@ carrier of a meaning.
 | exploring | Curious/Exploring | scalloped body, eyes, pink "?" | gentle tilt, "?" twinkle |
 | resting | Resting | low dome, closed eyes, purple "z z" | z's bob and decay to stillness (≈55 s) |
 | reading | book | seated creature, open book (page edges curved into the spine), ground, purple strokes | page sways |
-| computing | laptop | seated creature, laptop, screen dot, mint strokes | dot blinks |
+| computing | laptop | seated creature, laptop, two lines of text on the screen, mint strokes | strokes twinkle |
 | researching | telescope | seated creature, tube, legs, yellow sparkle | tube scans ±7° |
-| discovery | rocket | creature looking up from the right at the rocket high above a puff of smoke: hull, window, fins, flame on the far side | the rocket rises and comes back, the flame flickers, the smoke swells and settles |
-| ideation | bulb | creature looking up at the bulb above its head: bulb, filament, one base line, three yellow rays | rays twinkle; the bulb moves with the creature |
+| discovery | rocket | creature on the left looking up at the rocket in flight above it: hull, window, fins, flame | the rocket rises and comes back, the flame flickers |
+| ideation | bulb | creature looking up at the bulb a clear stroke width above its head: bulb, filament, one base line, three yellow rays | rays twinkle; the bulb moves with the creature |
 | experiment | flask | creature watching the flask: flask, rim, purple liquid, two solid bubbles, the smaller above | bubbles rise |
 | exploration | map | creature holding the map: folded map, folds, dashed route, x, purple pin | pin bobs; the map moves with the creature |
-| construction | cubes | creature bringing a cube, held against its side, to the one standing beside it, each about half its height; a mint dashed arc over them | the cube it brings moves with the creature |
-| execution | gears | creature watching the big gear: two gears, hubs, blue motion arcs | gears counter-rotate |
+| construction | cubes | creature beside a cube on the ground, a second cube above it and half over it, each 0.8 of the creature's height; a mint arrow pointing down | the cube above is set down on the first and lifted again, the arrow with it |
+| execution | gears | creature watching the big gear: two gears, hubs, two blue arcs on opposite sides of the big gear | gears counter-rotate |
 | listening | headphones | creature wearing the headphones, three mint level bars beside it | bars scale with the **measured** mic level only |
 | growth | seedling | creature by the seedling: mound, stem, two leaves, mint vein and a mint tick above | leaves sway, the tick bobs |
-| achievement | mountain | creature at the foot of a mountain taller than it, looking up at the flag: mountain, snow line, pole, purple flag | flag waves |
+| achievement | mountain | creature at the foot of a mountain taller than it, looking up at the flag: mountain, snow line, a dashed trail up the slope, pole, purple flag | flag waves |
 
 The system compositions use the same grammar: *asking* (present body with a pink "?"), *error* (deflated body with
 "!"), *waiting* (present body with a small clock), *recovering* (a circular arrow) and *disconnected* (a dome in

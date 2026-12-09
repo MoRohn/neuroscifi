@@ -446,7 +446,7 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
 {
   for (const c of [...CANONICAL_NAMES, ...SYSTEM_NAMES]) {
     // what Neuro wears or carries in its scenes (ADR-114); every other composition holds nothing
-    const want = { listening: 'm0 m1 m2', ideation: 'm0 m1 m2 a0 a1 a2', construction: 'm0 m1', exploration: 'm0 m1 m2 m3 m4 a0 a1' }[c];
+    const want = { listening: 'm0 m1 m2', ideation: 'm0 m1 m2 a0 a1 a2', exploration: 'm0 m1 m2 m3 m4 a0 a1' }[c];
     ok(composition(c).held.join(' ') === (want ?? ''), `${c}: holds ${want ?? 'nothing'}`);
     for (const size of Object.keys(SIZES)) {
       const s = scene(c, {}, size);
@@ -505,8 +505,8 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
 {
   // digest of every drawn slot (look and points to 1e-4) for every composition and template, at every size, with and
   // without an overlay, under reduced motion; recorded on the tree before L2a (8935a6f), re-recorded on purpose when
-  // the nine activity scenes were redrawn with Neuro in them and again in its two review rounds (ADR-114, LIVING L1)
-  const BEFORE = '02db829c950b75703230a0033f4d3e05f1b80349e2df798151661b77689fac7c';
+  // the nine activity scenes were redrawn with Neuro in them and again in its three review rounds (ADR-114, LIVING L1)
+  const BEFORE = 'c6836f17c89e1e7e13b6d1c938eb1032050c1362394b7d56d8e7e962c4dff1c1';
   const h = createHash('sha256');
   let n = 0;
   for (const c of [...CANONICAL_NAMES, ...SYSTEM_NAMES, ...TEMPLATES.map((x) => x.name)]) for (const size of ['indicator', 'compact', 'normal', 'expanded']) {
@@ -522,7 +522,7 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
       }
     }
   }
-  ok(n === 3669 && h.digest('hex') === BEFORE, `reduced motion draws exactly the static geometry it drew before (${n} slots)`);
+  ok(n === 3690 && h.digest('hex') === BEFORE, `reduced motion draws exactly the static geometry it drew before (${n} slots)`);
   // a reduced engine that is not told "instant" still lands on the targets at once, with no delay
   const a = engine(scene('present'), { reduced: true }), b = engine(scene('present'), { reduced: true });
   a.setScene(scene('reading'), { t: 1 }); a.step(1, 1.01);
@@ -531,7 +531,7 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
   // one reduced engine walked through re-plans (not instant): every composition at compact and normal, with and
   // without an overlay; digest of every drawn frame, recorded on the tree before L2a (8935a6f), re-recorded on purpose
   // for ADR-114 (LIVING L1)
-  const SEQ_BEFORE = '48ff4ad90544c7e0fc4f1dd080690922e382adbc7ce0c81bd1a72a3eee2e6b4b';
+  const SEQ_BEFORE = '7065f1e9ce789f637e311de574236bd85b9528b7abe67047aa253097b36243e0';
   const hs = createHash('sha256');
   const r = new MotionEngine();
   r.reduced = true;
@@ -550,7 +550,7 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
       }
     }
   }
-  ok(frames === 3471 && hs.digest('hex') === SEQ_BEFORE, `reduced motion draws exactly what it drew before across re-plans (${frames} slot frames)`);
+  ok(frames === 3507 && hs.digest('hex') === SEQ_BEFORE, `reduced motion draws exactly what it drew before across re-plans (${frames} slot frames)`);
 }
 
 // ---- 7. determinism: the same inputs give the same frames ---------------------------------------------------------
