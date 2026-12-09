@@ -267,6 +267,15 @@ planted gain not found; a cheater (an arm given the truth) not caught; a truth f
 that accepts a deliberately wrong plausible solution, rejects a known improvement, or pays the planted reward exploit;
 a comparator arm stopped by the CPU cap; a pinned digest of the worlds or of this file changed.
 
+What the wall between the truth and an arm is. It is structural separation: the truth is only in the evaluator's
+memory, never in a file; no two arms of one life (identical worlds) are alive at the same time, so no child has a
+neighbour holding its future; each child is non-dumpable (Linux `prctl(PR_SET_DUMPABLE, 0)`, so no other process of
+the user reads its `/proc` links, environment or memory) and works in a neutral empty folder, with its own folder's
+name in no argv and no working directory. Beside that it has an audit-hook tripwire (the MCS guard and the learning
+fence) and a planted cheater that must come back empty. It is NOT operating-system isolation: the arms run as the same
+user, and code determined to escape a same-user process boundary could. The arms under test are this project's own
+code.
+
 ### 1.8 The keep rule's measured errors
 
 Planted candidates (spec 15.8): 40 null (the parent with noise inside the tolerance), 40 good, 20 harmful, and among

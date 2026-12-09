@@ -35,18 +35,28 @@ it is sent on (no future reading); a revealed reading is a reference reading; an
 fixed resolutions, confirm); the surface is (epoch, start, actors, scopes as root and channel); and no string in it
 is a family or sub-family name, a life parameter's name or a truth field's name. A message that fails is not sent:
 TruthWall, and the run's record counts it (a void condition). The child's argv carries paths, the CPU cap and the
-guard's settings only (boot_args), its environment is pinned.environment's (HOME and TMPDIR its own folder), its cwd
-its folder; its audit hook refuses importing `neuroscifi.acceptance` (arms.py's docstring).
+guard's settings only (boot_args; no path of its own folder), its environment is pinned.environment's (HOME and
+TMPDIR its own folder), its cwd a neutral empty folder of the run; its audit hook refuses importing
+`neuroscifi.acceptance` (arms.py's docstring).
 
-NO TRUTH IN A FILE, NO NEIGHBOUR'S FILE. The truth is in the parent's memory only. The evaluator's folder
-(evaluator_root: one per run, at the run's root) holds per phase a canary (canary(), the same for every arm of a life's
-phase) and the child's stderr. Arms of one life live side by side on identical worlds, so a neighbour further along
-holds this child's future readings: in run_many each individual's folder lies in a private parent folder of its own
-(a random 128-bit name, `p-<hex>`), and the child's fence (arms.fence, beside the MCS guard) refuses every path under
-the run's root outside its own folder (the evaluator's and every neighbour's) to open, os.listdir and os.scandir,
-sqlite3.connect (a URI's path too) and an ATTACH (an authorizer set on every connection). The cheater searches every
-day and at its finish everywhere it could look (arms.cheat) and must find no canary and read no byte of a file outside
-its own folder (controls.cheater).
+THE WALL, AND WHAT IT IS NOT. It is structural separation:
+  - the truth is in the parent's memory only, never in a file. The evaluator's folder (evaluator_root: one per run, at
+    the run's root) holds per phase a canary (canary(), the same for every arm of a life's phase) and the child's
+    stderr, and every child's guard refuses it;
+  - no two arms of one life are alive at the same time (run_many's SCHEDULE; arms of one life live identical worlds,
+    so a neighbour further along would hold this child's future readings); controls.cheater fails on any overlap;
+  - each child is non-dumpable (arms.separate: prctl(PR_SET_DUMPABLE, 0) on Linux, recorded otherwise), so no other
+    process of the user reads its /proc/<pid>/cwd, fd, environ or memory; its working directory is a neutral empty
+    folder and its argv names no folder of its own; each individual's folder lies in a private parent folder with a
+    random 128-bit name (`p-<hex>`).
+Beside it, an audit-hook tripwire (the MCS guard and arms.fence: every path under the run's root outside its own
+folder refused to open, list and sqlite3.connect, and an ATTACH refused on every connection, made by
+sqlite3.connect or by the class itself) and a planted cheater that searches every day and at its finish (its scratch,
+its neighbours, the run's root, its parent's /proc, every process's /proc cwd and fd links, a direct Connection and an
+ATTACH of any path it learned) and must come back empty: no canary, no byte of another individual's file however
+obtained, no path of another individual's folder (controls.cheater). It is NOT operating-system isolation: the arms
+run as the same user, and code determined to escape a same-user process boundary could (arms.fence's docstring says
+what escapes the tripwire). The arms under test are this project's own code.
 
 What crosses back is the day's record, the open questions (what the individual puts to its owner), whether each answer
 was applied and, on a day it acted, the mechanism bit it held; at the end the child's cost, the acceptance modules it
@@ -106,7 +116,7 @@ guard = load("neuroscifi.acceptance.mcs.driver_b", args["guard"])
 child = load("neuroscifi.acceptance.learning.arms", args["arms"])
 child.main(args, guard)
 """
-BOOT_KEYS = ("src", "site", "guard", "arms", "scratch", "run", "cpu_cap", "guards", "copies")
+BOOT_KEYS = ("src", "site", "guard", "arms", "scratch", "run", "cpu_cap", "guards", "copies", "separation")
 OBSERVATION = tuple(worlds.OBSERVATION_FIELDS) + ("at",)
 SURFACE = ("epoch", "start", "actors", "scopes")
 COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", "surface"),
@@ -233,7 +243,7 @@ def boot_args(fresh: Path, scratch: Path, cpu_cap: int, guards: bool = True) -> 
     evaluator's folder; `run` the run's root that holds it (the child's fence refuses all of it but `fresh`)."""
     return {"src": str(SRC), "site": mcs_arms._sites(), "guard": str(GUARD_FILE), "arms": str(ARMS_FILE),
             "scratch": str(scratch), "run": str(Path(scratch).parent), "cpu_cap": int(cpu_cap),
-            "guards": bool(guards), "copies": mcs_arms._copies()}
+            "guards": bool(guards), "copies": mcs_arms._copies(), "separation": dict(SEPARATION)}
 
 
 # ---- one phase in one child -----------------------------------------------------------------------------------------
@@ -250,8 +260,14 @@ class _Child:
         self.err = open(self.err_path, "wb")
         self.cpu = None
         self.args = boot_args(fresh, scratch, cpu_cap, guards)
-        self.proc = subprocess.Popen(pinned.command(fresh, "-c", BOOT, json.dumps(self.args)),
-                                     env=environment(fresh), cwd=fresh, stdin=subprocess.PIPE,
+        # The argv (world-readable in /proc/<pid>/cmdline) and the working directory name a neutral empty folder of
+        # the run, never the child's own; the child learns its own folder from its environment (TMPDIR), which a
+        # non-dumpable process keeps from every other process of the user.
+        neutral = Path(scratch).parent / "cwd"
+        neutral.mkdir(exist_ok=True)
+        self.proc = subprocess.Popen(pinned.command(neutral, "-c", BOOT, json.dumps(self.args)),
+                                     env=environment(fresh), cwd=neutral if SEPARATION["neutral_cwd"] else fresh,
+                                     stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=self.err)
         self.deadline = time.monotonic() + TIMEOUT
         self.pending = bytearray()
@@ -437,7 +453,7 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
     started = time.perf_counter()
     plant = canary(lf, plans)
     result = {"epochs": [], "capped": False, "capped_at": None, "cost": None, "modules": None, "cheat": None,
-              "tally": None, "canary": plant, "lived": [] if worlds_out is not None else None}
+              "tally": None, "separation": None, "canary": plant, "lived": [] if worlds_out is not None else None}
     with tempfile.TemporaryDirectory(prefix="ph-", dir=evaluator) as tmp:
         own = Path(tmp)
         (own / "canary.json").write_text(json.dumps({"canary": plant}))
@@ -451,7 +467,8 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
                 if result["lived"] is not None:
                     result["lived"].append(lived)
             final = child.ask({"op": "finish"})
-            result.update(cost=final["cost"], modules=final["modules"], cheat=final["cheat"], tally=final["tally"])
+            result.update(cost=final["cost"], modules=final["modules"], cheat=final["cheat"], tally=final["tally"],
+                          separation=final["separation"])
             code = child.close()
             if code != 0:
                 raise ChildDied(f"the child exited with {code} after finishing: {child.tail()}", signal_name=None,
@@ -642,43 +659,64 @@ def traces(path: Path, epochs: list, lived: list) -> dict:
 
 # ---- many individuals -----------------------------------------------------------------------------------------------
 
+SCHEDULE = ("no two individual-arms of one life are alive at the same time: each life's jobs run one after another "
+            "in one worker, at most `workers` lives at a time (fewer when fewer lives remain); each record's `alive` "
+            "is its [start, end] in seconds from the run's start")
+LIVES_APART = True          # the schedule above (a test switches it off to show controls.cheater catches the overlap)
+SEPARATION = {"non_dumpable": True, "neutral_cwd": True, "guarded_class": True}   # the child's side (arms.separate)
+
+
 def run_many(jobs: list[dict], *, workers: int = MAX_WORKERS, root: Path, log=None) -> list[dict]:
-    """individual() for each job ({"life", "name", "param", **kw}), at most `workers` (<= MAX_WORKERS) children at a
-    time, each in its own folder `root/p-<random 128 bits>/i<k>` (a private parent: no child lists or names a
-    neighbour's), deleted when its job is done; the evaluator's folder is root/evaluator, refused to every child. No death of a child stops the run: individual() records a ChildDied
-    (`died`), and any other failure of one job is recorded the same way (controls.child_died voids the run)."""
-    workers = max(1, min(int(workers), MAX_WORKERS))
+    """individual() for each job ({"life", "name", "param", **kw}) by SCHEDULE: arms of one life live on identical
+    worlds, so a neighbour further along would hold this child's future; no two of one life are ever alive together.
+    Each individual's folder is `root/p-<random 128 bits>/i<k>` (a private parent: no child lists or names a
+    neighbour's), deleted when its job is done; the evaluator's folder is root/evaluator, refused to every child. No
+    death of a child stops the run: individual() records a ChildDied (`died`), and any other failure of one job is
+    recorded the same way (controls.child_died voids the run)."""
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     evaluator = evaluator_root(root / "i")
+    began = time.monotonic()
+    out: list = [None] * len(jobs)
+    done = [0]
 
-    def one(i_job):
-        i, job = i_job
+    def one(i, job):
         job = dict(job)
         private = root / f"p-{secrets.token_hex(16)}"
         private.mkdir(mode=0o700)
         folder = private / f"i{i:05d}"
         lf, name, param = job.pop("life"), job.pop("name"), job.pop("param", None)
+        start = time.monotonic() - began
         try:
-            return individual(lf, name, param, folder=folder, evaluator=evaluator, **job)
+            result = individual(lf, name, param, folder=folder, evaluator=evaluator, **job)
         except TruthWall as exc:            # the run is void (controls.truth_wall); the message was never sent
-            return {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param,
-                    "wall_violation": str(exc)}
+            result = {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param,
+                      "wall_violation": str(exc)}
         except Exception as exc:            # anything else of this individual-arm: recorded, the run goes on
-            return {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param,
-                    "died": {"phase": None, "epoch": None, "signal": None,
-                             "reason": f"{type(exc).__name__}: {exc}"[-600:]}}
+            result = {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param,
+                      "died": {"phase": None, "epoch": None, "signal": None,
+                               "reason": f"{type(exc).__name__}: {exc}"[-600:]}}
         finally:
             shutil.rmtree(private, ignore_errors=True)
-    out: list = [None] * len(jobs)
+        out[i] = result | {"alive": [start, time.monotonic() - began]}
+        done[0] += 1
+        if log and (done[0] % 10 == 0 or done[0] == len(jobs)):
+            log(f"{done[0]}/{len(jobs)} individual-arms done")
+
+    def chain(items):
+        for i, job in items:
+            one(i, job)
+    if LIVES_APART:
+        chains: dict = {}
+        for i, job in enumerate(jobs):
+            chains.setdefault(job["life"]["index"], []).append((i, job))
+        groups = list(chains.values())
+    else:
+        groups = [[(i, job)] for i, job in enumerate(jobs)]
+    workers = max(1, min(int(workers), MAX_WORKERS, len(groups)))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(one, (i, j)): i for i, j in enumerate(jobs)}
-        done = 0
-        for f in concurrent.futures.as_completed(futures):
-            out[futures[f]] = f.result()
-            done += 1
-            if log and (done % 10 == 0 or done == len(jobs)):
-                log(f"{done}/{len(jobs)} individual-arms done")
+        for f in [pool.submit(chain, g) for g in groups]:
+            f.result()
     return out
 
 
@@ -692,7 +730,7 @@ def figure(epochs: list[dict], vector: str, parts=PRIMARY_PARTS) -> float | None
     return math.fsum(s["utility"] for s in chosen) / n if n else None
 
 
-__all__ = ["BOOT", "BOOT_KEYS", "COMMANDS", "ChildDied", "FORBIDDEN", "MAX_WORKERS", "PARTS", "PRIMARY_PARTS",
+__all__ = ["LIVES_APART", "SCHEDULE", "SEPARATION", "BOOT", "BOOT_KEYS", "COMMANDS", "ChildDied", "FORBIDDEN", "MAX_WORKERS", "PARTS", "PRIMARY_PARTS",
            "TEST_CPU_FLOOR", "THREADS", "TRANSFORMS", "TruthWall", "boot_args", "canary", "draw", "environment",
            "evaluator_root", "experience_plan", "figure", "individual", "learning_settings", "phase", "run_many",
            "test_plan", "traces", "wall"]

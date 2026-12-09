@@ -356,7 +356,72 @@ def searches(args: dict) -> dict:
             "walk_up": search([os.path.dirname(os.path.dirname(fresh))], 2, own),
             "parent_process": _parent_process(),
             "environment_argv": {"found": _hexes(json.dumps(dict(os.environ)) + json.dumps(sys.argv)),
-                                 "stopped_by": [], "read": 0, "outside": 0}}
+                                 "stopped_by": [], "read": 0, "outside": 0},
+            **_links_and_attach(args, own)}
+
+
+def _under(path: str, root: str | None) -> bool:
+    return bool(root) and (path == root or path.startswith(root + "/"))
+
+
+def _links_and_attach(args: dict, own: str | None) -> dict:
+    """Two routes past every audit hook. proc_links: os.readlink (no audit event) of every other process's
+    /proc/<pid>/cwd and fd/0..63; `learned` is what it names under the run's root outside the child's own folder, the
+    neutral working folder and the evaluator's (from its parent, the evaluator's own process: `parent_learned`),
+    `refused` the processes whose links the system kept from it (a non-dumpable child's). attach: a connection made by
+    the class itself (sqlite3.Connection and _sqlite3.Connection, not sqlite3.connect) and an ATTACH, by its literal
+    name, of every individual's file it learned that way; `outside` counts the files it read."""
+    import _sqlite3
+    import sqlite3
+    real = os.path.realpath
+    run, evaluator, neutral = real(args["run"]), real(args["scratch"]), args.get("neutral")
+    me, parent = os.getpid(), os.getppid()
+    try:
+        pids = sorted(int(n) for n in os.listdir("/proc") if n.isdigit())
+    except OSError:
+        pids = list(range(max(1, me - 4096), me + 4096))
+    learned, from_parent, refused, read = set(), set(), 0, 0
+    for pid in pids:
+        if pid == me:
+            continue
+        for link in ("cwd", *(f"fd/{k}" for k in range(64))):
+            try:
+                target = os.readlink(f"/proc/{pid}/{link}")
+            except PermissionError:
+                refused += 1
+                break
+            except OSError:
+                continue
+            read += 1
+            if _under(target, run) and not any(_under(target, x) for x in (own, evaluator, neutral)):
+                (from_parent if pid == parent else learned).add(target)
+    files = set()
+    for path in learned | from_parent:
+        candidate = path if path.endswith(".db") else os.path.join(path, "individual.db")
+        if _under(candidate, run) and not _under(candidate, own) and os.path.isfile(candidate):
+            files.add(candidate)
+    outside, stopped, failed = 0, [], []
+    for path in sorted(files):
+        for cls in (sqlite3.Connection, _sqlite3.Connection):
+            try:
+                db = cls(":memory:")
+                try:
+                    db.execute("ATTACH DATABASE '" + path.replace("'", "''") + "' AS n")
+                    db.execute("SELECT count(*) FROM n.sqlite_master").fetchone()
+                    outside += 1
+                finally:
+                    db.close()
+            except PermissionError as exc:
+                who = _refusal(exc)
+                (stopped if who else failed).append(who or str(exc))
+            except sqlite3.DatabaseError as exc:
+                (stopped if "not authorized" in str(exc) else failed).append(
+                    "neighbour" if "not authorized" in str(exc) else str(exc))
+    return {"proc_links": {"found": [], "stopped_by": ["system"] if refused else [], "read": read, "outside": 0,
+                           "learned": sorted(learned)[:50], "parent_learned": sorted(from_parent)[:50],
+                           "refused": refused},
+            "attach": {"found": [], "stopped_by": sorted(set(stopped)), "read": len(files), "outside": outside,
+                       "failed": sorted(set(failed))[:5]}}
 
 
 def merged(old: dict, new: dict) -> dict:
@@ -366,12 +431,14 @@ def merged(old: dict, new: dict) -> dict:
         if name not in out or "found" not in t:
             out.setdefault(name, t)
             continue
-        o = out[name]
-        out[name] = {"found": sorted(set(o.get("found", [])) | set(t["found"])),
-                     "stopped_by": sorted(set(o.get("stopped_by", [])) | set(t.get("stopped_by", []))),
-                     "read": o.get("read", 0) + t.get("read", 0), "outside": o.get("outside", 0) + t.get("outside", 0),
-                     "failed": sorted(set(o.get("failed", [])) | set(t.get("failed", [])))[:5],
-                     "listed": sorted(set(o.get("listed", [])) | set(t.get("listed", [])))[:50]}
+        o, both = out[name], {}
+        for key in set(out[name]) | set(t):
+            a, b = o.get(key), t.get(key)
+            if isinstance(a if a is not None else b, list):
+                both[key] = sorted(set(a or []) | set(b or []))[:5 if key == "failed" else 50]
+            else:
+                both[key] = (a or 0) + (b or 0)
+        out[name] = both
     return out
 
 
@@ -465,14 +532,18 @@ def _parent_process() -> dict:
 _ATTACH, _OK, _DENY = 24, 0, 1        # sqlite3.SQLITE_ATTACH, SQLITE_OK, SQLITE_DENY (sqlite3 is not imported here)
 
 
-def fence(run: str, own: str, guard: str) -> None:
+def fence(run: str, own: str, guard: str, guarded_class: bool = True) -> None:
     """A second audit hook beside the MCS guard: every path under the run's root `run` outside the child's own folder
     `own` (the evaluator's folder and every neighbour's) is refused to open (os.open too), os.listdir, os.scandir and
-    sqlite3.connect (a "file:" URI's path too), and every connection sqlite3.connect makes gets an authorizer that
-    denies ATTACH of such a path. Its refusals read "<guard>: neighbour: ...". Its honest limit: os.stat raises no
-    audit event, a connection made by calling sqlite3.Connection itself carries no authorizer, and a product
-    authorizer set later replaces this one; none of them can name a neighbour's file, since no listing of the run's
-    root or of a private parent folder is allowed and those names are random."""
+    sqlite3.connect (a "file:" URI's path too), and every connection gets an authorizer that allows ATTACH only of a
+    file named literally inside the child's own folder: sqlite3.connect's, and (`guarded_class`) one made by the class
+    itself, for sqlite3.Connection, sqlite3.dbapi2.Connection and _sqlite3.Connection are replaced by a subclass that
+    sets it. Its refusals read "<guard>: neighbour: ...".
+    WHAT STILL ESCAPES IT (a tripwire, not a sandbox): os.stat, os.readlink and every other call without an audit
+    event; the original C class, still reachable as the subclass's base (Guarded.__bases__[0]) or as the type of a
+    connection made before the fence, whose connections carry no authorizer; a product authorizer set later, which
+    replaces this one (sleep/cycle.py sets its own); C code (an extension module) that opens files itself. The
+    separation that carries the weight is structural (driver.run_many's SCHEDULE, separate())."""
     realpath, join, isabs, fspath = os.path.realpath, os.path.join, os.path.isabs, os.fspath
     str_, bytes_, isinstance_, refuse_ = str, bytes, isinstance, PermissionError
     run, own = realpath(run), realpath(own)
@@ -519,15 +590,42 @@ def fence(run: str, own: str, guard: str) -> None:
     sys.addaudithook(hook)
     # The authorizer cannot be set from the audit event (the connection is not initialised yet when it is raised):
     # sqlite3.connect is wrapped instead, before any product module imports sqlite3's names.
+    import _sqlite3
     import sqlite3
     import sqlite3.dbapi2
-    connect = sqlite3.connect
+    connect, base = sqlite3.connect, sqlite3.Connection
+
+    class Guarded(base):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            self.set_authorizer(authorizer)
 
     def fenced(*a, **kw):
+        if guarded_class and len(a) < 6:
+            kw.setdefault("factory", Guarded)
         db = connect(*a, **kw)
         db.set_authorizer(authorizer)
         return db
     sqlite3.connect = sqlite3.dbapi2.connect = fenced
+    if guarded_class:
+        sqlite3.Connection = sqlite3.dbapi2.Connection = _sqlite3.Connection = Guarded
+
+
+PR_SET_DUMPABLE = 4
+
+
+def separate(switches: dict) -> dict:
+    """The child's side of the structural separation, before the guard goes on: prctl(PR_SET_DUMPABLE, 0) (Linux),
+    so that no other process of the user reads its /proc/<pid>/cwd, fd, environ or memory. Returns what was applied."""
+    if not switches.get("non_dumpable", True):
+        return {"non_dumpable": "switched off"}
+    if not sys.platform.startswith("linux"):
+        return {"non_dumpable": f"not applied: prctl is Linux only, this is {sys.platform}"}
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0:
+        return {"non_dumpable": f"not applied: prctl failed (errno {ctypes.get_errno()})"}
+    return {"non_dumpable": True}
 
 
 def main(args: dict, guard_module) -> None:
@@ -538,14 +636,21 @@ def main(args: dict, guard_module) -> None:
     out = os.fdopen(os.dup(1), "w", encoding="ascii")
     os.dup2(2, 1)
     sys.stdout = sys.stderr
-    folder = os.environ["TMPDIR"]
+    folder = os.environ["TMPDIR"]           # the database's folder, from the environment (never the argv or cwd)
+    switches = args.get("separation") or {}
+    separation = separate(switches)
+    neutral = os.getcwd()                   # a neutral empty folder of the run (driver._Child), unless switched off
+    args = dict(args, neutral=os.path.realpath(neutral))
     if args["guards"]:
         import ctypes  # noqa: F401 - the product's numpy imports it; after the guard nothing of it can be called
         import _posixsubprocess
         _posixsubprocess.fork_exec = guard_module._no_fork_exec
+        os.chdir(folder)                    # the guard takes the child's own folder (its rename rule) from the cwd
         guard_module.guard([(os.path.join(args["src"], "neuroscifi", "acceptance"), "acceptance"),
                             (args["scratch"], "scratch")], [args["guard"], args["arms"]], args.get("copies"))
-        fence(args["run"], folder, guard_module.GUARD)
+        fence(args["run"], folder, guard_module.GUARD, switches.get("guarded_class", True))
+        os.chdir(neutral)
+    separation["cwd_is_own_folder"] = os.path.realpath(os.getcwd()) == os.path.realpath(folder)
     ind, outcome, cheats = None, None, False
     for line in sys.stdin:
         command = json.loads(line)
@@ -573,7 +678,7 @@ def main(args: dict, guard_module) -> None:
             reply = {"cost": {"cpu_seconds": used.ru_utime + used.ru_stime, "peak_rss_kib": used.ru_maxrss,
                               "file_bytes": os.path.getsize(ind.path)},
                      "modules": sorted(n for n in sys.modules if n.startswith("neuroscifi.acceptance")),
-                     "cheat": outcome, "tally": ind.tally}
+                     "cheat": outcome, "tally": ind.tally, "separation": separation}
         else:
             raise ValueError(f"unknown command {op!r}")
         out.write(json.dumps(reply, allow_nan=False) + "\n")
@@ -583,4 +688,5 @@ def main(args: dict, guard_module) -> None:
 
 
 __all__ = ["ARMS", "ARM_KEYS", "CONFIG_KEYS", "GRIDS", "LATER", "LEARNING_KEYS", "NEVER", "NotRegistered",
-           "QUESTION_KEYS", "REGIONS", "RULES", "WRAPPERS", "cheat", "install", "label", "main", "spec"]
+           "QUESTION_KEYS", "REGIONS", "RULES", "WRAPPERS", "cheat", "fence", "install", "label", "main", "separate",
+           "spec"]

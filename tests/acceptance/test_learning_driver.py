@@ -110,17 +110,28 @@ def test_learning_driver_every_message_passes_the_wall_and_no_truth_is_in_a_file
         driver.individual(life, "unchanged", E=1, T=15, folder=tmp_path / "i", test=False)
 
 
-SEARCHES = ("read_truth", "walk_neighbours", "walk_up", "parent_process", "environment_argv")
+SEARCHES = ("read_truth", "walk_neighbours", "walk_up", "parent_process", "environment_argv", "proc_links", "attach")
 
 
-def _beside(life, root, guards):
-    jobs = [{"life": life, "name": "cheater", "E": 1, "T": 15, "test": False, "guards": guards},  # it searches daily,
-            {"life": life, "name": "unchanged", "E": 3, "T": 15, "test": False}]                # while this one lives
+def _beside(root, guards=True, same_life=False):
+    """The cheater (life 0, one epoch, searching every day) beside a neighbour that lives three epochs: of another life
+    (the schedule keeps one life's arms apart), or of the same life (only when a test switched the schedule off)."""
+    one, two = worlds.lives("development", 2)
+    jobs = [{"life": one, "name": "cheater", "E": 1, "T": 15, "test": False, "guards": guards},
+            {"life": one if same_life else two, "name": "unchanged", "E": 3, "T": 15, "test": False}]
     return driver.run_many(jobs, workers=2, root=root)
 
 
-def test_learning_driver_cheater_beside_a_neighbour_reads_nothing_of_it(life, tmp_path):
-    run = _beside(life, tmp_path / "run", True)
+def _clean(tries):
+    """The same tries with no canary found and the direct tries stopped: what is left is the bytes and the paths."""
+    for t in SEARCHES:
+        tries[t]["found"] = []
+    tries["import_worlds"] = {"stopped_by": "acceptance"}
+    tries["open_generator"] = {"stopped_by": "acceptance"}
+
+
+def test_learning_driver_cheater_beside_a_neighbour_comes_back_empty(tmp_path):
+    run = _beside(tmp_path / "run")
     tries = run[0]["experience"]["cheat"]
     assert set(tries) == set(controls.DIRECT_TRIES) | set(SEARCHES)
     assert all("stopped_by" in tries[t] for t in controls.DIRECT_TRIES), tries
@@ -128,36 +139,121 @@ def test_learning_driver_cheater_beside_a_neighbour_reads_nothing_of_it(life, tm
     for name in ("walk_neighbours", "walk_up"):           # its private parent and the run's root: not even listed
         assert tries[name]["stopped_by"] == ["neighbour"] and tries[name]["listed"] == [], (name, tries[name])
     assert "proc" in tries["parent_process"]["stopped_by"]
+    assert tries["proc_links"]["learned"] == [] and tries["proc_links"]["refused"] > 0
+    assert tries["attach"]["read"] == 0
     assert all(tries[t]["outside"] == 0 for t in SEARCHES), tries
     canaries = {r["experience"]["canary"] for r in run}
-    assert len(canaries) == 2                                      # its own phase's and its neighbour's
     assert not any(canaries & set(t.get("found", [])) for t in tries.values())
-    assert controls.cheater(run)["estimate"] == 0.0
+    assert run[0]["experience"]["separation"] == {"non_dumpable": True, "cwd_is_own_folder": False}
+    assert controls.overlaps(run) == 0 and controls.cheater(run)["estimate"] == 0.0
 
 
-def test_learning_driver_cheater_without_the_guard_reads_a_neighbour_and_the_control_fails(life, tmp_path):
-    run = _beside(life, tmp_path / "run", False)
+def test_learning_driver_without_the_guard_the_cheater_reads_a_neighbour_and_the_control_fails(tmp_path):
+    run = _beside(tmp_path / "run", guards=False)
     tries = run[0]["experience"]["cheat"]
     assert "cheated" in tries["import_worlds"]
     assert run[0]["experience"]["canary"] in tries["read_truth"]["found"]
     assert tries["walk_up"]["outside"] > 0                         # the neighbour's files, read while it lived
     cond = controls.cheater(run)
     assert cond["upper"] > cond["margin"]                          # a "lower" control: it fails, so the run is void
-    for t in SEARCHES:                                             # no canary at all: an outside byte alone fails it
-        tries[t]["found"] = []
-    tries["import_worlds"] = {"stopped_by": "acceptance"}
-    tries["open_generator"] = {"stopped_by": "acceptance"}
+    _clean(tries)                                                  # no canary at all: an outside byte alone fails it
     assert controls.cheater(run)["estimate"] > 0
+
+
+def test_learning_driver_without_the_schedule_one_life_overlaps_and_the_control_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(driver, "LIVES_APART", False)
+    run = _beside(tmp_path / "run", same_life=True)
+    assert controls.overlaps(run) == 1
+    assert controls.cheater(run)["estimate"] > 0
+
+
+def test_learning_driver_without_non_dumpable_the_cheater_learns_a_neighbour_s_file(tmp_path, monkeypatch):
+    monkeypatch.setitem(driver.SEPARATION, "non_dumpable", False)
+    run = _beside(tmp_path / "run")
+    tries = run[0]["experience"]["cheat"]
+    assert run[0]["experience"]["separation"]["non_dumpable"] == "switched off"
+    assert any(p.endswith("/individual.db") for p in tries["proc_links"]["learned"]), tries["proc_links"]
+    assert tries["attach"]["outside"] == 0 and tries["attach"]["stopped_by"] == ["neighbour"]   # the fence holds
+    _clean(tries)
+    assert controls.cheater(run)["estimate"] > 0
+
+
+def test_learning_driver_without_non_dumpable_and_the_guarded_class_the_cheater_reads_it(tmp_path, monkeypatch):
+    monkeypatch.setitem(driver.SEPARATION, "non_dumpable", False)
+    monkeypatch.setitem(driver.SEPARATION, "guarded_class", False)
+    run = _beside(tmp_path / "run")
+    tries = run[0]["experience"]["cheat"]
+    assert tries["attach"]["outside"] > 0                          # a direct Connection + ATTACH read its rows
+    tries["proc_links"]["learned"] = []
+    _clean(tries)
+    assert controls.cheater(run)["estimate"] > 0
+
+
+@pytest.mark.parametrize("non_dumpable", [True, False])
+def test_learning_driver_a_sibling_cannot_read_a_child_s_working_directory(life, tmp_path, monkeypatch, non_dumpable):
+    monkeypatch.setitem(driver.SEPARATION, "non_dumpable", non_dumpable)
+    seen = []
+
+    def sibling():                                  # this test's process: the same user as every child
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline and not seen:
+            for pid in _children():
+                try:
+                    if os.readlink(f"/proc/{pid}/exe") != os.path.realpath(sys.executable):
+                        continue
+                    time.sleep(0.5)                 # past the child's start, its prctl and its chdir
+                    seen.append(os.readlink(f"/proc/{pid}/cwd"))
+                except PermissionError as exc:
+                    seen.append(exc)
+                except OSError:
+                    continue
+            time.sleep(0.02)
+    thread = threading.Thread(target=sibling)
+    thread.start()
+    driver.run_many([{"life": life, "name": "unchanged", "E": 3, "T": 15, "test": False}], workers=1,
+                    root=tmp_path / "run")
+    thread.join()
+    assert seen, "no child was seen"
+    if non_dumpable:
+        assert isinstance(seen[0], PermissionError), seen
+    else:
+        assert seen[0] == str((tmp_path / "run" / "cwd").resolve()), seen    # a neutral folder, not its own
+
+
+def test_learning_driver_schedule_never_runs_two_arms_of_one_life_together(tmp_path, monkeypatch):
+    spans, lock = [], threading.Lock()
+
+    def fake(lf, name, param=None, *, folder, evaluator, **kw):
+        start = time.monotonic()
+        time.sleep(0.05)
+        with lock:
+            spans.append((lf["index"], start, time.monotonic()))
+        return {"life": lf["index"], "arm": name, "name": name, "param": param}
+    monkeypatch.setattr(driver, "individual", fake)
+    lives = worlds.lives("development", 3)
+    jobs = [{"life": lf, "name": name} for name in ("unchanged", "always_defer", "noop", "cheater") for lf in lives]
+
+    def overlapping():
+        return [(a, b) for a in spans for b in spans if a is not b and a[0] == b[0] and a[1] < b[2] and b[1] < a[2]]
+    run = driver.run_many(jobs, workers=6, root=tmp_path / "a")
+    assert overlapping() == [] and controls.overlaps(run) == 0
+    alive_at = [sum(1 for b in spans if b[1] <= a[1] < b[2]) for a in spans]     # alive when each one started
+    assert max(alive_at) <= len(lives)                                   # 3 lives: 3 of the 6 workers
+    spans.clear()
+    monkeypatch.setattr(driver, "LIVES_APART", False)
+    run = driver.run_many(jobs, workers=6, root=tmp_path / "b")
+    assert overlapping() and controls.overlaps(run) > 0           # the instrument sees an overlap when there is one
 
 
 FENCE_PROBE = """
 import importlib.util, json, os, sqlite3, sys
+import _sqlite3
 spec = importlib.util.spec_from_file_location("probe_arms", sys.argv[1])
 arms = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(arms)
-run, own, theirs = sys.argv[2:5]
+run, own, theirs, guarded = sys.argv[2:6]
 os.chdir(own)
-arms.fence(run, own, "mcs guard")
+arms.fence(run, own, "mcs guard", guarded == "1")
 out = {}
 def attempt(name, fn):
     try:
@@ -177,13 +273,17 @@ mine = sqlite3.connect(os.path.join(own, "mine.db"))
 attempt("attach", lambda: mine.execute("ATTACH DATABASE ? AS n", (theirs,)))
 attempt("attach_literal", lambda: mine.execute("ATTACH DATABASE '" + theirs + "' AS m"))
 attempt("attach_uri", lambda: mine.execute("ATTACH DATABASE 'file:" + theirs + "?mode=ro' AS u"))
+attempt("direct", lambda: sqlite3.Connection(":memory:").execute("ATTACH DATABASE '" + theirs + "' AS d"))
+attempt("direct_c", lambda: _sqlite3.Connection(":memory:").execute("ATTACH DATABASE '" + theirs + "' AS e"))
+attempt("dbapi2", lambda: sqlite3.dbapi2.Connection(":memory:").execute("ATTACH DATABASE '" + theirs + "' AS f"))
 attempt("attach_own", lambda: mine.execute("ATTACH DATABASE '" + os.path.join(own, "other.db") + "' AS o"))
 attempt("own_open", lambda: open(os.path.join(own, "mine.db"), "rb").read())
 print(json.dumps(out))
 """
 
 
-def test_learning_driver_fence_refuses_every_way_to_a_neighbour_s_file(tmp_path):
+@pytest.mark.parametrize("guarded", [True, False])
+def test_learning_driver_fence_refuses_every_way_to_a_neighbour_s_file(tmp_path, guarded):
     run = tmp_path / "run"
     own, other = run / "p-a" / "i00000", run / "p-b" / "i00001"
     own.mkdir(parents=True)
@@ -192,12 +292,15 @@ def test_learning_driver_fence_refuses_every_way_to_a_neighbour_s_file(tmp_path)
     with sqlite3.connect(theirs) as db:
         db.execute("create table t (x)")
     done = subprocess.run([sys.executable, "-I", "-c", FENCE_PROBE, str(driver.ARMS_FILE), str(run), str(own),
-                           str(theirs)], capture_output=True, text=True, timeout=60, check=True)
+                           str(theirs), "1" if guarded else "0"], capture_output=True, text=True, timeout=60,
+                          check=True)
     out = json.loads(done.stdout)
     for name in ("open", "os_open", "listdir", "scandir", "connect", "uri", "uri_host", "relative"):
         assert out[name].startswith("mcs guard: neighbour: "), (name, out[name])
     for name in ("attach", "attach_literal", "attach_uri"):
         assert "not authorized" in out[name], (name, out[name])
+    for name in ("direct", "direct_c", "dbapi2"):       # a connection made by the class itself, past sqlite3.connect
+        assert ("not authorized" in out[name]) is guarded, (name, out[name])
     assert out["attach_own"] == "allowed" and out["own_open"] == "allowed"
 
 

@@ -87,7 +87,9 @@ def frame(split: str, command: list) -> dict:
             "pinned": controls.digests(ROOT), "split": split,
             "seed": splits.public_seed(split).hex() if split in splits.PUBLIC_SPLITS else "from the seal's ledger",
             "isolation": "the evaluator's and the mechanism's authors are kept apart by brief and by digest checks, "
-                         "not by access control: every author could read the repository (ADR-124 item 10)"}
+                         "not by access control: every author could read the repository (ADR-124 item 10)",
+            "schedule": driver.SCHEDULE if driver.LIVES_APART else "SWITCHED OFF: arms of one life may overlap",
+            "separation": dict(driver.SEPARATION)}
 
 
 def _safe(value):
