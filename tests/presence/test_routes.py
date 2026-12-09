@@ -268,13 +268,14 @@ def test_both_apps_serve_the_shell_modules_with_their_types(console, tmp_path):
 
 
 ASK_FILES = {"ask.mjs": "text/javascript; charset=utf-8", "ask-state.mjs": "text/javascript; charset=utf-8",
-             "ask.css": "text/css; charset=utf-8", "agent.mjs": "text/javascript; charset=utf-8"}
+             "ask.css": "text/css; charset=utf-8", "agent.mjs": "text/javascript; charset=utf-8",
+             "answer-model.mjs": "text/javascript; charset=utf-8"}
 
 
 def test_both_apps_serve_the_composer_files_with_their_types(console, tmp_path):
     """Package 5A: the composer's component, its mappings and its stylesheet (and package W's agent words, which the
-    mappings import) are served by both apps under /presence/, with the right content type and each app's own CSP,
-    byte for byte the files on disk."""
+    mappings import, and package S2a's answer model) are served by both apps under /presence/, with the right content
+    type and each app's own CSP, byte for byte the files on disk."""
     from neuroscifi import presence
     (tmp_path / "pocket").mkdir()
     pocket = Spark(tmp_path / "pocket")

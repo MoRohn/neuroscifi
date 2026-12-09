@@ -18,6 +18,7 @@ SHELL = [
     ("neuroscifi-pocket-shell-38", "f484316e4a5d96445a5e9f3f45bb58c37c4b1ec83a258767800118d82e305c27"),
     ("neuroscifi-pocket-shell-39", "75be6363c78cbf0b0aa55ab6166f910ecebb95bd37809b9363673c99c5002830"),
     ("neuroscifi-pocket-shell-40", "df1352bf988b7532ed53b2f7026f9b2bc604dc86685e1fbf8a7053b7f2864aba"),
+    ("neuroscifi-pocket-shell-41", "925c44df35b204fdb949cc28446e39fc2e79834d50d948e3ce69d487431baf13"),
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
@@ -57,7 +58,7 @@ def test_the_history_is_ordered_and_its_digests_distinct():
 
 def test_every_shell_path_is_a_file_of_the_product():
     _, paths = cache_and_shell(SW.read_text())
-    assert len(paths) == len(set(paths)) == 49, paths
+    assert len(paths) == len(set(paths)) == 50, paths
     assert [p for p in paths if not source(p).is_file()] == []
     assert "/presence/agent.mjs" in paths     # the agent's words, imported by Pocket's and the voice panel's modules
 
