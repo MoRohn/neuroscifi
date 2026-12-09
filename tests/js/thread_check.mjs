@@ -129,15 +129,17 @@ eq(['failed', 'partial', 'cancelled'].map((status) => A.fromTask(task({ status, 
   const src = (f) => bare(readFileSync(new URL(`../../src/neuroscifi/${f}`, import.meta.url), 'utf8'));
   const CONSOLE = src('console/web/console.js'), ADAPTER = src('console/web/ask-console.mjs');
   const RUI = src('pocket/web/research-ui.mjs');
+  // the status word and its tone live in history.mjs since LIVING S3b (ADR-120), shared by the report and the history
+  const HISTORY = src('console/web/history.mjs').replace(/^export /gm, '');
   ok(!bare('a(); // b();\n/* c(); */ d("http://x");').includes('b()') && !bare('/* c(); */').includes('c()')
     && bare('d("http://x");').includes('http://x'), 'the comment stripper: comments out, strings kept');
   // The report's own status word, by running console.js's renderReport (its text, as console_outcome_check runs
   // console.js's functions) with the line speaking for it or not: shown, first among the badges, exactly when the line
   // does not speak for that report (fix round 2, T1: P12 "the status word suppressed" escaped the patterns)
-  const fn = (name) => {
-    const at = CONSOLE.search(new RegExp(`^function ${name}\\(`, 'm'));
-    ok(at >= 0, `console.js defines ${name}`);
-    return CONSOLE.slice(at, CONSOLE.indexOf('\n}\n', at) + 2);
+  const fn = (name, from = CONSOLE) => {
+    const at = from.search(new RegExp(`^function ${name}\\(`, 'm'));
+    ok(at >= 0, `${from === CONSOLE ? 'console.js' : 'history.mjs'} defines ${name}`);
+    return from.slice(at, from.indexOf('\n}\n', at) + 2);
   };
   const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs ?? {}, kids: kids.flat() });
   const stubs = { h, askBox: null, TASK_LABELS: { reading: 'Reading', completed: 'Completed', failed: 'Failed', queued: 'Queued' },
@@ -146,7 +148,7 @@ eq(['failed', 'partial', 'cancelled'].map((status) => A.fromTask(task({ status, 
     queuedHint: () => null, errorBlock: () => null, reportActions: () => null, empty: (x) => x, reportBody: () => [],
     usageBlock: () => null, evidenceBlock: () => null };
   const renderReport = new Function(...Object.keys(stubs).filter((k) => k !== 'askBox'), 'box',
-    `let askBox = box;\n${fn('badge')}\n${fn('taskLabel')}\n${fn('taskTone')}\n${fn('renderReport')}\nreturn renderReport;`);
+    `let askBox = box;\n${fn('badge')}\n${fn('taskLabel', HISTORY)}\n${fn('taskTone', HISTORY)}\n${fn('renderReport')}\nreturn renderReport;`);
   const report = (t, speaking) => renderReport(...Object.entries(stubs).filter(([k]) => k !== 'askBox').map(([, v]) => v),
     { saying: (id) => speaking && id === t.id })(t);
   const badges = (nodes) => nodes.find((n) => n && n.attrs.class === 'badges').kids.filter((k) => k && k.tag === 'span').map((k) => k.attrs.text);

@@ -3050,7 +3050,7 @@
       },
       "label": "Research history",
       "capability": "List research tasks by status or by words, open one, cancel a running one or continue an interrupted one.",
-      "note": "The Open, Cancel and Continue buttons are built by console.js.",
+      "note": "The Open, Cancel and Continue buttons are built by console.js. Since LIVING S3b (owner decision LIVING-ANSWERS 3, \"History becomes a quiet list.\"; ADR-120) taskList holds an ordered list named \"Research tasks, newest first\", one item per task: the question, then its status word, \"no worker yet\" when it applies, when it was asked, where it came from and the kind of research, in words, then its buttons with the same names; a full list says \"The newest 100 are shown.\". The row of the task the ask box's thread speaks for keeps its status word and its Cancel.",
       "controls": [
         "taskFilter",
         "taskStatus",
@@ -3104,7 +3104,7 @@
           ]
         }
       ],
-      "check": null,
+      "check": "tests/e2e/test_history_list.py::test_each_item_says_everything_the_row_said",
       "announces": [
         {
           "region": "taskStatusMsg",
@@ -7897,7 +7897,7 @@
         "view": null,
         "section": "locked",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3295
+        "line": 3281
       },
       "label": "Unlock with the link nsf console prints",
       "capability": "Open the console from the link nsf console prints: the key after #token= unlocks the page, is kept in memory only and is removed from the address bar at once.",
@@ -8027,7 +8027,7 @@
         "view": "overview",
         "section": "recent",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 548
+        "line": 549
       },
       "label": "Open a recent question",
       "capability": "Open one of the latest questions from your devices straight into its research task.",
@@ -8122,7 +8122,7 @@
         "view": "research",
         "section": "askHistory",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3195
+        "line": 3181
       },
       "label": "What changed in my understanding",
       "capability": "Ask what changed in your understanding of a topic and get the stored versions, what replaced what and a dated timeline, with no web search.",
@@ -8150,7 +8150,7 @@
         "view": "research",
         "section": "askHistory",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3211
+        "line": 3197
       },
       "label": "Research this on the web now",
       "capability": "From a stored-history answer, research the same topic on the public web with one button.",
@@ -8216,7 +8216,7 @@
         "view": "research",
         "section": "report",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1815
+        "line": 1801
       },
       "label": "From a report to its new knowledge",
       "capability": "From a report, follow the link to Knowledge, opened and filtered to the new provisional items it proposed for your review.",
@@ -8255,7 +8255,7 @@
         "view": "autonomy",
         "section": "autoDecisions",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2785
+        "line": 2771
       },
       "label": "From a decision to its task",
       "capability": "From an autonomy decision, open the research task it started under Research.",
@@ -8289,7 +8289,7 @@
         "view": "autonomy",
         "section": "autoState",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2507
+        "line": 2493
       },
       "label": "Autonomy while web access is off",
       "capability": "Told that nothing runs while web access is off, with a link to Privacy and web → Web settings to turn it on.",
@@ -8321,7 +8321,7 @@
         "view": "autonomy",
         "section": "autoState",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2504
+        "line": 2490
       },
       "label": "Switch on without a recorded decision",
       "capability": "Told when the switch is on but no owner decision is recorded, so the investigator stays off until you switch it on here.",
@@ -10529,7 +10529,7 @@
         "view": "research",
         "section": "report",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1632
+        "line": 1606
       },
       "label": "Model-written summary",
       "capability": "Told, on a report, that a summary was written by the language model and how each sentence was checked.",
@@ -10628,7 +10628,7 @@
         "view": "autonomy",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2759
+        "line": 2745
       },
       "label": "Switching autonomous research on",
       "capability": "Told, before switching autonomous research on, exactly how much it may spend a day, that nothing is accepted without review and that the decision is recorded.",
@@ -10731,7 +10731,7 @@
         "view": "autonomy",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2448
+        "line": 2434
       },
       "label": "Revoking a research node",
       "capability": "Told, before revoking a research node, that its key is deleted and what it can still do.",
@@ -10804,7 +10804,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 882
+        "line": 883
       },
       "label": "Forgetting one evidence row",
       "capability": "Told, before forgetting one evidence row, what is deleted, what stays and what becomes stale.",
@@ -10844,7 +10844,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 895
+        "line": 896
       },
       "label": "Keeping one evidence row",
       "capability": "Told, before promoting an evidence row, that it will no longer expire.",
@@ -10884,7 +10884,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2930
+        "line": 2916
       },
       "label": "Forgetting an epoch's evidence",
       "capability": "Told, before forgetting an epoch's evidence, everything that is deleted with it.",
@@ -10923,7 +10923,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2945
+        "line": 2931
       },
       "label": "Forgetting a partner",
       "capability": "Told, before forgetting a partner, that every word evidence row from it is deleted.",
@@ -10962,7 +10962,7 @@
         "view": "evidence",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2960
+        "line": 2946
       },
       "label": "Forgetting a camera",
       "capability": "Told, before forgetting a camera, that every reading from it is deleted.",
@@ -11001,7 +11001,7 @@
         "view": "graphs",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1328
+        "line": 1329
       },
       "label": "Forgetting a dataset",
       "capability": "Told, before forgetting a dataset, which graph revisions and checkpoints it invalidates.",
@@ -11041,7 +11041,7 @@
         "view": "checkpoints",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1372
+        "line": 1373
       },
       "label": "Pruning checkpoints",
       "capability": "Told, before pruning, that archive files are deleted from disk and that this cannot be undone.",
@@ -11080,7 +11080,7 @@
         "view": "checkpoints",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1386
+        "line": 1387
       },
       "label": "Rebuilding checkpoints",
       "capability": "Told, before rebuilding, that stale archive files are deleted and older ones pruned.",
@@ -11119,7 +11119,7 @@
         "view": "memory",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1444
+        "line": 1445
       },
       "label": "Forgetting a kept reading",
       "capability": "Told, before forgetting a consolidated reading, what is deleted and that checkpoints become stale.",
@@ -11159,7 +11159,7 @@
         "view": "monitors",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2191
+        "line": 2177
       },
       "label": "Stopping a monitor",
       "capability": "Told, before stopping a monitor, that a stopped monitor cannot be restarted.",
@@ -11197,7 +11197,7 @@
         "view": "knowledge",
         "section": "confirmDialog",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2320
+        "line": 2306
       },
       "label": "Forgetting knowledge",
       "capability": "Told, before forgetting a knowledge item, that it and every earlier version are deleted and that this cannot be undone.",
@@ -12852,7 +12852,7 @@
         "view": "monitors",
         "section": "monHours",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3254,
+        "line": 3240,
         "match": "hours < 1"
       },
       "label": "Monitor interval",
@@ -13026,7 +13026,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3337,
+        "line": 3323,
         "match": "PHONE_RENEWALS = 6"
       },
       "label": "New codes by themselves",
@@ -13759,7 +13759,7 @@
         "view": "autonomy",
         "section": "autonomy",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2353,
+        "line": 2339,
         "match": "AUTO_POLL_MS = 15000"
       },
       "label": "Autonomy refreshes itself",
@@ -13788,7 +13788,7 @@
         "view": "research",
         "section": "taskList",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1520,
+        "line": 1518,
         "match": "POLL_MS = 2000"
       },
       "label": "Research refreshes while a task runs",
@@ -13817,7 +13817,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3421,
+        "line": 3407,
         "match": "}, 2000)"
       },
       "label": "Add a phone checks for the phone",
@@ -14020,7 +14020,7 @@
         "view": "research",
         "section": "webOff",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 185
+        "line": 186
       },
       "label": "Web access is off (after a request)",
       "capability": "Told, when a request needs the web and web access is off, that nothing was sent and how to turn it on; the \"Web access is off\" notice opens and focus moves to its switch.",
@@ -14050,7 +14050,7 @@
         "view": "autonomy",
         "section": "autoSwitchStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 192
+        "line": 193
       },
       "label": "Autonomy allowance used up",
       "capability": "Told, when approving a proposal after the daily allowance is spent, to approve it again tomorrow or raise the allowance.",
@@ -14078,7 +14078,7 @@
         "view": null,
         "section": "writesWhy",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 197
+        "line": 198
       },
       "label": "Writes paused (after a request)",
       "capability": "Told, when the individual may not record anything right now, why, that nothing was saved and what frees it; the header's write status reloads.",
@@ -14106,7 +14106,7 @@
         "view": null,
         "section": "lockedText",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 277
+        "line": 278
       },
       "label": "Session key refused",
       "capability": "Told, when the server refuses the page's session key, to open the URL nsf console printed again; the page locks.",
@@ -14162,7 +14162,7 @@
         "view": null,
         "section": null,
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 263
+        "line": 264
       },
       "label": "Request too large",
       "capability": "Told, before sending, that a request is too large and to shorten its text fields.",
@@ -14345,7 +14345,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3417
+        "line": 3403
       },
       "label": "Phone codes expired",
       "capability": "Told, after the codes renewed themselves 6 times, that they expired and how to get new ones.",
@@ -14373,7 +14373,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3414
+        "line": 3400
       },
       "label": "Phone codes replaced",
       "capability": "Told that newer codes were made elsewhere and how to use this page again.",
@@ -16225,7 +16225,7 @@
         "view": "presence",
         "section": "askBar",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3472
+        "line": 3458
       },
       "capability": "Ask a research question from Presence in the same ask box as Research (one field, the microphone and Send); it runs where you are, its outcome is said on the box's one line, and Open shows its task under Research.",
       "target": {

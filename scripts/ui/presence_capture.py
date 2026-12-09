@@ -333,7 +333,7 @@ class Run:
         tcr = self.rs.tcr
         if page.locator("#report .question").filter(has_text=tcr.CLAIM).count():
             return
-        row = page.locator("#taskList tbody tr", has_text="Zephyr")
+        row = page.locator("#taskList li[data-task]", has_text="Zephyr")
         row.get_by_role("button", name=re.compile("^Open research task")).click()
         expect(page.locator("#report .question")).to_have_text(tcr.CLAIM)
         expect(page.locator("html[data-inflight='0']")).to_have_count(1)

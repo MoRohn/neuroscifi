@@ -144,13 +144,13 @@ def test_research_journey(research, new_page):
     # submit; the stage the server reports is shown until the run reaches Completed (a claim: a claim check)
     claim = CLAIM
     ask(page, claim)
-    expect(page.locator("#taskList tbody tr")).to_have_count(1)
-    expect(page.locator("#taskList tbody tr").first).to_contain_text("Owner console")
+    expect(page.locator("#taskList li[data-task]")).to_have_count(1)
+    expect(page.locator("#taskList li[data-task]").first).to_contain_text("Owner console")
     expect(page.locator("#report .question")).to_have_text(claim)
     expect(page.locator("#report")).to_contain_text("Check a claim")
     finish(page)
     expect(page.locator(STAGE.format("done"))).to_have_count(4)
-    expect(page.locator("#taskList tbody tr").first.locator(".badge")).to_have_text("Completed")
+    expect(page.locator("#taskList li[data-task]").first.locator(".state")).to_have_text("Completed")
     expect(page.locator("#askForm .ask-say")).to_contain_text("Completed")     # said once, by the thread
 
     # the report: quotes, citations to the source list, live indicator, freshness, sources with their flags
@@ -191,7 +191,7 @@ def test_research_journey(research, new_page):
     ask(page, "Where does the okapi live?")
     expect(page.locator("#report .question")).to_have_text("Where does the okapi live?")
     expect(page.locator(STAGE.format("current"))).to_have_text("Reading (in progress)", timeout=30_000)
-    row = page.locator("#taskList tbody tr", has_text="okapi")
+    row = page.locator("#taskList li[data-task]", has_text="okapi")
     row.get_by_role("button", name=re.compile("^Cancel research task")).click()
     expect(page.locator("#taskStatusMsg")).to_contain_text(re.compile("Cancel requested|Cancelled"))
     expect(page.locator(STAGE.format("finished"))).to_have_text("Cancelled (finished)", timeout=30_000)
@@ -201,10 +201,10 @@ def test_research_journey(research, new_page):
 
     # the history filter
     page.locator("#taskStatus").select_option("cancelled")
-    expect(page.locator("#taskList tbody tr")).to_have_count(1)
+    expect(page.locator("#taskList li[data-task]")).to_have_count(1)
     page.locator("#taskStatus").select_option("")
     page.locator("#taskText").fill("zephyr")
-    expect(page.locator("#taskList tbody tr")).to_have_count(1)
+    expect(page.locator("#taskList li[data-task]")).to_have_count(1)
     page.locator("#taskText").fill("")
 
     # knowledge: the provisional item from the first run is accepted by the owner

@@ -9630,3 +9630,65 @@ owner's answer 2 (`LIVING-ANSWERS`). The browser tests that used the four cards 
 
 Revert the S3a commits: the cards' markup moves back under Research's grid and `loadResearch` reads them again; the
 ids never changed.
+
+# ADR-120 Research history becomes a quiet list: an ordered list, every fact of the table on the item in words. R
+
+Status: accepted, 2026-12-09, on branch `living` (package S3b); the owner's decision (answer 3 of 2026-12-08,
+`LIVING-ANSWERS`), whose words end "History becomes a quiet list."; nothing else about history is decided.
+
+## Context
+
+Research history was a six-column table (Status, Kind of research, Objective, Created, Origin, Actions) in a focusable
+scroll region, stacked into labelled rows below 640 px. Pocket's history was already a quiet list (question, a small
+stage line, Open).
+
+## Decision
+
+1. **An ordered list.** `#taskList` holds `<ol class="history" aria-label="Research tasks, newest first">` (the old
+   caption), one `<li data-task="{id}">` per task, the newest first. The same layout at every width.
+2. **The item (`historyItem` in `console/web/history.mjs`, drawn by `historyRow` in console.js).** Line 1: the question.
+   Line 2, quiet small text: the status word with a small mark before it (a shape, never the meaning; the warn tone
+   only for Partial and Failed), "no worker yet" when it applies, the exact UTC time it was asked (`fmtTime`), where it
+   came from (`originLabel`) and the kind of research (`modeLabel`), separated by commas drawn as dots (a screen reader
+   reads a pause, not the dot; the mark and the dots are drawn by the stylesheet, no element of their own). Then
+   the item's buttons, `taskActions` unchanged: Open/Shown, Cancel, Resume or Run again, with today's names. Every row
+   has the same anatomy: the row of the task the ask box's thread speaks for keeps its status word and its Cancel (the
+   lead's decision 1; dropping them as a duplicate changes when a control shows, which the answers do not cover).
+3. **Table of homes** (checked by `tests/js/history_check.mjs` and `tests/e2e/test_history_list.py`):
+
+   | Table | List |
+   |---|---|
+   | Status (stage or end word, Proposed, cancelling, tone) | line 2, first, with its mark |
+   | "no worker yet" | line 2, after the status |
+   | Objective | line 1 |
+   | Created | line 2, exact UTC time |
+   | Origin | line 2 |
+   | Kind of research | line 2, last |
+   | Actions: Open/Shown, Cancel, Resume, Run again | the item's buttons, same names and ids |
+   | caption "Research tasks, newest first" | the list's accessible name |
+   | `taskFilter`, `taskStatus`, `taskText`, the empty and loading sentences, `taskStatusMsg`, `researchLive` | unchanged, same places |
+   | column headers, stacked labels below 640 px, the scroll region's Tab stop | gone: each fact names itself |
+
+4. **A full list says so.** When the list shows the server's whole answer and that answer is the newest 100
+   (`loadTaskList` asks for `?limit=100`), one sentence follows it: "The newest 100 are shown." (new words, true today).
+5. **Screen readers.** Lost: the table's row and column count, moving by column, and the header words read before a
+   value ("Created", "Origin", "Kind of research"); the values name themselves (a UTC time, "Owner console",
+   "Monitor #3", "Quick lookup"). Gained: "list, N items" and each item's position; moving item by item; each item
+   read once, in one order, as one sentence; no empty header cells; one Tab stop fewer.
+
+## Rejected
+
+- **A quietly styled table.** It keeps column navigation, but keeps the header row, the stacked labels on phones and
+  the scroll region's Tab stop, which make the history loud.
+- **Dropping the thread's task's status and Cancel**: offered to the owner, not built (decision 1 above).
+- For the owner, not built: renaming "Research history", grouping by day or friendlier dates, hiding kind, origin or
+  date, dropping a filter, paging.
+
+## Consequences
+
+Tests and scripts find a task by `#taskList li[data-task]`. The inventory row `console.research.history` keeps its
+controls and scripted names (no approval); its note and check say the list. No precached file changed.
+
+## Rollback
+
+Revert the S3b commits: `renderTaskList` draws the table again; the ids and the buttons never changed.

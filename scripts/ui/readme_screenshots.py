@@ -346,7 +346,7 @@ def console_research(browser, tmp, raw):
         slow_down(r.web, PYTHON, SLOW_READ)
         tcr.ask(page, PYTHON_Q)
         expect(page.locator("#askForm .ask-details-item[data-mark='current']")).to_contain_text("Reading", timeout=60_000)
-        row = page.locator("#taskList tbody tr", has_text="Zephyr")
+        row = page.locator("#taskList li[data-task]", has_text="Zephyr")
         row.get_by_role("button", name=re.compile("^Open research task")).click()
         expect(page.locator("#report .question")).to_have_text(tcr.CLAIM)
         expect(page.locator("html[data-inflight='0']")).to_have_count(1)

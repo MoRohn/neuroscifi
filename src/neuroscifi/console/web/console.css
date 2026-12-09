@@ -486,3 +486,31 @@ svg.qr .qr-fg { fill: var(--qr-dark); }
   .sleepday label.check { grid-column: 1 / -1; }
   .sleepday > span { display: none; }
 }
+
+/* Research history, a quiet list (LIVING S3b, ADR-120): the question, then one quiet line of facts in words, then the
+   item's buttons where the line ends (wrapping under it when narrow), text buttons still 44 px high (--control-h,
+   every pointer). One hairline between items, no frame, the same
+   layout on every device. The mark before the status word is a shape, never the meaning: filled when completed, a ring
+   while running, a dash when queued, proposed or cancelled, and a diamond in the warn tone for Partial and Failed. */
+ol.history { list-style: none; margin: 0; padding: 0; }
+ol.history > li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line); }
+ol.history > li:first-child { border-top: 0; padding-top: var(--sp-1); }
+ol.history .objective { flex: 1 0 100%; margin: 0; overflow-wrap: anywhere; }
+ol.history .facts { flex: 1 1 18rem; min-width: 0; margin: 0; color: var(--ink-muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+/* a separator is a comma (a pause for a screen reader) drawn as a dot; the dot itself is not read ("·" / "") */
+ol.history .facts .sep { font-size: 0; }
+ol.history .facts .sep::before { content: "·" / ""; font-size: var(--fs-sm); margin-inline: .4em .05em; }
+ol.history .state { color: var(--ink); }   /* may wrap: "Proposed (awaiting your approval)" at 320 px, 200 % text */
+ol.history .state[data-tone="warn"] { color: var(--warn); font-weight: 600; }
+ol.history .state::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px;
+  border: 1.5px solid currentColor; border-radius: 50%; vertical-align: 1px; }
+ol.history .state[data-tone="ok"]::before { background: currentColor; }
+ol.history .state[data-tone="neutral"]::before { height: 0; border-width: 1.5px 0 0; border-radius: 0; vertical-align: 3px; }
+ol.history .state[data-tone="warn"]::before { border-radius: 1px; background: currentColor; transform: rotate(45deg) scale(.85); }
+ol.history .acts { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-left: auto; }
+ol.history .acts button { padding: 3px 10px; border-color: transparent; background: none;
+  text-decoration: underline; text-underline-offset: 3px; }
+ol.history .acts button:hover:not(:disabled) { border-color: var(--line-strong); }
+ol.history .acts button.danger { background: none; }
+ol.history + .sub { margin: var(--sp-2) 0 0; }

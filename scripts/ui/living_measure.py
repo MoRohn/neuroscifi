@@ -629,7 +629,7 @@ def open_report(page, app, question=QUESTION):
             how = "the ask box's Open"
         else:
             go(page, "research")
-            page.locator("#taskList tbody tr", has_text=question[:20]).get_by_role(
+            page.locator("#taskList :is(tbody tr, li[data-task])", has_text=question[:20]).get_by_role(
                 "button", name=re.compile("^Open research task")).click()
             how = "the task row's Open"
         wait_until(lambda: page.locator("#report").count() and page.locator("#report").first.is_visible(), 15)

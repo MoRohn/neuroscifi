@@ -4,6 +4,7 @@
 // presence/web/console-boot.mjs, which hands this module's hooks to it (`intercept`, `onRoute`, `attach` below).
 // The ask box on Presence and Research is the shared one (presence/web/ask.mjs), through its console adapter.
 import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs';
+import { TASK_LABELS, TERMINAL, isActive, taskLabel, taskTone, originLabel, historyItem, historyFoot, HISTORY_LIST, NO_WORKER } from './history.mjs';
 
 // Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
 const VIEWS = ['presence', 'overview', 'teach', 'evidence', 'questions', 'research', 'autonomy', 'knowledge', 'artifacts',
@@ -61,7 +62,7 @@ function s(tag, attrs = {}, ...kids) {
 }
 // A table's box (.tablewrap) is a size container: WebKit lays a NEW one out first without its content, and clamps the page's scroll to that shorter page (package CW: at Research's end every redraw of a table threw the page up by the table's height, 1422 px at 390x844); the place is kept when the page fell further than it got shorter (a real clamp, Chromium's scroll anchoring: never more)
 function fill(slot, ...nodes) {
-  const at = nodes.flat().some((n) => n instanceof Element && (n.matches('.tablewrap') || n.querySelector('.tablewrap') !== null)) ? [scrollY, document.documentElement.scrollHeight] : null; slot.replaceChildren(...nodes.flat().filter((n) => n !== null && n !== undefined && n !== false)); if (at && at[0] - scrollY > at[1] - document.documentElement.scrollHeight + 1) scrollTo(scrollX, at[0]);
+  const at = nodes.flat().some((n) => n instanceof Element && (n.matches('.tablewrap, ol.history') || n.querySelector('.tablewrap, ol.history') !== null)) ? [scrollY, document.documentElement.scrollHeight] : null; slot.replaceChildren(...nodes.flat().filter((n) => n !== null && n !== undefined && n !== false)); if (at && at[0] - scrollY > at[1] - document.documentElement.scrollHeight + 1) scrollTo(scrollX, at[0]);
   slot.removeAttribute('aria-busy');
 }
 
@@ -1514,9 +1515,6 @@ const LIMITATION_TEXT = {
 const RETRIEVAL_TEXT = { live: 'read live', cache: 'from the cache', api: 'from an API', feed: 'from a feed', rendered: 'rendered with JavaScript' };
 const KIND_TEXT = { page: 'Web page', pdf: 'PDF', api: 'Structured record', feed: 'Feed item' };
 const LIVE_MODES = ['live', 'api', 'feed', 'rendered'];
-const TASK_LABELS = { queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
-                      synthesizing: 'Synthesizing', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled' };
-const TERMINAL = ['completed', 'partial', 'failed', 'cancelled'];
 const POLL_MS = 2000;
 const QUEUED_HINT_S = 30;   // a task queued this long with no worker gets the "is the worker running?" hint
 const web = { status: null, tasks: [], taskId: null, task: null, taskSig: '', listSig: '', seen: new Map(), timer: null, polling: false,
@@ -1524,32 +1522,8 @@ const web = { status: null, tasks: [], taskId: null, task: null, taskSig: '', li
 
 const modeLabel = (m) => MODE_LABELS[m] ?? m ?? '—';
 const short = (text, n = 70) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-const isActive = (t) => !TERMINAL.includes(t.status) && !t.proposed;
 const pct = (x) => (typeof x === 'number' ? `${Math.round(x * 100)}%` : '—');
 const fmtDay = (t) => (t === null || t === undefined ? 'undated' : new Date(t * 1000).toISOString().slice(0, 10));
-
-function taskLabel(t) {
-  if (t.proposed) return 'Proposed (awaiting your approval)';
-  const label = TASK_LABELS[t.status] ?? t.status;
-  return t.cancel_requested && isActive(t) ? `${label} · cancelling` : label;
-}
-
-function taskTone(t) {
-  if (t.status === 'completed') return 'ok';
-  if (t.status === 'partial' || t.status === 'failed') return 'warn';
-  if (t.status === 'cancelled' || t.status === 'queued' || t.proposed) return 'neutral';
-  return 'info';
-}
-
-function originLabel(t) {
-  if (t.origin_label) return t.origin_label;   // the backend's own wording when it provides one
-  const o = t.origin ?? '';
-  if (t.family || o.startsWith('pocket')) return 'Pocket device';
-  if (o.startsWith('monitor:')) return `Monitor #${o.slice(8)}`;
-  if (o.startsWith('refresh:')) return `Refresh of knowledge #${o.slice(8)}`;
-  if (o.startsWith('refresh-owner:')) return `Refresh of knowledge #${o.slice(14)}`;
-  return { console: 'Owner console', cli: 'Command line', mcp: 'MCP client', curiosity: 'Curiosity (autonomous)' }[o] ?? o;
-}
 
 function safeLink(url, text) {
   let parsed = null;
@@ -1757,16 +1731,28 @@ function renderTaskList() {
   const needle = $('taskText').value.trim().toLowerCase();
   const shown = web.tasks.filter((t) => (filter !== 'active' || isActive(t)) && (!needle || t.objective.toLowerCase().includes(needle)));
   const sig = JSON.stringify([filter, needle, shown.map((t) => [t.id, t.status, t.cancel_requested, t.updated_at, t.worker_alive, workerMissing(t)]), web.taskId]);
-  if (sig === web.listSig && $('taskList').querySelector('table, .empty')) { $('taskList').removeAttribute('aria-busy'); return; }
+  if (sig === web.listSig && $('taskList').querySelector('ol, .empty')) { $('taskList').removeAttribute('aria-busy'); return; }
   web.listSig = sig;
+  const foot = historyFoot(shown.length, web.tasks.length);
   rerender($('taskList'), shown.length
-    ? table('Research tasks, newest first', ['Status', 'Kind of research', 'Objective', 'Created', 'Origin', 'Actions'], shown.map((t) => [
-        h('span', {}, badge(taskLabel(t), taskTone(t)), workerMissing(t) ? h('span', { class: 'sub stalled', text: ' no worker yet' }) : null),
-        modeLabel(t.mode), h('span', { class: 'objective', text: t.objective }), fmtTime(t.created_at),
-        originLabel(t), { actions: taskActions(t, $('taskStatusMsg')) }]))
+    ? [h('ol', HISTORY_LIST, shown.map(historyRow)), foot ? h('p', { class: 'sub', text: foot }) : null]
     : empty(needle ? 'No task matches the filter.'
       : filter ? `No ${$('taskStatus').selectedOptions[0].textContent.toLowerCase()} tasks.`
         : 'No research yet. Ask a question above.'));
+}
+
+// One item of the quiet list (LIVING S3b, ADR-120): the question; then its status word with a small mark, "no worker
+// yet", when, where from and the kind of research, read in that order; then the item's buttons (taskActions). The
+// separators are commas, read as a pause and drawn as dots (console.css); the mark is drawn by the stylesheet.
+function historyRow(t) {
+  const it = historyItem(t, { noWorker: workerMissing(t), time: fmtTime, kind: modeLabel });
+  const dot = () => [h('span', { class: 'sep', text: ',' }), ' '];
+  const facts = [h('span', { class: 'state', 'data-tone': it.tone, text: it.status }),
+    ...(it.noWorker ? [h('span', { class: 'stalled', text: NO_WORKER })] : []), ...it.facts];
+  return h('li', { 'data-task': it.id },
+    h('p', { class: 'objective', text: it.question }),
+    h('p', { class: 'facts' }, facts.flatMap((f, i) => (i ? [...dot(), f] : [f]))),
+    h('div', { class: 'acts' }, taskActions(t, $('taskStatusMsg'))));
 }
 
 function taskActions(t, statusEl) {
