@@ -378,7 +378,13 @@ _PLACE = ("import os, sys; root = os.path.realpath(sys.argv.pop(1)); "
           "'dist-packages')), len(sys.path)); sys.path.insert(max(1, at), root); import neuroscifi; "
           "os.path.realpath(neuroscifi.__file__).startswith(root + os.sep) or sys.exit('the test runs only this "
           "copy of neuroscifi'); ")
-_BOOT = _PLACE + "import runpy; runpy.run_module('neuroscifi.learning.candidate', run_name='__main__', alter_sys=True)"
+# The child's first act, on Linux: the parent-death signal (prctl PR_SET_PDEATHSIG = 1, SIGKILL = 9), so a parent
+# that dies alone leaves no orphan; then, the parent being the pid it was handed (LEARNING_PARENT), or it ends at once
+# (the parent died before the call). The child does it itself: no preexec_fn, unsafe in a parent with threads.
+_GUARD = ("import os, sys; p = os.environ.get('LEARNING_PARENT'); "
+          "sys.platform.startswith('linux') and p and __import__('ctypes').CDLL(None).prctl(1, 9); "
+          "p and os.getppid() != int(p) and os._exit(1); ")
+_BOOT = _GUARD + _PLACE + "import runpy; runpy.run_module('neuroscifi.learning.candidate', run_name='__main__', alter_sys=True)"
 _SET_KEYS = {"seeds", "signature", "generic", "horizon"}
 _PAYLOAD_KEYS = {"candidate", "parent", "costs", "sets"}
 _MAX_PAYLOAD = 1 << 20
@@ -402,24 +408,6 @@ def payload(params, parent, spec) -> dict:
                       "generic": bool(one["generic"]), "horizon": one["horizon"]} for one in sets]}
 
 
-def _dies_with_parent():
-    """What the child runs before the interpreter starts, on Linux: the parent-death signal (prctl
-    PR_SET_PDEATHSIG, SIGKILL), so a parent that dies alone leaves no orphan; a parent already gone ends it at once.
-    None elsewhere (the process group still ends with a kill of the group)."""
-    if not sys.platform.startswith("linux"):
-        return None
-    import ctypes
-    import signal
-
-    prctl, parent = ctypes.CDLL(None, use_errno=True).prctl, os.getpid()
-
-    def guard():
-        prctl(1, signal.SIGKILL)            # PR_SET_PDEATHSIG
-        if os.getppid() != parent:
-            os._exit(1)
-    return guard
-
-
 def _end(child):
     """Kill the child's process group (its own session) and reap it."""
     import signal
@@ -435,7 +423,7 @@ def test(params, parent, spec, *, timeout=TEST_TIMEOUT, stop=None, started=None)
     """The candidate `params` against `parent` (None: rules-v1) on the unseen test set of `spec` and its kept sets, in
     a fresh process (module doc) started in its own process group, which is killed when `timeout` seconds pass, when
     `stop()` (asked every STOP_POLL seconds) is true, or when this call ends any other way; on Linux the child also
-    dies with its parent (_dies_with_parent). `started()` is called once the child runs. Returns {"sets":
+    dies with its parent (_GUARD, its own first act). `started()` is called once the child runs. Returns {"sets":
     [{"candidate": [utility per variant], "parent": [...], "candidate_interruptions", "parent_interruptions",
     "decisions"}], "failed": None or a fixed word (overlap, start, timeout, stopped, child, digests)}."""
     _sweep()
@@ -444,11 +432,11 @@ def test(params, parent, spec, *, timeout=TEST_TIMEOUT, stop=None, started=None)
     body = json.dumps(payload(params, parent, spec), separators=(",", ":"))
     with tempfile.TemporaryDirectory(prefix="learning-scratch-") as fresh:
         env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "HOME": fresh,
-               "TMPDIR": fresh}
+               "TMPDIR": fresh, "LEARNING_PARENT": str(os.getpid())}
         try:
             child = subprocess.Popen([sys.executable, "-I", "-c", _BOOT, str(PACKAGE_PARENT), "--test"],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
-                                     cwd=fresh, text=True, start_new_session=True, preexec_fn=_dies_with_parent())
+                                     cwd=fresh, text=True, start_new_session=True)
         except OSError:
             return {"sets": [], "failed": "start"}
         deadline, given, stdout = time.monotonic() + timeout, body, None
@@ -595,16 +583,21 @@ def kept_sets(conn, gap, costs) -> list:
     return out
 
 
-def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT, stop=None, then=None) -> dict:
+def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT, stop=None, then=None, rate=None) -> dict:
     """Test a finished search's candidate (search()'s result with a candidate) in a fresh process and keep it or not:
     the test's experiment row (its prediction written before it runs: the training gain) `planned`, moved to
     `running` once the child runs; then, in ONE write transaction after the child, the experiment finished with its
     cost and figures (and the rule's observation), the candidate judged `eligible`, `rejected` or `abstained`, and
     `then(kept)` when given (the caller's own writes: the gap's state, the spending). A crash leaves the experiment
     `planned` (no child ran) or `running` (a child ran; its result was never written), never half judged. A test
-    cut short (timeout, `stop()`) did not complete: `abstained`, charged the reserve it could have spent. The test
+    that ran out its own TEST_TIMEOUT did not complete: `abstained`, charged the reserve it could have spent. A test
+    INTERRUPTED from outside (`stop()`, or a `timeout` the caller set below TEST_TIMEOUT: its lease or its night's
+    seconds) saw nothing: its experiment `stopped` with the word `interrupted`, charged the elapsed share of the
+    reserve at `rate` seconds per simulated decision (an estimate; the whole reserve without a rate), and the
+    candidate left `proposed`, to be tested on the same variants again ("word" None, "interrupted" True). The test
     spends the search's reserve, recorded as its experiment's cost. Returns keep()'s result with "experiment",
-    "decisions" (the test's), "spent" (the night's: search, probes and test) and "then" (what then returned)."""
+    "decisions" (the test's), "spent" (the night's: search, probes and test), "interrupted" and "then" (what then
+    returned)."""
     now = time.time() if now is None else now
     state = found["state"]
     if not found["done"] or state.get("candidate") is None:
@@ -633,14 +626,27 @@ def trial(conn, found, *, now=None, timeout=TEST_TIMEOUT, stop=None, then=None) 
     if kept["interruptions"] is not None:
         figures["interruptions"] = round(kept["interruptions"], 6)
     decisions = 2 * sum(s["decisions"] for s in result["sets"])
-    if result["failed"] in ("timeout", "stopped"):
-        decisions = state["reserve"]            # a child cut short reports nothing: charged what it could spend
+    interrupted = result["failed"] == "stopped" or (result["failed"] == "timeout" and timeout < TEST_TIMEOUT)
+    elapsed = time.time() - wall
+    if interrupted:             # reports nothing: the elapsed share of the reserve at `rate`, an estimate
+        decisions = state["reserve"] if not rate else min(state["reserve"], int(elapsed / rate))
+    elif result["failed"] == "timeout":
+        decisions = state["reserve"]            # ran out its own cap and reported nothing: what it could spend
     reconsider = None if kept["observation"] is None else {"observation": kept["observation"]} | {
         k: v for k, v in figures.items() if k in ("gain", "gain_low", "n")}
-    out = kept | {"experiment": experiment, "decisions": decisions, "spent": state["spent"] + decisions}
+    out = kept | {"experiment": experiment, "decisions": decisions, "spent": state["spent"] + decisions,
+                  "interrupted": interrupted}
     with (contextlib.nullcontext() if conn.in_transaction else store.write(conn)):
         if conn.execute("SELECT state FROM learning_experiments WHERE id=?", (experiment,)).fetchone()[0] == "planned":
             record.start_experiment(conn, experiment, now)      # the child could not start
+        if interrupted:         # nothing was seen: the candidate stays unjudged, to be tested on these variants again
+            record.finish_experiment(conn, experiment, cost={"decisions": decisions, "updates": 0,
+                                                             "cpu_seconds": round(cpu, 3),
+                                                             "wall_seconds": round(elapsed, 3)},
+                                     result={"stopped": "interrupted"}, result_word="not_run", now=now, stopped=True)
+            out |= {"word": None, "observation": None}
+            out["then"] = None if then is None else then(out)
+            return out
         record.finish_experiment(conn, experiment, cost={"decisions": decisions, "updates": 0,
                                                          "cpu_seconds": round(cpu, 3),
                                                          "wall_seconds": round(time.time() - wall, 3)},

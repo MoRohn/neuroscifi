@@ -36,12 +36,20 @@ The stages, the row of each saying what it did (`ran`) and what comes next (`sta
   test    candidate.trial: the fresh-process test on unseen variants and the one keep rule; the experiment finished,
           the candidate judged, the gap moved and this row written in ONE transaction after the child. `eligible`
           moves the gap to `eligible` (next: wait_for_outcomes: the owner decides; nothing is applied); a rejection
-          for `new_outcomes` closes it (next: wait_for_outcomes); any other rejection, or a test that did not complete
-          (its timeout, the owner's activity, a cancel), sends it back to `investigating` (next: `search`). A
-          candidate is never tested twice on the same test variants: on resume, a test experiment still `planned` (no
-          child ran) is stopped and the test runs; one `running` (a child ran, its result never written) is stopped,
-          charged its reserve, and the candidate judged `abstained` (`stopped` test_lost); one finished but not judged
-          (a try of the code before these fixes) is judged from its result.
+          for `new_outcomes` closes it (next: wait_for_outcomes); any other rejection, or a test that ran out its own
+          TEST_TIMEOUT, sends it back to `investigating` (next: `search`). A test INTERRUPTED from outside (the
+          owner's activity, a cancel, the lease's or the night's bound) saw nothing: the candidate stays `proposed`,
+          the gap `candidate`, the row keeps the cursor at `test` (`stopped` interrupted, charged the elapsed share of
+          the reserve, an estimate), and the same candidate is tested on the SAME variants before any new search; such
+          a night does not count toward SEARCH_LIMIT; after INTERRUPTED_MOST interrupted tests it is judged `abstained`
+          (observation `interrupted`). A candidate whose result was seen is never tested twice on the same variants:
+          on resume, a test experiment still `planned` (no child ran) is stopped and the test runs; one `running` (a
+          child ran to its end or died on its own, its result never written) is stopped, charged its reserve, and the
+          candidate judged `abstained` (`stopped` test_lost); one finished but not judged (a try of the code before
+          these fixes) is judged from its result. A stage stopped on its gap (a forget, the search limit) or on a new
+          parent withdraws every candidate of the gap still `proposed` (judged `abstained`, the observation its word),
+          in the same transaction. A slice re-checks under the write lock that the candidate in force is still the
+          search's parent; if not, nothing is proposed (`stopped` parent_changed).
   done    nothing is left tonight.
 
 A search's cursor is the candidate.search state, written as the row's result in the record's fixed words (_encode):
@@ -94,6 +102,7 @@ GRACE = 60.0                    # seconds: a scratch folder this young may belon
 SCRATCH = "learning-scratch-"
 SETTLE_BATCH = 4                # epochs detect settles in one write transaction
 SEARCH_LIMIT = 3                # nights of search on one gap without a kept candidate; then it waits for new outcomes
+INTERRUPTED_MOST = 3            # tests of one candidate interrupted from outside; then it is judged `abstained`
 # simulated decisions charged for a try of a stage that failed or crashed before its row (its work was rolled back or
 # lost, but it was computed): a sets try draws about 600 to 690 here, a slice at most LEARN_SLICE
 LOST = {"detect": 0, "sets": 700, "slice": LEARN_SLICE}
@@ -301,6 +310,7 @@ def step(db, cycle_id, n, budget=None, *, now=None, stop=None) -> dict:
     gap = db.execute("SELECT gap_id FROM learning_experiments WHERE cycle_id=? AND substep<? ORDER BY substep DESC "
                      "LIMIT 1", (cycle_id, n)).fetchone()[0]
     cursor.pop("ran")
+    cursor.pop("stopped", None)
     if _status(db, gap) != _NEEDS[stage]:           # forgotten, or moved since the row before
         return _stop(db, cycle_id, n, gap, now, budget, began, stage, "gap_moved")
     used = spent(db, cycle_id)
@@ -342,7 +352,7 @@ def _detect(db, cycle_id, now, budget, began) -> dict:
         if gap is None:
             return {"n": 0}
         if len(_nights(db, gap) - {_night_day(_window(db, cycle_id), _zone(db))}) >= SEARCH_LIMIT:
-            _end_experiments(db, gap, now)
+            _end_experiments(db, gap, now, "search_limit")
             _move(db, gap, _status(db, gap), "closed", "wait_for_outcomes", now)
             return _write(db, cycle_id, 1, gap, now, budget, began, ran="detect", stage="done",
                           stopped="search_limit")
@@ -362,14 +372,18 @@ def _window(db, cycle_id):
 
 def _nights(db, gap) -> set:
     """The nights the gap was searched on since its nights last reached SEARCH_LIMIT: the night days of the cycles
-    whose rows drew its sets, ran a slice or tested its candidate."""
+    whose rows drew its sets, ran a slice or tested its candidate; a night whose last such row is a test interrupted
+    from outside (nothing seen) is not counted."""
     since = db.execute("SELECT max(created_at) FROM learning_experiments WHERE gap_id=? AND cycle_id IS NOT NULL AND "
                        "json_extract(result, '$.stopped') = 'search_limit'", (gap,)).fetchone()[0]
-    tz = _zone(db)
-    return {_night_day(start, tz) for (start,) in db.execute(
-        "SELECT DISTINCT c.window_start FROM learning_experiments e JOIN sleep_cycles c ON c.id = e.cycle_id "
-        "WHERE e.gap_id=? AND e.created_at > ? AND json_extract(e.result, '$.ran') IN ('sets','slice','test')",
-        (gap, -1.0 if since is None else since))}
+    tz, last = _zone(db), {}
+    for start, stopped in db.execute(
+            "SELECT c.window_start, json_extract(e.result, '$.stopped') FROM learning_experiments e JOIN sleep_cycles c "
+            "ON c.id = e.cycle_id WHERE e.gap_id=? AND e.created_at > ? AND json_extract(e.result, '$.ran') IN "
+            "('sets','slice','test') ORDER BY e.created_at, c.window_start, e.substep",
+            (gap, -1.0 if since is None else since)):
+        last[_night_day(start, tz)] = stopped
+    return {day for day, stopped in last.items() if stopped != "interrupted"}
 
 
 def _choose(db):
@@ -437,10 +451,11 @@ def _sets(db, cycle_id, n, gap, now, budget, used, began) -> dict:
         late.begin()                # the write lock, for the checks and the writes only
         if _status(db, gap) != "investigating":
             db.execute("ROLLBACK")
-            return None
+            return "gap_moved"
         return _searched(db, cycle_id, n, gap, found, now, budget, began, ran="sets",
                          written=_written(db, "learning_experiments", found["experiment"], _BEGUN))
-    return _late(db, work) or _stop(db, cycle_id, n, gap, now, budget, began, "sets", "gap_moved")
+    out = _late(db, work)
+    return _stop(db, cycle_id, n, gap, now, budget, began, "sets", out) if isinstance(out, str) else out
 
 
 def _slice(db, cycle_id, n, gap, cursor, now, budget, used, began) -> dict:
@@ -456,13 +471,23 @@ def _slice(db, cycle_id, n, gap, cursor, now, budget, used, began) -> dict:
                                  slice_budget=max(0, min(LEARN_SLICE, allowance)), resume=state)
         if not found["done"] and found["spent_here"] == 0:
             return {"skipped": "cycle_budget_spent"}
-        late.begin()
+        late.begin()                # re-checked under the write lock: the gap, the experiment, the parent
         if _status(db, gap) != "investigating" or (
                 not found["done"] and _searching(db, gap, state["train"]["digests"]) != state["experiment"]):
             db.execute("ROLLBACK")
-            return None
+            return "gap_moved"
+        if _digest(candidate._parent(db)[1]) != _digest(state["parent"]):   # adopted or rolled back mid-night
+            db.execute("ROLLBACK")
+            return "parent_changed"
         return _searched(db, cycle_id, n, gap, found, now, budget, began, ran="slice", decisions=found["spent_here"])
-    return _late(db, work) or _stop(db, cycle_id, n, gap, now, budget, began, "slice", "gap_moved")
+    out = _late(db, work)
+    return _stop(db, cycle_id, n, gap, now, budget, began, "slice", out) if isinstance(out, str) else out
+
+
+def _digest(parameters):
+    from . import policy
+
+    return None if parameters is None else policy.digest(parameters)
 
 
 def _searched(db, cycle_id, n, gap, found, now, budget, began, *, ran, decisions=None, written=0) -> dict:
@@ -486,12 +511,18 @@ def _searched(db, cycle_id, n, gap, found, now, budget, began, *, ran, decisions
                   evaluations=state["evaluations"])
 
 
-def _end_experiments(db, gap, now, charge=0):
-    """Stop the gap's search and test experiments that are planned or running (inside the caller's transaction)."""
+def _end_experiments(db, gap, now, why):
+    """Stop the gap's search and test experiments that are planned or running, and withdraw its candidates still
+    `proposed` (judged `abstained`, the observation `why`), inside the caller's transaction: a search or a gap that
+    ends here leaves nothing waiting for a test."""
     for (eid,) in db.execute("SELECT id FROM learning_experiments WHERE gap_id=? AND cycle_id IS NULL AND kind IN "
                              "('search','test') AND state IN ('planned','running')", (gap,)).fetchall():
-        record.finish_experiment(db, eid, cost={"decisions": charge, "updates": 0}, result={"n": 0},
+        record.finish_experiment(db, eid, cost={"decisions": 0, "updates": 0}, result={"stopped": why},
                                  result_word="not_run", now=now, stopped=True)
+    for (cid,) in db.execute("SELECT id FROM learning_candidates WHERE gap_id=? AND state='proposed'",
+                             (gap,)).fetchall():
+        record.judge(db, cid, training={"n": 0}, divergence=0, test={"n": 0}, rule_word="abstained", now=now,
+                     reconsider={"observation": why})
 
 
 def _stop(db, cycle_id, n, gap, now, budget, began, ran, why) -> dict:
@@ -499,7 +530,7 @@ def _stop(db, cycle_id, n, gap, now, budget, began, ran, why) -> dict:
     the candidate in force is not the search's parent, or its experiment is gone): the gap's experiments stopped, a
     gap still waiting on this search left for a fresh one, the row `stopped`. Sleep's step result is a normal one."""
     with store.write(db):
-        _end_experiments(db, gap, now)
+        _end_experiments(db, gap, now, why)
         if _status(db, gap) == "candidate":
             _move(db, gap, "candidate", "investigating", "search", now)
         return _write(db, cycle_id, n, gap, now, budget, began, ran=ran, stage="done", stopped=why)
@@ -526,6 +557,14 @@ def _test(db, cycle_id, n, gap, cursor, now, budget, used, began, stop) -> dict:
              if design and json.loads(design).get("variants") == state["test"]["digests"]]
     if judged is not None or any(t[1] in ("running", "done") for t in tests):
         return _judged(db, cycle_id, n, gap, cid, judged, state, tests, now, budget, began)
+    if sum(1 for t in tests if t[1] == "stopped" and (t[2] or {}).get("stopped") == "interrupted") \
+            >= INTERRUPTED_MOST:    # interrupted too often: judged, and the gap goes back to a search
+        with store.write(db):
+            record.judge(db, cid, training=state["training"], divergence=state["divergence"], test={"n": 0},
+                         rule_word="abstained", now=now, reconsider={"observation": "interrupted"})
+            _after_test(db, gap, "abstained", "interrupted", now)
+            return _write(db, cycle_id, n, gap, now, budget, began, ran="test", stage="done",
+                          evaluations=state["evaluations"], stopped="interrupted")
     with store.write(db):           # a try that crashed before its child left its test experiment planned
         for eid, st, *_ in tests:
             if st == "planned":
@@ -534,13 +573,17 @@ def _test(db, cycle_id, n, gap, cursor, now, budget, used, began, stop) -> dict:
     timeout = min(candidate.TEST_TIMEOUT, LEASE_SECONDS / 2, budget["wall_seconds"] - used["wall_seconds"])
 
     def then(kept):
+        if kept["interrupted"]:     # nothing seen: unjudged, its cursor kept to test it on the same variants again
+            return _write(db, cycle_id, n, gap, now, budget, began, ran="test", stage="test", cursor=cursor,
+                          decisions=kept["decisions"], evaluations=state["evaluations"], stopped="interrupted",
+                          written=_written(db, "learning_experiments", kept["experiment"], _BEGUN + _ENDED))
         _after_test(db, gap, kept["word"], kept["observation"], now)
         return _write(db, cycle_id, n, gap, now, budget, began, ran="test", stage="done", decisions=kept["decisions"],
                       written=_written(db, "learning_experiments", kept["experiment"], _BEGUN + _ENDED)
                       + _written(db, "learning_candidates", cid, _JUDGED), word=_TESTED[kept["word"]],
                       evaluations=state["evaluations"])
     return candidate.trial(db, {"done": True, "state": state}, now=now, timeout=max(0.0, timeout), stop=stop,
-                           then=then)["then"]
+                           then=then, rate=_rates(used)[1])["then"]
 
 
 def _after_test(db, gap, word, observation, now):
@@ -820,6 +863,6 @@ def summary(db, cycle_id) -> dict:
             "spent": used, "budget": budget, "next": word, "lines": lines}
 
 
-__all__ = ["BYTES_MOST", "DEFAULT_RATE", "GRACE", "LEARN_SLICE", "LOST", "N", "NOT_KEPT", "SEARCH_LIMIT",
-           "SEARCH_SLICES", "SETTLE_BATCH", "SIGNATURE_MIN", "STAGES", "active", "plan", "probe", "prune",
-           "signature", "spent", "step", "summary", "sweep"]
+__all__ = ["BYTES_MOST", "DEFAULT_RATE", "GRACE", "INTERRUPTED_MOST", "LEARN_SLICE", "LOST", "N", "NOT_KEPT",
+           "SEARCH_LIMIT", "SEARCH_SLICES", "SETTLE_BATCH", "SIGNATURE_MIN", "STAGES", "active", "plan", "probe",
+           "prune", "signature", "spent", "step", "summary", "sweep"]

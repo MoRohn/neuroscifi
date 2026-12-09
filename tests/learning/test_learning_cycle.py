@@ -449,10 +449,13 @@ def test_learning_cycle_a_crash_after_the_child_before_its_write_is_charged_and_
     kit.db.close()
 
 
-def test_learning_cycle_the_owners_activity_kills_the_test_and_its_timeout_is_bounded(night, monkeypatch):
-    """stop() true while the fresh process runs: its group is killed at the next poll, the test did not complete
-    (`abstained`, charged its reserve), no process is left in its folder. The timeout handed to the test is the least
-    of the harness's cap, half of Sleep's lease and the night's seconds left."""
+def test_learning_cycle_an_interrupted_test_leaves_its_candidate_unjudged_until_the_bound(night, monkeypatch):
+    """stop() true while the fresh process runs: its group is killed at the next poll and nothing was seen, so the
+    candidate stays `proposed` and the gap `candidate`, the test experiment is `stopped` with the word `interrupted`,
+    charged at most its reserve (the elapsed share, an estimate), the row keeps the cursor at `test`, and no process
+    is left in its folder. The timeout handed to the test is the least of the harness's cap, half of Sleep's lease
+    and the night's seconds left. After INTERRUPTED_MOST interrupted tests the candidate is judged `abstained`
+    (observation `interrupted`) with no further child."""
     from neuroscifi.sleep.cycle import LEASE_SECONDS
 
     kit, opener = night
@@ -461,6 +464,8 @@ def test_learning_cycle_the_owners_activity_kills_the_test_and_its_timeout_is_bo
     while n < 1 or rows(db, cid)[-1][2] != "test":
         n += 1
         learning.step(db, cid, n, now=NIGHT + n)
+    reserve = json.loads(db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? AND substep=?",
+                                    (cid, n)).fetchone()[0])["reserve"]
     real, seen = candidate.trial, {}
 
     def trial(*args, **kwargs):
@@ -474,17 +479,77 @@ def test_learning_cycle_the_owners_activity_kills_the_test_and_its_timeout_is_bo
         folders.append(Path(candidate.tempfile.gettempdir()))
         return real_test(*args, **kwargs)
     monkeypatch.setattr(candidate, "test", test)
-    asked = []
-    began = time.monotonic()
-    used = learning.spent(db, cid)
-    budget = dict(config.LearningConfig().night) | {"wall_seconds": used["wall_seconds"] + 50}   # 50 s left
-    out = learning.step(db, cid, n + 1, budget, now=NIGHT + n + 1, stop=lambda: asked.append(1) or True)
-    assert asked and time.monotonic() - began < 30
-    assert seen["timeout"] == pytest.approx(50) and 50 < min(candidate.TEST_TIMEOUT, LEASE_SECONDS / 2)
-    assert db.execute("SELECT rule_word FROM learning_candidates").fetchall() == [("abstained",)]
-    assert db.execute("SELECT state FROM learning_experiments WHERE kind='test'").fetchall() == [("stopped",)]
-    assert out["n"] > 0 and learning.spent(db, cid)["decisions"] <= config.LearningConfig().night["decisions"]
-    assert not [p for p in folders[0].glob("learning-scratch-*") if _in(p)]
+    for k in range(1, learning.INTERRUPTED_MOST + 1):
+        asked = []
+        began = time.monotonic()
+        used = learning.spent(db, cid)
+        budget = dict(config.LearningConfig().night) | {"wall_seconds": used["wall_seconds"] + 50}   # 50 s left
+        out = learning.step(db, cid, n + k, budget, now=NIGHT + n + k, stop=lambda: asked.append(1) or True)
+        assert asked and time.monotonic() - began < 30
+        assert seen["timeout"] == pytest.approx(50) and 50 < min(candidate.TEST_TIMEOUT, LEASE_SECONDS / 2)
+        assert db.execute("SELECT state, rule_word FROM learning_candidates").fetchall() == [("proposed", None)]
+        assert db.execute("SELECT status FROM learning_gaps").fetchone() == ("candidate",)
+        assert db.execute("SELECT state, result FROM learning_experiments WHERE kind='test'").fetchall() == \
+            [("stopped", '{"stopped":"interrupted"}')] * k
+        assert 0 <= out["n"] <= reserve
+        assert rows(db, cid)[-1][1:3] == ("test", "test")
+        assert not [p for p in folders[0].glob("learning-scratch-*") if _in(p)]
+    variants = {d for (d,) in db.execute("SELECT json_extract(design, '$.variants') FROM learning_experiments "
+                                         "WHERE kind='test'")}
+    assert len(variants) == 1                                   # each time the same test variants
+    started = len(folders)
+    assert learning.step(db, cid, n + learning.INTERRUPTED_MOST + 1, now=NIGHT + 50) == {"n": 0}
+    assert len(folders) == started
+    assert db.execute("SELECT state, rule_word, json_extract(reconsider, '$.observation') FROM learning_candidates"
+                      ).fetchall() == [("rejected", "abstained", "interrupted")]
+    assert db.execute("SELECT status, next_word FROM learning_gaps").fetchone() == ("investigating", "search")
+
+
+def test_learning_cycle_a_slice_whose_parent_changed_under_it_proposes_nothing(night, monkeypatch):
+    """The candidate in force changes while a slice computes (the owner adopted or rolled back): the slice's write,
+    re-checking under the write lock, stops the search (`stopped` parent_changed) and proposes nothing."""
+    kit, opener = night
+    db, cid = kit.db, opener()
+    run(db, cid, upto=2)
+    real_search, real_parent, changed = candidate.search, candidate._parent, {}
+
+    def search(*args, **kwargs):
+        out = real_search(*args, **kwargs)
+        changed["now"] = True
+        return out
+
+    def parent(conn):
+        return ("lc_" + "0" * 32, list(candidate.DEFER_EVERYTHING)) if changed else real_parent(conn)
+    monkeypatch.setattr(candidate, "search", search)
+    monkeypatch.setattr(candidate, "_parent", parent)
+    assert learning.step(db, cid, 3, now=NIGHT + 3) == {"n": 0}
+    result = json.loads(db.execute("SELECT result FROM learning_experiments WHERE cycle_id=? AND substep=3",
+                                   (cid,)).fetchone()[0])
+    assert (result["ran"], result["stage"], result["stopped"]) == ("slice", "done", "parent_changed")
+    assert db.execute("SELECT state, result FROM learning_experiments WHERE kind='search' AND cycle_id IS NULL"
+                      ).fetchall() == [("stopped", '{"stopped":"parent_changed"}')]
+    assert db.execute("SELECT count(*) FROM learning_candidates").fetchone()[0] == 0
+
+
+def test_learning_cycle_a_gap_closed_at_its_test_withdraws_its_proposed_candidate(night, monkeypatch):
+    """The search limit closes a gap whose candidate waits for its test: in the same transaction the candidate is
+    withdrawn (judged `abstained`, observation search_limit); nothing is left `proposed`."""
+    kit, opener = night
+    db = kit.db
+    monkeypatch.setattr(learning, "SEARCH_LIMIT", 1)
+    first = opener()
+    n = 0
+    while n < 1 or rows(db, first)[-1][2] != "test":
+        n += 1
+        learning.step(db, first, n, now=NIGHT + n)
+    cancel(db, NIGHT + 30)
+    assert db.execute("SELECT state FROM learning_candidates").fetchall() == [("proposed",)]
+    second = opener(NIGHT + DAY)
+    assert learning.step(db, second, 1, now=NIGHT + DAY + 1) == {"n": 0}
+    assert rows(db, second)[0][1:3] == ("detect", "done")
+    assert db.execute("SELECT status FROM learning_gaps").fetchone() == ("closed",)
+    assert db.execute("SELECT state, rule_word, json_extract(reconsider, '$.observation') FROM learning_candidates"
+                      ).fetchall() == [("rejected", "abstained", "search_limit")]
 
 
 # ---- a forget mid-night, lock time, the caps' reads, the night's budget, the search limit ------------------------------
@@ -602,7 +667,7 @@ def test_learning_cycle_a_gap_searched_on_the_limit_of_nights_waits_for_new_outc
         cancel(db, NIGHT + k * DAY + 10)
         gap = db.execute("SELECT gap_id FROM learning_experiments WHERE cycle_id=? AND substep=2", (cid,)).fetchone()[0]
         with store.write(db):                                       # its search came to nothing kept
-            learning._end_experiments(db, gap, NIGHT + k * DAY + 20)
+            learning._end_experiments(db, gap, NIGHT + k * DAY + 20, "gap_moved")
     at = NIGHT + learning.SEARCH_LIMIT * DAY
     cid = opener(at)
     assert run(db, cid, at=at, upto=2) == [{"n": 0}, {"n": 0}]

@@ -415,6 +415,52 @@ def test_learning_sleep_the_report_has_a_learning_section_only_for_a_night_at_pr
     db.close()
 
 
+def test_learning_sleep_a_test_interrupted_by_the_owner_or_a_cancel_is_judged_on_a_quiet_night(tmp_path,
+                                                                                                monkeypatch):
+    """Night 1: the owner's task arrives while the fresh-process test runs; it is killed, the night yields and is
+    cancelled. Night 2: the owner cancels while the test runs again. Neither saw anything: the candidate stays
+    `proposed`, and neither night's interrupted test counts toward SEARCH_LIMIT. Night 3, quiet, tests the same
+    candidate on the same variants before any new search and judges it."""
+    kit = planted(tmp_path, monkeypatch, small=True)
+    db = kit.db
+    busy, real_test, real_active = {"on": False, "then": None}, candidate.test, foreground.active
+    monkeypatch.setattr(foreground, "active", lambda *a, **k: "owner_task" if busy["on"] else real_active(*a, **k))
+
+    def test(*args, **kwargs):
+        if busy["then"] is not None:
+            busy["then"]()
+        return real_test(*args, **kwargs)
+    monkeypatch.setattr(candidate, "test", test)
+    busy["then"] = lambda: busy.update(on=True)                     # night 1: the owner's task
+    out = night(db)
+    assert out["state"] == "yielding" and out["reason"] == "owner_task"
+    assert cycle.request(db, NIGHT + 600, "cancel", by="owner:test")["state"] == "cancelled"
+    busy.update(on=False)
+    cancels = []
+    busy["then"] = lambda: elsewhere(tmp_path, lambda other: cancels.append(           # night 2: a cancel
+        cycle.request(other, NIGHT + DAY + 5, "cancel", by="owner:test")))
+    second = night(db, NIGHT + DAY)
+    assert second["state"] == "cancelled" and cancels[0]["reason"] == "slice_running"
+    assert learn_rows(db, second["cycle"]) == [(1, "detect", "test"), (2, "test", "test")]
+    assert db.execute("SELECT state, rule_word FROM learning_candidates").fetchall() == [("proposed", None)]
+    assert db.execute("SELECT state, result FROM learning_experiments WHERE kind='test'").fetchall() == \
+        [("stopped", '{"stopped":"interrupted"}')] * 2
+    gap = db.execute("SELECT id FROM learning_gaps").fetchone()[0]
+    assert len(learning._nights(db, gap)) == 0                      # neither night counts toward the limit
+    busy["then"] = None
+    third = night(db, NIGHT + 2 * DAY)                              # night 3: quiet
+    assert third["state"] == "completed"
+    assert learn_rows(db, third["cycle"]) == [(1, "detect", "test"), (2, "test", "done")]
+    assert db.execute("SELECT rule_word FROM learning_candidates").fetchone()[0] in ("eligible", "rejected")
+    assert len({d for (d,) in db.execute("SELECT json_extract(design, '$.variants') FROM learning_experiments "
+                                         "WHERE kind='test'")}) == 1          # the same test variants each time
+    assert [s for (s,) in db.execute("SELECT state FROM learning_experiments WHERE kind='test' ORDER BY created_at")
+            ] == ["stopped", "stopped", "done"]
+    assert db.execute("SELECT count(*) FROM learning_experiments WHERE kind='search' AND cycle_id IS NULL"
+                      ).fetchone()[0] == 1                                    # no new search
+    db.close()
+
+
 def test_learning_sleep_a_forget_mid_night_ends_the_night_normally(tmp_path, monkeypatch):
     """The epoch is forgotten between two sub-steps of a night at propose: the next sub-step stops its stage
     (`stopped` gap_moved), every later one does nothing, every learn step is done and the cycle completes its work
