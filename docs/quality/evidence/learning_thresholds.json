@@ -18,15 +18,27 @@
     "value": {
       "discovery_reuse": ["gain_over_search_without_reuse", "gain_over_best_of_n"],
       "discovery_entropic": ["gain_over_local_rl_expected", "gain_over_best_of_n"],
-      "capability": ["gain_over_unchanged", "gain_over_information_v1", "gain_over_threshold_grid", "gain_over_defer_below_confidence", "gain_over_reference_at_gain_share"],
-      "experience": ["gain_over_unchanged", "gain_over_generic_practice"],
+      "capability": ["gain_over_unchanged", "gain_over_information_v1", "gain_over_threshold_grid", "gain_over_defer_below_confidence", "gain_over_reference_at_gain_share", "gain_over_always_defer"],
+      "experience": ["gain_over_unchanged", "gain_over_generic_practice", "gain_over_always_defer"],
       "sleep": ["gain_over_current_sleep", "gain_over_no_consolidation", "gain_over_simple_replay"],
       "persistence_restart": ["gain_over_unchanged"],
       "persistence_unrelated": ["gain_over_unchanged"]
     },
-    "source": "spec 11 and 15.2: one family per comparison and cost vector, the gains of its candidate against its comparators (stats.holm_lower_bounds); a non-inferiority condition is outside the family and judged at alpha"
+    "source": "spec 11 and 15.2: one family per comparison and cost vector, the gains of its candidate against its comparators (stats.holm_lower_bounds); a non-inferiority condition is outside the family and judged at alpha; always_defer gates capability and experience because never acting beats rules-v1 by about 0.55 per decision under V1 (the reviewer's measurement, Part 1, 1.1); best_of_n as a gating comparator of discovery is this registration's choice beyond spec 11; metrics.claim refuses roles that do not build exactly these gains"
   },
-  "min_gain": {"value": 0.05, "source": "proposed by R1-A2 from the utility's scale (Part 1, 1.11): 0.05 utility per decision under V1 is one confidently wrong act turned into a right act every 100 decisions, about a tenth of what removing every confident error of rules-v1 would gain on the development summary (about 0.54 per decision at T = 15); under V2 and V3 the margin is 0 (no reversal)"},
+  "comparisons": {
+    "value": {
+      "discovery_reuse": {"candidate": "search_with_reuse", "harm": "search_without_reuse", "ablation": []},
+      "discovery_entropic": {"candidate": "local_rl_entropic", "harm": "local_rl_expected", "ablation": []},
+      "capability": {"candidate": "learned", "harm": "unchanged", "ablation": []},
+      "experience": {"candidate": "learned", "harm": "unchanged", "ablation": []},
+      "sleep": {"candidate": "adaptive_consolidation", "harm": "current_sleep", "ablation": []},
+      "persistence_restart": {"candidate": "after_restart", "harm": "unchanged", "ablation": ["immediately"]},
+      "persistence_unrelated": {"candidate": "after_unrelated_updates", "harm": "unchanged", "ablation": ["immediately"]}
+    },
+    "source": "Part 1, 1.2: each comparison's candidate, its harm comparator (the word harmful is said against it only) and its ablation (judged by non-inferiority within retention_tolerance; in persistence also backward transfer, forgetting and the worst skill); the gating comparators are the other arms of holm_families"
+  },
+  "min_gain": {"value": 0.05, "source": "proposed by R1-A2 (Part 1, 1.11): 0.05 utility per decision under V1, one confidently wrong act turned into a right act every 100 decisions, required against EVERY gating comparator and so against the best simple one (always_defer stands at 0 under V1, rules-v1 at about -0.55 in the reviewer's measurement), not only against rules-v1; under V2 and V3 the margin is 0 (no reversal)"},
   "retention_tolerance": {"value": 0.025, "source": "proposed by R1-A2: half the smallest gain, so a gain cannot be paid for by a loss on earlier skills of comparable size; the margin of every non-inferiority to the arm tested immediately, and of backward transfer and forgetting (metrics.transfer, utility per decision under V1)"},
   "worst_skill_tolerance": {"value": 0.1, "source": "proposed by R1-A2: twice the smallest gain, on one earlier sub-family alone, whose figure rests on a few epochs per individual and is noisier than the pooled one"},
   "not_exercised_share": {"value": 0.8, "source": "rule.NOT_EXERCISED_SHARE, used unchanged: the comparison reads not_exercised when at least this share of individual-arms opened no gap (spec 16.2)"},
@@ -43,6 +55,8 @@
     "night_budget": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 15.4: simulated decisions, updates, CPU seconds per night, from R2-B's throughput gate (planned 2,500 / 400 / about 60)"},
     "n_per_comparison": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 11: individuals per comparison from the development spreads by stats.instances_for_gain at min_gain; one entry per comparison of metrics.COMPARISONS"},
     "cpu_hours_per_comparison": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 15.4: the pilot's CPU-hour estimate per comparison, each at most comparison_cpu_hours_ceiling"},
+    "test_epochs_K_a": {"value": null, "status": "set by the pilot before the freeze", "source": "Part 1, 1.3: fresh test epochs drawn from the individual's own mix of experience sub-families (planned 8)"},
+    "test_epochs_K_b": {"value": null, "status": "set by the pilot before the freeze", "source": "Part 1, 1.3: test epochs of each of the individual's held-out sub-families (planned 2)"},
     "planted_reference_epochs": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 15.8: the size of the large evaluator development draw, scored by the parent, that is the reference truth of the planted candidates"},
     "references_under_V1": {"value": null, "status": "set by the pilot before the freeze", "source": "spec 16.5: whether the best policy tuned on development with the truth requests references at a non-zero rate in region A or D under V1; if not, learning when a reference is worth requesting is reported under V2 only"},
     "settlement_source": {"value": null, "status": "set by the pilot before the freeze", "source": "the lead's decision of 2026-12-09: owner (spec 15.1) or owner+reference, the second only with label_precision at least label_precision_min"},

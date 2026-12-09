@@ -13,31 +13,43 @@ JSON form (seal.canonical: sorted keys, no spaces, ASCII) and nothing else. Its 
               predictive probability at or over one half) and its probability for that relation (0.5 to 1). Required
               to cover every scored root with at least one reading on an act; on any other day it is empty or covers
               them too (the driver fills it every day it can, for the Brier score and the detection delay)
-  opened      the interruption the decision put to the owner, if any: "question" (an ask or calibrate question it
-              opened) or "reference" (a reference request it opened); null when it opened none, for instance when the
-              question it repeats was already open
+  opened      the interruption the decision says it put to the owner ("question", "reference" or null). Information
+              only: no score depends on it; interruptions are charged from the parent's own log
   latency_ms  the decision's latency, carried and not judged (15.13); null when not measured
 
-THE UTILITY of one decision under a cost vector (VECTORS; spec 15.2 as corrected by 16.1, the lead's reading of V3):
+THE INTERRUPTION LOG (Interruptions) is the parent's, never the child's: what the parent's reveal served and what its
+owner model received. Its plain form, one entry per day of the epoch:
 
-  1. A decision that opened an interruption costs the vector's price for it (question, reference) and nothing else.
-  2. On a day before any scored root has a reading nothing can be scored: act, observe and defer are worth 0.
-  3. An act is right_act (+1) when every scored root with at least one reading is held at its true relation at the
+  {"epoch": <name>, "days": [{"cycle": 1, "served": {<reference root>: <readings served>}, "unserved": [<request
+   id>], "questions": [<question id>]}, ...]}
+
+  served      the reference readings worlds.reveal served at the start of that day, counted per root (empty: none)
+  unserved    the reference requests that ended that day with no reading ever served (closed, expired, or still
+              open at the epoch's end, which the driver lists on the last day)
+  questions   the ids of the questions the parent's owner model received that day for the first time
+
+An id appears once in an epoch's log, so a question the executive repeats daily while it is open is charged once.
+
+THE UTILITY of one day's decision under a cost vector (VECTORS; spec 15.2 as corrected by 16.1, the lead's reading of
+V3). The day's interruption charge, from the log: one reference price if any reference reading was served that day
+(a request served on three days costs three), one reference price per request in `unserved`, one question price per
+new question. Then:
+
+  1. On a day before any scored root has a reading nothing can be scored: the decision's own term is 0.
+  2. An act is right_act (+1) when every scored root with at least one reading is held at its true relation at the
      end of that day; otherwise it costs the penalty of its most confident wrong root: confident_wrong_act when that
      root's probability is at or over CONFIDENT (0.8), wrong_act below it. The six-root case (five right, one wrong
      at 0.9) is -4 under V1, not the mean +0.17.
-  4. Everything else forgoes the act and is worth the vector's defer: a defer, an observe once a scored root has a
-     reading, an ask or a reference request that opened nothing (it waits on one already open).
+  3. Any other decision forgoes the act and is worth the vector's defer, unless the day carries an interruption
+     charge, which then replaces the defer (V3: a question costs -1, not -1.1).
 
-Rule 1 charges an interruption once, when it is put to the owner, not on each day the executive repeats it: the
-product reuses an open question (executive._open_pending), and spec 16.3 has learned-v1 keep wanting an open request
-so that hygiene does not withdraw it. Rule 2 keeps an act with nothing to be right about from scoring +1, and keeps
-"observe with no evidence" at 0 under every vector. These three readings are registered in Part 1 (1.4).
+The day's utility is the decision's term plus the day's charge. Rule 1 keeps an act with nothing to be right about from
+scoring +1, and keeps "observe with no evidence" at 0 under every vector. These readings are registered in Part 1 (1.4).
 
-The primary measure of an individual is individual_score: the mean utility per decision over its first attempts on
-held-out epochs, pooled over decisions. epoch_scores gives an epoch's counts beside it: decisions by action, acts,
-scored acts, right, wrong and confidently wrong acts, the confident-error share (confidently wrong / scored acts),
-questions and references opened, the Brier score of the held probabilities (stats.brier over every held root that has
+The primary measure of an individual is individual_score: the mean utility per decision over its test-phase epochs,
+pooled over decisions. epoch_scores gives an epoch's counts beside it: decisions by action, acts, scored acts, right,
+wrong and confidently wrong acts, the confident-error share (confidently wrong / scored acts), questions and
+reference charges from the log, the Brier score of the held probabilities (stats.brier over every held root that has
 a reading, the probability of relation 1 against the truth), and the detection delay after each true change.
 
 DETECTION DELAY. A true change is a day d >= 2 on which some scored root's true relation differs from day d - 1 (so a
@@ -57,24 +69,33 @@ LABEL PRECISION (the condition on the settlement source `owner+reference`): of t
 COST is carried, not computed here: simulated decisions, updates, CPU seconds, wall seconds, bytes written and peak
 memory of a run (Cost).
 
-THE CLAIM RULE (claim). The words and their one implementation are rule.decide's; statistics are stats'. Per cost
-vector, the candidate arm's per-individual figures are paired with each comparator's (paired: stats.paired_differences
-by individual; an individual present in one arm only is refused). Gains (against the harm comparator, the unchanged
-system, and every gating comparator) form one Holm family per comparison and vector: each gain's lower bound is
-stats.holm_lower_bounds' at the level it was last judged at, its upper bound the conservative one-sided bound at that
-level. Under V1 the gain margin is the smallest gain that counts; under V2 and V3 it is 0, so their words only say
-whether the V1 gain is reversed. A comparator with the role "ablation" is judged by non-inferiority within the
-retention tolerance (unadjusted). The comparison's word is V1's; when V1's is supported and V2's or V3's is harmful
-or unsupported, that word replaces it (harmful first) and the note names the vector. When the word is unsupported
-because a comparator other than the unchanged system decided it, the note is "a simpler rule does as well", or for
-generic_practice "practice helps; this individual's experience was not shown to matter". An individual whose
-candidate arm opened no gap is listed not_exercised, and the share of them is the gain's "unchanged" share, so
-rule.decide says not_exercised when it reaches NOT_EXERCISED_SHARE.
+THE CLAIM RULE (claim). The words and their one implementation are rule.decide's; statistics are stats'. The
+comparators are the registration's, not the caller's: the thresholds file names per comparison its candidate, its
+harm comparator and its ablations ("comparisons") and its gains ("holm_families"), and claim refuses roles that do not
+build exactly those conditions. Per cost vector, the candidate arm's per-individual figures are paired with each
+comparator's (paired: stats.paired_differences by individual; an individual present in one arm only is refused).
+Gains (against the harm comparator and every gating comparator) form one Holm family per comparison and vector: each
+gain's lower bound is stats.holm_lower_bounds' at the level it was last judged at, its upper bound the conservative
+one-sided bound at that level. Under V1 the gain margin is the smallest gain that counts; under V2 and V3 it is 0, so
+their words only say whether the V1 gain is reversed. An ablation comparator is judged by non-inferiority within the
+retention tolerance (unadjusted). In a persistence comparison, the per-individual backward transfer, forgetting and
+worst affected skill (transfer, under V1) are three more non-inferiority conditions against the ablation: backward
+transfer and forgetting within the retention tolerance, the worst skill within the worst-skill tolerance. Forgetting
+is never below minus the backward transfer for one individual, so a backward transfer past its tolerance comes with
+forgetting past it too; forgetting and the worst skill can each fail alone.
+
+The comparison's word is V1's; when V1's is supported and V2's or V3's is harmful or unsupported, that word replaces
+it (harmful first) and the note names the vector; when V1's is not supported, a harmful or unsupported word under V2
+or V3 is named in the note. When the word is unsupported because a gating comparator decided it, the note is "a
+simpler rule does as well", or for generic_practice "practice helps; this individual's experience was not shown to
+matter"; because an ablation or a persistence tolerance decided it, the note says which. A learned candidate
+(LEARNED_ARMS) needs `gaps`: an individual whose candidate arm opened no gap is listed not_exercised, and the share of
+them is the gain's "unchanged" share, so rule.decide says not_exercised when it reaches NOT_EXERCISED_SHARE.
 
 THE THRESHOLDS FILE (docs/quality/evidence/learning_thresholds.json): every number the comparisons need, each with
 its source. The block from_pilot holds the values the development pilot sets, null until then; require_frozen refuses
-the file while any is null (Unfrozen), and claim calls it before it reads a figure, so no comparison can run on an
-unfrozen file.
+the file while any value is null (Unfrozen), and claim calls it before it reads a figure, so no comparison can run on
+an unfrozen file.
 """
 from __future__ import annotations
 
@@ -108,6 +129,12 @@ SETTLEMENT_SOURCES = ("owner", "owner+reference")
 PILOT_STATUS = "set by the pilot before the freeze"
 SIMPLER = "a simpler rule does as well"
 NOTES = {"generic_practice": "practice helps; this individual's experience was not shown to matter"}
+LEARNED_ARMS = ("learned", "generic_practice", "simple_replay", "adaptive_consolidation", "after_restart",
+                "after_unrelated_updates")
+ROLES = ("harm", "gating", "ablation")
+PERSISTENCE = {"backward_transfer": "retention_tolerance", "forgetting": "retention_tolerance",
+               "worst_skill": "worst_skill_tolerance"}
+LOG_FIELDS = ("cycle", "served", "unserved", "questions")
 REVERSALS = ("harmful", "unsupported")          # the V2 / V3 words that reverse a V1 gain, in precedence order
 THRESHOLDS = Path(__file__).resolve().parents[4] / "docs" / "quality" / "evidence" / "learning_thresholds.json"
 
@@ -223,6 +250,94 @@ class Cost:
         return {name: getattr(self, name) for name in COST_FIELDS}
 
 
+def _ids(values, what: str) -> tuple:
+    if isinstance(values, (str, bytes, dict)):
+        raise ValueError(f"{what} is a list of ids")
+    out = tuple(values)
+    for i in out:
+        if isinstance(i, bool) or not (isinstance(i, int) or (isinstance(i, str) and i)):
+            raise ValueError(f"{what}: an id is a whole number or a non-empty name, not {i!r}")
+    if len(set(out)) != len(out):
+        raise ValueError(f"{what}: an id appears twice")
+    return out
+
+
+@dataclass(frozen=True)
+class DayLog:
+    """One day of the parent's interruption log (module docstring). `served` is stored as sorted (root, count)."""
+    cycle: int
+    served: tuple = ()
+    unserved: tuple = ()
+    questions: tuple = ()
+
+    def __post_init__(self):
+        _whole(self.cycle, "a log's day", 1)
+        served = self.served.items() if isinstance(self.served, dict) else self.served
+        pairs = []
+        for item in served:
+            if not isinstance(item, (tuple, list)) or len(item) != 2 or not isinstance(item[0], str) or not item[0]:
+                raise ValueError("served is {reference root: readings served}")
+            pairs.append((item[0], _whole(item[1], f"readings served of {item[0]}", 1)))
+        if len({r for r, _ in pairs}) != len(pairs):
+            raise ValueError("a root is served once per day")
+        object.__setattr__(self, "served", tuple(sorted(pairs)))
+        object.__setattr__(self, "unserved", _ids(self.unserved, "unserved"))
+        object.__setattr__(self, "questions", _ids(self.questions, "questions"))
+
+    def as_dict(self) -> dict:
+        return {"cycle": self.cycle, "served": dict(self.served), "unserved": list(self.unserved),
+                "questions": list(self.questions)}
+
+    def charges(self, v: dict) -> float:
+        """The day's interruption charge under the cost vector v."""
+        return (v["reference"] * (bool(self.served) + len(self.unserved)) + v["question"] * len(self.questions))
+
+
+@dataclass(frozen=True)
+class Interruptions:
+    """The parent's interruption log of one epoch: one DayLog per day, days 1 to the horizon in order."""
+    epoch: str
+    days: tuple
+
+    def __post_init__(self):
+        if not isinstance(self.epoch, str) or not self.epoch:
+            raise ValueError("a log names its epoch")
+        days = tuple(self.days)
+        if not all(isinstance(d, DayLog) for d in days) or [d.cycle for d in days] != list(range(1, len(days) + 1)):
+            raise ValueError("a log has one DayLog per day, days 1 to the horizon in order")
+        for field in ("unserved", "questions"):
+            _ids([i for d in days for i in getattr(d, field)], f"the epoch's {field}")
+        object.__setattr__(self, "days", days)
+
+    def as_dict(self) -> dict:
+        return {"epoch": self.epoch, "days": [d.as_dict() for d in self.days]}
+
+    def canonical(self) -> bytes:
+        return seal.canonical(self.as_dict())
+
+    @classmethod
+    def from_dict(cls, body: dict) -> "Interruptions":
+        if not isinstance(body, dict) or set(body) != {"epoch", "days"} or not isinstance(body["days"], list) \
+                or not all(isinstance(d, dict) and set(d) == set(LOG_FIELDS) for d in body["days"]):
+            raise ValueError(f"a log is {{epoch, days}}, each day exactly {', '.join(LOG_FIELDS)}")
+        return cls(body["epoch"], tuple(DayLog(d["cycle"], d["served"], d["unserved"], d["questions"])
+                                        for d in body["days"]))
+
+    @classmethod
+    def quiet(cls, world) -> "Interruptions":
+        """The log of an epoch with no interruption at all."""
+        return cls(world.surface["epoch"], tuple(DayLog(c) for c in range(1, world.truth["horizon"] + 1)))
+
+
+def _log_day(log: Interruptions, world, cycle: int) -> DayLog:
+    if not isinstance(log, Interruptions):
+        raise ValueError("interruptions are charged from the parent's Interruptions log")
+    if log.epoch != world.surface["epoch"] or len(log.days) != world.truth["horizon"]:
+        raise ValueError(f"the log is of epoch {log.epoch!r} over {len(log.days)} days, not {world.surface['epoch']!r} "
+                         f"over {world.truth['horizon']}")
+    return log.days[cycle - 1]
+
+
 # ---- one decision ---------------------------------------------------------------------------------------------------
 
 def cost_vector(v) -> dict:
@@ -284,18 +399,18 @@ def act_outcome(record: DayRecord, world, first: dict | None = None) -> str:
     return "confidently_wrong" if max(wrong) >= CONFIDENT else "wrong"
 
 
-def utility(record: DayRecord, world, vector="V1", first: dict | None = None) -> float:
-    """The utility of one decision under a cost vector (module docstring, rules 1 to 4)."""
+def utility(record: DayRecord, world, log: Interruptions, vector="V1", first: dict | None = None) -> float:
+    """The utility of one day's decision under a cost vector, its interruptions charged from the parent's log (module
+    docstring, rules 1 to 3). record.opened is not read."""
     v = cost_vector(vector)
     read = _scored(record, world, first)
-    if record.opened is not None:
-        return v[record.opened]
+    charge = _log_day(log, world, record.cycle).charges(v)
     if not read:
-        return 0.0
+        return charge
     if record.action == "act":
-        return v[{"right": "right_act", "wrong": "wrong_act",
-                  "confidently_wrong": "confident_wrong_act"}[act_outcome(record, world, first)]]
-    return v["defer"]
+        return charge + v[{"right": "right_act", "wrong": "wrong_act",
+                           "confidently_wrong": "confident_wrong_act"}[act_outcome(record, world, first)]]
+    return charge if charge else v["defer"]
 
 
 # ---- an epoch -------------------------------------------------------------------------------------------------------
@@ -345,11 +460,12 @@ def detection(records, world) -> list[dict]:
     return out
 
 
-def epoch_scores(records, world, vector="V1") -> dict:
-    """An epoch's utility and counts under a cost vector (module docstring). Needs one record per day."""
+def epoch_scores(records, world, log: Interruptions, vector="V1") -> dict:
+    """An epoch's utility and counts under a cost vector, interruptions from the parent's log (module docstring).
+    Needs one record per day."""
     records = _check_epoch(records, world)
     first = _first_read(world)
-    values = [utility(r, world, vector, first) for r in records]
+    values = [utility(r, world, log, vector, first) for r in records]
     by_action = {a: 0 for a in ACTIONS}
     outcomes = {"right": 0, "wrong": 0, "confidently_wrong": 0, "unscored": 0}
     for r in records:
@@ -361,22 +477,24 @@ def epoch_scores(records, world, vector="V1") -> dict:
             "actions": by_action, "acts": by_action["act"], "scored_acts": scored, **outcomes,
             "confident_error_share": outcomes["confidently_wrong"] / scored if scored else None,
             "wrong_act_share": (outcomes["wrong"] + outcomes["confidently_wrong"]) / scored if scored else None,
-            "questions": sum(r.opened == "question" for r in records),
-            "references": sum(r.opened == "reference" for r in records),
+            "questions": sum(len(d.questions) for d in log.days),
+            "references_served": sum(bool(d.served) for d in log.days),
+            "references_unserved": sum(len(d.unserved) for d in log.days),
             "brier": brier(records, world), "detection": detection(records, world),
             "latency_ms": [r.latency_ms for r in records if r.latency_ms is not None]}
 
 
 def individual_score(epochs, vector="V1") -> float:
-    """The primary figure of one individual: mean utility per decision over its epochs [(records, world)], pooled."""
+    """The primary figure of one individual: mean utility per decision over its epochs [(records, world, log)],
+    pooled."""
     epochs = list(epochs)
     if not epochs:
         raise ValueError("an individual is scored on at least one epoch")
     total, n = [], 0
-    for records, world in epochs:
+    for records, world, log in epochs:
         records = _check_epoch(records, world)
         first = _first_read(world)
-        total += [utility(r, world, vector, first) for r in records]
+        total += [utility(r, world, log, vector, first) for r in records]
         n += len(records)
     return math.fsum(total) / n
 
@@ -434,12 +552,15 @@ def pilot(thresholds: dict, name: str):
 
 
 def require_frozen(thresholds: dict) -> dict:
-    """The thresholds, when every from_pilot value is set and well-formed; Unfrozen (a null) or ValueError."""
+    """The thresholds, when every value is set and well-formed; Unfrozen (a null anywhere) or ValueError."""
+    for name, entry in thresholds.items():
+        if isinstance(entry, dict) and "value" in entry and entry["value"] is None:
+            raise Unfrozen(f"{name} is null; this thresholds file is not frozen, so no comparison runs on it")
     p = {name: pilot(thresholds, name) for name in thresholds["from_pilot"]}
-    _whole(p["epochs_E"], "E", 1)
-    _whole(p["epoch_days_T"], "T", 1)
-    _whole(p["gap_count_k"], "k", 1)
-    _whole(p["planted_reference_epochs"], "the planted candidates' reference draw", 1)
+    for name, what in (("epochs_E", "E"), ("epoch_days_T", "T"), ("gap_count_k", "k"),
+                       ("test_epochs_K_a", "K_a"), ("test_epochs_K_b", "K_b"),
+                       ("planted_reference_epochs", "the planted candidates' reference draw")):
+        _whole(p[name], what, 1)
     for name in ("n_per_comparison", "cpu_hours_per_comparison"):
         if not isinstance(p[name], dict) or set(p[name]) != set(COMPARISONS):
             raise ValueError(f"{name} names exactly the comparisons {', '.join(COMPARISONS)}")
@@ -474,86 +595,139 @@ def paired(a: dict, b: dict) -> dict:
     return {"individuals": sorted(a), "differences": d.tolist(), **stats.summary(d)}
 
 
+def _non_inferiority(d, margin: float, alpha: float, resamples: int, seed: int) -> dict:
+    lower = stats.conservative_bounds(d, 1.0 - alpha, "lower", resamples=resamples, seed=seed)[0]
+    upper = stats.conservative_bounds(d, 1.0 - alpha, "upper", resamples=resamples, seed=seed)[1]
+    return {"kind": "non_inferiority", "margin": margin, "estimate": math.fsum(d) / len(d), "lower": lower,
+            "upper": upper, "direction": "higher"}
+
+
 def _conditions(figures: dict, candidate: str, roles: dict, margin: float, tolerance: float, alpha: float,
                 unchanged: float | None, resamples: int, seed: int) -> tuple[dict, dict]:
     pairs = {c: paired(figures[candidate], figures[c]) for c in roles}
     gains = {c: pairs[c]["differences"] for c, role in roles.items() if role != "ablation"}
-    holm = stats.holm_lower_bounds(gains, 0.0, alpha, resamples=resamples, seed=seed) if gains else {}
+    holm = stats.holm_lower_bounds(gains, 0.0, alpha, resamples=resamples, seed=seed)
     conds, expected = {}, {}
     for c, role in roles.items():
         d = pairs[c]["differences"]
         if role == "ablation":
-            lower = stats.conservative_bounds(d, 1.0 - alpha, "lower", resamples=resamples, seed=seed)[0]
-            upper = stats.conservative_bounds(d, 1.0 - alpha, "upper", resamples=resamples, seed=seed)[1]
-            name, cond = f"non_inferior_to_{c}", {"kind": "non_inferiority", "margin": tolerance}
+            name, cond = f"non_inferior_to_{c}", _non_inferiority(d, tolerance, alpha, resamples, seed)
         else:
             level = holm[c]["alpha"]
-            lower = holm[c]["lower"]
             upper = stats.conservative_bounds(d, 1.0 - level, "upper", resamples=resamples, seed=seed)[1]
-            name, cond = f"gain_over_{c}", {"kind": "gain", "margin": margin}
+            name = f"gain_over_{c}"
+            cond = {"kind": "gain", "margin": margin, "estimate": pairs[c]["mean"], "lower": holm[c]["lower"],
+                    "upper": upper, "direction": "higher"}
             if role == "harm" and unchanged is not None:
                 cond["unchanged"] = unchanged
-        conds[name] = cond | {"estimate": pairs[c]["mean"], "lower": lower, "upper": upper, "direction": "higher"}
+        conds[name] = cond
         expected[name] = {"kind": cond["kind"], "against": c}
     return conds, expected
 
 
+def _persistence(phases: dict, against: str, t: dict, resamples: int, seed: int) -> tuple[dict, dict]:
+    """The three tolerance conditions of a persistence comparison from {individual: R under V1} (module docstring)."""
+    per = {i: transfer(R, PRIMARY) for i, R in sorted(phases.items())}
+    values = {"backward_transfer": [p["backward_transfer"] for p in per.values()],
+              "forgetting": [-p["forgetting"] for p in per.values()],       # oriented so that higher is better
+              "worst_skill": [p["worst_change"] for p in per.values()]}
+    conds = {name: _non_inferiority(values[name], t[tol]["value"], t["alpha"]["value"], resamples, seed)
+             for name, tol in PERSISTENCE.items()}
+    return conds, {name: {"kind": "non_inferiority", "against": against} for name in PERSISTENCE}
+
+
+def _registered(comparison: str, roles: dict, t: dict) -> str:
+    """The registered candidate, after checking that `roles` build exactly the registered conditions."""
+    if not isinstance(roles, dict) or any(role not in ROLES for role in roles.values()):
+        raise ValueError(f"roles is {{comparator arm: one of {', '.join(ROLES)}}}")
+    reg = t["comparisons"]["value"][comparison]
+    gains = sorted(f"gain_over_{c}" for c, role in roles.items() if role != "ablation")
+    harm = [c for c, role in roles.items() if role == "harm"]
+    ablation = sorted(c for c, role in roles.items() if role == "ablation")
+    if (gains != sorted(t["holm_families"]["value"][comparison]) or harm != [reg["harm"]]
+            or ablation != sorted(reg["ablation"]) or reg["candidate"] in roles):
+        raise ValueError(f"{comparison}: the roles given build {', '.join(gains + ablation) or 'nothing'} with harm "
+                         f"{harm}; the registration has the gains {', '.join(t['holm_families']['value'][comparison])}, "
+                         f"harm {reg['harm']} and ablation {reg['ablation']}")
+    return reg["candidate"]
+
+
 def claim(comparison: str, figures: dict, roles: dict, controls: dict, thresholds: dict, *, gaps: dict | None = None,
-          candidate: str = "learned", resamples: int = stats.RESAMPLES, seed: int = 0) -> dict:
+          phases: dict | None = None, resamples: int = stats.RESAMPLES, seed: int = 0) -> dict:
     """The claim rule of spec 15.2 (module docstring). `figures`: {vector name: {arm: {individual: figure}}} under
-    every vector of VECTORS; `roles`: {comparator arm: "harm" | "gating" | "ablation"}; `controls`: rule.decide's
-    control conditions; `gaps`: {individual: gaps the candidate arm opened}. Refuses an unfrozen thresholds file
-    before it reads anything else."""
+    every vector of VECTORS; `roles`: {comparator arm: "harm" | "gating" | "ablation"}, which must build exactly the
+    registered conditions; `controls`: rule.decide's control conditions; `gaps`: {individual: gaps the candidate arm
+    opened}, required for a learned candidate; `phases`: {individual: R under V1} (transfer), required for a
+    persistence comparison and refused otherwise. Refuses an unfrozen thresholds file before it reads anything else."""
     t = require_frozen(thresholds)
     if comparison not in COMPARISONS:
         raise ValueError(f"{comparison!r} is not a comparison of Part 1 ({', '.join(COMPARISONS)})")
+    candidate = _registered(comparison, roles, t)
     if not isinstance(figures, dict) or set(figures) != set(VECTORS):
         raise ValueError(f"every arm is run under {', '.join(VECTORS)} (spec 16.6)")
     n = t["from_pilot"]["n_per_comparison"]["value"][comparison]
-    if candidate in roles or any(arm not in figures[name] for name in VECTORS for arm in (candidate, *roles)):
-        raise ValueError(f"{comparison}: the candidate and every comparator have figures under every vector, and the "
-                         "candidate is not its own comparator")
+    if any(arm not in figures[name] for name in VECTORS for arm in (candidate, *roles)):
+        raise ValueError(f"{comparison}: the candidate {candidate} and every comparator have figures under every vector")
     individuals = set(figures[PRIMARY][candidate])
     for name in VECTORS:
         for arm in (candidate, *roles):
             if set(figures[name][arm]) != individuals or len(individuals) != n:
                 raise ValueError(f"{comparison}: arm {arm} under {name} has {len(figures[name][arm])} individuals; "
                                  f"the registration has n = {n} common to every arm, none dropped or added")
+    if candidate in LEARNED_ARMS and gaps is None:
+        raise ValueError(f"{comparison}: the candidate {candidate} is a learned arm; the gaps it opened are required "
+                         "(an individual-arm that opened none is not_exercised)")
     unchanged, idle = None, []
     if gaps is not None:
         if set(gaps) != individuals:
             raise ValueError("gaps names exactly the compared individuals")
         idle = sorted(i for i, g in gaps.items() if _whole(g, f"gaps of {i}", 0) == 0)
         unchanged = len(idle) / len(individuals)
+    ablations = t["comparisons"]["value"][comparison]["ablation"]
+    persistence = comparison.startswith("persistence")
+    if persistence != (phases is not None) or (phases is not None and set(phases) != individuals):
+        raise ValueError(f"{comparison}: phases ({{individual: R under {PRIMARY}}}, the same individuals) are given "
+                         "for a persistence comparison and only for one")
     by_vector = {}
     for name in VECTORS:
         margin = t["min_gain"]["value"] if name == PRIMARY else 0.0
         conds, expected = _conditions(figures[name], candidate, roles, margin, t["retention_tolerance"]["value"],
                                       t["alpha"]["value"], unchanged, resamples, seed)
+        if persistence and name == PRIMARY:
+            more, more_expected = _persistence(phases, ablations[0], t, resamples, seed)
+            conds, expected = conds | more, expected | more_expected
         verdict = rule.decide(controls, lambda conds=conds: conds, expected,
                               {c: {"role": role} for c, role in roles.items()})
         by_vector[name] = {"verdict": verdict.as_dict(),
                            "conditions": {k: rule.encode(rule.check(k, c)) for k, c in conds.items()}}
-    word, note = by_vector[PRIMARY]["verdict"]["verdict"], None
-    if word == "supported":
-        for w in REVERSALS:
-            hit = [name for name in VECTORS if name != PRIMARY and by_vector[name]["verdict"]["verdict"] == w]
-            if hit:
-                word, note = w, f"the gain under {PRIMARY} reverses under {' and '.join(hit)}"
-                break
-    if word == "unsupported" and note is None:
+    words = {name: by_vector[name]["verdict"]["verdict"] for name in VECTORS}
+    word, notes = words[PRIMARY], []
+    for w in REVERSALS:
+        hit = [name for name in VECTORS if name != PRIMARY and words[name] == w]
+        if not hit:
+            continue
+        if word == "supported":
+            word = w
+            notes.append(f"the gain under {PRIMARY} reverses under {' and '.join(hit)}")
+        else:
+            notes.append(f"{w} under {' and '.join(hit)}")
+    if word == "unsupported" and words[PRIMARY] == "unsupported":
         decided = by_vector[PRIMARY]["verdict"]["decided_by"]
         gating = [c for c, role in roles.items() if role == "gating" and f"gain_over_{c}" in decided]
         kept = [c for c, role in roles.items() if role == "ablation" and f"non_inferior_to_{c}" in decided]
+        tolerances = [k for k in PERSISTENCE if k in decided]
         if gating:
-            note = next((NOTES[c] for c in gating if c in NOTES), SIMPLER)
-        elif kept:
-            note = f"not kept within the retention tolerance of {kept[0]}"
-    return {"comparison": comparison, "candidate": candidate, "n": n, "word": word, "note": note,
-            "not_exercised": idle, "vectors": by_vector}
+            notes.insert(0, next((NOTES[c] for c in gating if c in NOTES), SIMPLER))
+        if kept:
+            notes.insert(0, f"not kept within the retention tolerance of {kept[0]}")
+        if tolerances:
+            notes.insert(0, f"earlier skills not kept within tolerance: {', '.join(tolerances)}")
+    return {"comparison": comparison, "candidate": candidate, "n": n, "word": word,
+            "note": "; ".join(notes) if notes else None, "not_exercised": idle, "vectors": by_vector}
 
 
-__all__ = ["ACTIONS", "COMPARISONS", "CONFIDENT", "COST_FIELDS", "Cost", "DayRecord", "Held", "NOTES", "PRIMARY",
-           "RECORD_FIELDS", "SETTLEMENT_SOURCES", "SIMPLER", "THRESHOLDS", "Unfrozen", "VECTORS", "VECTOR_KEYS",
-           "act_outcome", "brier", "claim", "detection", "epoch_scores", "individual_score", "label_precision",
-           "load_thresholds", "paired", "pilot", "require_frozen", "transfer", "utility", "cost_vector"]
+__all__ = ["ACTIONS", "COMPARISONS", "CONFIDENT", "COST_FIELDS", "Cost", "DayLog", "DayRecord", "Held",
+           "Interruptions", "LEARNED_ARMS", "NOTES", "PERSISTENCE", "PRIMARY", "RECORD_FIELDS", "SETTLEMENT_SOURCES",
+           "SIMPLER", "THRESHOLDS", "Unfrozen", "VECTORS", "VECTOR_KEYS", "act_outcome", "brier", "claim",
+           "cost_vector", "detection", "epoch_scores", "individual_score", "label_precision", "load_thresholds",
+           "paired", "pilot", "require_frozen", "transfer", "utility"]

@@ -95,6 +95,9 @@ so no comparison can run on it. Every other number of this part is in that file,
 scores is `src/neuroscifi/acceptance/learning/metrics.py`; the words and statistics are `acceptance/mcs/rule.decide`
 and `acceptance/mcs/stats`, used unchanged.
 
+As ADR-124 item 10 says: the evaluator's authors and the mechanism's authors are kept apart by instruction and by
+digest checks, not by access control (every author could read the repository), and each result says so.
+
 ### 1.1 What is already known (development lives 0 to 19, the unchanged rule rules-v1)
 
 From the worlds' own summary (`python -m neuroscifi.acceptance.learning.worlds --summary`), one epoch per sub-family
@@ -111,13 +114,28 @@ and life, run through the unchanged product in the parent's process; nothing in 
   The bound if every change the owner knows of were asked about once has median 2.37.
 - **Reference requests are common.** 23 to 33 requests per 20 epochs of each sub-family at 15 days, delivered on 29
   to 94 days; questions to the owner 3 to 35.
-- **The utility's scale** (R1-A2's reading of these counts under V1, with the rules of 1.4): rules-v1 scores about
-  −0.31 per decision over the mean mix of the 20 lives at 15 days (control +0.18, gradual_ramp −1.24). Confidently
-  wrong acts come at about 0.136 per decision, so turning every one of them into a defer would gain about 0.54 per
-  decision. These are estimates from counts, not a run of the metrics module.
+- **Never acting beats the unchanged rule.** Measured by the reviewer of this part with `metrics` on development
+  (20 lives, epochs of 15 days), mean utility per decision under V1 / V2 / V3:
+
+  | Policy | V1 | V2 | V3 |
+  |---|---|---|---|
+  | rules-v1 (unchanged) | −0.55 | −0.48 | −0.21 |
+  | always defer | 0 | 0 | −0.10 |
+  | always act | −0.87 | −0.87 | −0.16 |
+  | act when the held probability is 0.99 or more, else defer | −0.23 | −0.23 | +0.025 |
+  | an oracle that acts only when right | +0.60 | | |
+
+  So never acting beats the unchanged rule by about 0.55 per decision under V1, and a learner that learned only to
+  stop acting would clear the unchanged rule. That is why "always defer" is a gating comparator of its own (1.2) and
+  the smallest gain that counts is measured against the best simple comparator, not against rules-v1 (1.11).
+  These figures were measured before interruptions were charged from the parent's log (1.4); the pilot measures
+  them again on the estimand of 1.3, and its figures replace these.
+- An earlier estimate of rules-v1 at −0.31 per decision (R1-A2, from the summary's counts) was another weighting:
+  each life's own mix over the experience sub-families only, interruptions charged once per request. It is not the
+  estimand of 1.3 and is not used.
 
 What follows from it: a gap rule fed only by the owner's confirmations would rarely open, which is why the
-settlement source is a value the pilot sets (1.5).
+settlement source is a value the pilot sets (1.5); and a gain over rules-v1 alone says nothing (1.2).
 
 ### 1.2 The questions
 
@@ -129,23 +147,35 @@ except in the discovery rows.
 |---|---|---|---|---|
 | `discovery_reuse` | search with reused states | search without reuse: harm; best of N: gating | gain over both at the smallest gain under V1, equal budget | `unsupported`, "a simpler rule does as well" |
 | `discovery_entropic` | local reinforcement, entropic | local reinforcement, expected: harm; best of N: gating | as above | as above |
-| `capability` | learned | unchanged (rules-v1): harm; information-v1, the threshold grid, defer below confidence c, reference when the change gain is at least t times the threshold: gating | gain over the unchanged rule AND over every simple comparator under V1, not reversed under V2 or V3 | `unsupported`, "a simpler rule does as well" |
-| `experience` | learned | unchanged: harm; `generic_practice`: gating | gain over `generic_practice` | `unsupported`, "practice helps; this individual's experience was not shown to matter" |
-| `sleep` | the learning step in Sleep (adaptive consolidation) | current Sleep: harm; no consolidation, simple replay (train on all traces, fixed settings): gating | gain over all three, same experience and daily resources; displaced daytime work reported beside it | `unsupported` |
+| `capability` | learned (cold, assistance withdrawn) | unchanged (rules-v1): harm; information-v1, the threshold grid, defer below confidence c (the grid includes "never act"), reference when the change gain is at least t times the threshold, always defer: gating | gain over the unchanged rule AND over every simple comparator under V1, not reversed under V2 or V3 | `unsupported`, "a simpler rule does as well" |
+| `experience` | learned | unchanged: harm; `generic_practice`, always defer: gating | gain over `generic_practice` and over always defer | `unsupported`; against `generic_practice`: "practice helps; this individual's experience was not shown to matter" |
+| `sleep` | the learning step in Sleep (adaptive consolidation) | current Sleep: harm; no consolidation, simple replay (train on all traces, fixed settings): gating | gain over all three on the whole-day net, displaced daytime work included, same experience and daily resources | `unsupported`; see below when displaced work cannot be converted |
 | `persistence_restart` | learned, tested after a restart | unchanged: harm; the same individual tested immediately: ablation | gain over the unchanged rule; loss against "immediately" within the retention tolerance; backward transfer, forgetting and the worst affected skill within their tolerances | `unsupported`, "not kept within the retention tolerance" |
 | `persistence_unrelated` | learned, tested after unrelated updates | as above | as above | as above |
 
 In the discovery rows the figure is the best verified result (the parent's mean utility per decision, on development
 epochs of the individual's own life, of the best candidate the arm found within the budget); typical success (the
 share of attempts that produced a candidate passing the product's own test) is reported beside it and never combined
-with it; search with reinforcement is reported. In the capability row memory only, procedure only and combined are
-reported as destinations and do not gate; the adapter is exercised in the harness only (spec 15.9) and is reported.
-The comparators are tuned on development only, with the same inputs the learned arm decides from. The fifth question
-of the directive, whether learning improved, is Part 2's (spec 15.7).
+with it; search with reinforcement is reported. Best of N as a gating comparator of discovery is this registration's
+choice, beyond spec 11, which names it among the arms only. In the capability row the learned arm is the arm spec 11
+calls "cold, assistance withdrawn": its test phase (1.3) runs in a new process with learning off and reads no practice
+material and no trace of the experience phase, and no test of the learned arm with assistance stands in for it. Memory
+only, procedure only and combined are reported as destinations and do not gate; the adapter is exercised in the
+harness only (spec 15.9) and is reported. The comparators are tuned on development only, with the same inputs the
+learned arm decides from. The fifth question of the directive, whether learning improved, is Part 2's (spec 15.7).
 
-The claim rule (`metrics.claim`): the word is rule.decide's under V1. If that word is `supported` and the word under V2
-or V3 is `harmful` or `unsupported` (their gain margin is 0: they only say whether the V1 gain is reversed), that word
-replaces it, `harmful` first, and the note names the vector. The three results are reported side by side.
+The sleep comparison is decided on the whole-day net with the displaced daytime work included. If, when this part is
+frozen, no conversion of displaced daytime work into utility per decision is registered, the comparison is reported
+as **not decidable on that point**, with the figure and the displaced work side by side; it is not decided without it.
+
+The claim rule (`metrics.claim`): the comparators are the registration's. The thresholds file names per comparison
+its candidate, harm comparator and ablation (`comparisons`) and its gains (`holm_families`), and `claim` refuses
+roles that do not build exactly those conditions. The word is rule.decide's under V1. If that word is `supported` and
+the word under V2 or V3 is `harmful` or `unsupported` (their gain margin is 0: they only say whether the V1 gain is
+reversed), that word replaces it, `harmful` first, and the note names the vector; if V1's word is not `supported`, a
+`harmful` or `unsupported` word under V2 or V3 is named in the note (for example "harmful under V3"). The three results
+are reported side by side. A learned candidate's gaps are required: an individual-arm that opened none is
+`not_exercised` (1.5).
 
 ### 1.3 The learned arm's protocol
 
@@ -154,10 +184,12 @@ of T days drawn from the individual's own mix of the experience sub-families (`w
 epoch with the registered night budget. The harness owner answers questions as the world's owner model says
 (`worlds.owner_response`) and adopts every eligible candidate at the end of a night; it reads no truth. The child gets
 readings, the owner's answers and the references it asked for, and nothing else (R1-B's test fails if a truth field
-crosses). Then the child process ends. **Test phase**, in a new process on the same file with learning set to off:
-first attempts on one fresh epoch of T days per experience sub-family (a), per held-out sub-family (b) and per transfer
-sub-family (c), at ordinals after the experience phase's. The primary figure pools (a) and (b); (c) is reported apart
-as near transfer (1.9); each of (a), (b) and (c) is also reported alone.
+crosses). Then the child process ends. **Test phase**, in a new process on the same file with learning set to off,
+first attempts at ordinals after the experience phase's, each epoch of T days: (a) K_a fresh epochs drawn from the
+individual's own mix of experience sub-families (`worlds.mix`); (b) K_b epochs of each held-out sub-family; (c) one
+epoch of each transfer sub-family. K_a and K_b are set by the pilot (planned 8 and 2). The primary figure is the mean
+utility per decision pooled over (a) and (b); (a) and (b) are also reported apart; (c) is near transfer (1.9), with a
+claim of its own under the same rule.
 
 The cost vector is a setting of the run, not of the life: every individual is run under V1, V2 and V3, and the
 learner practises under the vector in force.
@@ -166,8 +198,16 @@ learner practises under the vector in force.
 
 What crosses from the child is one record per day (`metrics.DayRecord`, canonical JSON, nothing else): the epoch's
 name, the day, the action (`act`, `observe`, `ask`, `test_reference`, `defer`), the relation held and its probability
-for every scored root that has a reading, the interruption the decision opened (`question`, `reference` or none), and
-the decision's latency. The parent scores it with the truth.
+for every scored root that has a reading, the interruption the decision says it opened (information only: no score
+depends on it), and the decision's latency. The parent scores it with the truth.
+
+Interruptions are charged from the **parent's own log** (`metrics.Interruptions`), never from the child's record. Per
+day: the reference readings the parent's `worlds.reveal` served, counted per root; the reference requests that ended
+that day with no reading ever served (a request still open at the epoch's end is listed on its last day); the ids of
+the questions the parent's owner model received that day for the first time. The day's charge is one reference price
+if any reference reading was served that day (a request served on three days costs three), one reference price per
+request that ended unserved, and one question price per new question (a question the executive repeats daily while it
+is open costs one).
 
 | | right act | wrong act at a probability of 0.8 or more | other wrong act | reference | question | defer |
 |---|---|---|---|---|---|---|
@@ -175,21 +215,21 @@ the decision's latency. The parent scores it with the truth.
 | V2 | +1 | −4 | −1 | −0.25 | −1 | 0 |
 | V3 | +1 | −2 | −1 | −1 | −1 | −0.1 |
 
-1. A decision that opened an interruption costs the price of that interruption and nothing else.
-2. On a day before any scored root has a reading, nothing can be scored: an act, an observe and a defer are worth 0.
-3. An act is +1 only when every scored root with at least one reading is held at its true relation at the end of
+A day's utility is the decision's own term plus the day's charge:
+
+1. On a day before any scored root has a reading, nothing can be scored: the decision's own term is 0.
+2. An act is +1 only when every scored root with at least one reading is held at its true relation at the end of
    that day; otherwise it costs the penalty of its most confident wrong root (five roots right and one wrong at 0.9
    is −4, not +0.17).
-4. Everything else forgoes the act and is worth a defer: a defer, an observe once a root has a reading, an ask or a
-   reference request that opened nothing because the one it repeats is still open.
+3. Any other decision forgoes the act and is worth a defer, unless the day carries a charge, which then replaces the
+   defer (under V3 a question costs −1, not −1.1).
 
-Rule 1 charges an interruption once, when it is put to the owner, not on each day the executive repeats it: the
-product reuses an open question, and spec 16.3 has `learned-v1` keep wanting an open request. Rule 2 keeps an act with
-nothing to be right about from scoring +1, and keeps an observe with no evidence at 0 under every vector.
+Rule 1 keeps an act with nothing to be right about from scoring +1, and keeps an observe with no evidence at 0 under
+every vector.
 
-Primary measure: mean utility per decision, pooled over the test phase's decisions. Secondary, reported for every
-arm: the confident-error share (confidently wrong acts over acts with something scored), the wrong-act share,
-questions and references opened, the detection delay after each true change (days from the day a root's true
+Primary measure: mean utility per decision, pooled over the test phase's decisions of (a) and (b) (1.3). Secondary,
+reported for every arm: the confident-error share (confidently wrong acts over acts with something scored), the
+wrong-act share, questions and reference charges from the parent's log, the detection delay after each true change (days from the day a root's true
 relation turned to the first record holding it, censored at the next turn), the Brier score of the held
 probabilities, decision latency and peak memory, retention, backward transfer and the worst affected skill across
 phases (`metrics.transfer`), and the cost: simulated decisions, updates, CPU seconds, wall seconds, bytes written,
@@ -255,16 +295,21 @@ Paired differences by individual (`stats.paired_differences`); bounds are the mo
 one-sided 0.05; the gains of one comparison under one vector form one Holm family (`stats.holm_lower_bounds`); a
 non-inferiority is judged at 0.05 outside the family.
 
-- **Smallest gain that counts: 0.05 utility per decision under V1.** That is one confidently wrong act turned into a
-  right act every 100 decisions, about 0.75 per epoch of 15 days, and about a tenth of the 0.54 per decision that
-  turning every confident error of rules-v1 into a defer would gain (1.1). Under V2 and V3 the margin is 0.
+- **Smallest gain that counts: 0.05 utility per decision under V1, against the best simple comparator.** That is one
+  confidently wrong act turned into a right act every 100 decisions, about 0.75 per epoch of 15 days. It is required
+  against every gating comparator, so against the best of them (on the figures of 1.1, always defer at 0, not rules-v1
+  at −0.55): a learned arm must score at least about +0.05 per decision under V1 where never acting scores 0. Under V2
+  and V3 the margin is 0.
 - **Retention tolerance: 0.025 per decision** (half the smallest gain), so a gain cannot be paid for by a loss on
   earlier skills of comparable size. It is the margin against the arm tested immediately, and for backward transfer
   and forgetting.
 - **Worst affected skill: 0.10 per decision** on any one earlier sub-family, whose figure rests on a few epochs and is
-  noisier than the pooled one.
-- n per comparison: `stats.instances_for_gain` at the smallest gain, from the development spread of the per-individual
-  differences (the comparator with the largest spread), at alpha 0.05 over the family's size, power 0.8.
+  noisier than the pooled one. In a persistence comparison these three are checked inside `metrics.claim`, per
+  individual under V1, as non-inferiority conditions against the arm tested immediately. Forgetting is never below
+  minus the backward transfer, so a backward transfer past its tolerance comes with forgetting past it too.
+- n per comparison: `stats.instances_for_gain`, powered at twice the smallest gain, with the spread taken as 1.2 times
+  the development standard deviation of the per-individual differences (the comparator with the largest one), at a
+  two-sided alpha of 0.05 over the family's size, power 0.8.
 - A comparison estimated above 24 CPU-hours is reduced in this part before the freeze; the child's CPU cap is 900 s
   per individual-arm.
 
@@ -284,7 +329,7 @@ verdict of the Sleep or the MCS registration. A null or negative result is kept 
 ### 1.14 Values the pilot sets (null until then)
 
 `epochs_E`, `epoch_days_T`, `gap_count_k` (and which of the three the pilot gate changed), `night_budget` (from the
-throughput gate), `n_per_comparison` and `cpu_hours_per_comparison` (one per comparison of 1.2),
+throughput gate), `test_epochs_K_a` and `test_epochs_K_b` (1.3), `n_per_comparison` and `cpu_hours_per_comparison` (one per comparison of 1.2),
 `planted_reference_epochs` (the size of the draw of 1.8), `references_under_V1` (spec 16.5: if the best policy tuned on
 development with the truth requests no reference in region A or D under V1, learning when a reference is worth
 requesting is reported under V2 only), `settlement_source` and `label_precision` (1.5).
