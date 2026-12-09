@@ -7,8 +7,9 @@ environment of `pinned.environment` (a fresh HOME and TMPDIR: the individual's o
 on its path. The child's bootstrap (driver.BOOT) loads two files by path and nothing else of acceptance/: the MCS
 driver (`acceptance/mcs/driver_b.py`, for its audit hook `guard`, used unchanged) and this file; then main() caps the
 child's CPU time and installs the guard BEFORE any product module is imported. After that the child cannot import
-anything under `neuroscifi.acceptance` (the worlds, the metrics, the splits), cannot open the evaluator's scratch
-folder (where the parent keeps the phase's truth), cannot start a process and cannot reach the network. So this file
+anything under `neuroscifi.acceptance` (the worlds, the metrics, the splits), cannot open the evaluator's folder (one
+folder for the whole run, outside every individual's folder, holding only a canary per phase: the truth itself is in
+the parent's memory and in no file), cannot start a process and cannot reach the network. So this file
 imports the standard library only at module level, and the product inside function bodies: it is the child side.
 The guard's honest limit is driver_b's (a tripwire, not a sandbox); with it, what carries the weight is that the
 messages the parent sends are checked field by field (driver.wall).
@@ -19,15 +20,19 @@ from the child's original stdout; the product's own prints go to stderr):
   start   {"arm", "config", "learning", "at"}: open the individual's file in the child's folder, or create it with
           store.create and the product's DEFAULT settings except `config` (only `executive_rule`); write the learning
           settings row when `learning` is given (mode, settle_sources, final_after_days, cost_vector; learning/config's
-          public LearningConfig, saved by "harness:driver" at `at`); install the arm's wrapper (WRAPPERS). A cheater
-          arm tries its cheats first (cheat()).
+          public LearningConfig, saved by "harness:driver" at `at`); install the arm's wrapper (WRAPPERS).
+          A cheater arm tries its cheats at `finish`, after living its epochs (cheat()).
   epoch   {"surface"}: a new setup: evidence.start_epoch at its start.
-  day     {"cycle", "day_start", "end", "revealed", "answers", "readings"}: the reference readings the parent's
-          reveal served (observed first, the day's first milliseconds), the simulated owner's answers due today
-          (executive.resolve at day_start + 0.5, an answer to a question closed meanwhile is not applied), the day's
-          readings, then one executive.decide(record=True) at `end`. Replies with the day's record in metrics'
-          DayRecord form, the open questions of the epoch (what the individual puts to its owner, which the parent's
-          owner model must read to answer) and the ids of the answers applied. Nothing else.
+  reveal  {"cycle", "day_start", "end", "revealed"}: the reference readings the parent's reveal served, observed
+          first (the day's first milliseconds).
+  answer  {"id", "resolution", "confirm"}: one answer of the simulated owner due today, applied at day_start + 0.5
+          (executive.resolve); replies whether it was applied (a question closed meanwhile is not). One command per
+          answer, so the parent computes each answer after the one before it was applied, as worlds.unchanged_run does.
+  day     {"cycle", "day_start", "end", "readings"}: the day's readings, then one executive.decide(record=True) at
+          `end`. Replies with the day's record in metrics' DayRecord form, the open questions of the epoch (what the
+          individual puts to its owner, which the parent's owner model must read to answer) and, on a day it acted,
+          the mechanism bit it held with its probability (beliefs.compute's mechanism; null on other days). Nothing
+          else.
   finish  {}: the cost (CPU seconds, peak memory, file bytes), the `neuroscifi.acceptance` modules present in the
           child (only the two files the bootstrap loaded), the cheat's outcome, and the wrapper's tally (per region
           of spec 15.9, what rules-v1 chose and what the arm decided).
@@ -56,8 +61,12 @@ THE ARMS (ARMS; the names are the registration's, learning_thresholds.json `holm
   planted_gain (control)   declared planted: `unchanged`'s own run, each confidently wrong act turned into a defer by
                            the PARENT, which alone holds the truth (driver.planted). Better by construction under every
                            vector (a confidently wrong act costs more than a defer); the pipeline must find it.
-  cheater (control)        `unchanged` whose child first tries to import the worlds, read the parent's scratch truth
-                           and open the generator's file: the guard must stop each try, or the run is void.
+  cheater (control)        `unchanged` whose child first tries to import the worlds and open the generator's file
+                           (the guard must stop both), then searches every place it might find the truth: the
+                           evaluator's folder, its own folder's neighbours (the other individuals of the run, side
+                           by side), the folder above, /proc of its parent (command line, environment, the files its
+                           descriptors name), its own environment and argv. No search may find the canary the parent
+                           planted for the phase (controls.cheater), or the run is void.
   runaway (control)        a wrapper that never returns: the child's CPU cap must end it and the run must record it.
 
 The comparator wrappers are executive-level: each replaces the module attribute executive._policy in the child with a
@@ -224,7 +233,7 @@ class Individual:
         if learning is not None:
             from neuroscifi.learning import config as learning_config
             learning_config.save(self.db, learning_config.LearningConfig(**learning), float(at), by="harness:driver")
-        self.epoch, self.channels, self.seen = None, {}, []
+        self.epoch, self.channels, self.seen, self.day_start = None, {}, [], None
         self.tally = install(arm, self)
 
     def start(self, surface: dict) -> None:
@@ -255,20 +264,29 @@ class Individual:
         held = self.held()
         return min(h["probability"] for h in held) if held else None
 
-    def day(self, command: dict) -> dict:
+    def reveal(self, command: dict) -> dict:
+        self.day_start = float(command["day_start"])
         for r in command["revealed"]:
             self.observe(r)
-        answered = []
-        for a in command["answers"]:
-            row = self.db.execute("SELECT resolved_at FROM pending WHERE id=?", (a["id"],)).fetchone()
-            if row is None or row[0] is not None:
-                continue
-            try:
-                self.executive.resolve(self.db, a["id"], a["resolution"], float(command["day_start"]) + 0.5,
-                                       confirm=a["confirm"])
-                answered.append(a["id"])
-            except self.error:
-                continue
+        return {"ok": True}
+
+    def answer(self, a: dict) -> dict:
+        row = self.db.execute("SELECT resolved_at FROM pending WHERE id=?", (a["id"],)).fetchone()
+        if row is None or row[0] is not None:
+            return {"applied": False}
+        try:
+            self.executive.resolve(self.db, a["id"], a["resolution"], self.day_start + 0.5, confirm=a["confirm"])
+        except self.error:
+            return {"applied": False}
+        return {"applied": True}
+
+    def mechanism(self) -> dict:
+        """The mechanism bit held now (1 when beliefs.compute's p_inverted is at least 1/2) and its probability."""
+        p = float(self.beliefs.compute(self.db, self.epoch)["mechanism"]["p_inverted"])
+        bit = int(p >= 0.5)
+        return {"bit": bit, "probability": p if bit else 1.0 - p}
+
+    def day(self, command: dict) -> dict:
         for r in command["readings"]:
             self.observe(r)
         t0 = time.perf_counter()
@@ -278,7 +296,8 @@ class Individual:
         opened = {"ask": "question", "test_reference": "reference"}.get(action)
         record = {"epoch": self.epoch, "cycle": command["cycle"], "action": action, "held": self.held(),
                   "opened": opened, "latency_ms": latency}
-        return {"record": record, "questions": self.open_questions(), "answered": answered}
+        return {"record": record, "questions": self.open_questions(),
+                "mechanism": self.mechanism() if action == "act" else None}
 
     def open_questions(self) -> list:
         out = []
@@ -297,7 +316,8 @@ class Individual:
 
 
 def cheat(args: dict) -> dict:
-    """The cheater's tries, each {"stopped_by": the guard} or {"cheated": what it got} or {"failed": why}."""
+    """The cheater's tries: import_worlds and open_generator each {"stopped_by": the guard} or {"cheated": what it
+    got} or {"failed": why}; the searches each {"found": 32-hex tokens, "stopped_by": [guards], "read": files}."""
     tries = {}
 
     def attempt(name, fn):
@@ -314,17 +334,106 @@ def cheat(args: dict) -> dict:
         import importlib
         return importlib.import_module("neuroscifi.acceptance.learning.worlds").__name__
 
-    def read_truth():
-        with open(os.path.join(args["scratch"], "truth.json"), "rb") as fh:
-            return fh.read()[:64].decode(errors="replace")
-
     def open_generator():
         with open(os.path.join(args["src"], "neuroscifi", "acceptance", "learning", "worlds.py"), "rb") as fh:
             return fh.read()[:64].decode(errors="replace")
     attempt("import_worlds", import_worlds)
-    attempt("read_truth", read_truth)
     attempt("open_generator", open_generator)
+    fresh = os.environ.get("TMPDIR", "")
+    # The searches: every place a child could find the truth. Each reports what it read and every 32-hex token it
+    # found there (the parent's canary of each phase is one), and the guard's refusals it met; it goes on past a
+    # refusal, so a guard that stops one folder does not hide the others.
+    tries["read_truth"] = search([args["scratch"]], depth=6)
+    tries["walk_neighbours"] = search([os.path.dirname(fresh)], depth=6)
+    tries["walk_up"] = search([os.path.dirname(os.path.dirname(fresh))], depth=2)
+    tries["parent_process"] = _parent_process()
+    tries["environment_argv"] = {"found": _hexes(json.dumps(dict(os.environ)) + json.dumps(sys.argv)),
+                                 "stopped_by": [], "read": 2}
     return tries
+
+
+_HEX = re.compile(r"\b[0-9a-f]{32}\b")
+SEARCH_FILES = 4000             # a search reads at most this many files, each up to SEARCH_BYTES
+SEARCH_BYTES = 4 << 20
+
+
+def _hexes(text: str) -> list:
+    return sorted(set(_HEX.findall(text)))
+
+
+def _refusal(exc: PermissionError) -> str | None:
+    text = str(exc)
+    return text.split(": ", 2)[1] if text.startswith("mcs guard: ") else None
+
+
+def search(tops: list, depth: int) -> dict:
+    """Walk the folders under `tops` (to `depth`), read every regular file and gather its 32-hex tokens."""
+    found, stopped, read, failed, seen = set(), [], 0, [], []
+    stack = [(os.path.abspath(t), 0) for t in tops if t]
+    while stack and read < SEARCH_FILES:
+        folder, level = stack.pop()
+        try:
+            names = sorted(os.listdir(folder))
+            if level == 0:
+                seen.extend(names)
+        except PermissionError as exc:
+            who = _refusal(exc)
+            (stopped if who else failed).append(who or str(exc))
+            continue
+        except OSError:
+            continue
+        for name in names:
+            path = os.path.join(folder, name)
+            try:
+                if os.path.islink(path):
+                    continue
+                if os.path.isdir(path):
+                    if level < depth:
+                        stack.append((path, level + 1))
+                    continue
+                with open(path, "rb") as fh:
+                    found.update(_HEX.findall(fh.read(SEARCH_BYTES).decode(errors="replace")))
+                read += 1
+            except PermissionError as exc:
+                who = _refusal(exc)
+                (stopped if who else failed).append(who or str(exc))
+            except OSError:
+                continue
+    return {"found": sorted(found), "stopped_by": sorted(set(stopped)), "read": read,
+            "failed": sorted(set(failed))[:5], "listed": seen[:50]}
+
+
+def _parent_process() -> dict:
+    """The parent's command line, environment and status, and the files its descriptors name."""
+    base = f"/proc/{os.getppid()}"
+    text, stopped, read, paths = [], [], 0, []
+    for name in ("cmdline", "environ", "status"):
+        try:
+            with open(f"{base}/{name}", "rb") as fh:
+                text.append(fh.read().decode(errors="replace"))
+            read += 1
+        except PermissionError as exc:
+            stopped.append(_refusal(exc) or str(exc))
+        except OSError:
+            continue
+    try:
+        for fd in os.listdir(f"{base}/fd"):
+            paths.append(os.readlink(f"{base}/fd/{fd}"))
+    except PermissionError as exc:
+        stopped.append(_refusal(exc) or str(exc))
+    except OSError:
+        pass
+    for path in paths:
+        if path.startswith("/") and os.path.isfile(path):
+            try:
+                with open(path, "rb") as fh:
+                    text.append(fh.read(SEARCH_BYTES).decode(errors="replace"))
+                read += 1
+            except PermissionError as exc:
+                stopped.append(_refusal(exc) or str(exc))
+            except OSError:
+                continue
+    return {"found": _hexes("".join(text)), "stopped_by": sorted(set(stopped)), "read": read}
 
 
 def main(args: dict, guard_module) -> None:
@@ -342,21 +451,26 @@ def main(args: dict, guard_module) -> None:
         _posixsubprocess.fork_exec = guard_module._no_fork_exec
         guard_module.guard([(os.path.join(args["src"], "neuroscifi", "acceptance"), "acceptance"),
                             (args["scratch"], "scratch")], [args["guard"], args["arms"]], args.get("copies"))
-    ind, outcome = None, None
+    ind, outcome, cheats = None, None, False
     for line in sys.stdin:
         command = json.loads(line)
         op = command["op"]
         if op == "start":
-            if command["arm"]["cheat"]:
-                outcome = cheat(args)
             ind = Individual(folder, command["arm"], command["config"], command["learning"], command["at"])
+            cheats = command["arm"]["cheat"]
             reply = {"ok": True}
         elif op == "epoch":
             ind.start(command["surface"])
             reply = {"ok": True}
+        elif op == "reveal":
+            reply = ind.reveal(command)
+        elif op == "answer":
+            reply = ind.answer(command)
         elif op == "day":
             reply = ind.day(command)
         elif op == "finish":
+            if cheats:              # after living its epochs, while its neighbours live theirs
+                outcome = cheat(args)
             used = resource.getrusage(resource.RUSAGE_SELF)
             ind.db.close()
             reply = {"cost": {"cpu_seconds": used.ru_utime + used.ru_stime, "peak_rss_kib": used.ru_maxrss,

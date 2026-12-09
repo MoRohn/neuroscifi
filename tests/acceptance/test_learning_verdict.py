@@ -63,8 +63,8 @@ def test_learning_verdict_roles_are_the_registered_ones(frozen):
     assert verdict.arms_of("experience", frozen) == {"learned", "unchanged", "generic_practice", "always_defer"}
 
 
-def _epoch(k: int, utility: float, part: str = "a") -> dict:
-    return {"part": part, "digest": f"d{k}", "records_digest": f"r{k}:{utility}",
+def _epoch(k: int, utility: float, part: str = "a", life: int = 0) -> dict:
+    return {"part": part, "digest": f"d{life}-{k}", "records_digest": f"r{k}:{utility}",
             "scores": {v: {"utility": utility * 15, "decisions": 15} for v in metrics.VECTORS}}
 
 
@@ -72,12 +72,12 @@ def _ind(life: int, name: str, figure: float, *, param=None, gaps: int | None = 
     noise = 0.03 * ((life * 7) % 5 - 2)
     out = {"life": life, "name": name, "param": param, "arm": name if param is None else f"{name}@{param}",
            "experience": {"epochs": [], "capped": False, "cheat": None},
-           "test": {"epochs": [_epoch(k, figure + noise) for k in range(3)] + [_epoch(9, figure, "c")],
+           "test": {"epochs": [_epoch(k, figure + noise, life=life) for k in range(3)] + [_epoch(9, figure, "c", life)],
                     "capped": False, "cheat": None}}
     if gaps is not None:
         out["gaps"] = gaps
     if planted:
-        out["planted_test"] = [_epoch(k, figure + noise + 0.5 + 0.01 * life) for k in range(3)]
+        out["planted_test"] = [_epoch(k, figure + noise + 0.5 + 0.01 * life, life=life) for k in range(3)]
     return out
 
 
@@ -132,8 +132,54 @@ def test_learning_verdict_a_void_run_is_void_whatever_the_figures(frozen):
 def test_learning_verdict_refuses_unpaired_arms_and_a_wrong_n(frozen):
     with pytest.raises(verdict.Unpaired):
         verdict.verdict(record(0.3, drop="always_defer"), "capability", frozen, resamples=200)
-    with pytest.raises(ValueError, match="n ="):
+    with pytest.raises(verdict.Unpaired, match="scoring lives"):
         verdict.verdict(record(0.3, n=N - 1), "capability", frozen, resamples=200)
+    rec = record(0.3, n=N - 1)
+    rec["lives"] = {"scoring": list(range(N - 1))}
+    with pytest.raises(ValueError, match="n ="):
+        verdict.verdict(rec, "capability", frozen, resamples=200)
+
+
+def test_learning_verdict_two_lives_counted_as_eight_are_refused(frozen):
+    rec = record(0.3)
+    for ind in rec["individuals"]:             # every life an alias of life 0 or 1: the same epochs
+        for e in ind["test"]["epochs"]:
+            e["digest"] = e["digest"].replace(f"d{ind['life']}-", f"d{ind['life'] % 2}-")
+    with pytest.raises(verdict.Unpaired, match="counted twice"):
+        verdict.verdict(rec, "capability", frozen, resamples=200)
+
+
+def test_learning_verdict_a_second_record_of_one_individual_arm_is_refused(frozen):
+    rec = record(0.3)
+    rec["individuals"].append(_ind(2, "learned", 0.9, gaps=2))
+    with pytest.raises(controls.Duplicate):
+        verdict.verdict(rec, "capability", frozen, resamples=200)
+
+
+@pytest.mark.parametrize("what", ["capped_comparator", "dead_child", "dead_candidate"])
+def test_learning_verdict_capped_or_dead_children_give_void_not_an_error(frozen, what):
+    rec = record(0.3)
+    for ind in rec["individuals"]:
+        if what == "capped_comparator" and ind["name"] == "always_defer" and ind["life"] == 1:
+            ind["experience"]["capped"] = True
+        if what in ("dead_child", "dead_candidate") and ind["life"] == 2 and ind["name"] == (
+                "information_v1" if what == "dead_child" else "learned"):
+            ind["died"] = {"phase": "test", "epoch": 1, "signal": "SIGKILL", "reason": "killed"}
+            del ind["test"]
+    out = verdict.verdict(rec, "capability", frozen, resamples=200)
+    assert out["claim"]["word"] == "void"
+    assert out["claim"]["note"] == "failed: " + ("comparator_cpu_cap" if what == "capped_comparator" else "child_died")
+
+
+def test_learning_verdict_reports_pools_a_and_b_apart_and_claims_c(frozen):
+    out = verdict.verdict(record(0.3), "capability", frozen, resamples=300)
+    assert set(out["pools_reported_apart"]) == {"a", "b"}
+    a = out["pools_reported_apart"]["a"]["V1"]
+    assert set(a["figures"]["learned"]) == {str(i) for i in range(N)}
+    assert a["against"]["unchanged"]["mean"] > 0.7
+    assert out["pools_reported_apart"]["b"]["V1"]["figures"]["learned"] == {str(i): None for i in range(N)}
+    assert out["pools_reported_apart"]["b"]["V1"]["against"]["unchanged"] is None   # no (b) epoch in this record
+    assert out["transfer_c"]["claim"]["comparison"] == "capability"
 
 
 def test_learning_verdict_refuses_an_unfrozen_file():

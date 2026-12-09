@@ -16,7 +16,12 @@ Start it through the memory cap: `.omc/bin/capped .venv/bin/python scripts/bench
   run      the arms of one comparison on development or selection, by the FROZEN thresholds file (it refuses an
            unfrozen one), with the controls' arms (noop, cheater; planted_gain from unchanged's run).
   verdict  the verdict file of one comparison from a run record (verdict.py: metrics.claim, rule.decide, stats).
-  size     n per comparison from a record's spreads (stats.instances_for_gain), with the CPU-hour estimates.
+  size     n per comparison from a record's spreads (the verdict's own one-sided Holm test), with the CPU-hour
+           estimates and the power at the smallest gain and at twice it, without and with the 24 CPU-hour ceiling.
+  labels   table (b) alone, rerun into an existing pilot record (at most 4 children; the earlier table is kept,
+           marked superseded).
+  run, on development, scores the comparators on lives apart from the ones they were tuned on; the record says
+  which were which (`lives`).
   look     a sealed look (seal.py): refuses without the freeze; the only command that fetches the beacon. The lead
            runs it, never an unattended lane (spec 15.13, 17.2).
 
@@ -32,6 +37,7 @@ import json
 import math
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -151,7 +157,8 @@ def gap_table(results: list[dict]) -> dict:
     rows = []
     for source in SOURCES:
         for T in SWEEP_T:
-            group = [r for r in results if r["learning"]["settle_sources"] == source and r["T"] == T]
+            group = [r for r in results if "traces" in r and r["learning"]["settle_sources"] == source
+                     and r["T"] == T]
             for E in SWEEP_E:
                 most, labels, settled = [], {}, {"wrong": {}, "unrefuted": {}}
                 for r in group:
@@ -181,9 +188,51 @@ def gap_table(results: list[dict]) -> dict:
                              "precision_wrong": {"labelled": lw, "truly_wrong": tw, "precision": tw / lw if lw else None},
                              "precision_unrefuted": {"labelled": lu, "truly_right": lu - tu,
                                                      "precision": (lu - tu) / lu if lu else None},
-                             "labels": labels,
+                             "labels": labels, "precision_by_kind": by_kind(labels),
                              "cpu_seconds_per_individual": float(np.mean([r["experience"]["cost"]["cpu_seconds"] for r in group])) * E / max(SWEEP_E)})
     return {"rows": rows}
+
+
+def by_kind(labels: dict) -> dict:
+    """Per "<outcome>/<source>/<scope kind>": the labels, how many were matched to the truth, and the label's
+    precision (for `wrong` the share truly wrong, for `unrefuted` the share truly right)."""
+    out = {}
+    for key, c in sorted(labels.items()):
+        matched = c["labelled"] - c["unmatched"]
+        wrong = c["truly_wrong"] / matched if matched else None
+        right = key.startswith("unrefuted/")
+        out[key] = {"labelled": c["labelled"], "matched": matched, "truly_wrong": c["truly_wrong"],
+                    "precision": None if wrong is None else (1.0 - wrong if right else wrong)}
+    return out
+
+
+def labels_rerun(args) -> dict:
+    """Table (b) again, alone, into an existing pilot record (the earlier table kept, marked superseded)."""
+    record = read(args.record)
+    root = Path(tempfile.mkdtemp(prefix="llab-", dir=args.scratch))
+    started = time.perf_counter()
+    try:
+        swept = sweep(args.sweep_lives, min(args.workers, 4), root)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    died = [{k: r.get(k) for k in ("life", "arm", "T", "died", "wall_violation")} for r in swept
+            if "died" in r or "wall_violation" in r]
+    table = gap_table([r for r in swept if "died" not in r and "wall_violation" not in r])
+    old = record.get("b_gap_opportunity")
+    if old is not None and "superseded" not in old:
+        old["superseded"] = {"by": "b_gap_opportunity_v2", "reason": (
+            "a mechanism label was counted truly wrong when ANY root was held wrong; the product's mechanism outcome "
+            "is about the mechanism bit the act held, which v2 compares with the world's mechanism bit; v2 also "
+            "keeps the truth out of every file a child can reach and applies each same-day answer before computing "
+            "the next (RECURSIVE R1-B review fixes 1, 2 and 8)")}
+    record["b_gap_opportunity_v2"] = table | {"choice": choose(table), "frame": frame("development", sys.argv),
+                                              "budget": {"workers": min(args.workers, 4),
+                                                         "sweep_lives": args.sweep_lives},
+                                              "children_died": died,
+                                              "cpu_seconds": sum(r["experience"]["cost"]["cpu_seconds"]
+                                                                 for r in swept if "experience" in r),
+                                              "wall_seconds": time.perf_counter() - started}
+    return record
 
 
 def choose(table: dict) -> dict:
@@ -347,51 +396,86 @@ def arm_figures(results: list[dict], tuned: dict, lives: set) -> dict:
     return out
 
 
-def sizes(spread: dict, cpu: dict, thresholds: dict, E: int) -> dict:
-    """n per comparison (Part 1, 1.11) and its CPU-hour estimate (spec 15.4), from the development spreads."""
+LEARNED_NIGHT_CPU = 30.0   # CPU s per night of a learned-type arm: a STATED PLACEHOLDER until the learned arm exists
+                           # (the night budget is 2,500 practice decisions at 125 to 150 per CPU s, plus a test child)
+# Per comparison, its arms as 1.2 registers them: (name, kind). "learned": a learned-type arm, run under each of the
+# three vectors, with E nights; "day": an arm without nights whose decisions do not depend on the vector (run once);
+# "tuned": a tuned comparator, run once per distinct value tuned over the vectors; "retest": a test phase again (the
+# persistence arms), once per vector; "search": a discovery arm (not built: E nights at the placeholder per vector).
+SIZE_ARMS = {
+    "capability": (("learned", "learned"), ("unchanged", "day"), ("information_v1", "day"), ("always_defer", "day"),
+                   ("threshold_grid", "tuned"), ("defer_below_confidence", "tuned"),
+                   ("reference_at_gain_share", "tuned")),
+    "experience": (("learned", "learned"), ("generic_practice", "learned"), ("unchanged", "day"),
+                   ("always_defer", "day")),
+    "sleep": (("adaptive_consolidation", "learned"), ("current_sleep", "learned"), ("simple_replay", "learned"),
+              ("no_consolidation", "day")),
+    "persistence_restart": (("after_restart", "learned"), ("after_restart", "retest"), ("immediately", "retest"),
+                            ("unchanged", "day")),
+    "persistence_unrelated": (("after_unrelated_updates", "learned"), ("after_unrelated_updates", "retest"),
+                              ("immediately", "retest"), ("unchanged", "day")),
+    "discovery_reuse": (("search_with_reuse", "search"), ("search_without_reuse", "search"), ("best_of_n", "search")),
+    "discovery_entropic": (("local_rl_entropic", "search"), ("local_rl_expected", "search"), ("best_of_n", "search")),
+}
+
+
+def _power(effect: float, n: int, alpha: float) -> float:
+    """P(the verdict's gain condition passes): the one-sided lower bound at alpha is at least the margin, for a true
+    gain `effect` margin-sds above the margin (paired t)."""
+    return float(stats.paired_power(effect, n, alpha, 1)) if effect > 0 else float(alpha)
+
+
+def sizes(spread: dict, cpu: dict, thresholds: dict, E: int, tuned: dict) -> dict:
+    """n per comparison (Part 1, 1.11) and its CPU-hour estimate (spec 15.4), from the development spreads, by the
+    verdict's own test: a gain passes when its Holm lower bound, one-sided, is at least the smallest gain delta; the
+    smallest Holm step is alpha / m (m the family's size); the spread is 1.2 times the largest development sd of a
+    paired difference. n is powered (0.8) at a true gain of 2 delta. Each arm is charged its MEASURED child CPU (the
+    comparators' and the test phase's, from the pilot) and a learned-type arm LEARNED_NIGHT_CPU per night (a
+    placeholder). Each comparison: n, CPU-hours and the power at delta and at 2 delta, without and with the ceiling."""
     t = thresholds
     delta = t["min_gain"]["value"]
     sds = {name: row["sd"] for name, row in spread["V1"].items() if row.get("sd")}
     if not sds:
         raise SystemExit("no comparator has a spread: the spread lives are too few (at least 2 are needed)")
     worst = max(sds, key=sds.get)
-    night = NIGHT["cpu_seconds"]
-    per = {"comparator": cpu["comparator"], "learned": cpu["comparator"] + E * night}
-    # (learned-type arms, comparator arms) per comparison, as 1.2 registers them; search arms for discovery
-    arms_of = {"capability": ("learned", 1, 6), "experience": ("learned", 2, 2), "sleep": ("learned", 4, 0),
-               "persistence_restart": ("learned", 1, 1), "persistence_unrelated": ("learned", 1, 1),
-               "discovery_reuse": ("search", 3, 0), "discovery_entropic": ("search", 3, 0)}
+    sigma = 1.2 * sds[worst]
+    by_arm = cpu["by_arm"]
+    day = by_arm["unchanged"]
+    ceiling = t["comparison_cpu_hours_ceiling"]["value"]
     out = {}
     for c in metrics.COMPARISONS:
         family = len(t["holm_families"]["value"][c])
         alpha = t["alpha"]["value"] / family
-        n = stats.instances_for_gain(delta, sds[worst], alpha)
-        kind, others, comparators = arms_of[c]
-        if kind == "learned":
-            learned_arms = others
-            seconds = learned_arms * 3 * per["learned"] + comparators * per["comparator"]
-            if c.startswith("persistence"):
-                seconds += 2 * 3 * cpu["test_phase"]
-            note = (f"{learned_arms} learned-type arm(s) x 3 vectors at the comparator's measured child CPU plus E x "
-                    f"{night} CPU s of night each, and {comparators} comparator arm(s) run once (their decisions do "
-                    "not depend on the vector)")
-        else:
-            seconds = others * 3 * E * night + per["comparator"]
-            note = f"{others} search arms x 3 vectors x E nights of {night} CPU s each, plus scoring"
-        hours = n * seconds / 3600
-        ceiling = t["comparison_cpu_hours_ceiling"]["value"]
-        row = {"family": family, "alpha_two_sided": alpha, "sd": sds[worst], "sd_from": worst, "n": n,
-               "cpu_seconds_per_individual": seconds, "cpu_hours": hours, "estimate": note}
-        if hours > ceiling:
-            n_max = max(2, int(ceiling * 3600 // seconds))
-            m = delta / (1.2 * sds[worst])
-            row["reduced"] = {"n": n_max, "cpu_hours": n_max * seconds / 3600,
-                              "power_at_twice_the_gain": stats.gain_power(2 * m, m, n_max, alpha),
-                              "how": "n is cut to what the ceiling allows; its power to show a gain of twice the "
-                                     "smallest one is given beside it (the lead may instead shorten the night or run "
-                                     "fewer vectors' learned arms: a registration choice)"}
+        charges = []
+        for name, kind in SIZE_ARMS[c]:
+            if kind == "learned":
+                charges.append((name, 3 * (day + E * LEARNED_NIGHT_CPU), "3 vectors x (measured day CPU + E nights)"))
+            elif kind == "day":
+                charges.append((name, by_arm.get(name, day), "once, measured" if name in by_arm else
+                                "once, at the unchanged arm's measured CPU"))
+            elif kind == "tuned":
+                values = sorted({str(tuned[v][name]["value"]) for v in metrics.VECTORS})
+                charges.append((name, sum(by_arm[f"{name}@{x}"] for x in values),
+                                f"once per tuned value ({', '.join(values)}), measured"))
+            elif kind == "retest":
+                charges.append((name, 3 * cpu["test_phase"], "3 vectors x the measured test phase"))
+            else:
+                charges.append((name, 3 * E * LEARNED_NIGHT_CPU, "not built: 3 vectors x E nights, placeholder"))
+        seconds = sum(s for _, s, _ in charges)
+        n = stats.instances_needed(delta / sigma, alpha, 0.8, 1)
+        n_max = max(2, int(ceiling * 3600 // seconds))
+        row = {"family": family, "alpha_one_sided": alpha, "sd": sds[worst], "sd_from": worst,
+               "cpu_seconds_per_individual": seconds,
+               "charges": [{"arm": a, "cpu_seconds": s, "how": h} for a, s, h in charges],
+               "without_ceiling": {"n": n, "cpu_hours": n * seconds / 3600, "power_at_delta": _power(0.0, n, alpha),
+                                   "power_at_twice_delta": _power(delta / sigma, n, alpha)},
+               "with_ceiling": {"n": min(n, n_max), "cpu_hours": min(n, n_max) * seconds / 3600,
+                                "power_at_delta": _power(0.0, min(n, n_max), alpha),
+                                "power_at_twice_delta": _power(delta / sigma, min(n, n_max), alpha)}}
         out[c] = row
-    return {"by_comparison": out, "sds_V1": sds, "per_individual_cpu_seconds": per}
+    return {"by_comparison": out, "sds_V1": sds, "learned_night_cpu_placeholder": LEARNED_NIGHT_CPU,
+            "test": "one-sided Holm lower bound at alpha / m at least delta (rule.decide's gain condition); power from "
+                    "the paired t test, spread 1.2 x the largest development sd"}
 
 
 def planted_reference_epochs(results: list[dict], tuned: dict, lives: set) -> dict:
@@ -459,7 +543,7 @@ def pilot(args) -> dict:
             "tuned": tuned,
             "c_references_under_V1": references_under_v1(results, tuned, tuning),
             "d_spreads": spread,
-            "sizes": sizes(spread, cpu, thresholds, E),
+            "sizes": sizes(spread, cpu, thresholds, E, tuned),
             "planted_reference": planted_reference_epochs(results, tuned, spread_lives),
             "cpu": cpu,
             "controls": {"noop_equals_unchanged": controls.noop(results),
@@ -472,7 +556,6 @@ def pilot(args) -> dict:
         }
         out["proposed_from_pilot"] = proposal(out, chosen, thresholds)
     finally:
-        import shutil
         shutil.rmtree(root, ignore_errors=True)
     out["wall_seconds"] = time.perf_counter() - started
     return out
@@ -486,8 +569,8 @@ def proposal(out: dict, chosen: dict, thresholds: dict) -> dict:
         "epochs_E": chosen["E"], "epoch_days_T": chosen["T"], "gap_count_k": chosen["k"],
         "night_budget": dict(NIGHT),
         "test_epochs_K_a": K_A, "test_epochs_K_b": K_B,
-        "n_per_comparison": {c: sizes_[c].get("reduced", sizes_[c])["n"] for c in metrics.COMPARISONS},
-        "cpu_hours_per_comparison": {c: round(sizes_[c].get("reduced", sizes_[c])["cpu_hours"], 3)
+        "n_per_comparison": {c: sizes_[c]["with_ceiling"]["n"] for c in metrics.COMPARISONS},
+        "cpu_hours_per_comparison": {c: round(sizes_[c]["with_ceiling"]["cpu_hours"], 3)
                                      for c in metrics.COMPARISONS},
         "planted_reference_epochs": out["planted_reference"]["epochs"],
         "references_under_V1": out["c_references_under_V1"]["learned_reference_beyond_rules_v1"],
@@ -523,9 +606,20 @@ def run_comparison(args, lives_of=None) -> dict:
     p = t["from_pilot"]
     E, T, K_a, K_b = (p[k]["value"] for k in ("epochs_E", "epoch_days_T", "test_epochs_K_a", "test_epochs_K_b"))
     n = p["n_per_comparison"]["value"][args.comparison]
-    tuned = read(args.tuned)["tuned"]
+    source = read(args.tuned)
+    tuned = source["tuned"]
+    tuning = (source.get("lives") or {}).get("tuning") or (source.get("protocol") or {}).get("tuning_lives")
+    if tuning is None:
+        raise SystemExit("the tuned record names no tuning lives: the scoring lives could not be kept apart from them")
     names = verdict.arms_of(args.comparison, t)
-    lives = worlds.lives(args.split, n) if lives_of is None else lives_of(n)
+    if lives_of is not None:
+        lives = lives_of(n)
+    elif args.split == "development":      # never score a comparator on the lives it was tuned on
+        lives = [lf for lf in worlds.lives("development", n + len(tuning)) if lf["index"] not in set(tuning)][:n]
+    else:
+        lives = worlds.lives(args.split, n)
+    split_lives = {"split": args.split, "tuning": {"split": "development", "lives": sorted(tuning)},
+                   "scoring": [lf["index"] for lf in lives]}
     jobs = []
     for lf in lives:
         for name in sorted(names):
@@ -543,7 +637,7 @@ def run_comparison(args, lives_of=None) -> dict:
         for key in ("planted_experience",):
             r.pop(key, None)
     return {"frame": frame(args.split, sys.argv), "comparison": args.comparison, "tuned": tuned,
-            "individuals": results}
+            "lives": split_lives, "individuals": results}
 
 
 def main(argv=None) -> int:
@@ -571,6 +665,9 @@ def main(argv=None) -> int:
     p.add_argument("--comparison", required=True, choices=metrics.COMPARISONS)
     p = sub.add_parser("size", parents=[common])
     p.add_argument("--record", required=True)
+    p = sub.add_parser("labels", parents=[common], help="table (b) alone, into a pilot record (at most 4 children)")
+    p.add_argument("--record", required=True)
+    p.add_argument("--sweep-lives", type=int, default=40)
     p = sub.add_parser("apply", parents=[common])
     p.add_argument("--record", required=True)
     p.add_argument("--thresholds", required=True)
@@ -589,8 +686,8 @@ def main(argv=None) -> int:
         lives = worlds.lives("development", args.lives)
         results = driver.run_many(grid_jobs(lives, args.E, args.T, K_A, K_B, 0), workers=args.workers,
                                   root=Path(tempfile.mkdtemp(prefix="ltune-", dir=args.scratch)), log=_log)
-        write({"frame": frame("development", sys.argv), "tuned": tune(results, {lf["index"] for lf in lives})},
-              args.out)
+        write({"frame": frame("development", sys.argv), "tuned": tune(results, {lf["index"] for lf in lives}),
+               "lives": {"split": "development", "tuning": [lf["index"] for lf in lives], "scoring": []}}, args.out)
     elif args.command == "run":
         write(run_comparison(args), args.out)
     elif args.command == "verdict":
@@ -598,7 +695,10 @@ def main(argv=None) -> int:
         write(verdict.verdict(read(args.record), args.comparison, metrics.load_thresholds()), args.out)
     elif args.command == "size":
         record = read(args.record)
-        write(sizes(record["d_spreads"], record["cpu"], metrics.load_thresholds(), record["protocol"]["E"]), args.out)
+        write(sizes(record["d_spreads"], record["cpu"], metrics.load_thresholds(), record["protocol"]["E"],
+                    record["tuned"]), args.out)
+    elif args.command == "labels":
+        write(labels_rerun(args), args.out or args.record)
     elif args.command == "apply":
         apply(Path(args.record), Path(args.thresholds))
     elif args.command == "look":

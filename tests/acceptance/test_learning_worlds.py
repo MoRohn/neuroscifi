@@ -564,16 +564,33 @@ def test_the_package_is_measurement_only():
     assert "neuroscifi.acceptance.learning" in background.MEASUREMENT_ONLY
     allowed = {"argparse", "copy", "dataclasses", "hashlib", "json", "math", "pathlib", "statistics", "sys", "tempfile", "time",
                "numpy", "__future__"}
+    relative = {(1, "splits"), (2, "mcs")}
+    # The evaluator's driver (R1-B) and its child side need more of the standard library; each file names what it may
+    # add (worlds.py, metrics.py, splits.py keep the rule above). arms.py is the child side: no relative import.
+    extra = {"arms.py": ({"os", "re", "resource"}, set(), False),
+             "driver.py": ({"os", "subprocess", "select", "signal", "sqlite3", "shutil", "concurrent"},
+                           {"arms", "metrics", "worlds"}, True),
+             "seal.py": ({"subprocess"}, {"metrics", "splits", "worlds"}, True),
+             "controls.py": (set(), {"arms", "driver", "metrics"}, True),
+             "verdict.py": (set(), {"controls", "driver", "metrics"}, True)}
+    subprocess_users = set()
     for path in sorted(PACKAGE.glob("*.py")):
+        more, siblings, relative_ok = extra.get(path.name, (set(), set(), True))
         tree = ast.parse(path.read_text())
         for node in tree.body:                         # module level: standard library, numpy, the MCS tools
             if isinstance(node, ast.Import):
-                assert all(a.name.split(".")[0] in allowed for a in node.names), (path, node.lineno)
+                assert all(a.name.split(".")[0] in allowed | more for a in node.names), (path, node.lineno)
+                if any(a.name == "subprocess" for a in node.names):
+                    subprocess_users.add(path.name)
             elif isinstance(node, ast.ImportFrom) and node.level == 0:
-                assert node.module.split(".")[0] in allowed, (path, node.module)
+                assert node.module.split(".")[0] in allowed | more, (path, node.module)
             elif isinstance(node, ast.ImportFrom):
-                assert (node.level, (node.module or "").split(".")[0]) in {(1, "splits"), (2, "mcs")}, \
-                    (path, node.module)
+                assert relative_ok, (path, "the child side imports nothing relative")
+                if node.level == 1 and node.module is None:
+                    assert {a.name for a in node.names} <= siblings, (path, [a.name for a in node.names])
+                else:
+                    assert (node.level, (node.module or "").split(".")[0]) in relative, (path, node.module)
+    assert subprocess_users <= {"driver.py", "seal.py"}, subprocess_users
     src = ROOT / "src" / "neuroscifi"
     for path in src.rglob("*.py"):
         if PACKAGE in path.parents or path == src / "background.py":     # background names it in MEASUREMENT_ONLY

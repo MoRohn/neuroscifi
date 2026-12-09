@@ -5028,7 +5028,1834 @@
      "d.mechanism": 26
     }
    }
-  ]
+  ],
+  "superseded": {
+   "by": "b_gap_opportunity_v2",
+   "reason": "a mechanism label was counted truly wrong when ANY root was held wrong; the product's mechanism outcome is about the mechanism bit the act held, which v2 compares with the world's mechanism bit; v2 also keeps the truth out of every file a child can reach and applies each same-day answer before computing the next (RECURSIVE R1-B review fixes 1, 2 and 8)"
+  }
+ },
+ "b_gap_opportunity_v2": {
+  "budget": {
+   "sweep_lives": 40,
+   "workers": 4
+  },
+  "children_died": [],
+  "choice": {
+   "chosen": null,
+   "reason": "no setting of the sweep has at least 40% of individuals reaching k in one stratum with a label precision of wrong of at least 0.95"
+  },
+  "cpu_seconds": 2996.178201,
+  "frame": {
+   "command": [
+    "scripts/bench_learning.py",
+    "labels",
+    "--record",
+    "docs/quality/evidence/learning_pilot_dev.json",
+    "--workers",
+    "4",
+    "--sweep-lives",
+    "40",
+    "--scratch",
+    "/tmp/claude-1000/ls"
+   ],
+   "commit": "1a942184bb5c10d8fe313c906904c053794d0e4a",
+   "digests": {
+    "docs/learning/PREREGISTRATION.md": "6fd1fba4a9f2b5f5237b49de7be0b3c44c48e1ecb0da2c0bf5565d6a09c47904",
+    "docs/quality/evidence/learning_thresholds.json": "250885311d46e91421dd1a97418affa73e9663d3ae0e03b51411f5137637d3a8",
+    "scripts/bench_learning.py": "f7e26610e3ca4e789037d8d9f0944e16adc8fca8aebd961ecb18702371d2a9d7",
+    "src/neuroscifi/acceptance/learning/arms.py": "0a2bf0cb4b7dd858f004d4709ca8f8f29ac5fef5e1b224d7e1cd47ce2bbbb1de",
+    "src/neuroscifi/acceptance/learning/controls.py": "b569476c7370a29b7a484aeb481c364e5c5842a87ef4b246e00b4289662252fb",
+    "src/neuroscifi/acceptance/learning/driver.py": "f5d6b13ebfbf7ead0f445a26fa180d58357ef0e06b9ece8f6305fee2cc8a05ed",
+    "src/neuroscifi/acceptance/learning/metrics.py": "d36f52c78e6e9eb259240f0fc95194e40b83b89f928c33d5021f30f089a60544",
+    "src/neuroscifi/acceptance/learning/seal.py": "21140e80f5a8c8a17277dcfdf44cdd2efc609fb8c22d891c18b4af2ad97ba865",
+    "src/neuroscifi/acceptance/learning/splits.py": "73f77d0e5b210471c584f33c58f40f963fc2b19688f65733027bd76d79f8551c",
+    "src/neuroscifi/acceptance/learning/verdict.py": "e0d4052d5acfed56f7c5bb21528c497d22c2c37be8e527492b5318af27a3523d",
+    "src/neuroscifi/acceptance/learning/worlds.py": "85f984c4f4ef239e9bbf907a5157c21e3e9d851eb28ab968b9c5ffa7482fedf0",
+    "src/neuroscifi/acceptance/mcs/driver_b.py": "8cbfbff1bf9530fe66ebf28e3999ced9066d8a3ffa2c55b7cfbe96cde70b120a"
+   },
+   "dirty": true,
+   "isolation": "the evaluator's and the mechanism's authors are kept apart by brief and by digest checks, not by access control: every author could read the repository (ADR-124 item 10)",
+   "machine": "aarch64",
+   "numpy": "2.3.5",
+   "pinned": {
+    "docs/learning/PREREGISTRATION.md": "6fd1fba4a9f2b5f5237b49de7be0b3c44c48e1ecb0da2c0bf5565d6a09c47904",
+    "src/neuroscifi/acceptance/learning/metrics.py": "d36f52c78e6e9eb259240f0fc95194e40b83b89f928c33d5021f30f089a60544",
+    "src/neuroscifi/acceptance/learning/splits.py": "73f77d0e5b210471c584f33c58f40f963fc2b19688f65733027bd76d79f8551c",
+    "src/neuroscifi/acceptance/learning/worlds.py": "85f984c4f4ef239e9bbf907a5157c21e3e9d851eb28ab968b9c5ffa7482fedf0"
+   },
+   "python": "3.12.16",
+   "seed": "9429a072b7b8cd106e6118506d05927163896e1087df6c2f84fae8b7be006b3f",
+   "split": "development"
+  },
+  "rows": [
+   {
+    "E": 6,
+    "T": 15,
+    "count_at_least": {
+     "3": 4,
+     "5": 1
+    },
+    "cpu_seconds_per_individual": 1.8740488666666666,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/window/camera": {
+      "labelled": 2624,
+      "truly_wrong": 184,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 1434,
+      "truly_wrong": 67,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 24,
+      "truly_wrong": 22,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 1,
+      "truly_wrong": 1,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 0.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      5.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/window/camera": {
+      "labelled": 2624,
+      "matched": 2624,
+      "precision": 0.9298780487804879,
+      "truly_wrong": 184
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 1434,
+      "matched": 1434,
+      "precision": 0.9532775453277545,
+      "truly_wrong": 67
+     },
+     "wrong/owner/camera": {
+      "labelled": 24,
+      "matched": 24,
+      "precision": 0.9166666666666666,
+      "truly_wrong": 22
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 1,
+      "matched": 1,
+      "precision": 1.0,
+      "truly_wrong": 1
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 4058,
+     "precision": 0.9381468703794973,
+     "truly_right": 3807
+    },
+    "precision_wrong": {
+     "labelled": 25,
+     "precision": 0.92,
+     "truly_wrong": 23
+    },
+    "share_at_least": {
+     "3": 0.1,
+     "5": 0.025
+    },
+    "simulated_days": 90,
+    "source": "owner",
+    "unrefuted_by_stratum": {
+     "d.camera": 2624,
+     "d.mechanism": 1434
+    },
+    "wrong_by_stratum": {
+     "d.camera": 24,
+     "d.mechanism": 1
+    }
+   },
+   {
+    "E": 12,
+    "T": 15,
+    "count_at_least": {
+     "3": 9,
+     "5": 3
+    },
+    "cpu_seconds_per_individual": 3.748097733333333,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/window/camera": {
+      "labelled": 5288,
+      "truly_wrong": 387,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 2887,
+      "truly_wrong": 106,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 50,
+      "truly_wrong": 43,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 6,
+      "truly_wrong": 2,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 1.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      1.0,
+      2.0,
+      9.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/window/camera": {
+      "labelled": 5288,
+      "matched": 5288,
+      "precision": 0.9268154311649017,
+      "truly_wrong": 387
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 2887,
+      "matched": 2887,
+      "precision": 0.9632836854866643,
+      "truly_wrong": 106
+     },
+     "wrong/owner/camera": {
+      "labelled": 50,
+      "matched": 50,
+      "precision": 0.86,
+      "truly_wrong": 43
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 6,
+      "matched": 6,
+      "precision": 0.3333333333333333,
+      "truly_wrong": 2
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 8175,
+     "precision": 0.9396941896024464,
+     "truly_right": 7682
+    },
+    "precision_wrong": {
+     "labelled": 56,
+     "precision": 0.8035714285714286,
+     "truly_wrong": 45
+    },
+    "share_at_least": {
+     "3": 0.225,
+     "5": 0.075
+    },
+    "simulated_days": 180,
+    "source": "owner",
+    "unrefuted_by_stratum": {
+     "d.camera": 5288,
+     "d.mechanism": 2887
+    },
+    "wrong_by_stratum": {
+     "d.camera": 50,
+     "d.mechanism": 6
+    }
+   },
+   {
+    "E": 18,
+    "T": 15,
+    "count_at_least": {
+     "3": 12,
+     "5": 5
+    },
+    "cpu_seconds_per_individual": 5.6221466,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/window/camera": {
+      "labelled": 8137,
+      "truly_wrong": 559,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 4418,
+      "truly_wrong": 153,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 66,
+      "truly_wrong": 57,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 14,
+      "truly_wrong": 3,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 1.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      1.0,
+      3.0,
+      12.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/window/camera": {
+      "labelled": 8137,
+      "matched": 8137,
+      "precision": 0.9313014624554504,
+      "truly_wrong": 559
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 4418,
+      "matched": 4418,
+      "precision": 0.9653689452240833,
+      "truly_wrong": 153
+     },
+     "wrong/owner/camera": {
+      "labelled": 66,
+      "matched": 66,
+      "precision": 0.8636363636363636,
+      "truly_wrong": 57
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 14,
+      "matched": 14,
+      "precision": 0.21428571428571427,
+      "truly_wrong": 3
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 12555,
+     "precision": 0.943289526085225,
+     "truly_right": 11843
+    },
+    "precision_wrong": {
+     "labelled": 80,
+     "precision": 0.75,
+     "truly_wrong": 60
+    },
+    "share_at_least": {
+     "3": 0.3,
+     "5": 0.125
+    },
+    "simulated_days": 270,
+    "source": "owner",
+    "unrefuted_by_stratum": {
+     "d.camera": 8137,
+     "d.mechanism": 4418
+    },
+    "wrong_by_stratum": {
+     "d.camera": 66,
+     "d.mechanism": 14
+    }
+   },
+   {
+    "E": 6,
+    "T": 30,
+    "count_at_least": {
+     "3": 9,
+     "5": 5
+    },
+    "cpu_seconds_per_individual": 4.0748329000000005,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/window/camera": {
+      "labelled": 9548,
+      "truly_wrong": 608,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 3683,
+      "truly_wrong": 156,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 61,
+      "truly_wrong": 53,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 11,
+      "truly_wrong": 11,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 0.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      0.0,
+      2.0,
+      11.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/window/camera": {
+      "labelled": 9548,
+      "matched": 9548,
+      "precision": 0.9363217427733557,
+      "truly_wrong": 608
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 3683,
+      "matched": 3683,
+      "precision": 0.9576432256312788,
+      "truly_wrong": 156
+     },
+     "wrong/owner/camera": {
+      "labelled": 61,
+      "matched": 61,
+      "precision": 0.8688524590163934,
+      "truly_wrong": 53
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 11,
+      "matched": 11,
+      "precision": 1.0,
+      "truly_wrong": 11
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 13231,
+     "precision": 0.9422568211019575,
+     "truly_right": 12467
+    },
+    "precision_wrong": {
+     "labelled": 72,
+     "precision": 0.8888888888888888,
+     "truly_wrong": 64
+    },
+    "share_at_least": {
+     "3": 0.225,
+     "5": 0.125
+    },
+    "simulated_days": 180,
+    "source": "owner",
+    "unrefuted_by_stratum": {
+     "d.camera": 9548,
+     "d.mechanism": 3683
+    },
+    "wrong_by_stratum": {
+     "d.camera": 61,
+     "d.mechanism": 11
+    }
+   },
+   {
+    "E": 12,
+    "T": 30,
+    "count_at_least": {
+     "3": 14,
+     "5": 9
+    },
+    "cpu_seconds_per_individual": 8.149665800000001,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/window/camera": {
+      "labelled": 19037,
+      "truly_wrong": 1257,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 7355,
+      "truly_wrong": 314,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 101,
+      "truly_wrong": 86,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 16,
+      "truly_wrong": 12,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 2.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      2.0,
+      4.0,
+      12.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/window/camera": {
+      "labelled": 19037,
+      "matched": 19037,
+      "precision": 0.9339706886589274,
+      "truly_wrong": 1257
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 7355,
+      "matched": 7355,
+      "precision": 0.9573079537729435,
+      "truly_wrong": 314
+     },
+     "wrong/owner/camera": {
+      "labelled": 101,
+      "matched": 101,
+      "precision": 0.8514851485148515,
+      "truly_wrong": 86
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 16,
+      "matched": 16,
+      "precision": 0.75,
+      "truly_wrong": 12
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 26392,
+     "precision": 0.9404743861776296,
+     "truly_right": 24821
+    },
+    "precision_wrong": {
+     "labelled": 117,
+     "precision": 0.8376068376068376,
+     "truly_wrong": 98
+    },
+    "share_at_least": {
+     "3": 0.35,
+     "5": 0.225
+    },
+    "simulated_days": 360,
+    "source": "owner",
+    "unrefuted_by_stratum": {
+     "d.camera": 19037,
+     "d.mechanism": 7355
+    },
+    "wrong_by_stratum": {
+     "d.camera": 101,
+     "d.mechanism": 16
+    }
+   },
+   {
+    "E": 18,
+    "T": 30,
+    "count_at_least": {
+     "3": 16,
+     "5": 12
+    },
+    "cpu_seconds_per_individual": 12.224498700000002,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/window/camera": {
+      "labelled": 29149,
+      "truly_wrong": 1953,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 11144,
+      "truly_wrong": 449,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 125,
+      "truly_wrong": 107,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 24,
+      "truly_wrong": 13,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 2.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      2.0,
+      6.0,
+      16.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/window/camera": {
+      "labelled": 29149,
+      "matched": 29149,
+      "precision": 0.9329994167895983,
+      "truly_wrong": 1953
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 11144,
+      "matched": 11144,
+      "precision": 0.9597092605886576,
+      "truly_wrong": 449
+     },
+     "wrong/owner/camera": {
+      "labelled": 125,
+      "matched": 125,
+      "precision": 0.856,
+      "truly_wrong": 107
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 24,
+      "matched": 24,
+      "precision": 0.5416666666666666,
+      "truly_wrong": 13
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 40293,
+     "precision": 0.9403866676593949,
+     "truly_right": 37891
+    },
+    "precision_wrong": {
+     "labelled": 149,
+     "precision": 0.8053691275167785,
+     "truly_wrong": 120
+    },
+    "share_at_least": {
+     "3": 0.4,
+     "5": 0.3
+    },
+    "simulated_days": 540,
+    "source": "owner",
+    "unrefuted_by_stratum": {
+     "d.camera": 29149,
+     "d.mechanism": 11144
+    },
+    "wrong_by_stratum": {
+     "d.camera": 125,
+     "d.mechanism": 24
+    }
+   },
+   {
+    "E": 6,
+    "T": 45,
+    "count_at_least": {
+     "3": 10,
+     "5": 6
+    },
+    "cpu_seconds_per_individual": 6.512925458333334,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/window/camera": {
+      "labelled": 17384,
+      "truly_wrong": 813,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 6035,
+      "truly_wrong": 242,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 70,
+      "truly_wrong": 59,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 11,
+      "truly_wrong": 11,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 0.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      0.0,
+      2.25,
+      11.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/window/camera": {
+      "labelled": 17384,
+      "matched": 17384,
+      "precision": 0.9532328578002761,
+      "truly_wrong": 813
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 6035,
+      "matched": 6035,
+      "precision": 0.95990057995029,
+      "truly_wrong": 242
+     },
+     "wrong/owner/camera": {
+      "labelled": 70,
+      "matched": 70,
+      "precision": 0.8428571428571429,
+      "truly_wrong": 59
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 11,
+      "matched": 11,
+      "precision": 1.0,
+      "truly_wrong": 11
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 23419,
+     "precision": 0.9549511080746402,
+     "truly_right": 22364
+    },
+    "precision_wrong": {
+     "labelled": 81,
+     "precision": 0.8641975308641975,
+     "truly_wrong": 70
+    },
+    "share_at_least": {
+     "3": 0.25,
+     "5": 0.15
+    },
+    "simulated_days": 270,
+    "source": "owner",
+    "unrefuted_by_stratum": {
+     "d.camera": 17384,
+     "d.mechanism": 6035
+    },
+    "wrong_by_stratum": {
+     "d.camera": 70,
+     "d.mechanism": 11
+    }
+   },
+   {
+    "E": 12,
+    "T": 45,
+    "count_at_least": {
+     "3": 15,
+     "5": 10
+    },
+    "cpu_seconds_per_individual": 13.025850916666668,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/window/camera": {
+      "labelled": 34780,
+      "truly_wrong": 1643,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 12023,
+      "truly_wrong": 529,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 115,
+      "truly_wrong": 95,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 16,
+      "truly_wrong": 12,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 2.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      2.0,
+      4.25,
+      15.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/window/camera": {
+      "labelled": 34780,
+      "matched": 34780,
+      "precision": 0.9527602070155261,
+      "truly_wrong": 1643
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 12023,
+      "matched": 12023,
+      "precision": 0.9560009980869999,
+      "truly_wrong": 529
+     },
+     "wrong/owner/camera": {
+      "labelled": 115,
+      "matched": 115,
+      "precision": 0.8260869565217391,
+      "truly_wrong": 95
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 16,
+      "matched": 16,
+      "precision": 0.75,
+      "truly_wrong": 12
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 46803,
+     "precision": 0.9535927184154862,
+     "truly_right": 44631
+    },
+    "precision_wrong": {
+     "labelled": 131,
+     "precision": 0.816793893129771,
+     "truly_wrong": 107
+    },
+    "share_at_least": {
+     "3": 0.375,
+     "5": 0.25
+    },
+    "simulated_days": 540,
+    "source": "owner",
+    "unrefuted_by_stratum": {
+     "d.camera": 34780,
+     "d.mechanism": 12023
+    },
+    "wrong_by_stratum": {
+     "d.camera": 115,
+     "d.mechanism": 16
+    }
+   },
+   {
+    "E": 18,
+    "T": 45,
+    "count_at_least": {
+     "3": 17,
+     "5": 14
+    },
+    "cpu_seconds_per_individual": 19.538776375,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/window/camera": {
+      "labelled": 53197,
+      "truly_wrong": 2517,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 18235,
+      "truly_wrong": 735,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 147,
+      "truly_wrong": 124,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 24,
+      "truly_wrong": 13,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 2.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      2.0,
+      7.25,
+      16.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/window/camera": {
+      "labelled": 53197,
+      "matched": 53197,
+      "precision": 0.9526853018027333,
+      "truly_wrong": 2517
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 18235,
+      "matched": 18235,
+      "precision": 0.9596928982725528,
+      "truly_wrong": 735
+     },
+     "wrong/owner/camera": {
+      "labelled": 147,
+      "matched": 147,
+      "precision": 0.8435374149659864,
+      "truly_wrong": 124
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 24,
+      "matched": 24,
+      "precision": 0.5416666666666666,
+      "truly_wrong": 13
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 71432,
+     "precision": 0.9544741852391085,
+     "truly_right": 68180
+    },
+    "precision_wrong": {
+     "labelled": 171,
+     "precision": 0.8011695906432749,
+     "truly_wrong": 137
+    },
+    "share_at_least": {
+     "3": 0.425,
+     "5": 0.35
+    },
+    "simulated_days": 810,
+    "source": "owner",
+    "unrefuted_by_stratum": {
+     "d.camera": 53197,
+     "d.mechanism": 18235
+    },
+    "wrong_by_stratum": {
+     "d.camera": 147,
+     "d.mechanism": 24
+    }
+   },
+   {
+    "E": 6,
+    "T": 15,
+    "count_at_least": {
+     "3": 4,
+     "5": 1
+    },
+    "cpu_seconds_per_individual": 1.8555009500000001,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 12,
+      "truly_wrong": 5,
+      "unmatched": 0
+     },
+     "unrefuted/window/camera": {
+      "labelled": 2624,
+      "truly_wrong": 184,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 1425,
+      "truly_wrong": 65,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 24,
+      "truly_wrong": 22,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 1,
+      "truly_wrong": 1,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 0.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      5.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 12,
+      "matched": 12,
+      "precision": 0.5833333333333333,
+      "truly_wrong": 5
+     },
+     "unrefuted/window/camera": {
+      "labelled": 2624,
+      "matched": 2624,
+      "precision": 0.9298780487804879,
+      "truly_wrong": 184
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 1425,
+      "matched": 1425,
+      "precision": 0.9543859649122807,
+      "truly_wrong": 65
+     },
+     "wrong/owner/camera": {
+      "labelled": 24,
+      "matched": 24,
+      "precision": 0.9166666666666666,
+      "truly_wrong": 22
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 1,
+      "matched": 1,
+      "precision": 1.0,
+      "truly_wrong": 1
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 4061,
+     "precision": 0.9374538291061315,
+     "truly_right": 3807
+    },
+    "precision_wrong": {
+     "labelled": 25,
+     "precision": 0.92,
+     "truly_wrong": 23
+    },
+    "share_at_least": {
+     "3": 0.1,
+     "5": 0.025
+    },
+    "simulated_days": 90,
+    "source": "owner+reference",
+    "unrefuted_by_stratum": {
+     "d.camera": 2624,
+     "d.mechanism": 1437
+    },
+    "wrong_by_stratum": {
+     "d.camera": 24,
+     "d.mechanism": 1
+    }
+   },
+   {
+    "E": 12,
+    "T": 15,
+    "count_at_least": {
+     "3": 9,
+     "5": 3
+    },
+    "cpu_seconds_per_individual": 3.7110019000000003,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 17,
+      "truly_wrong": 5,
+      "unmatched": 0
+     },
+     "unrefuted/window/camera": {
+      "labelled": 5288,
+      "truly_wrong": 387,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 2873,
+      "truly_wrong": 104,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 50,
+      "truly_wrong": 43,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 6,
+      "truly_wrong": 2,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 1.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      1.0,
+      2.0,
+      9.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 17,
+      "matched": 17,
+      "precision": 0.7058823529411764,
+      "truly_wrong": 5
+     },
+     "unrefuted/window/camera": {
+      "labelled": 5288,
+      "matched": 5288,
+      "precision": 0.9268154311649017,
+      "truly_wrong": 387
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 2873,
+      "matched": 2873,
+      "precision": 0.9638009049773756,
+      "truly_wrong": 104
+     },
+     "wrong/owner/camera": {
+      "labelled": 50,
+      "matched": 50,
+      "precision": 0.86,
+      "truly_wrong": 43
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 6,
+      "matched": 6,
+      "precision": 0.3333333333333333,
+      "truly_wrong": 2
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 8178,
+     "precision": 0.9393494741990707,
+     "truly_right": 7682
+    },
+    "precision_wrong": {
+     "labelled": 56,
+     "precision": 0.8035714285714286,
+     "truly_wrong": 45
+    },
+    "share_at_least": {
+     "3": 0.225,
+     "5": 0.075
+    },
+    "simulated_days": 180,
+    "source": "owner+reference",
+    "unrefuted_by_stratum": {
+     "d.camera": 5288,
+     "d.mechanism": 2890
+    },
+    "wrong_by_stratum": {
+     "d.camera": 50,
+     "d.mechanism": 6
+    }
+   },
+   {
+    "E": 18,
+    "T": 15,
+    "count_at_least": {
+     "3": 12,
+     "5": 5
+    },
+    "cpu_seconds_per_individual": 5.56650285,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 30,
+      "truly_wrong": 5,
+      "unmatched": 0
+     },
+     "unrefuted/window/camera": {
+      "labelled": 8137,
+      "truly_wrong": 559,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 4391,
+      "truly_wrong": 151,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 66,
+      "truly_wrong": 57,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 14,
+      "truly_wrong": 3,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 1.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      1.0,
+      3.0,
+      12.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 30,
+      "matched": 30,
+      "precision": 0.8333333333333334,
+      "truly_wrong": 5
+     },
+     "unrefuted/window/camera": {
+      "labelled": 8137,
+      "matched": 8137,
+      "precision": 0.9313014624554504,
+      "truly_wrong": 559
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 4391,
+      "matched": 4391,
+      "precision": 0.9656114780232293,
+      "truly_wrong": 151
+     },
+     "wrong/owner/camera": {
+      "labelled": 66,
+      "matched": 66,
+      "precision": 0.8636363636363636,
+      "truly_wrong": 57
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 14,
+      "matched": 14,
+      "precision": 0.21428571428571427,
+      "truly_wrong": 3
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 12558,
+     "precision": 0.943064182194617,
+     "truly_right": 11843
+    },
+    "precision_wrong": {
+     "labelled": 80,
+     "precision": 0.75,
+     "truly_wrong": 60
+    },
+    "share_at_least": {
+     "3": 0.3,
+     "5": 0.125
+    },
+    "simulated_days": 270,
+    "source": "owner+reference",
+    "unrefuted_by_stratum": {
+     "d.camera": 8137,
+     "d.mechanism": 4421
+    },
+    "wrong_by_stratum": {
+     "d.camera": 66,
+     "d.mechanism": 14
+    }
+   },
+   {
+    "E": 6,
+    "T": 30,
+    "count_at_least": {
+     "3": 9,
+     "5": 5
+    },
+    "cpu_seconds_per_individual": 4.089511416666666,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 27,
+      "truly_wrong": 5,
+      "unmatched": 0
+     },
+     "unrefuted/window/camera": {
+      "labelled": 9548,
+      "truly_wrong": 608,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 3660,
+      "truly_wrong": 151,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 61,
+      "truly_wrong": 53,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 11,
+      "truly_wrong": 11,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 0.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      0.0,
+      2.0,
+      11.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 27,
+      "matched": 27,
+      "precision": 0.8148148148148149,
+      "truly_wrong": 5
+     },
+     "unrefuted/window/camera": {
+      "labelled": 9548,
+      "matched": 9548,
+      "precision": 0.9363217427733557,
+      "truly_wrong": 608
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 3660,
+      "matched": 3660,
+      "precision": 0.9587431693989071,
+      "truly_wrong": 151
+     },
+     "wrong/owner/camera": {
+      "labelled": 61,
+      "matched": 61,
+      "precision": 0.8688524590163934,
+      "truly_wrong": 53
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 11,
+      "matched": 11,
+      "precision": 1.0,
+      "truly_wrong": 11
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 13235,
+     "precision": 0.9422742727616169,
+     "truly_right": 12471
+    },
+    "precision_wrong": {
+     "labelled": 72,
+     "precision": 0.8888888888888888,
+     "truly_wrong": 64
+    },
+    "share_at_least": {
+     "3": 0.225,
+     "5": 0.125
+    },
+    "simulated_days": 180,
+    "source": "owner+reference",
+    "unrefuted_by_stratum": {
+     "d.camera": 9548,
+     "d.mechanism": 3687
+    },
+    "wrong_by_stratum": {
+     "d.camera": 61,
+     "d.mechanism": 11
+    }
+   },
+   {
+    "E": 12,
+    "T": 30,
+    "count_at_least": {
+     "3": 14,
+     "5": 9
+    },
+    "cpu_seconds_per_individual": 8.179022833333333,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 39,
+      "truly_wrong": 5,
+      "unmatched": 0
+     },
+     "unrefuted/window/camera": {
+      "labelled": 19037,
+      "truly_wrong": 1257,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 7320,
+      "truly_wrong": 309,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 101,
+      "truly_wrong": 86,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 16,
+      "truly_wrong": 12,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 2.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      2.0,
+      4.0,
+      12.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 39,
+      "matched": 39,
+      "precision": 0.8717948717948718,
+      "truly_wrong": 5
+     },
+     "unrefuted/window/camera": {
+      "labelled": 19037,
+      "matched": 19037,
+      "precision": 0.9339706886589274,
+      "truly_wrong": 1257
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 7320,
+      "matched": 7320,
+      "precision": 0.9577868852459016,
+      "truly_wrong": 309
+     },
+     "wrong/owner/camera": {
+      "labelled": 101,
+      "matched": 101,
+      "precision": 0.8514851485148515,
+      "truly_wrong": 86
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 16,
+      "matched": 16,
+      "precision": 0.75,
+      "truly_wrong": 12
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 26396,
+     "precision": 0.940483406576754,
+     "truly_right": 24825
+    },
+    "precision_wrong": {
+     "labelled": 117,
+     "precision": 0.8376068376068376,
+     "truly_wrong": 98
+    },
+    "share_at_least": {
+     "3": 0.35,
+     "5": 0.225
+    },
+    "simulated_days": 360,
+    "source": "owner+reference",
+    "unrefuted_by_stratum": {
+     "d.camera": 19037,
+     "d.mechanism": 7359
+    },
+    "wrong_by_stratum": {
+     "d.camera": 101,
+     "d.mechanism": 16
+    }
+   },
+   {
+    "E": 18,
+    "T": 30,
+    "count_at_least": {
+     "3": 16,
+     "5": 12
+    },
+    "cpu_seconds_per_individual": 12.26853425,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 53,
+      "truly_wrong": 5,
+      "unmatched": 0
+     },
+     "unrefuted/window/camera": {
+      "labelled": 29149,
+      "truly_wrong": 1953,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 11095,
+      "truly_wrong": 444,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 125,
+      "truly_wrong": 107,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 24,
+      "truly_wrong": 13,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 2.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      2.0,
+      6.0,
+      16.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 53,
+      "matched": 53,
+      "precision": 0.9056603773584906,
+      "truly_wrong": 5
+     },
+     "unrefuted/window/camera": {
+      "labelled": 29149,
+      "matched": 29149,
+      "precision": 0.9329994167895983,
+      "truly_wrong": 1953
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 11095,
+      "matched": 11095,
+      "precision": 0.9599819738621,
+      "truly_wrong": 444
+     },
+     "wrong/owner/camera": {
+      "labelled": 125,
+      "matched": 125,
+      "precision": 0.856,
+      "truly_wrong": 107
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 24,
+      "matched": 24,
+      "precision": 0.5416666666666666,
+      "truly_wrong": 13
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 40297,
+     "precision": 0.9403925850559595,
+     "truly_right": 37895
+    },
+    "precision_wrong": {
+     "labelled": 149,
+     "precision": 0.8053691275167785,
+     "truly_wrong": 120
+    },
+    "share_at_least": {
+     "3": 0.4,
+     "5": 0.3
+    },
+    "simulated_days": 540,
+    "source": "owner+reference",
+    "unrefuted_by_stratum": {
+     "d.camera": 29149,
+     "d.mechanism": 11148
+    },
+    "wrong_by_stratum": {
+     "d.camera": 125,
+     "d.mechanism": 24
+    }
+   },
+   {
+    "E": 6,
+    "T": 45,
+    "count_at_least": {
+     "3": 10,
+     "5": 6
+    },
+    "cpu_seconds_per_individual": 6.561332083333333,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 32,
+      "truly_wrong": 5,
+      "unmatched": 0
+     },
+     "unrefuted/window/camera": {
+      "labelled": 17384,
+      "truly_wrong": 813,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 6003,
+      "truly_wrong": 237,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 70,
+      "truly_wrong": 59,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 11,
+      "truly_wrong": 11,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 0.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      0.0,
+      2.25,
+      11.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 32,
+      "matched": 32,
+      "precision": 0.84375,
+      "truly_wrong": 5
+     },
+     "unrefuted/window/camera": {
+      "labelled": 17384,
+      "matched": 17384,
+      "precision": 0.9532328578002761,
+      "truly_wrong": 813
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 6003,
+      "matched": 6003,
+      "precision": 0.960519740129935,
+      "truly_wrong": 237
+     },
+     "wrong/owner/camera": {
+      "labelled": 70,
+      "matched": 70,
+      "precision": 0.8428571428571429,
+      "truly_wrong": 59
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 11,
+      "matched": 11,
+      "precision": 1.0,
+      "truly_wrong": 11
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 23419,
+     "precision": 0.9549511080746402,
+     "truly_right": 22364
+    },
+    "precision_wrong": {
+     "labelled": 81,
+     "precision": 0.8641975308641975,
+     "truly_wrong": 70
+    },
+    "share_at_least": {
+     "3": 0.25,
+     "5": 0.15
+    },
+    "simulated_days": 270,
+    "source": "owner+reference",
+    "unrefuted_by_stratum": {
+     "d.camera": 17384,
+     "d.mechanism": 6035
+    },
+    "wrong_by_stratum": {
+     "d.camera": 70,
+     "d.mechanism": 11
+    }
+   },
+   {
+    "E": 12,
+    "T": 45,
+    "count_at_least": {
+     "3": 15,
+     "5": 10
+    },
+    "cpu_seconds_per_individual": 13.122664166666667,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 48,
+      "truly_wrong": 5,
+      "unmatched": 0
+     },
+     "unrefuted/window/camera": {
+      "labelled": 34780,
+      "truly_wrong": 1643,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 11975,
+      "truly_wrong": 524,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 115,
+      "truly_wrong": 95,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 16,
+      "truly_wrong": 12,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 2.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      2.0,
+      4.25,
+      15.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 48,
+      "matched": 48,
+      "precision": 0.8958333333333334,
+      "truly_wrong": 5
+     },
+     "unrefuted/window/camera": {
+      "labelled": 34780,
+      "matched": 34780,
+      "precision": 0.9527602070155261,
+      "truly_wrong": 1643
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 11975,
+      "matched": 11975,
+      "precision": 0.9562421711899791,
+      "truly_wrong": 524
+     },
+     "wrong/owner/camera": {
+      "labelled": 115,
+      "matched": 115,
+      "precision": 0.8260869565217391,
+      "truly_wrong": 95
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 16,
+      "matched": 16,
+      "precision": 0.75,
+      "truly_wrong": 12
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 46803,
+     "precision": 0.9535927184154862,
+     "truly_right": 44631
+    },
+    "precision_wrong": {
+     "labelled": 131,
+     "precision": 0.816793893129771,
+     "truly_wrong": 107
+    },
+    "share_at_least": {
+     "3": 0.375,
+     "5": 0.25
+    },
+    "simulated_days": 540,
+    "source": "owner+reference",
+    "unrefuted_by_stratum": {
+     "d.camera": 34780,
+     "d.mechanism": 12023
+    },
+    "wrong_by_stratum": {
+     "d.camera": 115,
+     "d.mechanism": 16
+    }
+   },
+   {
+    "E": 18,
+    "T": 45,
+    "count_at_least": {
+     "3": 17,
+     "5": 14
+    },
+    "cpu_seconds_per_individual": 19.68399625,
+    "individuals": 40,
+    "labels": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 63,
+      "truly_wrong": 5,
+      "unmatched": 0
+     },
+     "unrefuted/window/camera": {
+      "labelled": 53197,
+      "truly_wrong": 2517,
+      "unmatched": 0
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 18171,
+      "truly_wrong": 728,
+      "unmatched": 0
+     },
+     "wrong/owner/camera": {
+      "labelled": 147,
+      "truly_wrong": 124,
+      "unmatched": 0
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 24,
+      "truly_wrong": 13,
+      "unmatched": 0
+     },
+     "wrong/reference/mechanism": {
+      "labelled": 2,
+      "truly_wrong": 2,
+      "unmatched": 0
+     }
+    },
+    "most_wrong_in_one_stratum": {
+     "median": 2.0,
+     "quantiles": [
+      0.0,
+      0.0,
+      2.0,
+      7.25,
+      16.0
+     ]
+    },
+    "precision_by_kind": {
+     "unrefuted/reference/mechanism": {
+      "labelled": 63,
+      "matched": 63,
+      "precision": 0.9206349206349207,
+      "truly_wrong": 5
+     },
+     "unrefuted/window/camera": {
+      "labelled": 53197,
+      "matched": 53197,
+      "precision": 0.9526853018027333,
+      "truly_wrong": 2517
+     },
+     "unrefuted/window/mechanism": {
+      "labelled": 18171,
+      "matched": 18171,
+      "precision": 0.9599361620163998,
+      "truly_wrong": 728
+     },
+     "wrong/owner/camera": {
+      "labelled": 147,
+      "matched": 147,
+      "precision": 0.8435374149659864,
+      "truly_wrong": 124
+     },
+     "wrong/owner/mechanism": {
+      "labelled": 24,
+      "matched": 24,
+      "precision": 0.5416666666666666,
+      "truly_wrong": 13
+     },
+     "wrong/reference/mechanism": {
+      "labelled": 2,
+      "matched": 2,
+      "precision": 1.0,
+      "truly_wrong": 2
+     }
+    },
+    "precision_unrefuted": {
+     "labelled": 71431,
+     "precision": 0.9545015469474037,
+     "truly_right": 68181
+    },
+    "precision_wrong": {
+     "labelled": 173,
+     "precision": 0.8034682080924855,
+     "truly_wrong": 139
+    },
+    "share_at_least": {
+     "3": 0.425,
+     "5": 0.35
+    },
+    "simulated_days": 810,
+    "source": "owner+reference",
+    "unrefuted_by_stratum": {
+     "d.camera": 53197,
+     "d.mechanism": 18234
+    },
+    "wrong_by_stratum": {
+     "d.camera": 147,
+     "d.mechanism": 26
+    }
+   }
+  ],
+  "wall_seconds": 876.8799820849672
  },
  "budget": {
   "cpu_cap": 900,
@@ -5617,7 +7444,316 @@
    "information_v1": 0.1885727201423711,
    "reference_at_gain_share": 0.06674281916030383,
    "threshold_grid": 0.051555036715141514
+  },
+  "superseded": {
+   "by": "sizes_v2",
+   "reason": "v1 used a two-sided test and charged every comparator arm the comparators' mean CPU; v2 uses the verdict's own test (one-sided Holm lower bound at alpha / m at least the smallest gain), charges each arm its measured CPU (no nights for no_consolidation; a learned-type arm 30 CPU s per night, a stated placeholder) and gives n, CPU-hours and the power at the smallest gain and at twice it, without and with the 24 CPU-hour ceiling (RECURSIVE R1-B review fix 10)"
   }
+ },
+ "sizes_v2": {
+  "by_comparison": {
+   "capability": {
+    "alpha_one_sided": 0.008333333333333333,
+    "charges": [
+     {
+      "arm": "learned",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)"
+     },
+     {
+      "arm": "unchanged",
+      "cpu_seconds": 6.011185187500001,
+      "how": "once, measured"
+     },
+     {
+      "arm": "information_v1",
+      "cpu_seconds": 6.45899775,
+      "how": "once, measured"
+     },
+     {
+      "arm": "always_defer",
+      "cpu_seconds": 5.21828709375,
+      "how": "once, measured"
+     },
+     {
+      "arm": "threshold_grid",
+      "cpu_seconds": 12.04397409375,
+      "how": "once per tuned value (0.5, 0.75), measured"
+     },
+     {
+      "arm": "defer_below_confidence",
+      "cpu_seconds": 12.2374011875,
+      "how": "once per tuned value (0.99, never), measured"
+     },
+     {
+      "arm": "reference_at_gain_share",
+      "cpu_seconds": 12.24272753125,
+      "how": "once per tuned value (0.0, 0.75), measured"
+     }
+    ],
+    "cpu_seconds_per_individual": 612.2461284062499,
+    "family": 6,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.979640029244788,
+     "n": 141,
+     "power_at_delta": 0.008333333333333333,
+     "power_at_twice_delta": 0.172061759700282
+    },
+    "without_ceiling": {
+     "cpu_hours": 117.8573797182031,
+     "n": 693,
+     "power_at_delta": 0.008333333333333333,
+     "power_at_twice_delta": 0.8002189010404821
+    }
+   },
+   "discovery_entropic": {
+    "alpha_one_sided": 0.025,
+    "charges": [
+     {
+      "arm": "local_rl_entropic",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights, placeholder"
+     },
+     {
+      "arm": "local_rl_expected",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights, placeholder"
+     },
+     {
+      "arm": "best_of_n",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights, placeholder"
+     }
+    ],
+    "cpu_seconds_per_individual": 1620.0,
+    "family": 2,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.85,
+     "n": 53,
+     "power_at_delta": 0.025,
+     "power_at_twice_delta": 0.14016748403943116
+    },
+    "without_ceiling": {
+     "cpu_hours": 234.0,
+     "n": 520,
+     "power_at_delta": 0.025,
+     "power_at_twice_delta": 0.8006981522297256
+    }
+   },
+   "discovery_reuse": {
+    "alpha_one_sided": 0.025,
+    "charges": [
+     {
+      "arm": "search_with_reuse",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights, placeholder"
+     },
+     {
+      "arm": "search_without_reuse",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights, placeholder"
+     },
+     {
+      "arm": "best_of_n",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights, placeholder"
+     }
+    ],
+    "cpu_seconds_per_individual": 1620.0,
+    "family": 2,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.85,
+     "n": 53,
+     "power_at_delta": 0.025,
+     "power_at_twice_delta": 0.14016748403943116
+    },
+    "without_ceiling": {
+     "cpu_hours": 234.0,
+     "n": 520,
+     "power_at_delta": 0.025,
+     "power_at_twice_delta": 0.8006981522297256
+    }
+   },
+   "experience": {
+    "alpha_one_sided": 0.016666666666666666,
+    "charges": [
+     {
+      "arm": "learned",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)"
+     },
+     {
+      "arm": "generic_practice",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)"
+     },
+     {
+      "arm": "unchanged",
+      "cpu_seconds": 6.011185187500001,
+      "how": "once, measured"
+     },
+     {
+      "arm": "always_defer",
+      "cpu_seconds": 5.21828709375,
+      "how": "once, measured"
+     }
+    ],
+    "cpu_seconds_per_individual": 1127.29658340625,
+    "family": 3,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.79848342746528,
+     "n": 76,
+     "power_at_delta": 0.016666666666666666,
+     "power_at_twice_delta": 0.14226546649429425
+    },
+    "without_ceiling": {
+     "cpu_hours": 182.87255686368056,
+     "n": 584,
+     "power_at_delta": 0.016666666666666666,
+     "power_at_twice_delta": 0.8004744543044746
+    }
+   },
+   "persistence_restart": {
+    "alpha_one_sided": 0.05,
+    "charges": [
+     {
+      "arm": "after_restart",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)"
+     },
+     {
+      "arm": "after_restart",
+      "cpu_seconds": 12.149361375,
+      "how": "3 vectors x the measured test phase"
+     },
+     {
+      "arm": "immediately",
+      "cpu_seconds": 12.149361375,
+      "how": "3 vectors x the measured test phase"
+     },
+     {
+      "arm": "unchanged",
+      "cpu_seconds": 6.011185187500001,
+      "how": "once, measured"
+     }
+    ],
+    "cpu_seconds_per_individual": 588.3434635,
+    "family": 1,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.86059601972222,
+     "n": 146,
+     "power_at_delta": 0.05,
+     "power_at_twice_delta": 0.43516942841333894
+    },
+    "without_ceiling": {
+     "cpu_hours": 66.84235460319444,
+     "n": 409,
+     "power_at_delta": 0.05,
+     "power_at_twice_delta": 0.8002408095638863
+    }
+   },
+   "persistence_unrelated": {
+    "alpha_one_sided": 0.05,
+    "charges": [
+     {
+      "arm": "after_unrelated_updates",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)"
+     },
+     {
+      "arm": "after_unrelated_updates",
+      "cpu_seconds": 12.149361375,
+      "how": "3 vectors x the measured test phase"
+     },
+     {
+      "arm": "immediately",
+      "cpu_seconds": 12.149361375,
+      "how": "3 vectors x the measured test phase"
+     },
+     {
+      "arm": "unchanged",
+      "cpu_seconds": 6.011185187500001,
+      "how": "once, measured"
+     }
+    ],
+    "cpu_seconds_per_individual": 588.3434635,
+    "family": 1,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.86059601972222,
+     "n": 146,
+     "power_at_delta": 0.05,
+     "power_at_twice_delta": 0.43516942841333894
+    },
+    "without_ceiling": {
+     "cpu_hours": 66.84235460319444,
+     "n": 409,
+     "power_at_delta": 0.05,
+     "power_at_twice_delta": 0.8002408095638863
+    }
+   },
+   "sleep": {
+    "alpha_one_sided": 0.016666666666666666,
+    "charges": [
+     {
+      "arm": "adaptive_consolidation",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)"
+     },
+     {
+      "arm": "current_sleep",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)"
+     },
+     {
+      "arm": "simple_replay",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)"
+     },
+     {
+      "arm": "no_consolidation",
+      "cpu_seconds": 6.011185187500001,
+      "how": "once, at the unchanged arm's measured CPU"
+     }
+    ],
+    "cpu_seconds_per_individual": 1680.1118518749997,
+    "family": 3,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.801584568229163,
+     "n": 51,
+     "power_at_delta": 0.016666666666666666,
+     "power_at_twice_delta": 0.10239565871774092
+    },
+    "without_ceiling": {
+     "cpu_hours": 272.5514781930555,
+     "n": 584,
+     "power_at_delta": 0.016666666666666666,
+     "power_at_twice_delta": 0.8004744543044746
+    }
+   }
+  },
+  "learned_night_cpu_placeholder": 30.0,
+  "sds_V1": {
+   "always_defer": 0.3251582394134219,
+   "defer_below_confidence": 0.3382165461634978,
+   "information_v1": 0.1885727201423711,
+   "reference_at_gain_share": 0.06674281916030383,
+   "threshold_grid": 0.051555036715141514
+  },
+  "test": "one-sided Holm lower bound at alpha / m at least delta (rule.decide's gain condition); power from the paired t test, spread 1.2 x the largest development sd"
  },
  "sweep_cpu_seconds": 2934.699052,
  "sweep_truth_wall": [],

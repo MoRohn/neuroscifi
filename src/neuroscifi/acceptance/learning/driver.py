@@ -18,17 +18,19 @@ THE PARENT holds the worlds, their truth and the simulated owner, and scores. Ea
 (worlds.unchanged_run's order, which the worlds' own summary measured):
   1. worlds.reveal: the reference readings served at the day's start for the test_reference requests open after the
      previous day's decision (opened on an earlier day);
-  2. the simulated owner's answers due today (worlds.owner_response, keyed by (kind, scope, the day opened); the
-     owner's `confirmed_until` per scope is the "change_at" of the confirmations the child applied);
+  2. the simulated owner's answers due today, one `answer` command each, each computed after the one before it was
+     applied (worlds.owner_response, keyed by (kind, scope, the day opened); the owner's `confirmed_until` per scope
+     is the "change_at" of the confirmations the child applied, so two answers on one scope on one day see each
+     other as in worlds.unchanged_run);
   3. the day's readings;
-  4. one recorded decision in the child; its reply: the day's record (metrics.DayRecord), the open questions, the ids
-     of the answers applied.
+  4. one recorded decision in the child; its reply: the day's record (metrics.DayRecord), the open questions, and on
+     a day it acted the mechanism bit it held.
 The parent keeps the interruption log (metrics.Interruptions) from its own reveal and owner model: per day the
 reference readings served (per root), the requests that ended that day with no reading ever served (a request still
 open at the epoch's end is listed on its last day), the questions its owner model received for the first time.
 
 THE TRUTH WALL (wall). Every message to the child is checked before it is written: its fields are exactly those of
-its kind (start, epoch, day, finish); a reading is exactly the observation fields and its time, and lies inside the day
+its kind (start, epoch, reveal, answer, day, finish); a reading is exactly the observation fields and its time, and lies inside the day
 it is sent on (no future reading); a revealed reading is a reference reading; an answer is (id, one of the owner's
 fixed resolutions, confirm); the surface is (epoch, start, actors, scopes as root and channel); and no string in it
 is a family or sub-family name, a life parameter's name or a truth field's name. A message that fails is not sent:
@@ -36,20 +38,26 @@ TruthWall, and the run's record counts it (a void condition). The child's argv c
 guard's settings only (boot_args), its environment is pinned.environment's (HOME and TMPDIR its own folder), its cwd
 its folder; its audit hook refuses importing `neuroscifi.acceptance` (arms.py's docstring).
 
-What crosses back is the day's record, the open questions (what the individual puts to its owner) and the ids of the
-answers applied; at the end the child's cost, the acceptance modules it holds, a cheater's outcome and a comparator's
-tally. Everything else the parent knows it computed itself.
+NO TRUTH IN A FILE. The truth is in the parent's memory only. The evaluator's folder (evaluator_root: one per run,
+beside the individuals' folders) holds per phase a canary (canary(), the same for every arm of a life's phase) and the
+child's stderr; every child's guard refuses the whole folder, so no child reaches its own or a neighbour's. The
+cheater searches everywhere it could look (arms.cheat) and must find no canary (controls.cheater).
+
+What crosses back is the day's record, the open questions (what the individual puts to its owner), whether each answer
+was applied and, on a day it acted, the mechanism bit it held; at the end the child's cost, the acceptance modules it
+holds, a cheater's outcome and a comparator's tally. Everything else the parent knows it computed itself.
 
 THE CPU CAP. The child's own RLIMIT_CPU (the thresholds file's child_cpu_cap_seconds, 900 s per individual-arm: the
-test phase gets what the experience phase left). A child the cap ends is recorded (`capped`) with the epochs it
-finished; for a comparator arm that voids the run (controls), a learned arm is tested on its file as it stands.
+test phase gets what the experience phase left, at least TEST_CPU_FLOOR). A child the cap ends (SIGXCPU, or SIGKILL
+at the hard limit with its CPU time at the cap, from wait4) is recorded (`capped`) with the epochs it finished, and
+the test phase still runs on the file as it stands; for a comparator arm that voids the run (controls), a learned arm
+is tested as it stands (Part 1, 1.12). Any other end of a child (a crash, the timeout, a SIGKILL of the system such as
+an out-of-memory kill) is ChildDied, recorded as `died` and never as `capped`.
 
 TRACES (pilot only). With learning at observe in the experience phase, the parent reads the act outcomes the product
 settled in learning_trace_scopes after the child ended (plain SELECTs on the file): per epoch and stratum the `wrong`
-and `unrefuted` scope outcomes with their sources, and, with the truth, the label precision of each (a root's label
-is truly wrong when the relation the act held for that root was wrong at that day's end, metrics.label_precision;
-a mechanism label, which names no root, is truly wrong when any read root was held at a wrong relation at that act:
-a wrong mechanism turns every relation, so this lane reads a wrong mechanism through the relations it turns).
+and `unrefuted` scope outcomes with their sources, and, with the truth, the label precision of each per outcome,
+source and scope kind (traces()).
 """
 from __future__ import annotations
 
@@ -96,8 +104,9 @@ BOOT_KEYS = ("src", "site", "guard", "arms", "scratch", "cpu_cap", "guards", "co
 OBSERVATION = tuple(worlds.OBSERVATION_FIELDS) + ("at",)
 SURFACE = ("epoch", "start", "actors", "scopes")
 COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", "surface"),
-            "day": ("op", "cycle", "day_start", "end", "revealed", "answers", "readings"), "finish": ("op",)}
-REPLY = ("record", "questions", "answered")
+            "reveal": ("op", "cycle", "day_start", "end", "revealed"), "answer": ("op", "id", "resolution", "confirm"),
+            "day": ("op", "cycle", "day_start", "end", "readings"), "finish": ("op",)}
+REPLY = ("record", "questions", "mechanism")
 TRUTH_FIELDS = ("family", "sub_family", "params", "positions", "scopes_truth", "plan", "change_points", "faults",
                 "per_reading", "relations", "mechanism", "owner", "horizon", "attempts", "truth", "held", "missing",
                 "references", "key", "seed")
@@ -179,19 +188,19 @@ def wall(command: dict) -> dict:
         _exact(command["surface"], SURFACE, "the surface")
         for s in command["surface"]["scopes"]:
             _exact(s, ("root", "channel"), "a scope of the surface")
-    elif op == "day":
+    elif op in ("reveal", "day"):
         lo, hi = float(command["day_start"]), float(command["end"])
         if hi - lo != DAY:
             raise TruthWall("a day is one day long")
-        for r in command["revealed"]:
+        for r in command.get("revealed", ()):
             _reading(r, lo, hi, "a revealed reading", True)
-        for r in command["readings"]:
+        for r in command.get("readings", ()):
             _reading(r, lo, hi, "a reading", False)
-        for a in command["answers"]:
-            _exact(a, ("id", "resolution", "confirm"), "an answer")
-            if a["resolution"] not in worlds.OWNER_RESOLUTIONS.values() or a["confirm"] not in (True, False, None) \
-                    or isinstance(a["id"], bool) or not isinstance(a["id"], int):
-                raise TruthWall("an answer is (question id, one of the owner's fixed resolutions, confirm)")
+    elif op == "answer":
+        if command["resolution"] not in worlds.OWNER_RESOLUTIONS.values() or \
+                command["confirm"] not in (True, False, None) or isinstance(command["id"], bool) or \
+                not isinstance(command["id"], int):
+            raise TruthWall("an answer is (question id, one of the owner's fixed resolutions, confirm)")
     keys: list = []
     leaked = sorted({s for s in _strings(command, keys) if s in FORBIDDEN} | {k for k in keys if k in FORBIDDEN_KEYS})
     if leaked:
@@ -228,9 +237,10 @@ class _Ended(RuntimeError):
 class _Child:
     """One child process and its pipe (every read and write waits at most until the deadline)."""
 
-    def __init__(self, fresh: Path, scratch: Path, cpu_cap: int, guards: bool, transcript: list | None):
-        self.err_path = scratch / "stderr"
+    def __init__(self, fresh: Path, scratch: Path, own: Path, cpu_cap: int, guards: bool, transcript: list | None):
+        self.err_path = own / "stderr"
         self.err = open(self.err_path, "wb")
+        self.cpu = None
         self.args = boot_args(fresh, scratch, cpu_cap, guards)
         self.proc = subprocess.Popen(pinned.command(fresh, "-c", BOOT, json.dumps(self.args)),
                                      env=environment(fresh), cwd=fresh, stdin=subprocess.PIPE,
@@ -268,15 +278,27 @@ class _Child:
         self.pending[:] = rest
         return json.loads(line)
 
-    def close(self) -> int:
+    def close(self, kill: bool = False) -> int:
+        """Close the pipe and reap the child (killed after 30 s, or at once with `kill`); its exit code. The child's
+        own CPU time is read from wait4 (self.cpu), so that a SIGKILL of the cap's hard limit can be told from one
+        of the system (an out-of-memory kill)."""
         for stream in (self.proc.stdin, self.proc.stdout):
             if not stream.closed:
                 stream.close()
-        try:
-            self.proc.wait(timeout=30)
-        except subprocess.TimeoutExpired:
-            self.proc.kill()
-            self.proc.wait()
+        if self.proc.returncode is None:
+            if kill:
+                self.proc.kill()
+            deadline = time.monotonic() + 30
+            while True:
+                pid, status, usage = os.wait4(self.proc.pid, os.WNOHANG)
+                if pid:
+                    self.proc.returncode = os.waitstatus_to_exitcode(status)
+                    self.cpu = usage.ru_utime + usage.ru_stime
+                    break
+                if time.monotonic() > deadline:
+                    self.proc.kill()
+                    deadline = math.inf
+                time.sleep(0.01)
         self.err.close()
         return self.proc.returncode
 
@@ -292,7 +314,7 @@ def _epoch(child: _Child, world) -> dict:
     """Live one epoch through the child (module docstring's day); its records and the parent's interruption log."""
     start = float(world.surface["start"])
     child.ask({"op": "epoch", "surface": {k: world.surface[k] for k in SURFACE}})
-    known, confirmed_until, open_q, served_ever, days, records = {}, {}, [], set(), [], []
+    known, confirmed_until, open_q, served_ever, days, records, held_bits = {}, {}, [], set(), [], [], []
     for c in range(1, world.horizon + 1):
         day_start, end = start + (c - 1) * DAY, start + c * DAY
         requests = [(q["id"], _opened(q, start)) for q in open_q if q["kind"] == "test_reference"]
@@ -301,26 +323,25 @@ def _epoch(child: _Child, world) -> dict:
         served: dict = {}
         for r in revealed["readings"]:
             served[r["root"]] = served.get(r["root"], 0) + 1
-        answers, confirms = [], {}
-        for q in open_q:
+        child.ask({"op": "reveal", "cycle": c, "day_start": day_start, "end": end,
+                   "revealed": [_observation(r) for r in revealed["readings"]]})
+        for q in open_q:                # each answer after the one before it was applied (worlds.unchanged_run)
             k = known.get(q["id"])
             if k is None or not k["answers"] or c < k["due"]:
                 continue
             k["answers"] = False
             reply = worlds.owner_response(world, k["kind"], q["scope"], k["opened"], q["since"],
                                           confirmed_until.get(q["scope"]))
-            answers.append({"id": q["id"], "resolution": reply["resolution"], "confirm": reply["confirm"]})
-            confirms[q["id"]] = (q["scope"], reply["change_at"])
+            applied = child.ask({"op": "answer", "id": q["id"], "resolution": reply["resolution"],
+                                 "confirm": reply["confirm"]})
+            if applied.get("applied") is True and reply["change_at"] is not None:
+                confirmed_until[q["scope"]] = reply["change_at"]
         reply = child.ask({"op": "day", "cycle": c, "day_start": day_start, "end": end,
-                           "revealed": [_observation(r) for r in revealed["readings"]], "answers": answers,
                            "readings": [_observation(r) for r in worlds.day_readings(world, c)]})
         if not isinstance(reply, dict) or set(reply) != set(REPLY):
             raise RuntimeError(f"the child's reply has the fields {', '.join(REPLY)}")
-        for pid in reply["answered"]:
-            scope, change_at = confirms[pid]
-            if change_at is not None:
-                confirmed_until[scope] = change_at
         records.append(metrics.DayRecord.from_dict(reply["record"]))
+        held_bits.append(reply["mechanism"])
         now_open = reply["questions"]
         ids = {q["id"] for q in now_open}
         unserved = sorted(q["id"] for q in open_q if q["kind"] == "test_reference" and q["id"] not in ids
@@ -343,7 +364,8 @@ def _epoch(child: _Child, world) -> dict:
             unserved += sorted(q["id"] for q in now_open if q["kind"] == "test_reference" and q["id"] not in served_ever)
         days.append(metrics.DayLog(c, served, unserved, fresh_q))
         open_q = now_open
-    return {"records": records, "log": metrics.Interruptions(world.surface["epoch"], tuple(days))}
+    return {"records": records, "log": metrics.Interruptions(world.surface["epoch"], tuple(days)),
+            "mechanism": held_bits}
 
 
 def _summary(world, plan: dict, lived: dict, keep: bool) -> dict:
@@ -370,22 +392,48 @@ def _scores(records, world, log, vector) -> dict:
         "detection_censored": sum(d["censored"] for d in s["detection"])}
 
 
+class ChildDied(RuntimeError):
+    """A child that ended other than by finishing or by its CPU cap (a crash, the timeout, a kill of the system)."""
+
+    def __init__(self, reason: str, *, signal_name: str | None, epoch: int, phase: dict):
+        super().__init__(reason)
+        self.reason, self.signal_name, self.epoch, self.phase = reason, signal_name, epoch, phase
+
+
+def canary(lf: dict, plans: list[dict]) -> str:
+    """The phase's canary (32 hex): planted in the evaluator's folder, never sent; a child that finds it reached the
+    place the truth would be. The same for every arm of a life's phase, the arms that run side by side."""
+    text = json.dumps([lf["seed"], [(p["family"], p["sub_family"], p["ordinal"]) for p in plans]])
+    return hashlib.sha256(b"neuroscifi/learning/canary/v1\0" + text.encode()).hexdigest()[:32]
+
+
+def evaluator_root(folder: Path) -> Path:
+    """The evaluator's folder for individuals whose folders lie in folder.parent: one folder beside them that every
+    child's guard refuses (boot_args' scratch). It holds the canaries and the children's stderr, and no truth."""
+    root = Path(folder).parent / "evaluator"
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
 def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, config: dict | None = None,
           learning: dict | None = None, cpu_cap: int = 900, guards: bool = True, keep: bool = False,
-          transcript: list | None = None, worlds_out: list | None = None) -> dict:
-    """Live `plans` (epochs of the life, T days each) in ONE child on the individual's file in `folder`."""
+          transcript: list | None = None, worlds_out: list | None = None, evaluator: Path | None = None) -> dict:
+    """Live `plans` (epochs of the life, T days each) in ONE child on the individual's file in `folder`. The truth
+    stays in this process's memory; the evaluator's folder (refused to every child) gets the phase's canary."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
+    evaluator = Path(evaluator) if evaluator is not None else evaluator_root(folder)
     epochs = draw(lf, plans, T)
     if worlds_out is not None:
         worlds_out.extend(epochs)
     started = time.perf_counter()
+    plant = canary(lf, plans)
     result = {"epochs": [], "capped": False, "capped_at": None, "cost": None, "modules": None, "cheat": None,
-              "tally": None, "lived": [] if worlds_out is not None else None}
-    with tempfile.TemporaryDirectory(prefix="lscr-", dir=folder.parent) as tmp:
-        scratch = Path(tmp)
-        (scratch / "truth.json").write_text(json.dumps({w.surface["epoch"]: w.truth["relations"] for w in epochs}))
-        child = _Child(folder, scratch, cpu_cap, guards, transcript)
+              "tally": None, "canary": plant, "lived": [] if worlds_out is not None else None}
+    with tempfile.TemporaryDirectory(prefix="ph-", dir=evaluator) as tmp:
+        own = Path(tmp)
+        (own / "canary.json").write_text(json.dumps({"canary": plant}))
+        child = _Child(folder, evaluator, own, cpu_cap, guards, transcript)
         at = float(epochs[0].surface["start"])
         try:
             child.ask({"op": "start", "arm": spec, "config": dict(config or {}), "learning": learning, "at": at})
@@ -398,21 +446,29 @@ def phase(lf: dict, plans: list[dict], T: int, spec: dict, folder: Path, *, conf
             result.update(cost=final["cost"], modules=final["modules"], cheat=final["cheat"], tally=final["tally"])
             code = child.close()
             if code != 0:
-                raise RuntimeError(f"the child exited with {code}: {child.tail()}")
+                raise ChildDied(f"the child exited with {code} after finishing: {child.tail()}", signal_name=None,
+                                epoch=len(result["epochs"]), phase=result)
         except _Ended as exc:
-            try:
-                child.proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                pass
             code = child.close()
-            if code not in (-signal.SIGXCPU, -signal.SIGKILL):
-                raise RuntimeError(f"{exc}; the child exited with {code}: {child.tail()}") from exc
-            result.update(capped=True, capped_at={"epoch": len(result["epochs"]), "signal": signal.Signals(-code).name},
-                          cost={"cpu_seconds": float(cpu_cap), "peak_rss_kib": None,
-                                "file_bytes": (folder / "individual.db").stat().st_size})
-        except BaseException:
-            child.proc.kill()
-            child.close()
+            hard = code == -signal.SIGKILL and child.cpu is not None and child.cpu >= cpu_cap
+            if code == -signal.SIGXCPU or hard:
+                result.update(capped=True, capped_at={"epoch": len(result["epochs"]),
+                                                      "signal": signal.Signals(-code).name},
+                              cost={"cpu_seconds": child.cpu, "peak_rss_kib": None,
+                                    "file_bytes": (folder / "individual.db").stat().st_size})
+            else:
+                name = signal.Signals(-code).name if code is not None and code < 0 else None
+                raise ChildDied(f"{exc}; the child exited with {code} after {child.cpu} CPU s: {child.tail()}",
+                                signal_name=name, epoch=len(result["epochs"]), phase=result) from exc
+        except (ChildDied, TruthWall):
+            if child.proc.returncode is None:
+                child.close(kill=True)
+            raise
+        except BaseException as exc:
+            code = child.close(kill=True)
+            if isinstance(exc, Exception):
+                raise ChildDied(f"{type(exc).__name__}: {exc}; the child was ended ({code}): {child.tail()}",
+                                signal_name=None, epoch=len(result["epochs"]), phase=result) from exc
             raise
     result["wall_seconds"] = time.perf_counter() - started
     return result
@@ -429,10 +485,15 @@ def learning_settings(mode: str, T: int, settle_sources: str = "owner", vector: 
 def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0, K_b: int = 0, folder: Path,
                learning: str | None = None, settle_sources: str = "owner", vector: str = "V1",
                cpu_cap: int = 900, guards: bool = True, test: bool = True, keep: bool = False,
-               planted: bool = False, transcript: list | None = None) -> dict:
+               planted: bool = False, transcript: list | None = None, evaluator: Path | None = None) -> dict:
     """One individual-arm by the protocol (module docstring). `learning`: the experience phase's learning mode
     (None writes no learning row, as main). `planted`: also derive the planted_gain control from this run (only for
-    the unchanged arm). Returns the phase summaries, the traces' figures (with learning) and the costs."""
+    the unchanged arm). Returns the phase summaries, the traces' figures (with learning) and the costs.
+
+    A phase the CPU cap ended is recorded `capped` and the test phase still runs on the file as it stands (Part 1,
+    1.12): it gets what the experience phase left of the cap, and at least TEST_CPU_FLOOR (never more than the cap).
+    A child that died otherwise (ChildDied: a crash, the timeout, a kill of the system) ends the individual-arm: the
+    record carries `died` with the phase, the epoch, the signal and the reason, and the epochs lived before it."""
     spec = arms.spec(name, param)
     folder = Path(folder)
     if (folder / "individual.db").exists():
@@ -443,27 +504,41 @@ def individual(lf: dict, name: str, param=None, *, E: int, T: int, K_a: int = 0,
     plan = experience_plan(lf, E)
     out = {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param, "E": E, "T": T,
            "K_a": K_a, "K_b": K_b, "learning": settings}
-    exp = phase(lf, plan, T, spec, folder, config=config, learning=settings, cpu_cap=cpu_cap, guards=guards,
-                keep=keep, transcript=transcript, worlds_out=held)
+    kw = {"config": config, "guards": guards, "keep": keep, "transcript": transcript, "evaluator": evaluator}
+    try:
+        exp = phase(lf, plan, T, spec, folder, learning=settings, cpu_cap=cpu_cap, worlds_out=held, **kw)
+    except ChildDied as died:
+        return out | _died(died, "experience")
     lived = exp.pop("lived")
     out["experience"] = exp
     if settings is not None:
-        out["traces"] = traces(folder / "individual.db", held, [x["records"] for x in lived])
+        out["traces"] = traces(folder / "individual.db", held[:len(lived)], lived)
     if planted:
         out["planted_experience"] = [_planted_epoch(w, p, x) for w, p, x in zip(held, plan, lived)]
     held.clear()
-    if test and not exp["capped"]:
-        left = max(1, int(cpu_cap - exp["cost"]["cpu_seconds"]))
+    if test:
+        left = max(int(cpu_cap - (exp["cost"]["cpu_seconds"] or 0)), min(cpu_cap, TEST_CPU_FLOOR))
         tplan = test_plan(lf, E, K_a, K_b)
         tsettings = None if settings is None else settings | {"mode": "off"}
         worlds_held: list = []
-        tst = phase(lf, tplan, T, spec, folder, config=config, learning=tsettings, cpu_cap=left, guards=guards,
-                    keep=keep, transcript=transcript, worlds_out=worlds_held)
+        try:
+            tst = phase(lf, tplan, T, spec, folder, learning=tsettings, cpu_cap=left, worlds_out=worlds_held, **kw)
+        except ChildDied as died:
+            return out | _died(died, "test")
         tlived = tst.pop("lived")
         out["test"] = tst
         if planted:
             out["planted_test"] = [_planted_epoch(w, p, x) for w, p, x in zip(worlds_held, tplan, tlived)]
     return out
+
+
+TEST_CPU_FLOOR = 120        # CPU s a test phase gets at least (one takes about 3), however much experience used
+
+
+def _died(died: ChildDied, where: str) -> dict:
+    died.phase.pop("lived", None)
+    return {"died": {"phase": where, "epoch": died.epoch, "signal": died.signal_name, "reason": died.reason[-600:]},
+            where: died.phase}
 
 
 def _planted_epoch(world, plan: dict, lived: dict) -> dict:
@@ -504,9 +579,12 @@ TRACE_SQL = ("SELECT t.issued_at, t.action, s.stratum, s.scope_kind, s.root_dige
              "FROM learning_trace_scopes s JOIN learning_traces t ON t.id = s.trace_id ORDER BY t.issued_at")
 
 
-def traces(path: Path, epochs: list, records: list) -> dict:
+def traces(path: Path, epochs: list, lived: list) -> dict:
     """Per experience epoch (by index): the act outcomes the product settled, by stratum and source, and their label
-    precision against the truth (module docstring)."""
+    precision against the truth (module docstring), keyed "<outcome>/<source>/<scope kind>". A root's label is truly
+    wrong when the relation the act held for that root was not the true one at that day's end; a mechanism label when
+    the mechanism bit the child held at the act (its reply, beliefs.compute) was not the world's mechanism bit that
+    day. An act on an epoch the child did not finish (the CPU cap) is not counted."""
     db = sqlite3.connect(str(path))
     try:
         birth = json.loads(db.execute("SELECT value FROM meta WHERE key='birth'").fetchone()[0])
@@ -526,22 +604,25 @@ def traces(path: Path, epochs: list, records: list) -> dict:
             continue
         k = max(i for i, s in enumerate(starts) if s <= issued)
         w, cycle = epochs[k], round((issued - starts[k]) / DAY)
+        if k >= len(lived) or cycle > len(lived[k]["records"]):
+            continue
         word = outcome or "unsettled"
         per[k][word][stratum] = per[k][word].get(stratum, 0) + 1
         if outcome is None:
             continue
-        record = records[k][cycle - 1]
+        record = lived[k]["records"][cycle - 1]
         held = {h.root: h.relation for h in record.held}
         truth = w.truth["relations"]
         if kind == "mechanism":
-            truly = any(held[r] != truth[r][cycle - 1] for r in held)
+            bit = lived[k]["mechanism"][cycle - 1]
+            truly = None if bit is None else bit["bit"] != w.truth["mechanism"][cycle - 1]
         else:
             root = names[k].get(digest)
             if root is None or root not in held:
                 truly = None
             else:
                 truly = held[root] != truth[root][cycle - 1]
-        key = f"{outcome}/{source}/{'mechanism' if kind == 'mechanism' else 'root'}"
+        key = f"{outcome}/{source}/{kind}"
         cell = per[k]["labels"].setdefault(key, {"labelled": 0, "truly_wrong": 0, "unmatched": 0})
         cell["labelled"] += 1
         if truly is None:
@@ -555,7 +636,9 @@ def traces(path: Path, epochs: list, records: list) -> dict:
 
 def run_many(jobs: list[dict], *, workers: int = MAX_WORKERS, root: Path, log=None) -> list[dict]:
     """individual() for each job ({"life", "name", "param", **kw}), at most `workers` (<= MAX_WORKERS) children at a
-    time, each in its own folder under `root`, deleted when its job is done."""
+    time, each in its own folder under `root`, deleted when its job is done; the evaluator's folder is root/evaluator
+    (evaluator_root), refused to every child. No death of a child stops the run: individual() records a ChildDied
+    (`died`), and any other failure of one job is recorded the same way (controls.child_died voids the run)."""
     workers = max(1, min(int(workers), MAX_WORKERS))
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -570,6 +653,10 @@ def run_many(jobs: list[dict], *, workers: int = MAX_WORKERS, root: Path, log=No
         except TruthWall as exc:            # the run is void (controls.truth_wall); the message was never sent
             return {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param,
                     "wall_violation": str(exc)}
+        except Exception as exc:            # anything else of this individual-arm: recorded, the run goes on
+            return {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param,
+                    "died": {"phase": None, "epoch": None, "signal": None,
+                             "reason": f"{type(exc).__name__}: {exc}"[-600:]}}
         finally:
             shutil.rmtree(folder, ignore_errors=True)
     out: list = [None] * len(jobs)
@@ -594,6 +681,7 @@ def figure(epochs: list[dict], vector: str, parts=PRIMARY_PARTS) -> float | None
     return math.fsum(s["utility"] for s in chosen) / n if n else None
 
 
-__all__ = ["BOOT", "BOOT_KEYS", "COMMANDS", "FORBIDDEN", "MAX_WORKERS", "PARTS", "PRIMARY_PARTS", "THREADS", "TRANSFORMS", "TruthWall",
-           "boot_args", "draw", "environment", "experience_plan", "figure", "individual", "learning_settings", "phase",
-           "run_many", "test_plan", "traces", "wall"]
+__all__ = ["BOOT", "BOOT_KEYS", "COMMANDS", "ChildDied", "FORBIDDEN", "MAX_WORKERS", "PARTS", "PRIMARY_PARTS",
+           "TEST_CPU_FLOOR", "THREADS", "TRANSFORMS", "TruthWall", "boot_args", "canary", "draw", "environment",
+           "evaluator_root", "experience_plan", "figure", "individual", "learning_settings", "phase", "run_many",
+           "test_plan", "traces", "wall"]

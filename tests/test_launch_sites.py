@@ -325,6 +325,20 @@ SITES = {
                      "short probes, once per process, `unshare -rmn true` and `bwrap ... -- /bin/true`, that tell "
                      "whether the arms' operating-system isolation is available here (the critic's ruling Q16), "
                      "measurement only"),
+    ("neuroscifi.acceptance.learning.driver:_Child.__init__", "process"):
+        (1, "owner", "`scripts/bench_learning.py pilot | labels | run | look`: one isolated interpreter per "
+                     "individual-arm phase (pinned.command, its audit hook refusing spawns, connections and the "
+                     "evaluator's folder) that lives the individual's epochs and ends with the phase, measurement only"),
+    ("neuroscifi.acceptance.learning.driver:run_many", "executor"):
+        (1, "owner", "`scripts/bench_learning.py pilot | labels | run | look`: at most 6 threads, each waiting on one "
+                     "individual-arm's child; the pool ends with the run, measurement only"),
+    ("neuroscifi.acceptance.learning.driver:_Child.close", "loop"):
+        (1, "owner", "`scripts/bench_learning.py pilot | labels | run | look`: the parent reaps one ended child with "
+                     "wait4 (its own CPU time, so the cap's SIGKILL is told from the system's), killing it after 30 s, "
+                     "measurement only"),
+    ("neuroscifi.acceptance.learning.seal:_git", "process"):
+        (1, "owner", "`scripts/bench_learning.py look`: git, read only (status, rev-parse, branch -r --contains), "
+                     "measurement only"),
     ("neuroscifi.acceptance.mcs.controls:freeze", "process"):
         (1, "owner", "the look's control V11: one read-only `git status` of the measured tree, measurement only"),
     ("neuroscifi.mcs.promotion:required", "process"):

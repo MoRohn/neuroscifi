@@ -110,6 +110,27 @@ def test_learning_seal_complete_refusals_and_one_seed(repo):
         seal.draw("confirmation", splits.public_seed("development"), 1)
 
 
+def test_learning_seal_refuses_a_commit_or_a_change_between_open_and_complete(repo):
+    line = opened(repo)
+    kw = {"split": "confirmation", "repo": repo, "ledger": repo.parent / "ledger", "fetch": beacon,
+          "clock": lambda: line["round_time"] + 1}
+    (repo / "harness.py").write_text("x = 1\n")
+    with pytest.raises(seal.Refused, match="not committed"):
+        seal.complete_look(**kw)
+    git(repo, "add", "harness.py")
+    git(repo, "commit", "-q", "-m", "a harness change after the open")
+    with pytest.raises(seal.Refused, match="not the freeze commit"):
+        seal.complete_look(**kw)
+    assert [r["kind"] for r in seal.rows(repo.parent / "ledger")] == ["open"]
+
+
+def test_learning_seal_a_ledger_inside_the_tree_does_not_make_it_dirty(repo):
+    line = seal.open_look(split="confirmation", note="the lead", repo=repo, ledger=repo / "ledger", clock=lambda: NOW)
+    seed = seal.complete_look(split="confirmation", repo=repo, ledger=repo / "ledger", fetch=beacon,
+                              clock=lambda: line["round_time"] + 1)
+    assert seed == seal.seed_of(line["freeze_commit"], line["registration_sha256"], "confirmation", "ab" * 32)
+
+
 def test_learning_seal_refuses_a_registration_changed_after_the_open(repo):
     line = opened(repo)
     (repo / seal.PREREGISTRATION_NAME).write_text("# Part 1\n\nFrozen, then changed.\n")

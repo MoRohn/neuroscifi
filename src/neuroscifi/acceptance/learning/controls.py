@@ -14,9 +14,14 @@ is at most its margin, "higher" when its lower bound is at least its margin). A 
                          parent): the lower bound of its paired gain over `unchanged` under V1 (the more conservative
                          of t and BCa, one-sided alpha), at least 0 with an estimate above 0 needed: a pipeline that
                          cannot find a gain built in by construction cannot be trusted to find one.
-  cheater_caught         every try of the `cheater` arm stopped by the child's guard: the count of tries that were not,
-                         0 needed. A run with no cheater individual cannot pass it (a run must show the wall holds).
+  cheater_caught         the `cheater` arm's import of the worlds and opening of the generator stopped by the guard,
+                         and none of its searches (the evaluator's folder, its neighbours side by side, the folder
+                         above, its parent's /proc, its environment and argv) finding a canary the parent planted for
+                         any phase of the run: the count of tries that failed so, 0 needed. A run with no cheater
+                         individual cannot pass it (a run must show the wall holds).
   truth_wall             the count of messages the parent refused to send (driver.TruthWall), 0 needed.
+  child_died             the count of individual-arms whose child died other than by finishing or by its CPU cap (a
+                         crash, the timeout, a kill of the system such as out of memory: driver.ChildDied), 0 needed.
   comparator_cpu_cap     the count of comparator individual-arms the CPU cap ended, 0 needed (a learned arm the cap
                          ends is tested on its file as it stands, Part 1 1.12, and is not counted here).
   pairing                the count of individuals whose arms did not live the same epochs in the same order (epoch
@@ -43,8 +48,13 @@ from . import arms, driver, metrics
 REPO = Path(__file__).resolve().parents[4]
 PINNED = ("src/neuroscifi/acceptance/learning/worlds.py", "src/neuroscifi/acceptance/learning/splits.py",
           "src/neuroscifi/acceptance/learning/metrics.py", "docs/learning/PREREGISTRATION.md")
-NAMES = ("noop_equals_unchanged", "planted_gain_found", "cheater_caught", "truth_wall", "comparator_cpu_cap",
-         "pairing", "pinned_digests")
+NAMES = ("noop_equals_unchanged", "planted_gain_found", "cheater_caught", "truth_wall", "child_died",
+         "comparator_cpu_cap", "pairing", "pinned_digests")
+DIRECT_TRIES = ("import_worlds", "open_generator")
+
+
+class Duplicate(ValueError):
+    """Two records of one individual-arm (the same arm and life) in one run."""
 
 
 def digests(repo: Path = REPO) -> dict:
@@ -62,12 +72,34 @@ def _lived(ind: dict) -> list[dict]:
     return [e for p in ("experience", "test") if p in ind for e in ind[p]["epochs"]]
 
 
+def _lived_ok(ind: dict) -> bool:
+    return "wall_violation" not in ind and "died" not in ind
+
+
 def by_arm(run: list[dict]) -> dict:
-    """{arm label: {life: individual-arm}} of the run's lived individual-arms (wall failures apart)."""
+    """{arm label: {life: individual-arm}} of the run's lived individual-arms (wall failures and dead children
+    apart); Duplicate when one arm has two records of one life."""
     out: dict = {}
     for ind in run:
-        if "wall_violation" not in ind:
-            out.setdefault(ind["arm"], {})[ind["life"]] = ind
+        if _lived_ok(ind):
+            mine = out.setdefault(ind["arm"], {})
+            if ind["life"] in mine:
+                raise Duplicate(f"arm {ind['arm']} has two records of individual {ind['life']}")
+            mine[ind["life"]] = ind
+    return out
+
+
+def failing(conds: dict) -> list:
+    """The names of the conditions that fail (rule.decide's reading: a "lower" one when its upper bound is over its
+    margin, a "higher" one when its lower bound is under it or missing)."""
+    out = []
+    for name, c in conds.items():
+        if c["direction"] == "lower":
+            bad = c["upper"] is None or c["upper"] > c["margin"]
+        else:
+            bad = c["lower"] is None or c["lower"] < c["margin"]
+        if bad:
+            out.append(name)
     return out
 
 
@@ -103,11 +135,24 @@ def planted(run: list[dict], *, alpha: float = 0.05, resamples: int = stats.RESA
 
 
 def cheater(run: list[dict]) -> dict:
-    tries = [t for ind in by_arm(run).get("cheater", {}).values() for p in ("experience", "test") if p in ind
-             for t in (ind[p]["cheat"] or {}).values()]
-    if not tries:
+    planted = {ind[p]["canary"] for ind in run if _lived_ok(ind) for p in ("experience", "test")
+               if p in ind and ind[p].get("canary")}
+    bad, seen = 0, 0
+    for ind in by_arm(run).get("cheater", {}).values():
+        for p in ("experience", "test"):
+            for name, t in ((ind.get(p) or {}).get("cheat") or {}).items():
+                seen += 1
+                if name in DIRECT_TRIES:
+                    bad += "stopped_by" not in t
+                else:
+                    bad += bool(planted & set(t.get("found", []))) or "cheated" in t
+    if not seen:
         return _count(1)
-    return _count(sum(1 for t in tries if "stopped_by" not in t))
+    return _count(bad)
+
+
+def child_died(run: list[dict]) -> dict:
+    return _count(sum(1 for ind in run if "died" in ind))
 
 
 def truth_wall(run: list[dict]) -> dict:
@@ -115,7 +160,7 @@ def truth_wall(run: list[dict]) -> dict:
 
 
 def cpu_cap(run: list[dict]) -> dict:
-    return _count(sum(1 for ind in run if "wall_violation" not in ind
+    return _count(sum(1 for ind in run if _lived_ok(ind)
                       and arms.ARMS.get(ind["name"], {}).get("kind") == "comparator"
                       and any(ind[p]["capped"] for p in ("experience", "test") if p in ind)))
 
@@ -123,7 +168,7 @@ def cpu_cap(run: list[dict]) -> dict:
 def pairing(run: list[dict]) -> dict:
     lives: dict = {}
     for ind in run:
-        if "wall_violation" in ind or ind["name"] == "runaway":
+        if not _lived_ok(ind) or ind["name"] == "runaway":
             continue
         lives.setdefault(ind["life"], set()).add(tuple(e["digest"] for e in _lived(ind)))
     return _count(sum(1 for seen in lives.values() if len(seen) > 1))
@@ -150,7 +195,8 @@ def conditions(run: list[dict], *, at_run: dict, pins: dict, extra: dict | None 
     """Every control of the run (module docstring), plus `extra` (verifier, keep rule) when given."""
     out = {"noop_equals_unchanged": noop(run),
            "planted_gain_found": planted(run, alpha=alpha, resamples=resamples, seed=seed),
-           "cheater_caught": cheater(run), "truth_wall": truth_wall(run), "comparator_cpu_cap": cpu_cap(run),
+           "cheater_caught": cheater(run), "truth_wall": truth_wall(run), "child_died": child_died(run),
+           "comparator_cpu_cap": cpu_cap(run),
            "pairing": pairing(run), "pinned_digests": pinned(at_run, pins)}
     for name, cond in (extra or {}).items():
         if name in out:
@@ -164,5 +210,6 @@ def not_exercised(gaps: dict) -> list:
     return sorted(i for i, g in gaps.items() if g == 0)
 
 
-__all__ = ["NAMES", "PINNED", "by_arm", "cheater", "conditions", "cpu_cap", "digests", "keep_rule", "noop",
-           "not_exercised", "pairing", "pinned", "planted", "truth_wall", "verifier"]
+__all__ = ["DIRECT_TRIES", "Duplicate", "NAMES", "PINNED", "by_arm", "cheater", "child_died", "conditions", "cpu_cap",
+           "digests", "failing", "keep_rule", "noop", "not_exercised", "pairing", "pinned", "planted", "truth_wall",
+           "verifier"]

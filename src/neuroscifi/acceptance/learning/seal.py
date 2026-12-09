@@ -10,7 +10,8 @@ ledger is read or written by it.
             does not exist yet) and writes the open line, with the freeze commit and the SHA-256 of the registration and
             of the thresholds file, BEFORE anything is drawn.
   complete  refuses a split with no open line, a second completion, a time before the round's, a registration or
-            thresholds file that differs from the open line's, and an answer for another round. The round is fetched
+            thresholds file that differs from the open line's, a tree with changes or a HEAD that is not the open
+            line's freeze commit (freeze_state again; the ledger itself apart), and an answer for another round. The round is fetched
             by `fetch` (a function of the round: mcs.seal.agreed_round by default, which asks two relays; the tests
             replace it, so no test touches the network). It writes the complete line, then returns the seed:
             SHA-256 over DOMAIN and the length-prefixed freeze commit, registration digest, split and randomness.
@@ -87,11 +88,15 @@ def label(repo: Path, commit: str) -> str:
     return LABELS[1] if held else LABELS[0]
 
 
-def freeze_state(repo: Path = REPO) -> dict:
+def freeze_state(repo: Path = REPO, ledger: Path | None = None) -> dict:
     """The freeze a look is bound to: HEAD of a clean tree whose Part 1 is not DRAFT and whose thresholds are frozen
-    (Refused otherwise)."""
+    (Refused otherwise). The seal's own ledger, when it lies in the tree, is the one change allowed: its open line is
+    committed with its complete line, after the look."""
     repo = Path(repo)
-    if _git(repo, "status", "--porcelain"):
+    spec = ["--", "."]
+    if ledger is not None and Path(ledger).resolve().is_relative_to(repo.resolve()):
+        spec.append(f":(exclude){Path(ledger).resolve().relative_to(repo.resolve())}")
+    if _git(repo, "status", "--porcelain", *spec):
         raise Refused("the tree has changes that are not committed: a look is bound to a commit, so commit first")
     commit = _git(repo, "rev-parse", "HEAD")
     registration = (repo / PREREGISTRATION_NAME).read_bytes()
@@ -115,7 +120,7 @@ def open_look(*, split: str, note: str, repo: Path = REPO, ledger: Path | None =
     ledger = Path(ledger) if ledger is not None else Path(repo) / LEDGER_NAME
     if any(r["split"] == split for r in rows(ledger)):
         raise Refused(f"the {split} set has been opened already: one look per set")
-    state = freeze_state(repo)
+    state = freeze_state(repo, ledger)
     now = float(clock())
     r = mcs_seal.earliest_round(now, MARGIN)
     return _append(ledger, {"kind": "open", "split": split, "note": note.strip(), **state, "round": r,
@@ -147,6 +152,10 @@ def complete_look(*, split: str, repo: Path = REPO, ledger: Path | None = None, 
     if _sha((repo / PREREGISTRATION_NAME).read_bytes()) != line["registration_sha256"] or \
             _sha((repo / THRESHOLDS_NAME).read_bytes()) != line["thresholds_sha256"]:
         raise Refused("the registration or the thresholds file differs from the one the open line was bound to")
+    state = freeze_state(repo, ledger)
+    if state["freeze_commit"] != line["freeze_commit"]:
+        raise Refused(f"HEAD is {state['freeze_commit']}, not the freeze commit {line['freeze_commit']} the open line "
+                      "was bound to: nothing may be committed between the open and the complete")
     fetch = fetch or mcs_seal.agreed_round
     answer = fetch(line["round"])
     if not isinstance(answer, dict) or answer.get("round") != line["round"] or not isinstance(
