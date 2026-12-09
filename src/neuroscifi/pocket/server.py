@@ -454,7 +454,19 @@ def _text(value, limit=1000):
 
 
 def _number(value):
-    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    """A finite number, else None (a NaN or an infinity would make the reply's JSON unreadable on the phone)."""
+    finite = isinstance(value, int) or (isinstance(value, float) and value - value == 0.0)    # NaN and inf give NaN
+    return value if finite and not isinstance(value, bool) else None
+
+
+def _read_mode(value):
+    """How a source was read, as the phone may say it, from the one definition (REVIEW_S2B1 N2): "cache", "live" for a
+    mode synthesis counts as retrieved live during the task (synthesis.LIVE_MODES), else None (not a mode of
+    types.RETRIEVAL_MODES, or none): never asserted live."""
+    from ..webcortex import synthesis, types
+    if not isinstance(value, str) or value not in types.RETRIEVAL_MODES:
+        return None
+    return "cache" if value == "cache" else "live" if value in synthesis.LIVE_MODES else None
 
 
 def _confidence(value):
@@ -471,66 +483,176 @@ def _count(value):
     return value if type(value) is int and 0 <= value <= 1000 else None
 
 
-CLAIM_STATES = ("corroborated", "supported", "single_source", "contested", "insufficient", "disputed")
+LEGACY_STATES = ("corroborated", "single_source", "contested")
+
+
+def claim_states():
+    """The sentence states a phone may receive: every ADR-035 state (webcortex/claims.py VerificationState, the one
+    definition; reasoning.py claim_state writes only these) and the legacy cluster labels a stored report from before
+    ADR-035 may hold. Derived, so a state added there reaches the phone (review M3 of LIVING S2a: the old fixed list
+    dropped conflicting, temporally_unresolved and not_evaluated)."""
+    from ..webcortex import claims
+    return (*claims.VERIFICATION_STATES, *LEGACY_STATES)
+
+
+MODEL_STATUSES = ("model", "rejected", "degraded", "not_configured", "disabled", "no_evidence", "unavailable",
+                  "unauthorised", "error")
+
+
+def _claim_id(value):
+    """A claim id as the report writes it (a short string), else None: a longer one is dropped, never cut, so a cut id
+    can never match another claim."""
+    return value if isinstance(value, str) and 0 < len(value) <= 40 else None
+
+
+def _state(value):
+    """An ADR-035 verification state from {"state": ...}, else None (no verification, or a value not in the list)."""
+    from ..webcortex import claims
+    state = value.get("state") if isinstance(value, dict) else None
+    return state if state in claims.VERIFICATION_STATES else None
 
 
 def _reasoning(value):
-    """The model-written answer as the console shows it (R6 D8): who wrote it, its guarded sentences with their
-    citations and claim states, and the rules notes; None when the report has none."""
+    """The model-written answer as the console shows it (R6 D8): who wrote it and with what outcome, its guarded
+    sentences with their citations, claim states and the guard's marks, the rules notes, the gaps it names and how
+    many sentences it refused (the refused text stays on the machine); None when the report has none. A note over 600
+    characters is cut after a whole sentence, never inside one (reasoning.cut_note, REVIEW_S2B1 M1)."""
+    from ..webcortex.reasoning import cut_note
     if not isinstance(value, dict):
         return None
     def note(name):
         x = value.get(name)
-        return _text(x.get("text"), 600) or None if isinstance(x, dict) else None
+        return cut_note(_text(x.get("text"), 4000), 600) or None if isinstance(x, dict) else None
     by = _text(value.get("generated_by"), 160)
     model = by.startswith("model:")
     rows = value.get("answer") if model and isinstance(value.get("answer"), list) else []
+    known = claim_states()
     answer = [{"text": _text(s.get("text")), "citations": _citations(s.get("citations")),
-               "states": sorted({x for x in (s.get("states") or {}).values() if x in CLAIM_STATES})
+               "states": sorted({x for x in (s.get("states") or {}).values() if x in known})
                if isinstance(s.get("states"), dict) else [],
-               "flagged": isinstance(s.get("flag"), dict)}
+               "flagged": isinstance(s.get("flag"), dict),
+               "hedged": s.get("hedged") is True, "insufficiency": s.get("insufficiency") is True}
               for s in rows[:12] if isinstance(s, dict) and isinstance(s.get("text"), str) and s["text"]]
+    gaps = value.get("gaps") if isinstance(value.get("gaps"), list) else []
+    rejected = value.get("rejected")
+    period = value.get("period") if isinstance(value.get("period"), dict) else None
     return {"generated_by": by if model else "template", "answer": answer, "note": note("note"),
-            "unanswered": note("unanswered")}
+            "unanswered": note("unanswered"),
+            "status": value.get("status") if value.get("status") in MODEL_STATUSES else None,
+            "abstained": value.get("abstained") is True,
+            "gaps": [_text(g.get("text"), 300) for g in gaps[:10] if isinstance(g, dict) and _text(g.get("text"))],
+            "rejected_count": _count(len(rejected)) if isinstance(rejected, list) else None,
+            "period": {"text": _text(period.get("text"), 300), "window_seconds": _number(period.get("window_seconds")),
+                       "undated": _count(period.get("undated")), "search_dated": _count(period.get("search_dated"))}
+            if period and _text(period.get("text")) else None}
 
 
 def phone_report(report):
     """The report trimmed for a phone: the model-written answer (reasoning), answer, verdict, contradictions,
-    uncertainties, limitations, freshness, sources."""
+    uncertainties, limitations, freshness, sources and, added for the answer model (LIVING S2b-1), the small
+    non-private facts its chooser reads: findings, the verdict's state and group counts, which contradiction bears on
+    the checked claim, the comparison, a methodology count, the word sense, how many pages were set aside, the answer
+    monitor's judgement, whether the report is a table, and whether it was answered from memory (a yes or no the
+    phone already reads in the lead "Answered from memory: ..."). Never sent: which knowledge items it rests on,
+    consolidation (what the owner's store already held), the rewritten follow-up (an earlier question), usage, the
+    context pack. Size (REVIEW_S2B1 m7): a phone keeps a saved copy only under 64000 bytes (research-ui.mjs
+    MAX_SAVED_BYTES); over the tree's 777 stored reports the largest saved entry grew from 9396 to 14393 bytes with
+    these fields (tests/test_pocket_research.py checks it stays under), and the bound grew by about 50 KB (findings
+    40 x 600 characters, comparison rows 20 x about 1400), so a very long report that could be saved before may now
+    be "too large to keep offline"."""
     if not isinstance(report, dict):
         return None
     def side(s):
-        return {"text": _text(s.get("text")), "citation": _number(s.get("citation"))} if isinstance(s, dict) else None
-    def items(name, n):
-        value = report.get(name)
+        return {"text": _text(s.get("text")), "citation": _number(s.get("citation")),
+                "id": _claim_id(s.get("id"))} if isinstance(s, dict) else None
+    def items(name, n, where=report):
+        value = where.get(name)
         return [x for x in value[:n] if isinstance(x, dict)] if isinstance(value, list) else []
     def texts(name, n, limit=500):
         value = report.get(name)
         return [_text(x, limit) for x in value[:n] if isinstance(x, str)] if isinstance(value, list) else []
+    def cell(x):
+        return {"text": _text(x.get("text"), 600), "citations": _citations(x.get("citations"))} if isinstance(x, dict) else None
     fresh = report.get("freshness") if isinstance(report.get("freshness"), dict) else {}
     verdict = report.get("verdict") if isinstance(report.get("verdict"), dict) else {}
+    groups = verdict.get("independent_groups") if isinstance(verdict.get("independent_groups"), dict) else {}
+    against = verdict.get("contradicting") if isinstance(verdict.get("contradicting"), list) else []
+    comparison = report.get("comparison") if isinstance(report.get("comparison"), dict) else None
+    pair = comparison.get("items") if comparison and isinstance(comparison.get("items"), list) else []
+    rows = comparison.get("rows") if comparison and isinstance(comparison.get("rows"), list) else []
+    sense = report.get("sense") if isinstance(report.get("sense"), dict) else None
+    aside = report.get("set_aside")
+    sense_aside = sense.get("set_aside") if sense and isinstance(sense.get("set_aside"), list) else []
+    monitor = report.get("monitoring") if isinstance(report.get("monitoring"), dict) else None
+    enough = monitor.get("sufficiency") if monitor and isinstance(monitor.get("sufficiency"), dict) else {}
+    findings = report.get("findings") if isinstance(report.get("findings"), list) else []
+    methodology = report.get("methodology")
+
+    def source(s):
+        flags = s.get("flags") if isinstance(s.get("flags"), dict) else {}
+        injection = flags.get("injection")
+        return {"n": s.get("n") if type(s.get("n")) is int else None, "title": _text(s.get("title"), 300),
+                "url": _text(s.get("url"), 2000), "domain": _text(s.get("domain"), 255),
+                "published_at": _number(s.get("published_at")), "retrieved_at": _number(s.get("retrieved_at")),
+                "retrieval_mode": _read_mode(s.get("retrieval_mode")),
+                "cited": s.get("cited") if isinstance(s.get("cited"), bool) else None,
+                "flags": {"injection": _count(len(injection)) if isinstance(injection, list) else None,
+                          "truncated": bool(flags.get("truncated")) or bool(flags.get("truncated_extraction")),
+                          "js_suspected": bool(flags.get("js_suspected")),
+                          "hidden_removed": _count(flags.get("hidden_removed")) or 0},
+                "future_published_at": _number(s.get("future_published_at")),
+                "date_source": "search_engine" if s.get("date_source") == "search_engine" else None,
+                "source_type": "tertiary" if s.get("source_type") == "tertiary" else None}
+
     return {
         "live": bool(report.get("live")),
         "reasoning": _reasoning(report.get("reasoning")),
         "answer": [{"text": _text(a.get("text")), "type": "quote" if a.get("type") == "quote" else "template",
                     "citations": _citations(a.get("citations")),
                     "status": _text(a.get("status"), 40), "confidence": _confidence(a.get("confidence")),
-                    "copies": _count(a.get("copies")), "independent_sources": _count(a.get("independent_sources"))}
+                    "copies": _count(a.get("copies")), "independent_sources": _count(a.get("independent_sources")),
+                    "state": _state(a.get("verification"))}
                    for a in items("answer", 20)],
         "verdict": {"label": verdict["label"], "confidence": _confidence(verdict.get("confidence")),
-                    "statement": _text(verdict.get("statement"), 300), "citations": _citations(verdict.get("citations"))}
+                    "statement": _text(verdict.get("statement"), 300), "citations": _citations(verdict.get("citations")),
+                    "state": _state(verdict),
+                    "independent_groups": {"supporting": _count(groups.get("supporting")),
+                                           "contradicting": _count(groups.get("contradicting"))}
+                    if _count(groups.get("supporting")) is not None and _count(groups.get("contradicting")) is not None
+                    else None,
+                    "contradicting": [x for x in against[:20] if _claim_id(x)]}
                    if verdict.get("label") in VERDICTS else None,
         "contradictions": [{"reason": _text(c.get("reason"), 300), "assessment": _text(c.get("assessment")),
-                            "a": side(c.get("a")), "b": side(c.get("b"))} for c in items("contradictions", 10)],
+                            "a": side(c.get("a")), "b": side(c.get("b")), "verdict": c.get("verdict") is True}
+                           for c in items("contradictions", 10)],
         "uncertainties": texts("uncertainties", 20),
         "limitations": texts("limitations", 20),
         "freshness": {"class": _text(fresh.get("class"), 40), "satisfied": bool(fresh.get("satisfied")),
-                      "newest_source_at": _number(fresh.get("newest_source_at"))},
-        "sources": [{"n": s.get("n") if type(s.get("n")) is int else None, "title": _text(s.get("title"), 300),
-                     "url": _text(s.get("url"), 2000), "domain": _text(s.get("domain"), 255),
-                     "published_at": _number(s.get("published_at")), "retrieved_at": _number(s.get("retrieved_at")),
-                     "retrieval_mode": "cache" if s.get("retrieval_mode") == "cache" else "live"}
-                    for s in items("sources", 40)],
+                      "newest_source_at": _number(fresh.get("newest_source_at")),
+                      "window_seconds": _number(fresh.get("window_seconds"))},
+        "sources": [source(s) for s in items("sources", 40)],
+        "findings": [{"statement": _text(f.get("statement"), 600), "citations": _citations(f.get("citations")),
+                      "status": _text(f.get("status"), 40), "state": _state(f.get("verification"))}
+                     for f in findings[:40] if isinstance(f, dict) and _text(f.get("statement"))],
+        # how many each list held before the phone's caps, so a reader knows when it sees only part of one
+        "totals": {name: _count(len(report[name])) if isinstance(report.get(name), list) else None
+                   for name in ("answer", "contradictions", "uncertainties", "limitations", "sources", "findings")},
+        "comparison": {"items": [_text(x, 200) for x in pair[:2]],
+                       "rows": [{"aspect": _text(r.get("aspect"), 200), "A": cell(r.get("A")), "B": cell(r.get("B"))}
+                                for r in items("rows", 20, comparison)],
+                       "rows_total": _count(len(rows))} if comparison and len(pair) == 2 else None,
+        "methodology_rows": _count(len(methodology)) if isinstance(methodology, list) else None,
+        "sense": {"label": _text(sense.get("label"), 200) or _text(sense.get("sense"), 200),
+                  "note": _text(sense.get("note"), 600) or None} if sense else None,
+        "set_aside_count": _count((len(aside) if isinstance(aside, dict) else 0) + len(sense_aside)),
+        "monitoring": {"below_threshold": monitor.get("below_threshold") is True,
+                       "decision": _text(monitor.get("decision"), 40) or None,
+                       "sufficiency": {"enough": enough.get("enough") if isinstance(enough.get("enough"), bool) else None,
+                                       "why": [_text(x, 300) for x in (enough.get("why") or [])[:5]
+                                               if isinstance(x, str)] if isinstance(enough.get("why"), list) else []}}
+                      if monitor else None,
+        "table": report.get("dependencies") is not None or report.get("change") is not None,
+        "answered_from_memory": isinstance(report.get("memory"), dict) and report["memory"].get("answered_from_memory") is True,
     }
 
 

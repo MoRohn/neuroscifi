@@ -213,7 +213,8 @@ def test_phone_report_bounds_verdict_and_answer_confidence():
     report = bridge.phone_report(raw)
     assert [x["confidence"] for x in report["answer"]] == [0.823, None, None, None]
     assert report["answer"][0]["citations"] == [1, 3] and len(report["answer"][0]["status"]) == 40
-    assert report["verdict"] == {"label": "supported", "confidence": 0.912, "statement": "s" * 300, "citations": [1, 2]}
+    assert report["verdict"] == {"label": "supported", "confidence": 0.912, "statement": "s" * 300, "citations": [1, 2],
+                                 "state": None, "independent_groups": None, "contradicting": []}
     json.dumps(report, allow_nan=False)
     assert bridge.phone_report(raw | {"verdict": {"label": "<b>true</b>", "confidence": 1}})["verdict"] is None
     assert bridge.phone_report(raw | {"verdict": None})["verdict"] is None
@@ -403,19 +404,21 @@ def test_scenario_f_phone_queues_spark_runs_tablet_reads(spark, devices, web):
     assert done["stages_done"] == ["discovering", "reading", "evaluating", "synthesizing"]
     report = done["report"]
     assert set(report) == {"live", "reasoning", "answer", "verdict", "contradictions", "uncertainties", "limitations",
-                           "freshness", "sources", "caution"}  # reasoning: the model-written answer (R6 D8), None without one
+                           "freshness", "sources", "caution",  # reasoning: the model-written answer (R6 D8), None without one
+                           # LIVING S2b-1, additive: what the answer model's chooser reads
+                           *PHONE_ADDED}
     # ADR-065 (Wave 4 lane D): the caution reaches a family device as plain text only (no own-answer flag, no facts)
     assert set(report["caution"]) == {"answer", "verdict"} and len(report["caution"]["answer"]) == len(report["answer"])
     assert all(x is None or isinstance(x, str) for x in [*report["caution"]["answer"], report["caution"]["verdict"]])
     assert report["verdict"] is None, "only a claim check has a verdict"
-    assert all(set(x) == {"text", "type", "citations", "status", "confidence", "copies", "independent_sources"}
+    assert all(set(x) == {"text", "type", "citations", "status", "confidence", "copies", "independent_sources", "state"}
                    for x in report["answer"])
     assert all(x["confidence"] is None or 0 <= x["confidence"] <= 1 for x in report["answer"])
     assert {x["status"] for x in report["answer"][1:]} <= {"corroborated", "single_source", "contested"}
     assert report["live"] is True and len(report["sources"]) == 3
     assert {s["retrieval_mode"] for s in report["sources"]} == {"live"}
-    assert all(set(s) == {"n", "title", "url", "domain", "published_at", "retrieved_at", "retrieval_mode"}
-               for s in report["sources"])
+    assert all(set(s) == {"n", "title", "url", "domain", "published_at", "retrieved_at", "retrieval_mode", "cited", "flags",
+                          "future_published_at", "date_source", "source_type"} for s in report["sources"])
     quotes = [x for x in report["answer"] if x["type"] == "quote"]
     assert quotes and "4.2.0" in quotes[0]["text"] and quotes[0]["citations"]
     assert {n for x in report["answer"] for n in x["citations"]} <= {s["n"] for s in report["sources"]}
@@ -439,7 +442,8 @@ def test_claim_check_reports_its_verdict(spark, devices, web):
     done = spark.req("research_get", {"id": task_id}, b)[1]
     assert done["mode"] == "fact_verification"
     verdict = done["report"]["verdict"]
-    assert set(verdict) == {"label", "confidence", "statement", "citations"}
+    assert set(verdict) == {"label", "confidence", "statement", "citations", "state", "independent_groups", "contradicting"}
+    assert verdict["state"] == "supported" and verdict["independent_groups"]["contradicting"] == 0
     assert verdict["label"] == "supported" and 0.5 < verdict["confidence"] <= 1
     assert "4.2.0" in verdict["statement"]
     assert set(verdict["citations"]) <= {s["n"] for s in done["report"]["sources"]}
@@ -482,13 +486,193 @@ def test_phone_report_carries_the_model_written_answer_and_its_rules_note():
     x = phone_report(raw)["reasoning"]
     assert x == {"generated_by": "model:qwen3", "note": note, "unanswered": None, "answer": [
         {"text": "Rust 1.0 was published in May 2015, according to one source.", "citations": [1, 3],
-         "states": ["single_source"], "flagged": False},
-        {"text": "Flagged sentence.", "citations": [2], "states": [], "flagged": True}]}
+         "states": ["single_source"], "flagged": False, "hedged": True, "insufficiency": False},
+        {"text": "Flagged sentence.", "citations": [2], "states": [], "flagged": True, "hedged": False, "insufficiency": False}],
+        "status": "model", "abstained": False, "gaps": [], "rejected_count": 1, "period": None}
     assert "secret rejected text" not in json.dumps(phone_report(raw))
     template = phone_report({"answer": [], "reasoning": {"generated_by": "template", "answer": [{"text": "x"}],
                                                          "unanswered": {"text": "Not established."}}})["reasoning"]
-    assert template == {"generated_by": "template", "answer": [], "note": None, "unanswered": "Not established."}
+    assert template == {"generated_by": "template", "answer": [], "note": None, "unanswered": "Not established.",
+                        "status": None, "abstained": False, "gaps": [], "rejected_count": None, "period": None}
     assert phone_report({"answer": []})["reasoning"] is None
+    # reasoning.py window_note: the period words reach the phone, without the claim count
+    period = {"text": "NeuroSF note: no sentence of this answer rests on ...", "by": "rules", "window_seconds": 2678400,
+              "claims": 2, "undated": 1, "search_dated": 1}
+    sent = phone_report({"answer": [], "reasoning": {**raw["reasoning"], "period": period}})["reasoning"]["period"]
+    assert sent == {"text": period["text"], "window_seconds": 2678400, "undated": 1, "search_dated": 1}
+    # a NaN or an infinity never reaches the phone (its JSON would not parse there)
+    for bad in (float("nan"), float("inf")):
+        sent = phone_report({"answer": [], "reasoning": {**raw["reasoning"], "period": {**period, "window_seconds": bad}}})
+        assert sent["reasoning"]["period"]["window_seconds"] is None
+        json.loads(json.dumps(sent, allow_nan=False))
+
+
+def test_a_long_note_is_shown_whole_sentences_only():
+    """REVIEW_S2B1 M1: the verdict note on a 200-character statement, the period words and the sense note together pass
+    600 characters; Pocket shows the cautions first, whole, and says further notes are left out, never a word cut."""
+    from neuroscifi.pocket.server import phone_report
+    from neuroscifi.webcortex import reasoning
+    statement = ("the Zephyr 4.2.0 compiler release from the Northwind language foundation is recommended for production "
+                 "builds on older embedded targets with very little memory in its long term support channel today")
+    verdict = reasoning.verdict_note({"verdict": {"statement": statement, "state": "not_evaluated"}})["text"]
+    period = ("No sentence of this answer rests on a statement dated within the period the question asks about (the "
+              "last 31 days); 2 of the statements it rests on are undated; 1 of the statements it rests on is dated "
+              "only by a search engine.")
+    sense = "This answer is about Zephyr, the programming language. Zephyr also names a video game; those sources were read, not cited."
+    text = f"{verdict} {period} {sense}"
+    assert len(text) > 600
+    shown = phone_report({"answer": [], "reasoning": {"generated_by": "template", "note": {"text": text}}})["reasoning"]["note"]
+    assert shown == (f"{verdict} {period} This answer is about Zephyr, the programming language. "
+                     f"{reasoning.NOTE_MORE}") and len(shown) <= 600
+
+
+def test_the_largest_stored_report_still_fits_a_saved_copy():
+    """REVIEW_S2B1 m7: the fields LIVING S2b-1 added make a saved copy larger; the largest report-shaped object stored
+    in the tree (the corpus's stored part), saved as research-ui.mjs saveOffline builds the entry, stays under the
+    vault's MAX_SAVED_BYTES (64000)."""
+    import re
+    import subprocess
+    from neuroscifi.pocket.server import phone_report
+    root = Path(__file__).resolve().parents[1]
+    limit = int(re.search(r"MAX_SAVED_BYTES=(\d+)", (root / "src/neuroscifi/pocket/web/research-ui.mjs").read_text()).group(1))
+    hints = {"sources", "reasoning", "verdict", "uncertainties", "limitations", "freshness", "comparison"}
+    forbidden = re.compile(r"held.?out|sealed|withheld|blind", re.I)
+    reports = []
+
+    def walk(x):
+        if isinstance(x, dict) and isinstance(x.get("answer"), list) and hints & set(x):
+            reports.append(x)
+        elif isinstance(x, dict):
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    for p in subprocess.run(["git", "ls-files", "*.json"], cwd=root, capture_output=True, text=True,
+                            check=True).stdout.split("\n"):
+        if p and not forbidden.search(p):
+            try:
+                walk(json.loads((root / p).read_text()))
+            except (ValueError, UnicodeDecodeError):
+                pass
+    assert len(reports) > 700
+    sizes = [len(json.dumps({"id": "0f8fad5b-d9cb-469f-a165-70867728950e", "created": 1796000000000, "keep": "day",
+                             "research": {"id": "0f8fad5b-d9cb-469f-a165-70867728950e", "objective": "q" * 300,
+                                          "status": "completed", "mode": "quick_lookup", "updated": 1796000000.0,
+                                          "report": phone_report(r)}},
+                            separators=(",", ":"), ensure_ascii=False).encode()) for r in reports]
+    assert max(sizes) < limit == 64000, max(sizes)
+
+
+def test_a_source_read_in_a_way_not_said_is_not_called_live():
+    """REVIEW_S2B1 m8: a missing or unknown retrieval mode is sent as None (not asserted live); the page then shows no
+    read badge (research-ui.mjs), the answer model reads it as unknown."""
+    from neuroscifi.pocket.server import phone_report
+    from neuroscifi.webcortex import synthesis, types
+    modes = [None, "cache", "live", "rendered", "api", "feed", "carrier-pigeon", 7]
+    sources = [{"n": i + 1, "title": "t", "url": "https://a.example/", "retrieval_mode": m} for i, m in enumerate(modes)]
+    sent = [s["retrieval_mode"] for s in phone_report({"answer": [], "sources": sources})["sources"]]
+    assert sent == [None, "cache", "live", "live", "live", "live", None, None]
+    # N2: every mode of the one definition is said as cache or live; a new mode fails here until it is classified
+    # (in synthesis.LIVE_MODES or as the cache), never silently turned into unknown or live
+    assert set(types.RETRIEVAL_MODES) == {"cache", *synthesis.LIVE_MODES}
+    every = [{"n": i + 1, "title": "t", "url": "https://a.example/", "retrieval_mode": m}
+             for i, m in enumerate(types.RETRIEVAL_MODES)]
+    sent = [s["retrieval_mode"] for s in phone_report({"answer": [], "sources": every})["sources"]]
+    assert sent == ["cache" if m == "cache" else "live" for m in types.RETRIEVAL_MODES]
+
+
+PHONE_ADDED = {"findings", "totals", "comparison", "methodology_rows", "sense", "set_aside_count", "monitoring", "table",
+               "answered_from_memory"}
+
+
+def test_phone_report_carries_what_the_answer_model_reads_and_nothing_private():
+    """LIVING S2b-1: the facts the answer model's chooser reads, added to the phone's shape (additive), each bounded;
+    memory, consolidation, usage, the context pack and the refused sentences never reach a phone."""
+    from neuroscifi.pocket.server import phone_report
+    raw = {
+        "live": True, "answer": [{"text": "2 sources read.", "status": "summary", "citations": [1]},
+                                 {"text": "It is 412 km long.", "type": "quote", "citations": [1, 2], "status": "corroborated",
+                                  "verification": {"state": "conflicting", "basis": "x"}},
+                                 {"text": "Older item.", "type": "quote", "citations": [1], "status": "single_source"}],
+        "findings": [{"statement": "It is 412 km long.", "citations": [1], "status": "contested",
+                      "verification": {"state": "disputed"}, "claims": ["k1"], "key": "secretkey", "related": [2]}] * 3,
+        "verdict": {"label": "supported", "state": "supported", "statement": "s", "citations": [1], "confidence": 0.9,
+                    "independent_groups": {"supporting": 2, "contradicting": 1}, "contradicting": ["c9", 7, "x" * 99],
+                    "reasons": ["r"]},
+        "contradictions": [{"a": {"id": "c9", "text": "412", "citation": 1}, "b": {"id": "c3", "text": "520", "citation": 2},
+                            "reason": "value", "assessment": "open", "verdict": True}],
+        "uncertainties": ["u"] * 25, "limitations": [],
+        "freshness": {"class": "release", "satisfied": False, "newest_source_at": 1.0, "window_seconds": 2678400.0},
+        "sources": [{"n": 1, "title": "a", "url": "http://a.example/", "domain": "a.example", "published_at": 1.0,
+                     "retrieved_at": 2.0, "retrieval_mode": "rendered", "cited": True, "date_source": "search_engine",
+                     "search_published_at": 1.0, "source_type": "tertiary", "future_published_at": 9.0,
+                     "flags": {"injection": [{"pattern": "p", "count": 1}], "truncated_extraction": True,
+                               "js_suspected": True, "hidden_removed": 3, "boilerplate_removed": 9}}],
+        "comparison": {"items": ["Zig", "Rust"], "rows": [{"aspect": "safety", "A": {"text": "a", "citations": [1]},
+                                                           "B": {"text": "b", "citations": [2]}}]},
+        "methodology": [{"source": 1}, {"source": 2}],
+        "sense": {"name": "Rust", "sense": "language", "label": "the programming language", "note": "NeuroSF note: n.",
+                  "set_aside": ["http://game.example/"], "sources": {"http://a.example/": "language"}},
+        "set_aside": {"http://x.example/": "another sense"},
+        "monitoring": {"below_threshold": True, "decision": "answer", "score": 0.2,
+                       "sufficiency": {"enough": False, "why": ["one group"], "shown": ["s"]}},
+        "dependencies": {"packages": []},
+        "memory": {"answered_from_memory": True, "knowledge_ids": [41]}, "consolidation": {"provisional": [9]},
+        "usage": {"tokens": 5}, "context_pack": {"items": [{"content": "private"}]},
+        "reasoning": {"generated_by": "model:m", "status": "model", "abstained": True,
+                      "answer": [{"text": "It is 412 km long.", "citations": [1], "claims": ["C1"],
+                                  "states": {"C1": "temporally_unresolved"}, "hedged": True, "insufficiency": True}],
+                      "rejected": [{"text": "secret rejected text", "reasons": ["x"]}] * 2,
+                      "gaps": [{"text": "An independent measurement.", "by": "model"}, {"text": ""}]}}
+    r = phone_report(raw)
+    assert PHONE_ADDED <= set(r)
+    assert r["answer"][1]["state"] == "conflicting" and r["answer"][2]["state"] is None
+    assert r["findings"][0] == {"statement": "It is 412 km long.", "citations": [1], "status": "contested", "state": "disputed"}
+    assert r["totals"] == {"answer": 3, "contradictions": 1, "uncertainties": 25, "limitations": 0, "sources": 1, "findings": 3}
+    assert len(r["uncertainties"]) == 20, "the cap stays; totals says the list was cut"
+    v = r["verdict"]
+    assert (v["state"], v["independent_groups"], v["contradicting"]) == ("supported", {"supporting": 2, "contradicting": 1}, ["c9"])
+    c = r["contradictions"][0]
+    assert c["verdict"] is True and (c["a"]["id"], c["b"]["id"]) == ("c9", "c3")
+    assert r["freshness"]["window_seconds"] == 2678400.0
+    s = r["sources"][0]
+    assert s["retrieval_mode"] == "live" and s["cited"] is True and s["future_published_at"] == 9.0
+    assert (s["date_source"], s["source_type"]) == ("search_engine", "tertiary")
+    assert s["flags"] == {"injection": 1, "truncated": True, "js_suspected": True, "hidden_removed": 3}
+    assert r["comparison"] == {"items": ["Zig", "Rust"], "rows_total": 1, "rows": [
+        {"aspect": "safety", "A": {"text": "a", "citations": [1]}, "B": {"text": "b", "citations": [2]}}]}
+    assert r["methodology_rows"] == 2 and r["set_aside_count"] == 2 and r["table"] is True
+    assert r["sense"] == {"label": "the programming language", "note": "NeuroSF note: n."}
+    assert r["monitoring"] == {"below_threshold": True, "decision": "answer", "sufficiency": {"enough": False, "why": ["one group"]}}
+    x = r["reasoning"]
+    assert (x["status"], x["abstained"], x["gaps"], x["rejected_count"]) == ("model", True, ["An independent measurement."], 2)
+    assert x["answer"][0]["states"] == ["temporally_unresolved"] and x["answer"][0]["hedged"] and x["answer"][0]["insufficiency"]
+    text = json.dumps(r)
+    assert r["answered_from_memory"] is True       # the phone already reads it in the lead; the knowledge ids stay
+    for private in ("secret rejected text", "knowledge_ids", "consolidation", "context_pack",
+                    "secretkey", "\"tokens\"", "\"score\""):
+        assert private not in text, private
+    # an old or bare report: every added field has its empty value, nothing raises
+    bare = phone_report({"answer": []})
+    assert bare["findings"] == [] and bare["comparison"] is None and bare["monitoring"] is None and bare["sense"] is None
+    assert bare["totals"]["answer"] == 0 and bare["totals"]["findings"] is None and bare["table"] is False
+    assert bare["answered_from_memory"] is False
+
+
+def test_every_claim_state_reaches_the_phone():
+    """LIVING S2a review M3: the phone's sentence states came through a fixed list that dropped conflicting,
+    temporally_unresolved and not_evaluated. The list is now derived from webcortex/claims.py VerificationState; a
+    state added there and not passed here fails this test."""
+    from neuroscifi.pocket.server import claim_states, phone_report
+    from neuroscifi.webcortex import claims
+    assert set(claims.VERIFICATION_STATES) <= set(claim_states())
+    for value in [s.value for s in claims.VerificationState] + ["corroborated", "single_source", "contested"]:
+        raw = {"answer": [], "sources": [], "reasoning": {"generated_by": "model:m", "status": "model", "answer": [
+            {"text": "One sentence.", "citations": [1], "claims": ["C1"], "states": {"C1": value}}]}}
+        assert phone_report(raw)["reasoning"]["answer"][0]["states"] == [value], value
+    raw["reasoning"]["answer"][0]["states"] = {"C1": "<b>bogus</b>"}
+    assert phone_report(raw)["reasoning"]["answer"][0]["states"] == []
 
 
 def test_pocket_private_data_rules_are_the_sparks_own():

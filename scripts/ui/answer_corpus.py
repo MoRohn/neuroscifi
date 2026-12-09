@@ -193,6 +193,31 @@ def bench(quick: bool):
     return rows
 
 
+def cut_notes(rows) -> int:
+    """REVIEW_S2B1 M1: every rules note of the corpus's console reports, as voice (300 characters) and Pocket (600)
+    cut it, is the whole note, its leading whole sentences followed by NOTE_MORE, or NOTE_SHORT; raises otherwise.
+    Returns how many notes were checked."""
+    from neuroscifi.webcortex.reasoning import NOTE_MORE, NOTE_SHORT, cut_note
+    checked = 0
+    for row in rows:
+        result = (row.get("console") or {}).get("result")
+        reasoning = result.get("reasoning") if isinstance(result, dict) else None
+        note = reasoning.get("note") if isinstance(reasoning, dict) else None
+        if not isinstance(note, dict) or not isinstance(note.get("text"), str):
+            continue
+        whole = " ".join(note["text"].split())
+        for limit in (300, 600):
+            said = cut_note(whole, limit)
+            if said in (whole, NOTE_SHORT):
+                continue
+            kept = said[:-len(NOTE_MORE) - 1]
+            if not (len(said) <= limit and said.endswith(" " + NOTE_MORE) and whole.startswith(kept)
+                    and re.search(r"[.!?][\"'»)\]]*$", kept) and re.match(r"\s+[\"'«(\[]?[A-Z]", whole[len(kept):])):
+                raise AssertionError(f"a note cut inside a sentence at {limit}: {row['where']}: {said!r}")
+        checked += 1
+    return checked
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("out")
@@ -209,6 +234,7 @@ def main(argv=None) -> int:
         rows.append(item | {"console": task, "pocket": {"objective": task["objective"], "mode": item["mode"],
                                                          "status": "completed", "report": phone_report(report)}})
     rows += bench(args.quick)
+    print(f"notes cut by voice (300) and Pocket (600), each after a whole sentence: {cut_notes(rows)}")
     (out / "corpus.json").write_text(json.dumps(rows, default=str))
     subprocess.run(["node", str(ROOT / "scripts" / "ui" / "answer_corpus.mjs"), str(out)], check=True)
     print(f"{len(rows)} reports; see {out / 'table.md'}")

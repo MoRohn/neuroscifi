@@ -107,10 +107,11 @@ function generatedBy(x) {
 //                                         conflicting, temporally_unresolved, not_evaluated (reasoning.py claim_state
 //                                         normalises a sentence's states to these)
 //   verdict.label                         claims.py STATE_TO_LEGACY: supported, disputed, contested, insufficient
-//   Pocket's reasoning.answer[].states[]  the states filtered through pocket/server.py CLAIM_STATES (corroborated,
-//                                         supported, single_source, contested, insufficient, disputed): of the
-//                                         ADR-035 states it keeps supported, disputed and insufficient; conflicting,
-//                                         temporally_unresolved and not_evaluated are dropped
+//   Pocket's reasoning.answer[].states[]  since LIVING S2b-1 every ADR-035 state and the legacy labels
+//                                         (pocket/server.py claim_states, derived from claims.py); a Pocket answer
+//                                         saved before (its reasoning has no "status") went through a fixed list that
+//                                         kept supported, disputed and insufficient only (POCKET_KEEPS): there
+//                                         conflicting, temporally_unresolved and not_evaluated may have been dropped
 // Legacy sentence states (contested, single_source) are read as legacy readings only; the guard no longer writes them.
 const CLUSTER_STATUSES = new Set(['corroborated', 'single_source', 'contested', 'insufficient', 'provisional']);
 const CLAIM_STATES = new Set(['supported', 'disputed', 'insufficient', 'conflicting', 'temporally_unresolved', 'not_evaluated']);
@@ -199,9 +200,9 @@ function consoleFacts(task) {
   const answer = list(get(r, 'answer'));
   if (x === undefined || x === null) {
     f.model = { by: 'absent', name: null, status: 'absent', sentences: [], note: null, unanswered: null, abstained: false,
-      gaps: [], rejected: 0 };
+      gaps: [], rejected: 0, period: null };
   } else if (!isObj(x)) {
-    f.model = { by: U, name: null, status: U, sentences: U, note: null, unanswered: null, abstained: U, gaps: U, rejected: U };
+    f.model = { by: U, name: null, status: U, sentences: U, note: null, unanswered: null, abstained: U, gaps: U, rejected: U, period: U };
   } else {
     const sentences = list(get(x, 'answer'));
     const rejected = list(get(x, 'rejected'));
@@ -216,6 +217,7 @@ function consoleFacts(task) {
       abstained: get(x, 'abstained') === true,
       gaps: texts((list(get(x, 'gaps')) === U ? U : list(get(x, 'gaps')).map((g) => get(g, 'text'))), 20),
       rejected: rejected === U ? U : rejected.length,
+      period: windowOf(get(x, 'period')),
     };
   }
   f.lead = lead(answer);
@@ -234,27 +236,10 @@ function consoleFacts(task) {
       state: state === null ? null : VERDICT_STATES.has(state) ? state : U,
       statement: text(get(v, 'statement'), 600) ?? '', citations: cites(get(v, 'citations')), groups };
   }
-  f.contradictions = contradictionsOf(get(r, 'contradictions'));
-  // a contradiction bears on the checked claim when it says so (verdict: true) or when one of its sides is a claim the
-  // verdict counts against the claim (verdict.contradicting; S-09 lists such a claim once, possibly in an ordinary
-  // contradiction: REVIEW_S2A m2)
-  const against = isObj(v) && Array.isArray(get(v, 'contradicting')) ? new Set(get(v, 'contradicting').filter((x) => typeof x === 'string' || Number.isInteger(x))) : null;
-  if (against && f.contradictions !== U) {
-    const raw = list(get(r, 'contradictions')).filter(isObj).slice(0, 40);
-    f.contradictions.forEach((c, i) => {
-      if (['a', 'b'].some((s) => against.has(get(get(raw[i], s), 'id')))) c.aboutClaim = true;
-    });
-  }
-  const c = get(r, 'comparison');
-  if (c === undefined || c === null) f.comparison = null;
-  else if (!isObj(c) || !Array.isArray(get(c, 'items')) || list(get(c, 'rows')) === U) f.comparison = U;
-  else {
-    const [a, b] = get(c, 'items');
-    const cell = (y) => (isObj(y) ? { text: text(get(y, 'text'), 1000) ?? '', citations: cites(get(y, 'citations')) } : null);
-    f.comparison = { a: text(a, 200) ?? '', b: text(b, 200) ?? '',
-      rows: get(c, 'rows').filter(isObj).slice(0, 40).map((row) => ({ aspect: text(get(row, 'aspect'), 200) ?? '',
-        A: cell(get(row, 'A')), B: cell(get(row, 'B')) })) };
-  }
+  const contradictions = list(get(r, 'contradictions'));
+  f.contradictions = contradictionsOf(contradictions);
+  aboutTheClaim(f, v, contradictions);
+  f.comparison = comparisonOf(get(r, 'comparison'), false);
   const m = list(get(r, 'methodology'));
   f.methodology = m === U ? U : m.length;
   const mem = get(r, 'memory');
@@ -293,15 +278,52 @@ function consoleFacts(task) {
       verdict: text(get(get(caution, 'verdict'), 'text'), 600) } : U;
   const k = get(r, 'consolidation');
   f.review = isObj(k) && Array.isArray(get(k, 'provisional')) ? get(k, 'provisional').length : 0;
-  // answer monitoring (webcortex/monitoring.py assess): weak when below its threshold, or its sufficiency check says
-  // the evidence is not enough, or selective answering decided so
-  const mon = get(r, 'monitoring');
-  f.monitor = mon === undefined || mon === null ? null : !isObj(mon) ? U : {
-    weak: get(mon, 'below_threshold') === true || get(mon, 'decision') === 'not_enough_evidence' || get(get(mon, 'sufficiency'), 'enough') === false,
-    why: texts(get(get(mon, 'sufficiency'), 'why'), 5, 300) };
+  f.monitor = monitorOf(get(r, 'monitoring'));
   // a dependency or change check: the table is the content
   f.table = [get(r, 'dependencies'), get(r, 'change')].some((x) => x !== undefined && x !== null);
   return f;
+}
+
+// a contradiction bears on the checked claim when it says so (verdict: true) or when one of its sides is a claim the
+// verdict counts against the claim (verdict.contradicting; S-09 lists such a claim once, possibly in an ordinary
+// contradiction: REVIEW_S2A m2). `raw` is the report's own list, in the order contradictionsOf read it.
+function aboutTheClaim(f, v, raw) {
+  const against = isObj(v) && Array.isArray(get(v, 'contradicting')) ? new Set(get(v, 'contradicting').filter((x) => typeof x === 'string' || Number.isInteger(x))) : null;
+  if (!against || f.contradictions === U || raw === U) return;
+  const rows = raw.filter(isObj).slice(0, 40);
+  f.contradictions.forEach((c, i) => {
+    if (['a', 'b'].some((s) => against.has(get(get(rows[i], s), 'id')))) c.aboutClaim = true;
+  });
+}
+
+// the comparison: none, its rows, or UNKNOWN; on Pocket a comparison whose rows arrived only in part is UNKNOWN
+function comparisonOf(c, pocket) {
+  if (c === undefined || c === null) return null;
+  if (!isObj(c) || !Array.isArray(get(c, 'items')) || list(get(c, 'rows')) === U) return U;
+  const rows = list(get(c, 'rows'));
+  if (pocket && (int(get(c, 'rows_total')) === null || int(get(c, 'rows_total')) > rows.length)) return U;
+  const [a, b] = get(c, 'items');
+  const cell = (y) => (isObj(y) ? { text: text(get(y, 'text'), 1000) ?? '', citations: cites(get(y, 'citations')) } : null);
+  return { a: text(a, 200) ?? '', b: text(b, 200) ?? '',
+    rows: rows.filter(isObj).slice(0, 40).map((row) => ({ aspect: text(get(row, 'aspect'), 200) ?? '',
+      A: cell(get(row, 'A')), B: cell(get(row, 'B')) })) };
+}
+
+// answer monitoring (webcortex/monitoring.py assess): weak when below its threshold, or its sufficiency check says
+// the evidence is not enough, or selective answering decided so
+function monitorOf(mon) {
+  return mon === undefined || mon === null ? null : !isObj(mon) ? U : {
+    weak: get(mon, 'below_threshold') === true || get(mon, 'decision') === 'not_enough_evidence' || get(get(mon, 'sufficiency'), 'enough') === false,
+    why: texts(get(get(mon, 'sufficiency'), 'why'), 5, 300) };
+}
+
+// reasoning.period (reasoning.py window_note, LIVING S2b-1): no accepted sentence cites a claim dated inside the period
+// the question names; null when the rule did not fire
+function windowOf(w) {
+  if (w === undefined || w === null) return null;
+  if (!isObj(w) || !text(get(w, 'text'), 300)) return U;
+  return { text: text(get(w, 'text'), 300), undated: int(get(w, 'undated')) ?? U,
+    searchDated: has(w, 'search_dated') ? int(get(w, 'search_dated')) ?? U : 0 };
 }
 
 export function factsFromPocket(task) {
@@ -312,72 +334,139 @@ export function factsFromPocket(task) {
   }
 }
 
-// Pocket's signed report (pocket/server.py phone_report): reasoning {generated_by, answer[{text, citations, states[],
-// flagged}], note, unanswered}; answer[]; verdict {label, confidence, statement, citations}; contradictions[];
-// uncertainties[]; limitations[]; freshness {class, satisfied, newest_source_at}; sources[]; caution. Everything else
-// is UNKNOWN here, the model answer's status included (V3-2).
+// Pocket's signed report (pocket/server.py phone_report). Since LIVING S2b-1 it carries, besides reasoning
+// {generated_by, answer[{text, citations, states[], flagged}], note, unanswered}, answer[], verdict {label, confidence,
+// statement, citations}, contradictions[], uncertainties[], limitations[], freshness, sources[] and caution, the facts
+// the chooser reads: reasoning {status, abstained, gaps[], rejected_count, period, answer[].hedged, .insufficiency},
+// answer[].state, findings[] {statement, citations, status, state}, verdict {state, independent_groups,
+// contradicting[]}, contradictions[] {verdict, a.id, b.id}, freshness.window_seconds, sources[] {cited, flags
+// {injection, truncated, js_suspected, hidden_removed}, future_published_at, date_source, source_type}, comparison,
+// methodology_rows, sense {label, note}, set_aside_count, monitoring, table, answered_from_memory and totals (how
+// many each capped list held). A field the report does not carry (an answer saved on a phone before S2b-1, or a field
+// never sent: the follow-up, the knowledge review) is UNKNOWN, and so is a list the phone received only in part.
 function pocketFacts(task) {
   const f = base('pocket', task);
-  f.followup = U;
+  f.followup = U;                           // never sent: the rewritten follow-up names an earlier question
   const r = get(task, 'report');
   if (!isObj(r)) {
     f.report = false;
     return f;
   }
   f.report = true;
+  const sent = (k) => has(r, k);
+  const totals = isObj(get(r, 'totals')) ? get(r, 'totals') : null;
+  // a list the phone received only in part (its total is larger than what arrived) is UNKNOWN; a shape from before
+  // S2b-1 has no totals and is read as before, as the whole list. A null total is either no list in the report (then
+  // nothing arrived) or more items than the server counts (over 1000: pocket/server.py _count), so a null total with
+  // items is UNKNOWN (REVIEW_S2B1 m4)
+  const whole = (k, l) => {
+    if (l === U || !totals) return l;
+    if (get(totals, k) === null) return l.length ? U : l;
+    const n = int(get(totals, k));
+    return n !== null && n <= l.length ? l : U;
+  };
   const x = get(r, 'reasoning');
   if (x === undefined || x === null) {
-    f.model = { by: 'absent', name: null, status: U, sentences: [], note: null, unanswered: null, abstained: U, gaps: U, rejected: U };
+    // a report with no reasoning: known as absent in the shape since S2b-1 (it has totals); a saved older shape cannot tell
+    f.model = totals ? { by: 'absent', name: null, status: 'absent', sentences: [], note: null, unanswered: null, abstained: false, gaps: [], rejected: 0, period: null }
+      : { by: 'absent', name: null, status: U, sentences: [], note: null, unanswered: null, abstained: U, gaps: U, rejected: U, period: U };
   } else if (!isObj(x)) {
-    f.model = { by: U, name: null, status: U, sentences: U, note: null, unanswered: null, abstained: U, gaps: U, rejected: U };
+    f.model = { by: U, name: null, status: U, sentences: U, note: null, unanswered: null, abstained: U, gaps: U, rejected: U, period: U };
   } else {
     const sentences = list(get(x, 'answer'));
-    f.model = { ...generatedBy(x), status: U,
+    const period = get(x, 'period');
+    f.statesCut = !has(x, 'status');         // a shape from before S2b-1 passed only some states (POCKET_KEEPS)
+    f.model = { ...generatedBy(x), status: has(x, 'status') && get(x, 'status') !== null ? modelStatus(x) : U,
       sentences: sentences === U ? U : sentences.filter(isObj).slice(0, 40).map((s) => ({
         text: text(get(s, 'text'), 2000) ?? '', citations: cites(get(s, 'citations')),
         states: Array.isArray(get(s, 'states')) ? get(s, 'states').map((y) => text(y, 40)).filter(Boolean) : [],
-        hedged: U, flagged: get(s, 'flagged') === true, insufficiency: U })).filter((s) => s.text),
-      note: text(get(x, 'note'), 600), unanswered: text(get(x, 'unanswered'), 600), abstained: U, gaps: U, rejected: U };
+        hedged: has(s, 'hedged') ? bool(get(s, 'hedged')) : U, flagged: get(s, 'flagged') === true,
+        insufficiency: has(s, 'insufficiency') ? Boolean(get(s, 'insufficiency')) : U })).filter((s) => s.text),
+      note: text(get(x, 'note'), 600), unanswered: text(get(x, 'unanswered'), 600),
+      abstained: has(x, 'abstained') ? get(x, 'abstained') === true : U,
+      gaps: has(x, 'gaps') ? texts(get(x, 'gaps'), 20) : U,
+      rejected: has(x, 'rejected_count') ? int(get(x, 'rejected_count')) ?? U : U,
+      period: !has(x, 'period') ? U : windowOf(period) };
   }
-  const answer = list(get(r, 'answer'));
-  f.lead = lead(answer);
-  f.items = answerItems(answer, false);     // a status Pocket sends as "" (none in the report) is UNKNOWN
-  f.findings = U;                           // Pocket sends no findings[]
+  const answer = whole('answer', list(get(r, 'answer')));
+  f.lead = lead(list(get(r, 'answer')));        // the count sentence comes first, so a capped list still has it
+  // an item's state is sent since S2b-1 (null: the report had no verification for it); before, it is UNKNOWN; a
+  // status Pocket sends as "" (none in the report) is UNKNOWN
+  f.items = answer === U ? U : answer.filter((a) => !isCount(a)).slice(0, 200).map((a) => {
+    if (typeof a === 'string') return { text: text(a, 2000) ?? '', citations: [], status: U, state: U };
+    if (!isObj(a)) return null;
+    return { text: text(get(a, 'text'), 2000) ?? '', citations: cites(get(a, 'citations')), status: statusOf(a), state: pocketState(a) };
+  }).filter((a) => a && a.text);
+  f.findings = sent('findings') ? whole('findings', list(get(r, 'findings'))) : U;
+  if (f.findings !== U) {
+    f.findings = f.findings.filter(isObj).slice(0, 200).map((a) => ({ text: text(get(a, 'statement'), 2000) ?? '',
+      citations: cites(get(a, 'citations')), status: statusOf(a), state: pocketState(a) })).filter((a) => a.text);
+  }
   const v = get(r, 'verdict');
   if (v === undefined || v === null) f.verdict = null;
   else if (!isObj(v)) f.verdict = U;
   else {
     const label = text(get(v, 'label'), 40);
-    f.verdict = { label: label !== null && VERDICT_LABELS.has(label) ? label : U, state: U,
-      statement: text(get(v, 'statement'), 600) ?? '', citations: cites(get(v, 'citations')), groups: U };
+    const g = get(v, 'independent_groups');
+    const groups = isObj(g) && int(get(g, 'supporting')) !== null && int(get(g, 'contradicting')) !== null
+      ? { supporting: get(g, 'supporting'), contradicting: get(g, 'contradicting') } : U;
+    f.verdict = { label: label !== null && VERDICT_LABELS.has(label) ? label : U, state: pocketState(v),
+      statement: text(get(v, 'statement'), 600) ?? '', citations: cites(get(v, 'citations')), groups };
   }
-  f.contradictions = contradictionsOf(get(r, 'contradictions'));
-  f.comparison = U;
-  f.methodology = U;
-  f.memory = U;
-  f.uncertainties = texts(get(r, 'uncertainties'), 40);
-  f.limitations = texts(get(r, 'limitations'), 40);
+  const contradictions = whole('contradictions', list(get(r, 'contradictions')));
+  f.contradictions = contradictionsOf(contradictions);
+  aboutTheClaim(f, v, contradictions);
+  const c = get(r, 'comparison');
+  f.comparison = !sent('comparison') ? U : comparisonOf(c, true);
+  f.methodology = !sent('methodology_rows') ? U : get(r, 'methodology_rows') === null ? 0 : int(get(r, 'methodology_rows')) ?? U;
+  f.memory = sent('answered_from_memory') ? bool(get(r, 'answered_from_memory')) : U;
+  f.uncertainties = whole('uncertainties', texts(get(r, 'uncertainties'), 40));
+  f.limitations = whole('limitations', texts(get(r, 'limitations'), 40));
   // phone_report always sends freshness, {class: "", satisfied: false} when the report had none (pocket/server.py
-  // :527); Pocket's own view shows freshness only with a class (research-ui.mjs show()), and so does this
+  // phone_report); Pocket's own view shows freshness only with a class (research-ui.mjs show()), and so does this
   const fresh = get(r, 'freshness');
   f.freshness = isObj(fresh) && get(fresh, 'class') === '' ? null : freshnessOf(fresh);
   f.live = has(r, 'live') ? bool(get(r, 'live')) : U;
-  const sources = list(get(r, 'sources'));
-  f.sources = sources === U ? U : sources.filter(isObj).slice(0, 200).map((s) => ({
-    n: int(get(s, 'n'), 1, 10000), title: text(get(s, 'title'), 300) ?? '', url: text(get(s, 'url'), 2000) ?? '',
-    domain: text(get(s, 'domain'), 255) ?? '', dated: has(s, 'published_at') ? isDate(get(s, 'published_at')) : U,
-    mode: text(get(s, 'retrieval_mode'), 20) ?? U, cited: U, injection: U, truncated: U, future: U, searchDate: U,
-    tertiary: U, js: U, hidden: U }));
-  f.sense = U;
-  f.setAside = U;
+  const sources = whole('sources', list(get(r, 'sources')));
+  f.sources = sources === U ? U : sources.filter(isObj).slice(0, 200).map((s) => {
+    const flags = get(s, 'flags');
+    const flag = (k) => (isObj(flags) && has(flags, k) ? get(flags, k) : undefined);
+    const now = has(s, 'cited');             // the fields S2b-1 added come together; an older shape has none
+    return {
+      n: int(get(s, 'n'), 1, 10000), title: text(get(s, 'title'), 300) ?? '', url: text(get(s, 'url'), 2000) ?? '',
+      domain: text(get(s, 'domain'), 255) ?? '', dated: has(s, 'published_at') ? isDate(get(s, 'published_at')) : U,
+      mode: text(get(s, 'retrieval_mode'), 20) ?? U,
+      cited: now ? bool(get(s, 'cited')) : U,
+      injection: !isObj(flags) ? U : int(flag('injection')) ?? U,
+      truncated: !isObj(flags) ? U : flag('truncated') === true,
+      future: now ? get(s, 'future_published_at') !== null && get(s, 'future_published_at') !== undefined : U,
+      searchDate: now ? get(s, 'date_source') === 'search_engine' : U,
+      tertiary: now ? get(s, 'source_type') === 'tertiary' : U,
+      js: !isObj(flags) ? U : flag('js_suspected') === true,
+      hidden: !isObj(flags) ? U : int(flag('hidden_removed')) ?? 0,
+    };
+  });
+  const sense = get(r, 'sense');
+  f.sense = !sent('sense') ? U : sense === null ? null
+    : isObj(sense) ? { label: text(get(sense, 'label'), 200) ?? '', note: text(get(sense, 'note'), 600) } : U;
+  f.setAside = sent('set_aside_count') ? int(get(r, 'set_aside_count')) ?? U : U;
   const caution = get(r, 'caution');
   f.caution = caution === undefined || caution === null ? { answer: [], verdict: null }
     : isObj(caution) ? { answer: (Array.isArray(get(caution, 'answer')) ? get(caution, 'answer') : []).map((y) => text(y, 600)),
       verdict: text(get(caution, 'verdict'), 600) } : U;
-  f.review = U;
-  f.monitor = U;
-  f.table = U;
+  f.review = U;                             // never sent: the knowledge review is the owner's
+  f.monitor = sent('monitoring') ? monitorOf(get(r, 'monitoring')) : U;
+  f.table = sent('table') ? bool(get(r, 'table')) : U;
   return f;
+}
+
+// an ADR-035 state as Pocket sends it: null (the report had none for it), a known state, else UNKNOWN; a field not
+// sent (an older shape) is UNKNOWN
+function pocketState(a) {
+  if (!has(a, 'state')) return U;
+  const s = get(a, 'state');
+  if (s === null) return null;
+  return typeof s === 'string' && CLAIM_STATES.has(s) ? s : U;
 }
 
 // ---- the chooser (V2-5 as amended by V3-2) ---------------------------------------------------------------------------
@@ -413,15 +502,21 @@ const MAX_BLOCKS = 80;
 //                             "Cancelled before claims were extracted ..." (synthesis.py, orchestrator.py W-21)
 //   reasoning.answer[].insufficiency  reasoning.py insufficiency(): the sentence is one caveat ("the evidence does
 //                             not establish ...") about the question
+//   reasoning.period          reasoning.py window_note (LIVING S2b-1): the question names a period and no accepted
+//                             sentence cites a claim dated inside it (a claim's event date is the first date in its
+//                             sentence, so a correct answer can be flagged: docs/mcs/KNOWN_LIMITATIONS.md 11)
 // (a weak answer monitor is the weak-evidence rule; a rejected or abstained model answer is model-answer-not-used)
-// reasoning.note has two writers (REVIEW_S2A TR1): reasoning.py verdict_note ("... does not establish ..."), written
-// only when verdict.state is insufficient or not_evaluated, and orchestrator.py _sense_note, which appends sense.note
-// to it or writes sense.note alone (an informing note: which sense of a name was answered). 'not-established' when the
-// verdict note is in it, 'sense' when the note is the sense note alone, null for no note, UNKNOWN when this source
-// cannot tell (Pocket: its verdict label insufficient also stands for temporally_unresolved, and it has no sense).
+// reasoning.note has three writers: reasoning.py verdict_note ("... does not establish ..."), written only when
+// verdict.state is insufficient or not_evaluated; reasoning.py window_note, which appends its words (and is also
+// reasoning.period); and orchestrator.py _sense_note, which appends sense.note or writes it alone (an informing note:
+// which sense of a name was answered; REVIEW_S2A TR1). 'not-established' when a verdict note or the window words are
+// in it, 'sense' when the note is the sense note alone, null for no note, UNKNOWN when this source cannot tell (a
+// Pocket answer saved before S2b-1: its verdict label insufficient also stands for temporally_unresolved, and it has
+// no sense).
 function noteKind(f) {
   const note = isObj(f.model) ? f.model.note : null;
   if (!note) return null;
+  if (isObj(f.model.period)) return 'not-established';
   if (isObj(f.sense) && f.sense.note && note === f.sense.note) return 'sense';
   const v = f.verdict;
   if (v === U) return U;
@@ -434,7 +529,7 @@ const NO_ANSWER_LEAD =/^(?:Notable statements: the request asks no question|No u
 const NOTHING_USABLE = /^No claim relevant to the question could be extracted|^No source was read, so no claim|^Cancelled before claims were extracted/;
 // the claim states a lead sentence may not rest on in a light form (lead decision on B1)
 const DOUBTFUL = ['disputed', 'insufficient', 'not_evaluated'];
-const keptOn = (f) => (f.source === 'pocket' ? POCKET_KEEPS : null);
+const keptOn = (f) => (f.source === 'pocket' && f.statesCut !== false ? POCKET_KEEPS : null);
 const RULES = Object.freeze([
   ['no-report', 'document', (f) => f.report !== true],
   ['model-answer-not-used', 'document', (f) => {
@@ -449,12 +544,13 @@ const RULES = Object.freeze([
     const m = f.model;
     const note = noteKind(f);
     if (m.unanswered || note === 'not-established') return true;     // reasoning.unanswered, a verdict note
-    if (note === U) return U;
+    if (isObj(m.period)) return true;                                 // reasoning.period: nothing dated in the period
     if (f.lead && NO_ANSWER_LEAD.test(f.lead)) return true;          // the count sentence says nothing was answered
     if (Array.isArray(f.limitations) && f.limitations.some((x) => NOTHING_USABLE.test(x))) return true;
     const said = Array.isArray(m.sentences) ? m.sentences : [];
     if (said.some((s) => s.insufficiency === true)) return true;      // a model sentence that is one caveat
-    return !Array.isArray(f.limitations) || !Array.isArray(m.sentences) || said.some((s) => s.insufficiency === U) ? U : false;
+    return note === U || m.period === U || !Array.isArray(f.limitations) || !Array.isArray(m.sentences)
+      || said.some((s) => s.insufficiency === U) ? U : false;
   }],
   ['scientific-methodology', 'document', (f) => {
     if (f.kind === U || f.methodology === U) return U;
@@ -635,6 +731,7 @@ export const CAUTIONS = Object.freeze([
       const pool = citedSources(f);
       if (pool !== U && pool.some((s) => s.mode === 'cache')) return count(pool.filter((s) => s.mode === 'cache').length || 1);
       if (f.live === false && pool !== U && pool.length) return count(1);
+      if (pool !== U && pool.some((s) => s.mode === U)) return U;     // a source read in a way not said (REVIEW_S2B1 m8)
       return f.live === U || pool === U ? U : null;
     } },
   { id: 'single-source', fold: 'never', words: 'Part of this answer rests on a single source.',
@@ -651,6 +748,15 @@ export const CAUTIONS = Object.freeze([
   { id: 'weak-evidence', fold: 'never', words: 'The answer check found that the evidence read is not enough for a confident answer.',
     fields: ['monitoring.below_threshold', 'monitoring.decision', 'monitoring.sufficiency.enough', 'monitoring.sufficiency.why'],
     test: (f) => (f.monitor === U || f.monitor === undefined ? U : f.monitor && f.monitor.weak ? count(1, f.monitor.why === U ? [] : f.monitor.why) : null) },
+  // LIVING S2b-1 (reader case 15): the question names a period and the answer rests on nothing dated inside it
+  { id: 'outside-period', fold: 'never', words: 'Nothing this answer rests on is dated within the period the question asks about.',
+    fields: ['reasoning.period.text', 'reasoning.period.undated', 'reasoning.period.search_dated'], test: (f) => {
+      const w = isObj(f.model) ? f.model.period : U;
+      if (w === U || w === undefined) return U;
+      if (w === null) return null;
+      return count(1, [w.text, w.undated === U ? null : w.undated ? `${plural(w.undated, 'statement is', 'statements are')} undated` : null,
+        w.searchDated === U ? null : w.searchDated ? `${plural(w.searchDated, 'statement is', 'statements are')} dated only by a search engine` : null]);
+    } },
   { id: 'insufficient', fold: 'never', words: 'The evidence for part of this answer is insufficient.',
     fields: ['answer[].status', 'findings[].status', 'answer[].verification.state', 'findings[].verification.state',
       'reasoning.answer[].states', 'reasoning.answer[].insufficiency'],
@@ -817,6 +923,8 @@ export const NOT_CAUTIONS = Object.freeze({
   'reasoning.generated_by': 'who wrote the answer: it decides the form (model-answer-not-used)', 'reasoning.label': 'a fixed label',
   'reasoning.reason': 'the technical reason behind reasoning.status, under How this was made',
   'reasoning.unanswered.by': 'who wrote the note (rules)', 'reasoning.note.by': 'as unanswered.by', 'reasoning.gaps[].by': 'who named the gap',
+  'reasoning.period.by': 'as unanswered.by', 'reasoning.period.window_seconds': 'the period; its words are the text',
+  'reasoning.period.claims': 'how many claims the answer rests on; the doubt is the text',
   'reasoning.rejected[].text': 'a refused sentence, never shown as an answer', 'reasoning.rejected[].reasons': 'why it was refused',
   ...each(['reasoning.critique.judged', 'reasoning.critique.reason', 'reasoning.critique.restatements', 'reasoning.critique.status'], 'how the self-check ran; a flag it raised is reasoning.answer[].flag'),
   ...each(['reasoning.usage.answer_tokens_per_second', 'reasoning.usage.calls', 'reasoning.usage.completion_tokens', 'reasoning.usage.first_token_ms',
@@ -992,7 +1100,7 @@ function trustOf(f, applies, unknown) {
       : pool && pool.length > 1 ? 'no-disagreement-found' : pool && pool.length === 1 ? 'one-source' : 'none-read';
   // from the cache when a source read says so or the report says it was not live (the second read, case 09 on Pocket)
   const retrieval = !pool || f.live === U ? U : !pool.length ? 'none-read'
-    : pool.some((s) => s.mode === 'cache') || f.live === false ? 'cache' : 'live';
+    : pool.some((s) => s.mode === 'cache') || f.live === false ? 'cache' : pool.some((s) => s.mode === U) ? U : 'live';
   const m = isObj(f.model) ? f.model : {};
   const written = m.by === 'model' && Array.isArray(m.sentences) && m.sentences.length && m.status !== U ? 'model'
     : m.by === U ? U : m.by === 'model' && m.status === U ? U : 'quoted';

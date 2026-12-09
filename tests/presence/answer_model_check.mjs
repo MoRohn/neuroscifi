@@ -47,11 +47,54 @@ function report(extra = {}) {
     ...extra,
   };
 }
+// reasoning.py window_note: the question names a period and nothing the answer rests on is dated inside it
+const WINDOW = { text: 'NeuroSF note: no sentence of this answer rests on a statement dated within the period the question asks about (the last 31 days).',
+  by: 'rules', window_seconds: 2678400, claims: 1, undated: 0 };
 const task = (r, extra = {}) => ({ id: ID, objective: r?.question ?? 'q', mode: r?.mode ?? 'quick_lookup', status: 'completed', result: r, ...extra });
 
-// pocket/server.py phone_report and task_detail, restated for the fields this module reads (tested against the real
-// server in tests/presence/test_answer_model.py)
+// pocket/server.py phone_report and task_detail as they are since LIVING S2b-1, restated for the fields this module
+// reads (tested against the real server in tests/presence/test_answer_model.py)
+const STATES = ['supported', 'disputed', 'insufficient', 'conflicting', 'temporally_unresolved', 'not_evaluated'];
+const stateOf = (v) => (STATES.includes(v?.state) ? v.state : null);
+const count = (l) => (Array.isArray(l) ? l.length : null);
 function pocketOf(t) {
+  const old = oldPocketOf(t).report;
+  const r = t.result;
+  const x = r.reasoning;
+  const model = typeof x?.generated_by === 'string' && x.generated_by.startsWith('model:');
+  const STATUSES = ['model', 'rejected', 'degraded', 'not_configured', 'disabled', 'no_evidence', 'unavailable', 'unauthorised', 'error'];
+  return { id: t.id, objective: t.objective, status: t.status, stage: null, mode: t.mode, report: { ...old,
+    reasoning: x ? { ...old.reasoning,
+      answer: model ? x.answer.map((s, i) => ({ ...old.reasoning.answer[i], hedged: s.hedged === true, insufficiency: s.insufficiency === true })) : [],
+      status: STATUSES.includes(x.status) ? x.status : null, abstained: x.abstained === true,
+      gaps: (x.gaps ?? []).map((g) => g.text).filter(Boolean), rejected_count: count(x.rejected),
+      period: x.period ? { text: x.period.text, window_seconds: x.period.window_seconds, undated: x.period.undated } : null } : null,
+    answer: r.answer.map((a, i) => ({ ...old.answer[i], copies: a.copies ?? null, independent_sources: a.independent_sources ?? null, state: stateOf(a.verification) })),
+    verdict: r.verdict ? { ...old.verdict, state: stateOf(r.verdict),
+      independent_groups: r.verdict.independent_groups ? { ...r.verdict.independent_groups } : null,
+      contradicting: (r.verdict.contradicting ?? []).filter((y) => typeof y === 'string') } : null,
+    contradictions: r.contradictions.map((c) => ({ reason: c.reason, assessment: c.assessment, verdict: c.verdict === true,
+      a: { text: c.a.text, citation: c.a.citation, id: c.a.id ?? null }, b: { text: c.b.text, citation: c.b.citation, id: c.b.id ?? null } })),
+    freshness: { ...old.freshness, window_seconds: r.freshness?.window_seconds ?? null },
+    sources: r.sources.map((s, i) => ({ ...old.sources[i], cited: typeof s.cited === 'boolean' ? s.cited : null,
+      flags: { injection: count(s.flags?.injection), truncated: Boolean(s.flags?.truncated || s.flags?.truncated_extraction),
+        js_suspected: Boolean(s.flags?.js_suspected), hidden_removed: s.flags?.hidden_removed ?? 0 },
+      future_published_at: s.future_published_at ?? null, date_source: s.date_source === 'search_engine' ? 'search_engine' : null,
+      source_type: s.source_type === 'tertiary' ? 'tertiary' : null })),
+    findings: (r.findings ?? []).map((f) => ({ statement: f.statement, citations: f.citations, status: f.status, state: stateOf(f.verification) })),
+    totals: Object.fromEntries(['answer', 'contradictions', 'uncertainties', 'limitations', 'sources', 'findings'].map((k) => [k, count(r[k])])),
+    comparison: r.comparison && r.comparison.items?.length === 2 ? { items: r.comparison.items, rows: r.comparison.rows, rows_total: r.comparison.rows.length } : null,
+    methodology_rows: count(r.methodology),
+    sense: r.sense ? { label: r.sense.label ?? r.sense.sense, note: r.sense.note ?? null } : null,
+    set_aside_count: Object.keys(r.set_aside ?? {}).length + (r.sense?.set_aside ?? []).length,
+    monitoring: r.monitoring ? { below_threshold: r.monitoring.below_threshold === true, decision: r.monitoring.decision ?? null,
+      sufficiency: { enough: typeof r.monitoring.sufficiency?.enough === 'boolean' ? r.monitoring.sufficiency.enough : null, why: r.monitoring.sufficiency?.why ?? [] } } : null,
+    table: r.dependencies != null || r.change != null,
+    answered_from_memory: r.memory?.answered_from_memory === true,
+  } };
+}
+// the shape a phone saved before S2b-1 (its vault keeps the report as it arrived)
+function oldPocketOf(t) {
   const r = t.result;
   const x = r.reasoning;
   const model = typeof x?.generated_by === 'string' && x.generated_by.startsWith('model:');
@@ -69,7 +112,7 @@ function pocketOf(t) {
   } };
 }
 const consoleForm = (r, extra) => chooseForm(factsFromConsole(task(r, extra)));
-const pocketForm = (r) => chooseForm(factsFromPocket(pocketOf(task(r))));
+const pocketForm = (r) => chooseForm(factsFromPocket(oldPocketOf(task(r))));
 const verdict = (extra = {}) => ({ statement: 'the Varnel River is 412 km long', shape: 'value', category: 'stable', label: 'supported',
   state: 'supported', basis: 'corroboration', confidence: 0.9, citations: [1, 2], supporting: ['a', 'b'], contradicting: [],
   reasons: [], independent_groups: { supporting: 2, contradicting: 0 }, ...extra });
@@ -130,7 +173,7 @@ eq(consoleForm(report({ verdict: verdict(), reasoning: { generated_by: 'template
 // ---- V3-2: Pocket and its unknown fields -------------------------------------------------------------------------------
 
 eq(pocketForm(report()), { form: 'document', rule: 'model-answer-not-used-unknown' }, 'Pocket: the model answer status is not sent, so document');
-const pf = factsFromPocket(pocketOf(task(report())));
+const pf = factsFromPocket(oldPocketOf(task(report())));
 for (const k of ['comparison', 'methodology', 'memory', 'sense', 'setAside', 'followup', 'review']) eq(pf[k], UNKNOWN, `Pocket: ${k} is unknown`);
 eq(pf.model.status, UNKNOWN, 'Pocket: the model status is unknown');
 eq(pf.verdict, null, 'Pocket: no verdict is known as none');
@@ -153,8 +196,8 @@ eq(unknownCautions(factsFromConsole(task(report()))), [], 'the console can evalu
   // the same with no group count but a listed contradiction (contradictions[] only)
   const r2 = report({ mode: 'fact_verification', verdict: verdict({ independent_groups: { supporting: 2, contradicting: 0 } }), contradictions: [contradiction] });
   eq(compose(factsFromConsole(task(r2))).lead, 'Supported. The sources contradict each other on 1 point. Claim checked: the Varnel River is 412 km long.', 'a listed contradiction about another point is said as such');
-  eq(compose(factsFromPocket(pocketOf(task(r)))).form, 'document', 'Pocket: the same report is a document');
-  ok(ids(cautions(factsFromPocket(pocketOf(task(r))))).includes('contradictions'), 'Pocket: the contradiction is still a caution');
+  eq(compose(factsFromPocket(oldPocketOf(task(r)))).form, 'document', 'Pocket: the same report is a document');
+  ok(ids(cautions(factsFromPocket(oldPocketOf(task(r))))).includes('contradictions'), 'Pocket: the contradiction is still a caution');
 }
 { // the count sentence in answer[0] is never the answer
   const r = report();
@@ -177,7 +220,7 @@ eq(unknownCautions(factsFromConsole(task(report()))), [], 'the console can evalu
   for (const status of ['rejected', 'degraded']) {
     const r = report({ reasoning: { generated_by: 'template', status, label: 'x', reason: 'r', answer: [], rejected: [{ text: 'bad', reasons: ['cites nothing'] }],
       gaps: [], critique: null, usage: null, unanswered: { text: 'The evidence read does not establish the length.', by: 'rules' } } });
-    const p = compose(factsFromPocket(pocketOf(task(r))));
+    const p = compose(factsFromPocket(oldPocketOf(task(r))));
     eq(p.form, 'document', `Pocket: a ${status} model answer is a document`);
     if (status === 'rejected') ok(ids(p.cautions).includes('unanswered'), 'Pocket: the unanswered note is a caution');
     const c = compose(factsFromConsole(task(r)));
@@ -223,6 +266,7 @@ ok(CAUTIONS.every((c, i) => c.severity === i + 1 && typeof c.words === 'string' 
     insufficient: (r) => { r.answer[1].status = 'insufficient'; },
     'claim-disputed': (r) => { r.answer[1].verification.state = 'disputed'; },
     'weak-evidence': (r) => { r.monitoring = { below_threshold: true, decision: 'answer', sufficiency: { enough: true } }; },
+    'outside-period': (r) => { r.reasoning.period = { ...WINDOW }; },
     'retrieval-failures': (r) => { r.limitations = ['openwebsearch/brave: ERR_BAD_REQUEST: Request failed with status code 429']; },
     'temporally-unresolved': (r) => { r.answer[1].verification.state = 'temporally_unresolved'; },
     'not-evaluated': (r) => { r.verdict = verdict({ state: 'not_evaluated', label: 'insufficient' }); },
@@ -338,7 +382,7 @@ for (const [state, row] of Object.entries(STATE_ROWS)) {
   }
   { // the same on Pocket: a state its server keeps is read; a state it drops is unknown, never "does not apply"
     const r = report({ reasoning: { ...report().reasoning, answer: [hedged(state)] } });
-    const p = factsFromPocket(pocketOf(task(r)));
+    const p = factsFromPocket(oldPocketOf(task(r)));
     const kept = ['supported', 'disputed', 'insufficient'].includes(state);
     p.model.sentences[0].states = kept ? [state] : [];       // pocket/server.py CLAIM_STATES drops the others
     if (row) ok(kept ? ids(cautions(p)).includes(row) : unknownCautions(p).includes(row), `Pocket: a ${state} sentence state is ${kept ? 'read' : 'unknown'}`);
@@ -401,7 +445,7 @@ ok(!CAUTIONS.some((c) => c.id === 'monitor-weak'), 'the old monitor-weak row is 
   const strong = compose(factsFromConsole(task(report({ monitoring: { below_threshold: false, decision: 'answer', sufficiency: { enough: true } } }))));
   ok(!ids(strong.cautions).includes('weak-evidence') && strong.trust.evidence === 'not-judged-weak' && /each sentence checked/.test(strong.trust.words), 'N1: a monitor that is not weak changes nothing');
   eq(compose(factsFromConsole(task(report()))).trust.evidence, 'not-judged-weak', 'N1: no monitoring record: not judged weak');
-  eq(compose(factsFromPocket(pocketOf(task(report())))).trust.evidence, UNKNOWN, 'N1: Pocket is not sent the monitor: not known');
+  eq(compose(factsFromPocket(oldPocketOf(task(report())))).trust.evidence, UNKNOWN, 'N1: Pocket is not sent the monitor: not known');
   for (const [what, edit] of [['no weak caution', (x) => { x.cautions = x.cautions.filter((k) => k.id !== 'weak-evidence'); x.trust.cautions--; }],
     ['assurance kept', (x) => { x.trust.words = x.trust.words.replace('written by the model from the evidence', 'written by the model from the evidence, each sentence checked'); }],
     ['weakness not said', (x) => { x.trust.words = x.trust.words.replace('The answer check found the evidence not enough; ', ''); }],
@@ -445,7 +489,7 @@ ok(!CAUTIONS.some((c) => c.id === 'monitor-weak'), 'the old monitor-weak row is 
   eq(f.items.map((a) => a.text), ['q', 'r'], 'a first item that is not the count sentence is kept');
   ok(ids(cautions(f)).includes('single-source'), 'and its single-source status is a caution');
   eq(f.items[1].status, UNKNOWN, 'an item without a status: unknown');
-  const p = factsFromPocket({ id: ID, objective: 'q', status: 'completed', mode: 'quick_lookup', report: { ...pocketOf(task(report())).report,
+  const p = factsFromPocket({ id: ID, objective: 'q', status: 'completed', mode: 'quick_lookup', report: { ...oldPocketOf(task(report())).report,
     answer: [{ text: 'q', type: 'quote', citations: [1], status: 'single_source' }, { text: 'r', type: 'quote', citations: [1], status: '' }] } });
   ok(ids(cautions(p)).includes('single-source'), 'Pocket: the same');
   eq(p.items[1].status, UNKNOWN, 'Pocket: a status sent as "" is unknown');
@@ -557,6 +601,9 @@ ok(!CAUTIONS.some((c) => c.id === 'monitor-weak'), 'the old monitor-weak row is 
     'partial|task.status': [null, (r, t) => { t.status = 'cancelled'; }],
     'not-fresh|freshness.satisfied': [null, (r) => { r.freshness.satisfied = false; }],
     'not-live|live': [null, (r) => { r.live = false; }],
+    'outside-period|reasoning.period.text': [null, (r) => { r.reasoning.period = { ...WINDOW }; }],
+    'outside-period|reasoning.period.undated': [(r) => { r.reasoning.period = { ...WINDOW }; }, (r) => { r.reasoning.period.undated = 2; }],
+    'outside-period|reasoning.period.search_dated': [(r) => { r.reasoning.period = { ...WINDOW }; }, (r) => { r.reasoning.period.search_dated = 1; }],
     'weak-evidence|monitoring.below_threshold': [(r) => { r.monitoring = { below_threshold: false, decision: 'answer', sufficiency: { enough: true } }; },
       (r) => { r.monitoring.below_threshold = true; }],
     'weak-evidence|monitoring.decision': [(r) => { r.monitoring = { below_threshold: false, decision: 'answer', sufficiency: { enough: true } }; },
@@ -684,7 +731,7 @@ const senseOnly = (extra = {}) => {   // orchestrator.py _sense_note alone: a we
   for (const [what, edit] of [['unanswered', (p) => { p.report.reasoning.unanswered = 'The evidence read does not answer the question.'; }],
     ['the limitation no relevant claim', (p) => { p.report.limitations = ['No claim relevant to the question could be extracted from the sources read']; }],
     ['a Notable statements count sentence', (p) => { p.report.answer[0].text = 'Notable statements: the request asks no question, so the most informative sentences of the pages read are listed; they are not answers.'; }]]) {
-    const p = pocketOf(task(report()));
+    const p = oldPocketOf(task(report()));
     edit(p);
     const f = factsFromPocket(p);
     eq(compose(f).form, 'document', `Pocket, ${what}: document`);
@@ -707,15 +754,17 @@ const senseOnly = (extra = {}) => {   // orchestrator.py _sense_note alone: a we
     const resp = compose(factsFromConsole(task(r)));
     ok(resp.rule === 'not-answered' && ids(resp.cautions).includes('rules-note') && ids(resp.cautions).includes('word-sense'), 'TR1: a verdict note with the sense appended: document, both rows');
   }
-  { // Pocket: no sense and a verdict label only
-    const p = pocketOf(task(report()));
+  { // Pocket since S2b-1 carries the sense: a sense-only note with a good answer is a brief there too
+    const f = factsFromPocket(pocketOf(task(senseOnly())));
+    eq(chooseForm(f), { form: 'brief', rule: 'brief' }, 'TR1, Pocket: a sense-only note with a good answer: brief');
+    ok(!ids(cautions(f)).includes('rules-note') && ids(cautions(f)).includes('word-sense'), 'TR1, Pocket: the sense said once, by word-sense');
+  }
+  { // a Pocket answer saved before S2b-1: no sense and a verdict label only
+    const p = oldPocketOf(task(report()));
     p.report.reasoning.note = SENSE_NOTE;
     const f = factsFromPocket(p);
-    f.model.status = 'model';
-    f.model.sentences.forEach((s) => { s.insufficiency = false; });   // as if the server sent these two fields too
-    ok(!chooseForm(f).rule.startsWith('not-answered'), 'TR1, Pocket: a note with no insufficient verdict can only be the sense note: not this rule (a later Pocket unknown decides)');
     ok(!ids(cautions(f)).includes('rules-note'), 'TR1, Pocket: no rules-note for the sense note');
-    const pv = pocketOf(task(report({ verdict: verdict({ label: 'insufficient', state: 'insufficient' }) })));
+    const pv = oldPocketOf(task(report({ verdict: verdict({ label: 'insufficient', state: 'insufficient' }) })));
     pv.report.reasoning.note = 'NeuroSF note: the evidence read does not establish whether X.';
     const fv = factsFromPocket(pv);
     eq(compose(fv).form, 'document', 'TR1, Pocket: an insufficient verdict with a note: document');
@@ -734,7 +783,7 @@ const senseOnly = (extra = {}) => {   // orchestrator.py _sense_note alone: a we
 }
 { // 2. the trust line never says live while a cache caution applies (the reader's case 09 on Pocket: live false)
   const r = report({ live: false });
-  for (const [where, resp] of [['console', compose(factsFromConsole(task(r)))], ['Pocket', compose(factsFromPocket(pocketOf(task(r))))]]) {
+  for (const [where, resp] of [['console', compose(factsFromConsole(task(r)))], ['Pocket', compose(factsFromPocket(oldPocketOf(task(r))))]]) {
     ok(ids(resp.cautions).includes('not-live'), `${where}: live false: the cache caution`);
     ok(resp.trust.retrieval === 'cache' && !resp.trust.words.includes('read live'), `${where}: live false: the trust line says cache (${resp.trust.words})`);
     ok(validateResponse(resp).ok, `${where}: valid`);
@@ -788,8 +837,8 @@ const senseOnly = (extra = {}) => {   // orchestrator.py _sense_note alone: a we
   r15.reasoning.unanswered = { text: 'The evidence read does not answer the question.', by: 'rules' };
   const weak = report({ monitoring: { below_threshold: true, decision: 'answer', sufficiency: { enough: true } } });
   for (const [what, from, to, run, expect] of [
-    ['case 09: trust says live beside the cache caution', "pool.some((s) => s.mode === 'cache') || f.live === false ? 'cache' : 'live'",
-      "pool.some((s) => s.mode === 'cache') ? 'cache' : 'live'", (m) => m.compose(m.factsFromPocket(pocketOf(task(r09)))),
+    ['case 09: trust says live beside the cache caution', "pool.some((s) => s.mode === 'cache') || f.live === false ? 'cache'",
+      "pool.some((s) => s.mode === 'cache') ? 'cache'", (m) => m.compose(m.factsFromPocket(oldPocketOf(task(r09)))),
       (x) => x.rule !== 'invalid-response' && x.cautions.some((c) => c.id === 'not-live') && x.trust.retrieval === 'cache'],
     ['every note is read as not answered (TR1)', "if (isObj(f.sense) && f.sense.note && note === f.sense.note) return 'sense';", '',
       (m) => m.compose(m.factsFromConsole(task(senseOnly()))), (x) => x.form === 'brief' && !x.cautions.some((c) => c.id === 'rules-note')],
@@ -837,7 +886,7 @@ const full = report({ mode: 'fact_verification', verdict: verdict({ independent_
 const inputs = [undefined, null, 0, 'x', [], {}, ...Array.from({ length: 600 }, () => value(0)),
   ...Array.from({ length: 600 }, () => mutate(task(full))), ...Array.from({ length: 200 }, () => mutate(task(report()))),
   ...Array.from({ length: 200 }, () => mutate(task({ ...full, verdict: null }))),
-  ...Array.from({ length: 300 }, () => mutate(pocketOf(task(full))))];
+  ...Array.from({ length: 300 }, () => mutate(oldPocketOf(task(full))))];
 const seen = new Set();
 for (const input of inputs) {
   for (const adapt of [factsFromConsole, factsFromPocket]) {
@@ -909,6 +958,94 @@ ok(validateResponse(compose(undefined)).ok && validateResponse(compose({ schema:
   for (const word of ['Math.random', 'performance.', 'document.', 'window.', 'globalThis', 'localStorage', 'setTimeout', 'fetch(',
     'addEventListener', 'innerHTML', 'eval(', 'Function(', 'import(']) ok(!src.includes(word), `the module does not use ${word}`);
   ok(!/^import /m.test(src), 'the module imports nothing');
+}
+
+// ---- LIVING S2b-1: Pocket since its report carries the facts, and a phone's answers saved before ------------------------
+
+{ // the same report gives the same form, lead and cautions on both adapters wherever Pocket now has the fields
+  const conflicting = report();
+  conflicting.reasoning.answer[0].states = { C1: 'conflicting' };
+  const injected = report({ sources: [source(1, { flags: { ...source(1).flags, injection: ['x'] } }), source(2), source(3, { cited: false })] });
+  const cases = [
+    ['a good short answer', report()],
+    ['three sentences', report({ reasoning: { ...report().reasoning, answer: sentences(3) } })],
+    ['a supported verdict with a contradicting group', report({ mode: 'fact_verification', contradictions: [contradiction],
+      verdict: verdict({ independent_groups: { supporting: 2, contradicting: 1 }, contradicting: ['b'] }) })],
+    ['a verdict', report({ mode: 'fact_verification', verdict: verdict() })],
+    ['a comparison', report({ comparison })],
+    ['answered from memory', report({ memory: { answered_from_memory: true, knowledge_ids: ['k1'] } })],
+    ['a sense-only note', senseOnly()],
+    ['a rejected model answer', report({ reasoning: { ...report().reasoning, status: 'rejected', answer: [] } })],
+    ['a degraded model answer', report({ reasoning: { ...report().reasoning, status: 'degraded' } })],
+    ['a weak monitor', report({ monitoring: { below_threshold: true, decision: 'answer', sufficiency: { enough: true, why: [] } } })],
+    ['a conflicting sentence', conflicting],
+    ['an injected source', injected],
+    ['a period with nothing dated in it', report({ reasoning: { ...report().reasoning, note: { text: WINDOW.text, by: 'rules' }, period: { ...WINDOW } } })],
+    ['a methodology table', report({ methodology: [{ aspect: 'design', text: 'randomised', citations: [1] }] })],
+    ['set-aside sources', report({ set_aside: { 3: 'other sense' } })],
+    ['no model reasoning at all', report({ reasoning: null, generated_by: null })],
+  ];
+  for (const [what, r] of cases) {
+    const c = compose(factsFromConsole(task(r)));
+    const p = compose(factsFromPocket(pocketOf(task(r))));
+    eq([p.form, p.rule], [c.form, c.rule], `S2b-1, ${what}: Pocket chooses as the console`);
+    eq(p.lead, c.lead, `S2b-1, ${what}: the same lead`);
+    eq(ids(p.cautions), ids(c.cautions), `S2b-1, ${what}: the same cautions`);
+    eq(unknownCautions(factsFromPocket(pocketOf(task(r)))), ['followup'], `S2b-1, ${what}: only the follow-up stays unknown on Pocket`);
+  }
+  const period = compose(factsFromPocket(pocketOf(task(cases.find(([w]) => w.startsWith('a period'))[1]))));
+  eq([period.form, period.rule], ['document', 'not-answered'], 'S2b-1: nothing dated in the period: document, not answered');
+  ok(ids(period.cautions).includes('outside-period'), 'S2b-1: the period row is a caution');
+  // a list the phone received only in part: unknown, never "none"
+  const cut = pocketOf(task(report({ contradictions: [contradiction] })));
+  cut.report.contradictions = [];
+  ok(compose(factsFromPocket(cut)).rule.endsWith('-unknown') || unknownCautions(factsFromPocket(cut)).includes('contradictions'),
+    'S2b-1: contradictions cut off by the cap are not read as none');
+}
+{ // REVIEW_S2B1 m5 (A): a period with no note at all is still not answered (noteKind cannot mask the rule's own line)
+  for (const [where, adapt, shape] of [['console', factsFromConsole, task], ['Pocket', factsFromPocket, (r) => pocketOf(task(r))]]) {
+    const r = report({ reasoning: { ...report().reasoning, period: { ...WINDOW } } });
+    const f = adapt(shape(r));
+    eq(f.model.note, null, `m5 A, ${where}: the fixture has no note`);
+    eq(chooseForm(f), { form: 'document', rule: 'not-answered' }, `m5 A, ${where}: a period without a note: not answered`);
+  }
+  // (C) a malformed period is UNKNOWN (document), never "no period"
+  for (const bad of [{}, { text: 5 }, 'a period', [WINDOW], { text: '' }]) {
+    for (const [where, adapt, shape] of [['console', factsFromConsole, task], ['Pocket', factsFromPocket, (r) => pocketOf(task(r))]]) {
+      const r = report();
+      const t = shape(r);
+      (where === 'console' ? t.result : t.report).reasoning.period = bad;
+      const f = adapt(t);
+      eq(f.model.period, UNKNOWN, `m5 C, ${where}: a malformed period ${JSON.stringify(bad)} is unknown`);
+      eq(chooseForm(f), { form: 'document', rule: 'not-answered-unknown' }, `m5 C, ${where}: a malformed period: document`);
+      ok(unknownCautions(f).includes('outside-period'), `m5 C, ${where}: the period row is not known`);
+    }
+  }
+}
+{ // REVIEW_S2B1 m4: a null total (more than the server counts) with items that arrived is a partial list: unknown
+  const p = pocketOf(task(report({ contradictions: [contradiction] })));
+  p.report.totals.contradictions = null;
+  eq(factsFromPocket(p).contradictions, UNKNOWN, 'm4: a null total with items: unknown');
+  const q = pocketOf(task(report()));
+  q.report.totals.contradictions = null;
+  eq(factsFromPocket(q).contradictions, [], 'm4: a null total with no items (no list in the report): none');
+}
+{ // REVIEW_S2B1 m8: a source whose read mode is not said is not asserted live
+  const p = pocketOf(task(report()));
+  p.report.sources[0].retrieval_mode = null;
+  const f = factsFromPocket(p);
+  ok(unknownCautions(f).includes('not-live'), 'm8: an unsaid read mode: not-live is not known');
+  eq(compose(f).trust.retrieval, UNKNOWN, 'm8: the trust line does not say live');
+}
+{ // a phone's answer saved before S2b-1 (no status, no totals, no findings): still opens, as a document, nothing raises
+  for (const r of [report(), report({ mode: 'fact_verification', verdict: verdict() }), senseOnly(), report({ comparison })]) {
+    const resp = compose(factsFromPocket(oldPocketOf(task(r))));
+    eq(resp.form, 'document', 'old saved shape: a document');
+    eq(validateResponse(resp), { ok: true, problems: [] }, 'old saved shape: a valid response');
+  }
+  const old = factsFromPocket(oldPocketOf(task(report())));
+  for (const k of ['findings', 'comparison', 'methodology', 'memory', 'sense', 'setAside', 'monitor', 'table']) eq(old[k], UNKNOWN, `old saved shape: ${k} unknown`);
+  eq(old.model.period, UNKNOWN, 'old saved shape: the period unknown');
 }
 
 console.log(`answer model checks passed (${checks})`);

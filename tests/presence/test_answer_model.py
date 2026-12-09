@@ -261,34 +261,74 @@ def test_an_unlisted_key_fails_the_allow_list():
          "sources[].flags.new_flag", "verdict.newly_doubtful"]
 
 
+POCKET_FIXTURE = {"question": "q", "mode": "fact_verification", "live": True, "answer": [
+    {"text": "2 sources read.", "type": "template", "citations": [1], "confidence": None, "status": "summary"},
+    {"text": "It is 412 km long.", "type": "quote", "citations": [1, 2], "confidence": 0.9, "status": "corroborated",
+     "verification": {"state": "supported"}}],
+    "verdict": {"label": "supported", "state": "supported", "statement": "it is 412 km long", "citations": [1, 2],
+                "confidence": 0.9, "independent_groups": {"supporting": 2, "contradicting": 1}, "contradicting": ["b"]},
+    "contradictions": [{"a": {"id": "a", "text": "412", "citation": 1}, "b": {"id": "b", "text": "520", "citation": 2},
+                        "reason": "value", "assessment": "open"}],
+    "findings": [], "uncertainties": [], "limitations": [],
+    "freshness": {"class": "stable", "satisfied": True, "newest_source_at": 1.0},
+    "sources": [{"n": 1, "title": "a", "url": "http://a.example/", "domain": "a.example", "published_at": 1.0,
+                 "retrieved_at": 2.0, "retrieval_mode": "live", "cited": True,
+                 "flags": {"injection": [], "truncated": False, "js_suspected": False, "hidden_removed": 0}},
+                {"n": 2, "title": "b", "url": "http://b.example/", "domain": "b.example", "published_at": None,
+                 "retrieved_at": 2.0, "retrieval_mode": "cache", "cited": True,
+                 "flags": {"injection": ["ignore previous"], "truncated": False, "js_suspected": False, "hidden_removed": 0}}],
+    "comparison": None, "methodology": None, "sense": None, "set_aside": {},
+    "reasoning": {"generated_by": "model:m", "status": "model", "rejected": [], "gaps": [], "answer": [
+        {"text": "It is 412 km long.", "citations": [1, 2], "claims": ["C1"], "states": {"C1": "conflicting"}, "hedged": False}]}}
+# what a phone saved before LIVING S2b-1 holds for the same report: the base tree's phone_report (5266366), frozen
+OLD_POCKET_SHAPE = {
+    "live": True, "reasoning": {"generated_by": "model:m", "answer": [
+        {"text": "It is 412 km long.", "citations": [1, 2], "states": [], "flagged": False}], "note": None, "unanswered": None},
+    "answer": [{"text": "2 sources read.", "type": "template", "citations": [1], "status": "summary", "confidence": None,
+                "copies": None, "independent_sources": None},
+               {"text": "It is 412 km long.", "type": "quote", "citations": [1, 2], "status": "corroborated",
+                "confidence": 0.9, "copies": None, "independent_sources": None}],
+    "verdict": {"label": "supported", "confidence": 0.9, "statement": "it is 412 km long", "citations": [1, 2]},
+    "contradictions": [{"reason": "value", "assessment": "open", "a": {"text": "412", "citation": 1},
+                        "b": {"text": "520", "citation": 2}}],
+    "uncertainties": [], "limitations": [], "freshness": {"class": "stable", "satisfied": True, "newest_source_at": 1.0},
+    "sources": [{"n": 1, "title": "a", "url": "http://a.example/", "domain": "a.example", "published_at": 1.0,
+                 "retrieved_at": 2.0, "retrieval_mode": "live"},
+                {"n": 2, "title": "b", "url": "http://b.example/", "domain": "b.example", "published_at": None,
+                 "retrieved_at": 2.0, "retrieval_mode": "cache"}]}
+
+
+def _compose(adapter, task):
+    script = (f"const m = await import({json.dumps(MODULE.as_uri())}); const f = m.{adapter}({json.dumps(task)});"
+              "const r = m.compose(f); console.log(JSON.stringify({form: r.form, rule: r.rule, lead: r.lead,"
+              "ok: m.validateResponse(r).ok, cautions: r.cautions.map((c) => c.id), unknown: r.trust.notKnownHere,"
+              "groups: f.verdict && f.verdict.groups}));")
+    return json.loads(subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True,
+                                     timeout=60, check=True).stdout)
+
+
 def test_pocket_shapes_agree_with_the_pocket_server():
-    """The node checks restate Pocket's trimmed report (pocketOf); here the real pocket/server.py trims a full report
-    and the module's Pocket adapter reads it: the fields Pocket sends are known, the rest unknown, and the form is
-    document (V3-2)."""
+    """The node checks restate Pocket's report (pocketOf); here the real pocket/server.py trims a full report and the
+    module's two adapters read the same report: since LIVING S2b-1 Pocket gives the console's form, lead and cautions
+    (a conflicting sentence state, the verdict's groups, an injected source), and only the follow-up stays unknown."""
     from neuroscifi.pocket.server import phone_report
-    report = {"question": "q", "mode": "fact_verification", "live": True, "answer": [
-        {"text": "2 sources read.", "type": "template", "citations": [1], "confidence": None, "status": "summary"},
-        {"text": "It is 412 km long.", "type": "quote", "citations": [1, 2], "confidence": 0.9, "status": "corroborated"}],
-        "verdict": {"label": "supported", "state": "supported", "statement": "it is 412 km long", "citations": [1, 2],
-                    "confidence": 0.9, "independent_groups": {"supporting": 2, "contradicting": 1}},
-        "contradictions": [{"a": {"text": "412", "citation": 1}, "b": {"text": "520", "citation": 2}, "reason": "value",
-                            "assessment": "open"}],
-        "uncertainties": [], "limitations": [], "freshness": {"class": "stable", "satisfied": True, "newest_source_at": 1.0},
-        "sources": [{"n": 1, "title": "a", "url": "http://a.example/", "domain": "a.example", "published_at": 1.0,
-                     "retrieved_at": 2.0, "retrieval_mode": "live"},
-                    {"n": 2, "title": "b", "url": "http://b.example/", "domain": "b.example", "published_at": None,
-                     "retrieved_at": 2.0, "retrieval_mode": "cache"}],
-        "reasoning": {"generated_by": "model:m", "status": "model", "answer": [
-            {"text": "It is 412 km long.", "citations": [1, 2], "claims": ["C1"], "states": {"C1": "supported"}, "hedged": False}]}}
-    task = {"id": "0f8fad5b-d9cb-469f-a165-70867728950e", "objective": "q", "status": "completed", "mode": "fact_verification",
-            "report": phone_report(report)}
-    script = (f"const m = await import({json.dumps(MODULE.as_uri())}); const f = m.factsFromPocket({json.dumps(task)});"
-              "const r = m.compose(f); console.log(JSON.stringify({form: r.form, rule: r.rule, ok: m.validateResponse(r).ok,"
-              "cautions: r.cautions.map((c) => c.id), unknown: r.trust.notKnownHere, sentences: f.model.sentences.length,"
-              "verdict: f.verdict.label, groups: f.verdict.groups}));")
-    out = json.loads(subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True,
-                                    timeout=60, check=True).stdout)
+    head = {"id": "0f8fad5b-d9cb-469f-a165-70867728950e", "objective": "q", "status": "completed", "mode": "fact_verification"}
+    console = _compose("factsFromConsole", {**head, "result": POCKET_FIXTURE})
+    pocket = _compose("factsFromPocket", {**head, "report": phone_report(POCKET_FIXTURE)})
+    assert console["ok"] and pocket["ok"]
+    assert {k: pocket[k] for k in ("form", "rule", "lead", "cautions", "groups")} == \
+        {k: console[k] for k in ("form", "rule", "lead", "cautions", "groups")}
+    assert pocket["groups"] == {"supporting": 2, "contradicting": 1}
+    assert {"contradictions", "conflicting", "injection", "not-live", "undated"} <= set(pocket["cautions"])
+    assert pocket["unknown"] == ["followup"] and console["unknown"] == []
+
+
+def test_a_pocket_answer_saved_before_s2b1_still_opens():
+    """A phone's vault keeps the report as it arrived (pocket/web/field-ui.mjs keepFinding); an answer saved under the
+    shape before LIVING S2b-1 still composes into a valid response: a document, its missing facts unknown, never
+    read as none."""
+    head = {"id": "0f8fad5b-d9cb-469f-a165-70867728950e", "objective": "q", "status": "completed", "mode": "fact_verification"}
+    out = _compose("factsFromPocket", {**head, "report": OLD_POCKET_SHAPE})
     assert out["ok"] and (out["form"], out["rule"]) == ("document", "model-answer-not-used-unknown")
-    assert out["sentences"] == 1 and out["verdict"] == "supported" and out["groups"] == "unknown"
-    assert {"contradictions", "not-live", "undated"} <= set(out["cautions"])
+    assert out["groups"] == "unknown" and "contradictions" in out["cautions"]
     assert {"conflicting", "injection", "word-sense", "model-answer"} <= set(out["unknown"])

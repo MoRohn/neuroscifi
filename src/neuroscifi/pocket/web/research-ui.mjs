@@ -410,7 +410,7 @@ function show(t,saved=false){
       if(href){const a=node("a",title);a.href=href;a.rel="noopener noreferrer";a.target="_blank";li.append(a);}else li.append(node("span",title));
       li.append(node("small",[s.domain,day(s.published_at)?"Published "+day(s.published_at):"Undated",
         day(s.retrieved_at)?"Retrieved "+day(s.retrieved_at):null].filter(Boolean).join(" · ")));
-      li.append(node("span",s.retrieval_mode==="cache"?"From cache":"Live","badge"));
+      if(s.retrieval_mode==="cache"||s.retrieval_mode==="live")li.append(node("span",s.retrieval_mode==="cache"?"From cache":"Live","badge"));
       ol.append(li);
     }
     view.append(ol);
