@@ -522,7 +522,9 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
   // without an overlay, under reduced motion; recorded on the tree before L2a (8935a6f), re-recorded on purpose when
   // the nine activity scenes were redrawn with Neuro in them and again in its review rounds (the last: the eyes turned
   // sideways toward the object) (ADR-114, LIVING L1)
-  const BEFORE = 'e982e4575082e10ba68520c957716219d80528a5acfccef3c681015e029b60c7';
+  // Re-recorded on 2026-12-09 with the alignment's near-tie rule (geometry.mjs clearlyLess): 1266 of the 3669 slots keep
+  // exactly the same points and start at another one of them; the value is the same under Node 22 on ARM and on x86.
+  const BEFORE = 'f9f95be8bdb57750108e7235e8ae757fa73065b75fd3598e32f051717b6c61ae';
   const h = createHash('sha256');
   let n = 0;
   for (const c of [...CANONICAL_NAMES, ...SYSTEM_NAMES, ...TEMPLATES.map((x) => x.name)]) for (const size of ['indicator', 'compact', 'normal', 'expanded']) {
@@ -547,7 +549,7 @@ const pair = (setup, seconds = 2, concept = 'present', vigor = 1) => {   // two 
   // one reduced engine walked through re-plans (not instant): every composition at compact and normal, with and
   // without an overlay; digest of every drawn frame, recorded on the tree before L2a (8935a6f), re-recorded on purpose
   // for ADR-114 (LIVING L1)
-  const SEQ_BEFORE = '5615c90bab5a257daf6d99641f744ec5b1a1b48cc3666d9994a670d7a415d8f5';
+  const SEQ_BEFORE = '293cf90519e9790ae5462025c9b72323b2dd0f8ad926fa008f23f897a4cb68c8';   // re-recorded with BEFORE, 2026-12-09
   const hs = createHash('sha256');
   const r = new MotionEngine();
   r.reduced = true;

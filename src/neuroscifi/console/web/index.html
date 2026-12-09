@@ -471,6 +471,9 @@
 </section>
 
 <div id="askBar" hidden></div>
+<!-- The floating notice is inside main so that, while it shows, it is in a landmark (axe: region); it is fixed
+     to the screen, like the ask box that console.js appends here. -->
+<p id="announce" class="toast" aria-live="off"></p>
 </main>
 </div>
 <dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
@@ -479,5 +482,4 @@
   <div class="buttons"><button type="button" id="confirmCancel">Cancel</button><button type="button" class="danger" id="confirmOk">Confirm</button></div>
 </dialog>
 <footer class="foot">Owner console · loopback only</footer>
-<p id="announce" class="toast" aria-live="off"></p>
 </body></html>

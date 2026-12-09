@@ -689,6 +689,10 @@ def test_wording_and_dialog_focus(uat, new_page):
 
 def scan(page, found, name):
     page.locator("details").evaluate_all("els => els.forEach(e => e.open = true)")
+    # the answer's frame fades in when a report is drawn (ui.css answer-in): a scan in the middle of the fade reads
+    # half-transparent text as low contrast (seen on the slower CI runner, 2026-12-09), so the fade is waited out
+    page.wait_for_function("""() => [...document.querySelectorAll('.answerframe')].every(e =>
+        e.getAnimations({subtree: true}).every(a => a.playState !== 'running'))""")
     result = page.evaluate("""axe.run(document,{resultTypes:['violations']}).then(r =>
         r.violations.map(v => ({id:v.id, impact:v.impact, nodes:v.nodes.map(n => n.target.join(' ')).slice(0,5)})))""")
     bad = [v for v in result if v["impact"] in ("moderate", "serious", "critical")]

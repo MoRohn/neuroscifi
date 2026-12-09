@@ -221,9 +221,13 @@ function reversed(p) {
 
 // Re-order `next` so its points travel the shortest total distance from `current` (same point count): the best
 // cyclic start (and direction) for closed shapes, the better direction for open ones. Prevents morphs that twist.
+// A later candidate must be better by more than rounding: two starts of a symmetric outline cost the same in exact
+// arithmetic, and the last bits differ between processors (ARM and x86 chose different starts for the nine activity
+// scenes' body, 2026-12-09), so on a near-tie every machine keeps the first one.
+const clearlyLess = (c, best) => best === Infinity || c < best - 1e-9 * (1 + best);
 export function align(current, next, closed) {
   if (!current || current.length !== next.length) return next;
-  if (!closed) { const r = reversed(next); return cost(current, r) < cost(current, next) ? r : next; }
+  if (!closed) { const r = reversed(next); return clearlyLess(cost(current, r), cost(current, next)) ? r : next; }
   const n = next.length / 2 - 1;   // unique points (the last repeats the first)
   let best = next, bestCost = Infinity;
   for (const cand of [next, reversed(next)]) {
@@ -233,7 +237,7 @@ export function align(current, next, closed) {
         const j = (i + s) % n, dx = current[2 * i] - cand[2 * j], dy = current[2 * i + 1] - cand[2 * j + 1];
         c += dx * dx + dy * dy;
       }
-      if (c < bestCost) { bestCost = c; best = [cand, s]; }
+      if (clearlyLess(c, bestCost)) { bestCost = c; best = [cand, s]; }
     }
   }
   const [cand, s] = best;
