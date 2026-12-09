@@ -4,6 +4,7 @@ harness owner only with the harness's marker), at most one active candidate, the
 the storage caps of spec 15.12 (prune), and the executive's `learned-v1` before any candidate exists."""
 import json
 import re
+import sqlite3
 
 import pytest
 
@@ -99,6 +100,21 @@ def test_only_the_harness_marker_writes_the_harness_owner(db):
     assert db.execute("SELECT decided_by FROM learning_candidates").fetchone()[0] == "harness_owner"
 
 
+def test_an_adapter_is_adopted_by_the_harness_only(db):
+    """The owner's adoption refuses an adapter with a plain sentence; a harness world's simulated owner adopts it,
+    and the ledger says so at level 4 (a change of weights)."""
+    cid = eligible(db, gap(db, [("decision", decide(db))]), destination="adapter")
+    with pytest.raises(Conflict, match="an adapter candidate is tried in the practice harness only"):
+        record.activate(db, cid, T0 + 400)
+    assert record.active(db) is None and count(db, "improvement_ledger") == 0
+    with pytest.raises(sqlite3.IntegrityError):                       # nor straight through SQL
+        db.execute("UPDATE learning_candidates SET state='active', decided_by='owner', decided_at=? WHERE id=?",
+                   (T0 + 400, cid))
+    record.activate(db, cid, T0 + 410, harness=record.HARNESS_OWNER)
+    assert db.execute("SELECT level, decision, decided_by FROM improvement_ledger").fetchall() == \
+        [(4, "retain", "harness_owner")]
+
+
 def test_what_is_not_eligible_or_changes_no_response_is_never_adopted(db):
     gid = gap(db, [("decision", decide(db))])
     proposed = record.propose(db, gid, destination="procedural", payload={}, now=T0 + 300)
@@ -110,7 +126,7 @@ def test_what_is_not_eligible_or_changes_no_response_is_never_adopted(db):
     assert state(db, "learning_candidates", rejected) == "rejected"
     with pytest.raises(Conflict):
         record.activate(db, rejected, T0 + 400)
-    for destination in ("adapter", "episodic", "none"):
+    for destination in ("episodic", "none"):
         cid = eligible(db, gid, destination=destination)
         with pytest.raises(Conflict, match="not adopted by this version"):
             record.activate(db, cid, T0 + 400)
@@ -139,7 +155,7 @@ def test_hypotheses_experiments_and_policies_move_along_their_tables(db):
     with pytest.raises(ValidationError):
         record.move_hypothesis(db, hid, "held", "open", T0 + 320)
     eid = record.add_experiment(db, gid, kind="local_rl", execution="test_time_rl", design={"seed": 1},
-                                verifier="v1", budget={"decisions": 100}, now=T0 + 300)
+                                verifier="verify-v1", budget={"decisions": 100}, now=T0 + 300)
     record.start_experiment(db, eid, T0 + 301)
     with pytest.raises(Conflict):
         record.start_experiment(db, eid, T0 + 302)
@@ -177,7 +193,7 @@ def test_a_trace_is_settled_once_and_an_acts_scope_by_its_own_words(db):
         record.settle_trace(db, asked, outcome="void", source="owner", settled_at=T0 + 300, elapsed=200,
                             references_requested=0, questions_asked=1)
     acted = trace(db, decide(db, now=T0 + 110), scopes=[{"scope_digest": "a" * 16, "scope_kind": "mechanism",
-                                                         "root_digest": None, "stratum": "m", "probability": 0.9}])
+                                                         "root_digest": None, "stratum": "d.mechanism", "probability": 0.9}])
     record.close_trace(db, acted, settled_at=T0 + 200, elapsed=90, references_requested=1, questions_asked=0)
     with pytest.raises(ValidationError):
         record.settle_scope(db, acted, "a" * 16, outcome="right", at=T0 + 200)
@@ -228,8 +244,8 @@ def test_prune_keeps_traces_an_open_gap_rests_on_and_removes_the_rest_beyond_the
 def test_prune_reduces_settled_gaps_and_drops_designs_payloads_and_failed_predictions(db):
     gaps = [gap(db, [("decision", decide(db))], cause=c) for c in schema.LEARNING_CAUSES[:4]]
     for gid in gaps[:3]:
-        record.add_hypothesis(db, gid, label="x", prior=0.5, predictions={}, refutation={}, now=T0 + 300)
-        record.add_experiment(db, gid, kind="replay", execution="search", design={"seed": 1}, verifier="v1",
+        record.add_hypothesis(db, gid, label="readings_too_noisy", prior=0.5, predictions={}, refutation={}, now=T0 + 300)
+        record.add_experiment(db, gid, kind="replay", execution="search", design={"seed": 1}, verifier="verify-v1",
                               budget={}, now=T0 + 300)
         record.move_gap(db, gid, "open", "closed", T0 + 310 + gaps.index(gid))
     rejected = record.propose(db, gaps[3], destination="procedural", payload={"threshold": 1}, now=T0 + 300)
@@ -272,7 +288,7 @@ def test_prune_removes_the_oldest_uses_candidates_policies_and_experiments_beyon
         record.try_policy(db, p, trial={"gain": 0}, passed=False, now=T0 + 10)
     record.move_gap(db, gid, "open", "closed", T0 + 600)
     for i in range(3):
-        eid = record.add_experiment(db, gid, kind="test", execution="search", design={}, verifier="v1", budget={},
+        eid = record.add_experiment(db, gid, kind="test", execution="search", design={}, verifier="verify-v1", budget={},
                                     now=T0 + 600 + i)
         record.start_experiment(db, eid, T0 + 601 + i)
         record.finish_experiment(db, eid, cost={}, result={}, result_word="not_run", now=T0 + 602 + i)

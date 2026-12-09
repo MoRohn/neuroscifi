@@ -12,13 +12,21 @@ improvement_ledger row (capability LEDGER_CAPABILITY, decided_by `owner`) are wr
 one candidate per capability is active; adopting another supersedes it. A harness world's simulated owner adopts by
 the registered rule: its rows say `harness_owner`, and only a caller that passes HARNESS_OWNER may write that word.
 
+An adapter candidate (a local change of weights) is exercised by the harness only: only a caller that passes
+HARNESS_OWNER may make one active; the owner's adoption refuses it.
+
+Every word these tables hold comes from a closed list (STRATA, HYPOTHESIS_LABELS, VERIFIERS, NEXT_WORDS, EXECUTIONS,
+and JSON_WORDS for every key and string of a JSON value, besides a digest): the same lists the schema declares
+(schema.LEARNING_*), written again here so that a change of either is a change a test sees.
+
 Forgetting reaches these tables through the schema's triggers (a deleted decision, owner's question or confirmed
-change; a forgotten camera or partner), the same in a live forget and in a restore's replay of it.
+change; a forgotten camera or partner), the same in a live forget and in a restore's replay of it. A gap is opened on
+at least one trace, decision, question or change point, so that a forget always reaches it.
 invalidate_for_forget is the Python entry for a caller that forgets something the triggers do not see: it marks the
-gaps invalidated, and the trigger takes every candidate of their lineage, the active one included (no candidate is
-then active until the owner adopts another). held() and replay() carry the live file's learning rows into a restored
-copy: the copy keeps only what the live file still holds, and what the live file invalidated, rolled back or forgot
-stays so.
+gaps invalidated and clears their scope, and the trigger takes every candidate of their lineage, the active one
+included (no candidate is then active until the owner adopts another; the ledger then says `revert`, decided by
+`forget`). held() and replay() carry the live file's learning rows into a restored copy: the copy keeps only what
+the live file still holds, and what the live file invalidated, rolled back or forgot stays so.
 
 prune() enforces the storage caps of spec 15.12 (learning/config.py's `caps`). It is exported for the night step,
 which calls it; nothing here schedules it.
@@ -43,9 +51,30 @@ REF_KINDS = schema.LEARNING_REF_KINDS
 CAPABILITY = "change_response"
 LEDGER_CAPABILITY = f"learning.{CAPABILITY}"
 # The ledger level of a candidate by its destination (webcortex.strategies.LEVELS): a metacognitive change adapts
-# context, a semantic one memory, a procedural one the procedure. An adapter changes weights (level 4, never adopted
-# by this version) and an episodic or empty destination changes no response.
-LEVELS = {"metacognitive": 1, "semantic": 2, "procedural": 3}
+# context, a semantic one memory, a procedural one the procedure, an adapter weights (level 4: adopted by a harness
+# world's simulated owner only). An episodic or empty destination changes no response.
+LEVELS = {"metacognitive": 1, "semantic": 2, "procedural": 3, "adapter": 4}
+# The closed word lists (schema.LEARNING_STRATA, _HYPOTHESIS_LABELS, _VERIFIERS, _NEXT_WORDS, _EXECUTIONS,
+# _JSON_WORDS), written again: tests/learning checks that both say the same.
+REGIONS = ("a", "b", "c", "d", "d_prime")
+STRATA = ("a.camera", "a.word", "a.mechanism", "b.mechanism", "c.word", "d.camera", "d.word", "d.mechanism",
+          "d_prime.camera", "d_prime.word", "d_prime.mechanism")
+HYPOTHESIS_LABELS = ("reference_late", "threshold_too_strict", "mapping_carried_too_long", "readings_too_noisy",
+                     "reference_unreliable", "outcome_source_unreliable", "earlier_setup_missed", "world_changed")
+VERIFIERS = ("verify-v1",)
+EXECUTIONS = ("search", "memory_update", "supervised", "test_time_rl", "self_distillation")
+NEXT_WORDS = ("replay", "environment", "search", "local_rl", "teach", "test", "wait_for_outcomes")
+_JSON_KEYS = ("decisions", "updates", "cpu_seconds", "wall_seconds", "bytes", "seed", "variants", "control", "arm",
+              "prediction", "horizon", "worlds", "noise", "change_rate", "reference", "reference_reliability",
+              "factor", "onset", "cost_vector", "gain", "gain_low", "gain_high", "utility", "settled", "wrong",
+              "unrefuted", "confident_errors", "brier", "n", "share", "rate", "odds", "posterior", "verdict",
+              "threshold", "weights", "parameters", "region", "stratum", "action", "scope_kind", "loss", "steps",
+              "divergence", "sha256", "base_sha256")
+JSON_WORDS = frozenset((*_JSON_KEYS, *STRATA, *REGIONS, "camera", "word", "mechanism", "act", "observe", "ask",
+                        "test_reference", "defer", "rules-v1", "information-v1", "learned-v1", *NEXT_WORDS[:6],
+                        *EXECUTIONS, "as_predicted", "not_as_predicted", "no_difference", "not_run", "v1", "v2", "v3",
+                        "abrupt", "paired", "gradual", "available", "unavailable", "unreliable", "partner", "none"))
+_PRIMARY_REFS = ("trace", "decision", "pending", "changepoint")
 HARNESS_OWNER = object()        # the marker a harness passes to activate/rollback: its rows say `harness_owner`
 DAY = 86400.0
 _GAP_MOVES = frozenset(schema.LEARNING_GAP_TRANSITIONS)
@@ -106,12 +135,39 @@ def _count(value, what):
     return value
 
 
+def _digest_text(value):
+    return len(value) in (16, 64) and all(c in "0123456789abcdef" for c in value)
+
+
+def _closed(value, what, depth=0):
+    """Refuse a key or a string of a JSON value that is not a word of JSON_WORDS (or a digest), and nesting deeper
+    than four levels."""
+    if depth > 4:
+        raise ValidationError(f"{what} nests deeper than four levels")
+    if isinstance(value, str):
+        if value not in JSON_WORDS and not _digest_text(value):
+            raise ValidationError(f"{what} holds {value!r}, which is not one of the learning record's fixed words")
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            if not isinstance(k, str) or k not in JSON_WORDS:
+                raise ValidationError(f"{what} holds the key {k!r}, which is not one of the learning record's fixed "
+                                      "words")
+            _closed(v, what, depth + 1)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            _closed(v, what, depth + 1)
+    elif value is None:
+        raise ValidationError(f"{what} must hold numbers and fixed words only")
+
+
 def _json(value, what, kind=dict):
     """`value` (a dict or a list, of numbers and fixed words) as the canonical text the schema stores, or None."""
     if value is None:
         return None
     if not isinstance(value, kind):
         raise ValidationError(f"{what} must be a JSON {'object' if kind is dict else 'list'}")
+    if kind is dict:
+        _closed(value, what)
     try:
         text = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError):
@@ -155,7 +211,8 @@ def write_trace(db, *, epoch_digest, decision_id, state_version, horizon, stratu
         db.execute("INSERT INTO learning_traces(id,epoch_digest,decision_id,state_version,horizon,stratum,rule,"
                    "candidate_id,features,allowed,action,confidence,issued_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                    (tid, epoch_digest, _count(decision_id, "decision id"), _count(state_version, "state version"),
-                    _count(horizon, "horizon"), stratum, _word(rule, schema.LEARNING_RULES, "rule"),
+                    _count(horizon, "horizon"), _word(stratum, STRATA, "stratum"),
+                    _word(rule, schema.LEARNING_RULES, "rule"),
                     None if candidate_id is None else _id(candidate_id, "candidate", "candidate"),
                     _numbers(features, "features", 256),
                     _json({_word(k, schema.LEARNING_ACTIONS, "an allowed action"): _number(v, "a score")
@@ -167,7 +224,7 @@ def write_trace(db, *, epoch_digest, decision_id, state_version, horizon, stratu
             db.execute("INSERT INTO learning_trace_scopes(trace_id,scope_digest,scope_kind,root_digest,stratum,"
                        "probability) VALUES(?,?,?,?,?,?)",
                        (tid, scope["scope_digest"], _word(scope["scope_kind"], schema.LEARNING_SCOPE_KINDS, "scope"),
-                        scope.get("root_digest"), scope["stratum"],
+                        scope.get("root_digest"), _word(scope["stratum"], STRATA, "stratum"),
                         _number(scope["probability"], "probability", 0, 1)))
     return tid
 
@@ -227,14 +284,19 @@ def settle_scope(db, trace_id, scope_digest, *, outcome, at, final_at=None):
 def open_gap(db, *, stratum, cause, boundary, now, origin="observed", scope=None, refs=(), capability=CAPABILITY):
     """Open a gap; returns its id. `boundary`: the information boundary at opening, {"state_version", "horizon",
     "settled", "wrong"}. `scope`: None, or {"scope_digest", "scope_kind", "root_digest"} as a trace's scope.
-    `refs`: (kind, ref) pairs, added as add_ref does."""
+    `refs`: (kind, ref) pairs, added as add_ref does, at least one of them a trace, a decision, a question
+    (`pending`) or a change point: a forget of that record invalidates the gap, so no gap rests on nothing a forget
+    can reach."""
+    if not any(isinstance(r, (list, tuple)) and len(r) == 2 and r[0] in _PRIMARY_REFS for r in refs):
+        raise ValidationError("a gap rests on at least one trace, decision, question or change point")
     gid = new_id("gap")
     scope = scope or {}
     with _tx(db):
         db.execute("INSERT INTO learning_gaps(id,capability,stratum,scope_digest,scope_kind,root_digest,cause,"
                    "boundary_state_version,boundary_horizon,boundary_settled,boundary_wrong,status,origin,opened_at,"
                    "updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?)",
-                   (gid, _word(capability, schema.LEARNING_CAPABILITIES, "capability"), stratum,
+                   (gid, _word(capability, schema.LEARNING_CAPABILITIES, "capability"),
+                    _word(stratum, STRATA, "stratum"),
                     scope.get("scope_digest"), scope.get("scope_kind"), scope.get("root_digest"),
                     _word(cause, schema.LEARNING_CAUSES, "cause"),
                     *(_count(boundary[k], f"boundary {k}") for k in ("state_version", "horizon", "settled", "wrong")),
@@ -262,20 +324,23 @@ def move_gap(db, gap_id, old, new, now, *, next_word=None, next_values=None):
     extra = ", updated_at=max(updated_at, ?)", (_time(now, "now"),)
     if next_word is not None:
         extra = (extra[0] + ", next_word=?, next_values=?",
-                 extra[1] + (next_word, None if next_values is None else _numbers(next_values, "next values", 256)))
+                 extra[1] + (_word(next_word, NEXT_WORDS, "the next question"),
+                             None if next_values is None else _numbers(next_values, "next values", 256)))
     with _tx(db):
         _moved(db, "learning_gaps", gap_id, "status", old, new, _GAP_MOVES, "gap", extra)
 
 
 def invalidate_for_forget(db, gap_ids, now) -> int:
-    """Mark these gaps invalidated because what they rested on was forgotten; the schema's trigger then invalidates
-    every candidate whose lineage holds one of them, the active one included. Returns how many gaps moved."""
+    """Mark these gaps invalidated because what they rested on was forgotten, clearing their scope; the schema's
+    trigger then invalidates every candidate whose lineage holds one of them, the active one included. Returns how
+    many gaps moved."""
     ids = [_id(g, "gap", "gap") for g in gap_ids]
     moved = 0
     with _tx(db):
         for gid in ids:
             moved += db.execute("UPDATE learning_gaps SET status='invalidated', invalidated_at=max(updated_at, ?), "
-                                "updated_at=max(updated_at, ?) WHERE id=? AND status!='invalidated'",
+                                "updated_at=max(updated_at, ?), scope_digest=NULL, scope_kind=NULL, "
+                                "root_digest=NULL WHERE id=? AND status!='invalidated'",
                                 (_time(now, "now"), now, gid)).rowcount
     return moved
 
@@ -288,7 +353,7 @@ def add_hypothesis(db, gap_id, *, label, prior, predictions, refutation, now) ->
     with _tx(db):
         db.execute("INSERT INTO learning_hypotheses(id,gap_id,label,prior,predictions,refutation,status,created_at,"
                    "updated_at) VALUES(?,?,?,?,?,?,'open',?,?)",
-                   (hid, gap_id, label, _number(prior, "prior", 0, 1), _json(predictions, "predictions"),
+                   (hid, gap_id, _word(label, HYPOTHESIS_LABELS, "label"), _number(prior, "prior", 0, 1), _json(predictions, "predictions"),
                     _json(refutation, "refutation"), _time(now, "now"), now))
     return hid
 
@@ -309,7 +374,8 @@ def add_experiment(db, gap_id, *, kind, execution, design, verifier, budget, now
         db.execute("INSERT INTO learning_experiments(id,gap_id,kind,execution,design,verifier,budget,state,cycle_id,"
                    "substep,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'planned',?,?,?,?)",
                    (eid, gap_id, _word(kind, schema.LEARNING_EXPERIMENT_KINDS, "kind"),
-                    _word(execution, schema.LEARNING_EXECUTIONS, "execution"), _json(design, "design"), verifier,
+                    _word(execution, EXECUTIONS, "execution"), _json(design, "design"),
+                    _word(verifier, VERIFIERS, "verifier"),
                     _json(budget, "budget"), cycle_id, substep, _time(now, "now"), now))
     return eid
 
@@ -404,7 +470,8 @@ def _ledger(db, candidate, decision, decided_by, now):
 def activate(db, candidate_id, now, *, harness=None) -> dict:
     """Adopt a candidate: it becomes the active one for its capability (the one active before is superseded), and one
     improvement_ledger row says so, in one transaction. The candidate must be eligible, rolled back or superseded
-    (tested and found eligible), with a destination that changes a response. Returns {"active", "superseded"}."""
+    (tested and found eligible), with a destination that changes a response; an adapter is adopted by a harness
+    world's simulated owner only (HARNESS_OWNER). Returns {"active", "superseded"}."""
     by = _decided_by(harness)
     now = _time(now, "now")
     with _tx(db):
@@ -418,6 +485,8 @@ def activate(db, candidate_id, now, *, harness=None) -> dict:
             raise Conflict(f"candidate {candidate_id} is {row[5]}: only a candidate its test found eligible is adopted")
         if row[2] not in LEVELS:
             raise Conflict(f"a candidate for the {row[2]} destination is not adopted by this version")
+        if row[2] == "adapter" and by != "harness_owner":
+            raise Conflict("an adapter candidate is tried in the practice harness only; you cannot adopt it here")
         before = active(db, row[6])
         if before is not None:
             _moved(db, "learning_candidates", before, "state", "active", "superseded", _CANDIDATE_MOVES, "candidate",
@@ -507,19 +576,6 @@ def move_policy(db, policy_id, old, new, now, *, decided_by=None):
 # ---- storage caps (spec 15.12) ----------------------------------------------------------------------------------------
 
 _SETTLED = schema.LEARNING_GAP_SETTLED
-# Where each kind of reference points (learning_refs.ref), for prune: a reference whose record is gone is removed.
-_STEP = "substr(learning_refs.ref, 38)"
-_REF_TARGETS = (
-    ("trace", "learning_traces", "id = learning_refs.ref"),
-    ("decision", "decisions", "id = CAST(learning_refs.ref AS INTEGER)"),
-    ("pending", "pending", "id = CAST(learning_refs.ref AS INTEGER)"),
-    ("changepoint", "changepoints", "id = CAST(learning_refs.ref AS INTEGER)"),
-    ("improvement_ledger", "improvement_ledger", "id = CAST(learning_refs.ref AS INTEGER)"),
-    ("mcs_prediction", "mcs_predictions", "id = learning_refs.ref"),
-    ("sleep_cycle", "sleep_cycles", "id = learning_refs.ref"),
-    ("sleep_step", "sleep_steps", f"cycle_id = substr(learning_refs.ref, 1, 36) AND phase = substr({_STEP}, 1, "
-     f"instr({_STEP}, ':') - 1) AND step = substr({_STEP}, instr({_STEP}, ':') + 1)"),
-)
 _OPEN_GAP_TRACES = ("SELECT r.ref FROM learning_refs r JOIN learning_gaps g ON g.id = r.gap_id "
                     f"WHERE r.kind = 'trace' AND g.status NOT IN ({','.join('?' * len(_SETTLED))})")
 
@@ -532,8 +588,8 @@ def prune(db, now, caps=None) -> dict:
     settled; the oldest finished experiments of settled gaps beyond `experiments` go. A rejected candidate drops its
     payload after `rejected_payload_days`; the oldest rejected or invalidated candidates beyond `candidates` go when
     nothing refers to them. The oldest uses beyond `uses` go. A failed learning policy keeps its parameters and its
-    result only; the oldest failed or retired ones beyond `policies` go when nothing refers to them. A reference whose record is gone (an MCS prediction past its retention, a sleep cycle)
-    is removed."""
+    result only; the oldest failed or retired ones beyond `policies` go when nothing refers to them. (A reference
+    goes with the record it names, by the schema's triggers.)"""
     caps = dict(config.load(db).config.caps if caps is None else caps)
     now = _time(now, "now")
     out = {}
@@ -584,9 +640,6 @@ def prune(db, now, caps=None) -> dict:
             "('failed','retired') AND id NOT IN (SELECT parent_id FROM learning_policies WHERE parent_id IS NOT NULL) "
             "ORDER BY updated_at, id LIMIT max(0, (SELECT count(*) FROM learning_policies) - ?))",
             (caps["policies"],)).rowcount
-        out["refs_orphaned"] = sum(db.execute(
-            f"DELETE FROM learning_refs WHERE kind=? AND NOT EXISTS (SELECT 1 FROM {table} WHERE {match})",
-            (kind,)).rowcount for kind, table, match in _REF_TARGETS)
         if any(out.values()):
             store.bump_state_version(db)
     return out
@@ -641,7 +694,8 @@ def replay(copy, live, now) -> dict:
     for gid, status in live["gaps"].items():
         if status == "invalidated":
             copy.execute("UPDATE learning_gaps SET status='invalidated', invalidated_at=max(updated_at, ?), "
-                         "updated_at=max(updated_at, ?) WHERE id=? AND status!='invalidated'", (now, now, gid))
+                         "updated_at=max(updated_at, ?), scope_digest=NULL, scope_kind=NULL, root_digest=NULL "
+                         "WHERE id=? AND status!='invalidated'", (now, now, gid))
     ended = [(cid, state) for cid, state in live["candidates"].items() if state in ("invalidated", "rolled_back")]
     for cid, state in ended:
         row = copy.execute("SELECT state FROM learning_candidates WHERE id=?", (cid,)).fetchone()
@@ -673,7 +727,8 @@ def replay(copy, live, now) -> dict:
     missing = [r[0] for r in copy.execute("SELECT id FROM learning_gaps") if r[0] not in live["gaps"]]
     for gid in missing:         # its candidates are invalidated first: none rests on a gap the copy does not hold
         copy.execute("UPDATE learning_gaps SET status='invalidated', invalidated_at=max(updated_at, ?), "
-                     "updated_at=max(updated_at, ?) WHERE id=? AND status!='invalidated'", (now, now, gid))
+                     "updated_at=max(updated_at, ?), scope_digest=NULL, scope_kind=NULL, root_digest=NULL "
+                     "WHERE id=? AND status!='invalidated'", (now, now, gid))
         copy.execute("DELETE FROM learning_candidates WHERE gap_id=?", (gid,))
         copy.execute("DELETE FROM learning_gaps WHERE id=?", (gid,))
     if missing:

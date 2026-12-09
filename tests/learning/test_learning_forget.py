@@ -8,8 +8,12 @@ import sqlite3
 
 from learning_testkit import (CAMERA, DAY, EPOCH, PARTNER, T0, count, decide, eligible, gap, individual, question,
                               scope, state, teach, trace)
+import pytest
+
 from neuroscifi.instance import checkpoints, governance, store
+from neuroscifi.instance.errors import ValidationError
 from neuroscifi.learning import record
+from neuroscifi.mcs import lineage
 
 
 def restored(db, path, tmp_path, archive, now):
@@ -58,8 +62,9 @@ def test_a_partner_forget_takes_its_scopes_and_clears_its_gaps_live_and_restored
     tid = trace(db, decide(db), scopes=[scope(db, "word", PARTNER), scope(db, "camera", CAMERA)])
     shared = trace(db, decide(db, "hall", T0 + 101), scopes=[scope(db, "word", "bo", epoch="hall"),
                                                             scope(db, "camera", "bo", epoch="hall")])
-    on_scope = gap(db, scope={k: v for k, v in scope(db, "word", PARTNER).items() if k in
-                              ("scope_digest", "scope_kind", "root_digest")})
+    on_scope = gap(db, [("decision", decide(db, now=T0 + 102))],
+                   scope={k: v for k, v in scope(db, "word", PARTNER).items() if k in
+                          ("scope_digest", "scope_kind", "root_digest")})
     on_trace = gap(db, [("trace", tid)], cause="mistaken_belief")
     camera_gap = gap(db, [("trace", shared)], cause="retrieval_failure",
                      scope={k: v for k, v in scope(db, "camera", "bo", epoch="hall").items()
@@ -80,12 +85,14 @@ def _after_partner(db, tid, shared, on_scope, on_trace, camera_gap, active):
     assert kinds == {(tid, "camera"), (shared, "camera")}
     assert state(db, "learning_gaps", on_scope) == state(db, "learning_gaps", on_trace) == "invalidated"
     assert state(db, "learning_gaps", camera_gap) == "invalidated"            # it rests on the trace of `bo`'s word
-    cleared = db.execute("SELECT scope_digest, scope_kind, root_digest FROM learning_gaps WHERE id=?",
-                         (on_scope,)).fetchone()
-    assert cleared == (None, None, None)
-    assert db.execute("SELECT root_digest FROM learning_gaps WHERE id=?", (camera_gap,)).fetchone()[0] is not None
+    for gid in (on_scope, camera_gap):              # every gap a forget invalidates loses its scope
+        assert db.execute("SELECT scope_digest, scope_kind, root_digest FROM learning_gaps WHERE id=?",
+                          (gid,)).fetchone() == (None, None, None)
     assert state(db, "learning_candidates", active) == "invalidated"
     assert record.active(db) is None
+    assert db.execute("SELECT decision, decided_by, created_at FROM improvement_ledger WHERE capability=? "
+                      "ORDER BY id DESC LIMIT 1", (record.LEDGER_CAPABILITY,)).fetchone() == \
+        ("revert", "forget", T0 + 500)              # the forget's own time, not the host's clock
     digests = {governance.root_digest(store.birth(db)["instance_id"], r) for r in (PARTNER, "bo")}
     held = {r[0] for r in db.execute("SELECT root_digest FROM learning_trace_scopes WHERE scope_kind='word' "
                                      "UNION SELECT root_digest FROM learning_gaps WHERE scope_kind='word'")}
@@ -136,9 +143,67 @@ def test_an_invalidated_gap_leaves_no_active_candidate_in_its_lineage(tmp_path):
         ["invalidated", "invalidated", "eligible"]
     assert record.active(db) is None
     assert state(db, "learning_gaps", second) == "open"
-    ledger = db.execute("SELECT decision, decided_by FROM improvement_ledger WHERE capability=?",
-                        (record.LEDGER_CAPABILITY,)).fetchall()
-    assert ledger == [("retain", "owner")]          # the forget writes no ledger row: the change simply ends
+    ledger = db.execute("SELECT level, decision, decided_by, created_at FROM improvement_ledger WHERE capability=? "
+                        "ORDER BY id", (record.LEDGER_CAPABILITY,)).fetchall()
+    assert ledger == [(3, "retain", "owner", T0 + 400), (3, "revert", "forget", T0 + 500)]   # none is in force
+
+
+def test_an_epoch_forget_clears_the_scope_of_the_gaps_it_invalidates(tmp_path):
+    """A gap with a scope, on a decision of the forgotten epoch: invalidated, and no digest of its scope stays."""
+    db, _ = individual(tmp_path)
+    teach(db)
+    did = decide(db)
+    tid = trace(db, did, scopes=[scope(db, "camera", CAMERA)])
+    on_scope = gap(db, [("trace", tid)], scope={k: v for k, v in scope(db, "camera", CAMERA).items()
+                                                if k in ("scope_digest", "scope_kind", "root_digest")})
+    assert db.execute("SELECT root_digest FROM learning_gaps WHERE id=?", (on_scope,)).fetchone()[0] is not None
+    governance.forget_epoch(db, EPOCH, T0 + 500)
+    assert db.execute("SELECT status, scope_digest, scope_kind, root_digest FROM learning_gaps WHERE id=?",
+                      (on_scope,)).fetchone() == ("invalidated", None, None, None)
+
+
+def _scoped(db):
+    """A trace scoring PARTNER's word and CAMERA, and a gap on each of the two scopes."""
+    teach(db)
+    tid = trace(db, decide(db), scopes=[scope(db, "word", PARTNER), scope(db, "camera", CAMERA)])
+    on = {kind: gap(db, [("trace", tid)], cause=cause, scope={k: v for k, v in scope(db, kind, root).items()
+                                                              if k in ("scope_digest", "scope_kind", "root_digest")})
+          for kind, root, cause in (("word", PARTNER, "poor_decision"), ("camera", CAMERA, "tool_failure"))}
+    return tid, on
+
+
+def _cleared(db, gid):
+    return db.execute("SELECT status, invalidated_at, scope_digest, root_digest FROM learning_gaps WHERE id=?",
+                      (gid,)).fetchone()
+
+
+def test_the_scope_forget_trigger_alone_takes_a_scope_at_the_forget_s_time(tmp_path):
+    """A forgotten_scopes row, written straight through SQL, with nothing else of a forget: the word scope goes,
+    its gap is invalidated at the row's own time and loses its scope; the camera stays."""
+    db, _ = individual(tmp_path)
+    tid, on = _scoped(db)
+    with store.write(db):
+        db.execute("INSERT INTO forgotten_scopes(digest,kind,forgotten_at) VALUES(?,'partner',?)",
+                   (governance.root_digest(store.birth(db)["instance_id"], PARTNER), T0 + 777))
+    assert [k for (k,) in db.execute("SELECT scope_kind FROM learning_trace_scopes WHERE trace_id=?", (tid,))] == \
+        ["camera"]
+    assert _cleared(db, on["word"]) == ("invalidated", T0 + 777, None, None)
+    assert state(db, "learning_gaps", on["camera"]) == "invalidated"       # it rests on the same trace's word scope
+    assert db.execute("SELECT count(*) FROM learning_trace_scopes WHERE scope_kind='camera'").fetchone()[0] == 1
+
+
+def test_the_name_forget_trigger_alone_takes_a_scope_at_the_forget_s_time(tmp_path):
+    """A deletion_log row of a forget by name, written straight through SQL, with nothing else of a forget: the
+    camera's scope goes and its gap is invalidated at the row's own time, losing its scope."""
+    db, _ = individual(tmp_path)
+    tid, on = _scoped(db)
+    digest = governance.root_digest(store.birth(db)["instance_id"], CAMERA)
+    with store.write(db):
+        db.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES('camera',?,?,'{}')",
+                   (f"camera:#{digest}", T0 + 888))
+    assert [k for (k,) in db.execute("SELECT scope_kind FROM learning_trace_scopes WHERE trace_id=?", (tid,))] == \
+        ["word"]
+    assert _cleared(db, on["camera"]) == ("invalidated", T0 + 888, None, None)
 
 
 def test_a_forgotten_question_or_change_invalidates_the_gaps_that_named_it(tmp_path):
@@ -157,22 +222,50 @@ def test_a_forgotten_question_or_change_invalidates_the_gaps_that_named_it(tmp_p
     assert state(db, "learning_gaps", on_change) == "invalidated" and count(db, "learning_refs") == 0
 
 
-def test_a_reference_to_a_record_that_is_gone_is_pruned(tmp_path):
-    """A derived record (here a sleep cycle) that goes does not invalidate the gap; prune removes the reference."""
+def test_a_reference_to_a_derived_record_goes_with_it(tmp_path):
+    """A derived record that goes (an MCS prediction, a sleep step, a sleep cycle, its steps by cascade) takes the
+    references naming it, by trigger, and leaves the gap as it was."""
     db, _ = individual(tmp_path)
     teach(db)
     cycle = "slc_" + "1" * 32
+    prediction, asked = "mpr_" + "2" * 32, question(db)
     with store.write(db):
         db.execute("INSERT INTO sleep_cycles(id,opened_at,window_start,window_end,trigger,state,intensity,budget,"
                    "closed_at,close_reason) VALUES(?,?,?,?,'manual','completed','standard','{}',?,'work_done')",
                    (cycle, T0, T0, T0 + 3600, T0 + 60))
-    gid = gap(db, [("sleep_cycle", cycle), ("decision", decide(db))])
-    assert record.prune(db, T0 + 300)["refs_orphaned"] == 0
+        for step in ("first", "second"):
+            db.execute("INSERT INTO sleep_steps(cycle_id,phase,step,state,started_at,finished_at) "
+                       "VALUES(?,'learn',?,'done',?,?)", (cycle, step, T0 + 1, T0 + 2))
+        db.execute("INSERT INTO mcs_predictions(id,family,target_kind,target_ref,epoch_digest,issued_at,"
+                   "issued_state_version,distribution,mechanism,mechanism_version,settlement_rule,status) "
+                   "VALUES(?,'epoch.match','question',?,?,?,1,'{\"p\":0.6}','beliefs.detect_change','v1',"
+                   "'owner_answer','open')", (prediction, str(asked), lineage.digest(db, EPOCH), T0))
+    gid = gap(db, [("decision", decide(db)), ("sleep_cycle", cycle), ("sleep_step", f"{cycle}:learn:first"),
+                   ("sleep_step", f"{cycle}:learn:second"), ("mcs_prediction", prediction)])
+
+    def kinds():
+        return sorted(k for (k,) in db.execute("SELECT kind FROM learning_refs WHERE gap_id=?", (gid,)))
+
     with store.write(db):
-        db.execute("DELETE FROM sleep_cycles WHERE id=?", (cycle,))
-    assert record.prune(db, T0 + 400)["refs_orphaned"] == 1
-    assert [k for (k,) in db.execute("SELECT kind FROM learning_refs WHERE gap_id=?", (gid,))] == ["decision"]
+        db.execute("DELETE FROM mcs_predictions WHERE id=?", (prediction,))
+    assert kinds() == ["decision", "sleep_cycle", "sleep_step", "sleep_step"]
+    with store.write(db):
+        db.execute("DELETE FROM sleep_steps WHERE cycle_id=? AND step='first'", (cycle,))
+    assert kinds() == ["decision", "sleep_cycle", "sleep_step"]
+    with store.write(db):
+        db.execute("DELETE FROM sleep_cycles WHERE id=?", (cycle,))         # its last step goes by cascade
+    assert kinds() == ["decision"]
     assert state(db, "learning_gaps", gid) == "open"
+
+
+def test_a_gap_rests_on_something_a_forget_can_reach(tmp_path):
+    """record.open_gap refuses a gap with no trace, decision, question or change point among its references."""
+    db, _ = individual(tmp_path)
+    teach(db)
+    with pytest.raises(ValidationError, match="at least one trace, decision, question or change point"):
+        gap(db, scope={k: v for k, v in scope(db, "camera", CAMERA).items()
+                       if k in ("scope_digest", "scope_kind", "root_digest")})
+    assert count(db, "learning_gaps") == 0
 
 
 def test_a_restore_keeps_only_the_learning_rows_the_live_file_holds(tmp_path):

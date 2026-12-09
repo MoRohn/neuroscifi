@@ -38,14 +38,14 @@ def question(db, epoch=EPOCH, now=T0 + 100):
                           (epoch, now)).lastrowid
 
 
-def scope(db, kind, root, *, epoch=EPOCH, stratum="camera.moved", probability=0.9):
+def scope(db, kind, root, *, epoch=EPOCH, stratum="d.camera", probability=0.9):
     """One scored scope of a trace: digests of the scope and of its root."""
     return {"scope_digest": lineage.digest(db, epoch, kind, root), "scope_kind": kind,
             "root_digest": governance.root_digest(store.birth(db)["instance_id"], root), "stratum": stratum,
             "probability": probability}
 
 
-def trace(db, decision_id, *, scopes=(), action="act", issued_at=T0 + 100, stratum="camera.moved", **over):
+def trace(db, decision_id, *, scopes=(), action="act", issued_at=T0 + 100, stratum="d.camera", **over):
     """A trace of one decision; returns its id."""
     row = {"epoch_digest": DIGEST, "decision_id": decision_id, "state_version": 3, "horizon": 8, "stratum": stratum,
            "rule": "rules-v1", "features": [0.5, 1, 0], "allowed": {"act": 0.7, "defer": 0.0}, "action": action,
@@ -53,7 +53,7 @@ def trace(db, decision_id, *, scopes=(), action="act", issued_at=T0 + 100, strat
     return record.write_trace(db, **row)
 
 
-def gap(db, refs=(), *, stratum="camera.moved", cause="poor_decision", now=T0 + 200, scope=None, **over):
+def gap(db, refs=(), *, stratum="d.camera", cause="poor_decision", now=T0 + 200, scope=None, **over):
     return record.open_gap(db, stratum=stratum, cause=cause, now=now, scope=scope, refs=refs,
                            boundary={"state_version": 3, "horizon": 8, "settled": 5, "wrong": 3}, **over)
 

@@ -13,10 +13,10 @@ import tarfile
 
 import pytest
 
-from learning_testkit import T0, decide, gap, individual, teach, trace
+from learning_testkit import T0, decide, gap, individual, state, teach, trace
 from neuroscifi.instance import checkpoints, schema, store
 from neuroscifi.instance.errors import ValidationError
-from neuroscifi.learning import record
+from neuroscifi.learning import config, record
 
 HEAD_27 = "788cc4dd"         # main before the RECURSIVE programme: schema 27
 MCS_TESTS = Path(__file__).resolve().parents[1] / "mcs"
@@ -199,7 +199,14 @@ def test_the_ledger_takes_the_harness_owner_and_is_still_append_only(tmp_path):
         db.execute("UPDATE improvement_ledger SET decision='revert'")
     with pytest.raises(sqlite3.IntegrityError):
         db.execute("DELETE FROM improvement_ledger")
-    assert db.execute("SELECT count(*) FROM improvement_ledger").fetchone()[0] == 3
+    db.execute("INSERT INTO improvement_ledger(capability,level,change,evidence,generalisation,regressions,cost,"
+               "reproducibility,decision,decided_by,created_at) VALUES('x',4,'c','{}','{}','{}','{}','{}','retain',"
+               "'harness_owner',?)", (T0,))                     # level 4: an adapter, adopted by a harness only
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute("INSERT INTO improvement_ledger(capability,level,change,evidence,generalisation,regressions,"
+                   "cost,reproducibility,decision,decided_by,created_at) VALUES('x',5,'c','{}','{}','{}','{}','{}',"
+                   "'retain','owner',?)", (T0,))
+    assert db.execute("SELECT count(*) FROM improvement_ledger").fetchone()[0] == len(schema.LEDGER_DECIDED_BY) + 1
     plan = " ".join(r[-1] for r in db.execute("EXPLAIN QUERY PLAN SELECT id FROM improvement_ledger WHERE "
                                               "capability='x' ORDER BY id DESC"))
     assert "improvement_ledger_capability" in plan
@@ -214,7 +221,7 @@ def held(tmp_path):
     teach(db)
     did = decide(db)
     tid = trace(db, did, scopes=[{"scope_digest": "a" * 16, "scope_kind": "mechanism", "root_digest": None,
-                                  "stratum": "mechanism", "probability": 0.6}])
+                                  "stratum": "d.mechanism", "probability": 0.6}])
     gid = gap(db, [("trace", tid)])
     cid = record.propose(db, gid, destination="procedural", payload={"threshold": 0.5}, now=T0 + 300)
     pid = record.add_policy(db, parameters=[1, 2.5], origin="fixed", now=T0, prediction={"gain": 1},
@@ -229,12 +236,12 @@ def _insert(db, table, row):
 
 def _trace_row(ids, **over):
     return {"id": IDS["trace"], "epoch_digest": "b" * 16, "decision_id": ids["decision"], "state_version": 1,
-            "horizon": 1, "stratum": "s", "rule": "rules-v1", "features": "[1]", "allowed": '{"act":1}',
+            "horizon": 1, "stratum": "a.camera", "rule": "rules-v1", "features": "[1]", "allowed": '{"act":1}',
             "action": "act", "confidence": 0.5, "issued_at": T0} | over
 
 
 def _gap_row(**over):
-    return {"id": IDS["gap"], "capability": "change_response", "stratum": "other", "cause": "undetermined",
+    return {"id": IDS["gap"], "capability": "change_response", "stratum": "a.word", "cause": "undetermined",
             "boundary_state_version": 1, "boundary_horizon": 1, "boundary_settled": 1, "boundary_wrong": 1,
             "status": "open", "origin": "observed", "opened_at": T0, "updated_at": T0} | over
 
@@ -262,44 +269,64 @@ BAD = [
     ("learning_traces", lambda ids: _trace_row(ids, candidate_id=ids["candidate"])),    # only under learned-v1
     ("learning_traces", lambda ids: _trace_row(ids, decision_id=999)),                   # a decision not held
     ("learning_traces", lambda ids: _trace_row(ids, stratum="Ana's camera")),
+    ("learning_traces", lambda ids: _trace_row(ids, stratum="ana")),                     # a name, though word-shaped
+    ("learning_traces", lambda ids: _trace_row(ids, stratum="camera.moved")),            # not one of the strata
+    ("learning_traces", lambda ids: _trace_row(ids, stratum="c.camera")),                # C scores a partner only
     ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16, "scope_kind": "word",
-                                           "root_digest": None, "stratum": "s", "probability": 0.5}),
+                                           "root_digest": None, "stratum": "a.word", "probability": 0.5}),
     ("learning_trace_scopes", lambda ids: {"trace_id": ids["trace"], "scope_digest": "c" * 16,
-                                           "scope_kind": "mechanism", "stratum": "s", "probability": 0.5,
+                                           "scope_kind": "mechanism", "stratum": "b.mechanism", "probability": 0.5,
                                            "outcome": "wrong", "outcome_source": "window", "settled_at": T0}),
     ("learning_trace_scopes", lambda ids: {"trace_id": IDS["trace"], "scope_digest": "c" * 16,
-                                           "scope_kind": "mechanism", "stratum": "s", "probability": 0.5}),
+                                           "scope_kind": "mechanism", "stratum": "b.mechanism", "probability": 0.5}),
     ("learning_gaps", lambda ids: _gap_row(cause="bad_luck")),
     ("learning_gaps", lambda ids: _gap_row(status="done")),
     ("learning_gaps", lambda ids: _gap_row(origin="harness")),
     ("learning_gaps", lambda ids: _gap_row(capability="answer_questions")),
     ("learning_gaps", lambda ids: _gap_row(status="invalidated")),                   # with no time it was
-    ("learning_gaps", lambda ids: _gap_row(stratum="s", cause="undetermined", id=IDS["gap"][:-1] + "f")
-     | {"stratum": "camera.moved", "cause": "poor_decision"}),                      # a second gap per cause
+    ("learning_gaps", lambda ids: _gap_row(id=IDS["gap"][:-1] + "f")
+     | {"stratum": "d.camera", "cause": "poor_decision"}),                          # a second open gap per cause
     ("learning_gaps", lambda ids: _gap_row(next_values="[1]")),                       # values with no question
+    ("learning_gaps", lambda ids: _gap_row(next_word="ana")),
+    ("learning_gaps", lambda ids: _gap_row(stratum="ana")),
+    ("learning_gaps", lambda ids: _gap_row(status="invalidated", invalidated_at=T0, scope_digest="c" * 16,
+                                           scope_kind="camera", root_digest="d" * 16)),  # invalidated, scope kept
     ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "evidence", "ref": "1"}),
     ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "decision", "ref": "0999"}),
     ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "decision", "ref": "999"}),     # not held
     ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "trace", "ref": IMAGINED}),
     ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "trace", "ref": ARTIFACT}),
     ("learning_refs", lambda ids: {"gap_id": ids["gap"], "kind": "sleep_step", "ref": "slc_" + "1" * 32 + ":a:b:c"}),
-    ("learning_hypotheses", lambda ids: {"id": IDS["hypothesis"], "gap_id": ids["gap"], "label": "x", "prior": 2,
+    ("learning_hypotheses", lambda ids: {"id": IDS["hypothesis"], "gap_id": ids["gap"], "label": "reference_late", "prior": 2,
                                          "predictions": "{}", "refutation": "{}", "status": "open",
                                          "created_at": T0, "updated_at": T0}),
-    ("learning_hypotheses", lambda ids: {"id": IDS["hypothesis"], "gap_id": ids["gap"], "label": "x", "prior": 0.5,
+    ("learning_hypotheses", lambda ids: {"id": IDS["hypothesis"], "gap_id": ids["gap"], "label": "reference_late", "prior": 0.5,
                                          "predictions": '{"replay":"Ana"}', "refutation": "{}", "status": "open",
                                          "created_at": T0, "updated_at": T0}),
-    ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "dream",
-                                          "execution": "search", "verifier": "v1", "budget": "{}", "state": "planned",
-                                          "created_at": T0, "updated_at": T0}),
+    ("learning_hypotheses", lambda ids: {"id": IDS["hypothesis"], "gap_id": ids["gap"], "label": "ana", "prior": 0.5,
+                                         "predictions": "{}", "refutation": "{}", "status": "open",
+                                         "created_at": T0, "updated_at": T0}),
     ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
-                                          "execution": "search", "verifier": "v1", "budget": '{"note":null}',
+                                          "execution": "search", "verifier": "ana", "budget": "{}",
                                           "state": "planned", "created_at": T0, "updated_at": T0}),
     ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
-                                          "execution": "search", "verifier": "v1", "budget": "{}", "state": "done",
+                                          "execution": "dreaming", "verifier": "verify-v1", "budget": "{}",
+                                          "state": "planned", "created_at": T0, "updated_at": T0}),
+    ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
+                                          "execution": "search", "verifier": "verify-v1", "budget": "{}",
+                                          "design": '{"arm":"ana"}', "state": "planned", "created_at": T0,
+                                          "updated_at": T0}),
+    ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "dream",
+                                          "execution": "search", "verifier": "verify-v1", "budget": "{}", "state": "planned",
+                                          "created_at": T0, "updated_at": T0}),
+    ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
+                                          "execution": "search", "verifier": "verify-v1", "budget": '{"note":null}',
+                                          "state": "planned", "created_at": T0, "updated_at": T0}),
+    ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
+                                          "execution": "search", "verifier": "verify-v1", "budget": "{}", "state": "done",
                                           "created_at": T0, "updated_at": T0}),             # done with no end
     ("learning_experiments", lambda ids: {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
-                                          "execution": "search", "verifier": "v1", "budget": "{}",
+                                          "execution": "search", "verifier": "verify-v1", "budget": "{}",
                                           "state": "planned", "cycle_id": "slc_" + "9" * 32, "substep": 1,
                                           "created_at": T0, "updated_at": T0}),             # a cycle not held
     ("learning_candidates", lambda ids: _candidate_row(ids, state="active")),             # never adopted
@@ -310,6 +337,9 @@ BAD = [
     ("learning_candidates", lambda ids: _candidate_row(ids, parent_id=ids["candidate"], generation=1,
                                                        lineage=json.dumps(sorted([ids["gap"], IDS["gap"]])))),
     ("learning_candidates", lambda ids: _candidate_row(ids, payload='{"text":"Ana"}')),
+    ("learning_candidates", lambda ids: _candidate_row(ids, payload='{"ana":1}')),
+    ("learning_candidates", lambda ids: _candidate_row(ids, destination="adapter", state="rejected",
+                                                       decided_by="owner", decided_at=T0)),  # the harness's only
     ("learning_candidates", lambda ids: _candidate_row(ids, lineage=json.dumps([IMAGINED]))),
     ("learning_uses", lambda ids: {"decision_id": ids["decision"], "candidate_id": ids["candidate"],
                                    "trace_id": ids["trace"], "rules_action": "act", "taken_action": "act",
@@ -338,25 +368,34 @@ def test_every_check_and_trigger_refuses_what_it_names(held, table, row):
 
 
 def test_a_learning_record_holds_numbers_and_fixed_words_only(held):
-    """No column holds text of the owner's records: a JSON value of strings that are not fixed words, of a null, of
-    keys that are not fixed words, of a key written twice, deeper than four levels, is refused, through record.py and
-    straight through SQL; the same value of numbers and fixed words is taken."""
+    """No column holds text of the owner's records: a JSON value of strings or keys that are not words of the closed
+    list (a lowercase name such as `ana` included), of a null, of a key written twice, deeper than four levels, is
+    refused, by record.py and straight through SQL; the same value of numbers and listed words is taken."""
     db, ids = held
-    for bad in ({"note": "Ana's camera"}, {"x": None}, {"Ana": 1}, {"a": {"b": {"c": {"d": {"e": 1}}}}}):
-        with pytest.raises(sqlite3.IntegrityError):
-            record.add_experiment(db, ids["gap"], kind="replay", execution="search", design=bad, verifier="v1",
+    for bad in ({"arm": "Ana's camera"}, {"arm": "ana"}, {"ana": 1}, {"seed": None},
+                {"arm": {"arm": {"arm": {"arm": {"arm": 1}}}}}):
+        with pytest.raises(ValidationError):
+            record.add_experiment(db, ids["gap"], kind="replay", execution="search", design=bad, verifier="verify-v1",
                                   budget={"decisions": 10}, now=T0)
+        with pytest.raises(sqlite3.IntegrityError):
+            _insert(db, "learning_experiments", {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
+                                                 "execution": "search", "verifier": "verify-v1", "budget": "{}",
+                                                 "design": json.dumps(bad, separators=(",", ":")), "state": "planned",
+                                                 "created_at": T0, "updated_at": T0})
     with pytest.raises(sqlite3.IntegrityError):
         _insert(db, "learning_experiments", {"id": IDS["experiment"], "gap_id": ids["gap"], "kind": "replay",
-                                             "execution": "search", "verifier": "v1", "budget": '{"a":1,"a":2}',
+                                             "execution": "search", "verifier": "verify-v1", "budget": '{"a":1,"a":2}',
                                              "state": "planned", "created_at": T0, "updated_at": T0})
-    eid = record.add_experiment(db, ids["gap"], kind="replay", execution="search", verifier="v1", now=T0,
-                                design={"seed": 7, "variants": ["camera.moved"], "control": {"arm": "rules-v1"}},
+    eid = record.add_experiment(db, ids["gap"], kind="replay", execution="search", verifier="verify-v1", now=T0,
+                                design={"seed": 7, "variants": ["d.camera"], "control": {"arm": "rules-v1"}},
                                 budget={"decisions": 10})
     record.start_experiment(db, eid, T0 + 1)
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(ValidationError):
         record.finish_experiment(db, eid, cost={"cpu": "a lot of it"}, result={"gain": 1}, result_word="as_predicted",
                                  now=T0 + 2)
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute("UPDATE learning_experiments SET state='done', cost='{\"cpu_seconds\":\"ana\"}', result='{}', "
+                   "result_word='as_predicted', finished_at=? WHERE id=?", (T0 + 2, eid))
     record.finish_experiment(db, eid, cost={"cpu_seconds": 1.5}, result={"gain": 0.1}, result_word="as_predicted",
                              now=T0 + 2)
     with pytest.raises(sqlite3.IntegrityError, match="written once"):
@@ -369,6 +408,74 @@ def test_a_learning_record_holds_numbers_and_fixed_words_only(held):
     for table in schema.LEARNING_TABLES:              # no text column of any table but fixed words, ids and JSON
         for _, name, kind, *_ in db.execute(f"PRAGMA table_info({table})"):
             assert kind in ("TEXT", "REAL", "INTEGER"), (table, name)
+
+
+def test_the_closed_word_lists_of_the_schema_and_of_record_py_agree():
+    assert record.STRATA == schema.LEARNING_STRATA
+    assert record.REGIONS == schema.LEARNING_REGIONS
+    assert record.HYPOTHESIS_LABELS == schema.LEARNING_HYPOTHESIS_LABELS
+    assert record.VERIFIERS == schema.LEARNING_VERIFIERS
+    assert record.NEXT_WORDS == schema.LEARNING_NEXT_WORDS
+    assert record.EXECUTIONS == schema.LEARNING_EXECUTIONS
+    assert record.JSON_WORDS == frozenset(schema.LEARNING_JSON_WORDS)
+    assert set(schema.LEARNING_STRATA) <= {f"{r}.{k}" for r in schema.LEARNING_REGIONS
+                                           for k in schema.LEARNING_SCOPE_KINDS}
+
+
+def test_record_py_refuses_a_name_where_a_fixed_word_belongs(held):
+    """`ana` is shaped like a word; it is still no stratum, label, verifier, next question or JSON word."""
+    db, ids = held
+    with pytest.raises(ValidationError, match="stratum"):
+        trace(db, ids["decision"], stratum="ana")
+    with pytest.raises(ValidationError, match="stratum"):
+        gap(db, [("decision", ids["decision"])], stratum="ana", cause="undetermined")
+    with pytest.raises(ValidationError, match="label"):
+        record.add_hypothesis(db, ids["gap"], label="ana", prior=0.5, predictions={}, refutation={}, now=T0)
+    with pytest.raises(ValidationError, match="verifier"):
+        record.add_experiment(db, ids["gap"], kind="replay", execution="search", design={}, verifier="ana",
+                              budget={}, now=T0)
+    with pytest.raises(ValidationError, match="next question"):
+        record.move_gap(db, ids["gap"], "open", "investigating", T0 + 300, next_word="ana")
+    with pytest.raises(ValidationError, match="fixed words"):
+        record.propose(db, ids["gap"], destination="procedural", payload={"region": "ana"}, now=T0 + 300)
+    assert state(db, "learning_gaps", ids["gap"]) == "open"
+
+
+def test_a_trace_is_settled_once_straight_through_sql(held):
+    db, ids = held
+    record.close_trace(db, ids["trace"], settled_at=T0 + 200, elapsed=1, references_requested=0, questions_asked=0)
+    with pytest.raises(sqlite3.IntegrityError, match="a trace is settled once"):
+        db.execute("UPDATE learning_traces SET elapsed=5 WHERE id=?", (ids["trace"],))
+    with pytest.raises(sqlite3.IntegrityError, match="a trace is settled once"):
+        db.execute("UPDATE learning_traces SET settled_at=? WHERE id=?", (T0 + 300, ids["trace"]))
+
+
+def test_at_most_one_learning_policy_is_active_straight_through_sql(held):
+    db, ids = held
+    other = record.add_policy(db, parameters=[3], origin="bandit", now=T0 + 1, prediction={"gain": 1},
+                              rejection={"gain": 0})
+    for pid in (ids["policy"], other):
+        record.try_policy(db, pid, trial={"gain": 1}, passed=True, now=T0 + 2)
+    record.move_policy(db, ids["policy"], "eligible", "active", T0 + 3, decided_by="owner")
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        db.execute("UPDATE learning_policies SET state='active', decided_by='owner', decided_at=? WHERE id=?",
+                   (T0 + 4, other))
+    assert [r[0] for r in db.execute("SELECT id FROM learning_policies WHERE state='active'")] == [ids["policy"]]
+
+
+def test_a_finished_gap_leaves_its_stratum_and_cause_free_for_a_new_one(held):
+    """One unfinished gap per capability, stratum and cause: a gap closed (and reduced to its summary row) does not
+    stop the same stratum and cause from opening again."""
+    db, ids = held
+    row = db.execute("SELECT stratum, cause FROM learning_gaps WHERE id=?", (ids["gap"],)).fetchone()
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        gap(db, [("decision", ids["decision"])], stratum=row[0], cause=row[1])
+    record.move_gap(db, ids["gap"], "open", "closed", T0 + 300)
+    assert record.prune(db, T0 + 301, dict(config.LearningConfig().caps) | {"gaps": 0})["gaps_reduced"] == 1
+    assert db.execute("SELECT reduced, status FROM learning_gaps WHERE id=?", (ids["gap"],)).fetchone() == \
+        (1, "closed")
+    again = gap(db, [("decision", ids["decision"])], stratum=row[0], cause=row[1], now=T0 + 400)
+    assert state(db, "learning_gaps", again) == "open"
 
 
 def test_states_move_only_along_their_tables(held):

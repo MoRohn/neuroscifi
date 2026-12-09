@@ -13,8 +13,10 @@ The row, written in canonical JSON (sorted keys, no spaces):
      "set_by": "owner:cli", "set_at": 1800000000.0}
 `mode` is `off` (nothing is recorded), `observe` (decisions are traced and settled; nothing else runs) or `propose`
 (the night step runs too; a candidate stops at `eligible` and waits for the owner). `adapter` allows a candidate
-whose destination is a local adapter. `cost_vector` names the costs in force (COST_VECTORS): the learner practises
-under them, as the individual's world prices its actions. `night` is the budget of one night's learning step (spec
+whose destination is a local adapter (in this version the harness alone adopts one; record.activate refuses the
+owner). `cost_vector` names the costs in force (COST_VECTORS): the learner practises under them, as the individual's
+world prices its actions. V3 is read as -2 for a confident wrong act and -1 for any other wrong act (spec 16.1 names
+only the confident one; the evaluator reads it the same way). `night` is the budget of one night's learning step (spec
 15.4: planned until the throughput gate measures it; wall seconds and bytes written from section 10). `caps` are the
 storage bounds of spec 15.12, which record.prune enforces. `set_by` and `set_at` are written by save() and
 write_row() and are absent from a dumped default. A repeated key anywhere in the row is damage ("unreadable").

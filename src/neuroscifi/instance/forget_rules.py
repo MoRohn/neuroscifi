@@ -1049,21 +1049,27 @@ INDIVIDUAL = {
     "learning_gaps": Rule(
         "numbers", "Where Neuro was confidently wrong: a stratum, a cause, counts and a status, never deleted. A gap "
         "whose references name a forgotten decision, owner's question or confirmed change, or a scope of a forgotten "
-        "camera or partner, is invalidated (by trigger, live and in a restored copy); a gap on a forgotten root also "
-        "loses its scope's digests; an invalidated gap invalidates every candidate whose lineage holds it, the active "
-        "one included, which leaves no candidate active. Settled gaps beyond the cap are reduced to this row.",
+        "camera or partner, is invalidated (by trigger, live and in a restored copy), and every gap a forget "
+        "invalidates loses its scope digest, scope kind and root digest, so no digest made from a forgotten name "
+        "stays; a gap is opened only on at least one trace, decision, question or change point, so a forget always "
+        "reaches it. An invalidated gap invalidates every candidate whose lineage holds it, the active one included, "
+        "which leaves no candidate active, and the improvement ledger then gets a `revert` row decided by `forget`. "
+        "Settled gaps beyond the cap are reduced to this row.",
         test=(_LEARN + "test_an_epoch_forget_takes_its_traces_and_invalidates_their_gaps_live_and_restored",
               _LEARN + "test_a_partner_forget_takes_its_scopes_and_clears_its_gaps_live_and_restored",
               _LEARN + "test_an_invalidated_gap_leaves_no_active_candidate_in_its_lineage",
+              _LEARN + "test_an_epoch_forget_clears_the_scope_of_the_gaps_it_invalidates",
               _LEARN_NUMBERS)),
     "learning_refs": Rule(
-        "cascade", "A gap's typed references (a kind and an id). A reference to a forgotten decision, owner's question "
-        "or confirmed change goes with it (by trigger), as does one to a deleted trace; one to a record that went "
-        "otherwise (an MCS prediction past its retention, a sleep cycle) is removed by learning/record.prune.",
-        by=("instance.governance:forget_epoch", "instance.governance:drop_epoch_rows", "learning.record:prune"),
+        "cascade", "A gap's typed references (a kind and an id). Every reference goes with the record it names, by "
+        "trigger: a forgotten decision, owner's question or confirmed change (which also invalidates the gap), a "
+        "deleted trace, and a derived record that went (an MCS prediction purged with its lineage, a sleep cycle or "
+        "step), which leaves the gap as it was.",
+        by=("instance.governance:forget_epoch", "instance.governance:drop_epoch_rows",
+            "mcs.lineage:purge_orphans"),
         replay=_LEARN_REPLAY,
         test=(_LEARN + "test_a_forgotten_question_or_change_invalidates_the_gaps_that_named_it",
-              _LEARN + "test_a_reference_to_a_record_that_is_gone_is_pruned")),
+              _LEARN + "test_a_reference_to_a_derived_record_goes_with_it")),
     "learning_hypotheses": Rule(
         "numbers", "A gap's hypotheses: a fixed label, a prior, the numbers each experiment kind would show, a "
         "posterior. Nothing of what was forgotten; they go when their gap is reduced to its summary.",

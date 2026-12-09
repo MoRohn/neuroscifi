@@ -244,14 +244,17 @@ row per recorded decision) and `learning_trace_scopes` (an act's outcome on each
 spends the night's practice). They hold ids, digests, fixed words, times and numbers only; the database itself
 refuses a move of a state that its table of moves does not allow, a second active change, a rewrite of what is
 written once, and every INSERT or UPDATE OR REPLACE in a row's place. A forget reaches them by trigger, live and in
-a restored copy (docs/mcs/FORGET_RULES.md). The `improvement_ledger` table is built again so that a row may say
-`harness_owner` (the simulated owner of a test world, never you): its rows, ids, index and triggers are kept as they
-were. One settings row comes with it, `learning`, which a restore carries from the live file; with no row, learning
+a restored copy (docs/mcs/FORGET_RULES.md); the triggers that do it sit on the tables a forget deletes from or writes
+to (decisions, owner's questions, change points, MCS predictions, sleep cycles and steps, the forgotten roots and
+scopes, the deletion log) and touch only the learning tables. The `improvement_ledger` table is built again so that
+a row may say `harness_owner` (the simulated owner of a test world, never you) or `forget` (a forget ended the
+change in force), and may be of level 4 (a local adapter, which only a test world adopts): its rows, ids, index and
+triggers are kept as they were. One settings row comes with it, `learning`, which a restore carries from the live file; with no row, learning
 is off. The migration takes milliseconds for a ledger of any size the product writes; nothing writes to the new
 tables until learning is turned on. Before applying it, the software takes the same safety copy as before versions
 22 to 27 (one copy, whatever the version the file comes from; none for a file already at 28), with the same refusal
 and the same `NSF_MIGRATE_WITHOUT_CHECKPOINT=1` way past it. So a file that comes from 27 differs afterwards by the
-nine empty tables (with their indexes and triggers), the rebuilt ledger (the same rows), the schema version, and
+nine empty tables (with their indexes and triggers, and the triggers named above), the rebuilt ledger (the same rows), the schema version, and
 what that copy writes; nothing else of the file changes, also when learning is never turned on. Software of schema
 27 or earlier refuses a version-28 file ("Instance schema 28 is newer than this software (27)"); going back means
 installing the earlier software and putting back your own copy of the file from before the upgrade (section 2,
