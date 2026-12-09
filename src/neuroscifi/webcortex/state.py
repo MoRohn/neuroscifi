@@ -172,6 +172,11 @@ def _validate(name, value):
         if not _is_num(value) or not 0 < value < 1:
             raise ValidationError("reach_share must be a number between 0 and 1 (exclusive)")
         return float(value)
+    if name == "sleep_reserve":           # RECURSIVE R1-C: a share of the day's autonomous tasks kept for sleep
+        if not _is_num(value) or not 0 <= value <= 0.5:
+            raise ValidationError("sleep_reserve must be a number from 0 (nothing is held) to 0.5 (half of the day's "
+                                  "autonomous tasks kept for the sleep window)")
+        return float(value)
     if name == "supersession_min_sources":
         if not _is_int(value) or not 2 <= value <= 10:
             raise ValidationError("supersession_min_sources must be an integer between 2 and 10")

@@ -474,7 +474,9 @@ def autonomous_waiting(db, now, *, exclude=None) -> str | None:
             if short else None)
 
 
-def _over_cap(db, now, cfg, *, ignore_tasks=False, held=0):
+def _over_cap(db, now, cfg, *, ignore_tasks=False, held=0, reserved=0):
+    """Why no autonomous task may start now, else None. `held`: places kept for reaching (ADR-064); `reserved`: places
+    the day's paths leave for the sleep window (R1-C, autonomy.held_for_sleep; Sleep's own path passes none)."""
     from ..resources import policy as rpolicy
     gate = rpolicy.background_gate(rpolicy.db_file(db))      # RD-46: audio priority, critical memory pressure
     if not gate["allowed"]:
@@ -486,7 +488,23 @@ def _over_cap(db, now, cfg, *, ignore_tasks=False, held=0):
             return f"daily autonomous cap reached: {key} {used[key]} of {caps.get(key, 0)}"
     if held and not ignore_tasks and used["tasks"] + held >= caps.get("tasks", 0):     # ADR-064 (0 unless divided)
         return f"the rest of today's autonomous tasks ({held}) is {_held_text()}"
+    if reserved and not ignore_tasks and used["tasks"] + held + reserved >= caps.get("tasks", 0):    # R1-C
+        from .autonomy import HELD_FOR_SLEEP
+        return f"the rest of today's autonomous tasks ({caps.get('tasks', 0) - used['tasks']}) is {HELD_FOR_SLEEP}"
     return None
+
+
+def _sleep_reserve(db, now, cfg, report) -> int:
+    """R1-C: the places the timer's pass leaves for the sleep window (0 with sleep_reserve 0, the default, which reads
+    nothing more); the record goes in the report."""
+    if not cfg.sleep_reserve:
+        return 0
+    from . import autonomy
+    held, out = autonomy.held_for_sleep(db, now, cfg, path="day")
+    report["sleep_reserve"] = out
+    if "error" in out:
+        report["skipped"].append({"what": "sleep reserve", "reason": f"failed: {out['error']}"})
+    return held
 
 
 def _held_text():
@@ -659,10 +677,11 @@ def tick(db, now, services, *, max_tasks=None, queue=False) -> dict:
     # `idle_recheck`, off by default; its own share of the daily allowance; recheck.run asks the owner's quiet)
     taken = {}          # knowledge id -> the re-check's task queued for it in this pass (ADR-056 arbitration)
     held = _division(db, now, cfg, report)      # ADR-064: 0 unless allowance_division is set
+    kept = _sleep_reserve(db, now, cfg, report)     # R1-C: 0 unless sleep_reserve is set
     if recheck.enabled(db) and budget_left > 0:
         rechecked = _wave1_step(report, "knowledge re-check", lambda: recheck.run(
             db, now, limit=min(cfg.recheck_per_tick, budget_left),
-            over_cap=lambda: _over_cap(db, now, cfg, held=held)))
+            over_cap=lambda: _over_cap(db, now, cfg, held=held, reserved=kept)))
         if rechecked is None:   # Wave 2 lane X (review2 L4): failed part-way; what it queued still counts
             rechecked = {"skipped": [], "submitted": _rechecks_queued(db, now)}
         report["skipped"] += rechecked["skipped"]
@@ -681,8 +700,8 @@ def tick(db, now, services, *, max_tasks=None, queue=False) -> dict:
     refreshes, quiet = owner_switch.allowed(db, "tick.prediction_refresh")
     if not refreshes:
         report["skipped"].append({"what": "prediction refreshes", "reason": quiet})
-    cap = _over_cap(db, now, cfg, held=held)
-    room = max(0, cfg.daily_autonomous.get("tasks", 0) - autonomous_usage(db, now)["tasks"] - held)
+    cap = _over_cap(db, now, cfg, held=held, reserved=kept)
+    room = max(0, cfg.daily_autonomous.get("tasks", 0) - autonomous_usage(db, now)["tasks"] - held - kept)
     limit = 0 if cap else max(0, min(room, budget_left, predictions.MAX_REFRESHES))
     report["predictions"] = predictions.check_due(db, now, services, limit=limit) if refreshes else []
     for action in report["predictions"]:
@@ -735,7 +754,7 @@ def tick(db, now, services, *, max_tasks=None, queue=False) -> dict:
         if refused.get("key") in taken_keys and str(refused.get("reason", "")).startswith("investigated autonomously") \
                 and pool.get(refused["key"]) == refused.get("kind"):
             if room is None:
-                room = budget_left > 0 and _over_cap(db, now, cfg, held=held) is None
+                room = budget_left > 0 and _over_cap(db, now, cfg, held=held, reserved=kept) is None
             if room:
                 _arbitrate(db, report, now, taken_keys[refused["key"]], "recheck", "curiosity", TAKEN_BY_RECHECK)
     refreshes = {a["knowledge_id"]: a["task_id"] for a in report["predictions"]
@@ -749,10 +768,11 @@ def tick(db, now, services, *, max_tasks=None, queue=False) -> dict:
         if admitted["rule"] == "unified" and (pick.get("knowledge_id") in refreshed or pick["key"] in refreshed_keys):
             report["skipped"].append({"target": target, "reason": REFRESHED_THIS_TICK})
             winner = refreshes.get(pick.get("knowledge_id")) or refreshed_keys.get(pick["key"])
-            if budget_left > 0 and _over_cap(db, now, cfg, held=held) is None:  # lane Y (H1): curiosity could take it
+            # lane Y (H1): curiosity could take it
+            if budget_left > 0 and _over_cap(db, now, cfg, held=held, reserved=kept) is None:
                 _arbitrate(db, report, now, winner, "refresh", "curiosity", REFRESHED_THIS_TICK)
             continue
-        cap = _over_cap(db, now, cfg, held=held)
+        cap = _over_cap(db, now, cfg, held=held, reserved=kept)
         if cap or budget_left <= 0:
             report["skipped"].append({"target": target, "reason": cap or f"max_tasks {max_tasks} reached"})
             continue

@@ -579,12 +579,21 @@ def _within_task_count(db, now):
     submit's write transaction, where no other submission can come between the count and the insert: the timer and
     the worker's idle investigation together never queue more than the owner's cap (security review L6: each
     checked the count first and submitted after, so two deciders could both take the last place).
-    autonomy.BudgetRefused when it is reached. Caller owns the transaction."""
+    autonomy.BudgetRefused when it is reached. Caller owns the transaction.
+    R1-C: with sleep_reserve above 0, a submission that is not Sleep's own (autonomy.held_for_sleep tells them apart
+    by the open cycle's lease) also leaves the places kept for the sleep window, so the reserve is a count here too,
+    not advice; at 0 nothing more is read."""
     from . import autonomy, scheduler
-    cap = int(state.get_config(db).daily_autonomous.get("tasks", 0))
+    cfg = state.get_config(db)
+    cap = int(cfg.daily_autonomous.get("tasks", 0))
     used = scheduler.autonomous_usage(db, now)["tasks"]
     if used >= cap:
         raise autonomy.BudgetRefused(f"daily autonomous cap reached: tasks {used} of {cap}")
+    if cfg.sleep_reserve:
+        kept, _ = autonomy.held_for_sleep(db, now, cfg)
+        if kept and used + kept >= cap:
+            raise autonomy.BudgetRefused(f"the rest of today's autonomous tasks ({cap - used}) is "
+                                         f"{autonomy.HELD_FOR_SLEEP}")
 
 
 def _clamp_autonomous(db, cfg, chosen, now, *, mcp=False):

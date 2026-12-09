@@ -313,6 +313,14 @@ class WebConfig:
     # unchanged. Off ("race") by default: the owner's decision (ADR-064 has the measurements).
     allowance_division: str = "race"
     reach_share: float = 0.25
+    # RECURSIVE R1-C (spec section 10, 15.14): a share (0 to 0.5) of the SAME daily_autonomous.tasks kept back for
+    # Sleep's research window. Above 0, while Sleep is on with a window open or starting within the rolling 24 hours
+    # and its admission admits something: the day's paths (the timer's pass, the idle investigation, every submission
+    # that is not Sleep's own) leave ceil(share x tasks) places, minus Sleep's tasks already inside the rolling 24 hours;
+    # Sleep's own path may use the whole count. The places return to the day at once when the window's cycle has closed,
+    # Sleep is off or paused, or its admission admits nothing (autonomy.sleep_reserve). Never more tasks: the count,
+    # the admission rule, quiet and the owner's own work are unchanged. 0 (the default): nothing is held or read.
+    sleep_reserve: float = 0.0
     # ADR-065 (Wave 4 fix, review4 M4): the caution shown to the owner says "only one source" (a single page) by default, the
     # one trigger its measurement supports. On, it also says when pages were counted together as copies and when a page
     # repeats an earlier answer of the individual's own (computed either way; wrong about 3 times in 10 on held-out

@@ -979,6 +979,45 @@ def test_allowance_division(individual, tmp_path):
                                     lambda d: governance.forget_research(d, queued["task_id"], time.time()))
 
 
+# ---- RECURSIVE R1-C: the reserve of the day's allowance for the sleep window --------------------------------------------
+
+def test_sleep_reserve(individual, monkeypatch):
+    """Off (0): with two of four autonomous places used, sleep on with its window ahead and the owner's hypothesis open
+    (something Sleep's admission admits), the timer's pass may take the rest; at 0.5: two places are kept for the sleep
+    window; off again: the pass may take them, on the next call. The reserve writes nothing."""
+    from neuroscifi.sleep import config as sleep_config, cycle as sleep_cycle, window
+    from neuroscifi.webcortex import claims, evolution, orchestrator, scheduler, text
+    db, _ = individual
+    monkeypatch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": True, "reason": None, "why": None})
+    sleep_cycle.save_settings(db, sleep_config.SleepConfig(enabled=True, timezone="UTC",
+                                                           schedule=window.Schedule.daily(10 * 60, 12 * 60)),
+                              T0, by="owner:uat")                       # T0 is 08:00 UTC: the window is 2 h ahead
+    statement = "The Zephyr compiler version 4.2.0 was released on 17 November 2026"
+    state.set_config(db, {"autonomous": True, "daily_autonomous": {"tasks": 4, "requests": 400, "bytes": 80_000_000}},
+                     T0)
+    autonomy.enable(db, T0)
+    with store.write(db):
+        hid, _ = evolution.open_hypothesis(
+            db, key=claims.claim_key(statement), statement=statement, origin="owner",
+            verification={"policy": "ADR-035", "state": "not_evaluated", "basis": "owner_hypothesis",
+                          "confidence": 0.5}, claims=[], values=text.values(statement),
+            polarity=claims.polarity(statement), now=T0, with_prediction=False)
+        evolution.predict(db, hid, T0, deadline=T0 + 20 * DAY, probability=0.5)
+    for objective in ("Orchid database replicas", "Maple cache eviction"):
+        orchestrator.submit(db, objective, T0, mode="fact_verification", origin="curiosity")
+    on, off = web_switch(db, "sleep_reserve", on=0.5, off=0.0)
+
+    def probe():
+        cfg = state.get_config(db)
+        changes = db.total_changes
+        out = scheduler._over_cap(db, T0, cfg, reserved=scheduler._sleep_reserve(db, T0, cfg, {"skipped": []}))
+        assert db.total_changes == changes
+        return out
+    reference, on_, again = cycle(on, off, probe)
+    assert reference is None and autonomy.HELD_FOR_SLEEP in on_
+    assert_rolls_back(reference, on_, again)
+
+
 # ---- Wave 4 fix: the caution's unmeasured triggers (ADR-065, display only) ---------------------------------------------
 
 def test_caution_detail(individual):
@@ -1216,4 +1255,5 @@ SWITCHES = {
     "independence_relation": test_independence_relation,
     "kind_choice": test_kind_choice,
     "sleep": test_sleep_setting,
+    "sleep_reserve": test_sleep_reserve,
 }

@@ -573,7 +573,9 @@ def status(db, now) -> dict:
             "quiet": background.quiet(db),          # the owner's switch above this one (ADR-050)
             "autonomous": _scope_status(db, "autonomous", now, pol), "user": _scope_status(db, "user", now, pol),
             "prices_usd": pol["prices_usd"], "min_gain": pol["min_gain"], "weights": dict(WEIGHTS),
-            "idle_interval": pol["idle_interval"], "cooldown": pol["cooldown"], "decisions": decisions}
+            "idle_interval": pol["idle_interval"], "cooldown": pol["cooldown"], "decisions": decisions,
+            # R1-C: the day's places kept for the sleep window now ({"share": 0.0, "held": 0} by default)
+            "sleep_reserve": held_for_sleep(db, now, cfg, path="day")[1]}
 
 
 # ---- prioritisation ------------------------------------------------------------------------------------------------
@@ -1080,6 +1082,117 @@ def division(db, now, cfg=None) -> dict:
     return out | ({"yield": inputs} if inputs is not None else {})
 
 
+# ---- the reserve of the day's allowance for the sleep window (RECURSIVE R1-C; setting sleep_reserve) -------------------
+#
+# The same allowance, WebConfig.daily_autonomous.tasks, counted as the timer counts it (scheduler._window: the rolling
+# 24 h). With sleep_reserve above 0, `reserve` = ceil(tasks x sleep_reserve) places are kept for Sleep's research, minus
+# the tasks Sleep already queued inside the rolling 24 h (each submission Sleep makes carries its step's request tag,
+# "<cycle id>:<step>", in its `submitted` event), while all of these hold:
+#   - Sleep is on (its settings row reads on, not damaged) and its open cycle, if any, is not paused;
+#   - a window is open now (the open cycle's, or one of the schedule) or the schedule's next window starts LESS than
+#     24 h from now: a place taken now has left the rolling count at a window that starts exactly 24 h later
+#     (scheduler._window counts created_at > now - 24 h), so there is nothing to keep for it;
+#   - no cycle whose window holds now has closed (when the window's cycle closes, what it left unused returns to the
+#     day at once; the next window is kept for once this one has ended);
+#   - Sleep's admission (admission(path="sleep"): the idle path's pool, rule and gate) admits something now.
+# Otherwise nothing is held, and the record says why with a fixed word (RELEASED). The DAY's paths leave the held
+# places: the timer's pass (scheduler._over_cap's `reserved`, the room of its refreshes), the idle investigation
+# (_tasks_spent's `reserved` and its refresh room) and the one check inside submit's transaction
+# (orchestrator._within_task_count, through held_for_sleep). Sleep's own path may use the whole count. Inside the
+# transaction the path is told apart by the lease: Sleep's submissions are made by the slice that holds the open
+# cycle's lease (sleep.cycle: the holder is this process and thread, services.holder_id), so a submission from that
+# thread while it holds the lease is Sleep's and every other one is the day's. Never more tasks, no new activity: the
+# count, the admission rule, quiet and the owner's own work are unchanged; at 0 nothing but the setting is read.
+SLEEP_RESERVE_MAX = 0.5
+HELD_FOR_SLEEP = "kept for the sleep window (sleep_reserve)"
+RELEASED = ("sleep_off", "sleep_paused", "no_window", "window_closed", "nothing_admissible", "sleep_path")
+_SLEEP_TAG = "slc_*:*"
+
+
+def sleep_tasks(db, now) -> int:
+    """Tasks Sleep queued that count in the day's window (scheduler._window, curiosity and refresh origins)."""
+    from . import scheduler
+    where, params = scheduler._window(now)
+    return db.execute(f"SELECT count(*) FROM web_tasks WHERE {where} AND (origin='curiosity' OR origin GLOB "
+                      "'refresh:*') AND EXISTS (SELECT 1 FROM web_events e WHERE e.task_id=web_tasks.id AND "
+                      "e.kind='submitted' AND json_extract(e.detail,'$.request') GLOB ?)",
+                      (*params, _SLEEP_TAG)).fetchone()[0]
+
+
+def _sleep_slice(db) -> bool:
+    """Whether the caller is Sleep's slice: the open cycle's lease is held by this process and thread."""
+    from . import services
+    row = db.execute("SELECT holder FROM sleep_cycles WHERE state IN ('running','paused','yielding','closing') "
+                     "AND holder IS NOT NULL AND holder != ''").fetchone()
+    return row is not None and row[0] == services.holder_id()
+
+
+def _sleep_window(db, now) -> tuple[str | None, dict | None]:
+    """(why nothing is kept, or None; the window the places are kept for, {"start", "end", "open"})."""
+    from ..sleep import config as sleep_config, cycle as sleep_cycle, window as sleep_window
+    loaded = sleep_config.load(db)
+    if loaded.damaged or not loaded.config.enabled:
+        return "sleep_off", None
+    current = sleep_cycle.current(db)
+    if current is not None and current["state"] == "paused":
+        return "sleep_paused", None
+    if db.execute("SELECT 1 FROM sleep_cycles WHERE state IN ('completed','cancelled') AND window_start <= ? AND "
+                  "window_end > ? AND closed_at <= ? LIMIT 1", (now, now, now)).fetchone():
+        return "window_closed", None
+    if current is not None and current["window_start"] <= now < current["window_end"]:
+        return None, {"start": current["window_start"], "end": current["window_end"], "open": True}
+    cfg = loaded.config
+    tz, _ = sleep_window.zone(cfg.timezone)
+    found = sleep_window.open_at(cfg.schedule, tz, now)
+    if found is not None:
+        return None, {"start": found.start, "end": found.end, "open": True}
+    found = sleep_window.next_window(cfg.schedule, tz, now)
+    if found is not None and found.start - now < 86400.0:
+        return None, {"start": found.start, "end": found.end, "open": False}
+    return "no_window", None
+
+
+def sleep_reserve(db, now, cfg=None, *, path=None) -> dict:
+    """The places kept for the sleep window now (see above): {"share", "held": places the day's paths leave, and
+    when the share is above 0: "reserve", "sleep_tasks", "window", "path", "released" (a RELEASED word or None)}.
+    `path` "day" or "sleep"; None: told apart by the lease (_sleep_slice). At share 0: {"share": 0.0, "held": 0}, with
+    nothing else read."""
+    cfg = cfg or state.get_config(db)
+    share = float(cfg.sleep_reserve)
+    if not share > 0:
+        return {"share": 0.0, "held": 0}
+    cap = int(cfg.daily_autonomous.get("tasks", 0))
+    reserve = int(math.ceil(round(cap * share, 9)))
+    path = path or ("sleep" if _sleep_slice(db) else "day")
+    out = {"share": round(share, 6), "reserve": reserve, "sleep_tasks": sleep_tasks(db, now), "window": None,
+           "path": path, "released": None, "held": 0}
+    why, found = _sleep_window(db, now)
+    out["window"] = found
+    if why is None and path == "sleep":
+        why = "sleep_path"          # Sleep's own path may use the whole count
+    if why is None:
+        admitted = admission(db, now, path="sleep", limit=1)
+        if admitted["gate"] or not admitted["chosen"]:
+            why = "nothing_admissible"
+    if why is not None:
+        return out | {"released": why}
+    return out | {"held": max(0, reserve - out["sleep_tasks"])}
+
+
+def held_for_sleep(db, now, cfg=None, *, path=None) -> tuple[int, dict]:
+    """(held, record) of sleep_reserve, the one function every path's count reads. A reserve that cannot be read
+    holds nothing (the decision as before), with the error's type in the record and the log, never its message."""
+    try:
+        out = sleep_reserve(db, now, cfg, path=path)
+        held = out["held"]
+        if not isinstance(held, int) or isinstance(held, bool) or held < 0:
+            raise TypeError(f"the reserve held {type(held).__name__}, not a count")
+    except Exception as exc:              # noqa: BLE001 - recorded and logged, never silent
+        log.warning("the sleep reserve could not be read (%s); nothing is held", type(exc).__name__)
+        return 0, {"held": 0, "error": f"could not be read ({type(exc).__name__})"}
+    return held, out
+
+
 # ---- the idle investigator -----------------------------------------------------------------------------------------
 
 MAX_IDLE_WORKERS = 32
@@ -1104,15 +1217,20 @@ def _decide(db, now, detail, task_id=None, *, worker=None):
         _write_meta(db, raw)
 
 
-def _tasks_spent(db, now) -> str | None:
+def _tasks_spent(db, now, *, reserved=0) -> str | None:
     """Wave 3 lane V (ADR-062): why the day's autonomous task count (WebConfig.daily_autonomous.tasks, the rolling 24 h
     of curiosity and refresh tasks the timer counts, scheduler.autonomous_usage) leaves no room for one more idle
     investigation, else None. The idle investigation shares that allowance with the timer (RESEARCH_POLICY §2: the
-    rolling caps apply in addition to the D4 budgets); before, it read only the requests and bytes of it."""
+    rolling caps apply in addition to the D4 budgets); before, it read only the requests and bytes of it.
+    `reserved`: the places the day leaves for the sleep window (held_for_sleep; 0 on Sleep's own path)."""
     from . import scheduler
     cap = int(state.get_config(db).daily_autonomous.get("tasks", 0))
     used = scheduler.autonomous_usage(db, now)["tasks"]
-    return f"daily autonomous cap reached: tasks {used} of {cap}" if used >= cap else None
+    if used >= cap:
+        return f"daily autonomous cap reached: tasks {used} of {cap}"
+    if reserved and used + reserved >= cap:
+        return f"the rest of today's autonomous tasks ({cap - used}) is {HELD_FOR_SLEEP}"
+    return None
 
 
 def idle(db, now, *, worker=None) -> dict:
@@ -1134,13 +1252,14 @@ def idle(db, now, *, worker=None) -> dict:
     last = state.finite(idle_at.get(worker)) if isinstance(idle_at, dict) else None     # (review 7 M4)
     if last is not None and now - last < float(pol["idle_interval"]):
         return {"action": "waiting", "next_at": last + float(pol["idle_interval"])}
-    reason = refusal(db, "autonomous", now) or _tasks_spent(db, now)
+    cfg = state.get_config(db)
+    kept, _ = held_for_sleep(db, now, cfg, path="day") if cfg.sleep_reserve else (0, None)   # R1-C: 0 by default
+    reason = refusal(db, "autonomous", now) or _tasks_spent(db, now, reserved=kept)
     if reason:
         _decide(db, now, {"autonomy": "refused", "reason": reason}, worker=worker)
         return {"action": "refused", "reason": reason}
     if full(db, now):
         return {"action": "busy", "running": running(db, now)}
-    cfg = state.get_config(db)
     split = None
     if cfg.allowance_division in DIVISIONS and cfg.allowance_division != "race":
         try:        # ADR-064; a division that cannot be read holds nothing (the decision as before), logged
@@ -1154,7 +1273,7 @@ def idle(db, now, *, worker=None) -> dict:
     ranked = admission(db, now, path="idle", limit=5 if split is None else MAX_CANDIDATES)
     if split is not None:     # ADR-064: refreshing may not take the places held for reaching
         from . import scheduler
-        room = int(cfg.daily_autonomous.get("tasks", 0)) - scheduler.autonomous_usage(db, now)["tasks"]
+        room = int(cfg.daily_autonomous.get("tasks", 0)) - scheduler.autonomous_usage(db, now)["tasks"] - kept
         split["refresh_room"] = max(0, room - split["held"])
         if split["refresh_room"] <= 0:
             kept = [c for c in ranked["chosen"] if reaching(c)]
