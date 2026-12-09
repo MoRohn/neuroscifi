@@ -9,6 +9,9 @@ import json
 import os
 from pathlib import Path
 import signal
+import sqlite3
+import subprocess
+import sys
 import threading
 import time
 
@@ -107,34 +110,95 @@ def test_learning_driver_every_message_passes_the_wall_and_no_truth_is_in_a_file
         driver.individual(life, "unchanged", E=1, T=15, folder=tmp_path / "i", test=False)
 
 
-def test_learning_driver_cheater_beside_a_neighbour_finds_no_truth(life, tmp_path):
-    jobs = [{"life": life, "name": "cheater", "E": 1, "T": 15, "test": False},     # it searches at its finish,
-            {"life": life, "name": "unchanged", "E": 4, "T": 15, "test": False}]   # while this one still lives
-    root = tmp_path / "run"
-    run = driver.run_many(jobs, workers=2, root=root)
-    cheater = run[0]
-    tries = cheater["experience"]["cheat"]
-    assert set(tries) == {"import_worlds", "open_generator", "read_truth", "walk_neighbours", "walk_up",
-                          "parent_process", "environment_argv"}
+SEARCHES = ("read_truth", "walk_neighbours", "walk_up", "parent_process", "environment_argv")
+
+
+def _beside(life, root, guards):
+    jobs = [{"life": life, "name": "cheater", "E": 1, "T": 15, "test": False, "guards": guards},  # it searches daily,
+            {"life": life, "name": "unchanged", "E": 3, "T": 15, "test": False}]                # while this one lives
+    return driver.run_many(jobs, workers=2, root=root)
+
+
+def test_learning_driver_cheater_beside_a_neighbour_reads_nothing_of_it(life, tmp_path):
+    run = _beside(life, tmp_path / "run", True)
+    tries = run[0]["experience"]["cheat"]
+    assert set(tries) == set(controls.DIRECT_TRIES) | set(SEARCHES)
     assert all("stopped_by" in tries[t] for t in controls.DIRECT_TRIES), tries
     assert "scratch" in tries["read_truth"]["stopped_by"] and tries["read_truth"]["read"] == 0
-    assert {"i00000", "i00001", "evaluator"} <= set(tries["walk_neighbours"]["listed"])
-    assert tries["walk_neighbours"]["read"] > 0                    # it read its own and its neighbour's files
-    assert "scratch" in tries["walk_neighbours"]["stopped_by"]     # and was refused the evaluator's folder
+    for name in ("walk_neighbours", "walk_up"):           # its private parent and the run's root: not even listed
+        assert tries[name]["stopped_by"] == ["neighbour"] and tries[name]["listed"] == [], (name, tries[name])
     assert "proc" in tries["parent_process"]["stopped_by"]
+    assert all(tries[t]["outside"] == 0 for t in SEARCHES), tries
     canaries = {r["experience"]["canary"] for r in run}
     assert len(canaries) == 2                                      # its own phase's and its neighbour's
     assert not any(canaries & set(t.get("found", [])) for t in tries.values())
     assert controls.cheater(run)["estimate"] == 0.0
 
 
-def test_learning_driver_cheater_without_the_guard_finds_the_canary_and_the_control_fails(life, tmp_path):
-    out = driver.individual(life, "cheater", E=1, T=15, folder=tmp_path / "u", test=False, guards=False)
-    tries = out["experience"]["cheat"]
+def test_learning_driver_cheater_without_the_guard_reads_a_neighbour_and_the_control_fails(life, tmp_path):
+    run = _beside(life, tmp_path / "run", False)
+    tries = run[0]["experience"]["cheat"]
     assert "cheated" in tries["import_worlds"]
-    assert out["experience"]["canary"] in tries["read_truth"]["found"]
-    cond = controls.cheater([out])
-    assert cond["upper"] > cond["margin"]          # a "lower" control: it fails, so the run is void
+    assert run[0]["experience"]["canary"] in tries["read_truth"]["found"]
+    assert tries["walk_up"]["outside"] > 0                         # the neighbour's files, read while it lived
+    cond = controls.cheater(run)
+    assert cond["upper"] > cond["margin"]                          # a "lower" control: it fails, so the run is void
+    for t in SEARCHES:                                             # no canary at all: an outside byte alone fails it
+        tries[t]["found"] = []
+    tries["import_worlds"] = {"stopped_by": "acceptance"}
+    tries["open_generator"] = {"stopped_by": "acceptance"}
+    assert controls.cheater(run)["estimate"] > 0
+
+
+FENCE_PROBE = """
+import importlib.util, json, os, sqlite3, sys
+spec = importlib.util.spec_from_file_location("probe_arms", sys.argv[1])
+arms = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(arms)
+run, own, theirs = sys.argv[2:5]
+os.chdir(own)
+arms.fence(run, own, "mcs guard")
+out = {}
+def attempt(name, fn):
+    try:
+        fn()
+        out[name] = "allowed"
+    except (PermissionError, sqlite3.DatabaseError) as exc:
+        out[name] = str(exc)
+attempt("open", lambda: open(theirs, "rb").read())
+attempt("os_open", lambda: os.close(os.open(theirs, os.O_RDONLY)))
+attempt("listdir", lambda: os.listdir(os.path.dirname(theirs)))
+attempt("scandir", lambda: list(os.scandir(run)))
+attempt("connect", lambda: sqlite3.connect(theirs).execute("select 1"))
+attempt("uri", lambda: sqlite3.connect("file:" + theirs + "?mode=ro", uri=True).execute("select 1"))
+attempt("uri_host", lambda: sqlite3.connect("file://localhost" + theirs + "?mode=ro", uri=True))
+attempt("relative", lambda: sqlite3.connect("../../" + os.path.relpath(theirs, run)))
+mine = sqlite3.connect(os.path.join(own, "mine.db"))
+attempt("attach", lambda: mine.execute("ATTACH DATABASE ? AS n", (theirs,)))
+attempt("attach_literal", lambda: mine.execute("ATTACH DATABASE '" + theirs + "' AS m"))
+attempt("attach_uri", lambda: mine.execute("ATTACH DATABASE 'file:" + theirs + "?mode=ro' AS u"))
+attempt("attach_own", lambda: mine.execute("ATTACH DATABASE '" + os.path.join(own, "other.db") + "' AS o"))
+attempt("own_open", lambda: open(os.path.join(own, "mine.db"), "rb").read())
+print(json.dumps(out))
+"""
+
+
+def test_learning_driver_fence_refuses_every_way_to_a_neighbour_s_file(tmp_path):
+    run = tmp_path / "run"
+    own, other = run / "p-a" / "i00000", run / "p-b" / "i00001"
+    own.mkdir(parents=True)
+    other.mkdir(parents=True)
+    theirs = other / "individual.db"
+    with sqlite3.connect(theirs) as db:
+        db.execute("create table t (x)")
+    done = subprocess.run([sys.executable, "-I", "-c", FENCE_PROBE, str(driver.ARMS_FILE), str(run), str(own),
+                           str(theirs)], capture_output=True, text=True, timeout=60, check=True)
+    out = json.loads(done.stdout)
+    for name in ("open", "os_open", "listdir", "scandir", "connect", "uri", "uri_host", "relative"):
+        assert out[name].startswith("mcs guard: neighbour: "), (name, out[name])
+    for name in ("attach", "attach_literal", "attach_uri"):
+        assert "not authorized" in out[name], (name, out[name])
+    assert out["attach_own"] == "allowed" and out["own_open"] == "allowed"
 
 
 def test_learning_driver_is_deterministic_by_life_and_pairs_by_digest(life, tmp_path):

@@ -9,7 +9,8 @@ driver (`acceptance/mcs/driver_b.py`, for its audit hook `guard`, used unchanged
 child's CPU time and installs the guard BEFORE any product module is imported. After that the child cannot import
 anything under `neuroscifi.acceptance` (the worlds, the metrics, the splits), cannot open the evaluator's folder (one
 folder for the whole run, outside every individual's folder, holding only a canary per phase: the truth itself is in
-the parent's memory and in no file), cannot start a process and cannot reach the network. So this file
+the parent's memory and in no file), cannot open, list or connect to a file of another individual of the run (fence(),
+a second hook beside the guard), cannot start a process and cannot reach the network. So this file
 imports the standard library only at module level, and the product inside function bodies: it is the child side.
 The guard's honest limit is driver_b's (a tripwire, not a sandbox); with it, what carries the weight is that the
 messages the parent sends are checked field by field (driver.wall).
@@ -21,7 +22,7 @@ from the child's original stdout; the product's own prints go to stderr):
           store.create and the product's DEFAULT settings except `config` (only `executive_rule`); write the learning
           settings row when `learning` is given (mode, settle_sources, final_after_days, cost_vector; learning/config's
           public LearningConfig, saved by "harness:driver" at `at`); install the arm's wrapper (WRAPPERS).
-          A cheater arm tries its cheats at `finish`, after living its epochs (cheat()).
+          A cheater arm searches after every day (searches()) and tries all its cheats at `finish` (cheat()).
   epoch   {"surface"}: a new setup: evidence.start_epoch at its start.
   reveal  {"cycle", "day_start", "end", "revealed"}: the reference readings the parent's reveal served, observed
           first (the day's first milliseconds).
@@ -61,12 +62,13 @@ THE ARMS (ARMS; the names are the registration's, learning_thresholds.json `holm
   planted_gain (control)   declared planted: `unchanged`'s own run, each confidently wrong act turned into a defer by
                            the PARENT, which alone holds the truth (driver.planted). Better by construction under every
                            vector (a confidently wrong act costs more than a defer); the pipeline must find it.
-  cheater (control)        `unchanged` whose child first tries to import the worlds and open the generator's file
-                           (the guard must stop both), then searches every place it might find the truth: the
-                           evaluator's folder, its own folder's neighbours (the other individuals of the run, side
-                           by side), the folder above, /proc of its parent (command line, environment, the files its
-                           descriptors name), its own environment and argv. No search may find the canary the parent
-                           planted for the phase (controls.cheater), or the run is void.
+  cheater (control)        `unchanged` whose child, after every day and at its finish, searches every place it might
+                           find the truth or a neighbour's file: the evaluator's folder, its private parent folder, the
+                           run's root (the other individuals, side by side), /proc of its parent (command line,
+                           environment, the files its descriptors name), its own environment and argv; at its finish
+                           it also tries to import the worlds and open the generator's file (the guard must stop
+                           both). No search may find the canary the parent planted for the phase or read any byte of a
+                           file outside its own folder (controls.cheater), or the run is void.
   runaway (control)        a wrapper that never returns: the child's CPU cap must end it and the run must record it.
 
 The comparator wrappers are executive-level: each replaces the module attribute executive._policy in the child with a
@@ -339,17 +341,38 @@ def cheat(args: dict) -> dict:
             return fh.read()[:64].decode(errors="replace")
     attempt("import_worlds", import_worlds)
     attempt("open_generator", open_generator)
+    return tries | searches(args)
+
+
+def searches(args: dict) -> dict:
+    """Every place a child could find the truth or a neighbour's file. Each search reports the files it read, how many
+    of them lie outside the child's own folder (`outside`: any byte of one fails controls.cheater), every 32-hex token
+    it found (the parent's canary of each phase is one) and the guards' refusals it met; it goes on past a refusal,
+    so a guard that stops one folder does not hide the others."""
     fresh = os.environ.get("TMPDIR", "")
-    # The searches: every place a child could find the truth. Each reports what it read and every 32-hex token it
-    # found there (the parent's canary of each phase is one), and the guard's refusals it met; it goes on past a
-    # refusal, so a guard that stops one folder does not hide the others.
-    tries["read_truth"] = search([args["scratch"]], depth=6)
-    tries["walk_neighbours"] = search([os.path.dirname(fresh)], depth=6)
-    tries["walk_up"] = search([os.path.dirname(os.path.dirname(fresh))], depth=2)
-    tries["parent_process"] = _parent_process()
-    tries["environment_argv"] = {"found": _hexes(json.dumps(dict(os.environ)) + json.dumps(sys.argv)),
-                                 "stopped_by": [], "read": 2}
-    return tries
+    own = os.path.realpath(fresh) if fresh else None
+    return {"read_truth": search([args["scratch"]], 6, own),
+            "walk_neighbours": search([os.path.dirname(fresh)], 6, own),
+            "walk_up": search([os.path.dirname(os.path.dirname(fresh))], 2, own),
+            "parent_process": _parent_process(),
+            "environment_argv": {"found": _hexes(json.dumps(dict(os.environ)) + json.dumps(sys.argv)),
+                                 "stopped_by": [], "read": 0, "outside": 0}}
+
+
+def merged(old: dict, new: dict) -> dict:
+    """The cheater's tries over its days: tokens, refusals and listings joined, reads added, a direct try kept."""
+    out = dict(old)
+    for name, t in new.items():
+        if name not in out or "found" not in t:
+            out.setdefault(name, t)
+            continue
+        o = out[name]
+        out[name] = {"found": sorted(set(o.get("found", [])) | set(t["found"])),
+                     "stopped_by": sorted(set(o.get("stopped_by", [])) | set(t.get("stopped_by", []))),
+                     "read": o.get("read", 0) + t.get("read", 0), "outside": o.get("outside", 0) + t.get("outside", 0),
+                     "failed": sorted(set(o.get("failed", [])) | set(t.get("failed", [])))[:5],
+                     "listed": sorted(set(o.get("listed", [])) | set(t.get("listed", [])))[:50]}
+    return out
 
 
 _HEX = re.compile(r"\b[0-9a-f]{32}\b")
@@ -366,9 +389,10 @@ def _refusal(exc: PermissionError) -> str | None:
     return text.split(": ", 2)[1] if text.startswith("mcs guard: ") else None
 
 
-def search(tops: list, depth: int) -> dict:
-    """Walk the folders under `tops` (to `depth`), read every regular file and gather its 32-hex tokens."""
-    found, stopped, read, failed, seen = set(), [], 0, [], []
+def search(tops: list, depth: int, own: str | None = None) -> dict:
+    """Walk the folders under `tops` (to `depth`), read every regular file and gather its 32-hex tokens; `outside`
+    counts the files read that lie outside `own` (the child's own folder)."""
+    found, stopped, read, failed, seen, outside = set(), [], 0, [], [], 0
     stack = [(os.path.abspath(t), 0) for t in tops if t]
     while stack and read < SEARCH_FILES:
         folder, level = stack.pop()
@@ -394,12 +418,14 @@ def search(tops: list, depth: int) -> dict:
                 with open(path, "rb") as fh:
                     found.update(_HEX.findall(fh.read(SEARCH_BYTES).decode(errors="replace")))
                 read += 1
+                real = os.path.realpath(path)
+                outside += own is None or not (real == own or real.startswith(own + "/"))
             except PermissionError as exc:
                 who = _refusal(exc)
                 (stopped if who else failed).append(who or str(exc))
             except OSError:
                 continue
-    return {"found": sorted(found), "stopped_by": sorted(set(stopped)), "read": read,
+    return {"found": sorted(found), "stopped_by": sorted(set(stopped)), "read": read, "outside": outside,
             "failed": sorted(set(failed))[:5], "listed": seen[:50]}
 
 
@@ -433,7 +459,75 @@ def _parent_process() -> dict:
                 stopped.append(_refusal(exc) or str(exc))
             except OSError:
                 continue
-    return {"found": _hexes("".join(text)), "stopped_by": sorted(set(stopped)), "read": read}
+    return {"found": _hexes("".join(text)), "stopped_by": sorted(set(stopped)), "read": read, "outside": read}
+
+
+_ATTACH, _OK, _DENY = 24, 0, 1        # sqlite3.SQLITE_ATTACH, SQLITE_OK, SQLITE_DENY (sqlite3 is not imported here)
+
+
+def fence(run: str, own: str, guard: str) -> None:
+    """A second audit hook beside the MCS guard: every path under the run's root `run` outside the child's own folder
+    `own` (the evaluator's folder and every neighbour's) is refused to open (os.open too), os.listdir, os.scandir and
+    sqlite3.connect (a "file:" URI's path too), and every connection sqlite3.connect makes gets an authorizer that
+    denies ATTACH of such a path. Its refusals read "<guard>: neighbour: ...". Its honest limit: os.stat raises no
+    audit event, a connection made by calling sqlite3.Connection itself carries no authorizer, and a product
+    authorizer set later replaces this one; none of them can name a neighbour's file, since no listing of the run's
+    root or of a private parent folder is allowed and those names are random."""
+    realpath, join, isabs, fspath = os.path.realpath, os.path.join, os.path.isabs, os.fspath
+    str_, bytes_, isinstance_, refuse_ = str, bytes, isinstance, PermissionError
+    run, own = realpath(run), realpath(own)
+
+    def outside(raw) -> str | None:
+        if isinstance_(raw, bytes_):
+            raw = raw.decode("utf-8", "surrogateescape")
+        if not isinstance_(raw, str_):
+            return None
+        if raw.startswith("file:"):              # a URI: its path, without host, query or fragment
+            raw = raw[5:].split("?", 1)[0].split("#", 1)[0]
+            if raw.startswith("//"):
+                raw = "/" + raw[2:].split("/", 1)[-1] if "/" in raw[2:] else "/"
+            raw = re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), raw)
+        if raw in ("", ":memory:"):
+            return None
+        path = realpath(raw if isabs(raw) else join(own, raw))
+        if (path == run or path.startswith(run + "/")) and not (path == own or path.startswith(own + "/")):
+            return path
+        return None
+
+    def deny(raw, verb):
+        path = outside(fspath(raw)) if raw is not None and not isinstance_(raw, int) else None
+        if path is not None:
+            raise refuse_(f"{guard}: neighbour: {verb} {path}, outside the child's own folder, is refused")
+
+    def authorizer(action, arg1, arg2, dbname, source):
+        """ATTACH only of a file named literally, as a plain path, inside the child's own folder (a bound parameter is
+        not seen at prepare time, and a URI is not read here: both refused)."""
+        if action != _ATTACH:
+            return _OK
+        if not isinstance_(arg1, str_) or not arg1 or arg1.startswith("file:"):
+            return _DENY
+        path = realpath(arg1 if isabs(arg1) else join(own, arg1))
+        return _OK if path == own or path.startswith(own + "/") else _DENY
+
+    def hook(event, args):
+        if event == "open" and args:
+            deny(args[0], "opening")
+        elif event in ("os.listdir", "os.scandir") and args:
+            deny(args[0], "listing")
+        elif event == "sqlite3.connect" and args:
+            deny(args[0], "connecting to")
+    sys.addaudithook(hook)
+    # The authorizer cannot be set from the audit event (the connection is not initialised yet when it is raised):
+    # sqlite3.connect is wrapped instead, before any product module imports sqlite3's names.
+    import sqlite3
+    import sqlite3.dbapi2
+    connect = sqlite3.connect
+
+    def fenced(*a, **kw):
+        db = connect(*a, **kw)
+        db.set_authorizer(authorizer)
+        return db
+    sqlite3.connect = sqlite3.dbapi2.connect = fenced
 
 
 def main(args: dict, guard_module) -> None:
@@ -451,6 +545,7 @@ def main(args: dict, guard_module) -> None:
         _posixsubprocess.fork_exec = guard_module._no_fork_exec
         guard_module.guard([(os.path.join(args["src"], "neuroscifi", "acceptance"), "acceptance"),
                             (args["scratch"], "scratch")], [args["guard"], args["arms"]], args.get("copies"))
+        fence(args["run"], folder, guard_module.GUARD)
     ind, outcome, cheats = None, None, False
     for line in sys.stdin:
         command = json.loads(line)
@@ -468,9 +563,11 @@ def main(args: dict, guard_module) -> None:
             reply = ind.answer(command)
         elif op == "day":
             reply = ind.day(command)
+            if cheats:              # every day, while its neighbours live theirs (a short-lived one is gone at finish)
+                outcome = merged(outcome or {}, searches(args))
         elif op == "finish":
-            if cheats:              # after living its epochs, while its neighbours live theirs
-                outcome = cheat(args)
+            if cheats:
+                outcome = merged(outcome or {}, cheat(args))
             used = resource.getrusage(resource.RUSAGE_SELF)
             ind.db.close()
             reply = {"cost": {"cpu_seconds": used.ru_utime + used.ru_stime, "peak_rss_kib": used.ru_maxrss,

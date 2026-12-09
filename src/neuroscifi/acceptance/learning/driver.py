@@ -38,10 +38,15 @@ TruthWall, and the run's record counts it (a void condition). The child's argv c
 guard's settings only (boot_args), its environment is pinned.environment's (HOME and TMPDIR its own folder), its cwd
 its folder; its audit hook refuses importing `neuroscifi.acceptance` (arms.py's docstring).
 
-NO TRUTH IN A FILE. The truth is in the parent's memory only. The evaluator's folder (evaluator_root: one per run,
-beside the individuals' folders) holds per phase a canary (canary(), the same for every arm of a life's phase) and the
-child's stderr; every child's guard refuses the whole folder, so no child reaches its own or a neighbour's. The
-cheater searches everywhere it could look (arms.cheat) and must find no canary (controls.cheater).
+NO TRUTH IN A FILE, NO NEIGHBOUR'S FILE. The truth is in the parent's memory only. The evaluator's folder
+(evaluator_root: one per run, at the run's root) holds per phase a canary (canary(), the same for every arm of a life's
+phase) and the child's stderr. Arms of one life live side by side on identical worlds, so a neighbour further along
+holds this child's future readings: in run_many each individual's folder lies in a private parent folder of its own
+(a random 128-bit name, `p-<hex>`), and the child's fence (arms.fence, beside the MCS guard) refuses every path under
+the run's root outside its own folder (the evaluator's and every neighbour's) to open, os.listdir and os.scandir,
+sqlite3.connect (a URI's path too) and an ATTACH (an authorizer set on every connection). The cheater searches every
+day and at its finish everywhere it could look (arms.cheat) and must find no canary and read no byte of a file outside
+its own folder (controls.cheater).
 
 What crosses back is the day's record, the open questions (what the individual puts to its owner), whether each answer
 was applied and, on a day it acted, the mechanism bit it held; at the end the child's cost, the acceptance modules it
@@ -67,6 +72,7 @@ import json
 import math
 import os
 from pathlib import Path
+import secrets
 import select
 import shutil
 import signal
@@ -100,7 +106,7 @@ guard = load("neuroscifi.acceptance.mcs.driver_b", args["guard"])
 child = load("neuroscifi.acceptance.learning.arms", args["arms"])
 child.main(args, guard)
 """
-BOOT_KEYS = ("src", "site", "guard", "arms", "scratch", "cpu_cap", "guards", "copies")
+BOOT_KEYS = ("src", "site", "guard", "arms", "scratch", "run", "cpu_cap", "guards", "copies")
 OBSERVATION = tuple(worlds.OBSERVATION_FIELDS) + ("at",)
 SURFACE = ("epoch", "start", "actors", "scopes")
 COMMANDS = {"start": ("op", "arm", "config", "learning", "at"), "epoch": ("op", "surface"),
@@ -223,9 +229,11 @@ def environment(fresh: Path) -> dict:
 
 
 def boot_args(fresh: Path, scratch: Path, cpu_cap: int, guards: bool = True) -> dict:
-    """The child's argv payload: paths, the CPU cap and the guard's settings, nothing of a world."""
+    """The child's argv payload: paths, the CPU cap and the guard's settings, nothing of a world. `scratch` is the
+    evaluator's folder; `run` the run's root that holds it (the child's fence refuses all of it but `fresh`)."""
     return {"src": str(SRC), "site": mcs_arms._sites(), "guard": str(GUARD_FILE), "arms": str(ARMS_FILE),
-            "scratch": str(scratch), "cpu_cap": int(cpu_cap), "guards": bool(guards), "copies": mcs_arms._copies()}
+            "scratch": str(scratch), "run": str(Path(scratch).parent), "cpu_cap": int(cpu_cap),
+            "guards": bool(guards), "copies": mcs_arms._copies()}
 
 
 # ---- one phase in one child -----------------------------------------------------------------------------------------
@@ -636,20 +644,23 @@ def traces(path: Path, epochs: list, lived: list) -> dict:
 
 def run_many(jobs: list[dict], *, workers: int = MAX_WORKERS, root: Path, log=None) -> list[dict]:
     """individual() for each job ({"life", "name", "param", **kw}), at most `workers` (<= MAX_WORKERS) children at a
-    time, each in its own folder under `root`, deleted when its job is done; the evaluator's folder is root/evaluator
-    (evaluator_root), refused to every child. No death of a child stops the run: individual() records a ChildDied
+    time, each in its own folder `root/p-<random 128 bits>/i<k>` (a private parent: no child lists or names a
+    neighbour's), deleted when its job is done; the evaluator's folder is root/evaluator, refused to every child. No death of a child stops the run: individual() records a ChildDied
     (`died`), and any other failure of one job is recorded the same way (controls.child_died voids the run)."""
     workers = max(1, min(int(workers), MAX_WORKERS))
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
+    evaluator = evaluator_root(root / "i")
 
     def one(i_job):
         i, job = i_job
         job = dict(job)
-        folder = root / f"i{i:05d}"
+        private = root / f"p-{secrets.token_hex(16)}"
+        private.mkdir(mode=0o700)
+        folder = private / f"i{i:05d}"
         lf, name, param = job.pop("life"), job.pop("name"), job.pop("param", None)
         try:
-            return individual(lf, name, param, folder=folder, **job)
+            return individual(lf, name, param, folder=folder, evaluator=evaluator, **job)
         except TruthWall as exc:            # the run is void (controls.truth_wall); the message was never sent
             return {"life": lf["index"], "arm": arms.label(name, param), "name": name, "param": param,
                     "wall_violation": str(exc)}
@@ -658,7 +669,7 @@ def run_many(jobs: list[dict], *, workers: int = MAX_WORKERS, root: Path, log=No
                     "died": {"phase": None, "epoch": None, "signal": None,
                              "reason": f"{type(exc).__name__}: {exc}"[-600:]}}
         finally:
-            shutil.rmtree(folder, ignore_errors=True)
+            shutil.rmtree(private, ignore_errors=True)
     out: list = [None] * len(jobs)
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(one, (i, j)): i for i, j in enumerate(jobs)}

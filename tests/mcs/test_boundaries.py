@@ -603,11 +603,20 @@ def _text(node):
     return None
 
 
+# The one store to beliefs allowed outside acceptance/mcs/: RECURSIVE-1's threshold_grid comparator (acceptance/
+# learning/arms.py, in its child only) sets the change test's threshold, a module constant read inside beliefs' own
+# _detect, which no wrapper outside beliefs can reach. Exactly `beliefs.CHANGE_THRESHOLD = ...` (a plain assignment of
+# that one attribute), from that one file; every other store and every evasion form is still caught there.
+ALLOWED_BELIEFS_STORES = {"acceptance/learning/arms.py": frozenset({"CHANGE_THRESHOLD"})}
+
+
 def resolver_problems(source, rel):
     """What lets a module select a benchmark resolver (lane 4-B): naming the installer or its variable, in code or in
     any string (a + of constants and an f-string included); naming the beliefs module in a string (sys.modules[...],
-    importlib); storing to an attribute of beliefs, or reaching it through getattr / setattr / delattr / vars /
-    __dict__, under any name it is bound to (an import alias, `b = beliefs`, a dotted chain)."""
+    importlib); storing to an attribute of beliefs (ALLOWED_BELIEFS_STORES apart), or reaching it through getattr /
+    setattr / delattr / vars / __dict__, under any name it is bound to (an import alias, `b = beliefs`, a dotted
+    chain)."""
+    allowed = ALLOWED_BELIEFS_STORES.get(rel, frozenset())
     tree = ast.parse(source)
     names, _ = bindings(source, rel)
     aliases = {local for local, target in names.items() if target == _BELIEFS}
@@ -640,7 +649,9 @@ def resolver_problems(source, rel):
             [node.target] if isinstance(node, (ast.AugAssign, ast.AnnAssign)) else []
         for target in targets:
             if isinstance(target, (ast.Attribute, ast.Subscript)) and _is_beliefs(target.value, names, aliases):
-                found.append("stores to beliefs")
+                if not (type(node) is ast.Assign and len(node.targets) == 1 and isinstance(target, ast.Attribute)
+                        and target.attr in allowed):
+                    found.append("stores to beliefs")
         if isinstance(node, ast.Attribute) and node.attr == "__dict__" and _is_beliefs(node.value, names, aliases):
             found.append("beliefs.__dict__")
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and \
@@ -695,8 +706,31 @@ def test_only_the_measurement_harness_installs_a_benchmark_resolver():
             "from . import beliefs\nm = globals()['beliefs']\n",
             "m = __import__('neuroscifi.instance', fromlist=['beliefs']).beliefs\n"):
         assert resolver_problems(evasion, "instance/x.py"), evasion
+        absolute = evasion.replace("from . import", "from neuroscifi.instance import").replace(
+            "from .. import", "from neuroscifi import")         # the same form, written from outside instance/
+        for rel in ALLOWED_BELIEFS_STORES:          # the allowance opens no evasion in the file it is granted to
+            assert resolver_problems(absolute, rel), (rel, absolute)
     assert resolver_problems("from . import beliefs\nbeliefs.compute(db, 'e')\nx = beliefs.READING_ERROR\n",
                              "instance/x.py") == []
+
+
+def test_the_learning_comparator_stores_only_the_change_threshold_to_beliefs():
+    """ALLOWED_BELIEFS_STORES: acceptance/learning/arms.py may assign beliefs.CHANGE_THRESHOLD and nothing else; the
+    same line anywhere else is caught, and every other store from that file is caught."""
+    rel = "acceptance/learning/arms.py"
+    head = "def install():\n    from neuroscifi.instance import beliefs\n"
+    assert resolver_problems(head + "    beliefs.CHANGE_THRESHOLD = 2.0\n", rel) == []
+    assert resolver_problems(head + "    beliefs.CHANGE_THRESHOLD = 2.0\n", "acceptance/learning/x.py")
+    assert resolver_problems(head + "    beliefs.CHANGE_THRESHOLD = 2.0\n", "instance/x.py")
+    for line in ("beliefs.READING_ERROR = 0.3", "beliefs.CHANGE_THRESHOLD += 1", "del beliefs.CHANGE_THRESHOLD",
+                 "beliefs.CHANGE_THRESHOLD: float = 2.0", "beliefs.CHANGE_THRESHOLD = beliefs.READING_ERROR = 0.3",
+                 "b = beliefs\n    b.READING_ERROR = 0.3", "setattr(beliefs, 'CHANGE_THRESHOLD', 2.0)",
+                 "beliefs.__dict__['CHANGE_THRESHOLD'] = 2.0", "vars(beliefs)['CHANGE_THRESHOLD'] = 2.0",
+                 "beliefs.install_benchmark_resolver(print)"):
+        assert resolver_problems(f"{head}    {line}\n", rel), line
+    source = (SRC / rel).read_text()
+    assert resolver_problems(source, rel) == []
+    assert resolver_problems(source, "instance/x.py") == ["stores to beliefs"]
     used = {node.attr for node in ast.walk(ast.parse((SRC / "instance/beliefs.py").read_text()))
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "plasticity"}
     assert used == {"profiles", "Profile", "GRID", "DEFAULT", "PARAMETER"}

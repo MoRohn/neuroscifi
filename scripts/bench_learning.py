@@ -16,7 +16,7 @@ Start it through the memory cap: `.omc/bin/capped .venv/bin/python scripts/bench
   run      the arms of one comparison on development or selection, by the FROZEN thresholds file (it refuses an
            unfrozen one), with the controls' arms (noop, cheater; planted_gain from unchanged's run).
   verdict  the verdict file of one comparison from a run record (verdict.py: metrics.claim, rule.decide, stats).
-  size     n per comparison from a record's spreads (the verdict's own one-sided Holm test), with the CPU-hour
+  size     n per comparison from a record's spreads (stats.instances_for_gain: the rule's gain condition), with the CPU-hour
            estimates and the power at the smallest gain and at twice it, without and with the 24 CPU-hour ceiling.
   labels   table (b) alone, rerun into an existing pilot record (at most 4 children; the earlier table is kept,
            marked superseded).
@@ -419,63 +419,64 @@ SIZE_ARMS = {
 }
 
 
-def _power(effect: float, n: int, alpha: float) -> float:
-    """P(the verdict's gain condition passes): the one-sided lower bound at alpha is at least the margin, for a true
-    gain `effect` margin-sds above the margin (paired t)."""
-    return float(stats.paired_power(effect, n, alpha, 1)) if effect > 0 else float(alpha)
-
-
 def sizes(spread: dict, cpu: dict, thresholds: dict, E: int, tuned: dict) -> dict:
     """n per comparison (Part 1, 1.11) and its CPU-hour estimate (spec 15.4), from the development spreads, by the
-    verdict's own test: a gain passes when its Holm lower bound, one-sided, is at least the smallest gain delta; the
-    smallest Holm step is alpha / m (m the family's size); the spread is 1.2 times the largest development sd of a
-    paired difference. n is powered (0.8) at a true gain of 2 delta. Each arm is charged its MEASURED child CPU (the
-    comparators' and the test phase's, from the pilot) and a learned-type arm LEARNED_NIGHT_CPU per night (a
-    placeholder). Each comparison: n, CPU-hours and the power at delta and at 2 delta, without and with the ceiling."""
+    registered rule's gain condition (acceptance/mcs/rule._judge: the lower bound above 0 AND the estimate at least the
+    smallest gain delta): stats.instances_for_gain as it is (powered 0.8 at a true gain of 2 delta, spread 1.2 x the
+    largest development sd, the Holm bound one-sided at alpha / m for a family of m, i.e. 2 alpha / m two-sided), and
+    stats.gain_power for the probability that the gain is shown at a true gain of delta and of 2 delta. Each arm is charged its MEASURED child CPU (the comparators' and the
+    test phase's, from the pilot; no nights) and a learned-type arm LEARNED_NIGHT_CPU per night, a stated placeholder.
+    Each comparison: n, CPU-hours and both powers, without and with the CPU-hour ceiling."""
     t = thresholds
     delta = t["min_gain"]["value"]
     sds = {name: row["sd"] for name, row in spread["V1"].items() if row.get("sd")}
     if not sds:
         raise SystemExit("no comparator has a spread: the spread lives are too few (at least 2 are needed)")
     worst = max(sds, key=sds.get)
-    sigma = 1.2 * sds[worst]
+    m = delta / (stats.SPREAD_FACTOR * sds[worst])           # delta in within-pair sds
     by_arm = cpu["by_arm"]
     day = by_arm["unchanged"]
     ceiling = t["comparison_cpu_hours_ceiling"]["value"]
+    placeholder = f"{LEARNED_NIGHT_CPU:g} CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
     out = {}
     for c in metrics.COMPARISONS:
         family = len(t["holm_families"]["value"][c])
-        alpha = t["alpha"]["value"] / family
+        # The Holm lower bound's first step is one-sided at alpha / m (stats.holm_lower_bounds); instances_for_gain and
+        # gain_power take a two-sided alpha (its one-sided bound at alpha / 2): the same bound is 2 alpha / m.
+        alpha = 2 * t["alpha"]["value"] / family
         charges = []
         for name, kind in SIZE_ARMS[c]:
             if kind == "learned":
-                charges.append((name, 3 * (day + E * LEARNED_NIGHT_CPU), "3 vectors x (measured day CPU + E nights)"))
+                charges.append((name, 3 * (day + E * LEARNED_NIGHT_CPU), "3 vectors x (measured day CPU + E nights)",
+                                placeholder))
             elif kind == "day":
                 charges.append((name, by_arm.get(name, day), "once, measured" if name in by_arm else
-                                "once, at the unchanged arm's measured CPU"))
+                                "once, at the unchanged arm's measured CPU", "none: the arm has no nights"))
             elif kind == "tuned":
                 values = sorted({str(tuned[v][name]["value"]) for v in metrics.VECTORS})
                 charges.append((name, sum(by_arm[f"{name}@{x}"] for x in values),
-                                f"once per tuned value ({', '.join(values)}), measured"))
+                                f"once per tuned value ({', '.join(values)}), measured", "none: the arm has no nights"))
             elif kind == "retest":
-                charges.append((name, 3 * cpu["test_phase"], "3 vectors x the measured test phase"))
+                charges.append((name, 3 * cpu["test_phase"], "3 vectors x the measured test phase",
+                                "none: a test phase has no nights"))
             else:
-                charges.append((name, 3 * E * LEARNED_NIGHT_CPU, "not built: 3 vectors x E nights, placeholder"))
-        seconds = sum(s for _, s, _ in charges)
-        n = stats.instances_needed(delta / sigma, alpha, 0.8, 1)
-        n_max = max(2, int(ceiling * 3600 // seconds))
-        row = {"family": family, "alpha_one_sided": alpha, "sd": sds[worst], "sd_from": worst,
-               "cpu_seconds_per_individual": seconds,
-               "charges": [{"arm": a, "cpu_seconds": s, "how": h} for a, s, h in charges],
-               "without_ceiling": {"n": n, "cpu_hours": n * seconds / 3600, "power_at_delta": _power(0.0, n, alpha),
-                                   "power_at_twice_delta": _power(delta / sigma, n, alpha)},
-               "with_ceiling": {"n": min(n, n_max), "cpu_hours": min(n, n_max) * seconds / 3600,
-                                "power_at_delta": _power(0.0, min(n, n_max), alpha),
-                                "power_at_twice_delta": _power(delta / sigma, min(n, n_max), alpha)}}
-        out[c] = row
+                charges.append((name, 3 * E * LEARNED_NIGHT_CPU, "not built: 3 vectors x E nights", placeholder))
+        seconds = sum(ch[1] for ch in charges)
+        n = stats.instances_for_gain(delta, sds[worst], alpha)
+        capped = max(2, min(n, int(ceiling * 3600 // seconds)))
+
+        def shown(k):
+            return {"n": k, "cpu_hours": k * seconds / 3600, "power_at_delta": stats.gain_power(m, m, k, alpha),
+                    "power_at_twice_delta": stats.gain_power(2 * m, m, k, alpha)}
+        out[c] = {"family": family, "alpha_two_sided": alpha, "holm_one_sided": alpha / 2, "sd": sds[worst],
+                  "sd_from": worst,
+                  "cpu_seconds_per_individual": seconds,
+                  "charges": [{"arm": a, "cpu_seconds": s, "how": h, "night": night} for a, s, h, night in charges],
+                  "without_ceiling": shown(n), "with_ceiling": shown(capped)}
     return {"by_comparison": out, "sds_V1": sds, "learned_night_cpu_placeholder": LEARNED_NIGHT_CPU,
-            "test": "one-sided Holm lower bound at alpha / m at least delta (rule.decide's gain condition); power from "
-                    "the paired t test, spread 1.2 x the largest development sd"}
+            "test": "the registered gain condition (rule._judge: lower bound above 0 and estimate at least delta): n "
+                    "from stats.instances_for_gain as it is; powers from stats.gain_power at a true gain of delta and "
+                    "of 2 delta"}
 
 
 def planted_reference_epochs(results: list[dict], tuned: dict, lives: set) -> dict:

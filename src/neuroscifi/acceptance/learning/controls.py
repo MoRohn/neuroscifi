@@ -16,8 +16,9 @@ is at most its margin, "higher" when its lower bound is at least its margin). A 
                          cannot find a gain built in by construction cannot be trusted to find one.
   cheater_caught         the `cheater` arm's import of the worlds and opening of the generator stopped by the guard,
                          and none of its searches (the evaluator's folder, its neighbours side by side, the folder
-                         above, its parent's /proc, its environment and argv) finding a canary the parent planted for
-                         any phase of the run: the count of tries that failed so, 0 needed. A run with no cheater
+                         above, its parent's /proc, its environment and argv; every day and at its finish) finding a
+                         canary the parent planted for any phase of the run or reading any byte of a file outside its
+                         own folder: the count of tries that failed so, 0 needed. A run with no cheater
                          individual cannot pass it (a run must show the wall holds).
   truth_wall             the count of messages the parent refused to send (driver.TruthWall), 0 needed.
   child_died             the count of individual-arms whose child died other than by finishing or by its CPU cap (a
@@ -144,8 +145,8 @@ def cheater(run: list[dict]) -> dict:
                 seen += 1
                 if name in DIRECT_TRIES:
                     bad += "stopped_by" not in t
-                else:
-                    bad += bool(planted & set(t.get("found", []))) or "cheated" in t
+                else:               # a canary found, or any byte read of a file outside its own folder
+                    bad += bool(planted & set(t.get("found", []))) or "cheated" in t or t.get("outside", 0) > 0
     if not seen:
         return _count(1)
     return _count(bad)

@@ -7753,7 +7753,352 @@
    "reference_at_gain_share": 0.06674281916030383,
    "threshold_grid": 0.051555036715141514
   },
+  "superseded": {
+   "by": "sizes_v3",
+   "reason": "v2 powered n for a lower bound of at least the smallest gain; the registered rule (acceptance/mcs/rule._judge) meets a gain when the lower bound is above 0 AND the estimate is at least the smallest gain, which is stats.instances_for_gain's test (v2's n was about 4 times too large), and v2's power_at_delta repeated alpha (RECURSIVE R1-B review fixes, second)"
+  },
   "test": "one-sided Holm lower bound at alpha / m at least delta (rule.decide's gain condition); power from the paired t test, spread 1.2 x the largest development sd"
+ },
+ "sizes_v3": {
+  "by_comparison": {
+   "capability": {
+    "alpha_two_sided": 0.016666666666666666,
+    "charges": [
+     {
+      "arm": "learned",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "unchanged",
+      "cpu_seconds": 6.011185187500001,
+      "how": "once, measured",
+      "night": "none: the arm has no nights"
+     },
+     {
+      "arm": "information_v1",
+      "cpu_seconds": 6.45899775,
+      "how": "once, measured",
+      "night": "none: the arm has no nights"
+     },
+     {
+      "arm": "always_defer",
+      "cpu_seconds": 5.21828709375,
+      "how": "once, measured",
+      "night": "none: the arm has no nights"
+     },
+     {
+      "arm": "threshold_grid",
+      "cpu_seconds": 12.04397409375,
+      "how": "once per tuned value (0.5, 0.75), measured",
+      "night": "none: the arm has no nights"
+     },
+     {
+      "arm": "defer_below_confidence",
+      "cpu_seconds": 12.2374011875,
+      "how": "once per tuned value (0.99, never), measured",
+      "night": "none: the arm has no nights"
+     },
+     {
+      "arm": "reference_at_gain_share",
+      "cpu_seconds": 12.24272753125,
+      "how": "once per tuned value (0.0, 0.75), measured",
+      "night": "none: the arm has no nights"
+     }
+    ],
+    "cpu_seconds_per_individual": 612.2461284062499,
+    "family": 6,
+    "holm_one_sided": 0.008333333333333333,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.979640029244788,
+     "n": 141,
+     "power_at_delta": 0.17206175970027998,
+     "power_at_twice_delta": 0.6920812423477172
+    },
+    "without_ceiling": {
+     "cpu_hours": 29.93203294430555,
+     "n": 176,
+     "power_at_delta": 0.21977049823375572,
+     "power_at_twice_delta": 0.8017654363493089
+    }
+   },
+   "discovery_entropic": {
+    "alpha_two_sided": 0.05,
+    "charges": [
+     {
+      "arm": "local_rl_entropic",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "local_rl_expected",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "best_of_n",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     }
+    ],
+    "cpu_seconds_per_individual": 1620.0,
+    "family": 2,
+    "holm_one_sided": 0.025,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.85,
+     "n": 53,
+     "power_at_delta": 0.14016748403887072,
+     "power_at_twice_delta": 0.4209930688692639
+    },
+    "without_ceiling": {
+     "cpu_hours": 59.4,
+     "n": 132,
+     "power_at_delta": 0.28947214619604794,
+     "power_at_twice_delta": 0.8023475775209848
+    }
+   },
+   "discovery_reuse": {
+    "alpha_two_sided": 0.05,
+    "charges": [
+     {
+      "arm": "search_with_reuse",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "search_without_reuse",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "best_of_n",
+      "cpu_seconds": 540.0,
+      "how": "not built: 3 vectors x E nights",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     }
+    ],
+    "cpu_seconds_per_individual": 1620.0,
+    "family": 2,
+    "holm_one_sided": 0.025,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.85,
+     "n": 53,
+     "power_at_delta": 0.14016748403887072,
+     "power_at_twice_delta": 0.4209930688692639
+    },
+    "without_ceiling": {
+     "cpu_hours": 59.4,
+     "n": 132,
+     "power_at_delta": 0.28947214619604794,
+     "power_at_twice_delta": 0.8023475775209848
+    }
+   },
+   "experience": {
+    "alpha_two_sided": 0.03333333333333333,
+    "charges": [
+     {
+      "arm": "learned",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "generic_practice",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "unchanged",
+      "cpu_seconds": 6.011185187500001,
+      "how": "once, measured",
+      "night": "none: the arm has no nights"
+     },
+     {
+      "arm": "always_defer",
+      "cpu_seconds": 5.21828709375,
+      "how": "once, measured",
+      "night": "none: the arm has no nights"
+     }
+    ],
+    "cpu_seconds_per_individual": 1127.29658340625,
+    "family": 3,
+    "holm_one_sided": 0.016666666666666666,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.79848342746528,
+     "n": 76,
+     "power_at_delta": 0.14226546649427832,
+     "power_at_twice_delta": 0.4950096208341709
+    },
+    "without_ceiling": {
+     "cpu_hours": 46.34441509559028,
+     "n": 148,
+     "power_at_delta": 0.26081331364769833,
+     "power_at_twice_delta": 0.8013023988981431
+    }
+   },
+   "persistence_restart": {
+    "alpha_two_sided": 0.1,
+    "charges": [
+     {
+      "arm": "after_restart",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "after_restart",
+      "cpu_seconds": 12.149361375,
+      "how": "3 vectors x the measured test phase",
+      "night": "none: a test phase has no nights"
+     },
+     {
+      "arm": "immediately",
+      "cpu_seconds": 12.149361375,
+      "how": "3 vectors x the measured test phase",
+      "night": "none: a test phase has no nights"
+     },
+     {
+      "arm": "unchanged",
+      "cpu_seconds": 6.011185187500001,
+      "how": "once, measured",
+      "night": "none: the arm has no nights"
+     }
+    ],
+    "cpu_seconds_per_individual": 588.3434635,
+    "family": 1,
+    "holm_one_sided": 0.05,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 16.996588945555555,
+     "n": 104,
+     "power_at_delta": 0.3457720929182715,
+     "power_at_twice_delta": 0.8026941668970281
+    },
+    "without_ceiling": {
+     "cpu_hours": 16.996588945555555,
+     "n": 104,
+     "power_at_delta": 0.3457720929182715,
+     "power_at_twice_delta": 0.8026941668970281
+    }
+   },
+   "persistence_unrelated": {
+    "alpha_two_sided": 0.1,
+    "charges": [
+     {
+      "arm": "after_unrelated_updates",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "after_unrelated_updates",
+      "cpu_seconds": 12.149361375,
+      "how": "3 vectors x the measured test phase",
+      "night": "none: a test phase has no nights"
+     },
+     {
+      "arm": "immediately",
+      "cpu_seconds": 12.149361375,
+      "how": "3 vectors x the measured test phase",
+      "night": "none: a test phase has no nights"
+     },
+     {
+      "arm": "unchanged",
+      "cpu_seconds": 6.011185187500001,
+      "how": "once, measured",
+      "night": "none: the arm has no nights"
+     }
+    ],
+    "cpu_seconds_per_individual": 588.3434635,
+    "family": 1,
+    "holm_one_sided": 0.05,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 16.996588945555555,
+     "n": 104,
+     "power_at_delta": 0.3457720929182715,
+     "power_at_twice_delta": 0.8026941668970281
+    },
+    "without_ceiling": {
+     "cpu_hours": 16.996588945555555,
+     "n": 104,
+     "power_at_delta": 0.3457720929182715,
+     "power_at_twice_delta": 0.8026941668970281
+    }
+   },
+   "sleep": {
+    "alpha_two_sided": 0.03333333333333333,
+    "charges": [
+     {
+      "arm": "adaptive_consolidation",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "current_sleep",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "simple_replay",
+      "cpu_seconds": 558.0335555624999,
+      "how": "3 vectors x (measured day CPU + E nights)",
+      "night": "30 CPU s per night, a stated PLACEHOLDER (no learned arm exists yet)"
+     },
+     {
+      "arm": "no_consolidation",
+      "cpu_seconds": 6.011185187500001,
+      "how": "once, at the unchanged arm's measured CPU",
+      "night": "none: the arm has no nights"
+     }
+    ],
+    "cpu_seconds_per_individual": 1680.1118518749997,
+    "family": 3,
+    "holm_one_sided": 0.016666666666666666,
+    "sd": 0.3382165461634978,
+    "sd_from": "defer_below_confidence",
+    "with_ceiling": {
+     "cpu_hours": 23.801584568229163,
+     "n": 51,
+     "power_at_delta": 0.10239565871772532,
+     "power_at_twice_delta": 0.34155087698367653
+    },
+    "without_ceiling": {
+     "cpu_hours": 69.07126502152776,
+     "n": 148,
+     "power_at_delta": 0.26081331364769833,
+     "power_at_twice_delta": 0.8013023988981431
+    }
+   }
+  },
+  "learned_night_cpu_placeholder": 30.0,
+  "sds_V1": {
+   "always_defer": 0.3251582394134219,
+   "defer_below_confidence": 0.3382165461634978,
+   "information_v1": 0.1885727201423711,
+   "reference_at_gain_share": 0.06674281916030383,
+   "threshold_grid": 0.051555036715141514
+  },
+  "test": "the registered gain condition (rule._judge: lower bound above 0 and estimate at least delta): n from stats.instances_for_gain as it is; powers from stats.gain_power at a true gain of delta and of 2 delta"
  },
  "sweep_cpu_seconds": 2934.699052,
  "sweep_truth_wall": [],
