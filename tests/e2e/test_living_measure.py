@@ -186,6 +186,135 @@ def test_transition_reports_visible_resets_apart_from_replaced_states():
     assert res["state_replaced_kinds"] == {"a0": ["twinkle"], "body": ["bob"], "m1": ["spin"]}
 
 
+def test_springs_settle_against_the_tail_so_a_running_animation_is_not_an_unsettled_change():
+    # the springs close a 3-unit error by 1400 ms; a slot that keeps animating then lags its own moving target by up
+    # to 0.7 units, in waves, until the next change: settled at 1400 ms, not at the last wave over 0.5
+    net = [{"t": 1000, "ok": True, "unchanged": False, "version": "v2", "activity": "verifying"}]
+    frames = [frame(t, 0.2, err=0.1) for t in range(0, 1000, 16)]
+    frames += [frame(t, 4.0, "verifying", "evaluating evidence", err=3.0) for t in range(1016, 1400, 16)]
+    frames += [frame(t, 0.2, "verifying", "evaluating evidence", err=0.7 if (t // 450) % 2 else 0.3)
+               for t in range(1400, 3000, 16)]
+    res = lm.analyse_change(frames, net, 900, 3000, "reading")
+    assert res["ms_to_settle_springs"] == 400
+
+
+def test_springs_settle_gives_no_number_without_a_frame_in_the_tail():
+    # the page stopped painting at 1200 ms of a window that ends at 3000: nothing tells what calm is
+    net = [{"t": 1000, "ok": True, "unchanged": False, "version": "v2", "activity": "verifying"}]
+    frames = [frame(t, 0.2, err=0.1) for t in range(0, 1000, 16)]
+    frames += [frame(t, 4.0, "verifying", "evaluating evidence", err=3.0) for t in range(1016, 1100, 16)]
+    frames += [frame(t, 0.2, "verifying", "evaluating evidence", err=0.1) for t in range(1100, 1200, 16)]
+    res = lm.analyse_change(frames, net, 900, 3000, "reading")
+    assert res["ms_to_settle_springs"] is None
+    assert res["springs_settle_note"].startswith("no frame was sampled")
+
+
+def test_a_slot_replaced_after_the_scene_change_counts_as_replaced_not_as_another_commit():
+    # since L2a a changed slot takes its definition after its role's delay: the sampler reports it on a later frame
+    late = {"concept": "evaluating evidence", "restarted": ["a0"], "kinds": {"a0": ["twinkle"]},
+            "phase": [], "decay": [], "visible": [], "same": [], "late": True}
+    first = {"concept": "evaluating evidence", "restarted": [], "kinds": {}, "phase": [], "decay": [], "visible": [],
+             "same": []}
+    frames = [frame(t, 0.2, err=0.1) for t in range(0, 1000, 16)]
+    frames += [frame(1016, 4.0, "verifying", "evaluating evidence", err=3.0, commit=first)]
+    frames += [frame(1144, 4.0, "verifying", "evaluating evidence", err=3.0, commit=late)]
+    frames += [frame(t, 0.2, "verifying", "evaluating evidence", err=0.1) for t in range(1160, 3000, 16)]
+    net = [{"t": 1000, "ok": True, "unchanged": False, "version": "v2", "activity": "verifying"}]
+    res = lm.analyse_change(frames, net, 900, 3000, "reading")
+    assert res["scene_commits"] == 1 and res["ms_to_commit"] == 16
+    assert res["state_replaced_slots"] == ["a0"]
+
+
+# ---- springs settle through the real sampler on a stand-in engine ---------------------------------------------------
+
+# The stand-in's one slot has a gap |pos - target| that follows the scenario over time (ms after t0); its drawn path
+# moves with it, so the sampler sees both the figure and the engine. The change arrives at 500 ms (late: 1500), the
+# window is 400-2000 ms, so its last 0.7 s starts at 1300 ms.
+GAPS = """{
+  clean: (t) => t < 500 ? 0.1 : t < 900 ? 3.0 : (Math.floor(t / 150) % 2 ? 0.7 : 0.3),   // closes, then lags in waves
+  stuck: (t) => t < 500 ? 0.1 : 3.0,                                                       // never closes
+  oscillating: (t) => t < 500 ? 0.1 : (Math.floor(t / 100) % 2 ? 3.0 : 0.1),              // swings to the end
+  late_jump: (t) => t < 500 ? 0.1 : t < 900 ? 3.0 : t < 1500 ? 0.1 : 3.0,                  // calm, then jumps
+  late_arrival: (t) => t < 1500 ? 0.1 : t < 1700 ? 3.0 : 0.1,                              // arrives in the tail
+  // at the scale of real changes (their largest gap is 9-62 units): a 60-unit change, then
+  big_clean: (t) => t < 500 ? 0.1 : t < 900 ? 60 : (Math.floor(t / 150) % 2 ? 0.7 : 0.3),  // closes, lags in waves
+  big_stuck_12: (t) => t < 500 ? 0.1 : t < 900 ? 60 : 12,                                  // stays 12 units off
+  big_oscillating_14: (t) => t < 500 ? 0.1 : t < 900 ? 60 : (Math.floor(t / 100) % 2 ? 14 : 0),   // swings 0..14
+  big_stuck_24: (t) => t < 500 ? 0.1 : t < 900 ? 60 : 24,                                  // stays 24 units off
+}"""
+SCENARIO = """([name, pending]) => {
+  const gap = (%s)[name];
+  const t0 = performance.now() + 50;
+  const now = () => gap(performance.now() - t0);
+  const slot = {anims: [], animState: [], opTarget: 1, pending: pending ? {key: 'x'} : null,
+                get pos() { return [now()]; }, get target() { return [0]; }};
+  window.__livingProbe = {engine: {sceneAt: 0, slots: new Map([['x', slot]])}, scene: {concept: name}};
+  const path = document.querySelector('.nsf-presence path');
+  const draw = () => { const g = now(); path.setAttribute('d', `M ${10 * g} 10 L ${10 * g + 1} 11`);
+    if (performance.now() - t0 < 2150) requestAnimationFrame(draw); };
+  draw();
+  window.__livingSampler.take();
+  window.__livingSampler.start();
+  return t0;
+}""" % GAPS
+
+
+def run_gap(page, name, pending=False):
+    t0 = page.evaluate(SCENARIO, [name, pending])
+    page.wait_for_timeout(2300)
+    page.evaluate("window.__livingSampler.stop()")
+    frames = page.evaluate("window.__livingSampler.take()")
+    arrive = t0 + (1500 if name == "late_arrival" else 500)
+    net = [{"t": arrive, "ok": True, "unchanged": False, "version": "v2", "activity": "verifying"}]
+    return lm.analyse_change(frames, net, t0 + 400, t0 + 2000, "reading")
+
+
+@pytest.fixture
+def gap_page(new_page):
+    page = new_page(400, 300)
+    page.set_content('<div class="nsf-presence"><svg viewBox="0 0 100 100"><path data-slot="x" d="M 1 10 L 2 11"/>'
+                     '</svg></div>')
+    page.evaluate(lm.SAMPLER_JS, lm.ENTITY)
+    yield page
+    assert page.problems == []
+
+
+@pytest.mark.parametrize("name, peak", [("clean", 3.0), ("big_clean", 60.0)])
+def test_springs_settle_gives_its_time_for_a_change_that_closes_while_a_slot_keeps_lagging(gap_page, name, peak):
+    res = run_gap(gap_page, name)
+    assert res["springs_settle_note"] is None
+    assert 390 <= res["ms_to_settle_springs"] <= 450, res    # the gap closes 400 ms after the arrival
+    assert res["springs_tail_err_max"] == 0.7 and res["springs_calm_threshold"] == 0.875
+    assert res["springs_peak_err"] == peak
+    assert res["slots_pending_at_end"] == []
+
+
+def test_sampler_names_a_slot_still_pending_at_the_window_end(gap_page):
+    # L2a: a slot whose new definition has not been taken yet (`pending`) is named; the number itself is not blanked
+    res = run_gap(gap_page, "clean", pending=True)
+    assert res["slots_pending_at_end"] == ["x"]
+    assert 390 <= res["ms_to_settle_springs"] <= 450, res
+
+
+@pytest.mark.parametrize("name, reason", [
+    ("stuck", "the tail still holds the change"),
+    ("oscillating", "the tail still holds the change"),
+    ("late_jump", "the tail still holds the change"),
+    ("late_arrival", "arrived inside the hold's last 0.7 s"),
+    # under half of the 60-unit peak, so only the absolute cap (5 units) blanks them
+    ("big_stuck_12", "above 5 units"),
+    ("big_oscillating_14", "above 5 units"),
+    ("big_stuck_24", "above 5 units"),
+])
+def test_springs_settle_gives_no_number_when_the_tail_cannot_tell_calm(gap_page, name, reason):
+    res = run_gap(gap_page, name, pending=name == "stuck")
+    assert res["ms_to_settle_springs"] is None, res          # never a small number
+    assert reason in res["springs_settle_note"]
+    assert res["springs_calm_threshold"] is not None and res["springs_tail_err_max"] is not None
+    if name == "stuck":
+        assert res["slots_pending_at_end"] == ["x"]          # a slot still waiting for its definition is named
+
+
 # ---- the phase-restart sampler on a stand-in engine -----------------------------------------------------------------
 
 STAND_IN = """() => {
@@ -199,6 +328,8 @@ STAND_IN = """() => {
     ['faded', slot([{k: 'bob', amp: 1, period: 3, decay: 2}], [0])],      // 1 s old: 61 % left, back to full: visible
     ['moved', slot([{k: 'orbit', speed: 1, r: 3}], [1.0])],               // another orbit: visible, motion changed
     ['hidden', Object.assign(slot([{k: 'spin', speed: 1}], [2.0]), {opTarget: 0})],   // not shown: not counted
+    // L2a: takes its new definition 100 ms after the scene change; born 5 s ago, its decay (2 s) had faded to 8 %
+    ['tardy', Object.assign(slot([{k: 'bob', amp: 1, period: 3, decay: 2}], [0]), {bornAt: performance.now() / 1000 - 5})],
   ])};
   window.__livingProbe = {engine, scene: {concept: 'one'}};
   window.__livingSampler.start();
@@ -207,10 +338,13 @@ COMMIT = """() => {
   const p = window.__livingProbe, e = p.engine;
   e.sceneAt = 11;                                                         // one second after the last commit
   for (const [name, s] of e.slots) {
+    if (name === 'tardy') continue;
     if (name === 'moved') s.anims = [{k: 'orbit', speed: 2, r: 3}];
     s.animState = s.anims.map(() => ({phase: 0}));
   }
   p.scene = {concept: 'two'};
+  setTimeout(() => { const s = e.slots.get('tardy'); s.animState = s.anims.map(() => ({phase: 0}));
+                     s.bornAt = performance.now() / 1000; }, 100);
 }"""
 
 
@@ -221,11 +355,14 @@ def test_sampler_counts_a_visible_reset_only_for_a_wound_phase_or_a_faded_decay(
     page.evaluate(STAND_IN)
     page.wait_for_timeout(200)
     page.evaluate(COMMIT)
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(400)
     page.evaluate("window.__livingSampler.stop()")
     commits = [f["commit"] for f in page.evaluate("window.__livingSampler.take()") if f.get("commit")]
-    assert len(commits) == 1
-    c = commits[0]
+    assert len(commits) == 2
+    c, late = commits
+    assert late["late"] is True and late["restarted"] == ["tardy"]    # seen inside the 300 ms the probe stays open
+    assert late["visible"] == ["tardy"] and late["decay"] == ["tardy"]  # its own age (bornAt), not the scene's
+    assert c.get("late") is False
     assert c["concept"] == "two"
     assert c["restarted"] == ["wave", "spun", "still", "fresh", "faded", "moved"]
     assert c["visible"] == ["spun", "faded", "moved"]

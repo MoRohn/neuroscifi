@@ -11,7 +11,8 @@ differs (compositions, entity names, slot names, shift sources).
   clean tree. `measure.json` records commit `dbec425`, `tree_dirty: false` (checked over `src`, `scripts` and
   `tests`), `dirty_paths: []`, and `script_matches_commit: true` (the running script's SHA-256 equals the
   committed file's). An earlier baseline (commit `aecbc0e`) was made by an uncommitted working copy of the script.
-  It was replaced by this one.
+  It was replaced by this one. One column, springs settle in part c, was re-measured later with a corrected rule
+  on the same old tree (see part c).
 - **Measured:** 2026-12-08 21:11 EST (02:11 UTC on 2026-12-09), one run of all eight parts on all three devices.
   It took 1161 s and recorded no gap.
 - **Host:** aarch64, Linux 7.3, 20 CPUs, 122 GB memory, Python 3.12.16, Playwright 1.64.1, Playwright's own
@@ -149,7 +150,33 @@ Light theme throughout, plus dark for the pictures. Device scale 1. Motion is no
   - *first changed frame*: the first frame whose largest point move is above max(0.5, 1.5 × the largest move in the
     second before arrival).
   - *settle*: the first frame after which every frame is as quiet as the last 0.7 s of the hold.
-  - *springs settle*: the engine's largest |position − target| is below 0.5 from then on.
+  - *springs settle* (corrected rule, the column re-measured on 2026-12-08, see part c):
+    - **What it is.** The time until the largest gap between a drawn point and its target stays below 1.25 times
+      the largest gap of the hold's last 0.7 s (never below 0.5 units). So it reports the end of the change only
+      when the change is over before that last 0.7 s.
+    - **When it is blank.** It is blank, with the reason in `springs_settle_note`, when the change arrived inside
+      that last 0.7 s. It is also blank when that threshold is more than 5 units, or more than half of the change's
+      own largest gap: the mark of an error that stays, oscillates or jumps late.
+    - **Stored beside it:** the threshold (`springs_calm_threshold`), the tail's largest gap
+      (`springs_tail_err_max`), the change's largest gap (`springs_peak_err`), their ratio (`springs_calm_share`),
+      and the slots still waiting for their new definition at the window's end (`slots_pending_at_end`).
+    - **The half was calibrated** on the 48 real rows of both engines (old 8935a6f and L2a 5266366, all devices,
+      research and connection changes):
+      - every row whose change was over early had a ratio of 0.008-0.213;
+      - the 4 rows whose change arrived in the tail had 1.25 (a tail that holds the change's peak gives 1.25 by
+        construction).
+
+      0.5 lies more than twice above the first and 2.5 times below the second. On stand-ins of a stuck, an
+      oscillating and a late-jumping error, and of a late arrival, the rule gives no number. The rule proposed
+      first (calm from the tail, no guard) gave 1-3 ms for them.
+    - **The 5-unit cap** is there because the half is relative and real changes have a largest gap of 9-62 units
+      (the figure is 100 wide): at a 60-unit change, a gap stuck at 12 or 24 units, or swinging 0..14, stays under
+      half and would still get a time. The cap was read off the same 48 rows: every row with a number has a
+      threshold of at most 2.84 (old engine) and 2.90 (L2a), and the rows blank for a tail arrival sit at about 10.96.
+      5 is about 1.7 times the largest real calm, so it changes no row of either run; the stuck-12, stuck-24 and
+      oscillating-14 stand-ins at a 60-unit change give no number.
+    - **The first rule** (a fixed 0.5 units) counted a slot that keeps animating, lagging its own moving target,
+      as an unsettled change.
   - *peak point speed*: units/s up to settle.
   - *visible resets*: shown slots that visibly restart at a scene commit. Every commit gives each shown slot a new
     animation state, but only two cases show on screen (motion.mjs): a `spin`/`orbit` phase that had wound away
@@ -157,6 +184,12 @@ Light theme throughout, plus dark for the pictures. Device scale 1. Motion is no
     full. "Same motion" is the part of those whose animation definition did not change, so the restart has no
     cause.
   - *state replaced, not visible*: every shown animated slot whose state object was replaced, with its anim kinds.
+    The comparison stays open 300 ms after a scene change, because since the L2a engine a changed slot takes its
+    new definition 80-130 ms after the scene change (by its role). Replacements after the scene-change frame are
+    marked `late` and are not counted as scene commits. A decay's age is the slot's own (`bornAt`) where the engine
+    has it. **On the L2a engine this is a different quantity from the baseline's:** the old engine replaced every
+    shown animated slot at each scene change, while L2a replaces only a slot whose definition changed. Compare the
+    two as different columns, not as a drop.
     For wave motions (`swing`, `shift`, `bob`, `twinkle`, `dots`) this changes nothing on screen.
     It is kept as its own number so that a change of engine can be seen.
 - **d frames**: at 1x and 4x CPU throttle (DevTools `Emulation.setCPUThrottlingRate`), each on a fresh individual.
@@ -190,7 +223,8 @@ Light theme throughout, plus dark for the pictures. Device scale 1. Motion is no
 
 ## All the numbers
 
-Each table is generated from `baseline/measure.json` (rounded as stored). A dash means the value was not reached (for "springs settle": the springs were still moving at the end of the hold).
+Each table is generated from `baseline/measure.json` (rounded as stored). A dash means the value was not reached (in the "first rule" springs column: the gap never stayed below 0.5
+units within the hold).
 
 ### a census per state (first screen; sum a-d of the first screen and of the whole document)
 
@@ -301,50 +335,67 @@ Each table is generated from `baseline/measure.json` (rounded as stored). A dash
 
 ### c transitions
 
+**One column was re-measured.** "springs settle ms (corrected rule)" (`ms_to_settle_springs` in measure.json) was
+re-measured on 2026-12-08 at 22:00 EST. It used the corrected rule (living_measure.py at c26dc7e) on the same old
+tree, 8935a6f, in a `git archive` with the corrected script placed in it: `--only transitions`, all three devices,
+142 s, 0 gaps. The value under the first rule stays beside it, as "first rule" (`ms_to_settle_springs_old_rule`).
+The script was then given two more guards (80961f0): blank when no frame falls in the last 0.7 s, and computed
+even without a first changed frame. Every one of the 24 rows has both, so these guards change none of them.
+
+- The first rule gave 269-545 ms, one 8406 ms (the phone's two-commit finish), and 4 dashes.
+- The corrected rule gives 240-584 ms for 22 rows. It leaves the 2 Pocket idle → question accepted rows blank,
+  because that change arrives in the hold's last 0.7 s.
+- The two columns come from different runs (corrected 22:00, first rule 21:11), so a difference between them mixes
+  the rule and the run: it is not a like-for-like test of the rule (e.g. the phone's writing → finished, 8406 vs
+  340 ms, had a second commit only in the 21:11 run).
+
+Every other number of this part and of the file is from the run of 21:11 EST (`measure.json` keeps a note of this
+under `remeasured`).
+
 "Visible resets" are shown slots whose spin/orbit phase went back to 0 from a wound position, or whose decaying motion had faded below 90 % and starts again at full. "Same motion" is the part of those whose motion did not change. "State replaced" counts every shown animated slot that got a new animation state object at the commit: for wave motions (swing, shift, bob, twinkle) that is not visible.
 
 #### console
 
-| change | arrival after cause ms | commit ms | first changed frame ms | settle ms | springs settle ms | peak speed units/s | visible resets | of which same motion | state replaced, not visible (kinds) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| idle -> question accepted | 433.0 | 2.6 | 2.6 | 752.6 | 269.3 | 45.8 | none | none | none |
-| question accepted -> searching | 192.4 | 9.4 | 9.4 | 359.4 | 526.0 | 259.9 | m1 | none | m1 (spin) |
-| searching -> reading | 335.1 | 7.7 | 7.7 | 757.7 | 341.1 | 213.8 | none | none | a0 (twinkle), m0 (swing) |
-| reading -> verifying | 257.9 | 11.5 | 11.5 | 628.2 | 544.9 | 186.1 | none | none | a0 (twinkle), a1 (twinkle), a2 (twinkle), m1 (swing) |
-| verifying -> writing | 221.3 | 12.4 | 12.4 | 1379.0 | — | 241.9 | none | none | m0 (swing), m1 (swing) |
-| writing -> finished | 283.1 | 8.5 | 8.5 | 758.4 | — | 69.3 | none | none | a0 (twinkle), a1 (twinkle) |
-| connected -> lost | 4632.5 | 213.1 | 213.1 | 963.2 | 529.9 | 160.8 | none | none | a0 (bob), a1 (bob) |
-| lost -> back | 20361.1 | 2.7 | 19.3 | 752.6 | 319.3 | 163.5 | none | none | none |
+| change | arrival after cause ms | commit ms | first changed frame ms | settle ms | springs settle ms (corrected rule) | springs settle ms (first rule) | peak speed units/s | visible resets | of which same motion | state replaced, not visible (kinds) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| idle -> question accepted | 433.0 | 2.6 | 2.6 | 752.6 | 280.4 | 269.3 | 45.8 | none | none | none |
+| question accepted -> searching | 192.4 | 9.4 | 9.4 | 359.4 | 524.6 | 526.0 | 259.9 | m1 | none | m1 (spin) |
+| searching -> reading | 335.1 | 7.7 | 7.7 | 757.7 | 341.4 | 341.1 | 213.8 | none | none | a0 (twinkle), m0 (swing) |
+| reading -> verifying | 257.9 | 11.5 | 11.5 | 628.2 | 583.6 | 544.9 | 186.1 | none | none | a0 (twinkle), a1 (twinkle), a2 (twinkle), m1 (swing) |
+| verifying -> writing | 221.3 | 12.4 | 12.4 | 1379.0 | 275.4 | — | 241.9 | none | none | m0 (swing), m1 (swing) |
+| writing -> finished | 283.1 | 8.5 | 8.5 | 758.4 | 240.4 | — | 69.3 | none | none | a0 (twinkle), a1 (twinkle) |
+| connected -> lost | 4632.5 | 213.1 | 213.1 | 963.2 | 537.5 | 529.9 | 160.8 | none | none | a0 (bob), a1 (bob) |
+| lost -> back | 20361.1 | 2.7 | 19.3 | 752.6 | 303.4 | 319.3 | 163.5 | none | none | none |
 
 Offline until shown 4.9 s, online until shown 23.5 s.
 
 #### tablet
 
-| change | arrival after cause ms | commit ms | first changed frame ms | settle ms | springs settle ms | peak speed units/s | visible resets | of which same motion | state replaced, not visible (kinds) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| idle -> question accepted | 2012.2 | 13.1 | 13.1 | 29.7 | 279.7 | 28.9 | none | none | none |
-| question accepted -> searching | 1353.5 | 16.2 | 16.2 | 399.6 | 532.9 | 260.8 | m1 | none | m1 (spin) |
-| searching -> reading | 1420.5 | 14.7 | 14.7 | 764.7 | 348.0 | 221.1 | none | none | a0 (twinkle), m0 (swing) |
-| reading -> verifying | 1470.6 | 16.9 | 16.9 | 716.9 | 350.2 | 189.2 | none | none | a0 (twinkle), a1 (twinkle), a2 (twinkle), m1 (swing) |
-| verifying -> writing | 1502.5 | 2.7 | 2.7 | 752.8 | — | 241.9 | none | none | m0 (swing), m1 (swing) |
-| writing -> finished | 1455.4 | 3.3 | 3.3 | 753.3 | 469.9 | 259.9 | none | none | a0 (twinkle), m0 (dots), m1 (dots), m2 (dots) |
-| connected -> lost | 1176.0 | 16.4 | 16.4 | 766.3 | 349.6 | 222.2 | none | none | none |
-| lost -> back | 432.9 | 14.6 | 31.2 | 764.6 | 331.2 | 162.0 | none | none | none |
+| change | arrival after cause ms | commit ms | first changed frame ms | settle ms | springs settle ms (corrected rule) | springs settle ms (first rule) | peak speed units/s | visible resets | of which same motion | state replaced, not visible (kinds) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| idle -> question accepted | 2012.2 | 13.1 | 13.1 | 29.7 | blank: the change arrived in the tail | 279.7 | 28.9 | none | none | none |
+| question accepted -> searching | 1353.5 | 16.2 | 16.2 | 399.6 | 386.2 | 532.9 | 260.8 | m1 | none | m1 (spin) |
+| searching -> reading | 1420.5 | 14.7 | 14.7 | 764.7 | 336.5 | 348.0 | 221.1 | none | none | a0 (twinkle), m0 (swing) |
+| reading -> verifying | 1470.6 | 16.9 | 16.9 | 716.9 | 336.3 | 350.2 | 189.2 | none | none | a0 (twinkle), a1 (twinkle), a2 (twinkle), m1 (swing) |
+| verifying -> writing | 1502.5 | 2.7 | 2.7 | 752.8 | 289.0 | — | 241.9 | none | none | m0 (swing), m1 (swing) |
+| writing -> finished | 1455.4 | 3.3 | 3.3 | 753.3 | 346.7 | 469.9 | 259.9 | none | none | a0 (twinkle), m0 (dots), m1 (dots), m2 (dots) |
+| connected -> lost | 1176.0 | 16.4 | 16.4 | 766.3 | 343.2 | 349.6 | 222.2 | none | none | none |
+| lost -> back | 432.9 | 14.6 | 31.2 | 764.6 | 331.0 | 331.2 | 162.0 | none | none | none |
 
 Offline until shown 1.2 s, online until shown 3.6 s.
 
 #### phone
 
-| change | arrival after cause ms | commit ms | first changed frame ms | settle ms | springs settle ms | peak speed units/s | visible resets | of which same motion | state replaced, not visible (kinds) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| idle -> question accepted | 2358.1 | 13.6 | 13.6 | 30.2 | 280.2 | 29.5 | none | none | a0 (twinkle), a1 (twinkle), a2 (twinkle) |
-| question accepted -> searching | 1635.0 | 14.7 | 14.7 | 398.1 | 531.3 | 260.8 | m1 | none | m1 (spin) |
-| searching -> reading | 1503.1 | 2.2 | 2.2 | 752.2 | 335.5 | 207.2 | none | none | a0 (twinkle), m0 (swing) |
-| reading -> verifying | 1428.2 | 2.7 | 2.7 | 652.7 | 336.0 | 188.0 | none | none | a0 (twinkle), a1 (twinkle), a2 (twinkle), m1 (swing) |
-| verifying -> writing | 1440 | 1.5 | 1.5 | 751.5 | — | 241.6 | none | none | m0 (swing), m1 (swing) |
-| writing -> finished | 1451.2 | 6.1 | 6.1 | 8839.1 | 8405.8 | 259.9 | none | none | a0 (swing/twinkle), m0 (dots), m1 (dots), m2 (dots) |
-| connected -> lost | 3596.0 | 5.9 | 5.9 | 755.8 | 322.5 | 160.5 | none | none | a0 (twinkle), a1 (twinkle), a2 (twinkle) |
-| lost -> back | 447.0 | 5.5 | 22.2 | 755.5 | 322.2 | 163.5 | none | none | none |
+| change | arrival after cause ms | commit ms | first changed frame ms | settle ms | springs settle ms (corrected rule) | springs settle ms (first rule) | peak speed units/s | visible resets | of which same motion | state replaced, not visible (kinds) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| idle -> question accepted | 2358.1 | 13.6 | 13.6 | 30.2 | blank: the change arrived in the tail | 280.2 | 29.5 | none | none | a0 (twinkle), a1 (twinkle), a2 (twinkle) |
+| question accepted -> searching | 1635.0 | 14.7 | 14.7 | 398.1 | 528.0 | 531.3 | 260.8 | m1 | none | m1 (spin) |
+| searching -> reading | 1503.1 | 2.2 | 2.2 | 752.2 | 349.7 | 335.5 | 207.2 | none | none | a0 (twinkle), m0 (swing) |
+| reading -> verifying | 1428.2 | 2.7 | 2.7 | 652.7 | 342.3 | 336.0 | 188.0 | none | none | a0 (twinkle), a1 (twinkle), a2 (twinkle), m1 (swing) |
+| verifying -> writing | 1440 | 1.5 | 1.5 | 751.5 | 272.3 | — | 241.6 | none | none | m0 (swing), m1 (swing) |
+| writing -> finished | 1451.2 | 6.1 | 6.1 | 8839.1 | 339.8 | 8405.8 | 259.9 | none | none | a0 (swing/twinkle), m0 (dots), m1 (dots), m2 (dots) |
+| connected -> lost | 3596.0 | 5.9 | 5.9 | 755.8 | 335.8 | 322.5 | 160.5 | none | none | a0 (twinkle), a1 (twinkle), a2 (twinkle) |
+| lost -> back | 447.0 | 5.5 | 22.2 | 755.5 | 316.8 | 322.2 | 163.5 | none | none | none |
 
 Offline until shown 3.7 s, online until shown 3.6 s.
 

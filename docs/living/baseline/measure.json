@@ -3051,7 +3051,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 752.6,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 269.3,
+      "ms_to_settle_springs": 280.4,
       "peak_point_speed": 45.8,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3065,7 +3065,14 @@
       "to": {
        "activity": "waiting",
        "concept": "waiting"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 269.3,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.158,
+      "springs_peak_err": 8.767,
+      "springs_calm_share": 0.057,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "question accepted -> searching",
@@ -3076,7 +3083,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 359.4,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 526.0,
+      "ms_to_settle_springs": 524.6,
       "peak_point_speed": 259.9,
       "scene_commits": 1,
       "visible_resets": 1,
@@ -3100,7 +3107,14 @@
       "to": {
        "activity": "searching",
        "concept": "researching"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 526.0,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.377,
+      "springs_peak_err": 62.149,
+      "springs_calm_share": 0.008,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "searching -> reading",
@@ -3111,7 +3125,7 @@
       "threshold_units": 0.89,
       "ms_to_settle": 757.7,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 341.1,
+      "ms_to_settle_springs": 341.4,
       "peak_point_speed": 213.8,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3135,7 +3149,14 @@
       "to": {
        "activity": "reading",
        "concept": "reading"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 341.1,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.159,
+      "springs_peak_err": 41.368,
+      "springs_calm_share": 0.012,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "reading -> verifying",
@@ -3146,7 +3167,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 628.2,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 544.9,
+      "ms_to_settle_springs": 583.6,
       "peak_point_speed": 186.1,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3178,7 +3199,14 @@
       "to": {
        "activity": "verifying",
        "concept": "evaluating evidence"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 544.9,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.391,
+      "springs_peak_err": 35.871,
+      "springs_calm_share": 0.014,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "verifying -> writing",
@@ -3189,7 +3217,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 1379.0,
       "settled_inside_window": true,
-      "ms_to_settle_springs": null,
+      "ms_to_settle_springs": 275.4,
       "peak_point_speed": 241.9,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3213,7 +3241,14 @@
       "to": {
        "activity": "generating",
        "concept": "responding"
-      }
+      },
+      "ms_to_settle_springs_old_rule": null,
+      "springs_calm_threshold": 2.835,
+      "springs_tail_err_max": 2.268,
+      "springs_peak_err": 46.714,
+      "springs_calm_share": 0.061,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "writing -> finished",
@@ -3224,7 +3259,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 758.4,
       "settled_inside_window": true,
-      "ms_to_settle_springs": null,
+      "ms_to_settle_springs": 240.4,
       "peak_point_speed": 69.3,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3248,7 +3283,14 @@
       "to": {
        "activity": "waiting",
        "concept": "asking"
-      }
+      },
+      "ms_to_settle_springs_old_rule": null,
+      "springs_calm_threshold": 1.859,
+      "springs_tail_err_max": 1.487,
+      "springs_peak_err": 12.891,
+      "springs_calm_share": 0.144,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      }
     ],
     "frames": 1300,
@@ -3265,7 +3307,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 963.2,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 529.9,
+      "ms_to_settle_springs": 537.5,
       "peak_point_speed": 160.8,
       "scene_commits": 2,
       "visible_resets": 0,
@@ -3289,7 +3331,14 @@
       "to": {
        "activity": "waiting",
        "concept": "disconnected"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 529.9,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.0,
+      "springs_peak_err": 31.338,
+      "springs_calm_share": 0.016,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "lost -> back",
@@ -3300,7 +3349,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 752.6,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 319.3,
+      "ms_to_settle_springs": 303.4,
       "peak_point_speed": 163.5,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3314,7 +3363,14 @@
       "to": {
        "activity": "waiting",
        "concept": "asking"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 319.3,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.232,
+      "springs_peak_err": 29.587,
+      "springs_calm_share": 0.017,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      }
     ],
     "frames": 1854,
@@ -3335,7 +3391,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 29.7,
       "settled_inside_window": false,
-      "ms_to_settle_springs": 279.7,
+      "ms_to_settle_springs": null,
       "peak_point_speed": 28.9,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3349,7 +3405,14 @@
       "to": {
        "activity": "waiting",
        "concept": "waiting"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 279.7,
+      "springs_calm_threshold": 10.958,
+      "springs_tail_err_max": 8.767,
+      "springs_peak_err": 8.767,
+      "springs_calm_share": 1.25,
+      "springs_settle_note": "the change arrived inside the hold's last 0.7 s, which defines calm",
+      "slots_pending_at_end": []
      },
      {
       "change": "question accepted -> searching",
@@ -3360,7 +3423,7 @@
       "threshold_units": 0.75,
       "ms_to_settle": 399.6,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 532.9,
+      "ms_to_settle_springs": 386.2,
       "peak_point_speed": 260.8,
       "scene_commits": 1,
       "visible_resets": 1,
@@ -3384,7 +3447,14 @@
       "to": {
        "activity": "searching",
        "concept": "researching"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 532.9,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.393,
+      "springs_peak_err": 62.547,
+      "springs_calm_share": 0.008,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "searching -> reading",
@@ -3395,7 +3465,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 764.7,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 348.0,
+      "ms_to_settle_springs": 336.5,
       "peak_point_speed": 221.1,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3419,7 +3489,14 @@
       "to": {
        "activity": "reading",
        "concept": "reading"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 348.0,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.187,
+      "springs_peak_err": 42.592,
+      "springs_calm_share": 0.012,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "reading -> verifying",
@@ -3430,7 +3507,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 716.9,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 350.2,
+      "ms_to_settle_springs": 336.3,
       "peak_point_speed": 189.2,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3462,7 +3539,14 @@
       "to": {
        "activity": "verifying",
        "concept": "evaluating evidence"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 350.2,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.362,
+      "springs_peak_err": 36.195,
+      "springs_calm_share": 0.014,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "verifying -> writing",
@@ -3473,7 +3557,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 752.8,
       "settled_inside_window": true,
-      "ms_to_settle_springs": null,
+      "ms_to_settle_springs": 289.0,
       "peak_point_speed": 241.9,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3497,7 +3581,14 @@
       "to": {
        "activity": "generating",
        "concept": "responding"
-      }
+      },
+      "ms_to_settle_springs_old_rule": null,
+      "springs_calm_threshold": 2.842,
+      "springs_tail_err_max": 2.274,
+      "springs_peak_err": 46.623,
+      "springs_calm_share": 0.061,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "writing -> finished",
@@ -3508,7 +3599,7 @@
       "threshold_units": 1.31,
       "ms_to_settle": 753.3,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 469.9,
+      "ms_to_settle_springs": 346.7,
       "peak_point_speed": 259.9,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3540,7 +3631,14 @@
       "to": {
        "activity": "responding",
        "concept": "achievement"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 469.9,
+      "springs_calm_threshold": 0.53,
+      "springs_tail_err_max": 0.424,
+      "springs_peak_err": 51.286,
+      "springs_calm_share": 0.01,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      }
     ],
     "frames": 1601,
@@ -3557,7 +3655,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 766.3,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 349.6,
+      "ms_to_settle_springs": 343.2,
       "peak_point_speed": 222.2,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3571,7 +3669,14 @@
       "to": {
        "activity": "waiting",
        "concept": "disconnected"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 349.6,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.0,
+      "springs_peak_err": 41.392,
+      "springs_calm_share": 0.012,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "lost -> back",
@@ -3582,7 +3687,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 764.6,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 331.2,
+      "ms_to_settle_springs": 331.0,
       "peak_point_speed": 162.0,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3596,7 +3701,14 @@
       "to": {
        "activity": "idle",
        "concept": "present"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 331.2,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.054,
+      "springs_peak_err": 29.587,
+      "springs_calm_share": 0.017,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      }
     ],
     "frames": 444,
@@ -3617,7 +3729,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 30.2,
       "settled_inside_window": false,
-      "ms_to_settle_springs": 280.2,
+      "ms_to_settle_springs": null,
       "peak_point_speed": 29.5,
       "scene_commits": 2,
       "visible_resets": 0,
@@ -3645,7 +3757,14 @@
       "to": {
        "activity": "waiting",
        "concept": "waiting"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 280.2,
+      "springs_calm_threshold": 10.958,
+      "springs_tail_err_max": 8.767,
+      "springs_peak_err": 8.767,
+      "springs_calm_share": 1.25,
+      "springs_settle_note": "the change arrived inside the hold's last 0.7 s, which defines calm",
+      "slots_pending_at_end": []
      },
      {
       "change": "question accepted -> searching",
@@ -3656,7 +3775,7 @@
       "threshold_units": 0.75,
       "ms_to_settle": 398.1,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 531.3,
+      "ms_to_settle_springs": 528.0,
       "peak_point_speed": 260.8,
       "scene_commits": 1,
       "visible_resets": 1,
@@ -3680,7 +3799,14 @@
       "to": {
        "activity": "searching",
        "concept": "researching"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 531.3,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.393,
+      "springs_peak_err": 62.646,
+      "springs_calm_share": 0.008,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "searching -> reading",
@@ -3691,7 +3817,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 752.2,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 335.5,
+      "ms_to_settle_springs": 349.7,
       "peak_point_speed": 207.2,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3715,7 +3841,14 @@
       "to": {
        "activity": "reading",
        "concept": "reading"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 335.5,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.186,
+      "springs_peak_err": 40.298,
+      "springs_calm_share": 0.012,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "reading -> verifying",
@@ -3726,7 +3859,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 652.7,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 336.0,
+      "ms_to_settle_springs": 342.3,
       "peak_point_speed": 188.0,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3758,7 +3891,14 @@
       "to": {
        "activity": "verifying",
        "concept": "evaluating evidence"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 336.0,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.297,
+      "springs_peak_err": 36.068,
+      "springs_calm_share": 0.014,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "verifying -> writing",
@@ -3769,7 +3909,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 751.5,
       "settled_inside_window": true,
-      "ms_to_settle_springs": null,
+      "ms_to_settle_springs": 272.3,
       "peak_point_speed": 241.6,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3793,7 +3933,14 @@
       "to": {
        "activity": "generating",
        "concept": "responding"
-      }
+      },
+      "ms_to_settle_springs_old_rule": null,
+      "springs_calm_threshold": 2.839,
+      "springs_tail_err_max": 2.271,
+      "springs_peak_err": 46.621,
+      "springs_calm_share": 0.061,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "writing -> finished",
@@ -3804,7 +3951,7 @@
       "threshold_units": 1.31,
       "ms_to_settle": 8839.1,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 8405.8,
+      "ms_to_settle_springs": 339.8,
       "peak_point_speed": 259.9,
       "scene_commits": 2,
       "visible_resets": 0,
@@ -3837,7 +3984,14 @@
       "to": {
        "activity": "idle",
        "concept": "present"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 8405.8,
+      "springs_calm_threshold": 0.531,
+      "springs_tail_err_max": 0.424,
+      "springs_peak_err": 51.286,
+      "springs_calm_share": 0.01,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      }
     ],
     "frames": 5173,
@@ -3854,7 +4008,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 755.8,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 322.5,
+      "ms_to_settle_springs": 335.8,
       "peak_point_speed": 160.5,
       "scene_commits": 2,
       "visible_resets": 0,
@@ -3882,7 +4036,14 @@
       "to": {
        "activity": "waiting",
        "concept": "disconnected"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 322.5,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.0,
+      "springs_peak_err": 41.505,
+      "springs_calm_share": 0.012,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      },
      {
       "change": "lost -> back",
@@ -3893,7 +4054,7 @@
       "threshold_units": 0.5,
       "ms_to_settle": 755.5,
       "settled_inside_window": true,
-      "ms_to_settle_springs": 322.2,
+      "ms_to_settle_springs": 316.8,
       "peak_point_speed": 163.5,
       "scene_commits": 1,
       "visible_resets": 0,
@@ -3907,7 +4068,14 @@
       "to": {
        "activity": "idle",
        "concept": "present"
-      }
+      },
+      "ms_to_settle_springs_old_rule": 322.2,
+      "springs_calm_threshold": 0.5,
+      "springs_tail_err_max": 0.052,
+      "springs_peak_err": 29.7,
+      "springs_calm_share": 0.017,
+      "springs_settle_note": null,
+      "slots_pending_at_end": []
      }
     ],
     "frames": 589,
@@ -4510,5 +4678,9 @@
    }
   ]
  },
- "seconds": 1161
+ "seconds": 1161,
+ "remeasured": {
+  "ms_to_settle_springs": "The one column re-measured with the corrected springs-settle rule (living_measure.py at c26dc7e) on the same old tree (8935a6f, a git archive with the corrected script in it), --only transitions, all three devices, 2026-12-08T22:00:27-0500, 142 s, 0 gaps. The value under the first rule (a fixed 0.5 units) is kept as ms_to_settle_springs_old_rule. Every other number of this file is from the run of 2026-12-08T21:11:55-0500.",
+  "rows": 24
+ }
 }

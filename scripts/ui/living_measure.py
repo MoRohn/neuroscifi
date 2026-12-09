@@ -319,7 +319,7 @@ SAMPLER_JS = r"""(sel) => {
   if (window.__livingSampler) return true;
   const S = window.__livingSampler = {frames: [], on: false, n: 0};
   const NUM = /-?\d+(?:\.\d+)?/g;
-  let prev = null, prevTs = null, lastScene, refs = null, refsAt = null;
+  let prev = null, prevTs = null, lastScene, refs = null, refsAt = null, openUntil = -1;
   const geometry = (root) => {
     const svg = root && root.querySelector('svg');
     if (!svg) return null;
@@ -333,7 +333,7 @@ SAMPLER_JS = r"""(sel) => {
     return out;
   };
   const snapshot = (engine) => { const m = new Map();
-    for (const [name, s] of engine.slots) m.set(name, {state: s.animState, anims: s.anims, shown: s.opTarget > 0});
+    for (const [name, s] of engine.slots) m.set(name, {state: s.animState, anims: s.anims, shown: s.opTarget > 0, bornAt: s.bornAt});
     return m; };
   const tick = (ts) => {
     if (!S.on) return;
@@ -355,10 +355,17 @@ SAMPLER_JS = r"""(sel) => {
       for (const s of engine.slots.values()) if (s.pos && s.opTarget > 0 && s.target)
         for (let i = 0; i < s.pos.length; i++) { const v = Math.abs(s.pos[i] - s.target[i]); if (v > err) err = v; }
       f.err = err;
-      if (probe.scene !== lastScene) {
+      const pend = [];
+      for (const [name, s] of engine.slots) if (s.pending !== null && s.pending !== undefined) pend.push(name);
+      if (pend.length) f.pending = pend;
+      const sceneChanged = probe.scene !== lastScene;
+      if (sceneChanged) openUntil = ts + 300;
+      if (sceneChanged || ts <= openUntil) {
         if (lastScene !== undefined && refs) {
-          // motion.mjs: a commit gives every shown slot a new animation state ({phase: 0}) and restarts the decay
-          // clock (sceneAt). Only `spin` and `orbit` accumulate a phase; `swing`, `shift`, `bob`, `twinkle` are waves
+          // motion.mjs: a slot that takes a new definition gets a new animation state ({phase: 0}) and its decay
+          // clock restarts (before L2a: every shown slot, at once, clock sceneAt; since L2a: only a slot whose
+          // definition changed, up to 130 ms after the scene by its role's delay, clock bornAt per slot; hence
+          // the comparison stays open 300 ms after a scene change). Only `spin` and `orbit` accumulate a phase; `swing`, `shift`, `bob`, `twinkle` are waves
           // of absolute time, so a new state object alone changes nothing on screen. Visible: a spin/orbit phase
           // that was not ~0 goes back to 0, or a decaying motion that had faded below 90 % starts again at full.
           const restarted = [], kinds = {}, phase = [], decay = [], visible = [], same = [];
@@ -371,8 +378,9 @@ SAMPLER_JS = r"""(sel) => {
             kinds[name] = [...new Set(was.anims.map((a) => a.k))];
             const wound = was.anims.some((a, i) => (a.k === 'spin' || a.k === 'orbit') &&
               Math.abs(Math.atan2(Math.sin((was.state[i] || {}).phase || 0), Math.cos((was.state[i] || {}).phase || 0))) > 0.05);
-            const faded = age !== null && s.anims.some((a) => a.decay) &&
-              was.anims.some((a) => a.decay && Math.exp(-age / a.decay) < 0.9);
+            const slotAge = Number.isFinite(was.bornAt) ? ts / 1000 - was.bornAt : age;
+            const faded = slotAge !== null && s.anims.some((a) => a.decay) &&
+              was.anims.some((a) => a.decay && Math.exp(-slotAge / a.decay) < 0.9);
             if (wound) phase.push(name);
             if (faded) decay.push(name);
             if (wound || faded) {
@@ -380,7 +388,9 @@ SAMPLER_JS = r"""(sel) => {
               if (JSON.stringify(was.anims) === JSON.stringify(s.anims)) same.push(name);
             }
           }
-          f.commit = {concept: probe.scene && probe.scene.concept, restarted, kinds, phase, decay, visible, same};
+          if (sceneChanged || restarted.length)
+            f.commit = {concept: probe.scene && probe.scene.concept, restarted, kinds, phase, decay, visible, same,
+              late: !sceneChanged};
         }
         lastScene = probe.scene;
       }
@@ -1023,6 +1033,55 @@ def arrival_of(net, mark, kind, before_act):
     return None
 
 
+TAIL_MS = 700          # the quiet tail of a hold that "calm" is judged against
+SPRINGS_FLOOR = 0.5    # viewBox units: a gap this small is calm whatever the tail says
+SPRINGS_SHARE = 0.5    # calm may be at most this share of the change's own largest gap (calibrated: BASELINE.md)
+SPRINGS_CAP = 5.0      # ... and at most this many viewBox units (calibrated: BASELINE.md; real calm reaches 2.9)
+
+
+def springs_settle(after, moving, t_arrive, end):
+    """Springs settle: the time from the arrival until the largest gap between a drawn point and its target (`err`,
+    read from the engine) stays below the calm threshold for good. The threshold is max(SPRINGS_FLOOR, 1.25 x the
+    largest gap of the hold's last TAIL_MS), so a slot that keeps animating (lagging its own moving target) is not
+    an unsettled change. Because the tail then defines calm, no number is given (None, with the reason) when that
+    tail can hold the change itself: when the change arrived inside it, or when the tail-made threshold is more than
+    SPRINGS_CAP units or more than SPRINGS_SHARE of the largest gap the change produced (an error that stays,
+    oscillates or jumps late). The
+    threshold, the tail's largest gap, the change's largest gap and the slots still waiting for their new
+    definition at the window's end are stored beside the number."""
+    tail = [f.get("err", 0) for f in after if f["ts"] >= end - TAIL_MS and "err" in f]
+    errs = [f.get("err", 0) for f in after if "err" in f]
+    tail_max = max(tail) if tail else None
+    peak = max(errs) if errs else None
+    calm_at = max(SPRINGS_FLOOR, 1.25 * tail_max) if tail_max is not None else SPRINGS_FLOOR
+    last = after[-1] if after else {}
+    out = {"springs_calm_threshold": rnd(calm_at, 3), "springs_tail_err_max": rnd(tail_max, 3),
+           "springs_peak_err": rnd(peak, 3),
+           "springs_calm_share": rnd(calm_at / peak, 3) if peak else None,   # tested against SPRINGS_SHARE
+           "slots_pending_at_end": sorted(last.get("pending") or []),
+           "ms_to_settle_springs": None, "springs_settle_note": None}
+    if t_arrive >= end - TAIL_MS:
+        out["springs_settle_note"] = "the change arrived inside the hold's last 0.7 s, which defines calm"
+        return out
+    if tail_max is None:
+        out["springs_settle_note"] = "no frame was sampled in the hold's last 0.7 s, which defines calm"
+        return out
+    if calm_at > SPRINGS_CAP:
+        out["springs_settle_note"] = (f"calm ({calm_at:.2f}) is above {SPRINGS_CAP:g} units: the tail moves too much "
+                                      "to call anything calm")
+        return out
+    if calm_at > SPRINGS_FLOOR and peak is not None and calm_at > SPRINGS_SHARE * peak:
+        out["springs_settle_note"] = (f"calm ({calm_at:.2f}) is more than {SPRINGS_SHARE:g} of the change's largest "
+                                      f"gap ({peak:.2f}): the tail still holds the change")
+        return out
+    for i, f in enumerate(moving):
+        if all(g.get("err", 0) < calm_at for g in moving[i:]):
+            out["ms_to_settle_springs"] = rnd(f["ts"] - t_arrive)
+            return out
+    out["springs_settle_note"] = "the gap never stayed below calm"
+    return out
+
+
 def analyse_change(frames, net, mark, end, before_act, kind="state"):
     """One state change from the frames sampled between `mark` (the moment the script caused it, page clock) and
     `end` (the next mark), timed from its arrival in the page (arrival_of)."""
@@ -1041,7 +1100,7 @@ def analyse_change(frames, net, mark, end, before_act, kind="state"):
         return res
     before = [f for f in frames if f["ts"] < t_arrive]
     was = (before[-1]["act"], before[-1]["concept"]) if before else (after[0]["act"], after[0]["concept"])
-    commit = next((f for f in after if f.get("commit") is not None or (f["act"], f["concept"]) != was), None)
+    commit = next((f for f in after if (f.get("commit") is not None and not f["commit"].get("late")) or (f["act"], f["concept"]) != was), None)
     first = next((f for f in after if (f["disp"] or 0) > threshold or f["slots"]), None)
     res["ms_to_commit"] = rnd(commit["ts"] - t_arrive) if commit else None
     res["ms_to_first_changed_frame"] = rnd(first["ts"] - t_arrive) if first else None
@@ -1057,16 +1116,13 @@ def analyse_change(frames, net, mark, end, before_act, kind="state"):
                 break
         res["ms_to_settle"] = rnd(settle["ts"] - t_arrive) if settle else None
         res["settled_inside_window"] = bool(settle and settle["ts"] < end - 700)
-        if any("err" in f for f in moving):
-            calm = None
-            for i, f in enumerate(moving):
-                if all(g.get("err", 0) < 0.5 for g in moving[i:]):
-                    calm = f
-                    break
-            res["ms_to_settle_springs"] = rnd(calm["ts"] - t_arrive) if calm else None
         span = [f for f in after if settle is None or f["ts"] <= settle["ts"]]
         speeds = [f["disp"] / (f["dt"] / 1000) for f in span if f["disp"] is not None and f["dt"]]
         res["peak_point_speed"] = rnd(max(speeds)) if speeds else None
+    if any("err" in f for f in after):
+        # from the first changed frame; without one (no frame showed the change) from the arrival
+        moving = [f for f in after if first is None or f["ts"] >= first["ts"]]
+        res.update(springs_settle(after, moving, t_arrive, end))
     commits = [f["commit"] for f in window if f.get("commit")]
     if any("err" in f for f in window):
         def names(key):
@@ -1075,7 +1131,7 @@ def analyse_change(frames, net, mark, end, before_act, kind="state"):
         for c in commits:
             for slot, ks in (c.get("kinds") or {}).items():
                 kinds.setdefault(slot, set()).update(ks)
-        res["scene_commits"] = len(commits)
+        res["scene_commits"] = len([c for c in commits if not c.get("late")])
         # visible on screen (see SAMPLER_JS): a spin/orbit phase back to 0, or a faded decay back to full
         res["visible_resets"] = len(names("visible"))
         res["visible_reset_slots"] = names("visible")
@@ -1575,7 +1631,8 @@ def run(out: Path, label: str, parts, devices, keep_raw=None):
 
 # ---- --compare ------------------------------------------------------------------------------------------------------
 SKIP_KEYS = {"schema", "label", "measured_at", "commit", "host", "parts", "devices", "gaps", "pictures", "recordings",
-             "seconds", "tree_dirty", "dirty_paths", "script_sha256", "script_matches_commit"}
+             "seconds", "tree_dirty", "dirty_paths", "script_sha256", "script_matches_commit",
+             "remeasured"}   # remeasured: the note on a column re-measured later (BASELINE.md)
 
 
 def flatten(value, prefix=""):
