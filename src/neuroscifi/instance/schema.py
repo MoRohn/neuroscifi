@@ -1132,16 +1132,26 @@ def _lid_text(expr):
     return "(" + " OR ".join(f"{expr} GLOB '{p}{'[0-9a-f]' * 32}'" for p in LEARNING_ID_PREFIXES.values()) + ")"
 
 
+_LRUN = "[0-9]" * (_MCS_DIGITS + 1)
+
+
 def _ldigits_bad(expr):
-    """SQL: an element of the JSON text `expr` carries a run of more than _MCS_DIGITS digits: a key, a number as it is
-    written, or a text that is neither a digest nor a learning id (a digest's or an id's hex may hold such a run by
-    chance, and is never refused for it), so that no number's digits nor any text can carry the owner's text."""
+    """SQL: the JSON text `expr` carries a run of more than _MCS_DIGITS digits outside a digest or a learning id (a
+    digest's or an id's hex may hold such a run by chance, and is never refused for it), so that no number's digits
+    nor any text can carry the owner's text. Per element: a key or a text (neither a digest nor an id) with such a
+    run, or a number beyond +-_LEARNING_NUMBER_MAX by value. On the whole text, which is as json() writes it (no
+    space): a run of a number's digits, without reading the number as written (SQLite 3.24 has no `->`). A number is
+    -?int(.frac)?([eE][+-]?exp)?, each part's digits contiguous, so a run lies in one part: the integer part's starts
+    after '[', ',', ':' or '-'; the fraction's after '.'; the exponent's ends the number, before ']', ',' or '}'. A
+    digest or an id is quoted lowercase hex after its prefix: its runs follow '"', '_' or a letter and end before '"'
+    or a letter, and no word of LEARNING_JSON_WORDS has '[', ',', ':', '.' or '-' before a digit."""
     value = f"(CASE WHEN json_valid({expr}) THEN {expr} END)"
-    return (f"({expr} IS NOT NULL AND EXISTS (SELECT 1 FROM json_tree({value}) t WHERE "
+    return (f"({expr} IS NOT NULL AND ({expr} GLOB '*[[,:-]{_LRUN}*' OR {expr} GLOB '*.{_LRUN}*' "
+            f"OR {expr} GLOB '*{_LRUN}[],}}]*' OR EXISTS (SELECT 1 FROM json_tree({value}) t WHERE "
             f"(typeof(t.key) = 'text' AND t.key GLOB {_LDIGITS}) "
-            f"OR (t.type IN ('integer','real') AND ({value} -> t.fullkey) GLOB {_LDIGITS}) "
+            f"OR (t.type IN ('integer','real') AND NOT {_lnumber('t.atom')}) "
             f"OR (t.type = 'text' AND t.atom GLOB {_LDIGITS} AND NOT {_ldigest_text('t.atom')} "
-            f"AND NOT {_lid_text('t.atom')})))")
+            f"AND NOT {_lid_text('t.atom')}))))")
 
 
 def _lnumber(expr):

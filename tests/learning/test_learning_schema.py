@@ -421,10 +421,20 @@ def test_a_run_of_digits_is_refused_per_element_and_never_in_a_digest_or_an_id(h
     def bad(text):
         return db.execute(f"SELECT {schema._ldigits_bad(':v')}", {"v": text}).fetchone()[0]
 
-    assert not bad(json.dumps({"variants": [digest, gap_id], "seed": 12345678901234567890}))
-    assert bad(json.dumps({run: 1})) and bad(json.dumps([run])) and bad(json.dumps(["x" + run]))
-    assert bad("[0." + run + "]") and bad("[-" + run + "]") and bad(json.dumps([digest[:-1]]))
-    assert bad(json.dumps(["lx_" + run + "abcdef0123a"]))                          # not one of the records' prefixes
+    assert bad("[12345678901234567890]")                     # 20 digits: no run, but beyond +-1e12 by value
+    taken = (json.dumps({"variants": [digest, gap_id], "seed": 123456789012}, separators=(",", ":")),
+             json.dumps([run + "e" + "a" * 42, "a" * 21 + "e" + run + "a" * 21, "a" * 43 + run]),   # runs by 'e'
+             "[1e-300,-1.5e-07,0.12345678901234567890,[-123456789012]]")
+    for text in taken:
+        assert not bad(text), text
+    refused = (json.dumps({run: 1}), json.dumps([run]), json.dumps(["x" + run]), json.dumps([digest[:-1]]),
+               json.dumps(["lx_" + run + "abcdef0123a"]),                          # not one of the records' prefixes
+               "[" + run + "]", "[-" + run + "]", '{"a":[[1,' + run + "]]}",      # an integer, negative, nested
+               "[0.000000000000000000001]", "[0." + run + "e3]",                   # a fraction, before an exponent
+               "[" + run + "e-15]",                                                # a mantissa: 1.2e5 by value
+               "[1e000000000000000000001]", "[1.5e-000000000000000000001]")       # an exponent: 10 by value
+    for text in refused:
+        assert bad(text), text
 
     eid = record.add_experiment(db, ids["gap"], kind="replay", execution="search", verifier="verify-v1", now=T0,
                                 design={"variants": [digest]}, budget={"decisions": 10})
@@ -441,6 +451,14 @@ def test_a_run_of_digits_is_refused_per_element_and_never_in_a_digest_or_an_id(h
     with pytest.raises(sqlite3.IntegrityError):
         _insert(db, "learning_policies", {"id": IDS["policy"], "generation": 0, "parameters": "[0." + run + "]",
                                           "origin": "fixed", "state": "proposed", "created_at": T0, "updated_at": T0})
+
+
+def test_migration_28_reads_no_json_with_an_arrow_and_its_words_hold_no_number_context():
+    """SQLite 3.24 (the stated floor, acceptance/doctor.py MIN_SQLITE) has no `->` or `->>`, and migration 28 runs
+    for every individual; and no word of the closed list holds '[', ',', ':', '.' or '-' before a digit, on which
+    the run-of-digits rule rests (schema._ldigits_bad)."""
+    assert "->" not in schema._MIGRATION_28 and schema.MIGRATIONS[schema.LEARNING_VERSION - 1] == schema._MIGRATION_28
+    assert not [w for w in schema.LEARNING_JSON_WORDS if any(a in "[,:.-" and b.isdigit() for a, b in zip(w, w[1:]))]
 
 
 def test_the_closed_word_lists_of_the_schema_and_of_record_py_agree():
